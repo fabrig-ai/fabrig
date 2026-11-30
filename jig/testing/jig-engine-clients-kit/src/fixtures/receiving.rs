@@ -1,5 +1,5 @@
 //! A receiving core with the small profile's document admission bounds.
-use core::engine::{self, Engine, In, Out, Peer, application, party, store};
+use core::engine::{self, Engine, Peer, application, party, store};
 use jig_domain_authority as authority;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -167,25 +167,25 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_protocol_config_fixtures::small().core };
     let mut engine = Engine::new(configuration(&env.limits), &[], &env.limits).expect("fixture core configuration");
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Store(store::In::Opened { pending: false }), &mut out);
+    engine::step(&mut engine, &env, core::Event::Store(store::In::Opened { pending: false }), &mut out);
     let mut opened = false;
     for _ in 0_u16..32 {
         let Some(request) = out.pop() else { break };
         let input = match request {
-            Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { .. } })) => {
-                In::Store(store::In::Loaded {
+            core::Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { .. } })) => {
+                core::Event::Store(store::In::Loaded {
                     load,
                     result: store::Answer::Rows(store::Rows::Start { items: Box::new([]), next: None }),
                 })
             }
-            Out::Held(Peer::Store(store::Out::Switch)) => In::Store(store::In::Switched),
-            Out::Held(Peer::Resume(resume)) => In::Resume(resume),
-            Out::Now(Peer::Application(application::Out::Start { phase: None })) => {
+            core::Request::Held(Peer::Store(store::Out::Switch)) => core::Event::Store(store::In::Switched),
+            core::Request::Held(Peer::Resume(resume)) => core::Event::Resume(resume),
+            core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
                 opened = true;
                 continue;
             }
-            Out::Write(_)
-            | Out::Now(
+            core::Request::Write(_)
+            | core::Request::Now(
                 Peer::Application(
                     application::Out::Start { phase: Some(_) }
                     | application::Out::Workers(_)
@@ -204,7 +204,7 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
     engine::step(
         &mut engine,
         &env,
-        In::Party(party::In::SignIn {
+        core::Event::Party(party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(90)),
@@ -215,9 +215,10 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
     let sign_in = out
         .iter()
         .find_map(|request| match request {
-            Out::Held(Peer::Party(party::Out::Reply { reply: people::Reply::SignedIn { sign_in, .. }, .. })) => {
-                Some(*sign_in)
-            }
+            core::Request::Held(Peer::Party(party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. },
+                ..
+            })) => Some(*sign_in),
             _ => None,
         })
         .expect("small engine signs in");

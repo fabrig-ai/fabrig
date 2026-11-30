@@ -328,7 +328,7 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
         .collect::<Vec<_>>();
     let attempt = world.attempt();
     world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -464,7 +464,7 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     world.turn(1, 1, None, b"committed waiting turn");
     let (now, at) = clocks(&world, T);
     world.set_clock(now, at);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
             run: Token::new(task),
@@ -546,12 +546,12 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
     for kind in [core::WaitKind::Host, core::WaitKind::Account] {
         let mut world = plan(17236);
         let event = if kind == core::WaitKind::Host {
-            root::Event::Engine(jig_domain_core::engine::In::Host(
+            root::Event::Engine(jig_domain_core::Event::Host(
                 jig_domain_core::engine::host::Channel(CHANNEL),
                 jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Draining),
             ))
         } else {
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Limited { account: 1, reset: None }))
+            root::Event::Engine(core::Event::Account(accounts::Event::Limited { account: 1, reset: None }))
         };
         world.send(event);
         let task = 2;

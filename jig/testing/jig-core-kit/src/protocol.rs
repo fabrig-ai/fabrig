@@ -1,8 +1,5 @@
 //! Protocol routing stand-in: bytes enter here before the fleet's fence.
-use core::engine::{
-    In,
-    host::{self, Hosting},
-};
+use core::engine::host::{self, Hosting};
 use jig_domain_contract::{Connector, requests};
 use jig_domain_core as core;
 use jig_protocol_tools as tools;
@@ -204,12 +201,12 @@ impl Stand {
                     return TakeUp::Manual(token, run.raw(), attempt.raw(), call);
                 }
                 TakeUp::Echo(vec![
-                    root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
+                    root::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
                         to: ReplyTo::new(token),
                         key,
                         part: core::CallPart::Unavailable,
                     })),
-                    root::Event::Engine(In::Hosting(Hosting::Rendered {
+                    root::Event::Engine(core::Event::Hosting(Hosting::Rendered {
                         to: ReplyTo::new(token),
                         key,
                         call: core::SettledCall {
@@ -273,7 +270,7 @@ impl Stand {
         let (_, _, tool) = self.calls.remove(&key)?;
         let call = jig_conformance::core::peers::settled_answer(tool, tools::render(part));
         Some(if durable {
-            root::Event::Engine(In::Hosting(Hosting::Rendered { to, key, call }))
+            root::Event::Engine(core::Event::Hosting(Hosting::Rendered { to, key, call }))
         } else {
             root::Event::CallAnswered { to, call }
         })
@@ -326,12 +323,10 @@ impl crate::world::World {
         {
             reads.person_requested(token);
         }
-        self.send(root::Event::Engine(jig_domain_core::engine::In::Hosting(
-            jig_domain_core::engine::host::Hosting::Read {
-                reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
-                read,
-            },
-        )));
+        self.send(root::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
+            reader: core::reads::Reader::Run { to: ReplyTo::new(token), key, standing },
+            read,
+        })));
         token
     }
 

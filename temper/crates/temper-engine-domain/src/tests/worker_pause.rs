@@ -16,11 +16,11 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
         for mode in [PauseMode::Resume, PauseMode::Pause, PauseMode::Drain] {
             let (mut domain, env) = root();
             if connected {
-                use core::engine::{In, host as port};
+                use core::engine::host as port;
                 let _hello = crate::engine::step(
                     &mut domain.engine,
                     &env,
-                    In::Host(
+                    core::Event::Host(
                         port::Channel(channel),
                         port::In::Hello { worker: 0, hello: super::worker_hello(Box::new([])) },
                     ),
@@ -28,7 +28,7 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
             }
             let mut change = Decision::decide(&mut domain.journal, &env.limits.journal);
             let mut requests = Queue::uncapped();
-            requests.push(core::engine::Out::Held(core::engine::Peer::Host(
+            requests.push(core::Request::Held(core::engine::Peer::Host(
                 core::engine::host::Channel(channel),
                 core::engine::host::Down::Link(jig_domain_link::LinkDown::Pause { mode }),
             )));

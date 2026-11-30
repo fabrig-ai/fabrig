@@ -180,7 +180,7 @@ fn a_settling_backoff_waits_for_the_next_start() {
     let mut world = World::new(jig_core_world::world::Setup { seed, ..Default::default() });
     world.end(tasks::End::Failed(tasks::Class::Transient), 0);
     let task = world.task();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Settling)));
     let account = record(&world, task, core::WaitKind::Account);
     assert_eq!(account.task, task);
     let core::Bound::At { at, then: core::AtBound::Hold } = account.bound else { panic!("bounded account wait") };
@@ -406,7 +406,7 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
     park(&mut world, run);
     let child = leaf(&world, b"escalate to the requester");
     let held = delegate(&mut world, parent, 4, child);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task: held,
@@ -435,7 +435,7 @@ fn the_first_start_floors_old_waits_and_later_starts_keep_the_floor() {
             assert_wait_clock(&world, task, kind, T1, figure);
         }
     }
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task: asking,
@@ -513,7 +513,7 @@ fn a_held_task_wakes_its_escalation_holder() {
     let parent = world.assignments[0];
     let child = member(&world, tasks::Executor::Agent { charter: 1 }, b"held work");
     let task = delegate(&mut world, parent, 1, child);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,

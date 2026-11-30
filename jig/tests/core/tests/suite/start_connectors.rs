@@ -3,7 +3,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
-use jig_domain_core::engine::{self, Engine, In, Out, Peer, application, store};
+use jig_domain_core::engine::{self, Engine, Peer, application, store};
 use jig_domain_core::test_access;
 use jig_domain_core::{self as core, start::Phase};
 use jig_domain_tasks as tasks;
@@ -168,26 +168,26 @@ impl Harness {
 
     fn connector_up(&mut self, up: jig::Up) {
         let mut out = Queue::uncapped();
-        engine::step(&mut self.engine, &self.env, In::Connector(jig::Connector(1), up), &mut out);
+        engine::step(&mut self.engine, &self.env, core::Event::Connector(jig::Connector(1), up), &mut out);
         while let Some(output) = out.pop() {
             self.engine_output(output);
         }
     }
 
-    fn engine_output(&mut self, output: Out) {
+    fn engine_output(&mut self, output: core::Request) {
         match output {
-            Out::Write(_)
-            | Out::Now(Peer::Application(
+            core::Request::Write(_)
+            | core::Request::Now(Peer::Application(
                 application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
             )) => {}
-            Out::Now(Peer::Account(_)) => {
+            core::Request::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
-            Out::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
+            core::Request::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
                 assert!(self.wires, "a recovery decision follows durable Wires");
                 self.arrivals.push((party, project, task, needs));
             }
-            Out::Ask(jig::Connector(connector), jig::Ask::Lifecycle(jig::lifecycle::Ask::CatchUp)) => {
+            core::Request::Ask(jig::Connector(connector), jig::Ask::Lifecycle(jig::lifecycle::Ask::CatchUp)) => {
                 assert!(self.engine.core().start_opened() && self.engine.core().ready());
                 self.catch_up.push(connector);
             }
@@ -244,7 +244,7 @@ impl Harness {
         assert!(pending.is_empty());
     }
 
-    fn restore_connector(&mut self, ask: jig::Ask, pending: &mut VecDeque<In>) {
+    fn restore_connector(&mut self, ask: jig::Ask, pending: &mut VecDeque<core::Event>) {
         let mut out = Queue::uncapped();
         connector::step(&mut self.connector, &self.connector_env, connector::Event::Ask(ask), &mut out);
         assert!(matches!(out.pop(), Some(connector::Out::LoadLive { after: None })));
@@ -254,7 +254,7 @@ impl Harness {
         connector::step(&mut self.connector, &self.connector_env, page, &mut out);
         while let Some(output) = out.pop() {
             let connector::Out::Up(up) = output else { panic!("restore only reports state: {output:?}") };
-            pending.push_back(In::Connector(jig::Connector(1), up));
+            pending.push_back(core::Event::Connector(jig::Connector(1), up));
         }
     }
 
@@ -301,7 +301,7 @@ impl Harness {
     }
 
     fn start_ports(&mut self) {
-        let mut pending = VecDeque::from([In::Store(store::In::Opened { pending: false })]);
+        let mut pending = VecDeque::from([core::Event::Store(store::In::Opened { pending: false })]);
         let mut phases = Vec::new();
         for _ in 0..64 {
             let Some(input) = pending.pop_front() else { break };
@@ -311,32 +311,40 @@ impl Harness {
             let mut wires = false;
             while let Some(output) = out.pop() {
                 match output {
-                    Out::Now(Peer::Application(application::Out::Start { phase })) => phases.push(phase),
-                    Out::Now(Peer::Application(application::Out::Numbered { commits })) => {
+                    core::Request::Now(Peer::Application(application::Out::Start { phase })) => phases.push(phase),
+                    core::Request::Now(Peer::Application(application::Out::Numbered { commits })) => {
                         let header = &self.core_rows[&core::Key::Core(core::CoreKey::Deployment)];
                         let core::Record::Core(core::CoreRecord::Deployment(header)) = header else {
                             panic!("deployment header")
                         };
                         assert_eq!(commits, header.commits);
                     }
-                    Out::Held(Peer::Store(request)) => pending.push_back(In::Store(self.store_answer(request))),
-                    Out::Ask(jig::Connector(1), ask @ jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. })) => {
+                    core::Request::Held(Peer::Store(request)) => {
+                        pending.push_back(core::Event::Store(self.store_answer(request)))
+                    }
+                    core::Request::Ask(
+                        jig::Connector(1),
+                        ask @ jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. }),
+                    ) => {
                         self.restore_connector(ask, &mut pending);
                     }
-                    Out::Ask(number @ jig::Connector(2), jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. })) => {
+                    core::Request::Ask(
+                        number @ jig::Connector(2),
+                        jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. }),
+                    ) => {
                         self.check_restored_connector();
-                        pending.push_back(In::Connector(
+                        pending.push_back(core::Event::Connector(
                             number,
                             jig::Up::Lifecycle(jig::lifecycle::Up::Done {
                                 stage: jig::lifecycle::RestartStage::Restored,
                             }),
                         ));
                     }
-                    Out::Write(write) => {
+                    core::Request::Write(write) => {
                         writes = true;
                         wires |= matches!(write, store::Write::Wires);
                     }
-                    Out::Held(Peer::Resume(resume)) => {
+                    core::Request::Held(Peer::Resume(resume)) => {
                         assert!(writes, "a start continuation belongs to a writing decision");
                         assert!(out.is_empty(), "release the continuation after the decision's writes");
                         if wires {
@@ -344,7 +352,7 @@ impl Harness {
                             assert!(!self.engine.core().start_opened(), "Wires has not yet resumed");
                             self.wires = true;
                         }
-                        pending.push_back(In::Resume(resume));
+                        pending.push_back(core::Event::Resume(resume));
                     }
                     other => self.engine_output(other),
                 }

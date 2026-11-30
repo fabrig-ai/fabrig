@@ -1,5 +1,5 @@
 //! Whole procedure-step admission and the connector's same-decision outcome.
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{Core, Limits, Output, ProcedureStep};
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -24,7 +24,7 @@ pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Outp
     if let Some(row) = core.tasks.task(task)
         && let tasks::Executor::Procedure { connector, .. } = row.executor
     {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
                 task,
@@ -170,7 +170,7 @@ pub(crate) fn apply(
     if let Some(row) = core.tasks.task(task)
         && let tasks::Executor::Procedure { connector, .. } = row.executor
     {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Procedures(contract::procedures::Ask::StepMade {
                 task,
@@ -237,7 +237,7 @@ fn defer_immediate(out: &mut Queue<Output>) -> Queue<Output> {
 pub(crate) fn append_problem(core: &Core, task: u64, step: u64, problem: tasks::Problem, out: &mut Queue<Output>) {
     let mut requests = refused(core, task, step, Why::Problem(problem));
     for _ in 0..requests.len() {
-        if let Some(ask @ Output::Port(Out::Ask(..))) = requests.pop() {
+        if let Some(ask @ Output::Port(Request::Ask(..))) = requests.pop() {
             out.push(ask);
         }
     }

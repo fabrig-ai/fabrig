@@ -604,10 +604,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
 #[test]
 fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes_nothing() {
     use jig_domain_contract::{Up, procedures};
-    use jig_domain_core::{
-        Record, Write,
-        engine::{In, Out},
-    };
+    use jig_domain_core::{Record, Write};
     let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
     let created = domain.engine.core().tasks.task(task).unwrap().created_at;
     let until = skein_lib::Wall::from_nanos(created.as_nanos().checked_add(7_200_000_000_000).unwrap());
@@ -627,10 +624,10 @@ fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes
     assert_eq!(operation.task, task);
     assert_eq!(operation.reason.as_ref(), b"past its repair deadline of 2 hours");
     let reason = operation.reason.clone();
-    let out = crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up));
+    let out = crate::engine::step(&mut domain.engine, &env, jig_domain_core::Event::Connector(connector, up));
     let mut written = 0_u32;
     for request in &out {
-        if let Out::Write(Write::Save(Record::Tasks(_))) = request {
+        if let jig_domain_core::Request::Write(Write::Save(Record::Tasks(_))) = request {
             written += 1;
         }
     }

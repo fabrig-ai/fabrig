@@ -1,5 +1,5 @@
 //! Revisions keep the states their items replaced (jig/docs/design/domain/engine/settings.md, 10).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::routing::{party::dispatch::Routed, settings::dispatch};
 use crate::settings::{self as s, application as app};
 use crate::tests::new_core;
@@ -41,7 +41,7 @@ fn fixture() -> (Core, Limits) {
 
 fn revision(mut out: Queue<Output>) -> s::Revision {
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             history: false,
             revision,
         }))))) = request

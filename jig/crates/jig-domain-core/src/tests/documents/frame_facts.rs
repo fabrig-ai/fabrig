@@ -1,6 +1,6 @@
 //! Supplied Frame facts carry names, unopened pools and actual current ledgers.
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 const CREATING_PROJECT: u32 = 1;
 const CREATING_PARTY: u64 = 1;
@@ -101,18 +101,18 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: Watched::Frame,
             window: window(),
         }),
     );
-    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+    watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::CarvePool {
+        CoreEvent::Tasks(tasks::Event::CarvePool {
             reply_to: ReplyTo::new(Token::new(0)),
             project: 1,
             person: 1,
@@ -134,18 +134,18 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
         },
     );
     let changed = finish_watch_outputs(&mut core, &limits);
-    let Output::Port(Out::Held(value)) = &changed[0] else { panic!("held frame") };
+    let Output::Port(Request::Held(value)) = &changed[0] else { panic!("held frame") };
     let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = value else { panic!("frame delivery") };
     let Document::Frame(value) = document.as_ref() else { panic!("frame") };
     assert_eq!(value.projects.get(0).expect("project 1").pool.expect("actual pool").numbers.budget, 177);
-    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+    watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Application(application::In::Period { project: 1, period: 2, budget: 1000, next: None }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 2, budget: 1000, next: None }),
     );
     let next = finish_watch_outputs(&mut core, &limits);
-    let Output::Port(Out::Held(value)) = &next[0] else { panic!("changed frame") };
+    let Output::Port(Request::Held(value)) = &next[0] else { panic!("changed frame") };
     let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = value else { panic!("frame delivery") };
     let Document::Frame(value) = document.as_ref() else { panic!("frame") };
     assert_eq!(value.projects.get(0).expect("project 1").pool, None, "the new creation period has no pool yet");

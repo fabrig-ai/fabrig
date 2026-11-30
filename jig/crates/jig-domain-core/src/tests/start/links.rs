@@ -1,10 +1,10 @@
 //! Link obligations and stored diagnostics (jig/docs/design/domain/engine/restart.md).
 #![expect(clippy::disallowed_macros, reason = "stored fixtures exercise byte limits")]
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, Restored,
+    CoreEvent, CoreRecord, Restored,
     start::Linked,
     tests::start::{
         Action, Core, Env, Failure, Key, Output, Phase, Queue, Time, Wall, config, people, step_phase, tasks,
@@ -43,9 +43,9 @@ fn loaded() -> (Core, Env<crate::Limits>) {
 }
 
 fn restore_person(core: &mut Core, env: &Env<crate::Limits>, record: people::Stored) {
-    let mut out = crate::step(core, env, Event::People(people::Event::Restore { record }));
+    let mut out = crate::routing::step(core, env, CoreEvent::People(people::Event::Restore { record }));
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::RestoreRefused) = now
         {
             panic!("the start emits no RestoreRefused");
@@ -55,9 +55,9 @@ fn restore_person(core: &mut Core, env: &Env<crate::Limits>, record: people::Sto
 
 fn restore_task(core: &mut Core, env: &Env<crate::Limits>, record: tasks::Stored) {
     assert!(core.restore_task_row(&record));
-    let mut out = crate::step(core, env, Event::Tasks(tasks::Event::Restore { record }));
+    let mut out = crate::routing::step(core, env, CoreEvent::Tasks(tasks::Event::Restore { record }));
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::RestoreRefused) = now
         {
             panic!("the start emits no RestoreRefused");

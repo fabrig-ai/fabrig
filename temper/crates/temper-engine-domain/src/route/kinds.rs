@@ -807,19 +807,19 @@ fn revision_begin(
     }
     match scope {
         jig_domain_people::ApplicationScope::Project(project) => {
-            let input = jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Read {
+            let input = jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
                 reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
                 read: jig_domain_core::reads::Read::RevisionMetadata { project, number: revision },
             });
             let outputs = crate::engine::step(&mut domain.engine, env, input);
             super::route_engine_requests(domain, env, decision, outputs);
         }
-        jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Engine(
-            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Read {
+        jig_domain_people::ApplicationScope::Deployment => {
+            domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
                 reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
                 read: jig_domain_core::reads::Read::Revision { number: revision },
-            }),
-        )),
+            })))
+        }
         jig_domain_people::ApplicationScope::Own => unreachable!("settings reads require a shared scope"),
     }
 }

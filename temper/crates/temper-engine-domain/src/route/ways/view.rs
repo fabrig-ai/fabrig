@@ -2,11 +2,7 @@
 //! temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/draft/ask-temper.status.md, Design departs).
 use crate::{Decision, Domain, ForgeReadAnswer, Limits, ways};
 use alloc::boxed::Box;
-use jig_domain_core::{
-    documents,
-    engine::{In, party},
-    reads,
-};
+use jig_domain_core::{documents, engine::party, reads};
 use jig_domain_people::Proposer;
 use skein_lib::{Decimal, Env, List, ReplyTo, bytes};
 use temper_engine_domain_forge::settings;
@@ -73,7 +69,7 @@ pub(crate) fn read(
                 );
                 return;
             }
-            let input = In::Party(party::In::Read {
+            let input = jig_domain_core::Event::Party(party::In::Read {
                 reader: reads::Reader::Party { reply, sign_in },
                 read: reads::Read::ProjectProposal { project, proposer, number },
             });

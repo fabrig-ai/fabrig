@@ -38,7 +38,7 @@ pub(in crate::tests) fn loaded() -> (Core, Env<Limits>) {
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
         },
     ] {
-        let _out = crate::step(&mut core, &env, crate::Event::People(people::Event::Restore { record }));
+        let _out = crate::routing::step(&mut core, &env, crate::CoreEvent::People(people::Event::Restore { record }));
     }
     {}
     (core, env)
@@ -179,10 +179,10 @@ fn ended_read_without_conversation_refuses_with_both_keys() {
 #[test]
 fn ended_conversation_witness_is_retired_at_link() {
     let (mut core, env) = loaded();
-    let _out = crate::step(
+    let _out = crate::routing::step(
         &mut core,
         &env,
-        crate::Event::People(people::Event::Restore {
+        crate::CoreEvent::People(people::Event::Restore {
             record: people::Stored::ReadConversation { party: 1, task: 2, through: 0 },
         }),
     );
@@ -202,10 +202,10 @@ fn ended_conversation_witness_is_retired_at_link() {
 #[test]
 fn missing_conversation_refuses_at_link_with_the_read_key() {
     let (mut core, env) = loaded();
-    let _out = crate::step(
+    let _out = crate::routing::step(
         &mut core,
         &env,
-        crate::Event::People(people::Event::Restore {
+        crate::CoreEvent::People(people::Event::Restore {
             record: people::Stored::ReadConversation { party: 1, task: 99, through: 0 },
         }),
     );

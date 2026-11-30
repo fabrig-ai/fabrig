@@ -96,7 +96,7 @@ fn reconnect(world: &mut World, seed: u64) {
     let config = jig_core_world::faults::plan_fixture(seed).0;
     world.restart_with(config);
     assert!(world.domain.ready(), "{:?}", world.trace);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -138,7 +138,7 @@ fn entry_world(proposal: bool) -> (World, (u64, u64), u64) {
             },
         );
     } else {
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+        world.send(root::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
                 task: child,

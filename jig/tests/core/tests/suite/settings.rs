@@ -46,13 +46,13 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
     };
     assert_eq!(value.ceiling.spend, policy.ceiling.budget.spend);
     assert_eq!(world.domain.settings().rules(), &configuration().0.core.defaults.rules);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -193,7 +193,7 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
     };
     changed(&change(&mut world, signed, 1, 1, Box::new([edit])), 2);
 
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -214,7 +214,7 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
         main: people::ModelEffort { model: INDEX, effort: Some(1), speed: None },
         subagents: Box::new([]),
     });
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -344,7 +344,7 @@ fn a_stored_charter_with_an_unconfigured_model_refuses_the_start_naming_the_chan
 fn a_start_keeps_a_dropped_charters_version_and_its_task_runs_on_it() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -560,7 +560,7 @@ fn a_narrowed_run_rule_refuses_the_next_oversized_creation_and_keeps_the_old_pro
         ),
         2,
     );
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -632,13 +632,13 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
         ),
         2,
     );
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -735,7 +735,7 @@ fn refused_changes_preserve_all_settings_rows_and_the_newest() {
 fn a_live_task_keeps_its_revision_when_the_newest_removes_its_charter() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -827,7 +827,7 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
@@ -838,13 +838,13 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
         peer.delivered.pop(),
         Some((_, root::Delivery::Party(core::engine::party::Out::Delivery { .. })))
     ));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
     world.send(root::Event::Engine({
         let change =
             Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(SEED)),
@@ -904,7 +904,7 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -977,13 +977,13 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
         ),
         2,
     );
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -1014,7 +1014,7 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
 }
 
 fn client_read(world: &mut World, signed: u64, read: reads::Read) -> reads::Answer {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read,
     })));
@@ -1167,7 +1167,7 @@ fn revisions_pages_run_newest_first_and_end_with_forgotten() {
     assert!(last.forgotten);
 }
 fn ready_host(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -1198,15 +1198,15 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     const WATCHER: Token = Token::new(37_002);
     let mut world = start(2);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: WATCHER,
         sign_in: signed,
         subject: documents::Watched::Settings,
         window: documents::Window { rows: 1, after: None },
     })));
     assert_eq!(watched_holders(&world), [0]);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -1214,7 +1214,7 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
     })));
     ready_host(&mut world);
     let chat = fixtures::chat(&world, 1, Box::from(b"hello".as_slice()));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = chat;
             jig_domain_contract::ops::Act {
@@ -1232,9 +1232,9 @@ fn settings_watch_marks_when_an_agent_task_is_added_and_ends() {
         models: Box::new([]),
     })));
     assert_eq!(watched_holders(&world), [0, 1]);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     let task = world.assigned.as_ref().expect("live agent task").task;
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -1400,7 +1400,7 @@ fn held_run_with_history(history: u32) -> (World, u64, u64) {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -1613,7 +1613,7 @@ fn held_revisions_past_their_limit_refuse_the_change_naming_the_oldest_and_its_t
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -1678,7 +1678,7 @@ fn held_versions_past_their_limit_refuse_the_change_without_writing_settings() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -1770,7 +1770,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
 fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
     world.send(root::Event::Engine({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(SEED)),
@@ -1917,7 +1917,7 @@ fn a_move_uses_the_room_freed_by_its_tasks_for_heads_and_versions() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2037,7 +2037,7 @@ fn held_revisions_past_a_lowered_limit_refuse_the_start_naming_the_limit() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2102,7 +2102,7 @@ fn an_unheld_task_or_run_revision_refuses_the_start_naming_the_task() {
 
 fn resume_host_after_restart(world: &mut World) {
     ready_host(world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 100,
@@ -2193,13 +2193,13 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(peers::ENGINE_CHANNEL)),
         jig_domain_core::engine::host::In::Hello {
             worker: 1,
@@ -2271,7 +2271,7 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
 fn a_template_only_change_places_a_run_by_the_original_charter_version() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2303,7 +2303,7 @@ fn the_bound_reached_its_named_tasks_moved_and_the_change_then_made() {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2361,7 +2361,7 @@ fn a_restart_adopts_a_live_run_on_its_old_version() {
     let mut config = held_restart_configuration();
     config.core.workers_in_process = false;
     world.restart_with(config);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -2434,7 +2434,7 @@ fn a_delegation_to_a_removed_charter_is_refused_while_its_version_serves_its_tas
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2517,7 +2517,7 @@ fn a_conversation_moves_at_its_next_turn_and_one_whose_charter_is_removed_stays(
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2629,11 +2629,11 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
     assert_eq!(before.instructions.as_ref().expect("current fallback").bytes, old_instructions);
     assert_eq!(after.instructions.as_ref().expect("proposed fallback").bytes, old_instructions);
     world.park_for_message(0);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Lost,
     )));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(8)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -2797,7 +2797,7 @@ fn full_answers_keep_replay_and_seen_until_the_oldest_expires() {
 fn a_checks_refusal_keeps_the_held_reserve_until_revision_advancement() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2861,7 +2861,7 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     let signed = sign_in(&mut world);
     let edit = check_reserve_edit(&world, 60);
     changed(&change(&mut world, signed, 106, 1, Box::new([edit])), 2);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -2880,7 +2880,7 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     world.restart_with(config);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -2925,7 +2925,7 @@ fn check_reserve_edit(world: &World, seconds: u64) -> settings::Item {
 fn checks_hello(world: &mut World, channel: u64) {
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(channel)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -3048,7 +3048,7 @@ fn an_overlay_survives_starts_and_new_defaults_preserve_running_versions() {
     assert_eq!(world.domain.settings().value(settings::Setting::Charter(1)), Some(&value));
     let signed = sign_in(&mut world);
     ready_host(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,

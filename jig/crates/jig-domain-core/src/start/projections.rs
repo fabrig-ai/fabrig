@@ -1,5 +1,5 @@
 //! Bounded projection assembly and links (jig/docs/design/domain/engine/restart.md).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     Core, CoreKey, CoreRecord, Key, Limits, Output, Projection, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,
     ProjectionRecord, ProjectionTaskHot, Record, Write,
@@ -194,7 +194,7 @@ impl Core {
                     Some(own) => {
                         let mut row = row.clone();
                         row.phase.clone_from(&own.goal.phase);
-                        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Projection(
+                        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(
                             ProjectionRecord::TaskHot { goal: *goal, task: row.hot() },
                         ))))));
                         plan.push(row).expect("assembled plan room");
@@ -204,7 +204,7 @@ impl Core {
                             ProjectionKey::Task { goal: *goal, task: row.number },
                             ProjectionKey::TaskWords { goal: *goal, task: row.number },
                         ] {
-                            out.push(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))));
+                            out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))));
                         }
                     }
                 }
@@ -213,7 +213,9 @@ impl Core {
                 let state = self.projections.get_mut(goal).expect("assembled projection");
                 state.plan = plan.into_boxed();
                 state.changed = true;
-                out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Projection(header(state)))))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
+                    state,
+                )))))));
             }
         }
     }
@@ -329,7 +331,7 @@ impl Core {
             projection.plan = plan.into_boxed();
             projection.milestones = milestones.into_boxed();
             if repair_phase {
-                out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
+                out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
                     &projection,
                 )))))));
             }

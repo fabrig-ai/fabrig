@@ -7,7 +7,7 @@ use jig_core_kit::fixtures::{
 };
 use jig_domain_core::{
     self as core,
-    engine::{Out, Peer, application},
+    engine::{Peer, application},
     settings,
     start::{Failure, Phase},
 };
@@ -130,8 +130,10 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
         let mut extent = false;
         for _ in 0..h.out.len() {
             let write = match h.out.pop().expect("release output") {
-                Out::Write(write) => write,
-                Out::Now(Peer::Application(application::Out::Catalogue { .. } | application::Out::Workers(_))) => {
+                core::Request::Write(write) => write,
+                core::Request::Now(Peer::Application(
+                    application::Out::Catalogue { .. } | application::Out::Workers(_),
+                )) => {
                     continue;
                 }
                 other => panic!("unexpected release output: {other:?}"),
@@ -203,7 +205,7 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
     let mut h = stored(false, false);
     linked(&mut h);
     h.assert_phase(Phase::Sweep);
-    assert!(matches!(h.out.pop(), Some(Out::Now(Peer::Application(application::Out::Catalogue { .. })))));
+    assert!(matches!(h.out.pop(), Some(core::Request::Now(Peer::Application(application::Out::Catalogue { .. })))));
     assert!(h.out.is_empty());
     assert_eq!(h.engine.core().current.newest(), 1);
     h.advance();

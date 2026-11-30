@@ -8,7 +8,7 @@ use crate::{Domain, Limits, Work, route::forge_route as route};
 use jig_domain_authority as authority;
 use jig_domain_contract::{Ask, Up, effects, ops, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out, Peer, party};
+use jig_domain_core::engine::{Peer, party};
 use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -488,7 +488,7 @@ impl Round {
         }
         panic!("round decision");
     }
-    fn engine_requests(&mut self, input: In) -> Queue<Out> {
+    fn engine_requests(&mut self, input: core::Event) -> Queue<core::Request> {
         crate::engine::step(&mut self.domain.engine, &self.env, input)
     }
     fn take_step(&mut self) {
@@ -538,7 +538,7 @@ impl Round {
         while let Some(work) = self.domain.work.pop() {
             match work {
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
-                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
+                    drop(super::super::step_engine(&mut self.domain, &self.env, core::Event::Connector(connector, up)));
                 }
                 Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. })) => {
                     started = true;
@@ -589,7 +589,7 @@ impl Round {
                     }
                 }
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
-                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
+                    drop(super::super::step_engine(&mut self.domain, &self.env, core::Event::Connector(connector, up)));
                 }
                 Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) if task == self.task => self.wake(),
                 other => panic!("unexpected handoff {other:?}"),
@@ -765,7 +765,7 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         llm: None,
         reason: b"Land after the other task finishes".as_slice().into(),
     };
-    let result = r.engine_requests(In::Party(party::In::Act {
+    let result = r.engine_requests(core::Event::Party(party::In::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
             requests::ApplicationScope::Project(PROJECT),
@@ -779,7 +779,7 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         models: Box::new([]),
     }));
     for request in &result {
-        if let Out::Held(Peer::Party(party::Out::Reply {
+        if let core::Request::Held(Peer::Party(party::Out::Reply {
             reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
             ..
         })) = request
@@ -820,27 +820,27 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
         panic!("the landing asks to merge despite being kept: {:?}", r.domain.work)
     };
     let mut decision = crate::Decision::decide(&mut r.domain.journal, &r.env.limits.journal);
-    let describe = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(connector, start));
+    let describe = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(connector, start));
     crate::route::route_engine_requests(&mut r.domain, &r.env, &mut decision, describe);
     let Some(Work::Connector(number, described @ Up::Effects(effects::Up::Described { .. }))) = r.domain.work.pop()
     else {
         panic!("the landing describes its merge: {:?}", r.domain.work)
     };
-    let judges = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(number, described));
+    let judges = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(number, described));
     crate::route::route_engine_requests(&mut r.domain, &r.env, &mut decision, judges);
     let mut result = Queue::uncapped();
     while let Some(work) = r.domain.work.pop() {
         let Work::Connector(number, verdict @ Up::Effects(effects::Up::Verdict { .. })) = work else {
             panic!("the landing's judges reply: {work:?}")
         };
-        let mut requests = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(number, verdict));
+        let mut requests = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(number, verdict));
         while let Some(request) = requests.pop() {
             result.push(request);
         }
     }
     let mut refused = false;
     for request in &result {
-        if let Out::Ask(
+        if let core::Request::Ask(
             _,
             Ask::Effects(effects::Ask::Drop { owner: dropped, why: effects::EffectRefusal::Dependencies, .. }),
         ) = request

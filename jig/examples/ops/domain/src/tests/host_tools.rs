@@ -51,7 +51,7 @@ fn an_answer_from_the_decoder_leaves_under_the_original_address() {
 
 #[test]
 fn a_refused_connector_read_is_answered_without_a_handout() {
-    use core::engine::{self, In, Out, Peer};
+    use core::engine::{self, Peer};
     use jig_domain_contract::{Ask, Connector, requests};
     use jig_ops_domain_observability::{Read, Service, Window};
 
@@ -85,13 +85,13 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
     engine::step(
         &mut domain.engine,
         &env.with(env.limits.core),
-        In::Host(CHANNEL, port::In::Call(Box::new(call))),
+        core::Event::Host(CHANNEL, port::In::Call(Box::new(call))),
         &mut out,
     );
     let out = out.into_boxed();
     let [
-        Out::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
-        Out::Now(Peer::Host(CHANNEL, port::Down::Relayed { run: task, attempt, call, answer })),
+        core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
+        core::Request::Now(Peer::Host(CHANNEL, port::Down::Relayed { run: task, attempt, call, answer })),
     ] = out.as_ref()
     else {
         panic!("the engine forgets the staged read and answers without taking it up: {out:?}");

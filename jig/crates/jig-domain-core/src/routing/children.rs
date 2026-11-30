@@ -3,11 +3,11 @@
 
 use crate::engine::hosts::HostWork;
 use crate::engine::{
-    Out, Peer,
+    Peer, Request,
     host::{Channel, Down},
 };
 use crate::{
-    Core, CoreRecord, Event, Key, Limits, Output, Record, Write,
+    Core, CoreEvent, CoreRecord, Key, Limits, Output, Record, Write,
     routing::{Work, task::tag_task_outputs},
 };
 use jig_domain_accounts as accounts;
@@ -87,7 +87,7 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::ProgramTargets { source, workers } => {
-                work.push(Work::Event(Event::Account(accounts::Event::ProgramTargets { source, hosts: workers })));
+                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramTargets { source, hosts: workers })));
                 continue;
             }
             fleet::Request::ProgramSignedOut { source, worker, result } => {
@@ -97,21 +97,22 @@ pub(crate) fn tag_fleet(
                     fleet::ProgramResult::Lost => accounts::ProgramResult::Lost,
                     fleet::ProgramResult::Failed => accounts::ProgramResult::Failed,
                 };
-                work.push(Work::Event(Event::Account(accounts::Event::ProgramSignedOut {
+                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramSignedOut {
                     source,
                     host: worker,
                     result,
                 })));
                 continue;
             }
-            fleet::Request::ReadUsage { channel, read, source } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::ReadUsage { read, source }))))
-            }
+            fleet::Request::ReadUsage { channel, read, source } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::ReadUsage { read, source }),
+            ))),
             fleet::Request::UsageRead { read, outcome } => {
                 append_account(core, env, accounts::Event::UsageRead { read, outcome }, &mut out);
                 continue;
             }
-            fleet::Request::ReadList { channel, read, endpoint, grant } => Output::Port(Out::Held(Peer::Host(
+            fleet::Request::ReadList { channel, read, endpoint, grant } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::ReadList { read, endpoint, grant }),
             ))),
@@ -125,19 +126,19 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::Sources { channel, sources } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Sources { sources }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Sources { sources }))))
             }
             fleet::Request::Pause { channel, mode } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Pause { mode }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Pause { mode }))))
             }
             fleet::Request::Check { channel, name } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Check { name }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Check { name }))))
             }
             fleet::Request::SignOut { channel, name } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::SignOut { name }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::SignOut { name }))))
             }
             fleet::Request::SignedOut { to, channel, name, result } => {
-                Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::SourceSignedOut {
+                Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::SourceSignedOut {
                     to,
                     channel,
                     name,
@@ -149,27 +150,27 @@ pub(crate) fn tag_fleet(
             {
                 continue;
             }
-            fleet::Request::Acknowledge { channel, run, attempt } => Output::Port(Out::Held(Peer::Host(
+            fleet::Request::Acknowledge { channel, run, attempt } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::Acknowledge { run, attempt }),
             ))),
-            fleet::Request::AcknowledgePart { channel, run, attempt, part } => Output::Port(Out::Held(Peer::Host(
+            fleet::Request::AcknowledgePart { channel, run, attempt, part } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::PartKept { run, attempt, part }),
             ))),
             fleet::Request::PartBusy { channel, run, attempt, part } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part })))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part })))
             }
-            fleet::Request::AcknowledgeTurn { channel, run, attempt, turn } => Output::Port(Out::Held(Peer::Host(
+            fleet::Request::AcknowledgeTurn { channel, run, attempt, turn } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::TurnKept { run, attempt, turn }),
             ))),
             fleet::Request::Cancel { channel, run, attempt } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Cancel { run, attempt }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Cancel { run, attempt }))))
             }
             fleet::Request::Refuse { channel, hello } => Output::Host(HostWork::Refuse { channel, hello }),
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
-                Output::Port(Out::Held(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn })))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn })))
             }
             fleet::Request::Drop { part } => {
                 forget_answer_part(part, &mut out);
@@ -396,9 +397,11 @@ pub(crate) fn tag_fleet(
                         Some(previous) => previous.max(message.number),
                         None => message.number,
                     });
-                    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+                    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(
+                        proof.clone(),
+                    ))))));
                 }
-                out.push(Output::Port(Out::Held(Peer::Host(
+                out.push(Output::Port(Request::Held(Peer::Host(
                     Channel(channel),
                     Down::Message { run, attempt, word: message },
                 ))));
@@ -443,7 +446,7 @@ pub(crate) fn tag_fleet(
                 append_account(core, env, accounts::Event::Refused { account, code, reason }, &mut out);
                 continue;
             }
-            fleet::Request::Grant { channel, run, attempt, grant } => Output::Port(Out::Held(Peer::Host(
+            fleet::Request::Grant { channel, run, attempt, grant } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
                 Down::Link(LinkDown::Grant { run, attempt, grant }),
             ))),
@@ -507,7 +510,7 @@ pub(crate) fn tag_fleet(
 
 pub(crate) fn forget_answer_part(part: Option<(contract::Connector, Token)>, out: &mut Queue<Output>) {
     if let Some((connector, part)) = part {
-        out.push(Output::Port(Out::Ask(connector, contract::Ask::Resources(resources::Ask::Forget { part }))));
+        out.push(Output::Port(Request::Ask(connector, contract::Ask::Resources(resources::Ask::Forget { part }))));
     }
 }
 
@@ -628,14 +631,16 @@ pub(crate) fn tag_account(
                 } else if let accounts::Request::Component(accounts::ToComponent::Close) = &request {
                     core.people.cancel_moves(None);
                 }
-                out.push(Output::Port(Out::Now(Peer::Account(request))));
+                out.push(Output::Port(Request::Now(Peer::Account(request))));
             }
             // The accounts family (protocol/store/keys.md, 1.4 item 9) keeps each record in the
             // decision that changes it.
             accounts::Request::Save { record } => {
-                out.push(Output::Port(Out::Write(Write::Save(Record::Accounts(record)))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Accounts(record)))));
             }
-            accounts::Request::Erase { key } => out.push(Output::Port(Out::Write(Write::Erase(Key::Accounts(key))))),
+            accounts::Request::Erase { key } => {
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Accounts(key)))))
+            }
             // People keeps the answer under the party's key, and replies once it is durable.
             accounts::Request::Answer { request, answer } => {
                 let outcome = super::party::account_requests::outcome(core, answer);
@@ -645,7 +650,7 @@ pub(crate) fn tag_account(
                 if let Some(number) = unused {
                     out.push(super::application_routes::unused(number));
                 }
-                work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+                work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
             }
         }
     }
@@ -953,7 +958,7 @@ fn claim_source(
         if terminal {
             proof.account_terminal = true;
         }
-        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }
     true
 }

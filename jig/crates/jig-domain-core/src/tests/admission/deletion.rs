@@ -1,6 +1,6 @@
 //! Core deletion decisions and kept-step recovery (jig/docs/design/domain/people/acts.md, 2).
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 
 use crate::engine::store as engine_store;
@@ -39,7 +39,7 @@ fn begin(core: &mut Core, limits: &Limits, project: u32, grace: Option<Duration>
 }
 
 fn outcome(core: &Core, mut work: Queue<Work>) -> people::Outcome {
-    let Some(Work::Event(Event::People(people::Event::Decided { request, outcome }))) = work.pop() else {
+    let Some(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome }))) = work.pop() else {
         panic!("one deletion answer")
     };
     assert_eq!(core.people_request(request).unwrap_or(request), Token::new(90));
@@ -57,8 +57,10 @@ fn collect(mut out: Queue<Output>) -> Box<[Output]> {
 
 fn removed_policy(request: &Output) -> bool {
     match request {
-        Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
-        Output::Port(Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => false,
+        Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
+        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
+            false
+        }
     }
 }
 
@@ -85,7 +87,7 @@ fn only_decided(out: Queue<Output>) {
 fn released_connectors(requests: &[Output]) -> Box<[u16]> {
     let mut connectors = List::uncapped();
     for request in requests {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project }),
         )) = request
@@ -666,13 +668,13 @@ fn a_period_or_recurring_start_for_a_closed_project_decides_nothing() {
     let out = step(
         &mut core,
         &environment(&limits),
-        Event::Application(application::In::Period { project: 1, period: 2, budget: 1, next: None }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 2, budget: 1, next: None }),
     );
     only_decided(out);
     let out = step(
         &mut core,
         &environment(&limits),
-        Event::Application(application::In::StartRecurring {
+        CoreEvent::Application(application::In::StartRecurring {
             project: 1,
             authority,
             template: tasks::RecurringTemplate { key: 1, batch: Box::new([]), overlap: tasks::RecurringOverlap::Skip },
@@ -807,7 +809,7 @@ fn a_load_and_link_deletion_waits_until_open_completes() {
 fn settle_notes(core: &mut Core, limits: &Limits, mut pending: Queue<Output>) -> Box<[Output]> {
     let mut requests = List::uncapped();
     while let Some(request) = pending.pop() {
-        if let Output::Port(Out::Held(held)) = &request
+        if let Output::Port(Request::Held(held)) = &request
             && let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
         {
             let mut follow = crate::routing::step_store(core, &environment(limits), point_answer(*owner, None, false));
@@ -846,12 +848,12 @@ fn a_kept_deletion_advances_after_fleet_inputs_and_timers() {
             step(
                 &mut core,
                 &environment(&limits),
-                Event::Fleet(fleet::Event::Acknowledge { run: Token::new(99), attempt: Token::new(1) }),
+                CoreEvent::Fleet(fleet::Event::Acknowledge { run: Token::new(99), attempt: Token::new(1) }),
             )
         };
         let mut loads = 0_u32;
         for request in collect(requests) {
-            if let Output::Port(Out::Held(held)) = request
+            if let Output::Port(Request::Held(held)) = request
                 && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Read(range), .. }) = held
                 && range.scope == crate::reads::Scope::TaskSummaries
             {
@@ -867,7 +869,7 @@ fn project_erasure_erases_its_newest_charter_set() {
     use crate::tests::project_charters::{erased, set};
     let (mut core, limits) = core();
     let env = environment(&limits);
-    drop(step(&mut core, &env, Event::Application(application::In::Charters(set(1)))));
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters(set(1)))));
     assert_eq!(core.project_charters(1), 1);
     let (_answer, mut out) = begin(&mut core, &limits, 1, None);
     deletion::tasks_erased(&mut core, &env, &mut out, 1);

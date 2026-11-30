@@ -39,7 +39,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
         core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
     authority.budget.spend = 1;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
             reads_project: false,
@@ -82,7 +82,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
 }
 
 fn end(world: &mut World, task: u64, by: tasks::Party) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
             reply: ReplyTo::new(Token::new(task)),
@@ -154,7 +154,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                 match rng.below(4) {
                     0 => {
                         newest += 1;
-                        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                        world.send(root::Event::Engine(jig_domain_core::Event::Application(
                             application::In::Charters(set(newest)),
                         )));
                     }

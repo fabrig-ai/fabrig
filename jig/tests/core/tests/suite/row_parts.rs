@@ -41,7 +41,7 @@ pub(super) fn query(kinds: &[u32], live: bool) -> d::TaskQuery {
 }
 
 fn read(world: &mut World, number: u64, query: d::TaskQuery) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(number)),
             sign_in: world.sign_in.expect("configured fixture"),
@@ -99,7 +99,7 @@ fn count(world: &World, watcher: u64) -> usize {
 }
 
 pub(super) fn open(world: &mut World, watcher: u64, query: d::TaskQuery) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("configured fixture"),
         subject: d::Watched::Query { query },
@@ -108,7 +108,7 @@ pub(super) fn open(world: &mut World, watcher: u64, query: d::TaskQuery) {
 }
 
 pub(super) fn ack(world: &mut World, watcher: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(watcher),
     })));
 }
@@ -119,7 +119,7 @@ fn answer(world: &mut World, connector: u16, ask: &core::PartsAsk) {
 }
 
 pub(super) fn close(world: &mut World, watcher: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch {
         watcher: Token::new(watcher),
     })));
     ack(world, watcher);
@@ -279,7 +279,7 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     );
     assert!(w.domain.take_parts().is_none(), "a busy watch retains its row without asking");
     close(&mut w, 601);
-    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher: Token::new(600) })));
+    w.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch { watcher: Token::new(600) })));
     answer(&mut w, one, &watch);
     assert_eq!(count(&w, 600), 0, "no late delivery for a closed watch");
     assert!(deliveries(&w).iter().any(|(_, value)| matches!(value, root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, .. }) if watcher.raw() == 600)));
@@ -303,7 +303,7 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
     );
     read(&mut w, 504, query(&[1], true));
     let (connector, ask) = w.domain.take_parts().expect("pending read");
-    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
+    w.send(root::Event::Engine(core::Event::Party(core::engine::party::In::SignOut {
         reply_to: ReplyTo::new(Token::new(950)),
         sign_in: w.sign_in.expect("sign-in"),
     })));

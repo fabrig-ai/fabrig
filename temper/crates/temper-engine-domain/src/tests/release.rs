@@ -10,7 +10,7 @@ fn release_answers_project_released_after_its_commit() {
     let connector = domain.config.forge_connector;
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut requests = Queue::uncapped();
-    requests.push(jig_domain_core::engine::Out::Ask(
+    requests.push(jig_domain_core::Request::Ask(
         Connector(connector),
         Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 }),
     ));

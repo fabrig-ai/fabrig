@@ -1,6 +1,6 @@
 //! Outputs to the application keep the mark of the decision that produced them.
 
-use super::{Engine, In, Out, SEED, application, config, engine, environment, fixtures, fresh_engine};
+use super::{Engine, Event, Request, SEED, application, config, engine, environment, fixtures, fresh_engine};
 use crate::engine::{Peer, party};
 use crate::{Limits, ProjectCharters, ProjectChartersFault, Record, Write};
 use jig_domain_contract::{
@@ -13,9 +13,9 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Token, Wall};
 
-fn enter(engine: &mut Engine, env: &Env<Limits>, input: application::In) -> Queue<Out> {
+fn enter(engine: &mut Engine, env: &Env<Limits>, input: application::In) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    engine::step(engine, env, In::Application(input), &mut out);
+    engine::step(engine, env, Event::Application(input), &mut out);
     out
 }
 
@@ -43,7 +43,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     fixtures::open_core(&mut engine.core, &env);
     let mut signed_in = Queue::uncapped();
     let sign_in = party::In::SignIn { until: None, held: None, reply_to: ReplyTo::new(REPLY), identity: owner };
-    engine::step(&mut engine, &env, In::Party(sign_in), &mut signed_in);
+    engine::step(&mut engine, &env, Event::Party(sign_in), &mut signed_in);
     let act = Act::one(
         Actor::Deployment { connector: SOURCE, key: [17; 16], reply: Some(ReplyTo::new(REPLY)) },
         ApplicationScope::Deployment,
@@ -54,10 +54,10 @@ fn project_creation_and_period_keep_distinct_decisions() {
     let mut projects = 0_u32;
     let mut acted = 0_u32;
     for output in &made {
-        if let Out::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })) = output {
+        if let Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })) = output {
             projects = projects.checked_add(1).expect("one project");
         }
-        if let Out::Held(Peer::Application(application::Out::Acted {
+        if let Request::Held(Peer::Application(application::Out::Acted {
             to,
             outcome: people::Outcome::ProjectMade { project: PROJECT },
         })) = output
@@ -78,7 +78,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     let mut renewed = false;
     let mut retired = false;
     for output in &out {
-        if let Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(row)))) = output
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(row)))) = output
             && row.funder == (tasks::Funder::Period { project: PROJECT, period: 2 })
             && row.numbers.budget == BUDGET
             && let Some(times) = row.period
@@ -86,13 +86,13 @@ fn project_creation_and_period_keep_distinct_decisions() {
         {
             renewed = true;
         }
-        if let Out::Write(Write::Save(Record::Tasks(tasks::Stored::ClosedLedger(row)))) = output
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::ClosedLedger(row)))) = output
             && row.funder == (tasks::Funder::Period { project: PROJECT, period: 1 })
             && row.closed
         {
             retired = true;
         }
-        if let Out::Held(Peer::Application(_)) | Out::Now(Peer::Application(_)) = output {
+        if let Request::Held(Peer::Application(_)) | Request::Now(Peer::Application(_)) = output {
             panic!("period changes funding, not projects: {output:?}");
         }
     }
@@ -116,7 +116,7 @@ fn stopping_and_settled_stopping_keep_their_held_reports() {
         engine::hosts::emit(&mut engine.core, &env, finishing, &mut out);
         let mut reports = Queue::uncapped();
         for output in &out {
-            if let Out::Held(Peer::Application(report)) = output {
+            if let Request::Held(Peer::Application(report)) = output {
                 reports.push(report);
             }
         }
@@ -152,7 +152,7 @@ fn charter_refusal_and_notes_index_are_now() {
             composed: Box::new([]),
         }),
     );
-    let Some(Out::Now(Peer::Application(application::Out::ChartersRefused {
+    let Some(Request::Now(Peer::Application(application::Out::ChartersRefused {
         project: UNKNOWN,
         revision: REVISION,
         fault: ProjectChartersFault::Unknown,
@@ -169,7 +169,7 @@ fn charter_refusal_and_notes_index_are_now() {
     let line = super::line(7);
     let loaded = super::notes_records(Box::new([Record::Notes(notes::Record::Line(line.clone()))]), false);
     let mut out = super::notes_terminal(&mut engine, &env, load, loaded);
-    let Some(Out::Now(Peer::Application(application::Out::Indexed { owner, lines, more }))) = out.pop() else {
+    let Some(Request::Now(Peer::Application(application::Out::Indexed { owner, lines, more }))) = out.pop() else {
         panic!("one immediate index answer");
     };
     assert_eq!((owner, lines.as_slice(), more), (OWNER, &[line][..], 0));

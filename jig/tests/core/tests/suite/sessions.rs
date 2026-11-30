@@ -380,7 +380,7 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
 
 pub(super) fn restart(world: &mut World, child: (u64, u64)) {
     world.restart_with(setup().configuration.expect("same configuration"));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -463,7 +463,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
             }]),
             running: core::settings::Running::Stays,
         });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(986)),
@@ -554,7 +554,7 @@ fn an_engine_stop_preserves_the_activation_and_session() {
     assert!(live_row(&world, run.0).activation_open);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.restart_with(config);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -684,7 +684,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
             }]),
             running: core::settings::Running::Stays,
         });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(986)),

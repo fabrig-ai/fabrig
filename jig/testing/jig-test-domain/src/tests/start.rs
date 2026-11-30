@@ -11,7 +11,7 @@ use ::core::mem;
 use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
-    engine::{In, Resume, store},
+    engine::{Resume, store},
     start::{Failure, Phase},
 };
 use jig_domain_people as people;
@@ -147,7 +147,7 @@ impl Host {
                             if self.cut_wires {
                                 return;
                             }
-                            crate::step(&mut self.domain, &self.env, Event::Engine(In::Resume(continuation)));
+                            crate::step(&mut self.domain, &self.env, Event::Engine(core::Event::Resume(continuation)));
                         }
                     }
                     Request::Deliver(Delivery::System {
@@ -533,7 +533,7 @@ fn wires_commit_holds_its_continuation_before_any_connector_read() {
     let _released = host.domain.journal.release(&mut held);
     let Some(Delivery::Resume(continuation)) = held.pop() else { panic!("Wires holds its own continuation") };
     assert!(held.is_empty());
-    crate::step(&mut host.domain, &host.env, Event::Engine(In::Resume(continuation)));
+    crate::step(&mut host.domain, &host.env, Event::Engine(core::Event::Resume(continuation)));
     assert_eq!(host.domain.start_phase(), None);
     let mut released = Queue::uncapped();
     crate::release(&mut host.domain, &host.env, &mut released);

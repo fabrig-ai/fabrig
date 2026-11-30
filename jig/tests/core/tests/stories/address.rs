@@ -182,7 +182,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
             jig_domain_contract::ops::Op::TakePerson { task },
         ),
     );
-    w.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,
@@ -237,7 +237,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
         })))
     );
     assert_eq!(live_row(&w, task), &before, "every owner field remains unchanged");
-    w.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    w.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,

@@ -143,7 +143,7 @@ fn a_turn_failure_rechecks_its_sign_in() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::SignOut { sign_in: 10, reply_to: ReplyTo::new(Token::new(91)) }),
+        CoreEvent::People(people::Event::SignOut { sign_in: 10, reply_to: ReplyTo::new(Token::new(91)) }),
     );
     assert_eq!(
         loaded_answer(&mut core, &limits, load, failure(owner, crate::reads::TurnFailure::Malformed)),
@@ -256,7 +256,11 @@ fn beside_a_line_of_an_invisible_task_is_unknown() {
     use crate::reads::{Answer, Read, Side, Why};
     for side in [Side::Earlier, Side::Later] {
         let (mut core, limits) = watch_core();
-        watch_outputs(&mut core, &limits, Event::People(people::Event::Roles { project: 1, holdings: Box::new([]) }));
+        watch_outputs(
+            &mut core,
+            &limits,
+            CoreEvent::People(people::Event::Roles { project: 1, holdings: Box::new([]) }),
+        );
         let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
             read_start(&mut core, &limits, 10, Read::ActivityBeside { task: 1, position: 3, side })
         else {

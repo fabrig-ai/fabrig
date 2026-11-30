@@ -5,7 +5,6 @@ use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops::{Amending, Batch, Op, Proposed, Refused, Why, party};
 use jig_domain_core as core;
-use jig_domain_core::engine::Out;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -150,7 +149,7 @@ pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision
         jig::Up::Procedures(jig::procedures::Up::Step { task, step, code: u32::from(code), decision }),
     );
     let actual: Vec<_> = actual.iter().collect();
-    let expected = Out::Ask(
+    let expected = core::Request::Ask(
         jig_domain_contract::Connector(connector),
         jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task, step, why: Refused { at: None, why } }),
     );
@@ -158,8 +157,8 @@ pub(super) fn assert_refused(world: &mut World, task: u64, offset: u64, decision
     assert!(
         matches!(
             (&expected, actual[0]),
-            (Out::Ask(jig_domain_contract::Connector(wanted), want),
-             Out::Ask(jig_domain_contract::Connector(got), got_ask)) if wanted == got && want == got_ask
+            (core::Request::Ask(jig_domain_contract::Connector(wanted), want),
+             core::Request::Ask(jig_domain_contract::Connector(got), got_ask)) if wanted == got && want == got_ask
         ),
         "expected {expected:?}, got {actual:?}"
     );

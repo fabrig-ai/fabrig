@@ -7,7 +7,7 @@
 )]
 use crate::engine::application;
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_link::{
     Bounds, CountKind, EndpointBound, Form, GrantTable, Hello, Hosting, Login, LoginMethod, LoginState, Phase, Scheme,
@@ -592,7 +592,7 @@ fn a_due_procedure_steps_before_a_due_agent() {
         let requests = fire(&mut core, &env, Timer::Activate);
         let mut started = None;
         for request in &requests {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 _,
                 jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, .. }),
             )) = request
@@ -612,7 +612,7 @@ fn make_due_batch(core: &mut Core, env: &Env<Limits>, creator: tasks::Party, bat
     drop(step(
         core,
         env,
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
@@ -1086,7 +1086,7 @@ fn a_held_tasks_due_context_leaves_the_queue() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
+        CoreEvent::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Uncertain { entry: 1 } }),
     ));
     assert!(core.take_due(core.run_now, core.run_wall).is_none());
     assert!(core.due.is_empty());
@@ -1168,7 +1168,7 @@ fn a_progress_count_leaves_due_task_watches_unmarked() {
     step(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::from_nanos(1), limits },
-        Event::Fleet(fleet::Event::Observe {
+        CoreEvent::Fleet(fleet::Event::Observe {
             channel: fixtures::ENGINE,
             run: Token::new(2),
             attempt: Token::new(7),
@@ -2029,7 +2029,7 @@ fn crossed_callback(worked: bool) -> (u32, u32, tasks::End) {
     };
     // Exercise the parent's handling of either fleet terminal while its
     // restored proof is still unworked and no worker has reported it.
-    drop(step(&mut core, &env, Event::Fleet(fleet::Event::Cross { worker: None, reply_to, run, attempt, worked })));
+    drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Cross { worker: None, reply_to, run, attempt, worked })));
     env.now = env.now.saturating_add(env.limits.fleet.grace);
     env.wall = Wall::from_nanos(env.limits.fleet.grace.as_nanos());
     drop(fire(&mut core, &env, Timer::Fleet));
@@ -2118,7 +2118,7 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
     assert!(task.parked_result.is_none());
     assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
     for request in &out {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(
             tasks::Stored::Result(_) | tasks::Stored::Ended(_),
         )))) = request
         {
@@ -2273,7 +2273,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     );
     let mut asked = false;
     for request in &out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
             contract::Ask::Parts(parts::Ask::Claim { task: OPEN_TASK, attempt: named, part: asked_part }),
         )) = request
@@ -2297,7 +2297,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     );
     let mut dropped = false;
     for request in &out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
             contract::Ask::Parts(parts::Ask::Drop { task: OPEN_TASK, part: dropped_part }),
         )) = request
@@ -2305,7 +2305,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
             assert_eq!(*dropped_part, part);
             dropped = true;
         }
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Hosting(Assemble::Claimed(_)) = held
         {
             panic!("the moved alternative cannot claim");
@@ -2993,7 +2993,7 @@ fn a_program_fault_rechecks_an_already_checked_claim() {
     drop(step(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
-        Event::Fleet(fleet::Event::Untooled {
+        CoreEvent::Fleet(fleet::Event::Untooled {
             run: Token::new(OPEN_TASK),
             channel: FIRST,
             source: SourceName::new(b"personal").unwrap(),
@@ -3137,7 +3137,7 @@ fn a_checked_or_resigned_login_reopens_the_tasks_program_place() {
             drop(step(
                 &mut core,
                 &env,
-                Event::Fleet(fleet::Event::Check { channel: FIRST, name: SourceName::new(b"personal").unwrap() }),
+                CoreEvent::Fleet(fleet::Event::Check { channel: FIRST, name: SourceName::new(b"personal").unwrap() }),
             ));
         } else {
             inventory(&mut core, &limits, FIRST, Box::new([login(b"personal", LoginState::NotSignedIn)]));
@@ -3164,7 +3164,7 @@ fn a_program_fault_preserves_the_holders_source_order_on_its_worker() {
     drop(step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Sources { sources: Box::new([SourceName::new(b"personal").unwrap()]) }),
+        CoreEvent::Fleet(fleet::Event::Sources { sources: Box::new([SourceName::new(b"personal").unwrap()]) }),
     ));
     host_with_logins(
         &mut core,
@@ -3239,7 +3239,7 @@ fn a_settling_core_leaves_a_waiting_attempt_unplaced_after_a_slot_frees() {
             .any(|request| { if let fleet::Request::Assign { run, .. } = request { run.raw() == 1 } else { false } })
     );
     while out.pop().is_some() {}
-    drop(step(&mut core, &env, Event::Application(application::In::Settling)));
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Settling)));
     for event in [
         fleet::Event::Answer {
             channel: placement.channel,
@@ -3324,7 +3324,7 @@ fn the_bound_alarm_counts_two_hours_from_an_unmoved_account_reset() {
     drop(step(
         &mut core,
         &start,
-        Event::Account(accounts::Event::Limited { account: 1, reset: Some(Time::from_nanos(reset)) }),
+        CoreEvent::Account(accounts::Event::Limited { account: 1, reset: Some(Time::from_nanos(reset)) }),
     ));
     let at = reset + Duration::from_secs(2 * 3_600).as_nanos();
     assert_eq!(core.inspection_wait_bound(TASK), Some(Time::from_nanos(at)));

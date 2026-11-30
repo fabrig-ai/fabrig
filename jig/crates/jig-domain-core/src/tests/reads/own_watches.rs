@@ -1,6 +1,6 @@
 //! The core names own watch subjects from live and restored sign-ins (protocol/client/README.md, 5).
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::tests::*;
 use jig_domain_contract as contract;
@@ -18,7 +18,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let out = watch_outputs(
         core,
         limits,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(90)),
@@ -29,8 +29,8 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
     let mut records = List::with_capacity(u32::try_from(out.len()).expect("bounded sign-in outputs"));
     for request in out {
         match request {
-            Output::Port(Out::Write(Write::Save(record))) => records.push(record).expect("decision records"),
-            Output::Port(Out::Held(value)) => {
+            Output::Port(Request::Write(Write::Save(record))) => records.push(record).expect("decision records"),
+            Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
                     reply: people::Reply::SignedIn { sign_in: number, .. },
                     ..
@@ -40,15 +40,15 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
                 }
             }
             Output::Port(
-                Out::Write(
+                Request::Write(
                     Write::Erase(_)
                     | Write::Wires
                     | Write::CopySettingsRevision(_)
                     | Write::DropHistory { .. }
                     | Write::DropTranscript { .. },
                 )
-                | Out::Ask(..)
-                | Out::Now(_),
+                | Request::Ask(..)
+                | Request::Now(_),
             )
             | Output::Host(_) => {}
         }
@@ -81,7 +81,7 @@ fn started_signed_core() -> (Core, Limits, u64, Box<[Record]>) {
         seeded.len().checked_add(u32::try_from(records.len()).expect("sign-in records")).expect("saved records"),
     );
     while let Some(request) = seeded.pop() {
-        if let Output::Port(Out::Write(Write::Save(record))) = request {
+        if let Output::Port(Request::Write(Write::Save(record))) = request {
             saved.push(record).expect("saved records");
         }
     }
@@ -96,7 +96,7 @@ fn open(core: &mut Core, limits: &Limits, sign_in: u64, watcher: u64, subject: W
     watch_outputs(
         core,
         limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(watcher),
             sign_in,
             subject,
@@ -111,7 +111,7 @@ fn named(core: &Core, watcher: u64) -> &Subject {
 }
 
 fn frame_party(out: &[Output]) -> u64 {
-    let Output::Port(Out::Held(value)) = &out[0] else { panic!("held delivery") };
+    let Output::Port(Request::Held(value)) = &out[0] else { panic!("held delivery") };
     let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = value else { panic!("document delivery") };
     let Document::Frame(frame) = document.as_ref() else { panic!("frame delivery") };
     frame.party
@@ -135,12 +135,12 @@ fn an_own_subject_names_the_sign_ins_party() {
         drop(watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
+            CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
         ));
         drop(watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+            CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
         ));
     }
 }
@@ -162,7 +162,7 @@ fn an_own_subject_after_a_restart_names_the_restored_sign_ins_party() {
                 assert!(restored.restore_policy(&limits, project, name, value));
             }
             Record::People(record) => {
-                drop(watch_outputs(&mut restored, &limits, Event::People(people::Event::Restore { record })));
+                drop(watch_outputs(&mut restored, &limits, CoreEvent::People(people::Event::Restore { record })));
             }
             Record::Core(record) => {
                 assert_ne!(restored.restore_core(record, &limits), Restored::Rejected);
@@ -199,7 +199,7 @@ fn an_own_subject_of_an_ended_sign_in_is_refused_signed_out() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::SignOut { sign_in, reply_to: ReplyTo::new(Token::new(91)) }),
+        CoreEvent::People(people::Event::SignOut { sign_in, reply_to: ReplyTo::new(Token::new(91)) }),
     ));
     for (label, subject) in [
         ("Frame", Watched::Frame),
@@ -229,7 +229,7 @@ fn watching_accounts() -> (Core, Limits) {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     ));
     drop(finish_watch_outputs(&mut core, &limits));
     (core, limits)
@@ -259,24 +259,24 @@ fn hello() -> fleet::Event {
 #[test]
 fn a_fleet_hello_marks_an_open_accounts_watch() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(hello())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(hello())));
     assert!(accounts_marked(&core));
 }
 
 #[test]
 fn a_fleet_loss_marks_an_open_accounts_watch() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(hello())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(hello())));
     drop(finish_watch_outputs(&mut core, &limits));
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(fleet::Event::Lost { channel: Token::new(77) })));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(77) })));
     assert!(accounts_marked(&core));
 }
 
 #[test]
 fn a_host_grace_expiry_marks_an_open_accounts_watch() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(fleet::Event::Loaded)));
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(listed_host())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(fleet::Event::Loaded)));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(listed_host())));
     drop(finish_watch_outputs(&mut core, &limits));
     let now = core.fleet.next_deadline().expect("adopted worker grace");
     drop(fire(&mut core, &Env { now, wall: Wall::EPOCH, limits }, Timer::Fleet));
@@ -289,7 +289,7 @@ fn a_role_change_marks_an_open_accounts_watch() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Roles {
+        CoreEvent::People(people::Event::Roles {
             project: people::DEPLOYMENT,
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
         }),
@@ -300,12 +300,12 @@ fn a_role_change_marks_an_open_accounts_watch() {
 #[test]
 fn a_period_ledger_save_leaves_an_accounts_watch_unmarked() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Check)));
-    drop(watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Restored)));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Check)));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Restored)));
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::OpenPeriod {
+        CoreEvent::Tasks(tasks::Event::OpenPeriod {
             reply_to: ReplyTo::new(Token::new(91)),
             project: 1,
             period: 1,
@@ -314,7 +314,7 @@ fn a_period_ledger_save_leaves_an_accounts_watch_unmarked() {
     );
     let mut saved = false;
     for request in &out {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(_))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ledger(_))))) = request {
             saved = true;
         }
     }
@@ -328,7 +328,7 @@ fn an_attempt_acknowledgement_leaves_an_accounts_watch_unmarked() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Acknowledge { run: Token::new(90), attempt: Token::new(92) }),
+        CoreEvent::Fleet(fleet::Event::Acknowledge { run: Token::new(90), attempt: Token::new(92) }),
     ));
     assert!(!accounts_marked(&core));
 }
@@ -352,28 +352,28 @@ fn busy() -> fleet::Event {
 #[test]
 fn a_host_drain_marks_an_open_accounts_watch() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(listed_host())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(listed_host())));
     drop(finish_watch_outputs(&mut core, &limits));
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(busy())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(busy())));
     assert!(accounts_marked(&core));
 }
 
 #[test]
 fn lifting_a_host_drain_marks_an_open_accounts_watch() {
     let (mut core, limits) = watching_accounts();
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(listed_host())));
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(busy())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(listed_host())));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(busy())));
     drop(finish_watch_outputs(&mut core, &limits));
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Cancel { run: Token::new(90), attempt: Token::new(92) }),
+        CoreEvent::Fleet(fleet::Event::Cancel { run: Token::new(90), attempt: Token::new(92) }),
     ));
     assert!(!accounts_marked(&core), "fencing keeps the draining slot until its host answers");
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Answer {
+        CoreEvent::Fleet(fleet::Event::Answer {
             channel: Token::new(77),
             run: Token::new(90),
             attempt: Token::new(92),
@@ -388,12 +388,15 @@ fn lifting_a_host_drain_marks_an_open_accounts_watch() {
 fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
     let (mut core, limits, sign_in, _) = signed_core();
     let to = Token::new(987);
-    let out =
-        watch_outputs(&mut core, &limits, Event::People(people::Event::Whose { reply_to: ReplyTo::new(to), sign_in }));
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::People(people::Event::Whose { reply_to: ReplyTo::new(to), sign_in }),
+    );
     let mut replies = 0_u32;
     for request in out {
         match request {
-            Output::Port(Out::Held(value)) => {
+            Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply {
                     to: destination,
                     reply: people::Reply::Signer(signer),
@@ -404,26 +407,29 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                     replies = replies.saturating_add(1);
                 }
             }
-            Output::Port(Out::Write(_)) => panic!("Whose writes nothing"),
-            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_)) => panic!("Whose writes nothing"),
+            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(replies, 1);
-    drop(watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping)));
-    let out =
-        watch_outputs(&mut core, &limits, Event::People(people::Event::Whose { reply_to: ReplyTo::new(to), sign_in }));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Stopping)));
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::People(people::Event::Whose { reply_to: ReplyTo::new(to), sign_in }),
+    );
     let mut answered = false;
     for request in out {
         match request {
-            Output::Port(Out::Held(value)) => {
+            Output::Port(Request::Held(value)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply { to: destination, reply }) = value {
                     assert_eq!(destination.into_token(), to);
                     assert_eq!(reply, people::Reply::Again(people::Again::NotReady));
                     answered = true;
                 }
             }
-            Output::Port(Out::Write(_)) => panic!("Whose writes nothing while stopping"),
-            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_)) => panic!("Whose writes nothing while stopping"),
+            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(answered);
@@ -442,12 +448,12 @@ fn a_delivered_watch_permits_idle_but_an_unanswered_request_does_not() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
     ));
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     ));
     let _committed = core.counters.next_commit();
     assert!(core.flights.is_empty());
@@ -460,7 +466,7 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
     let mut out = watch_outputs(
         &mut core,
         &limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in, key: [2; 16] },
                 people::ApplicationScope::Own,
@@ -472,7 +478,7 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
     );
     let mut application = None;
     for row in &mut out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Requests(contract::requests::Ask::Decide { request, token, .. }),
         )) = row

@@ -3,7 +3,7 @@
 use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
-use crate::engine::{self, Engine, In, Out};
+use crate::engine::{self, Engine, Event, Request};
 use crate::routing::run::{briefs::Sections, preparation};
 use crate::tests::*;
 use jig_domain_contract::{Connector, parts};
@@ -81,7 +81,7 @@ fn agent_with_holds(serving: &[u16], sections: u32, holdings: Box<[tasks::Holdin
     (Engine::from_core(core), Env { now: Time::from_nanos(17), wall: Wall::EPOCH, limits })
 }
 
-fn step(engine: &mut Engine, env: &Env<Limits>, input: In) -> Box<[Out]> {
+fn step(engine: &mut Engine, env: &Env<Limits>, input: Event) -> Box<[Request]> {
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     let mut outputs = List::with_capacity(out.len());
@@ -91,17 +91,17 @@ fn step(engine: &mut Engine, env: &Env<Limits>, input: In) -> Box<[Out]> {
     outputs.into_boxed()
 }
 
-fn answer(engine: &mut Engine, env: &Env<Limits>, connector: u16, up: parts::Up) -> Box<[Out]> {
-    step(engine, env, In::Connector(Connector(connector), contract::Up::Parts(up)))
+fn answer(engine: &mut Engine, env: &Env<Limits>, connector: u16, up: parts::Up) -> Box<[Request]> {
+    step(engine, env, Event::Connector(Connector(connector), contract::Up::Parts(up)))
 }
 
-pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Out]> {
+pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[Request]> {
     prepare(&mut engine.core, &env.limits, task);
     let load = fixture_window(&mut engine.core, task, (1, 1));
     let mut out = step(
         engine,
         env,
-        In::Store(engine_store::In::Loaded {
+        Event::Store(engine_store::In::Loaded {
             load,
             result: engine_store::Answer::Rows(engine_store::Rows::Turns { turns: Box::new([]), more: false }),
         }),
@@ -109,15 +109,17 @@ pub(in crate::tests) fn finish_index(engine: &mut Engine, env: &Env<Limits>, tas
     for _ in 0..env.limits.notes.scopes {
         let Some(next) = notes_load(&out) else { break };
         assert!(parts_asks(&out).is_empty(), "no ask before the notes index is in");
-        out = step(engine, env, In::Store(point_answer(next, None, false)));
+        out = step(engine, env, Event::Store(point_answer(next, None, false)));
     }
     out
 }
 
-fn notes_load(out: &[Out]) -> Option<Token> {
+fn notes_load(out: &[Request]) -> Option<Token> {
     for request in out {
-        if let Out::Held(engine::Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) })) =
-            request
+        if let Request::Held(engine::Peer::Store(engine_store::Out::Load {
+            load,
+            range: engine_store::Range::Notes(_),
+        })) = request
         {
             return Some(*load);
         }
@@ -125,20 +127,20 @@ fn notes_load(out: &[Out]) -> Option<Token> {
     None
 }
 
-fn parts_asks(out: &[Out]) -> List<(u16, &parts::Ask)> {
+fn parts_asks(out: &[Request]) -> List<(u16, &parts::Ask)> {
     let mut asks = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Ask(Connector(number), contract::Ask::Parts(ask)) = request {
+        if let Request::Ask(Connector(number), contract::Ask::Parts(ask)) = request {
             asks.push((*number, ask)).unwrap();
         }
     }
     asks
 }
 
-fn now(out: &[Out]) -> List<&Out> {
+fn now(out: &[Request]) -> List<&Request> {
     let mut outputs = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Now(engine::Peer::Application(_)) = request {
+        if let Request::Now(engine::Peer::Application(_)) = request {
             outputs.push(request).unwrap();
         }
     }
@@ -146,7 +148,7 @@ fn now(out: &[Out]) -> List<&Out> {
 }
 
 pub(super) fn agent_assignment(request: &Output) -> Option<&Assignment> {
-    if let Output::Port(Out::Held(held)) = request
+    if let Output::Port(Request::Held(held)) = request
         && let Peer::Hosting(Assemble::Claimed(claimed)) = held
         && let ClaimedRun::Agent { assignment, .. } = &claimed.run
     {
@@ -155,19 +157,19 @@ pub(super) fn agent_assignment(request: &Output) -> Option<&Assignment> {
     None
 }
 
-fn claimed(out: &[Out]) -> List<&Claimed> {
+fn claimed(out: &[Request]) -> List<&Claimed> {
     let mut runs = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request {
+        if let Request::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request {
             runs.push(value.as_ref()).unwrap();
         }
     }
     runs
 }
 
-fn brief_assignment(out: &[Out]) -> &Assignment {
+fn brief_assignment(out: &[Request]) -> &Assignment {
     for request in out {
-        if let Out::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request
+        if let Request::Held(engine::Peer::Hosting(Assemble::Claimed(value))) = request
             && let ClaimedRun::Agent { assignment, .. } = &value.run
         {
             return assignment;
@@ -176,7 +178,7 @@ fn brief_assignment(out: &[Out]) -> &Assignment {
     panic!("held agent assignment: {out:?}");
 }
 
-fn prepared(out: &[Out], task: u64) -> u64 {
+fn prepared(out: &[Request], task: u64) -> u64 {
     assert!(parts_asks(out).is_empty(), "no workspace asks for a workspace-less run");
     let runs = claimed(out);
     let [run] = runs.as_slice() else { panic!("one claimed run in this decision: {out:?}") };
@@ -305,7 +307,7 @@ fn judged(
     attempt: u64,
     part: Token,
     taken: bool,
-) -> Box<[Out]> {
+) -> Box<[Request]> {
     answer(engine, env, connector, parts::Up::Claim { task: TASK, attempt, part, taken })
 }
 
@@ -425,15 +427,15 @@ fn assert_effects_hold(engine: &Engine) {
     assert!(!engine.core().claiming.contains_key(&TASK));
 }
 
-fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size: u32) -> Box<[Out]> {
+fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size: u32) -> Box<[Request]> {
     answer(engine, env, SERVING, parts::Up::Sized { task, section, size })
 }
 
-fn planned(engine: &mut Engine, env: &Env<Limits>, task: u64, sections: Box<[parts::Section]>) -> Box<[Out]> {
+fn planned(engine: &mut Engine, env: &Env<Limits>, task: u64, sections: Box<[parts::Section]>) -> Box<[Request]> {
     answer(engine, env, SERVING, parts::Up::Planned { task, sections, workspace: parts::Workspace::None })
 }
 
-fn drops(out: &[Out], task: u64) -> List<Token> {
+fn drops(out: &[Request], task: u64) -> List<Token> {
     let mut dropped = List::with_capacity(u32::try_from(out.len()).unwrap());
     for &(connector, ask) in &parts_asks(out) {
         if let parts::Ask::Drop { task: gone, part: section } = ask {
@@ -563,7 +565,7 @@ fn a_required_plan_with_too_few_slots_fails_permanently_and_drops_all_sections()
     finish_index(&mut engine, &env, TASK);
     let out = planned(&mut engine, &env, TASK, pair());
     assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
-    let [Out::Now(engine::Peer::Application(application::Out::BriefFailed { task: TASK, failure }))] =
+    let [Request::Now(engine::Peer::Application(application::Out::BriefFailed { task: TASK, failure }))] =
         now(&out).as_slice()
     else {
         panic!("permanent failure: {out:?}")
@@ -594,7 +596,8 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
     let out = planned(&mut engine, &env, 4, pair());
     assert_eq!(drops(&out, 4).as_slice(), [HOME, PULL]);
     let notes = now(&out);
-    let [Out::Now(engine::Peer::Application(application::Out::BriefFailed { task: 4, failure }))] = notes.as_slice()
+    let [Request::Now(engine::Peer::Application(application::Out::BriefFailed { task: 4, failure }))] =
+        notes.as_slice()
     else {
         panic!("capacity failure: {out:?}")
     };
@@ -617,7 +620,7 @@ fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief
     step_core_for_test(
         &mut engine,
         &env,
-        Event::Tasks(tasks::Event::PreparationWaiting { task: TASK }),
+        CoreEvent::Tasks(tasks::Event::PreparationWaiting { task: TASK }),
         &mut Queue::uncapped(),
     );
     assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
@@ -631,7 +634,7 @@ fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief
     for _ in 0..env.limits.notes.scopes {
         let Some(load) = notes_load(&out) else { break };
         assert!(parts_asks(&out).is_empty(), "no connector plans before the notes index is ready");
-        out = step(&mut engine, &env, In::Store(point_answer(load, None, false)));
+        out = step(&mut engine, &env, Event::Store(point_answer(load, None, false)));
     }
     let [(SERVING, parts::Ask::Plan(plan))] = parts_asks(&out).as_slice() else {
         panic!("one plan for the replacement: {out:?}")
@@ -678,7 +681,7 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
         step_core_for_test(
             &mut engine,
             &env,
-            Event::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget }),
+            CoreEvent::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget }),
             &mut out,
         );
         let out = out.into_boxed();
@@ -747,7 +750,8 @@ fn unawaited_plans_are_dropped_and_unawaited_sizes_are_ignored() {
 
 #[test]
 fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
-    for event in [Event::Application(application::In::Stopping), Event::Application(application::In::Settling)] {
+    for event in [CoreEvent::Application(application::In::Stopping), CoreEvent::Application(application::In::Settling)]
+    {
         let (mut engine, env) = agent(&[SERVING], 6);
         finish_index(&mut engine, &env, TASK);
         planned(&mut engine, &env, TASK, pair());

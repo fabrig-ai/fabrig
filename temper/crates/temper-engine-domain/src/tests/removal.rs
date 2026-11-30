@@ -2,11 +2,8 @@
 //! (temper/docs/design/domain/forge/adoption-connection.md, 1).
 
 use jig_domain_contract::{Connector, Up, procedures};
+use jig_domain_core as core;
 use jig_domain_core::test_access;
-use jig_domain_core::{
-    self as core,
-    engine::{In, Out},
-};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -100,14 +97,14 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
         assert_eq!(connector, Connector(domain.config.forge_connector));
         assert!(domain.work.is_empty());
         let mut cancelled = false;
-        let mut outputs = crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up));
+        let mut outputs = crate::engine::step(&mut domain.engine, &env, core::Event::Connector(connector, up));
         for event in [tasks::Event::EffectsSettled { task }, tasks::Event::Settled { task }] {
             for output in super::drive_task(&mut domain, &env, event).into_boxed() {
                 outputs.push(output);
             }
         }
         for output in &outputs {
-            if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row)))) = output {
+            if let core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row)))) = output {
                 assert_eq!(row.number, task);
                 let tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) = row.phase else {
                     panic!("cancel ends the procedure as cancelled");

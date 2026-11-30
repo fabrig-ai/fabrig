@@ -1,5 +1,5 @@
 //! The procedure refusal and its durable room condition leave the core together.
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops::{Refused, Why};
@@ -30,7 +30,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Procedure {
+        CoreEvent::Tasks(tasks::Event::Procedure {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(1)),
             task: 1,
@@ -47,12 +47,12 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
     let mut refused = 0_u32;
     while let Some(request) = out.pop() {
         match request {
-            Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
+            Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
                 assert_eq!(row.room_wait, Some(wait));
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
                 saved = saved.checked_add(1).unwrap();
             }
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 contract::Connector(1),
                 contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task: 1, step, why }),
             )) => {
@@ -61,7 +61,8 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
             }
-            Output::Port(Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            | Output::Host(_) => {}
         }
     }
     assert_eq!((saved, refused), (1, 1));
@@ -107,7 +108,7 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
     drop(step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             by: tasks::Party::Person(1),
             reply_to: ReplyTo::new(Token::new(2)),
             operation: tasks::Cancel { task: 1, reason: Box::new([]), grace: None, message: None },

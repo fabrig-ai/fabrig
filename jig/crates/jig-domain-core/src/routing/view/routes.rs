@@ -10,7 +10,7 @@
 //! | Delivered | child clears its in-flight mark | next current held delivery if changed |
 //! | Unwatch | child closes after outstanding terminals | held watch ending |
 
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     Core, Limits, Output, WatchBinding, WatchRefusal, WatchedSubject,
     documents::{self, Missing, Subject, SubjectShape, Watched, Window},
@@ -151,7 +151,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 if let Some((connector, subject, scope, party, window)) = application_subject(core, watcher)
                     && !watch_closed(core, watcher)
                 {
-                    out.push(Output::Port(Out::Ask(
+                    out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
                         contract::Ask::Parts(contract::parts::Ask::Document { watcher, scope, subject, party, window }),
                     )));
@@ -204,15 +204,17 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
             views::Request::Make { .. } => unreachable!("construction answered within the step"),
             views::Request::Deliver { watcher, .. } => match application_subject(core, watcher) {
                 Some((connector, subject, _, _, _)) => {
-                    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::ApplicationDelivery {
-                        watcher: core.watcher(watcher).expect("bound watcher"),
-                        connector,
-                        subject,
-                    }))));
+                    out.push(Output::Port(Request::Held(Peer::Party(
+                        crate::engine::party::Out::ApplicationDelivery {
+                            watcher: core.watcher(watcher).expect("bound watcher"),
+                            connector,
+                            subject,
+                        },
+                    ))));
                 }
                 None => {
                     let document = documents.remove(&watcher).expect("delivery follows construction");
-                    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
+                    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
                         watcher: core.watcher(watcher).expect("bound watcher"),
                         document: Box::new(document),
                     }))));
@@ -227,7 +229,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 let why = match refusal {
                     views::Refusal::Busy => WatchRefusal::Busy,
                 };
-                out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused {
+                out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::WatchRefused {
                     watcher: external,
                     why,
                 }))));
@@ -237,7 +239,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
                 crate::reads::withheld::live(core, binding.party, *task, &mut call, &mut writing);
-                out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::RunText {
+                out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     turn,
                     from,
@@ -264,12 +266,12 @@ fn watch_ended(core: &mut Core, watcher: Token, why: views::End) -> Output {
         None => party::Out::WatchEnded { watcher: external, why },
     };
     forget_watch(core, watcher);
-    Output::Port(Out::Held(Peer::Party(value)))
+    Output::Port(Request::Held(Peer::Party(value)))
 }
 
 fn refused(watcher: Token, why: WatchRefusal) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
+    out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
     out
 }
 
@@ -277,11 +279,11 @@ fn refused_subject(watcher: Token, subject: &Subject, why: WatchRefusal) -> Queu
     match subject.shape() {
         SubjectShape::Application { connector, subject, .. } => {
             let mut out = Queue::uncapped();
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::DropDocument { subject }),
             )));
-            out.push(Output::Port(Out::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
+            out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::WatchRefused { watcher, why }))));
             out
         }
         SubjectShape::Run(_) | SubjectShape::Retained(_) | SubjectShape::Chips | SubjectShape::Other => {
@@ -770,7 +772,7 @@ pub(crate) fn retained_made(
         match child.pop().expect("made output count") {
             views::Request::Deliver { .. } => {
                 let document = document.expect("ready retained document");
-                out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
+                out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     document: Box::new(document),
                 }))));
@@ -779,7 +781,7 @@ pub(crate) fn retained_made(
             views::Request::Ended { end, .. } => {
                 let external = core.watcher(watcher).expect("bound watcher");
                 forget_watch(core, watcher);
-                out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::WatchEnded {
+                out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::WatchEnded {
                     watcher: external,
                     why: end,
                 }))));
@@ -811,7 +813,7 @@ pub(crate) fn parts_made(
     let mut document = document.ok();
     while let Some(request) = child.pop() {
         if let views::Request::Deliver { watcher } = request {
-            out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Delivery {
+            out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Delivery {
                 watcher: core.watcher(watcher).expect("bound parts watcher"),
                 document: Box::new(document.take().expect("ready parts document")),
             }))));

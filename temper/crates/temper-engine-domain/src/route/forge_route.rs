@@ -29,7 +29,7 @@ use jig_domain_contract::{
     Ask, Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources, topics,
 };
 use jig_domain_core::effects::connector::EffectDescription;
-use jig_domain_core::engine::Out;
+use jig_domain_core::engine;
 
 pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
@@ -169,8 +169,7 @@ pub(crate) fn restore_page(
                 // Keep the full store key, including its slot, as temper's typed refusal.
                 domain.stop_start(crate::StartStop::Setting(key));
                 let connector = Connector(domain.config.forge_connector);
-                let routed =
-                    crate::engine::step(&mut domain.engine, env, jig_domain_core::engine::In::Connector(connector, up));
+                let routed = crate::engine::step(&mut domain.engine, env, engine::Event::Connector(connector, up));
                 super::route_engine_requests(domain, env, decision, routed);
                 return;
             }
@@ -612,10 +611,9 @@ pub(crate) fn subscribe_call(
 
 /// Take an in-place topics notification without draining work queued before it.
 pub(super) fn topic_exchange(domain: &mut Domain, env: &Env<Limits>, up: topics::Up) -> topics::Ask {
-    use jig_domain_core::engine::In;
     let connector = Connector(domain.config.forge_connector);
-    let mut outputs = crate::engine::step(&mut domain.engine, env, In::Connector(connector, Up::Topics(up)));
-    let Some(Out::Ask(source, Ask::Topics(answer))) = outputs.pop() else {
+    let mut outputs = crate::engine::step(&mut domain.engine, env, engine::Event::Connector(connector, Up::Topics(up)));
+    let Some(engine::Request::Ask(source, Ask::Topics(answer))) = outputs.pop() else {
         unreachable!("the engine answers the synchronous topic request");
     };
     assert_eq!(source, connector, "topic request's connector");
@@ -1841,7 +1839,7 @@ fn watch_change(domain: &mut Domain, env: &Env<Limits>, row: &forge::ChangeRow) 
     }
 }
 
-pub(super) fn step_engine(domain: &mut Domain, env: &Env<Limits>, input: jig_domain_core::engine::In) -> Queue<Out> {
+pub(super) fn step_engine(domain: &mut Domain, env: &Env<Limits>, input: engine::Event) -> Queue<engine::Request> {
     let makings = waiting_makings(domain, env);
     let requests = crate::engine::step(&mut domain.engine, env, input);
     retry_makings(domain, makings);
@@ -5511,7 +5509,7 @@ fn outputs_judging(
                             }
                         }
                         let connector = Connector(domain.config.forge_connector);
-                        let input = jig_domain_core::engine::In::Connector(
+                        let input = engine::Event::Connector(
                             connector,
                             Up::Lifecycle(lifecycle::Up::Adopt {
                                 request,
@@ -5521,7 +5519,7 @@ fn outputs_judging(
                             }),
                         );
                         let mut outputs = crate::engine::step(&mut domain.engine, env, input);
-                        let Some(Out::Ask(
+                        let Some(engine::Request::Ask(
                             source,
                             Ask::Lifecycle(lifecycle::Ask::Adopted { request: answered, outcome }),
                         )) = outputs.pop()
@@ -5788,8 +5786,7 @@ fn outputs_judging(
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Done { stage })) => {
                 if !domain.stopping && !domain.settling.active() {
                     let connector = Connector(domain.config.forge_connector);
-                    let input =
-                        jig_domain_core::engine::In::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage }));
+                    let input = engine::Event::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage }));
                     let routed = crate::engine::step(&mut domain.engine, env, input);
                     super::route_engine_requests(domain, env, decision, routed);
                     if stage == forge::RestartStage::ReadAfresh {
@@ -6163,17 +6160,16 @@ pub(super) fn prepare_effect_start(
     flight: Option<EffectFlight>,
     origin: jig_domain_core::EffectOrigin,
 ) -> Up {
-    use jig_domain_core::engine::{In, Out};
-
     let request = Token::new(domain.next_effect_request);
     domain.next_effect_request = domain.next_effect_request.checked_add(1).expect("effect request names");
     let connector = Connector(domain.config.forge_connector);
     let mut out = crate::engine::step(
         &mut domain.engine,
         env,
-        In::Connector(connector, Up::Effects(effects::Up::Owner { request })),
+        engine::Event::Connector(connector, Up::Effects(effects::Up::Owner { request })),
     );
-    let Some(Out::Ask(number, Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) = out.pop() else {
+    let Some(engine::Request::Ask(number, Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) = out.pop()
+    else {
         unreachable!("the engine gives the effect owner within the step");
     };
     assert!(number == connector && echoed == request && out.is_empty(), "one matching owner notification");
@@ -6188,7 +6184,7 @@ pub(super) fn prepare_effect_start(
                     let routed = crate::engine::step(
                         &mut domain.engine,
                         env,
-                        In::Connector(
+                        engine::Event::Connector(
                             connector,
                             Up::Resources(resources::Up::Writer {
                                 reply: ReplyTo::new(owner),

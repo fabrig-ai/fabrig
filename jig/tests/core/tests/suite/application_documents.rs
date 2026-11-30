@@ -80,9 +80,7 @@ fn a_watched_connector_subject_is_delivered_whole_after_each_change() {
         received(&world, 51),
         [&ClientDocument::Object { object: 1, now: connector::ApplicationObject { revision: 0, value: 0 } }]
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(51),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(51) })));
     for (revision, value) in [(0, 11), (1, 22)] {
         world.store_delay = 3;
         change(&mut world, revision, value);
@@ -93,15 +91,13 @@ fn a_watched_connector_subject_is_delivered_whole_after_each_change() {
                 now: connector::ApplicationObject { revision: u64::from(revision) + 1, value }
             }
         );
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
             watcher: Token::new(51),
         })));
     }
     assert_eq!(received(&world, 51).len(), 3);
     assert_eq!(received(&world, 52).len(), 1, "a slow party keeps one delivery in flight");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(52),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(52) })));
     assert_eq!(
         received(&world, 52),
         [
@@ -187,9 +183,7 @@ fn a_connector_subject_ends_when_its_object_does() {
         CONNECTOR,
         ClientSubject::Object { project: 1, object: 1 },
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(51),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(51) })));
     let path = jig_test_connector_kit::path(1, 1);
     world.systems[0].remove(&path);
     let gone = world.systems[0].answer(
@@ -238,7 +232,7 @@ fn a_deployment_scope_watch_without_a_deployment_role_is_refused() {
     root::step(
         &mut world.domain,
         &env,
-        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+        root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
             watcher: Token::new(DEPLOYMENT_WATCHER),
             sign_in: world.sign_in.expect("signed in"),
             subject: core::documents::Watched::Application {

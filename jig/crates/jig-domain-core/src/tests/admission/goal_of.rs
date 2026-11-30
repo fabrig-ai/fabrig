@@ -1,6 +1,6 @@
 //! Nearest tracked ancestors shared by documents, note scopes and projections.
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract::ops;
 
@@ -159,7 +159,7 @@ fn a_goal_writes_only_its_own() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::run_act(
+            CoreEvent::run_act(
                 key,
                 ReplyTo::new(Token::new(91)),
                 1,
@@ -174,7 +174,7 @@ fn a_goal_writes_only_its_own() {
         let mut answered = false;
         for request in out {
             match request {
-                Output::Port(Out::Held(held)) => {
+                Output::Port(Request::Held(held)) => {
                     let Peer::Hosting(Assemble::Answer { key: got, part: got_part, .. }) = &held else {
                         panic!("no notes load or other held effect")
                     };
@@ -182,12 +182,12 @@ fn a_goal_writes_only_its_own() {
                     assert_eq!(*got_part, part);
                     answered = true;
                 }
-                Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Call(record))))) => {
+                Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record))))) => {
                     assert_eq!(record.part, part);
                 }
-                Output::Port(Out::Write(write)) => panic!("store changed by refused deletion: {write:?}"),
-                Output::Port(Out::Now(now)) => panic!("unexpected immediate answer: {now:?}"),
-                other @ (Output::Port(Out::Ask(..)) | Output::Host(_)) => {
+                Output::Port(Request::Write(write)) => panic!("store changed by refused deletion: {write:?}"),
+                Output::Port(Request::Now(now)) => panic!("unexpected immediate answer: {now:?}"),
+                other @ (Output::Port(Request::Ask(..)) | Output::Host(_)) => {
                     panic!("unexpected deletion request: {other:?}");
                 }
             }

@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/tasks/README.md, section 4). Inputs and holdings have
 //! already returned; connector-report retries enter this same judgement.
 use crate::{
-    Core, Event, Limits, Output,
+    Core, CoreEvent, Limits, Output,
     routing::{
         Work,
         flight::{Flight, Kind},
@@ -208,7 +208,7 @@ pub(crate) fn loaded(
                 .expect("bounded batch places");
         }
     }
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: read.maker,
         reply_to: ReplyTo::new(read.request),
@@ -221,7 +221,7 @@ pub(crate) fn loaded(
 pub(crate) fn terminal(core: &mut Core, work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
     core.tasks.unpin_reports(request);
     if let Some(Flight::Made { request, .. }) = core.land_kind(request, Kind::Task) {
-        work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+        work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
     }
 }
 

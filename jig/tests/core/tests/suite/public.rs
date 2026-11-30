@@ -251,7 +251,7 @@ fn the_public_watermark_alone_refuses_public_reads_and_does_not_refuse_signed_in
         world.public_offer(story::event(500, story::read(2, None)));
         world.public_offer(story::event(501, story::read(2, None)));
         let signed = world.session();
-        world.public_offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+        world.public_offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(502)), sign_in: signed },
             read: core::reads::Read::Project { project: 99 },
         })));

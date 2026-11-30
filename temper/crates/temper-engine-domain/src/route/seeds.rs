@@ -2,7 +2,6 @@
 use super::{Decision, Domain, Env, Limits, Queue, findings, forge, forge_route, tasks, trials};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, procedures};
-use jig_domain_core::engine::{In, Out};
 
 /// Do not drain sibling work between asking and continuing. The draft belongs to
 /// this call until its reply, so numbering and the continuation's outputs keep
@@ -61,9 +60,9 @@ pub(crate) fn forge_reply(
 
 fn reply(domain: &mut Domain, env: &Env<Limits>, up: procedures::Up) -> procedures::Ask {
     let connector = Connector(domain.config.forge_connector);
-    let input = In::Connector(connector, Up::Procedures(up));
+    let input = jig_domain_core::Event::Connector(connector, Up::Procedures(up));
     let mut out = crate::engine::step(&mut domain.engine, env, input);
-    let Some(Out::Ask(answered, Ask::Procedures(answer))) = out.pop() else {
+    let Some(jig_domain_core::Request::Ask(answered, Ask::Procedures(answer))) = out.pop() else {
         unreachable!("the engine answers the seed request in its step")
     };
     assert!(answered == connector && out.is_empty(), "the seed notification is the only output to its requester");

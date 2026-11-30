@@ -436,7 +436,7 @@ fn send_party_act(
     let sign_in = world.sign_in.expect("signed in party");
     let by = Actor::Party { sign_in, key: [key; 16], reply: ReplyTo::new(Token::new(99_001)) };
     let act = Act { by, scope: people::ApplicationScope::Project(PROJECT), ops, compound };
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+    world.send(root::Event::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(act),
         carrying: None,
         models: Box::new([]),

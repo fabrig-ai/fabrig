@@ -8,8 +8,8 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::host::Assemble;
-use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -66,7 +66,7 @@ fn begin(
         Up::Effects(effects::Up::Described { owner, description: Box::new(description()) }),
     );
     for _ in 0..requests.len() {
-        if let Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { judge, .. })) =
+        if let core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { judge, .. })) =
             requests.pop().expect("request count")
         {
             return (owner, judge);
@@ -75,7 +75,11 @@ fn begin(
     panic!("the described effect asks its external judge");
 }
 
-fn verdict(core: &mut core::engine::Engine, env: &Env<core::Limits>, judge: (Token, authority::Judge)) -> Vec<Out> {
+fn verdict(
+    core: &mut core::engine::Engine,
+    env: &Env<core::Limits>,
+    judge: (Token, authority::Judge),
+) -> Vec<core::Request> {
     let mut requests = answer_connector(
         core,
         env,
@@ -108,7 +112,7 @@ fn a_delayed_judge_cannot_keep_or_charge_an_effect_after_its_calling_run_is_canc
     let _requests = jig_core_kit::fixtures::step_engine(
         &mut core,
         &env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                 reply: ReplyTo::new(Token::new(9902)),
@@ -125,11 +129,15 @@ fn a_delayed_judge_cannot_keep_or_charge_an_effect_after_its_calling_run_is_canc
     let before = core.core().tasks.task(key.task).expect("closing task").numbers;
     let outputs = verdict(&mut core, &env, judge);
     assert!(
-        outputs.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { .. }))))
+        outputs
+            .iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { .. }))))
     );
     assert!(!outputs.iter().any(|request| matches!(
         request,
-        Out::Write(_) | Out::Held(_) | Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
+        core::Request::Write(_)
+            | core::Request::Held(_)
+            | core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
     )));
     assert_eq!(core.core().tasks.task(key.task).expect("closing task").numbers, before);
     assert!(!core.core().call_pending(key));
@@ -156,11 +164,11 @@ fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes()
     assert_eq!(facts.pop(), Some(authority::PolicyFact::Changed { project: 1 }));
     let before = core.core().tasks.task(key.task).expect("live task").numbers;
     let outputs = verdict(&mut core, &env, judge);
-    assert!(outputs.iter().any(|request| matches!(request, Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Call(row)))) if matches!(row.part, core::CallPart::EffectDenied { answer: authority::Answer::Refuse, .. }))));
+    assert!(outputs.iter().any(|request| matches!(request, core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Call(row)))) if matches!(row.part, core::CallPart::EffectDenied { answer: authority::Answer::Refuse, .. }))));
     assert!(
         !outputs
             .iter()
-            .any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
     assert_eq!(core.core().tasks.task(key.task).expect("live task").numbers, before);
 }
@@ -174,7 +182,7 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
     let _requests = jig_core_kit::fixtures::step_engine(
         &mut core,
         &env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Wake { task }),
         ),
@@ -184,7 +192,7 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
     let _requests = jig_core_kit::fixtures::step_engine(
         &mut core,
         &env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                 reply: ReplyTo::new(Token::new(9930)),
@@ -202,14 +210,16 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
     let outputs = verdict(&mut core, &env, judge);
     assert!(outputs.iter().any(|request| matches!(
         request,
-        Out::Ask(
+        core::Request::Ask(
             _,
             jig::Ask::Effects(jig::effects::Ask::Drop { why: core::effects::connector::EffectRefusal::Obsolete, .. })
         )
     )));
     assert!(!outputs.iter().any(|request| matches!(
         request,
-        Out::Write(_) | Out::Held(_) | Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
+        core::Request::Write(_)
+            | core::Request::Held(_)
+            | core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
     )));
     assert_eq!(core.core().tasks.task(task).expect("closing procedure").numbers, before);
 }
@@ -229,7 +239,7 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
     let _requests = jig_core_kit::fixtures::step_engine(
         &mut core,
         &env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                 reply: ReplyTo::new(Token::new(9940)),
@@ -247,7 +257,7 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
     let mut requests = deliver_answer(&mut core, &env, key, tasks::End::Parked);
     let mut closing = Vec::new();
     while let Some(request) = requests.pop() {
-        if let Out::Ask(
+        if let core::Request::Ask(
             jig_domain_contract::Connector(connector),
             jig::Ask::Effects(effects::Ask::Close { task, .. }),
         ) = request
@@ -263,7 +273,7 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
         for _ in 0..requests.len() {
             assert!(!matches!(
                 requests.pop().expect("request count"),
-                Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Release { .. }))
+                core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Release { .. }))
             ));
         }
         assert!(matches!(
@@ -276,7 +286,7 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
     for _ in 0..requests.len() {
         if matches!(
             requests.pop().expect("request count"),
-            Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Release { .. }))
+            core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Release { .. }))
         ) {
             releases += 1;
         }
@@ -300,7 +310,7 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         },
     );
     for _ in 0..outputs.len() {
-        if let Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Terminal(row)))) =
+        if let core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Terminal(row)))) =
             outputs.pop().expect("request count")
         {
             assert_eq!(row.end, tasks::End::Parked);
@@ -317,7 +327,7 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
     );
     let mut requests = deliver_answer(&mut core, &env, key, tasks::End::Failed(tasks::Class::Invalid));
     for _ in 0..requests.len() {
-        assert!(!matches!(requests.pop().expect("request count"), Out::Write(_)));
+        assert!(!matches!(requests.pop().expect("request count"), core::Request::Write(_)));
     }
     assert_eq!(
         core.core().proofs.get(&key.task).expect("retained proof").terminal.as_ref().expect("canonical terminal").end,
@@ -372,13 +382,13 @@ fn deliver_answer(
     env: &Env<core::Limits>,
     key: core::CallKey,
     end: tasks::End,
-) -> Queue<Out> {
-    use jig_domain_core::engine::{In, host};
+) -> Queue<core::Request> {
+    use jig_domain_core::engine::host;
     use jig_domain_link::{Ending, RunAnswer, Work};
     jig_core_kit::fixtures::step_engine(
         engine,
         env,
-        In::Host(
+        core::Event::Host(
             host::Channel(ANSWERING),
             host::In::Ended(Box::new(host::Ended {
                 run: Token::new(key.task),
@@ -418,7 +428,7 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
         let _requests = jig_core_kit::fixtures::step_engine(
             &mut core,
             &env,
-            jig_domain_core::engine::In::Connector(
+            jig_domain_core::Event::Connector(
                 jig_domain_contract::Connector(1),
                 jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                     reply: ReplyTo::new(Token::new(9952)),
@@ -435,7 +445,10 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
         let event = if busy { effects::Up::Busy { owner } } else { effects::Up::Refused { owner } };
         let mut requests = answer_connector(&mut core, &env, 1, Up::Effects(event));
         for _ in 0..requests.len() {
-            assert!(!matches!(requests.pop().expect("request count"), Out::Write(_) | Out::Held(_) | Out::Now(_)));
+            assert!(!matches!(
+                requests.pop().expect("request count"),
+                core::Request::Write(_) | core::Request::Held(_) | core::Request::Now(_)
+            ));
         }
         assert!(!core.core().call_pending(key));
     }
@@ -480,7 +493,7 @@ fn add_dependency(world: &mut World, target: u64, dependency: u64) {
     world.send(root::Event::Engine(dependency_edit(parent, target, dependency)));
 }
 
-fn dependency_edit(parent: (u64, u64), target: u64, dependency: u64) -> core::engine::In {
+fn dependency_edit(parent: (u64, u64), target: u64, dependency: u64) -> core::Event {
     let mut amendment = jig_test_profile::fixtures::unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     jig_core_kit::fixtures::run_act(
@@ -506,7 +519,7 @@ fn describe_effect(
     env: &Env<core::Limits>,
     origin: core::EffectOrigin,
     description: core::effects::connector::EffectDescription,
-) -> Vec<Out> {
+) -> Vec<core::Request> {
     let owner = request_effect_owner(core, env, 1);
     let _requests = answer_connector(core, env, 1, Up::Effects(effects::Up::Start { owner, origin }));
     let mut requests = answer_connector(
@@ -568,13 +581,13 @@ fn an_undeclared_kind_is_refused_before_a_run_or_procedure_asks_its_judge() {
         assert_eq!(core.core().connector_needed_judges(1, &unknown.effect).expect("checkable effect").len(), 1);
         let outputs = describe_effect(&mut core, &env, origin, unknown);
         assert!(outputs.iter().any(|request| matches!(request,
-            Out::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Drop {
+            core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Drop {
                 answer: authority::Answer::Refuse, why: EffectRefusal::Description, findings, ..
             })) if findings.is_empty()
         )));
         assert!(!outputs.iter().any(|request| matches!(
             request,
-            Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { .. } | jig::effects::Ask::Keep { .. }))
+            core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { .. } | jig::effects::Ask::Keep { .. }))
         )));
         assert_eq!(core.core().tasks.task(asking).expect("live requester").numbers, before);
         if !procedure {
@@ -590,7 +603,10 @@ fn an_undeclared_kind_is_refused_before_a_run_or_procedure_asks_its_judge() {
         assert!(
             outputs.iter().any(|request| matches!(
                 request,
-                Out::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
+                core::Request::Ask(
+                    jig_domain_contract::Connector(1),
+                    jig::Ask::Effects(jig::effects::Ask::Keep { .. })
+                )
             )),
             "declared kind is kept (procedure={procedure}): {outputs:?}"
         );
@@ -608,12 +624,12 @@ fn a_kept_procedures_waiting_effect_is_refused_naming_its_pending_dependency() {
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        Out::Ask(jig_domain_contract::Connector(1), jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. }))
+        core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. }))
             if *number == task && *why == problem
     )));
     assert!(outputs.iter().any(|request| matches!(
         request,
-        Out::Ask(
+        core::Request::Ask(
             _,
             jig::Ask::Effects(jig::effects::Ask::Drop {
                 answer: authority::Answer::Refuse,
@@ -654,12 +670,12 @@ fn a_configured_kept_start_starts_its_procedure_and_refuses_its_waiting_effect()
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        Out::Ask(jig_domain_contract::Connector(1), jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. }))
+        core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: number, why: jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(why) }, .. }))
             if *number == task && *why == problem
     )));
     assert!(outputs.iter().any(|request| matches!(
         request,
-        Out::Ask(
+        core::Request::Ask(
             _,
             jig::Ask::Effects(jig::effects::Ask::Drop {
                 answer: authority::Answer::Refuse,
@@ -680,7 +696,9 @@ fn a_kept_procedures_non_waiting_effect_is_admitted() {
     let origin = procedure_origin(&core, task);
     let outputs = describe_effect(&mut core, &env, origin, description());
     assert!(
-        outputs.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+        outputs
+            .iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
     assert_eq!(core.core().tasks.task(task).expect("live procedure").waiting_on.as_ref(), &[dependency]);
 }
@@ -708,7 +726,9 @@ fn a_procedures_waiting_effect_is_admitted_after_its_dependencys_met() {
     let origin = procedure_origin(&core, task);
     let outputs = describe_effect(&mut core, &env, origin, description());
     assert!(
-        outputs.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+        outputs
+            .iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
     assert!(core.core().tasks.task(task).expect("live procedure").waiting_on.is_empty());
     assert!(
@@ -731,7 +751,7 @@ fn a_kept_agent_effect_call_is_answered_with_its_pending_dependency() {
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        Out::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
+        core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
     )));
     assert_eq!(core.core().call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
 }
@@ -750,7 +770,7 @@ fn a_kept_tasks_refused_effect_is_denied_rather_than_kept() {
     let outputs = describe_effect(&mut core, &env, origin, effect);
     assert!(outputs.iter().any(|request| matches!(
         request,
-        Out::Ask(
+        core::Request::Ask(
             _,
             jig::Ask::Effects(jig::effects::Ask::Drop {
                 answer: authority::Answer::Refuse,
@@ -786,19 +806,21 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
     let judge = outputs
         .into_iter()
         .find_map(|request| match request {
-            Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { owner, judge, .. })) => Some((owner, judge)),
-            Out::Write(_) | Out::Ask(_, _) | Out::Held(_) | Out::Now(_) => None,
+            core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { owner, judge, .. })) => {
+                Some((owner, judge))
+            }
+            core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Held(_) | core::Request::Now(_) => None,
         })
         .expect("judge outstanding");
     let _requests = jig_core_kit::fixtures::step_engine(&mut core, &env, dependency_edit(parent, task, dependency));
     let outputs = verdict(&mut core, &env, judge);
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
     assert!(outputs.iter().any(|request| matches!(request,
-        Out::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { part: core::CallPart::EffectRefused(why), .. }) if *why == problem)
+        core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { part: core::CallPart::EffectRefused(why), .. }) if *why == problem)
     )));
     assert!(
         !outputs
             .iter()
-            .any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
 }

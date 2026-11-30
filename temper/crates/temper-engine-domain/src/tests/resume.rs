@@ -39,7 +39,7 @@ fn released_continuations_are_taken_in_arrival_order_at_the_watermark() {
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
     use crate::{Delivery, StoreRequest, decision};
-    use core::engine::{self as api, In, Out, Peer, party, store};
+    use core::engine::{self as api, Peer, party, store};
     use jig_domain_contract::{ops, requests::ApplicationScope};
     use jig_domain_core as core;
     use jig_domain_notes as notes;
@@ -54,7 +54,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     api::step(
         &mut domain.engine,
         &core_env,
-        In::Party(party::In::Act {
+        jig_domain_core::Event::Party(party::In::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { sign_in: SIGN_IN, key: [1; 16], reply: ReplyTo::new(Token::new(1)) },
                 ApplicationScope::Project(PROJECT),
@@ -69,7 +69,11 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut removal);
     let mut load = None;
     for output in removal.into_boxed() {
-        if let Out::Held(Peer::Store(store::Out::Load { load: page, range: store::Range::Read(range) })) = output {
+        if let jig_domain_core::Request::Held(Peer::Store(store::Out::Load {
+            load: page,
+            range: store::Range::Read(range),
+        })) = output
+        {
             assert_eq!(range.scope, core::reads::Scope::TaskSummaries);
             assert!(load.replace(page).is_none(), "the removal walks its task records once");
         }
@@ -81,14 +85,14 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     api::step(
         &mut domain.engine,
         &full,
-        In::Store(store::In::Loaded {
+        jig_domain_core::Event::Store(store::In::Loaded {
             load,
             result: store::Answer::Rows(store::Rows::Read { rows: Box::new([]), next: None }),
         }),
         &mut blocked,
     );
     for output in &blocked {
-        if let Out::Held(Peer::Store(_)) = output {
+        if let jig_domain_core::Request::Held(Peer::Store(_)) = output {
             panic!("the notes page waits for load room: {output:?}");
         }
     }
@@ -96,10 +100,11 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = decision::Decision::decide(&mut domain.journal, &env.limits.journal);
     // The removal's other outputs are setup. Only its resumed notes load is bracketed.
     let mut requests = Queue::uncapped();
-    requests.push(Out::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    requests
+        .push(jig_domain_core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
     api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut requests);
-    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
 
@@ -375,11 +380,10 @@ fn watch_root(fixture: (Domain, Env<Limits>)) -> (Domain, Env<Limits>) {
 }
 
 fn open_projection_period(domain: &mut Domain, env: &Env<Limits>, decision: &mut crate::Decision) {
-    use jig_domain_core::engine::In;
     let outputs = crate::engine::step(
         &mut domain.engine,
         env,
-        In::Application(application::In::Period { project: 1, period: 1, budget: 100, next: None }),
+        jig_domain_core::Event::Application(application::In::Period { project: 1, period: 1, budget: 100, next: None }),
     );
     crate::tests::route_requests_for_test(domain, env, decision, outputs);
 }
@@ -566,8 +570,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     );
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
-    let requests =
-        crate::engine::step(&mut domain.engine, &env, core::engine::In::Application(application::In::Stopping));
+    let requests = crate::engine::step(&mut domain.engine, &env, core::Event::Application(application::In::Stopping));
     // The inline engine stop bypasses the root's application route.
     domain.stopping = true;
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);

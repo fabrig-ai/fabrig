@@ -207,13 +207,13 @@ fn a_deployments_proposal_shows_in_each_project_its_reader_owns() {
 fn a_runs_proposal_belongs_as_a_partys_does() {
     for case in 0..5 {
         let (mut world, mut signed) = project_proposals_world();
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 100,
             next: None,
         })));
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
             jig_domain_core::engine::host::In::Hello {
                 worker: 0,
@@ -443,7 +443,7 @@ fn an_acceptance_refused_as_full_keeps_the_proposal_and_set_pending() {
         });
         world.client_peer = Some(ClientPeer::default());
         let owner = sign_in(&mut world);
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 100,
@@ -1582,7 +1582,7 @@ fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, r
     world.send(root::Event::Engine({
         let change =
             Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
@@ -1724,7 +1724,7 @@ fn seed_release_accounts(world: &mut World) {
 
 fn resume_release_host(world: &mut World) {
     release_host(world, Box::new([]));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 100,
@@ -1733,7 +1733,7 @@ fn resume_release_host(world: &mut World) {
 }
 
 fn release_host(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,

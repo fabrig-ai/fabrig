@@ -7,7 +7,6 @@ use crate::{
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
 use jig_domain_contract::{Connector, Up, effects, procedures, resources};
-use jig_domain_core::engine::{In, Out};
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -411,10 +410,12 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
         let mut out = crate::engine::step(
             &mut domain.engine,
             &env,
-            In::Connector(connector, Up::Effects(effects::Up::Owner { request })),
+            jig_domain_core::Event::Connector(connector, Up::Effects(effects::Up::Owner { request })),
         );
-        let Some(Out::Ask(number, jig_domain_contract::Ask::Effects(Ask::Owner { request: echoed, owner }))) =
-            out.pop()
+        let Some(jig_domain_core::Request::Ask(
+            number,
+            jig_domain_contract::Ask::Effects(Ask::Owner { request: echoed, owner }),
+        )) = out.pop()
         else {
             panic!("owner for the proposal fixture");
         };

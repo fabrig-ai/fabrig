@@ -14,7 +14,7 @@ use super::{
     PublicProjects, PublicRead,
     index::{Entry, Project},
 };
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     Core, Limits, Output,
     engine::{self, Resume, party},
@@ -57,7 +57,7 @@ impl Resumes {
             self.reads.insert(token, read).expect("one continuation per pending public read").is_none(),
             "fresh continuation"
         );
-        Output::Port(Out::Held(Peer::Resume(Resume(token))))
+        Output::Port(Request::Held(Peer::Resume(Resume(token))))
     }
 
     #[cfg(test)]
@@ -125,7 +125,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
         State::Asking { public } => {
             let connector = read.owner.checked_sub(1).expect("application owner");
             core.judgements.asked(connector, crate::judgements::Subject::Public(id.token()));
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Parts(contract::parts::Ask::Public {
                     reply: ReplyTo::new(id.token()),
@@ -337,6 +337,6 @@ fn lines(project: &Project, ids: &[u64]) -> Box<[PublicLine]> {
 
 fn terminal(reply: ReplyTo, answer: PublicAnswer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Held(Peer::Party(party::Out::PublicRead { reply, answer }))));
+    out.push(Output::Port(Request::Held(Peer::Party(party::Out::PublicRead { reply, answer }))));
     out
 }

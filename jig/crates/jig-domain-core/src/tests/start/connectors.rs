@@ -1,8 +1,8 @@
 //! Connector loading and the durable output gate (jig/docs/design/domain/engine/restart.md).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
-    CoreRecord, Event, Restored,
+    CoreEvent, CoreRecord, Restored,
     effects::{connector, resources},
     people, tasks,
     tests::start::{Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, step_phase},
@@ -129,12 +129,12 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     let (mut core, env) = fresh();
     to_connectors(&mut core, &env);
     // An internal output fixture pins the same held queue used by loading decisions.
-    core.start.held.push(Output::Port(Out::Ask(
+    core.start.held.push(Output::Port(Request::Ask(
         contract::Connector(2),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     )));
     assert_eq!(core.start.held.len(), 1);
-    let Some(Output::Port(Out::Ask(
+    let Some(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     ))) = core.start.held.pop()
@@ -142,7 +142,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
         panic!("typed held connector ask")
     };
     assert_eq!(connector, 2);
-    core.start.held.push(Output::Port(Out::Ask(
+    core.start.held.push(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     )));
@@ -160,7 +160,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     assert_eq!(core.start.held.len(), 2);
     step_phase(core.start_resume(&env, wires, &mut out), Phase::AdoptRuns);
     assert!(core.start.held.is_empty());
-    let Some(Output::Port(Out::Ask(
+    let Some(Output::Port(Request::Ask(
         contract::Connector(2),
         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
     ))) = out.pop()
@@ -169,11 +169,11 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     };
     for _ in 0..out.len() {
         match out.pop().expect("released startup output") {
-            Output::Port(Out::Now(now)) => {
+            Output::Port(Request::Now(now)) => {
                 let Peer::Account(_) = now else { panic!("account startup output") };
             }
 
-            Output::Port(Out::Ask(..) | Out::Held(_) | Out::Write(_)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::Held(_) | Request::Write(_)) | Output::Host(_) => {
                 panic!("only the held connector ask and account startup leave")
             }
         }
@@ -220,7 +220,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     assert_eq!(core.start_phase(), None);
     for expected in [1, 2] {
         assert!(!core.caught_up(expected));
-        let Some(Output::Port(Out::Ask(
+        let Some(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
         ))) = out.pop()
@@ -231,10 +231,10 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     }
     assert!(out.is_empty());
 
-    let mut signed = crate::step(
+    let mut signed = crate::routing::step(
         &mut core,
         &env,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(81)),
@@ -247,7 +247,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     );
     let mut session = None;
     while let Some(request) = signed.pop() {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in, .. }, ..
             }) = held
@@ -255,10 +255,10 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
             session = Some(sign_in);
         }
     }
-    let mut answered = crate::step(
+    let mut answered = crate::routing::step(
         &mut core,
         &env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(82)),
@@ -274,7 +274,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     );
     let mut reply = None;
     while let Some(request) = answered.pop() {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: answer, .. }) = held
         {
             reply = Some(answer);

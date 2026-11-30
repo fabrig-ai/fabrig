@@ -2,7 +2,7 @@ use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_core_world::world::Setup;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit, In};
+use jig_domain_core::engine::{self, Admit};
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -27,14 +27,14 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
     let Some(Exchange::Commit(wires)) = start.next.take() else { panic!("Wires waits for durability") };
     drop(start.out);
     let mut engine = start.engine;
-    let account = In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+    let account = core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
         form: Form::Credential(Scheme::Bearer),
         account: 1,
         generation: 1,
         valid: Duration::from_secs(60),
     }));
     // The Wires continuation loads the fleet before the next accounts decision.
-    for input in [In::Resume(wires), account] {
+    for input in [core::Event::Resume(wires), account] {
         let mut requests = skein_lib::Queue::uncapped();
         meter.start();
         engine::step(&mut engine, &env, input, &mut requests);

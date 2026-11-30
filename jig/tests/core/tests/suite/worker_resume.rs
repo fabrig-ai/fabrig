@@ -16,7 +16,7 @@ const RETURNED: Token = Token::new(9);
 const KEPT: &[u8] = b"work before the worker stopped";
 
 fn worker(world: &mut World, position: u32, channel: Token) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(channel),
         jig_domain_core::engine::host::In::Hello {
             worker: position,
@@ -69,13 +69,13 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             clock: Some((Time::ZERO, Wall::EPOCH)),
             ..Setup::default()
         });
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget,
             next: None,
         })));
-        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account: 1,
@@ -127,7 +127,7 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             Err(core::RunWait::Worker { worker: 2, until: suspension.until })
         );
         assert_suspended_wait(&mut world, task, suspension.until);
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(SECOND),
             jig_domain_core::engine::host::In::Lost,
         )));
@@ -137,7 +137,7 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             worker(&mut world, 1, RETURNED);
             assert_eq!(world.assignments.len(), 1, "the new hello must hear its source inventory");
             world.hold_logins = false;
-            world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+            world.send(root::Event::Engine(jig_domain_core::Event::Host(
                 jig_domain_core::engine::host::Channel(RETURNED),
                 jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Logins { logins: Box::new([]) }),
             )));

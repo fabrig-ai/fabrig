@@ -1,6 +1,6 @@
 //! Point-load continuations (jig/docs/design/domain/engine/decisions.md, 1.3).
 use crate::{
-    CallKey, Core, CoreKey, CoreRecord, Event, Key, Limits, Output, Record,
+    CallKey, Core, CoreEvent, CoreKey, CoreRecord, Key, Limits, Output, Record,
     engine::store,
     routing::{
         Work, ended_marks,
@@ -83,7 +83,7 @@ pub(super) fn loaded(
         }
         Point::PersonTask { party, task } => {
             let outcome = core.person_task_ended(party, task, ended_task(row), busy);
-            work.push(Work::Event(Event::People(people::Event::Decided { request: party.request, outcome })));
+            work.push(Work::Event(CoreEvent::People(people::Event::Decided { request: party.request, outcome })));
             Queue::uncapped()
         }
         Point::PartyInput { request, .. } => {

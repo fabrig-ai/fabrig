@@ -81,21 +81,19 @@ impl Driver {
         world.send(root::Event::Restart { pending: false });
         world.settle();
         for event in [
-            root::Event::Engine(core::engine::In::Application(application::In::Period {
+            root::Event::Engine(core::Event::Application(application::In::Period {
                 project: 1,
                 period: 1,
                 budget: 1000,
                 next: None,
             })),
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Want)),
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
-                accounts::FromComponent::Granted {
-                    form: Form::Credential(Scheme::Bearer),
-                    account: 1,
-                    generation: 1,
-                    valid: Duration::from_secs(60),
-                },
-            ))),
+            root::Event::Engine(core::Event::Account(accounts::Event::Want)),
+            root::Event::Engine(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+                form: Form::Credential(Scheme::Bearer),
+                account: 1,
+                generation: 1,
+                valid: Duration::from_secs(60),
+            }))),
         ] {
             world.send(event);
             world.settle();

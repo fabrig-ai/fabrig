@@ -2,7 +2,7 @@
 
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     Core, CoreRecord, Limits, Output, Record,
     reads::{
@@ -215,7 +215,7 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
 
 fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
     out
 }
 
@@ -1085,14 +1085,14 @@ mod tests {
 
     fn metadata_load(core: &mut Core, env: &Env<Limits>) -> Token {
         let mut out = revision_metadata(core, env, REPLY, SIGN_IN, PROJECT, REVISION);
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("metadata load") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("metadata load") };
         let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("metadata load") };
         assert!(out.is_empty());
         load
     }
 
     fn read_answer(mut out: Queue<Output>) -> Answer {
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("metadata answer") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("metadata answer") };
         let Peer::Party(crate::engine::party::Out::Read { reply, answer }) = held else { panic!("metadata answer") };
         assert_eq!(reply, REPLY);
         assert!(out.is_empty());
@@ -1391,7 +1391,7 @@ mod tests {
                 people::Proposer::Task(PROPOSER),
                 PROPOSAL + 1,
             );
-            let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("proposal load") };
+            let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("proposal load") };
             let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("proposal load") };
             core.people = metadata_core(role).0.people;
             env.wall = wall;

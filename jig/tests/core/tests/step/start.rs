@@ -5,7 +5,7 @@ use jig_domain_accounts as accounts;
 use jig_domain_contract::{Ask, lifecycle};
 use jig_domain_core::{
     self as core,
-    engine::{Out, Peer, application},
+    engine::{Peer, application},
     start::{Failure, LiveSet, Phase},
 };
 use jig_domain_people as people;
@@ -112,8 +112,12 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
     let mut saved_counter = false;
     for _ in 0..h.out.len() {
         let number = match h.out.pop().expect("cleanup output") {
-            Out::Write(core::Write::Save(core::Record::Accounts(accounts::Stored::Next { number }))) => number,
-            Out::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_))) => continue,
+            core::Request::Write(core::Write::Save(core::Record::Accounts(accounts::Stored::Next { number }))) => {
+                number
+            }
+            core::Request::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_))) => {
+                continue;
+            }
             other => panic!("only cleanup writes before durable Wires: {other:?}"),
         };
         assert_eq!(number, 3);
@@ -128,7 +132,7 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
     h.advance();
     h.assert_phase(Phase::Wires);
     assert!(matches!(h.next, Some(Exchange::Commit(_))), "Wires requires release");
-    assert!(matches!(h.out.pop(), Some(Out::Write(core::Write::Wires))));
+    assert!(matches!(h.out.pop(), Some(core::Request::Write(core::Write::Wires))));
     assert!(h.out.is_empty());
     assert!(h.engine.core().tasks.checked());
     meter.start();
@@ -138,7 +142,12 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
     meter.check(released, 18_000, &h.env.limits);
     println!("started account release including owned outputs: peak={} held={}", released.peak(), released.held());
     assert!(!h.engine.core().tasks.checked());
-    assert!(h.out.into_boxed().iter().any(|out| !matches!(out, Out::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)))));
+    assert!(
+        h.out
+            .into_boxed()
+            .iter()
+            .any(|out| !matches!(out, core::Request::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp))))
+    );
 }
 
 #[test]
@@ -155,8 +164,8 @@ fn an_empty_start_store_seeds_before_opening() {
     let mut settings = false;
     for _ in 0..h.out.len() {
         let record = match h.out.pop().expect("seed output") {
-            Out::Write(core::Write::Save(record)) => record,
-            Out::Now(Peer::Application(
+            core::Request::Write(core::Write::Save(record)) => record,
+            core::Request::Now(Peer::Application(
                 application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
             )) => continue,
             other => panic!("unexpected seed output: {other:?}"),

@@ -6,11 +6,11 @@
     clippy::match_like_matches_macro,
     reason = "unit tests build fixtures and inspect selected child events"
 )]
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::tests::*;
 
-fn claim(attempt: u64, resumed: bool) -> Event {
-    Event::Tasks(tasks::Event::Claim {
+fn claim(attempt: u64, resumed: bool) -> CoreEvent {
+    CoreEvent::Tasks(tasks::Event::Claim {
         task: 1,
         attempt,
         resumed,
@@ -26,7 +26,7 @@ fn claim(attempt: u64, resumed: bool) -> Event {
     })
 }
 
-fn activity_decision(core: &mut Core, env: &Env<Limits>, event: Event) -> Vec<Record> {
+fn activity_decision(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Vec<Record> {
     records(step(core, env, event))
 }
 
@@ -60,18 +60,18 @@ fn records(mut out: Queue<Output>) -> Vec<Record> {
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
         match request {
-            Output::Port(Out::Write(Write::Save(record))) => records.push(record),
+            Output::Port(Request::Write(Write::Save(record))) => records.push(record),
             Output::Port(
-                Out::Write(
+                Request::Write(
                     Write::Erase(_)
                     | Write::Wires
                     | Write::CopySettingsRevision(_)
                     | Write::DropHistory { .. }
                     | Write::DropTranscript { .. },
                 )
-                | Out::Now(_)
-                | Out::Ask(..)
-                | Out::Held(_),
+                | Request::Now(_)
+                | Request::Ask(..)
+                | Request::Held(_),
             )
             | Output::Host(_) => {}
         }
@@ -112,10 +112,10 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     );
     let first = core.tasks.task(1).unwrap().activity;
     let mut records =
-        activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
+        activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
     records.extend(activity_decision(&mut core, &env, claim(7, false)));
-    records.extend(activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
+    records.extend(activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Started { task: 1, attempt: 7 })));
     records.extend(activity_turn(&mut core, &env, turn(1, 2, None, None)));
     let word = tasks::Word {
         number: 1,
@@ -153,7 +153,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
     records.extend(activity_decision(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::DelegateResult { task: 1, word: result.clone(), wake: true }),
+        CoreEvent::Tasks(tasks::Event::DelegateResult { task: 1, word: result.clone(), wake: true }),
     ));
     records.extend(activity_answer(
         &mut core,
@@ -246,7 +246,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
             },
         },
     );
-    activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
+    activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 8, 7, Some(3), jig_domain_fleet::HostKind::Worker)).unwrap();
     let resumed = activity_decision(&mut core, &env, claim(8, true));
     assert!(resumed.iter().any(|row| match row {
@@ -279,10 +279,10 @@ fn cumulative_read_core() -> (Core, Env<Limits>) {
             batch: Box::new([row]),
         },
     );
-    activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
+    activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Prepare { reply_to: to(), task: 1 }));
     core.proofs.insert(1, RunProof::claimed(1, 7, 7, None, jig_domain_fleet::HostKind::Worker)).unwrap();
     activity_decision(&mut core, &env, claim(7, false));
-    activity_decision(&mut core, &env, Event::Tasks(tasks::Event::Started { task: 1, attempt: 7 }));
+    activity_decision(&mut core, &env, CoreEvent::Tasks(tasks::Event::Started { task: 1, attempt: 7 }));
     for number in [1, 2] {
         send_task(
             &mut core,

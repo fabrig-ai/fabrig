@@ -363,7 +363,7 @@ fn asking_and_answering_an_own_question_change_the_task_document_wait() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::Message {
+        CoreEvent::Tasks(tasks::Event::Message {
             reply_to: ReplyTo::new(Token::new(90)),
             project: 1,
             operation: tasks::Message { task: 1, word: question(7, 10) },
@@ -374,7 +374,7 @@ fn asking_and_answering_an_own_question_change_the_task_document_wait() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::Message {
+        CoreEvent::Tasks(tasks::Event::Message {
             reply_to: ReplyTo::new(Token::new(91)),
             project: 1,
             operation: tasks::Message {

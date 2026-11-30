@@ -3,7 +3,7 @@ use jig_core_world::world::{Setup, World};
 use jig_core_world::{fixtures::CONNECTOR, watches};
 use jig_domain_contract::{Ask, Connector, Up, procedures};
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, application};
+use jig_domain_core::engine::{self, application};
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -30,7 +30,7 @@ fn world() -> World {
         require_assignment: false,
         ..Setup::default()
     });
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(901)),
@@ -51,12 +51,14 @@ fn world() -> World {
 
 fn make(world: &mut World) -> u64 {
     let request = Token::new(1);
-    let input =
-        In::Connector(Connector(CONNECTOR), Up::Procedures(procedures::Up::SeedPerson { request, person: PERSON }));
+    let input = core::Event::Connector(
+        Connector(CONNECTOR),
+        Up::Procedures(procedures::Up::SeedPerson { request, person: PERSON }),
+    );
     let env = world.env();
     let mut out = Queue::uncapped();
     engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
-    let Some(Out::Ask(
+    let Some(core::Request::Ask(
         Connector(CONNECTOR),
         Ask::Procedures(procedures::Ask::PersonSeeded { request: answered, seed: Some(seed) }),
     )) = out.pop()
@@ -66,7 +68,7 @@ fn make(world: &mut World) -> u64 {
     assert_eq!(answered, request);
     assert!(out.is_empty());
     let task = seed.number();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::PersonTask {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::PersonTask {
         seed,
         executor: tasks::Executor::Agent { charter: 1 },
         llm: None,
@@ -101,7 +103,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
     world.restart_with(configuration());
     assert!(world.domain.ready(), "restart checks stored links and opens");
     assert!(domain_test::core_mut(&mut world.domain).tasks.task(task).is_some(), "restored live");
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -121,7 +123,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
             },
         },
     )));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
             reply: ReplyTo::new(Token::new(900)),
@@ -187,7 +189,7 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
         domain_test::core_mut(&mut world.domain).tasks.task(task).unwrap().phase,
         tasks::Phase::Held { .. }
     ));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
             reply: ReplyTo::new(Token::new(900)),
@@ -219,11 +221,11 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
         watches::open(&mut world, 20, Watched::Task { task });
         assert_eq!(peer_task(&world, 20).kept_account, Some(1));
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
             watcher: Token::new(20),
         })));
         let before = world.client_peer.as_ref().expect("watch").delivered.len();
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(Token::new(7)),
             jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
                 run: Token::new(task),
@@ -235,11 +237,11 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         assert_eq!(document.chip.details.observation.as_ref().expect("current run").work, ChipWork::Active);
         assert!(domain_test::core_mut(&mut world.domain).run_past_starting(task));
         assert!(world.client_peer.as_ref().expect("watch").delivered.len() > before, "run refreshes payer's watch");
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
             watcher: Token::new(20),
         })));
         if cancel {
-            world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+            world.send(root::Event::Engine(jig_domain_core::Event::Connector(
                 jig_domain_contract::Connector(1),
                 jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                     reply: ReplyTo::new(Token::new(900)),
@@ -262,7 +264,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
                 0,
             );
         }
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
             watcher: Token::new(20),
         })));
         assert!(world.client_peer.as_ref().expect("watch").delivered.iter().any(|(_, delivery)| matches!(

@@ -1,7 +1,7 @@
 //! Notes readers keep their preparations while waiting for the shared work lane.
 use crate::engine::application;
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -22,11 +22,11 @@ fn ready() -> (Core, Limits) {
     make_task(&mut core, &limits, FIRST);
     make_task(&mut core, &limits, SECOND);
     runs::run_choice::host(&mut core, &limits, CHANNEL, &[b"scripted"]);
-    watch_outputs(&mut core, &limits, Event::Account(accounts::Event::Want));
+    watch_outputs(&mut core, &limits, CoreEvent::Account(accounts::Event::Want));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -42,7 +42,7 @@ fn prepare(core: &mut Core, limits: &Limits, task: u64) -> Box<[Output]> {
 
 fn load(out: &[Output]) -> Option<Token> {
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { load: owner, range: engine_store::Range::Notes(_) }) = held
         {
             return Some(*owner);
@@ -55,7 +55,7 @@ fn planned(out: &[Output]) -> List<u64> {
     // At most the fixture's two live tasks can finish their brief here.
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Hosting(Assemble::Claimed(claimed)) = held
         {
             tasks.push(claimed.task).expect("two fixture tasks");
@@ -131,11 +131,11 @@ fn four_ready() -> (Core, Limits) {
         make_task(&mut core, &limits, task);
     }
     runs::run_choice::host(&mut core, &limits, CHANNEL, &[b"scripted"]);
-    watch_outputs(&mut core, &limits, Event::Account(accounts::Event::Want));
+    watch_outputs(&mut core, &limits, CoreEvent::Account(accounts::Event::Want));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -147,7 +147,7 @@ fn four_ready() -> (Core, Limits) {
 
 fn no_brief_failure(out: &[Output]) {
     for request in out {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::BriefFailed { task, failure }) = now
         {
             panic!("task {task} failed: {failure:?}");
@@ -222,7 +222,7 @@ fn work_load(out: &[Output], expected: engine_store::Range) -> Token {
     no_brief_failure(out);
     let mut token = None;
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { load, range }) = held
         {
             assert_eq!(*range, expected);
@@ -248,7 +248,7 @@ fn result_loaded(core: &mut Core, limits: &Limits, load: Token, task: u64) -> Bo
 fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64) {
     let mut attempt = None;
     for request in out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(PLANNER),
             contract::Ask::Parts(contract::parts::Ask::Plan(context)),
         )) = request
@@ -279,7 +279,7 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
     no_brief_failure(&out);
     let mut claim = None;
     for request in &out {
-        if let Output::Port(Out::Ask(contract::Connector(PLANNER), contract::Ask::Parts(ask))) = request {
+        if let Output::Port(Request::Ask(contract::Connector(PLANNER), contract::Ask::Parts(ask))) = request {
             assert!(claim.replace(ask).is_none(), "one workspace request");
         }
     }
@@ -396,7 +396,7 @@ fn fill_wait_table(core: &mut Core) {
 fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::TaskRecord, out: &[Output]) {
     let mut failures = 0_u32;
     for request in out {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::BriefFailed { task: failed, failure }) = now
         {
             assert_eq!(*failed, task);
@@ -466,7 +466,7 @@ fn a_stale_notes_waiter_does_not_strand_the_next_preparation() {
     for task in 2..=3 {
         assert!(load(&prepare(&mut core, &limits, task)).is_none());
     }
-    watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: SECOND, why: tasks::Hold::Stopped }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: SECOND, why: tasks::Hold::Stopped }));
     let held = core.tasks.task(SECOND).expect("held waiter").clone();
     assert!(!core.contexts.contains_key(&SECOND));
     for _ in 0..SCOPES {
@@ -546,16 +546,16 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
 
 #[test]
 fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
-    use crate::engine::{self, Admit, Engine, Out, Peer};
+    use crate::engine::{self, Admit, Engine, Peer, Request};
     let (core, limits, _) = preparing();
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Retention, &mut out);
     out.clear();
-    step_core_for_test(&mut engine, &env, Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST }), &mut out);
+    step_core_for_test(&mut engine, &env, CoreEvent::Tasks(tasks::Event::PreparationWaiting { task: FIRST }), &mut out);
     for request in &out {
-        if let Out::Held(Peer::Store(load)) = request {
+        if let Request::Held(Peer::Store(load)) = request {
             panic!("made due without starting a load: {load:?}");
         }
     }
@@ -564,25 +564,21 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
     drop(finish_decision(&mut engine.core, &env));
     let _header = engine.core.decision_header(false);
     settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
-    assert!(engine::idle(&engine), "a due activation is reported by the timer query");
-    assert_eq!(engine::due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
-    assert_eq!(engine::next_deadline(&engine, env.now, env.wall, Admit::All), Some(env.now));
-    assert_ne!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Activate));
-    assert_ne!(engine::next_deadline(&engine, env.now, env.wall, Admit::Finishing), Some(env.now));
+    assert!(idle(&engine), "a due activation is reported by the timer query");
+    assert_eq!(due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
+    assert_eq!(next_deadline(&engine, env.now, env.wall, Admit::All), Some(env.now));
+    assert_ne!(due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Activate));
+    assert_ne!(next_deadline(&engine, env.now, env.wall, Admit::Finishing), Some(env.now));
 
     fresh(&mut engine.core.counters, Family::Message).expect("a message dirties the header");
-    assert_eq!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Advance));
-    assert_eq!(
-        engine::due(&engine, env.now, env.wall, Admit::All),
-        Some(Timer::Activate),
-        "activation precedes advance"
-    );
+    assert_eq!(due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Advance));
+    assert_eq!(due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate), "activation precedes advance");
 
     out.clear();
     engine::fire(&mut engine, &env, Timer::Activate, &mut out);
     assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert_eq!(engine.core().contexts.len(), 1);
-    assert_ne!(engine::due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
+    assert_ne!(due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
 }
 
 #[test]
@@ -592,13 +588,13 @@ fn a_tasks_end_clears_its_unused_activation_marker() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(FIRST)),
             by: tasks::Party::Person(1),
             operation: tasks::Cancel { task: FIRST, reason: b"done".as_slice().into(), grace: None, message: None },
         }),
     );
-    watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::EffectsSettled { task: FIRST }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::EffectsSettled { task: FIRST }));
     watch_connector_outputs(
         &mut core,
         &limits,
@@ -616,7 +612,7 @@ fn preparation_without_a_transcript_reaches_the_brief_inside_the_core() {
     assert_eq!(core.tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
     assert!(load(&out).is_some(), "preparation reached the notes stage of the brief");
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Window { .. }, .. }) = held
         {
             panic!("a preparation without a transcript needs no load handoff");
@@ -626,7 +622,7 @@ fn preparation_without_a_transcript_reaches_the_brief_inside_the_core() {
 
 #[test]
 fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
-    use crate::engine::{self, Engine, In, Out, Peer};
+    use crate::engine::{self, Engine, Event, Peer, Request};
     let (mut core, limits) = ready();
     previous_window(&mut core, &limits, 0, false);
     crate::routing::children::remember_due(&mut core, FIRST, false);
@@ -637,14 +633,14 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     let mut load_token = None;
     while let Some(request) = out.pop() {
         match request {
-            Out::Write(_) => {}
-            Out::Held(Peer::Store(engine_store::Out::Load {
+            Request::Write(_) => {}
+            Request::Held(Peer::Store(engine_store::Out::Load {
                 load,
                 range: engine_store::Range::Window { task: FIRST, from: (1, 1) },
             })) => {
                 assert!(load_token.replace(load).is_none(), "one held request for the entire window");
             }
-            other @ (Out::Held(_) | Out::Ask(..) | Out::Now(_)) => {
+            other @ (Request::Held(_) | Request::Ask(..) | Request::Now(_)) => {
                 panic!("unexpected preparation output: {other:?}")
             }
         }
@@ -658,7 +654,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     engine::step(
         &mut engine,
         &env,
-        In::Store(engine_store::In::Loaded {
+        Event::Store(engine_store::In::Loaded {
             load: token,
             result: engine_store::Answer::Rows(engine_store::Rows::Turns {
                 turns: Box::new([turn(1), turn(2)]),
@@ -673,7 +669,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     engine::step(
         &mut engine,
         &env,
-        In::Store(engine_store::In::Loaded {
+        Event::Store(engine_store::In::Loaded {
             load: token,
             result: engine_store::Answer::Rows(engine_store::Rows::Turns { turns: Box::new([turn(3)]), more: false }),
         }),
@@ -682,7 +678,8 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     assert!(!loads::awaited(engine.core(), token), "the final page retires the window's token");
     let mut notes_page = None;
     for request in &out {
-        if let Out::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) })) = request
+        if let Request::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) })) =
+            request
         {
             assert!(notes_page.replace(*load).is_none());
         }
@@ -745,7 +742,7 @@ fn previous_window(core: &mut Core, limits: &Limits, transient: u32, closed: boo
 fn preparation_loads(out: &[Output]) -> List<(u64, (u64, u32))> {
     let mut loads = List::with_capacity(TASKS);
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Window { task, from }, .. }) = held
         {
             loads.push((*task, *from)).expect("fixture task count bounds loads");
@@ -806,7 +803,7 @@ fn warm_first_notes(core: &mut Core, limits: &Limits) {
     let mut out = watch_outputs(
         core,
         limits,
-        Event::Notes(notes::Event::Index { owner: Token::new(700), scopes, most: limits.notes.lines }),
+        CoreEvent::Notes(notes::Event::Index { owner: Token::new(700), scopes, most: limits.notes.lines }),
     );
     for _ in 0..SCOPES {
         let page = load(&out).expect("one cold scope");
@@ -875,7 +872,7 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
 #[test]
 fn stopping_releases_a_notes_reader_waiting_for_room() {
     let (mut core, limits, window, _, _) = behind_window();
-    watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping));
+    watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Stopping));
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_none(), "stopping does not issue the queued page");
     assert!(!core.notes.busy(), "the child received a terminal for its unsent page");

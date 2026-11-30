@@ -127,7 +127,7 @@ pub fn lost_resource_writer(seed: u64) -> (World, u64) {
         }),
     });
     world.hold_lost_reads = true;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(WORKER),
         jig_domain_core::engine::host::In::Lost,
     )));

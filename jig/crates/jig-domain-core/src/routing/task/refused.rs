@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     CallPart, Core, Limits, Output, PersonProposalRoute, PersonTaskRoute, RoutedCall,
     routing::{
@@ -77,7 +77,10 @@ pub(crate) fn refused(
         }
         return;
     }
-    out.push(Output::Port(Out::Now(Peer::Application(application::Out::RequestRefused { request: token, problem }))));
+    out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
+        request: token,
+        problem,
+    }))));
 }
 
 /// A priced terminal declined by tasks becomes an unpriced invalid ending.
@@ -167,7 +170,7 @@ fn refuse_flight(
         }
         Flight::Internal(Internal::Repair { number }) => {
             for &connector in core.connector_recipients.resources.as_ref() {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::RepairRefused {
                         repair: problem.task,
@@ -179,7 +182,7 @@ fn refuse_flight(
         }
         Flight::Internal(Internal::Delegate | Internal::Acknowledge) => {
             for &connector in core.connector_recipients.resources.as_ref() {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::DelegateRefused { task: problem.task }),
                 )));
@@ -189,7 +192,7 @@ fn refuse_flight(
             answer_refused(core, env, task, attempt, problem, pending);
         }
         Flight::Internal(Internal::Admission) => {
-            out.push(Output::Port(Out::Now(Peer::Application(application::Out::RequestRefused {
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused {
                 request: token,
                 problem,
             }))));
@@ -224,7 +227,7 @@ fn call_refused(
     out: &mut Queue<Output>,
 ) {
     if let Some((connector, owner)) = effect {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Drop {
                 owner,
@@ -261,7 +264,7 @@ fn call_refused(
         RoutedCall::Subscribe { key, topic, .. } | RoutedCall::Unsubscribe { key, topic, .. } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::SubscriptionRefused(problem));
             if let Some((connector, _)) = topic {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Topics(contract::topics::Ask::Refused { request }),
                 )));

@@ -47,7 +47,7 @@ fn setup_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
             holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
         },
     )));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: PROJECT,
         period: 1,
         budget: SPEND,
@@ -232,15 +232,13 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     let kept = proposed(&propose(&mut world, owner, 2, 1, kept_items));
     let review = proposal_document(&mut world, owner, OWNER, kept);
     let closing = world.commits.len();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_world::fixtures::deployment_event(
-            1,
-            [3; 16],
-            ReplyTo::new(Token::new(SEED)),
-            jig_domain_contract::requests::ApplicationScope::Project(SECOND),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
-        ),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(
+        1,
+        [3; 16],
+        ReplyTo::new(Token::new(SEED)),
+        jig_domain_contract::requests::ApplicationScope::Project(SECOND),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    ))));
     let decision = &world.commits[closing];
     assert!(decision.iter().any(|write| matches!(
         write,

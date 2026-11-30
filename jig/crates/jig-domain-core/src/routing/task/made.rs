@@ -1,7 +1,7 @@
 //! Created batches routed to their owner, retaining accepted proposal evidence
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     CallPart, Core, CoreRecord, Limits, Output, PersonProposalRoute, Record, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
@@ -30,7 +30,7 @@ pub(crate) fn made(
         };
         assert_eq!(count, Some(len_u64(tasks.len())), "batch numbers are consecutive");
         let project = core.tasks.task(*proposer).expect("accepted proposer").project;
-        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(
             crate::ProposalDecisionRecord {
                 project,
                 proposer: people::Proposer::Task(*proposer),

@@ -5,7 +5,7 @@ use jig_domain_core as core;
 use jig_domain_core::engine::application;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{
-    self, In, Out, Peer,
+    self, Peer,
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
     party,
 };
@@ -43,9 +43,9 @@ fn fleet_ready(domain: &mut Domain, env: &Env<Limits>) {
     assert!(out.is_empty());
 }
 
-fn host_input(domain: &mut Domain, env: &Env<Limits>, input: link::Event) -> Queue<Out> {
+fn host_input(domain: &mut Domain, env: &Env<Limits>, input: link::Event) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
-    engine::step(&mut domain.engine, &env.with(env.limits.core), In::Host(CHANNEL, input), &mut out);
+    engine::step(&mut domain.engine, &env.with(env.limits.core), core::Event::Host(CHANNEL, input), &mut out);
     out
 }
 
@@ -69,10 +69,10 @@ fn host_view(domain: &Domain) -> Option<fleet::HostView> {
     None
 }
 
-fn placed(domain: &mut Domain, env: &Env<Limits>, input: HostWork) -> Queue<Out> {
+fn placed(domain: &mut Domain, env: &Env<Limits>, input: HostWork) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
     let core_env = env.with(env.limits.core);
-    engine::step(&mut domain.engine, &core_env, In::Hosting(input), &mut out);
+    engine::step(&mut domain.engine, &core_env, core::Event::Hosting(input), &mut out);
     engine::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut out);
     out
 }
@@ -129,7 +129,7 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
     crate::step(
         &mut expected,
         &env,
-        Event::Engine(In::Host(CHANNEL, engine::host::In::Hello { worker: 0, hello: fixtures::hello() })),
+        Event::Engine(core::Event::Host(CHANNEL, engine::host::In::Hello { worker: 0, hello: fixtures::hello() })),
     );
     // The whole hello goes in: bounds, stop bound, workstreams and reported attempts.
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -146,7 +146,7 @@ fn a_turn_from_a_link_reaches_the_fleet_with_its_refusals() {
     // The fixture's last read and refusal are not among the proof's sent words.
     assert_eq!(domain.engine.core().transcript_bytes(), before, "a refused turn does not retain opaque bytes");
     for output in &out {
-        if let Out::Held(Peer::Host(
+        if let core::Request::Held(Peer::Host(
             CHANNEL,
             Down::TurnBusy { run: fixtures::RUN, attempt: fixtures::ATTEMPT, turn: 1 },
         )) = output
@@ -201,14 +201,14 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
 
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
-    requests.push(Out::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
     engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut requests);
-    requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::routes::route_engine(&mut domain, &mut decision, requests, &mut fixtures::work());
     let mut sealed = Queue::uncapped();
     engine::seal(&mut domain.engine, domain.decision_wrote, &mut sealed);
-    let Some(Out::Write(core::Write::Save(header @ core::Record::Core(core::CoreRecord::Deployment(_))))) =
+    let Some(core::Request::Write(core::Write::Save(header @ core::Record::Core(core::CoreRecord::Deployment(_))))) =
         sealed.pop()
     else {
         panic!("the writing decision's header")
@@ -295,7 +295,7 @@ fn linked_delivery(domain: &mut Domain, down: host::LinkDown) -> Delivery {
     crate::routes::route_engine(
         domain,
         &mut decision,
-        one_output(Out::Held(Peer::Host(CHANNEL, Down::Link(down)))),
+        one_output(core::Request::Held(Peer::Host(CHANNEL, Down::Link(down)))),
         &mut fixtures::work(),
     );
     domain.journal.accept(decision);
@@ -348,7 +348,7 @@ fn a_start_refusal_reaches_the_core_as_permanent_without_reading_a_result() {
     }
 }
 
-fn one_output(request: Out) -> Queue<Out> {
+fn one_output(request: core::Request) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
     out.push(request);
     out
@@ -362,7 +362,7 @@ fn route_claim(
     crate::routes::route_engine(
         domain,
         decision,
-        one_output(Out::Held(Peer::Hosting(Assemble::Claimed(Box::new(core::Claimed {
+        one_output(core::Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
             workspace,
@@ -396,7 +396,7 @@ fn release_claimed(
             // The engine tests drive the fleet's placement; this test drives
             // the root's encoding hand-out on either side of the commit.
             let mut out = Queue::uncapped();
-            out.push(Out::Held(Peer::Host(CHANNEL, Down::Assign(assignment))));
+            out.push(core::Request::Held(Peer::Host(CHANNEL, Down::Assign(assignment))));
             out
         }
         input @ Assembled::Job(_) => placed(domain, env, HostWork::Assembled(input)),
@@ -608,7 +608,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         &mut domain,
         &env,
         &mut decision,
-        In::Connector(
+        core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
                 reads_project: false,
@@ -651,7 +651,13 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         &mut work,
     );
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
-    crate::routes::step_engine(&mut domain, &env, &mut decision, In::Application(application::In::Stopping), &mut work);
+    crate::routes::step_engine(
+        &mut domain,
+        &env,
+        &mut decision,
+        core::Event::Application(application::In::Stopping),
+        &mut work,
+    );
     for _ in 0..env.limits.routes {
         let Some(next) = work.pop() else { break };
         let Work::CoreForTest(event) = next else { panic!("only the goal's core continuation") };
@@ -664,17 +670,17 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     engine::finish(&mut domain.engine, &core_env, &mut outputs);
     let mut feeds = 0_u32;
     for output in &outputs {
-        if let Out::Ask(
+        if let core::Request::Ask(
             _,
             jig_domain_contract::Ask::Projections(jig_domain_contract::projections::Ask::Project { .. }),
         ) = output
         {
             feeds = feeds.checked_add(1).expect("bounded connectors");
         }
-        if let Out::Held(Peer::Party(party::Out::WatchEnded { .. })) = output {
+        if let core::Request::Held(Peer::Party(party::Out::WatchEnded { .. })) = output {
             panic!("projection output must defer watch endings");
         }
-        if let Out::Held(Peer::Application(application::Out::Drained)) = output {
+        if let core::Request::Held(Peer::Application(application::Out::Drained)) = output {
             panic!("projection output must defer drain terminals");
         }
     }
@@ -729,7 +735,7 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     crate::step(
         &mut domain,
         &env,
-        Event::Engine(In::Party(party::In::Watch {
+        Event::Engine(core::Event::Party(party::In::Watch {
             watcher,
             sign_in: 1,
             subject: core::documents::Watched::Frame,
@@ -745,7 +751,7 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     }
     crate::release(&mut domain, &env, &mut out);
     while out.pop().is_some() {}
-    crate::step(&mut domain, &env, Event::Engine(In::Party(party::In::Delivered { watcher })));
+    crate::step(&mut domain, &env, Event::Engine(core::Event::Party(party::In::Delivered { watcher })));
     (domain, env, watcher)
 }
 

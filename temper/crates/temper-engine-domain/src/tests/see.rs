@@ -326,7 +326,7 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
 }
 
 fn take_read(domain: &mut crate::Domain, key: crate::CallKey) -> Read {
-    let Some(crate::Work::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Read {
+    let Some(crate::Work::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
         reader:
             jig_domain_core::reads::Reader::Run { to, key: actual, standing: jig_domain_core::reads::Standing::Requester },
         read,
@@ -348,7 +348,7 @@ fn person_now(
     answer: Answer,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    out.push(jig_domain_core::engine::Out::Now(jig_domain_core::engine::Peer::Hosting(Assemble::Read {
+    out.push(jig_domain_core::Request::Now(jig_domain_core::engine::Peer::Hosting(Assemble::Read {
         kind: jig_domain_core::reads::RunReadKind::Requester,
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
@@ -502,7 +502,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             let Read::Application { scope, connector, read, window } = read else { panic!("application read") };
             let expected_document = domain.forge.document(read.raw(), scope, 1, env.wall, &env.limits.forge);
             let mut requests = Queue::uncapped();
-            requests.push(jig_domain_core::engine::Out::Ask(
+            requests.push(jig_domain_core::Request::Ask(
                 jig_domain_contract::Connector(connector),
                 jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Read {
                     reply: ReplyTo::new(Token::new(90)),

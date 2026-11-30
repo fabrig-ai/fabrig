@@ -53,7 +53,7 @@ fn charter_item(words: &[u8]) -> s::Item {
 fn proposal_event(sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) -> root::Event {
     root::Event::Engine({
         let change = Box::new(s::Proposed { against, items, reason: b"QA proposal".as_slice().into() });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(30_000 + u64::from(key))),
@@ -117,7 +117,7 @@ fn proposal_document(world: &mut World, sign_in: u64, proposer: u64, proposal: u
 fn change(world: &mut World, sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) {
     world.send(root::Event::Engine({
         let change = Box::new(s::Change { against, items, running: people::Running::Stays });
-        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(31_000 + u64::from(key))),
@@ -810,7 +810,7 @@ fn acceptance_moves_work_created_after_a_real_first_start() {
         boot: jig_core_world::world::Boot::Empty,
         ..Setup::default()
     });
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 1000,

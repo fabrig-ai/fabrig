@@ -5,7 +5,7 @@
 //! for this preparation alone. Its required section cannot be cut.
 
 use crate::{
-    Core, Event, Limits, Output,
+    Core, CoreEvent, Limits, Output,
     routing::{NoteBrief, NoteRoute, Work},
 };
 use alloc::boxed::Box;
@@ -70,7 +70,11 @@ pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
     let mut scopes = List::with_capacity(1);
     scopes.push(notes::Scope::Party { party }).expect("one party scope");
     let owner = core.begin_note_route(NoteRoute::Preferences { task });
-    work.push(Work::Event(Event::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.party_entries })));
+    work.push(Work::Event(CoreEvent::Notes(notes::Event::Index {
+        owner,
+        scopes,
+        most: env.limits.notes.party_entries,
+    })));
     true
 }
 
@@ -153,7 +157,7 @@ pub(crate) fn refused(
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);
                 if crate::routing::effect::note::wait_for_notes(core, work, task, NoteBrief::Activation) {
-                    work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
+                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationWaiting { task })));
                 }
             }
         }

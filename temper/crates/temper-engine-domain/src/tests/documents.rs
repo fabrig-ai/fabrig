@@ -10,7 +10,7 @@ use jig_domain_brief as brief;
 use jig_domain_contract::{Ask, Connector, Up, parts, procedures};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
-use jig_domain_core::engine::{In, Out, Peer, store};
+use jig_domain_core::engine::{Peer, store};
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -91,7 +91,7 @@ fn root(sections: u32, documents: Box<[parts::Document]>) -> (Domain, Env<Limits
     )
 }
 
-fn route(domain: &mut Domain, env: &Env<Limits>, out: Queue<Out>) {
+fn route(domain: &mut Domain, env: &Env<Limits>, out: Queue<core::Request>) {
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_engine_requests(domain, env, &mut decision, out);
     super::accept_step(domain, env, decision);
@@ -99,7 +99,7 @@ fn route(domain: &mut Domain, env: &Env<Limits>, out: Queue<Out>) {
 
 fn ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask) {
     let mut out = Queue::with_capacity(1);
-    out.push(Out::Ask(Connector(domain.config.forge_connector), Ask::Parts(ask)));
+    out.push(core::Request::Ask(Connector(domain.config.forge_connector), Ask::Parts(ask)));
     route(domain, env, out);
 }
 
@@ -245,7 +245,7 @@ fn abandonment_drops_every_document_row_and_its_titles() {
     let abandoned = step(
         &mut domain,
         &env,
-        In::Connector(
+        core::Event::Connector(
             connector,
             Up::Resources(jig_domain_contract::resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
         ),
@@ -417,7 +417,7 @@ fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -
     task
 }
 
-fn step(domain: &mut Domain, env: &Env<Limits>, input: In) -> Queue<Out> {
+fn step(domain: &mut Domain, env: &Env<Limits>, input: core::Event) -> Queue<core::Request> {
     crate::engine::step(&mut domain.engine, env, input)
 }
 
@@ -440,13 +440,15 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
     for _ in 0..=env.limits.notes.scopes {
         let mut next = None;
         while let Some(output) = out.pop() {
-            if let Out::Ask(Connector(connector), Ask::Parts(parts::Ask::Plan(plan))) = output {
+            if let core::Request::Ask(Connector(connector), Ask::Parts(parts::Ask::Plan(plan))) = output {
                 assert_eq!(connector, domain.config.forge_connector);
                 assert_eq!(plan.task, task);
                 return *plan;
-            } else if let Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(_) })) = output {
+            } else if let core::Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(_) })) =
+                output
+            {
                 next = Some(load);
-            } else if let Out::Write(_) = output {
+            } else if let core::Request::Write(_) = output {
             } else {
                 panic!("expected a note load or plan, got {output:?}");
             }
@@ -457,7 +459,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
         out = step(
             domain,
             env,
-            In::Store(store::In::Loaded {
+            core::Event::Store(store::In::Loaded {
                 load,
                 result: store::Answer::Rows(store::Rows::Records { records: Box::new([]), more: false }),
             }),
@@ -466,7 +468,11 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
     panic!("engine asks the forge to plan after the notes index")
 }
 
-fn forge_plan(domain: &mut Domain, env: &Env<Limits>, plan: parts::Preparation) -> (Box<[parts::Section]>, In) {
+fn forge_plan(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    plan: parts::Preparation,
+) -> (Box<[parts::Section]>, core::Event) {
     ask(domain, env, parts::Ask::Plan(Box::new(plan)));
     while let Some(work) = domain.work.pop() {
         if let Work::Forge(event) = work {
@@ -474,8 +480,10 @@ fn forge_plan(domain: &mut Domain, env: &Env<Limits>, plan: parts::Preparation) 
             forge::step(&mut domain.forge, &crate::translate::environment_forge(env), event, &mut out);
             assert!(out.is_empty(), "registering sections emits nothing");
         } else if let Work::Connector(connector, Up::Parts(parts::Up::Planned { task, sections, workspace })) = work {
-            let answer =
-                In::Connector(connector, Up::Parts(parts::Up::Planned { task, sections: sections.clone(), workspace }));
+            let answer = core::Event::Connector(
+                connector,
+                Up::Parts(parts::Up::Planned { task, sections: sections.clone(), workspace }),
+            );
             return (sections, answer);
         } else {
             panic!("unexpected forge plan work: {work:?}");
@@ -511,7 +519,10 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
     assert_eq!(asks.len(), 4);
     let mut ready = Queue::uncapped();
     for (output, (section, kind)) in asks.iter().zip(sections.iter().zip([DOCUMENT_KINDS, DOCUMENT_KINDS + 1, 1, 3])) {
-        let Out::Ask(Connector(connector), Ask::Parts(parts::Ask::Gather { task: owner, section: token, .. })) = output
+        let core::Request::Ask(
+            Connector(connector),
+            Ask::Parts(parts::Ask::Gather { task: owner, section: token, .. }),
+        ) = output
         else {
             panic!("five slots fit the task, both documents and the required repair sections: {asks:?}");
         };
@@ -519,19 +530,22 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
         ready = step(
             &mut domain,
             &env,
-            In::Connector(Connector(*connector), Up::Parts(parts::Up::Sized { task, section: *token, size: 1 })),
+            core::Event::Connector(
+                Connector(*connector),
+                Up::Parts(parts::Up::Sized { task, section: *token, size: 1 }),
+            ),
         );
     }
-    let Some(Out::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part }))) = ready.pop() else {
+    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part }))) = ready.pop() else {
         panic!("the completed brief asks for the workspace judgement");
     };
     let mut ready = step(
         &mut domain,
         &env,
-        In::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+        core::Event::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
     );
     while let Some(output) = ready.pop() {
-        if let Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) = output
+        if let core::Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) = output
             && let core::ClaimedRun::Agent { assignment, .. } = claimed.run
         {
             let [brief::GatherPlaced::Core { kind: brief::Core::Task, .. }, sections @ ..] = assignment.brief.as_ref()
@@ -565,7 +579,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     let ask = step(
         &mut domain,
         &env,
-        In::Connector(
+        core::Event::Connector(
             connector,
             Up::Parts(parts::Up::Planned {
                 task,
@@ -590,8 +604,11 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     assert_eq!((source, owner, named, token), (connector, task, attempt, part));
     assert!(!taken);
     assert!(domain.work.is_empty(), "the refusal skips the ordinary hold route");
-    let answer =
-        step(&mut domain, &env, In::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })));
+    let answer = step(
+        &mut domain,
+        &env,
+        core::Event::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })),
+    );
     route(&mut domain, &env, answer);
     let row = domain.engine.core().tasks.task(task).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("preparation paused") };
@@ -687,7 +704,7 @@ fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[
     let completed = step(
         &mut domain,
         &env,
-        In::Connector(connector, Up::Parts(parts::Up::Sized { task, section, size: reported })),
+        core::Event::Connector(connector, Up::Parts(parts::Up::Sized { task, section, size: reported })),
     );
     assert!(domain.brief_document_titles.contains_key(&task));
     assert_eq!(domain.held_bytes(), 0, "gathered text is not yet charged to the assignment");
@@ -696,12 +713,12 @@ fn prepared_document(handoff: DocumentHandoff) -> (crate::Assignment, u32, Box<[
     else {
         panic!("forge takes its workspace");
     };
-    let claimed = step(&mut domain, &env, In::Connector(source, answer));
+    let claimed = step(&mut domain, &env, core::Event::Connector(source, answer));
     let mut writes = List::uncapped();
     let mut outputs = Queue::uncapped();
     let mut claimed = claimed;
     while let Some(output) = claimed.pop() {
-        if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Attempt(row)))) = &output {
+        if let core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Attempt(row)))) = &output {
             writes.push(row.clone()).unwrap();
         }
         outputs.push(output);

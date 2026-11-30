@@ -736,7 +736,7 @@ fn deleting_a_project_cleans_accepted_party_batches_and_amendments() {
         configuration.core.grants =
             Box::new([people::ActGrant { connector: CONNECTOR, may: Box::new([people::ActKind::RemoveProject]) }]);
         world.restart_with(configuration);
-        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Application(
             jig_core_world::fixtures::deployment_event(
                 CONNECTOR,
                 [71; 16],

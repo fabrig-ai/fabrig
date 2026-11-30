@@ -1,7 +1,7 @@
 //! Connector plans and completed briefs belong to the preparation, not a gathering slot
 //! (jig/docs/design/domain/engine/briefs.md, 1.4).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     Core, Limits, Output,
     routing::{Work, children::append_tasks},
@@ -422,5 +422,5 @@ fn drop_complete(task: u64, order: &[brief::GatherPlaced], out: &mut Queue<Outpu
 }
 
 fn ask(connector: u16, ask: parts::Ask) -> Output {
-    Output::Port(Out::Ask(jig_domain_contract::Connector(connector), Ask::Parts(ask)))
+    Output::Port(Request::Ask(jig_domain_contract::Connector(connector), Ask::Parts(ask)))
 }

@@ -2,7 +2,6 @@
 use super::{Delegate, Domain, Env, Limits, forge_route::ChangeRefused, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, requests};
-use jig_domain_core::engine::Out;
 use jig_domain_tasks as tasks;
 use skein_lib::{Decimal, Writer};
 use temper_engine_domain_forge as forge;
@@ -326,7 +325,7 @@ pub(crate) fn request_words(
     recipe: Option<Box<[u8]>>,
 ) {
     let Some(row) = domain.engine.core().tasks.task(key.task) else {
-        domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+        domain.work.push(super::Work::Engine(jig_domain_core::Event::Hosting(
             jig_domain_core::engine::host::Hosting::Decided {
                 to,
                 key,
@@ -336,7 +335,7 @@ pub(crate) fn request_words(
         return;
     };
     let tasks::Party::Person(person) = row.requester else {
-        domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+        domain.work.push(super::Work::Engine(jig_domain_core::Event::Hosting(
             jig_domain_core::engine::host::Hosting::Decided {
                 to,
                 key,
@@ -366,9 +365,11 @@ pub(crate) fn request_words(
         .token();
     let connector = Connector(domain.config.forge_connector);
     let input =
-        jig_domain_core::engine::In::Connector(connector, Up::Requests(requests::Up::Reserve { request: waiter, key }));
+        jig_domain_core::Event::Connector(connector, Up::Requests(requests::Up::Reserve { request: waiter, key }));
     let mut outputs = crate::engine::step(&mut domain.engine, env, input);
-    let Some(Out::Ask(source, Ask::Requests(requests::Ask::Reserved { request, reserved }))) = outputs.pop() else {
+    let Some(jig_domain_core::Request::Ask(source, Ask::Requests(requests::Ask::Reserved { request, reserved }))) =
+        outputs.pop()
+    else {
         unreachable!("the engine answers the agreed-goal reservation in the same step");
     };
     assert!(source == connector && request == waiter && outputs.is_empty(), "one answer to this reservation");
@@ -405,7 +406,7 @@ pub(crate) fn ready(domain: &mut Domain, env: &Env<Limits>, read: crate::boundar
             problem
         }
     };
-    domain.work.push(super::Work::Engine(jig_domain_core::engine::In::Hosting(
+    domain.work.push(super::Work::Engine(jig_domain_core::Event::Hosting(
         jig_domain_core::engine::host::Hosting::Decided {
             to,
             key: read.key,

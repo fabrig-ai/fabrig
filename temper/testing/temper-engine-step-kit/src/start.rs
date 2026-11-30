@@ -115,7 +115,7 @@ pub fn start_engine_with_reports(
     mut reports: skein_lib::Queue<(jig_domain_contract::Connector, jig_domain_contract::Up)>,
 ) -> Option<u64> {
     use jig_domain_contract::{Ask, Up, lifecycle};
-    use jig_domain_core::engine::{self as api, In, Out, Peer, application, store};
+    use jig_domain_core::engine::{self as api, Peer, application, store};
     use skein_lib::{List, Queue};
     use std::collections::BTreeMap;
 
@@ -124,7 +124,7 @@ pub fn start_engine_with_reports(
         durable.insert(row.key(), row);
     }
     let mut outputs = Queue::uncapped();
-    api::step(engine, env, In::Store(store::In::Opened { pending }), &mut outputs);
+    api::step(engine, env, jig_domain_core::Event::Store(store::In::Opened { pending }), &mut outputs);
     let mut opened = false;
     let mut numbered = None;
     for _ in 0..128 {
@@ -134,7 +134,10 @@ pub fn start_engine_with_reports(
             return numbered;
         };
         let input = match output {
-            Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after: None } })) => {
+            jig_domain_core::Request::Held(Peer::Store(store::Out::Load {
+                load,
+                range: store::Range::Start { ranges, after: None },
+            })) => {
                 let mut ordered = BTreeMap::new();
                 for (key, row) in &durable {
                     if let Some(position) = jig_domain_core::restore_cursor(&ranges, key) {
@@ -145,45 +148,47 @@ pub fn start_engine_with_reports(
                 for row in ordered.into_values() {
                     items.push(store::Item::Record(row.clone())).expect("fixture page fits");
                 }
-                In::Store(store::In::Loaded {
+                jig_domain_core::Event::Store(store::In::Loaded {
                     load,
                     result: store::Answer::Rows(store::Rows::Start { items: items.into_boxed(), next: None }),
                 })
             }
-            Out::Held(Peer::Store(store::Out::Switch)) => In::Store(store::In::Switched),
-            Out::Held(Peer::Resume(resume)) => In::Resume(resume),
-            Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
+            jig_domain_core::Request::Held(Peer::Store(store::Out::Switch)) => {
+                jig_domain_core::Event::Store(store::In::Switched)
+            }
+            jig_domain_core::Request::Held(Peer::Resume(resume)) => jig_domain_core::Event::Resume(resume),
+            jig_domain_core::Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
                 for _ in 0..reports.len() {
                     let (owner, report) = reports.pop().expect("counted restore report");
                     if owner == connector {
-                        api::step(engine, env, In::Connector(owner, report), &mut outputs);
+                        api::step(engine, env, jig_domain_core::Event::Connector(owner, report), &mut outputs);
                     } else {
                         reports.push((owner, report));
                     }
                 }
-                In::Connector(
+                jig_domain_core::Event::Connector(
                     connector,
                     Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
                 )
             }
-            Out::Write(store::Write::Save(row)) => {
+            jig_domain_core::Request::Write(store::Write::Save(row)) => {
                 durable.insert(row.key(), row);
                 continue;
             }
-            Out::Write(store::Write::Erase(key)) => {
+            jig_domain_core::Request::Write(store::Write::Erase(key)) => {
                 durable.remove(&key);
                 continue;
             }
-            Out::Now(Peer::Application(application::Out::Start { phase: None })) => {
+            jig_domain_core::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
                 opened = true;
                 continue;
             }
-            Out::Now(Peer::Application(application::Out::Numbered { commits })) => {
+            jig_domain_core::Request::Now(Peer::Application(application::Out::Numbered { commits })) => {
                 assert!(numbered.replace(commits).is_none(), "the store restores one deployment header");
                 continue;
             }
-            Out::Write(store::Write::Wires)
-            | Out::Now(
+            jig_domain_core::Request::Write(store::Write::Wires)
+            | jig_domain_core::Request::Now(
                 Peer::Application(
                     application::Out::Start { phase: Some(_) }
                     | application::Out::Workers(_)
@@ -192,7 +197,7 @@ pub fn start_engine_with_reports(
                 )
                 | Peer::Account(_),
             )
-            | Out::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => continue,
+            | jig_domain_core::Request::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => continue,
             other => panic!("unexpected engine startup output: {other:?}"),
         };
         api::step(engine, env, input, &mut outputs);

@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -52,7 +52,7 @@ fn holdings_request(mut out: Queue<Output>) -> Token {
     let mut asked = 0_usize;
     let mut request = None;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Resources(contract::resources::Ask::Holdings { request: token, .. }),
         )) = next
@@ -69,16 +69,16 @@ fn person_refusal(mut out: Queue<Output>, which: people::LimitKind) {
     let mut reply = None;
     while let Some(next) = out.pop() {
         match next {
-            Output::Port(Out::Held(held)) => {
+            Output::Port(Request::Held(held)) => {
                 if let Peer::Party(crate::engine::party::Out::Reply { reply: value, .. }) = held {
                     assert!(reply.replace(value).is_none(), "one terminal answer");
                 }
             }
-            Output::Port(Out::Ask(..)) => panic!("a refusal asks no connector"),
-            Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Live(_))))) => {
+            Output::Port(Request::Ask(..)) => panic!("a refusal asks no connector"),
+            Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(_))))) => {
                 panic!("a refusal makes no task")
             }
-            Output::Port(Out::Write(_) | Out::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which }))));
@@ -129,7 +129,7 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
         let mut request = None;
         let mut connectors = List::with_capacity(u32::try_from(CONNECTORS).unwrap());
         while let Some(next) = out.pop() {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Resources(contract::resources::Ask::Holdings {
                     request: token, root, number: new, ..
@@ -140,7 +140,7 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
                 assert_eq!(new, number);
                 connectors.push(connector).unwrap();
                 request = Some(token);
-            } else if let Output::Port(Out::Held(held)) = next {
+            } else if let Output::Port(Request::Held(held)) = next {
                 panic!("delegate was not asked: {held:?}");
             }
         }
@@ -181,7 +181,7 @@ fn refused_person(refused: Option<HoldingsRefusal>, which: people::LimitKind) {
     let mut requests = ask(&mut core, &env, symbolic_goal(SYMBOL_CONNECTOR));
     let mut requested = None;
     while let Some(next) = requests.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Holdings { request, .. }),
         )) = next
@@ -266,15 +266,15 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
         let mut reply = None;
         while let Some(next) = out.pop() {
             match next {
-                Output::Port(Out::Held(held)) => {
+                Output::Port(Request::Held(held)) => {
                     if let Peer::Party(crate::engine::party::Out::Reply { reply: value, .. }) = held {
                         assert!(reply.replace(value).is_none(), "one terminal answer");
                     }
                 }
-                Output::Port(Out::Write(Write::Save(Record::Tasks(
+                Output::Port(Request::Write(Write::Save(Record::Tasks(
                     tasks::Stored::Live(_) | tasks::Stored::Ledger(_) | tasks::Stored::PersonProposal(_),
                 )))) => panic!("a refused creation makes no task, funding or proposal"),
-                Output::Port(Out::Write(_) | Out::Now(_) | Out::Ask(..)) | Output::Host(_) => {}
+                Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {}
             }
         }
         assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))));
@@ -324,7 +324,7 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     let mut out = step(
         &mut core,
         &env,
-        Event::run_act(
+        CoreEvent::run_act(
             key,
             ReplyTo::new(Token::new(7300)),
             1,
@@ -335,7 +335,7 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     let mut token = None;
     let mut asks = 0_usize;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, .. }),
         )) = next
@@ -364,7 +364,7 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     );
     let mut part = None;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Held(held)) = next
+        if let Output::Port(Request::Held(held)) = next
             && let Peer::Hosting(Assemble::Answer { part: value, .. }) = held
         {
             assert!(part.replace(value).is_none(), "one terminal answer");
@@ -433,7 +433,7 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
     );
     let mut asks = 0_u32;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings { .. }),
         )) = next
@@ -456,7 +456,7 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
     );
     let mut refusal = None;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(SYMBOL_CONNECTOR),
             contract::Ask::Procedures(contract::procedures::Ask::StepRefused { task, step, why }),
         )) = next
@@ -499,7 +499,7 @@ type SymbolAsk = (u16, Box<[u16]>, bool, u64, u64);
 fn symbol_asks(mut out: Queue<Output>) -> Box<[SymbolAsk]> {
     let mut asks = List::with_capacity(u32::try_from(CONNECTORS).unwrap());
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Holdings { symbols, tracked, number, root, .. }),
         )) = next
@@ -542,7 +542,7 @@ fn a_proposals_members_keep_their_symbol_order_and_tracking_separately() {
     let mut request = None;
     let mut first = Queue::uncapped();
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Resources(contract::resources::Ask::Holdings { request: token, .. }),
         )) = &next

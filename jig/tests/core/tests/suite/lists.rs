@@ -47,7 +47,7 @@ fn start(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -63,7 +63,7 @@ fn setup() -> (World, u64) {
     (world, signed)
 }
 fn host(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -81,7 +81,7 @@ fn host(world: &mut World) {
     )));
 }
 fn add_key(world: &mut World, signed: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -99,7 +99,7 @@ fn add_key(world: &mut World, signed: u64) {
     })));
 }
 fn again(world: &mut World) {
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Change {
         request: Token::new(90),
         holder: accounts::Holder::Party(OWNER),
         change: accounts::Change::ReadLists { provider: PROVIDER },
@@ -143,14 +143,14 @@ fn take(world: &mut World) -> Vec<(u64, root::Delivery)> {
 }
 fn watch(world: &mut World, signed: u64) {
     for (watcher, subject) in [(ME, documents::Watched::Frame), (ACCOUNTS, documents::Watched::Accounts)] {
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
             watcher,
             sign_in: signed,
             subject,
             window: documents::Window { rows: 8, after: None },
         })));
         take(world);
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     }
 }
 
@@ -367,7 +367,7 @@ fn a_read_waits_for_a_worker_and_resends_after_loss() {
     assert_eq!(world.domain.accounts().list(ACCOUNT), None);
     host(&mut world);
     let first = world.list_reads.last().expect("list story fixture").read;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Lost,
     )));
@@ -391,7 +391,7 @@ fn a_restart_keeps_both_records_or_neither() {
         assert_eq!(world.domain.accounts().list(ACCOUNT).is_some(), committed);
         let count = world.list_reads.len();
         host(&mut world);
-        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 account: SOURCE,
                 generation: 2,

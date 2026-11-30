@@ -1,6 +1,6 @@
 //! Whole-task erasure decisions and store-page continuations.
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     routing::task::erase::{Select, scan},
     tests::*,
@@ -20,7 +20,7 @@ fn start(core: &mut Core, limits: &Limits, project: u32) -> Queue<Output> {
 fn load(out: &Queue<Output>) -> (Token, crate::reads::Range) {
     let mut found = None;
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held
         {
             assert!(found.is_none(), "one next page");
@@ -59,7 +59,7 @@ fn page(
 fn erases(out: &Queue<Output>) -> Box<[Key]> {
     let mut keys = List::with_capacity(out.len());
     for request in out {
-        if let Output::Port(Out::Write(Write::Erase(key))) = request {
+        if let Output::Port(Request::Write(Write::Erase(key))) = request {
             keys.push(key.clone()).unwrap();
         }
     }
@@ -69,7 +69,7 @@ fn erases(out: &Queue<Output>) -> Box<[Key]> {
 fn unnamed(out: &Queue<Output>) -> Box<[(u16, u64)]> {
     let mut asks = List::with_capacity(out.len());
     for request in out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Unname { task }),
         )) = request
@@ -120,7 +120,7 @@ fn the_resource_connector_is_told_in_the_decision_that_erases_the_record() {
 
 fn drops_history(out: &Queue<Output>) -> bool {
     for request in out {
-        if let Output::Port(Out::Write(Write::DropHistory { task: 9 })) = request {
+        if let Output::Port(Request::Write(Write::DropHistory { task: 9 })) = request {
             return true;
         }
     }
@@ -152,7 +152,7 @@ fn retention_finishes_kept_and_forgotten_records_with_a_history_drop() {
         assert_eq!(erases(&last).contains(&Key::Tasks(tasks::Key::Summary(9))), whole);
         let mut summary = false;
         for request in &last {
-            if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Retention(row))))) = request {
+            if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Retention(row))))) = request {
                 summary |= row.stage == tasks::RetentionStage::Summary && row.number == 9;
             }
         }
@@ -247,7 +247,7 @@ fn an_ended_task_is_erased_whole_and_its_record_last() {
     }
     let mut dropped = false;
     for request in &cleanup {
-        if let Output::Port(Out::Write(Write::DropTranscript { task: 9 })) = request {
+        if let Output::Port(Request::Write(Write::DropTranscript { task: 9 })) = request {
             dropped = true;
         }
     }
@@ -423,14 +423,14 @@ fn an_erasure_can_load_and_retry_while_client_read_slots_are_full() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher,
                 sign_in: 10,
                 subject: Watched::Task { task },
                 window: window(),
             }),
         );
-        let Output::Port(Out::Held(held)) = &out[0] else {
+        let Output::Port(Request::Held(held)) = &out[0] else {
             panic!("client load");
         };
         let Peer::Store(_) = held else {

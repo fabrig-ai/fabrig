@@ -1,5 +1,5 @@
 //! Party acts enter through the authority table, before any lookup (jig/docs/design/domain/operations.md, 3).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::routing::{Work, application_routes, settings};
 use crate::{Carrying, Core, Limits, Output};
 use alloc::boxed::Box;
@@ -92,7 +92,7 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
                 if let Op::Application { connector, .. } = op
                     && core.connectors.contains(connector)
                 {
-                    out.push(Output::Port(Out::Ask(
+                    out.push(Output::Port(Request::Ask(
                         contract::Connector(*connector),
                         contract::Ask::Requests(contract::requests::Ask::Drop { owner }),
                     )));
@@ -107,6 +107,6 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
 
 fn answer(to: ReplyTo, reply: people::Reply) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Reply { to, reply }))));
+    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply { to, reply }))));
     out
 }

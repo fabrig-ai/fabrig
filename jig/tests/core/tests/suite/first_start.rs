@@ -44,7 +44,7 @@ fn project(world: &mut World, sign_in: u64) -> documents::Project {
 }
 
 fn project_at(world: &mut World, sign_in: u64, number: u32) -> documents::Project {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_002)), sign_in },
         read: reads::Read::Project { project: number },
     })));
@@ -227,7 +227,7 @@ fn with_models(seed: u64, models: Box<[core::Model]>, role: authority::Models) -
 
 // The core’s Frame is the source of the protocol’s me document.
 fn frame(world: &mut World, sign_in: u64) -> documents::Frame {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_003)), sign_in },
         read: reads::Read::Frame,
     })));
@@ -334,7 +334,7 @@ fn a_roles_models_follow_their_names_across_restarts() {
 fn named_edit(world: &mut World, sign_in: u64, key: u8, name: &[u8]) -> people::Reply {
     let mut member = jig_test_profile::fixtures::people_member(b"work", 1);
     member.authority.models = Some(people::Models::Named(1));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(11_010)), sign_in, key: [key; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -501,7 +501,7 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
         ..Setup::default()
     });
     world.client_peer = Some(ClientPeer::default());
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: REMOVED_PROJECT,
         period: 1,
         budget: 700,
@@ -517,7 +517,7 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
     assert_eq!(restored.policy.ceiling.ceiling.spend, 1000);
     assert_eq!(restored.policy.escalation_role, Some(0));
     let ask = jig_core_world::fixtures::chat(&world, REMOVED_PROJECT, Box::from(&b"still funded"[..]));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {

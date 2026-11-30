@@ -1,7 +1,7 @@
 //! One serialized walk for deletion and retention
 //! (jig/docs/design/protocol/store/growth.md, 1.1; retention.md, 5–6).
 mod retention;
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::engine::store as engine_store;
 use crate::{Core, Key, Limits, Output, Write, reads};
 use alloc::boxed::Box;
@@ -192,7 +192,7 @@ fn task_rows(
         Phase::Rows => {
             for row in rows {
                 erase_reply(&task.record, &row.value, out);
-                out.push(Output::Port(Out::Write(Write::Erase(row.value.key()))));
+                out.push(Output::Port(Request::Write(Write::Erase(row.value.key()))));
             }
             let after = if next.is_some() {
                 next
@@ -212,13 +212,13 @@ fn task_rows(
         }
         Phase::Record => {
             assert!(rows.is_empty() && next.is_none(), "rows gone before owner");
-            out.push(Output::Port(Out::Write(Write::DropHistory { task: number })));
+            out.push(Output::Port(Request::Write(Write::DropHistory { task: number })));
             if let Mode::Whole | Mode::Record { .. } = task.mode {
-                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));
                 unname(core, number, out);
             }
             if task.mode.whole() {
-                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(number))))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(number))))));
             }
             match task.mode {
                 Mode::Whole => {}
@@ -233,7 +233,7 @@ fn task_rows(
 }
 fn unname(core: &Core, task: u64, out: &mut Queue<Output>) {
     for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Unname { task }),
         )));
@@ -291,7 +291,7 @@ fn erase_reply(record: &tasks::TaskSummary, value: &crate::Record, out: &mut Que
                 activity: tasks::Newest::of(line.position),
             },
         };
-        out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(update.key())))));
+        out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(update.key())))));
     }
 }
 
@@ -302,7 +302,7 @@ fn erase_indexes(
     whole: bool,
     out: &mut Queue<Output>,
 ) {
-    out.push(Output::Port(Out::Write(Write::DropTranscript { task: record.number })));
+    out.push(Output::Port(Request::Write(Write::DropTranscript { task: record.number })));
     if whole {
         erase_ended_indexes(core, record, out);
     }
@@ -311,19 +311,19 @@ fn erase_indexes(
             let update =
                 tasks::Update { party, at: record.ended_at, task: record.number, object: tasks::UpdateObject::Result };
             for key in [update.key(), tasks::Key::Result { party, position: record.result_position }] {
-                out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(key)))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(key)))));
             }
             // Both positions go even when the party is no longer in memory.
             for key in [
                 people::Key::EndedRead { task: record.number, party },
                 people::Key::ReadConversation { task: record.number, party },
             ] {
-                out.push(Output::Port(Out::Write(Write::Erase(Key::People(key)))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::People(key)))));
             }
             forget_party(core, env, record, party, out);
         }
         tasks::Party::Task(requester) => {
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Delegate {
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Delegate {
                 requester,
                 task: record.number,
             })))));
@@ -337,10 +337,10 @@ fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Q
         tasks::Party::Person(party) => {
             let index =
                 tasks::EndedByParty { party, label: record.label, ended_at: record.ended_at, task: record.number };
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(index.key())))));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));
         }
         tasks::Party::Task(requester) => {
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::EndedDelegate {
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::EndedDelegate {
                 requester,
                 task: record.number,
             })))));
@@ -358,7 +358,7 @@ fn erase_project_index(record: &tasks::TaskSummary, out: &mut Queue<Output>) {
             ended_at: record.ended_at,
             task: record.number,
         };
-        out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(index.key())))));
+        out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(index.key())))));
     }
 }
 
@@ -375,7 +375,7 @@ fn forget_party(core: &mut Core, env: &Env<Limits>, record: &tasks::TaskSummary,
     crate::routing::step::step_people(core, env, event, &mut child);
     for _ in 0..child.len() {
         match child.pop().expect("forget output count") {
-            people::Request::Erase { key } => out.push(Output::Port(Out::Write(Write::Erase(Key::People(key))))),
+            people::Request::Erase { key } => out.push(Output::Port(Request::Write(Write::Erase(Key::People(key))))),
             people::Request::Act { .. }
             | people::Request::Acted { .. }
             | people::Request::ConnectorActed { .. }

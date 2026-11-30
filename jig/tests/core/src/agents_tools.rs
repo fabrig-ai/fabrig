@@ -105,7 +105,7 @@ fn amend(world: &mut World, cut: Option<Cut>, moved: bool) -> u64 {
 
 fn reconnect(world: &mut World, key: core::CallKey) {
     use skein_lib::{Duration, Token};
-    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(CHANNEL)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -139,7 +139,7 @@ fn release_moved(world: &mut World, cut: Option<Cut>) -> u64 {
     world.delegate();
     assert_eq!(world.procedure, Some(CHILD));
     for why in [tasks::Hold::Stopped, tasks::Hold::Budget] {
-        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Connector(
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
                 task: CHILD,
@@ -191,7 +191,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         Cut::Durable(at) => Cut::Durable(before + at),
         Cut::Disk { .. } | Cut::Failed(_) => panic!("this memory scenario uses transaction cuts"),
     });
-    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task: CHILD,
@@ -204,7 +204,7 @@ fn held_notice(world: &mut World, cut: Option<Cut>) -> u64 {
         assert!(world.reached_cut.is_some(), "hold reaches its cut");
         world.restart(190, false);
         reconnect(world, key);
-        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Connector(
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
                 task: CHILD,

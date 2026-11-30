@@ -1,5 +1,5 @@
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 fn unread_window(transient: u32, closed: bool) -> (Core, Limits) {
@@ -100,13 +100,13 @@ fn assert_open_unread_counts(before: u32) {
     let requests = answer_unread(&mut core, &limits, &mut work);
     let mut saved = false;
     for request in &requests {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof))))) = request {
             saved = proof.window.expect("unread window retained").closed;
         }
     }
     assert!(saved, "closure is saved in the failure decision");
     assert!(core.proofs.get(&1).unwrap().window.unwrap().closed);
-    let Some(Work::Event(Event::Tasks(
+    let Some(Work::Event(CoreEvent::Tasks(
         event @ tasks::Event::PreparationCounted { task: 1, class: tasks::Class::Transient, .. },
     ))) = work.pop()
     else {
@@ -142,7 +142,7 @@ fn incompatible_window_answers_fail_and_never_close_the_window() {
         let requests = watch_store_outputs(&mut core, &limits, engine_store::In::Loaded { load, result: answer });
         let mut failed = false;
         for request in requests {
-            if let Output::Port(Out::Now(now)) = request
+            if let Output::Port(Request::Now(now)) = request
                 && let Peer::Application(application::Out::BriefFailed { task: 1, failure }) = now
             {
                 assert_eq!(failure.words.as_ref(), b"its window could not be loaded");

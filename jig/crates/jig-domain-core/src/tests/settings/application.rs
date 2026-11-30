@@ -1,5 +1,5 @@
 //! Application settings are judged and kept by their connectors (jig/docs/design/domain/engine/settings-application.md, 1).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::settings::{Kind, KindScope};
 use crate::tests::new_core;
 use crate::tests::*;
@@ -44,7 +44,7 @@ fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector()
         let mut without_save = Queue::uncapped();
         let mut saves = 0_u32;
         while let Some(request) = declared_outputs.pop() {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 contract::Connector(2),
                 contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision }),
             )) = request
@@ -132,7 +132,7 @@ fn change_key(
     let mut events = Queue::uncapped();
     let event = {
         let change = Box::new(s::Change { against: previous, items, running: s::Running::Stays });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -152,7 +152,7 @@ fn change_key(
     let mut out = step(core, &env, event);
     loop {
         while let Some(request) = out.pop() {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Settings(contract::settings::Ask::Judge { owner, revision, proposal, .. }),
             )) = &request
@@ -180,7 +180,7 @@ fn change_key(
 fn outcome(output: &[Output]) -> people::Outcome {
     let mut result = None;
     for request in output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             assert!(result.is_none(), "one keyed answer");
@@ -192,7 +192,7 @@ fn outcome(output: &[Output]) -> people::Outcome {
 fn kept(output: &[Output]) -> Box<[app::Item]> {
     let mut items = List::with_capacity(16);
     for request in output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal, items: group }),
         )) = request
@@ -209,7 +209,7 @@ fn kept(output: &[Output]) -> Box<[app::Item]> {
 fn application_writes(output: &[Output]) -> u32 {
     let mut count = 0_u32;
     for request in output {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application {
             ..
         }))))) = request
         {
@@ -225,7 +225,7 @@ fn assert_refused(core: &Core, output: &[Output], why: people::Refusal) {
     assert!(kept(output).is_empty());
     assert_eq!(application_writes(output), 0);
     for request in output {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             ..
         }))))) = request
         {
@@ -251,7 +251,7 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
     assert!(!core.current.changes.contains_key(&setting(1)));
     let mut saved = None;
     for request in &out {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             revision,
             history: false,
         }))))) = request

@@ -3,9 +3,9 @@ use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::{host::Assemble, hosts::HostWork};
 use crate::{
-    CoreRecord, Event, Limits, Output, Record, SettledAnswer, SettledCall, Timer,
+    CoreEvent, CoreRecord, Limits, Output, Record, SettledAnswer, SettledCall, Timer,
     engine::{
-        self, Admit, Class, Engine, In, Out, Peer, Resume,
+        self, Admit, Class, Engine, Event, Peer, Request, Resume,
         host::{self, Assembled, Channel, Down, Hosting, Job},
     },
     tests::{
@@ -41,14 +41,14 @@ fn fresh(jobs: Box<[link::JobBound]>) -> (Engine, Env<Limits>) {
     (engine, env)
 }
 
-fn step(engine: &mut Engine, env: &Env<Limits>, input: In) -> Queue<Out> {
+fn step(engine: &mut Engine, env: &Env<Limits>, input: Event) -> Queue<Request> {
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
 }
 
-fn host(engine: &mut Engine, env: &Env<Limits>, channel: Channel, input: host::In) -> Queue<Out> {
-    step(engine, env, In::Host(channel, input))
+fn host(engine: &mut Engine, env: &Env<Limits>, channel: Channel, input: host::In) -> Queue<Request> {
+    step(engine, env, Event::Host(channel, input))
 }
 
 fn hello(engine: &mut Engine, env: &Env<Limits>, channel: Channel, worker: u32, jobs: Box<[link::JobBound]>) {
@@ -71,13 +71,13 @@ fn hello(engine: &mut Engine, env: &Env<Limits>, channel: Channel, worker: u32, 
         },
     );
     for output in &out {
-        if let Out::Held(Peer::Host(_, Down::Refuse { .. })) = output {
+        if let Request::Held(Peer::Host(_, Down::Refuse { .. })) = output {
             panic!("fixture host: {out:?}");
         }
     }
 }
 
-fn place(engine: &mut Engine, env: &Env<Limits>) -> Queue<Out> {
+fn place(engine: &mut Engine, env: &Env<Limits>) -> Queue<Request> {
     let requests = crate::routing::resume_fleet(&mut engine.core, env);
     let mut out = Queue::uncapped();
     engine::hosts::emit(&mut engine.core, env, requests, &mut out);
@@ -127,7 +127,7 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
         let planned = step(
             &mut engine,
             &env,
-            In::Connector(
+            Event::Connector(
                 WORKSPACE,
                 Up::Parts(parts::Up::Planned {
                     task,
@@ -145,7 +145,8 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
         );
         let mut claim = None;
         for output in &planned {
-            if let Out::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { attempt, .. })) = output {
+            if let Request::Ask(WORKSPACE, jig_domain_contract::Ask::Parts(parts::Ask::Claim { attempt, .. })) = output
+            {
                 assert!(claim.replace(*attempt).is_none(), "one workspace claim");
             }
         }
@@ -153,7 +154,7 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
         outputs = step(
             &mut engine,
             &env,
-            In::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
+            Event::Connector(WORKSPACE, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
         )
         .into_boxed();
     }
@@ -161,11 +162,11 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
     let mut decision = journal.decide();
     for out in outputs {
         match out {
-            Out::Write(write) => decision.push_write(write),
-            Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
+            Request::Write(write) => decision.push_write(write),
+            Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
                 decision.push_held(claimed);
             }
-            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     journal.accept(decision);
@@ -191,10 +192,10 @@ fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
     let attempt = Token::new(assignment.attempt);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let expected = hash.hash_one(assignment);
-    let out = step(&mut engine, &env, In::Hosting(Hosting::Assembled(assembled)));
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(assembled)));
     let following = place(&mut engine, &env);
     for output in out.iter().chain(&following) {
-        if let Out::Held(Peer::Host(FIRST, Down::Assign(actual))) = output {
+        if let Request::Held(Peer::Host(FIRST, Down::Assign(actual))) = output {
             assert_eq!(hash.hash_one(actual), expected, "the assignment is unchanged");
             return (engine, env, attempt);
         }
@@ -204,9 +205,9 @@ fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
 
 #[test]
 fn a_due_advance_appends_the_waiting_placement_through_the_host_port() {
-    fn waiting() -> (Engine, Env<Limits>, Queue<Out>) {
+    fn waiting() -> (Engine, Env<Limits>, Queue<Request>) {
         let (mut engine, env, assembled) = committed_claim(0);
-        let out = step(&mut engine, &env, In::Hosting(Hosting::Assembled(assembled)));
+        let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(assembled)));
         assert!(engine.core().fleet.ready_to_resume(true), "the durable claim awaits placement");
         (engine, env, out)
     }
@@ -251,7 +252,7 @@ fn a_busy_job_is_offered_on_another_channel_with_its_workspace() {
         grants: Box::new([]),
         workspace: Some(b"items".as_slice().into()),
     };
-    let out = step(&mut engine, &env, In::Hosting(Hosting::Assembled(Assembled::Job(Box::new(job.clone())))));
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(Assembled::Job(Box::new(job.clone())))));
     let initial = place(&mut engine, &env);
     let first = check_job(&out, &initial, &job);
     let out = host(
@@ -265,9 +266,9 @@ fn a_busy_job_is_offered_on_another_channel_with_its_workspace() {
     assert_ne!(first, second, "the retry must not use the refusing host");
 }
 
-fn check_job(out: &Queue<Out>, following: &Queue<Out>, expected: &Job) -> Channel {
+fn check_job(out: &Queue<Request>, following: &Queue<Request>, expected: &Job) -> Channel {
     for out in out.iter().chain(following) {
-        if let Out::Held(Peer::Host(channel, Down::AssignJob(job))) = out {
+        if let Request::Held(Peer::Host(channel, Down::AssignJob(job))) = out {
             assert_eq!(job.as_ref(), expected, "the complete job is retained across offers");
             return *channel;
         }
@@ -305,9 +306,9 @@ fn part(attempt: Token, number: u32) -> host::In {
     })
 }
 
-fn resume_from(out: &Queue<Out>) -> Resume {
+fn resume_from(out: &Queue<Request>) -> Resume {
     for out in out {
-        if let Out::Held(Peer::Resume(resume)) = out {
+        if let Request::Held(Peer::Resume(resume)) = out {
             return *resume;
         }
     }
@@ -354,19 +355,19 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     let mut saw_turn = false;
     for output in out.into_boxed() {
         match output {
-            Out::Write(write) => {
+            Request::Write(write) => {
                 if let crate::Write::Save(Record::Core(CoreRecord::Turn(row))) = &write {
                     assert_eq!((row.transcript.as_ref(), row.turn), (TURN_BODY, 1));
                     saw_turn = true;
                 }
                 decision.push_write(write);
             }
-            Out::Held(Peer::Resume(resume)) => decision.push_held(resume),
-            Out::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. })))
-            | Out::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) => {
+            Request::Held(Peer::Resume(resume)) => decision.push_held(resume),
+            Request::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. })))
+            | Request::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) => {
                 panic!("the turn acknowledgement follows durability");
             }
-            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     assert!(saw_turn, "the live turn and its body reach the write in the input decision");
@@ -379,10 +380,12 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     journal.committed(commit.number);
     journal.release(&mut released);
     let resume = released.pop().expect("commit releases the turn acknowledgement continuation");
-    let ack = step(&mut engine, &env, In::Resume(resume));
+    let ack = step(&mut engine, &env, Event::Resume(resume));
     for output in &ack {
-        if let Out::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: kept, turn: 1 }))) =
-            output
+        if let Request::Held(Peer::Host(
+            FIRST,
+            Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: kept, turn: 1 }),
+        )) = output
         {
             assert_eq!(*kept, attempt);
             return;
@@ -391,12 +394,12 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     panic!("held turn acknowledgement: {ack:?}");
 }
 
-fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) -> Queue<Out> {
+fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) -> Queue<Request> {
     let mut out = Queue::uncapped();
     tests::step_core_for_test(
         engine,
         env,
-        Event::Fleet(fleet::Event::Adopt {
+        CoreEvent::Fleet(fleet::Event::Adopt {
             reply_to: ReplyTo::new(RUN),
             run: RUN,
             attempt: Token::new(assignment.attempt),
@@ -435,7 +438,7 @@ fn adoption_moves_a_strays_turn_and_part_into_writes() {
     let turn_out = place(&mut engine, &env);
     let mut turn_saved = None;
     for output in &turn_out {
-        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(row)))) = output {
+        if let Request::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(row)))) = output {
             turn_saved = Some(row.transcript.as_ref());
         }
     }
@@ -444,15 +447,15 @@ fn adoption_moves_a_strays_turn_and_part_into_writes() {
     let part_out = place(&mut engine, &env);
     let mut part_saved = None;
     for output in &part_out {
-        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Part(row)))) = output {
+        if let Request::Write(crate::Write::Save(Record::Core(CoreRecord::Part(row)))) = output {
             part_saved = Some(row.body.as_ref());
         }
     }
     assert_eq!(part_saved, Some(PART_BODY), "adoption hands the part on: {part_out:?}");
     assert_eq!(engine.core().fleet.transcript_bytes(), 0, "the fleet has handed both bodies on");
     assert_eq!(engine.core().transcript_bytes(), before + part_bytes, "only the saved resume part counts now");
-    step(&mut engine, &env, In::Resume(resume_from(&turn_out)));
-    step(&mut engine, &env, In::Resume(resume_from(&part_out)));
+    step(&mut engine, &env, Event::Resume(resume_from(&turn_out)));
+    step(&mut engine, &env, Event::Resume(resume_from(&part_out)));
     host(&mut engine, &env, FIRST, numbered_turn(attempt, 2, None));
     assert_eq!(engine.core().transcript_bytes(), before, "the following admitted turn retires the saved part");
 }
@@ -464,7 +467,12 @@ fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
     let bytes = skein_lib::length::len_u64(TURN_BODY.len() + PART_BODY.len());
     assert_eq!(engine.core().transcript_bytes(), before + bytes);
     let mut fenced = Queue::uncapped();
-    tests::step_core_for_test(&mut engine, &env, Event::Fleet(fleet::Event::Cancel { run: RUN, attempt }), &mut fenced);
+    tests::step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Fleet(fleet::Event::Cancel { run: RUN, attempt }),
+        &mut fenced,
+    );
     let turn = place(&mut engine, &env);
     let part = place(&mut engine, &env);
     for out in [&fenced, &turn, &part] {
@@ -473,9 +481,9 @@ fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
     assert_eq!(engine.core().transcript_bytes(), before, "the fence released both bodies");
 }
 
-fn no_piece_writes(out: &Queue<Out>) {
+fn no_piece_writes(out: &Queue<Request>) {
     for output in out {
-        if let Out::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(_) | CoreRecord::Part(_)))) = output {
+        if let Request::Write(crate::Write::Save(Record::Core(CoreRecord::Turn(_) | CoreRecord::Part(_)))) = output {
             panic!("a discarded piece cannot reach a write: {output:?}");
         }
     }
@@ -486,13 +494,13 @@ fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
     for (number, read, stopping) in [(1, Some(Token::new(99)), false), (2, None, false), (1, None, true)] {
         let (mut engine, env, attempt) = assigned();
         if stopping {
-            step(&mut engine, &env, In::Application(application::In::Stopping));
+            step(&mut engine, &env, Event::Application(application::In::Stopping));
         }
         let before = engine.core().transcript_bytes();
         let out = host(&mut engine, &env, FIRST, numbered_turn(attempt, number, read));
         let mut busy = None;
         for output in &out {
-            if let Out::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt, turn })) = output {
+            if let Request::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt, turn })) = output {
                 busy = Some((*attempt, *turn));
             }
         }
@@ -552,9 +560,9 @@ fn recorded(engine: &Engine) -> &crate::TerminalRecord {
     engine.core().proofs.get(&RUN.raw()).expect("claimed attempt").terminal.as_ref().expect("recorded terminal")
 }
 
-fn ended_task(out: &Queue<Out>) -> &tasks::TaskRecord {
+fn ended_task(out: &Queue<Request>) -> &tasks::TaskRecord {
     for output in out {
-        if let Out::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
+        if let Request::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
             && row.number == RUN.raw()
         {
             return row;
@@ -577,9 +585,9 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     for output in out.into_boxed() {
         #[expect(clippy::wildcard_enum_match_arm, reason = "the journal fixture needs only writes and host outcomes")]
         match output {
-            Out::Write(write) => decision.push_write(write),
-            Out::Held(Peer::Resume(resume)) => decision.push_held(resume),
-            Out::Now(Peer::Host(..)) | Out::Held(Peer::Host(..)) => panic!("no host reply before commit"),
+            Request::Write(write) => decision.push_write(write),
+            Request::Held(Peer::Resume(resume)) => decision.push_held(resume),
+            Request::Now(Peer::Host(..)) | Request::Held(Peer::Host(..)) => panic!("no host reply before commit"),
             _ => {}
         }
     }
@@ -590,9 +598,9 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let commit = journal.commit().expect("terminal commits");
     journal.committed(commit.number);
     journal.release(&mut released);
-    let ack = step(&mut engine, &env, In::Resume(released.pop().expect("durable terminal resumes")));
+    let ack = step(&mut engine, &env, Event::Resume(released.pop().expect("durable terminal resumes")));
     for output in &ack {
-        if let Out::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: found }))) =
+        if let Request::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: found }))) =
             output
         {
             assert_eq!(*found, attempt);
@@ -683,7 +691,7 @@ fn a_decoded_action_is_decided_and_relayed_once() {
     let mut writes = 0_u32;
     for output in out.into_boxed() {
         match output {
-            Out::Write(write) => {
+            Request::Write(write) => {
                 if let crate::Write::Save(Record::Core(CoreRecord::Call(record))) = &write {
                     assert_eq!(record.key, key);
                     let crate::CallPart::Sent { .. } = record.part else { panic!("sent: {:?}", record.part) };
@@ -691,14 +699,14 @@ fn a_decoded_action_is_decided_and_relayed_once() {
                 }
                 decision.push_write(write);
             }
-            Out::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) => {
+            Request::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) => {
                 assert_eq!(decided, key);
                 decision.push_held(to);
             }
-            Out::Now(Peer::Host(_, Down::Relayed { .. })) | Out::Held(Peer::Host(_, Down::Relayed { .. })) => {
+            Request::Now(Peer::Host(_, Down::Relayed { .. })) | Request::Held(Peer::Host(_, Down::Relayed { .. })) => {
                 panic!("no relay before the decision commits")
             }
-            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     assert_eq!(writes, 1);
@@ -712,8 +720,9 @@ fn a_decoded_action_is_decided_and_relayed_once() {
     let to = released.pop().expect("one decided call");
     assert!(released.is_empty());
     let expected = terminal(false, b"Sent");
-    let out = step(&mut engine, &env, In::Hosting(Hosting::Answered { to, answer: Some(expected.clone()) }));
-    let [Out::Held(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = &*out.into_boxed()
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Answered { to, answer: Some(expected.clone()) }));
+    let [Request::Held(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] =
+        &*out.into_boxed()
     else {
         panic!("one relayed answer")
     };
@@ -730,10 +739,10 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     let before = engine.core().transcript_bytes();
     let call = terminal(false, b"ok");
     let bytes = call.owned_bytes().expect("bounded answer");
-    let input = In::Hosting(Hosting::Rendered { to, key, call: call.clone() });
+    let input = Event::Hosting(Hosting::Rendered { to, key, call: call.clone() });
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = step(&mut engine, &env, input);
-    let Some(Out::Write(write @ Write::Save(Record::Core(CoreRecord::Call(_))))) = out.pop() else {
+    let Some(Request::Write(write @ Write::Save(Record::Core(CoreRecord::Call(_))))) = out.pop() else {
         panic!("the rendered call writes its record")
     };
     let Write::Save(Record::Core(CoreRecord::Call(record))) = &write else { unreachable!() };
@@ -744,7 +753,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     assert_eq!(saved.tool, call.tool);
     assert_eq!(saved.answer, call.answer);
     let expected = saved.clone();
-    let Some(Out::Held(Peer::Resume(resume))) = out.pop() else { panic!("the relay waits for a resume") };
+    let Some(Request::Held(Peer::Resume(resume))) = out.pop() else { panic!("the relay waits for a resume") };
     assert!(out.is_empty(), "the root has no settlement output or early relay");
     assert_eq!(engine.core().transcript_bytes(), before.checked_add(bytes).unwrap());
 
@@ -761,18 +770,19 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     journal.release(&mut ready);
     let resume = ready.pop().expect("one durable resume");
     assert!(ready.is_empty());
-    let out = step(&mut engine, &env, In::Resume(resume)).into_boxed();
-    let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref() else {
+    let out = step(&mut engine, &env, Event::Resume(resume)).into_boxed();
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+    else {
         panic!("one relayed answer: {out:?}");
     };
     assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"opaque name".as_slice(), Some(&expected)));
     assert_eq!(engine.core().transcript_bytes(), before);
-    assert!(step(&mut engine, &env, In::Resume(resume)).is_empty(), "a resume is consumed once");
+    assert!(step(&mut engine, &env, Event::Resume(resume)).is_empty(), "a resume is consumed once");
 }
 
 fn admit_staged(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8]) -> (ReplyTo, crate::CallKey) {
     let mut out = host(engine, env, FIRST, staged(attempt, name));
-    let Some(Out::Ask(
+    let Some(Request::Ask(
         CONNECTOR,
         jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call { to, key, .. }),
     )) = out.pop()
@@ -789,14 +799,14 @@ fn a_root_decides_a_named_call_and_gets_its_held_render_request() {
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"translated call");
     let reply = to.into_token();
     let part = crate::CallPart::Unavailable;
-    let input = In::Hosting(Hosting::Decided { to: ReplyTo::new(reply), key, part: part.clone() });
+    let input = Event::Hosting(Hosting::Decided { to: ReplyTo::new(reply), key, part: part.clone() });
     assert_eq!(engine::class(&input), Class::Taken, "the admitted call is finishing");
     let mut out = step(&mut engine, &env, input);
-    let Some(Out::Write(crate::Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
+    let Some(Request::Write(crate::Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
         panic!("record the decision before asking for its rendering");
     };
     assert_eq!((row.key, row.part, row.settled), (key, part.clone(), None));
-    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
         panic!("the recorded answer is held on the hosting port");
     };
     assert_eq!((to.into_token(), answered, answer), (reply, key, part));
@@ -810,13 +820,13 @@ fn a_roots_run_read_is_answered_now_on_the_hosting_port() {
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"translated read");
     let reply = to.into_token();
     let field = TaskTextField::Specification;
-    let input = In::Hosting(Hosting::Read {
+    let input = Event::Hosting(Hosting::Read {
         reader: Reader::Run { to: ReplyTo::new(reply), key, standing: Standing::Itself },
         read: Read::RelatedTaskText { task: RUN.raw(), field, from: 0, room: 80 },
     });
     assert_eq!(engine::class(&input), Class::New);
     let mut out = step(&mut engine, &env, input);
-    let Some(Out::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer }))) = out.pop() else {
+    let Some(Request::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer }))) = out.pop() else {
         panic!("a run read has an immediate hosting answer");
     };
     assert_eq!((to.into_token(), answered, kind), (reply, key, RunReadKind::RelatedTaskText));
@@ -840,13 +850,13 @@ fn only_its_live_host_link_can_record_a_runs_guides() {
         [(FIRST, Token::new(attempt.raw() + 1), false), (SECOND, attempt, false), (FIRST, attempt, true)]
     {
         let input =
-            In::Host(channel, host::In::Guides { run: RUN, attempt: reported, guides: Box::new(guides.clone()) });
+            Event::Host(channel, host::In::Guides { run: RUN, attempt: reported, guides: Box::new(guides.clone()) });
         assert_eq!(engine::class(&input), Class::Taken);
         let out = step(&mut engine, &env, input);
         if kept {
             let mut recorded = None;
             for output in &out {
-                if let Out::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Attempt(row)))) = output {
+                if let Request::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Attempt(row)))) = output {
                     assert!(recorded.replace(row).is_none(), "one recorded attempt");
                 }
             }
@@ -889,7 +899,7 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(Timer::Answers));
         let mut out = Queue::uncapped();
         engine::fire(&mut engine, &env, Timer::Answers, &mut out);
-        let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+        let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
             panic!("the effect's deadline releases its retained answer through the journal");
         };
         assert_eq!((to.into_token(), answered, answer), (reply, key, part));
@@ -899,9 +909,9 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
 }
 
 fn retain_part(engine: &mut Engine, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey) -> ReplyTo {
-    let out = step(engine, env, In::Hosting(Hosting::Decided { to, key, part: crate::CallPart::Unavailable }));
+    let out = step(engine, env, Event::Hosting(Hosting::Decided { to, key, part: crate::CallPart::Unavailable }));
     for output in out.into_boxed() {
-        if let Out::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) = output {
+        if let Request::Held(Peer::Hosting(Assemble::Answer { to, key: decided, .. })) = output {
             assert_eq!(decided, key);
             return to;
         }
@@ -930,9 +940,9 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let mut out = step(
             &mut engine,
             &env,
-            In::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: call.clone() }),
+            Event::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: call.clone() }),
         );
-        let Some(Out::Now(Peer::Hosting(Assemble::Refused { to, key: refused_key, name: refused_name, tool }))) =
+        let Some(Request::Now(Peer::Hosting(Assemble::Refused { to, key: refused_key, name: refused_name, tool }))) =
             out.pop()
         else {
             panic!("settlement refusal address")
@@ -946,10 +956,10 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let out = step(
             &mut engine,
             &env,
-            In::Hosting(Hosting::Answered { to: ReplyTo::new(token), answer: Some(refusal.clone()) }),
+            Event::Hosting(Hosting::Answered { to: ReplyTo::new(token), answer: Some(refusal.clone()) }),
         )
         .into_boxed();
-        let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
         else {
             panic!("the root can still answer the original call: {out:?}");
         };
@@ -971,7 +981,7 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
     env.wall = Wall::from_nanos(109);
     let out = host(&mut engine, &env, FIRST, staged(attempt, b"n1")).into_boxed();
     let [
-        Out::Ask(
+        Request::Ask(
             CONNECTOR,
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call {
                 owner: OWNER,
@@ -990,8 +1000,8 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
 fn assert_refused(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8], expected: Option<SettledCall>) {
     let out = host(engine, env, FIRST, staged(attempt, name)).into_boxed();
     let [
-        Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer })),
-        Out::Ask(
+        Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer })),
+        Request::Ask(
             CONNECTOR,
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Drop { owner: OWNER }),
         ),
@@ -1020,8 +1030,12 @@ fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
     let (mut engine, env, attempt) = assigned();
     for n in 0..env.limits.fleet.calls {
         let out = host(&mut engine, &env, FIRST, staged(attempt, &n.to_be_bytes())).into_boxed();
-        let [Out::Ask(CONNECTOR, jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call { .. }))] =
-            out.as_ref()
+        let [
+            Request::Ask(
+                CONNECTOR,
+                jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Call { .. }),
+            ),
+        ] = out.as_ref()
         else {
             panic!("one admitted call: {out:?}")
         };
@@ -1032,7 +1046,7 @@ fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
 #[test]
 fn a_staged_call_while_stopping_is_busy_and_dropped() {
     let (mut engine, env, attempt) = assigned();
-    step(&mut engine, &env, In::Application(application::In::Stopping));
+    step(&mut engine, &env, Event::Application(application::In::Stopping));
     assert_refused(&mut engine, &env, attempt, b"n1", None);
 }
 
@@ -1050,7 +1064,7 @@ fn an_answer_given_at_decode_is_relayed_only_if_admitted() {
             call(attempt, b"n1", false, host::Decoded::Answered(decoded.answer.clone())),
         )
         .into_boxed();
-        let [Out::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
         else {
             panic!("one answer, no commit: {out:?}")
         };
@@ -1070,7 +1084,7 @@ fn word(number: u64) -> tasks::Word {
     }
 }
 
-fn held_word(engine: &mut Engine, env: &Env<Limits>, attempt: Token, word: tasks::Word) -> Queue<Out> {
+fn held_word(engine: &mut Engine, env: &Env<Limits>, attempt: Token, word: tasks::Word) -> Queue<Request> {
     let mut requests = Queue::uncapped();
     requests.push(Output::Host(HostWork::Relay { task: RUN.raw(), attempt: attempt.raw(), word }));
     let mut out = Queue::uncapped();
@@ -1090,10 +1104,11 @@ fn a_held_message_is_retained_until_the_journal_resumes_it() {
         before.checked_add(7).expect("fixture word bytes"),
         "word is owned by the engine while held"
     );
-    let out = step(&mut engine, &env, In::Resume(resume_from(&out)));
+    let out = step(&mut engine, &env, Event::Resume(resume_from(&out)));
     assert_eq!(engine.core().transcript_bytes(), before, "the word now belongs to the delivery");
     for output in &out {
-        if let Out::Held(Peer::Host(FIRST, Down::Message { run: RUN, attempt: actual, word: actual_word })) = output {
+        if let Request::Held(Peer::Host(FIRST, Down::Message { run: RUN, attempt: actual, word: actual_word })) = output
+        {
             assert_eq!((*actual, actual_word), (attempt, &word));
             return;
         }
@@ -1110,9 +1125,11 @@ fn an_undelivered_message_releases_its_continuation_bytes() {
     let out = held_word(&mut engine, &env, attempt, message);
     assert_eq!(engine.core().transcript_bytes(), before + bytes);
     host(&mut engine, &env, FIRST, host::In::Lost);
-    let out = step(&mut engine, &env, In::Resume(resume_from(&out)));
+    let out = step(&mut engine, &env, Event::Resume(resume_from(&out)));
     for output in &out {
-        if let Out::Held(Peer::Host(_, Down::Message { .. })) | Out::Now(Peer::Host(_, Down::Message { .. })) = output {
+        if let Request::Held(Peer::Host(_, Down::Message { .. })) | Request::Now(Peer::Host(_, Down::Message { .. })) =
+            output
+        {
             panic!("the lost host receives no message: {out:?}");
         }
     }
@@ -1129,7 +1146,8 @@ fn a_turn_over_fleet_room_is_busy_and_not_retained() {
     }
     let before = engine.core().transcript_bytes();
     let mut out = host(&mut engine, &env, FIRST, turn(attempt));
-    let Some(Out::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt: refused, turn: 1 }))) = out.pop() else {
+    let Some(Request::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt: refused, turn: 1 }))) = out.pop()
+    else {
         panic!("a busy turn hand-out: {out:?}");
     };
     assert_eq!(refused, attempt);
@@ -1143,11 +1161,11 @@ fn with_part(attempt: Token, part: u64) -> host::Ended {
     ended
 }
 
-fn parts(out: &Queue<Out>) -> Box<[jig_domain_contract::resources::Ask]> {
+fn parts(out: &Queue<Request>) -> Box<[jig_domain_contract::resources::Ask]> {
     use jig_domain_contract::{Ask, resources};
     let mut parts = Queue::uncapped();
     for output in out {
-        if let Out::Ask(
+        if let Request::Ask(
             CONNECTOR,
             Ask::Resources(ask @ (resources::Ask::Left { .. } | resources::Ask::Forget { .. })),
         ) = output
@@ -1217,8 +1235,8 @@ fn ask(attempt: Token, decoded: host::Asked) -> host::In {
     host::In::Ask(Box::new(host::Ask { run: RUN, attempt, number: 1, decoded }))
 }
 
-fn assert_asked(out: &Out, channel: Channel, attempt: Token, expected: link::AskAnswer) {
-    let Out::Now(Peer::Host(at, Down::Link(link::LinkDown::Asked { run: RUN, attempt: from, number: 1, answer }))) =
+fn assert_asked(out: &Request, channel: Channel, attempt: Token, expected: link::AskAnswer) {
+    let Request::Now(Peer::Host(at, Down::Link(link::LinkDown::Asked { run: RUN, attempt: from, number: 1, answer }))) =
         out
     else {
         panic!("one numbered ask answer: {out:?}");
@@ -1232,12 +1250,12 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     let (mut engine, env, attempt) = assigned();
     let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER });
     assert_eq!(
-        engine::class(&In::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused)))),
+        engine::class(&Event::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused)))),
         Class::New,
     );
     let out = host(&mut engine, &env, FIRST, input).into_boxed();
     let [
-        Out::Ask(
+        Request::Ask(
             CONNECTOR,
             Ask::Requests(requests::Ask::Asked { owner: OWNER, channel, run: RUN, attempt: from, number: 1 }),
         ),
@@ -1247,7 +1265,7 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     };
     assert_eq!((*channel, *from), (FIRST.0, attempt));
     let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
-    let input = In::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
+    let input = Event::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
     assert_eq!(engine::class(&input), Class::Taken);
     let out = step(&mut engine, &env, input).into_boxed();
     let [answered] = out.as_ref() else { panic!("only the answer expected: {out:?}") };
@@ -1260,7 +1278,7 @@ fn a_staged_ask_from_the_wrong_channel_is_refused_and_dropped() {
     let (mut engine, env, attempt) = assigned();
     let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER });
     let out = host(&mut engine, &env, SECOND, input).into_boxed();
-    let [answered, Out::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER }))] = out.as_ref() else {
+    let [answered, Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER }))] = out.as_ref() else {
         panic!("one answer and one drop, no take-up: {out:?}");
     };
     assert_asked(answered, SECOND, attempt, link::AskAnswer::Refused);

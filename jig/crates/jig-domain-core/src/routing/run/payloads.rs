@@ -1,6 +1,6 @@
 //! Turn and answer admission fences (domain/engine/executors-transcripts.md, 1, and domain/engine/executors.md, 4).
-use crate::engine::Out;
-use crate::{Core, Event, Limits, Output, TurnRecord, routing::Work};
+use crate::engine::Request;
+use crate::{Core, CoreEvent, Limits, Output, TurnRecord, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
@@ -22,7 +22,7 @@ pub(crate) fn route_answer(
         return out;
     }
     if let Some((connector, part)) = answer.part {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             connector,
             jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left {
                 task: run.raw(),
@@ -60,7 +60,7 @@ pub(crate) fn route_answer(
                 (cumulative, tasks::End::Failed(tasks::Class::Invalid), None)
             } else {
                 if !refused.is_empty() {
-                    work.push(Work::Event(Event::Tasks(tasks::Event::Refusals {
+                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Refusals {
                         task: run.raw(),
                         attempt: attempt.raw(),
                         refused: Box::from(refused),
@@ -74,7 +74,7 @@ pub(crate) fn route_answer(
                 let end = if untooled {
                     match untooled_place(core, run, attempt) {
                         Some((reason, fault)) => {
-                            work.push(Work::Event(Event::Fleet(fault)));
+                            work.push(Work::Event(CoreEvent::Fleet(fault)));
                             tasks::End::RefusedWithReason { reason }
                         }
                         None => tasks::End::Failed(tasks::Class::Run),
@@ -124,7 +124,7 @@ pub(crate) fn route_answer(
     proof.terminal =
         Some(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() });
     let token = core.internal(crate::routing::flight::Internal::Answer { task: run.raw(), attempt: attempt.raw() });
-    work.push(Work::Event(Event::Tasks(tasks::Event::Activation {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Activation {
         reads_project: false,
         reply_to: ReplyTo::new(token),
         task: run.raw(),

@@ -1,12 +1,8 @@
 //! Direct core entrances for fixtures of the testing application.
 
 use alloc::boxed::Box;
-pub use jig_domain_core::test_access::Event as CoreEvent;
-use jig_domain_core::{
-    Core,
-    engine::{Engine, Out},
-    test_access,
-};
+pub use jig_domain_core::test_access::CoreEvent;
+use jig_domain_core::{Core, engine::Engine, test_access};
 use skein_lib::{Env, Queue};
 
 /// Borrow the composed core exclusively to set up test state.
@@ -19,7 +15,7 @@ pub fn step_core_for_test(
     engine: &mut Engine,
     env: &Env<jig_domain_core::Limits>,
     event: CoreEvent,
-    out: &mut Queue<Out>,
+    out: &mut Queue<jig_domain_core::Request>,
 ) {
     test_access::step_core(engine, env, event, out);
 }

@@ -4,7 +4,7 @@
 use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{CallKey, Core, Limits, Output};
 use alloc::boxed::Box;
 pub use jig_domain_core_vocabulary::reads::run_task::*;
@@ -184,7 +184,7 @@ fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) ->
 pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     if let Some(row) = core.tasks.task(read.task) {
@@ -235,7 +235,7 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
     }
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     match result {
@@ -658,7 +658,7 @@ mod tests {
             key,
             Read { joined: false, task, field: TaskTextField::Result, from, room: env.limits.documents.text_bytes },
         );
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("retained load") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("retained load") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("store read")
         };
@@ -682,7 +682,7 @@ mod tests {
             load,
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }),
         );
-        let Some(Output::Port(Out::Now(now))) = out.pop() else { panic!("unrecorded task read answer") };
+        let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("unrecorded task read answer") };
         let Peer::Hosting(Assemble::Read { answer, .. }) = now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none(), "read changes no durable state");
@@ -705,7 +705,7 @@ mod tests {
                 room: env.limits.documents.text_bytes,
             },
         );
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("text load") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("text load") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("store read")
         };
@@ -723,7 +723,7 @@ mod tests {
             load,
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([text]), next: None }),
         );
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("unproved text needs a joined load") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("unproved text needs a joined load") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("joined read")
         };
@@ -733,7 +733,7 @@ mod tests {
     }
 
     fn read_answer(mut out: Queue<Output>) -> Result<TaskRead, tasks::Refusal> {
-        let Some(Output::Port(Out::Now(now))) = out.pop() else { panic!("task answer, not another load") };
+        let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("task answer, not another load") };
         let Peer::Hosting(Assemble::Read { answer, .. }) = now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none());

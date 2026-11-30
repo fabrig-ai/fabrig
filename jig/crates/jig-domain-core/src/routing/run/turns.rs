@@ -1,5 +1,5 @@
 //! Turns and their current windows commit together (domain/engine/executors-transcripts.md, 1).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, Record, Write};
 use jig_domain_tasks as tasks;
@@ -29,10 +29,10 @@ pub(crate) fn route_accepted_turn(
             if record.opens_window {
                 proof.window = Some(crate::CurrentWindow { attempt, turn, closed: false });
             }
-            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
-            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Turn(record))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Turn(record))))));
             for key in core.retire_calls(task, attempt, turn, env.limits.call_records) {
-                out.push(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
             }
 
             core.retire_parts(task, Some((attempt, turn)), &mut out);

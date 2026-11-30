@@ -3,7 +3,7 @@ use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_domain_contract as jig;
 use jig_domain_core::{
     self as core,
-    engine::{self, Engine, Out, Peer, application},
+    engine::{self, Engine, Peer, application},
     start::Phase,
 };
 use jig_domain_people as people;
@@ -31,8 +31,10 @@ fn link(h: &mut Start) {
     h.link();
     for _ in 0..h.out.len() {
         let output = h.out.pop().expect("start output");
-        if !matches!(output, Out::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_))))
-        {
+        if !matches!(
+            output,
+            core::Request::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)))
+        ) {
             h.out.push(output);
         }
     }
@@ -91,7 +93,7 @@ fn early_pieces_and_pending_closing_header_become_a_serving_feed() {
     engine::finish(&mut h.engine, &h.env, &mut output);
     let mut feeds = 0;
     while let Some(request) = output.pop() {
-        if let Out::Ask(
+        if let core::Request::Ask(
             jig_domain_contract::Connector(connector),
             jig::Ask::Projections(jig::projections::Ask::Project { feed }),
         ) = request

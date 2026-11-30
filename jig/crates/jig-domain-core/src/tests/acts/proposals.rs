@@ -1,6 +1,6 @@
 //! New proposals need an accepting role; parties' words fit a run message.
 use super::*;
-use crate::engine::Out;
+use crate::engine::Request;
 use jig_domain_contract as contract;
 use jig_domain_contract::effects::{EffectForm, EffectKind, Recovery};
 
@@ -124,7 +124,7 @@ fn a_procedure_step_proposing_what_nobody_may_accept_is_refused() {
         crate::routing::effect::procedure::ProcedureCall { task: 1, step: 1, connector: 1 },
         &description,
     );
-    let Some(Output::Port(Out::Ask(
+    let Some(Output::Port(Request::Ask(
         contract::Connector(1),
         contract::Ask::Effects(contract::effects::Ask::Drop { owner, answer: authority::Answer::Refuse, .. }),
     ))) = out.pop()
@@ -132,7 +132,7 @@ fn a_procedure_step_proposing_what_nobody_may_accept_is_refused() {
         unreachable!("the proposal is refused to its connector")
     };
     assert_eq!(owner, Token::new(121));
-    let Some(Work::Event(Event::Tasks(tasks::Event::Procedure {
+    let Some(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
         task: 1,
         step: 1,
         decision: tasks::ProcedureDecision { end: StepEnd::Wait, .. },

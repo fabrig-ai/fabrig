@@ -6,7 +6,7 @@ use crate::route::forge_route::job_history;
 use alloc::boxed::Box;
 use jig_domain_contract::Connector;
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, host as port};
+use jig_domain_core::engine::host as port;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
@@ -72,7 +72,7 @@ pub(crate) fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, 
     Some(u64::from(name.repository))
 }
 
-pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
+pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::Event {
     let up = match link {
         Link::Mismatch => port::In::Mismatch,
         Link::Hello { worker, hello } => port::In::Hello { worker, hello },
@@ -93,7 +93,7 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
             port::In::Ended(ended)
         }
     };
-    In::Host(port::Channel(channel), up)
+    core::Event::Host(port::Channel(channel), up)
 }
 
 pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down) {

@@ -1,6 +1,6 @@
 //! Retained task facts are final deliveries, not evidence inferred from a watch end.
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 const WATCHER: Token = Token::new(30);
@@ -27,9 +27,9 @@ fn open_retained(core: &mut Core, limits: &Limits, subject: Watched) -> Token {
     let out = watch_outputs(
         core,
         limits,
-        Event::Party(crate::engine::party::In::Watch { watcher: WATCHER, sign_in: 10, subject, window: window() }),
+        CoreEvent::Party(crate::engine::party::In::Watch { watcher: WATCHER, sign_in: 10, subject, window: window() }),
     );
-    let Output::Port(Out::Held(held)) = &out[0] else { panic!("held load") };
+    let Output::Port(Request::Held(held)) = &out[0] else { panic!("held load") };
     let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
         panic!("retained load")
     };
@@ -53,7 +53,7 @@ fn loaded(core: &mut Core, limits: &Limits, load: Token, row: tasks::TaskRecord)
 }
 
 fn final_document(out: &[Output]) -> &Document {
-    let Output::Port(Out::Held(held)) = &out[0] else { panic!("held delivery") };
+    let Output::Port(Request::Held(held)) = &out[0] else { panic!("held delivery") };
     let Peer::Party(crate::engine::party::Out::Delivery { watcher, document }) = held else { panic!("final document") };
     assert_eq!(*watcher, WATCHER);
     assert_eq!(out.len(), 1, "no end before the delivery terminal");
@@ -75,13 +75,20 @@ fn an_ended_root_or_child_has_its_retained_tree_then_one_ending() {
         assert_eq!(tree.held_below, 0);
         assert_eq!(tree.next, None);
         assert!(core.tasks.task(RETAINED).is_none(), "retained facts never become live");
-        let out =
-            watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER }));
+        let out = watch_outputs(
+            &mut core,
+            &limits,
+            CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
+        );
         assert_one_watch_ending(&out, views::End::Gone);
         assert_eq!(core.watch_flights(), 0);
         assert!(
-            watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER }))
-                .is_empty()
+            watch_outputs(
+                &mut core,
+                &limits,
+                CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER })
+            )
+            .is_empty()
         );
         let late = watch_store_outputs(
             &mut core,
@@ -102,7 +109,7 @@ fn a_wait_on_an_ended_task_gets_the_terminal_condition_in_its_first_document() {
     assert_eq!(task.chip.phase, PhaseLine::Ended);
     let Some(Ending::Cancelled { .. }) = &task.result else { panic!("retained cancellation") };
     assert_one_watch_ending(
-        &watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })),
+        &watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER })),
         views::End::Gone,
     );
 }
@@ -113,7 +120,7 @@ fn leaving_during_retained_construction_drains_without_a_delivery() {
     let row = ended_row(&core, false);
     let load = open_retained(&mut core, &limits, Watched::Tree { task: RETAINED });
     assert!(
-        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher: WATCHER }))
+        watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: WATCHER }))
             .is_empty()
     );
     assert_one_watch_ending(&loaded(&mut core, &limits, load, row), views::End::Unwatched);
@@ -129,7 +136,7 @@ fn retained_construction_checks_current_sign_in_and_visibility() {
             drop(watch_outputs(
                 &mut core,
                 &limits,
-                Event::People(people::Event::SignOut { sign_in: 10, reply_to: ReplyTo::new(Token::new(91)) }),
+                CoreEvent::People(people::Event::SignOut { sign_in: 10, reply_to: ReplyTo::new(Token::new(91)) }),
             ));
         } else {
             row.project = 9;
@@ -161,7 +168,7 @@ fn retained_watch_loads_share_read_admission_and_reject_a_wrong_or_oversized_row
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(31),
                 sign_in: 10,
                 subject: Watched::Task { task: RETAINED },

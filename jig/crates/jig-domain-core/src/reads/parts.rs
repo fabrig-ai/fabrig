@@ -2,7 +2,7 @@
 //! A read's Pending owns its page; a watch also waits there, keeping the views child Making.
 
 use super::{Answer, Destination, EndedGroup, Pending, Range, Scope, TaskPage, Why};
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{Core, Limits, MadePart, Output, PartAsk, PartFailure, PartsAsk, RowPart, documents};
 use alloc::{boxed::Box, vec::IntoIter};
 use jig_domain_contract as contract;
@@ -121,7 +121,7 @@ fn emit(core: &Core, name: Token) -> Queue<Output> {
         for row in page.live.iter().chain(ended.iter()) {
             rows.push(row.clone()).expect("answer rows");
         }
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(*connector),
             contract::Ask::Parts(contract::parts::Ask::Lines(PartsAsk {
                 token: name,

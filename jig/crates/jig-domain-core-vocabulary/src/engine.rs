@@ -6,7 +6,7 @@ use skein_lib::Token;
 
 /// An input from the root, addressed to one of the ports.
 #[derive(Hash, Debug)]
-pub enum In {
+pub enum Event {
     Party(party::In),
     Application(application::In),
     Store(store::In),
@@ -32,21 +32,21 @@ pub enum Class {
 
 /// The admission class of an engine input.
 #[must_use]
-pub fn class(input: &In) -> Class {
+pub fn class(input: &Event) -> Class {
     match input {
-        In::Party(input) => input.class(),
-        In::Application(input) => input.class(),
-        In::Account(event) => {
+        Event::Party(input) => input.class(),
+        Event::Application(input) => input.class(),
+        Event::Account(event) => {
             if crate::vocabulary::account_new_work(event) {
                 Class::New
             } else {
                 Class::Taken
             }
         }
-        In::Host(_, input) => input.class(),
-        In::Store(_) | In::Resume(_) => Class::Taken,
-        In::Hosting(input) => input.class(),
-        In::Connector(_, up) => connector_class(up),
+        Event::Host(_, input) => input.class(),
+        Event::Store(_) | Event::Resume(_) => Class::Taken,
+        Event::Hosting(input) => input.class(),
+        Event::Connector(_, up) => connector_class(up),
     }
 }
 
@@ -138,7 +138,7 @@ fn connector_class(up: &Up) -> Class {
 
 /// An output to the root, marked for its place in the decision.
 #[derive(Hash, Debug)]
-pub enum Out {
+pub enum Request {
     /// A write for the decision's commit.
     Write(store::Write),
     Ask(Connector, Ask),
@@ -166,7 +166,7 @@ pub enum Peer {
     Application(application::Out),
     /// The engine itself, once the journal releases the continuation.
     Resume(Resume),
-    /// A request to the accounts component, always under `Out::Now`.
+    /// A request to the accounts component, always under `Request::Now`.
     Account(jig_domain_accounts::Request),
 }
 

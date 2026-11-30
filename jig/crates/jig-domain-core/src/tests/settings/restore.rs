@@ -5,7 +5,7 @@
     reason = "tests select the boundary output under assertion"
 )]
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::reads::{Range, Row, Scope};
 use crate::settings::{self as s, application as app};
 use crate::tests::*;
@@ -63,7 +63,7 @@ fn fixture_with_count(newest: u32, count: u32) -> (Core, Limits) {
     core.current.oldest = 1;
     (core, limits)
 }
-fn send(core: &mut Core, limits: &Limits, event: Event) -> Box<[Output]> {
+fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
     let out = step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, event);
     finish(core, out)
 }
@@ -88,7 +88,7 @@ fn ask(core: &mut Core, limits: &Limits, revision: u32, key: u8) -> Box<[Output]
     send(
         core,
         limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in: 10, key: [key; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -101,7 +101,7 @@ fn ask(core: &mut Core, limits: &Limits, revision: u32, key: u8) -> Box<[Output]
 }
 fn outcome(output: &[Output]) -> people::Outcome {
     for request in output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             return outcome.clone();
@@ -111,7 +111,7 @@ fn outcome(output: &[Output]) -> people::Outcome {
 }
 fn load(output: &[Output]) -> (Token, Range) {
     for request in output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held
         {
             return (*load, *range.clone());
@@ -373,7 +373,7 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
     let output = page(&mut core, &limits, &output, Box::new([revision, newer]));
     let mut ask = None;
     for request in &output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(1),
             contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items }),
         )) = request
@@ -414,7 +414,7 @@ fn a_restore_asks_the_connector_for_an_applications_replaced_values() {
     assert!(core.current.applications.is_empty());
     for request in &output {
         assert!(match request {
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 _,
                 contract::Ask::Settings(
                     contract::settings::Ask::KeepProposal { .. } | contract::settings::Ask::DropProposal { .. },
@@ -435,7 +435,7 @@ fn erasing_a_revision_from_the_history_tells_connectors_to_forget_what_it_replac
             items: Box::new([s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(value) }]),
             running: s::Running::Stays,
         });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(99)), sign_in: 10, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -452,7 +452,7 @@ fn erasing_a_revision_from_the_history_tells_connectors_to_forget_what_it_replac
     assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 3 });
     let mut forgets = 0_u32;
     for request in &output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(1),
             contract::Ask::Settings(contract::settings::Ask::ForgetReplaced { before }),
         )) = request
@@ -464,7 +464,7 @@ fn erasing_a_revision_from_the_history_tells_connectors_to_forget_what_it_replac
     assert_eq!(forgets, 1, "one notification for the connector owning both kinds");
     let mut erased = false;
     for request in &output {
-        if let Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::History(1)))))) = request {
+        if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::History(1)))))) = request {
             erased = true;
         }
     }
@@ -602,7 +602,7 @@ fn a_restore_reason_is_cut_at_a_character_boundary() {
     let output = send(
         &mut core,
         &limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(1)), sign_in: 10, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -672,7 +672,7 @@ fn a_whole_application_kind_is_bounded_by_its_declared_count() {
     let output = page(&mut core, &limits, &output, Box::new([revision]));
     let (owner, _) = connector_restore(&output);
     for request in &output {
-        if let Output::Port(Out::Ask(_, contract::Ask::Settings(contract::settings::Ask::Restore { items, .. }))) =
+        if let Output::Port(Request::Ask(_, contract::Ask::Settings(contract::settings::Ask::Restore { items, .. }))) =
             request
         {
             assert_eq!(items.len(), 16);
@@ -696,7 +696,7 @@ fn a_whole_application_kind_is_bounded_by_its_declared_count() {
 
 fn connector_restore(output: &[Output]) -> (Token, u64) {
     for request in output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, .. }),
         )) = request
@@ -709,7 +709,7 @@ fn connector_restore(output: &[Output]) -> (Token, u64) {
 fn drops(output: &[Output]) -> Box<[(u16, u64)]> {
     let mut drops = List::with_capacity(u32::try_from(output.len()).unwrap());
     for request in output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
         )) = request
@@ -732,7 +732,7 @@ fn a_busy_history_load_is_retryable_under_the_same_key() {
     );
     let mut busy = false;
     for request in &output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::Again(people::Again::Busy),
                 ..

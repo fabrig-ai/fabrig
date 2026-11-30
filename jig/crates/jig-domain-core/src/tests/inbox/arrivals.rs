@@ -1,5 +1,5 @@
 //! Root-facing arrivals use the same held boundary as results.
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 #[test]
@@ -15,14 +15,14 @@ fn a_requesters_question_arrival_is_a_held_output() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Waiting { source: people::NeedSource::Task(7), entries: Box::new([first]) }),
+        CoreEvent::People(people::Event::Waiting { source: people::NeedSource::Task(7), entries: Box::new([first]) }),
     );
     assert_arrival(&out, 1);
     let second = people::Entry { kind: people::EntryKind::Question { message: 12 }, ..first };
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Waiting {
+        CoreEvent::People(people::Event::Waiting {
             source: people::NeedSource::Task(7),
             entries: Box::new([first, second]),
         }),
@@ -31,7 +31,7 @@ fn a_requesters_question_arrival_is_a_held_output() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Waiting {
+        CoreEvent::People(people::Event::Waiting {
             source: people::NeedSource::Task(7),
             entries: Box::new([first, second]),
         }),
@@ -40,7 +40,7 @@ fn a_requesters_question_arrival_is_a_held_output() {
 }
 
 fn assert_arrival(out: &[Output], expected: u32) {
-    let [Output::Port(Out::Held(held))] = out else { panic!("one held arrival: {out:?}") };
+    let [Output::Port(Request::Held(held))] = out else { panic!("one held arrival: {out:?}") };
     let Peer::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held else {
         panic!("arrival: {held:?}")
     };
@@ -69,7 +69,7 @@ fn a_stall_offer_arrives_as_an_ordinary_person_task_need() {
     let mut out = crate::routing::task::tag_task_outputs(&mut core, &env, pending);
     let mut arrived = None;
     for _ in 0..out.len() {
-        if let Some(Output::Port(Out::Held(held))) = out.pop()
+        if let Some(Output::Port(Request::Held(held))) = out.pop()
             && let Peer::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held
         {
             assert!(arrived.is_none(), "one arrival at the new holder");

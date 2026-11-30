@@ -3,9 +3,9 @@
 
 use crate::engine::application;
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
-    CallPart, Core, Event, Key, Limits, Output, Record, RoutedCall, Write,
+    CallPart, Core, CoreEvent, Key, Limits, Output, Record, RoutedCall, Write,
     engine::store,
     reads::Answer,
     routing::{
@@ -93,7 +93,7 @@ fn load(
             core.loads.retry_notes(owner, range);
         }
     } else {
-        work.push(Work::Event(Event::Notes(notes::Event::LoadFailed { owner })));
+        work.push(Work::Event(CoreEvent::Notes(notes::Event::LoadFailed { owner })));
     }
 }
 
@@ -167,13 +167,13 @@ pub(crate) fn tag_notes(
                     notes::Record::Entry(entry) => crate::routing::run::now::written(core, work, entry),
                     notes::Record::Line(line) => crate::routing::view::part_marks::note(core, &line.scope),
                 }
-                out.push(Output::Port(Out::Write(Write::Save(Record::Notes(record)))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Notes(record)))));
             }
             notes::Request::Erase { key } => {
                 if let notes::Key::Line { scope, .. } = &key {
                     crate::routing::view::part_marks::note(core, scope);
                 }
-                out.push(Output::Port(Out::Write(Write::Erase(Key::Notes(key)))));
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Notes(key)))));
             }
             notes::Request::Load { owner, range } => {
                 load(core, env, work, &mut out, owner, range);
@@ -183,7 +183,7 @@ pub(crate) fn tag_notes(
                     if !records.is_empty() {
                         let token =
                             core.fly_call(to.into_token(), RoutedCall::RecordNote { key, name, revision, change });
-                        work.push(Work::Event(Event::Tasks(tasks::Event::RecordWords {
+                        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RecordWords {
                             reply_to: ReplyTo::new(token),
                             task: key.task,
                             messages: records,
@@ -207,10 +207,12 @@ pub(crate) fn tag_notes(
                         },
                     );
                 }
-                Some(NoteRoute::Person { request }) => work.push(Work::Event(Event::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::NoteEdited { name },
-                }))),
+                Some(NoteRoute::Person { request }) => {
+                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                        request,
+                        outcome: people::Outcome::NoteEdited { name },
+                    })))
+                }
                 Some(
                     NoteRoute::Brief { .. }
                     | NoteRoute::Preferences { .. }
@@ -223,10 +225,12 @@ pub(crate) fn tag_notes(
                 None => {}
             },
             notes::Request::Deleted { owner, name } => match core.take_note(owner) {
-                Some(NoteRoute::Person { request }) => work.push(Work::Event(Event::People(people::Event::Decided {
-                    request,
-                    outcome: people::Outcome::NoteEdited { name },
-                }))),
+                Some(NoteRoute::Person { request }) => {
+                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+                        request,
+                        outcome: people::Outcome::NoteEdited { name },
+                    })))
+                }
                 Some(NoteRoute::Call { to, key, .. }) => {
                     call_decision(core, &mut out, to, key, CallPart::NoteDeleted { name });
                 }
@@ -265,7 +269,7 @@ pub(crate) fn tag_notes(
                     unreachable!("a run owns this recall")
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
-                None => out.push(Output::Port(Out::Now(Peer::Application(application::Out::Recalled {
+                None => out.push(Output::Port(Request::Now(Peer::Application(application::Out::Recalled {
                     owner,
                     entries,
                     more,
@@ -282,7 +286,7 @@ pub(crate) fn tag_notes(
                 }
                 Some(NoteRoute::AbandonedPreparation) => {}
                 None => {
-                    out.push(Output::Port(Out::Now(Peer::Application(application::Out::Indexed {
+                    out.push(Output::Port(Request::Now(Peer::Application(application::Out::Indexed {
                         owner,
                         lines,
                         more,
@@ -294,7 +298,7 @@ pub(crate) fn tag_notes(
                     notes::Refusal::Busy => {
                         core.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
-                            out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::NoteBusy { to, key }))));
+                            out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::NoteBusy { to, key }))));
                         }
                     }
                     notes::Refusal::Oversized
@@ -309,7 +313,7 @@ pub(crate) fn tag_notes(
                     }
                 },
                 Some(NoteRoute::Person { request }) => {
-                    work.push(Work::Event(Event::People(people::Event::Decided {
+                    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                         request,
                         outcome: note_person_refusal(why),
                     })));
@@ -354,7 +358,10 @@ pub(crate) fn tag_notes(
                 Some(NoteRoute::Deletion { project }) => crate::admission::deletion::notes_refused(core, project),
                 Some(NoteRoute::AbandonedPreparation) => {}
                 None => {
-                    out.push(Output::Port(Out::Now(Peer::Application(application::Out::NotesRefused { owner, why }))));
+                    out.push(Output::Port(Request::Now(Peer::Application(application::Out::NotesRefused {
+                        owner,
+                        why,
+                    }))));
                 }
             },
         }
@@ -408,7 +415,7 @@ fn defer_brief(core: &mut Core, work: &mut Queue<Work>, task: u64) {
     drop(core.dependency_results.remove(&task));
     core.discard_transcript(task);
     if wait_for_notes(core, work, task, NoteBrief::Activation) {
-        work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationWaiting { task })));
     }
 }
 
@@ -464,7 +471,7 @@ pub(crate) fn edit_note_request(
     let admission =
         if allowed { crate::acts::note(core, person, project, &scope, act) } else { Err(people::Refusal::Unknown) };
     if let Err(why) = admission {
-        routed.work.push(Work::Event(Event::People(people::Event::Decided {
+        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
             request,
             outcome: people::Outcome::refused(why),
         })));
@@ -472,7 +479,13 @@ pub(crate) fn edit_note_request(
         let owner = core.begin_note_route(NoteRoute::Person { request });
         let scope = person_note_scope(project, *scope);
         let change = person_note_change(change);
-        routed.work.push(Work::Event(Event::Notes(notes::Event::Edit { owner, party: person, name, scope, change })));
+        routed.work.push(Work::Event(CoreEvent::Notes(notes::Event::Edit {
+            owner,
+            party: person,
+            name,
+            scope,
+            change,
+        })));
     }
 }
 
@@ -505,7 +518,7 @@ mod tests {
         child.push(notes::Request::Indexed { owner, lines: lines.clone(), more: 3 });
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
-        let Some(Output::Port(Out::Now(answer))) = out.pop() else { panic!("root index answer") };
+        let Some(Output::Port(Request::Now(answer))) = out.pop() else { panic!("root index answer") };
         let Peer::Application(application::Out::Indexed { owner: echoed, lines: got, more }) = answer else {
             panic!("index answer")
         };
@@ -536,7 +549,7 @@ mod tests {
         child.push(notes::Request::Recalled { owner, entries: entries.clone(), more: true });
         let mut out =
             tag_notes(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, &mut Queue::uncapped(), child);
-        let Some(Output::Port(Out::Now(answer))) = out.pop() else { panic!("root recall answer") };
+        let Some(Output::Port(Request::Now(answer))) = out.pop() else { panic!("root recall answer") };
         let Peer::Application(application::Out::Recalled { owner: echoed, entries: got, more }) = answer else {
             panic!("recall answer")
         };

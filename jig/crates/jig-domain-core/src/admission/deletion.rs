@@ -1,6 +1,6 @@
 //! Kept project deletion (jig/docs/design/domain/people/acts.md, 2).
-use crate::engine::Out;
-use crate::{Core, Event, Key, Limits, Output, Write};
+use crate::engine::Request;
+use crate::{Core, CoreEvent, Key, Limits, Output, Write};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
@@ -78,10 +78,10 @@ pub(crate) fn begin(
     core.public_index.withdraw(project);
     core.touch_project_parties(project);
     keep(core, env, out, project, Some(people::DeletionStep::Tasks));
-    crate::routing::deletion_event(core, env, Event::People(people::Event::CloseProject { project }), out);
+    crate::routing::deletion_event(core, env, CoreEvent::People(people::Event::CloseProject { project }), out);
     hide(core, project);
     cancel(core, env, out, project);
-    work.push(crate::routing::Work::Event(Event::People(people::Event::Decided {
+    work.push(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided {
         request,
         outcome: people::Outcome::ProjectRemoved { project },
     })));
@@ -329,7 +329,7 @@ fn cancel(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: 
     crate::routing::deletion_event(
         core,
         env,
-        Event::Tasks(tasks::Event::Compound {
+        CoreEvent::Tasks(tasks::Event::Compound {
             reply_to: ReplyTo::new(token),
             by: tasks::Party::Deployment { project },
             project,
@@ -358,19 +358,19 @@ fn rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u3
         return;
     }
     core.erase_project_charter_sets(project, out);
-    out.push(Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Policy(project))))));
-    out.push(Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Public(project))))));
+    out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(project))))));
+    out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Public(project))))));
     let _previous = core.visibility.public.remove(&project);
     let mut facts = Queue::uncapped();
     crate::routing::step::step_authority(core, authority::Event::Dropped { project }, &mut facts);
     drop(core.permission_roles.remove(&project));
     drop(core.template_overrides.remove(&project));
-    crate::routing::deletion_event(core, env, Event::Tasks(tasks::Event::CloseProject { project }), out);
-    crate::routing::deletion_event(core, env, Event::Account(accounts::Event::ForgetProject { project }), out);
-    crate::routing::deletion_event(core, env, Event::People(people::Event::ForgetProject { project }), out);
+    crate::routing::deletion_event(core, env, CoreEvent::Tasks(tasks::Event::CloseProject { project }), out);
+    crate::routing::deletion_event(core, env, CoreEvent::Account(accounts::Event::ForgetProject { project }), out);
+    crate::routing::deletion_event(core, env, CoreEvent::People(people::Event::ForgetProject { project }), out);
     let owner = core.begin_note_route(crate::routing::NoteRoute::Deletion { project });
     core.deletions.live.get_mut(&project).expect("kept deletion").notes = Some(owner);
-    crate::routing::deletion_event(core, env, Event::Notes(notes::Event::DropProject { owner, project }), out);
+    crate::routing::deletion_event(core, env, CoreEvent::Notes(notes::Event::DropProject { owner, project }), out);
 }
 
 /// Continue a project's deletion once its notes are dropped.
@@ -389,7 +389,7 @@ fn release(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project:
     let mut owed = List::with_capacity(u32::try_from(core.connectors.len()).expect("configured connector count"));
     for &connector in &core.connectors {
         owed.push(connector).expect("configured connectors");
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project }),
         )));

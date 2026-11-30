@@ -1,6 +1,6 @@
 //! Charter documents follow the run's revision (domain/engine/briefs.md, section 1, and domain/engine/settings.md, sections 3 and 9).
 use super::briefs::{SERVING, plan_fixture, prepare, section, tree_with_sections};
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::routing::run::briefs::Sections;
 use crate::settings::{Change, Decider, Edit, Item, Running, Setting, Value};
 use crate::tests::*;
@@ -31,8 +31,12 @@ fn fixture(sections: u32) -> (Core, Limits) {
 fn plan(core: &mut Core, limits: &Limits, task: u64) -> parts::Preparation {
     prepare(core, limits, task);
     let mut out = plan_fixture(core, limits, task);
-    let [Output::Port(Out::Ask(jig_domain_contract::Connector(SERVING), contract::Ask::Parts(parts::Ask::Plan(plan))))] =
-        out.as_mut()
+    let [
+        Output::Port(Request::Ask(
+            jig_domain_contract::Connector(SERVING),
+            contract::Ask::Parts(parts::Ask::Plan(plan)),
+        )),
+    ] = out.as_mut()
     else {
         panic!("one connector plans its brief: {out:?}")
     };
@@ -99,7 +103,7 @@ fn documents_plan_optional_connector_sections_after_the_cores_sections() {
     );
     let mut order = List::with_capacity(2);
     for request in &gathered {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(SERVING),
             contract::Ask::Parts(parts::Ask::Gather { task: 2, section, .. }),
         )) = request
@@ -152,7 +156,7 @@ fn documents_without_section_room_are_absent_from_both_plan_carriers() {
         );
         let mut dropped = false;
         for request in &out {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(SERVING),
                 contract::Ask::Parts(parts::Ask::Drop { task: 2, part: dropped_section }),
             )) = request

@@ -5,7 +5,7 @@ use crate::{Event, Limits, Output, Released, Store, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit, Engine, In, Out, application, store as engine_store};
+use jig_domain_core::engine::{Admit, Engine, application, store as engine_store};
 use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -223,14 +223,14 @@ impl Domain {
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && (!self.ready()
-                || (engine::due(&self.engine, self.engine_now, self.engine_wall, Admit::All)
+                || (core::due(&self.engine, self.engine_now, self.engine_wall, Admit::All)
                     != Some(core::Timer::Activate)
-                    && engine::idle(&self.engine)))
+                    && core::idle(&self.engine)))
     }
 
     /// Reclaim child-retired slots after an iteration.
     pub fn reclaim(&mut self) {
-        engine::reclaim(&mut self.engine);
+        core::reclaim(&mut self.engine);
     }
 
     pub(crate) fn engine_at(&mut self, env: &Env<Limits>) -> &mut Engine {
@@ -239,11 +239,11 @@ impl Domain {
         &mut self.engine
     }
 
-    pub(crate) fn step_engine(&mut self, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
+    pub(crate) fn step_engine(&mut self, env: &Env<Limits>, input: core::Event, out: &mut Queue<core::Request>) {
         match &input {
-            In::Application(application::In::Stopping) => self.stopping = true,
-            In::Application(application::In::Settling) => self.settling = true,
-            In::Application(
+            core::Event::Application(application::In::Stopping) => self.stopping = true,
+            core::Event::Application(application::In::Settling) => self.settling = true,
+            core::Event::Application(
                 application::In::Act { .. }
                 | application::In::Charters(_)
                 | application::In::MoveRecipes { .. }
@@ -253,15 +253,15 @@ impl Domain {
                 | application::In::Index { .. }
                 | application::In::Recall { .. },
             )
-            | In::Account(_)
-            | In::Connector(..)
-            | In::Host(..)
-            | In::Hosting(_)
-            | In::Party(_)
-            | In::Resume(_)
-            | In::Store(_) => {}
+            | core::Event::Account(_)
+            | core::Event::Connector(..)
+            | core::Event::Host(..)
+            | core::Event::Hosting(_)
+            | core::Event::Party(_)
+            | core::Event::Resume(_)
+            | core::Event::Store(_) => {}
         }
-        engine::step(self.engine_at(env), &env.with(env.limits.core), input, out);
+        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
     }
 
     pub(crate) fn token(&mut self) -> Token {
@@ -275,7 +275,7 @@ impl Domain {
 #[derive(Debug)]
 pub(crate) enum Work {
     Event(Event),
-    Engine(In),
+    Engine(core::Event),
     Finish,
     Infrastructure(infrastructure::Event),
     Observability(observability::Event),
@@ -289,7 +289,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             // The engine keeps the report if it has not adopted its runs yet.
             if !domain.journal.stopped() {
                 let mut filled = Queue::uncapped();
-                domain.step_engine(env, In::Store(engine_store::In::Fill { bytes: fill }), &mut filled);
+                domain.step_engine(env, core::Event::Store(engine_store::In::Fill { bytes: fill }), &mut filled);
                 assert!(filled.is_empty(), "fill reports make no requests");
             }
         }
@@ -338,7 +338,7 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }
                 // Coalesce projections only after ordinary hand-offs quiesce.
                 let mut out = Queue::uncapped();
-                engine::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
+                core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
                 crate::route::engine_out(domain, env, &mut decision, out, &mut work);
                 let Some(next) = work.pop() else { break };
                 next
@@ -354,7 +354,7 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     let decision_work_finished = work.is_empty();
     assert!(decision_work_finished, "decision_work_finished: complete synchronous route");
     let mut out = Queue::uncapped();
-    engine::seal(&mut domain.engine, domain.wrote, &mut out);
+    core::seal(&mut domain.engine, domain.wrote, &mut out);
     if stopping_finish {
         assert!(!domain.wrote && out.is_empty(), "stopping continuation makes no commit");
     }
@@ -402,17 +402,17 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         }
     }
     if domain.stopping {
-        if !engine::idle(&domain.engine) {
+        if !core::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
     }
     if domain.journal.idle() && domain.ready() {
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
-        let timer = engine::due(&domain.engine, env.now, env.wall, admit);
+        let timer = core::due(&domain.engine, env.now, env.wall, admit);
         if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
             decide(domain, env, Work::Event(Event::Timer(timer)));
-        } else if !engine::idle(&domain.engine) {
+        } else if !core::idle(&domain.engine) {
             // Other timers have their own delivery pass. Keep ready resumption here
             // even when such a timer masks Advance in the engine's query.
             decide(domain, env, Work::Event(Event::Timer(core::Timer::Advance)));
@@ -424,7 +424,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
 
 fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
     for due in [
-        engine::next_deadline(&domain.engine, env.now, env.wall, Admit::All),
+        core::next_deadline(&domain.engine, env.now, env.wall, Admit::All),
         observability::next_deadline(&domain.observability),
         infrastructure::next_deadline(&domain.infrastructure),
     ] {

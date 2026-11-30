@@ -3,7 +3,6 @@ use super::{Domain, Env, Limits, Work, forge, holds, tasks};
 use crate::{Decision, Key, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, procedures};
-use jig_domain_core::engine::In;
 use skein_lib::{List, Map};
 
 /// Only the account is durable; observations and queued releases belong to this process.
@@ -223,7 +222,7 @@ pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
             by: tasks::Party::Deployment { project },
             control: procedures::Control::Release(procedures::Release { task, again: None, message: None }),
         };
-        let input = In::Connector(Connector(domain.config.forge_connector), Up::Procedures(up));
+        let input = jig_domain_core::Event::Connector(Connector(domain.config.forge_connector), Up::Procedures(up));
         let requests = super::step_engine(domain, env, input);
         super::super::route_engine_requests(domain, env, decision, requests);
         // A placed hold can have arrived since selection. Keep the wait if jig refused it.

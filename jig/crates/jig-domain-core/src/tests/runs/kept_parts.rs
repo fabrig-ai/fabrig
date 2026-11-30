@@ -1,6 +1,6 @@
 //! Parts stay opaque between turns until a committed turn makes them moot
 //! (jig/docs/design/domain/engine/executors-transcripts.md, 1).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::tests::*;
 
 const TASK: u64 = 1;
@@ -99,7 +99,7 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
 fn assert_erased_parts(out: &Queue<Output>, expected: &[crate::PartKey]) {
     let mut keys = expected.iter();
     for request in out {
-        if let Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Part(key))))) = request {
+        if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Part(key))))) = request {
             assert_eq!(keys.next(), Some(key));
         }
     }
@@ -191,11 +191,11 @@ fn a_full_part_room_drops_the_tasks_parts_and_acknowledges_without_blocking() {
 
     let next = part(2, 2, 1, 3, 4, b"result");
     let mut out = core.keep_part(next.clone());
-    let Some(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Part(erased)))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Part(erased)))))) = out.pop() else {
         panic!("the task's kept parts go")
     };
     assert_eq!(erased, mine.key);
-    let Some(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
         panic!("the acknowledged prefix still advances")
     };
     assert_eq!(proof.kept_part, next.key.number);
@@ -209,11 +209,11 @@ fn a_full_part_room_drops_the_tasks_parts_and_acknowledges_without_blocking() {
 }
 
 fn kept(mut out: Queue<Output>, row: &PartRecord) {
-    let Some(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Part(saved)))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Part(saved)))))) = out.pop() else {
         panic!("part write before acknowledgement")
     };
     assert_eq!(&saved, row);
-    let Some(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
         panic!("kept prefix write")
     };
     assert_eq!(proof.kept_part, row.key.number);

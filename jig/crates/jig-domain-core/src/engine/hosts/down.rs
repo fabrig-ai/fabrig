@@ -1,9 +1,9 @@
 //! Consume host continuations and translate the outputs marked by the core.
 
 use crate::{
-    Core, Event, Limits, Output, PartKey,
+    Core, CoreEvent, Limits, Output, PartKey,
     engine::{
-        Out, Peer,
+        Peer, Request,
         host::{Assemble, Channel, Down},
     },
 };
@@ -44,7 +44,7 @@ impl HostWork {
 
 /// Translate stateful host work only for outputs that survived start filtering.
 /// Process it at its position in the batch, then drain immediate follow-ups.
-pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out: &mut Queue<Out>) {
+pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out: &mut Queue<Request>) {
     let mut pending = Queue::uncapped();
     emit_batch(core, batch, &mut pending, out);
     for _ in 0..env.limits.routes {
@@ -55,7 +55,7 @@ pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out
     assert!(pending.is_empty(), "host continuations finish in one decision");
 }
 
-fn emit_batch(core: &mut Core, mut batch: Queue<Output>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+fn emit_batch(core: &mut Core, mut batch: Queue<Output>, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
     for _ in 0..batch.len() {
         match batch.pop().expect("core output count") {
             Output::Port(value) => out.push(value),
@@ -64,7 +64,7 @@ fn emit_batch(core: &mut Core, mut batch: Queue<Output>, pending: &mut Queue<Eve
     }
 }
 
-fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
     let link = &mut core.hosting.port;
     let (channel, down) = match work {
         HostWork::Assign { channel, run, attempt } => {
@@ -124,7 +124,7 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Event>, out: &
             return;
         }
         HostWork::PartBusy { key } => {
-            pending.push(Event::Fleet(fleet::Event::PartBusy {
+            pending.push(CoreEvent::Fleet(fleet::Event::PartBusy {
                 run: Token::new(key.task),
                 attempt: Token::new(key.attempt),
                 part: key.number,
@@ -133,15 +133,15 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<Event>, out: &
         }
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
-                out.push(Out::Now(Peer::Host(Channel(channel), Down::Link(down))));
+                out.push(Request::Now(Peer::Host(Channel(channel), Down::Link(down))));
             }
             return;
         }
         HostWork::DropAssignment { task } => {
             link.drop_assignment(task);
-            out.push(Out::Now(Peer::Hosting(Assemble::Dropped { task })));
+            out.push(Request::Now(Peer::Hosting(Assemble::Dropped { task })));
             return;
         }
     };
-    out.push(Out::Held(Peer::Host(Channel(channel), down)));
+    out.push(Request::Held(Peer::Host(Channel(channel), down)));
 }

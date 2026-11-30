@@ -11,28 +11,29 @@ use skein_lib::{Env, Queue, ReplyTo, Token};
 
 fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: core::engine::Peer) {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::engine::Out::Now(output));
+    requests.push(core::Request::Now(output));
     crate::tests::route_requests_for_test(domain, env, decision, requests);
 }
 
 pub(super) fn list_turn_worker(domain: &mut Domain, env: &Env<Limits>) {
-    use core::engine::{In, host as port};
+    use core::engine::host as port;
     use jig_domain_link as host;
     let channel = port::Channel(Token::new(7));
     let run = Token::new(1);
     let attempt = Token::new(1);
     let hello = super::worker_hello(Box::new([host::Hosting { run, attempt, phase: host::Phase::Active }]));
-    let _opened = crate::engine::step(&mut domain.engine, env, In::Host(channel, port::In::Hello { worker: 0, hello }));
+    let _opened =
+        crate::engine::step(&mut domain.engine, env, core::Event::Host(channel, port::In::Hello { worker: 0, hello }));
 }
 
 fn pending_turn(domain: &mut Domain, env: &Env<Limits>, read: Option<Token>) {
-    use core::engine::{In, host as port};
+    use core::engine::host as port;
     use jig_domain_link as host;
     list_turn_worker(domain, env);
     let pending = crate::engine::step(
         &mut domain.engine,
         env,
-        In::Host(
+        core::Event::Host(
             port::Channel(Token::new(7)),
             port::In::Up(host::LinkUp::Turn {
                 run: Token::new(1),
@@ -51,7 +52,7 @@ fn pending_turn(domain: &mut Domain, env: &Env<Limits>, read: Option<Token>) {
     assert!(pending.is_empty(), "the engine keeps the turn for a stray waiting for adoption: {pending:?}");
 }
 
-fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::engine::Out> {
+fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::Request> {
     let run = Token::new(1);
     let core_env = crate::limits::environment_core(env);
     let _adoption = super::drive_fleet(
@@ -82,7 +83,7 @@ pub(super) fn host_callbacks(
     callbacks: super::HostCallbacks,
 ) -> Queue<core::engine::Resume> {
     use super::HostCallbacks::{Terminal, Turn, TurnAndTerminal};
-    use core::engine::{In, Out, host as port};
+    use core::engine::host as port;
     use jig_domain_link as link;
     let mut resumes = Queue::with_capacity(2);
     let turns = match callbacks {
@@ -102,7 +103,7 @@ pub(super) fn host_callbacks(
         let out = crate::engine::step(
             &mut domain.engine,
             env,
-            In::Host(
+            core::Event::Host(
                 port::Channel(Token::new(7)),
                 port::In::Ended(Box::new(port::Ended {
                     run: Token::new(1),
@@ -124,7 +125,8 @@ pub(super) fn host_callbacks(
         );
         let mut kept = false;
         for output in &out {
-            if let Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Terminal(row)))) = output {
+            if let core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Terminal(row)))) = output
+            {
                 assert_eq!((row.task, row.attempt), (1, 1));
                 kept = true;
             }
@@ -135,14 +137,18 @@ pub(super) fn host_callbacks(
     resumes
 }
 
-fn host_resume(out: Queue<core::engine::Out>) -> core::engine::Resume {
-    use core::engine::{Out, Peer};
+fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
+    use core::engine::Peer;
     let mut resume = None;
     for output in out.into_boxed() {
         match output {
-            Out::Held(Peer::Resume(value)) => assert!(resume.replace(value).is_none(), "one host continuation"),
-            Out::Held(Peer::Host(..)) | Out::Now(Peer::Host(..)) => panic!("host reply before durability: {output:?}"),
-            Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            core::Request::Held(Peer::Resume(value)) => {
+                assert!(resume.replace(value).is_none(), "one host continuation")
+            }
+            core::Request::Held(Peer::Host(..)) | core::Request::Now(Peer::Host(..)) => {
+                panic!("host reply before durability: {output:?}")
+            }
+            core::Request::Write(_) | core::Request::Ask(..) | core::Request::Held(_) | core::Request::Now(_) => {}
         }
     }
     resume.expect("the host acknowledgement is held")
@@ -264,7 +270,7 @@ fn replacing_a_turn_write_releases_only_the_old_body_and_issue_releases_the_new_
     for length in [5, 7] {
         let write = turn(1, length);
         let Write::Save(crate::Record::Core(row)) = write else { unreachable!() };
-        requests.push(core::engine::Out::Write(core::Write::Save(row)));
+        requests.push(core::Request::Write(core::Write::Save(row)));
     }
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     assert_eq!(domain.held_bytes(), 7);

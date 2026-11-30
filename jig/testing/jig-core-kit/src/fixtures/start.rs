@@ -2,7 +2,7 @@
 use jig_domain_contract::{Ask, Connector, Up, lifecycle};
 use jig_domain_core::{
     Limits, Record,
-    engine::{self, Engine, In, Out, Peer, Resume, application, store},
+    engine::{self, Engine, Peer, Resume, application, store},
     start::{Failure, Phase},
 };
 use skein_lib::{Env, Queue, Token};
@@ -19,7 +19,7 @@ pub enum Exchange {
 pub struct Start {
     pub engine: Engine,
     pub env: Env<Limits>,
-    pub out: Queue<Out>,
+    pub out: Queue<engine::Request>,
     pub phases: Vec<Option<Phase>>,
     pub next: Option<Exchange>,
 }
@@ -28,26 +28,29 @@ impl Start {
     #[must_use]
     pub fn new(engine: Engine, env: Env<Limits>, pending: bool) -> Self {
         let mut start = Self { engine, env, out: Queue::uncapped(), phases: Vec::new(), next: None };
-        start.step(In::Store(store::In::Opened { pending }));
+        start.step(engine::Event::Store(store::In::Opened { pending }));
         assert_eq!(start.phases, [Some(Phase::LoadCore)]);
         start
     }
 
-    pub fn step(&mut self, input: In) {
+    pub fn step(&mut self, input: engine::Event) {
         let mut out = Queue::uncapped();
         engine::step(&mut self.engine, &self.env, input, &mut out);
         while let Some(output) = out.pop() {
             let exchange = match output {
-                Out::Now(Peer::Application(application::Out::Start { phase })) => {
+                engine::Request::Now(Peer::Application(application::Out::Start { phase })) => {
                     self.phases.push(phase);
                     continue;
                 }
-                Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after } })) => {
-                    Exchange::Load { load, ranges, after }
+                engine::Request::Held(Peer::Store(store::Out::Load {
+                    load,
+                    range: store::Range::Start { ranges, after },
+                })) => Exchange::Load { load, ranges, after },
+                engine::Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
+                    Exchange::Restore(connector)
                 }
-                Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => Exchange::Restore(connector),
-                Out::Held(Peer::Store(store::Out::Switch)) => Exchange::Switch,
-                Out::Held(Peer::Resume(resume)) => Exchange::Commit(resume),
+                engine::Request::Held(Peer::Store(store::Out::Switch)) => Exchange::Switch,
+                engine::Request::Held(Peer::Resume(resume)) => Exchange::Commit(resume),
                 other => {
                     self.out.push(other);
                     continue;
@@ -59,7 +62,7 @@ impl Start {
 
     pub fn page(&mut self, items: Box<[store::Item]>, next: Option<store::Cursor>) {
         let Some(Exchange::Load { load, .. }) = self.next.take() else { panic!("the store was asked for a page") };
-        self.step(In::Store(store::In::Loaded {
+        self.step(engine::Event::Store(store::In::Loaded {
             load,
             result: store::Answer::Rows(store::Rows::Start { items, next }),
         }));
@@ -80,12 +83,12 @@ impl Start {
         }
         let input = match self.next.take().expect("an outstanding start exchange") {
             Exchange::Load { .. } => unreachable!("pages are answered above"),
-            Exchange::Restore(connector) => In::Connector(
+            Exchange::Restore(connector) => engine::Event::Connector(
                 connector,
                 Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
             ),
-            Exchange::Switch => In::Store(store::In::Switched),
-            Exchange::Commit(resume) => In::Resume(resume),
+            Exchange::Switch => engine::Event::Store(store::In::Switched),
+            Exchange::Commit(resume) => engine::Event::Resume(resume),
         };
         self.step(input);
     }
@@ -111,7 +114,7 @@ impl Start {
     /// Inspect a refusal by the output on the application port; nothing follows it in this start.
     pub fn refused(&mut self, phase: Phase, failure: &Failure) {
         assert!(self.next.is_none());
-        assert!(matches!(self.out.pop(), Some(Out::Now(Peer::Application(application::Out::Refused {
+        assert!(matches!(self.out.pop(), Some(engine::Request::Now(Peer::Application(application::Out::Refused {
             phase: found_phase, failure: found,
         }))) if found_phase == phase && &found == failure));
     }
@@ -120,7 +123,7 @@ impl Start {
     pub fn deployment(&mut self, header: jig_domain_core::Deployment) {
         let commits = header.commits;
         self.record(Record::Core(jig_domain_core::CoreRecord::Deployment(header)));
-        assert!(matches!(self.out.pop(), Some(Out::Now(Peer::Application(application::Out::Numbered {
+        assert!(matches!(self.out.pop(), Some(engine::Request::Now(Peer::Application(application::Out::Numbered {
             commits: found,
         }))) if found == commits));
     }

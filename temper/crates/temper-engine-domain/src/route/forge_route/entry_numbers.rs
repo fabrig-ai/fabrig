@@ -8,7 +8,7 @@ use jig_domain_contract::{
     Ask, Connector, Up,
     effects::{self, EntryNumbers},
 };
-use jig_domain_core::engine::{In, Out};
+use jig_domain_core::engine;
 use skein_forge::api::Repository;
 use skein_lib::Queue;
 
@@ -121,7 +121,7 @@ pub(in crate::route) fn retain(domain: &mut Domain, env: &Env<Limits>) {
     let mut out = step(domain, env, connector, EntryNumbers::Review);
     let through = match out.pop() {
         None => return,
-        Some(Out::Ask(to, Ask::Effects(effects::Ask::EntryCandidateCeiling { through }))) => {
+        Some(engine::Request::Ask(to, Ask::Effects(effects::Ask::EntryCandidateCeiling { through }))) => {
             assert_eq!(to, connector, "ceiling to the requesting connector");
             through
         }
@@ -141,7 +141,9 @@ fn next_request(domain: &mut Domain) -> Token {
 fn numbered(domain: &mut Domain, env: &Env<Limits>, request: Token, up: EntryNumbers) -> Option<u64> {
     let connector = Connector(domain.config.forge_connector);
     let mut out = step(domain, env, connector, up);
-    let Some(Out::Ask(to, Ask::Effects(effects::Ask::EntryNumbered { request: answered, entry }))) = out.pop() else {
+    let Some(engine::Request::Ask(to, Ask::Effects(effects::Ask::EntryNumbered { request: answered, entry }))) =
+        out.pop()
+    else {
         unreachable!("entry numbering answers inline");
     };
     assert_eq!(to, connector, "answer to the requesting connector");
@@ -156,6 +158,10 @@ fn report(domain: &mut Domain, env: &Env<Limits>, up: EntryNumbers) {
     assert!(out.is_empty(), "reporting entry candidates emits nothing");
 }
 
-fn step(domain: &mut Domain, env: &Env<Limits>, connector: Connector, up: EntryNumbers) -> Queue<Out> {
-    crate::engine::step(&mut domain.engine, env, In::Connector(connector, Up::Effects(effects::Up::EntryNumbers(up))))
+fn step(domain: &mut Domain, env: &Env<Limits>, connector: Connector, up: EntryNumbers) -> Queue<engine::Request> {
+    crate::engine::step(
+        &mut domain.engine,
+        env,
+        engine::Event::Connector(connector, Up::Effects(effects::Up::EntryNumbers(up))),
+    )
 }

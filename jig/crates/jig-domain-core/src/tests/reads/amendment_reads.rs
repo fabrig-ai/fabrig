@@ -7,7 +7,7 @@
     reason = "unit tests build fixtures and inspect selected child events"
 )]
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     routing::party::amendment_reads::{Evidence, missing},
     tests::*,
@@ -116,7 +116,7 @@ fn agent_read(core: &mut Core, limits: &Limits) -> Token {
     let out = watch_outputs(
         core,
         limits,
-        Event::run_act(
+        CoreEvent::run_act(
             CALL,
             ReplyTo::new(TOKEN),
             1,
@@ -149,7 +149,7 @@ fn busy_and_stale_amendment_loads_leave_the_target_unchanged() {
         }
         let out = watch_store_outputs(&mut core, &limits, ended_answer(request, None, busy));
         let answer = out.iter().find_map(|request| match request {
-            Output::Port(Out::Held(Peer::Hosting(Assemble::Answer { part, .. }))) => Some(part),
+            Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { part, .. }))) => Some(part),
             _ => None,
         });
         assert_eq!(answer.is_some(), expected_answer, "{label}");

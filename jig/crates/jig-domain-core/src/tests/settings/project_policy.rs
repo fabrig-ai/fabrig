@@ -1,5 +1,5 @@
 //! Whole project policies changed and proposed (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::settings as s;
 use crate::tests::*;
 
@@ -97,7 +97,7 @@ fn item(value: ConfiguredPolicy) -> s::Item {
         edit: s::Edit::Set(s::Value::Policy(Box::new(value))),
     }
 }
-fn send(core: &mut Core, limits: &Limits, event: Event) -> Box<[Output]> {
+fn send(core: &mut Core, limits: &Limits, event: CoreEvent) -> Box<[Output]> {
     let mut out = step(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }, event);
     let mut result = List::with_capacity(OUTPUTS);
     while let Some(request) = out.pop() {
@@ -110,7 +110,7 @@ fn change(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Outpu
     let against = core.current.newest();
     send(core, limits, {
         let change = Box::new(s::Change { against, items, running: s::Running::Stays });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: SIGN_IN, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -132,7 +132,7 @@ fn propose_as(core: &mut Core, limits: &Limits, sign_in: u64, items: Box<[s::Ite
     let against = core.current.newest();
     send(core, limits, {
         let change = Box::new(s::Proposed { against, reason: b"review".as_slice().into(), items });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in, key: [2; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -151,7 +151,7 @@ fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_
     send(
         core,
         limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new({
                 let intent = ask;
                 ops::Act {
@@ -168,7 +168,7 @@ fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_
 }
 fn outcome(output: &[Output]) -> people::Outcome {
     for request in output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             return outcome.clone();
@@ -200,7 +200,7 @@ fn malformed(setting: s::Setting, fault: s::Fault) -> people::Outcome {
 fn writes(requests: &[Output]) -> u32 {
     let mut count = 0_u32;
     for request in requests {
-        if let Output::Port(Out::Write(_)) = request {
+        if let Output::Port(Request::Write(_)) = request {
             count = count.checked_add(1).unwrap();
         }
     }
@@ -238,8 +238,9 @@ fn an_owner_of_both_sets_charters_and_a_project_policy_in_one_change() {
     assert_eq!(core.current.changes.len(), 1);
     let mut saved = false;
     for request in &output {
-        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Policy {
-            project: PROJECT, ..
+        if let Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Policy {
+            project: PROJECT,
+            ..
         })))) = request
         {
             saved = true;
@@ -256,7 +257,7 @@ fn a_project_policy_change_records_the_policy_it_replaced() {
     let output = change(&mut core, &limits, Box::new([item(value.clone())]));
     let mut saved = None;
     for request in &output {
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             history: false,
             revision,
         }))))) = request
@@ -383,19 +384,20 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     let mut erased = false;
     let mut notified = false;
     for request in &output {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::DecidedProposal(row))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::DecidedProposal(row))))) = request {
             assert_eq!(row.number, number);
             assert_eq!(row.state, tasks::PersonProposalState::Withdrawn { at: Wall::EPOCH });
             withdrawn = true;
         }
-        if let Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Proposal {
-            proposal, ..
+        if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Settings(s::Key::Proposal {
+            proposal,
+            ..
         }))))) = request
         {
             assert_eq!(u64::from(*proposal), number);
             erased = true;
         }
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Update(update))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Update(update))))) = request {
             assert_eq!(update.party, OWNER);
             notified = true;
         }
@@ -434,7 +436,7 @@ fn a_deletion_withdraws_its_policy_proposals_within_the_withdrawal_allowance() {
     }
     let mut withdrawn = 0;
     for request in &output {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::DecidedProposal(row))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::DecidedProposal(row))))) = request {
             assert_eq!(row.state, tasks::PersonProposalState::Withdrawn { at: Wall::EPOCH });
             withdrawn += 1;
         }

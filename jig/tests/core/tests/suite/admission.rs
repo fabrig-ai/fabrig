@@ -258,7 +258,7 @@ fn watched_owner(seed: u64) -> World {
         window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
     });
     driver.drain();
-    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
+    driver.offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     driver.drain();
     driver
 }

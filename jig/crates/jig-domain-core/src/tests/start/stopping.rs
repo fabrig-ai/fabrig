@@ -1,6 +1,6 @@
 use super::*;
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 
 fn wires() -> (Core, Env<crate::Limits>, crate::start::Continuation) {
@@ -33,15 +33,15 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
             core = new_core(configured, &env.limits).expect("loading core");
             core.start_begin(false, env.wall);
         }
-        let mut out = crate::step(&mut core, &env, crate::Event::Application(application::In::Stopping));
+        let mut out = crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping));
         assert!(core.stopping());
         assert!(!core.settling());
         assert_eq!(core.counters.deployment().restart_wait_ms, None);
-        let Some(Output::Port(Out::Held(held_output))) = out.pop() else { panic!("journal-held drain") };
+        let Some(Output::Port(Request::Held(held_output))) = out.pop() else { panic!("journal-held drain") };
         let Peer::Application(application::Out::Drained) = held_output else { panic!("drained before runtime") };
         assert!(out.is_empty(), "no claims settled, mark committed, phase asked or restart word said");
         if held {
-            core.start.held.push(Output::Port(Out::Held(Peer::Application(application::Out::Restarting {
+            core.start.held.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting {
                 wait: env.limits.fleet.restart_wait,
             }))));
             let Action::Idle = core.start_resume(&env, continuation, &mut out) else { panic!("stopped continuation") };
@@ -51,7 +51,7 @@ fn stopping_a_start_drains_without_a_mark_or_restart_word() {
         }
         assert!(out.is_empty());
         assert!(
-            crate::step(&mut core, &env, crate::Event::Application(application::In::Stopping)).is_empty(),
+            crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping)).is_empty(),
             "drained only once"
         );
     }
@@ -62,13 +62,13 @@ fn settling_a_marked_start_keeps_and_says_the_restart_word_before_drained() {
     let (mut core, env, continuation) = wires();
     let mut out = Queue::uncapped();
     step_phase(core.start_resume(&env, continuation, &mut out), Phase::AdoptRuns);
-    assert!(crate::step(&mut core, &env, crate::Event::Application(application::In::Settling)).is_empty());
-    let mut out = crate::step(&mut core, &env, crate::Event::Application(application::In::Stopping));
+    assert!(crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Settling)).is_empty());
+    let mut out = crate::routing::step(&mut core, &env, crate::CoreEvent::Application(application::In::Stopping));
     assert_eq!(core.counters.deployment().restart_wait_ms, Some(env.limits.fleet.restart_wait.as_millis()));
-    let Some(Output::Port(Out::Held(word))) = out.pop() else { panic!("restart word") };
+    let Some(Output::Port(Request::Held(word))) = out.pop() else { panic!("restart word") };
     let Peer::Application(application::Out::Restarting { wait }) = word else { panic!("restart word before drain") };
     assert_eq!(wait, env.limits.fleet.restart_wait);
-    let Some(Output::Port(Out::Held(drained))) = out.pop() else { panic!("drained") };
+    let Some(Output::Port(Request::Held(drained))) = out.pop() else { panic!("drained") };
     let Peer::Application(application::Out::Drained) = drained else { panic!("drained after restart word") };
     assert!(out.is_empty());
 }

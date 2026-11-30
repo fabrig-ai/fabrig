@@ -1,9 +1,9 @@
 //! Exclusive access for kits and worlds, as in `jig/docs/design/domain/testing.md`, 4.
 
-pub use crate::vocabulary::Event;
+pub use crate::vocabulary::CoreEvent;
 use crate::{
     Core, Limits,
-    engine::{self, Engine, Out},
+    engine::{self, Engine, Request},
 };
 use skein_lib::{Env, Queue};
 
@@ -13,6 +13,6 @@ pub fn core_mut(engine: &mut Engine) -> &mut Core {
 }
 
 /// Step one core event and append its outputs in engine order.
-pub fn step_core(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
+pub fn step_core(engine: &mut Engine, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Request>) {
     engine::core_event(core_mut(engine), env, event, out);
 }

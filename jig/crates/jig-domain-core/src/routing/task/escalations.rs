@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     CallPart, Core, CoreRecord, EscalationDecisionRecord, Limits, Output, Record, RoutedCall, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
@@ -73,7 +73,7 @@ fn complete_escalation(
             out,
         );
     }
-    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::EscalationDecision(
+    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::EscalationDecision(
         EscalationDecisionRecord {
             project: flight.project,
             requester: flight.requester,
@@ -164,7 +164,7 @@ pub(crate) fn escalation_needed(
 ) {
     let mut follow = Queue::uncapped();
     if !core.route_waiting_escalation(env, &context, &mut follow) {
-        out.push(Output::Port(Out::Now(Peer::Application(application::Out::RestoreRefused))));
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::RestoreRefused))));
         return;
     }
     for _ in 0..follow.len() {
@@ -193,7 +193,7 @@ pub(crate) fn escalation_stalled(
         return;
     };
     let Some(entry) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-        out.push(Output::Port(Out::Now(Peer::Application(application::Out::RestoreRefused))));
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::RestoreRefused))));
         return;
     };
     let mut follow = Queue::uncapped();

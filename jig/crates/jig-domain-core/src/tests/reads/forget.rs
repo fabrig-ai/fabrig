@@ -1,4 +1,4 @@
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     reads::forget::{Owner, Reading, forgets},
     tests::*,
@@ -49,10 +49,10 @@ fn a_forget_tells_only_resource_connectors_the_task_is_erased() {
         let mut erases = List::with_capacity(out.len());
         let mut unnamed = List::with_capacity(out.len());
         for request in &out {
-            if let Output::Port(Out::Write(Write::Erase(key))) = request {
+            if let Output::Port(Request::Write(Write::Erase(key))) = request {
                 erases.push(key.clone()).unwrap();
             }
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Resources(contract::resources::Ask::Unname { task }),
             )) = request

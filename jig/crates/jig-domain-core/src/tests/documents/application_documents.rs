@@ -1,5 +1,5 @@
 //! Application subjects use core admission and the existing pacing entry points.
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
@@ -10,7 +10,7 @@ fn application_subject(scope: ApplicationScope) -> Watched {
 fn document_asks(out: &[Output]) -> usize {
     let mut count = 0_usize;
     for request in out {
-        if let Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::Document { .. }))) = request {
+        if let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::Document { .. }))) = request {
             count = count.checked_add(1).unwrap();
         }
     }
@@ -29,7 +29,7 @@ fn mark(core: &mut Core, limits: &Limits, connector: u16) {
     assert_eq!(document_asks(&out), 0);
     let mut out = finish_decision(core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::Document { .. }))) = request {
+        if let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::Document { .. }))) = request {
             panic!("a mark waits for the delivery acknowledgement");
         }
     }
@@ -42,7 +42,7 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(30),
                 sign_in: 10,
                 subject: application_subject(scope),
@@ -53,12 +53,12 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Read {
+            CoreEvent::Read {
                 reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
                 read: crate::reads::Read::Application { scope, connector: 1, read: Token::new(501), window: window() },
             },
         );
-        let Output::Port(Out::Ask(
+        let Output::Port(Request::Ask(
             contract::Connector(1),
             contract::Ask::Parts(contract::parts::Ask::Read { party: 1, .. }),
         )) = &out[0]
@@ -71,7 +71,7 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(30),
             sign_in: 10,
             subject: application_subject(scope),
@@ -79,26 +79,26 @@ fn application_watch_and_read_admission_checks_the_scope_before_any_document_han
         }),
     );
     assert_eq!(document_asks(&out), 0);
-    let Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { subject }))) = &out[0]
+    let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { subject }))) = &out[0]
     else {
         panic!("refusal drops the prepared name")
     };
     assert_eq!(*subject, Token::new(500));
-    let Output::Port(Out::Now(value)) = &out[1] else { panic!("watch refused before a document handoff") };
+    let Output::Port(Request::Now(value)) = &out[1] else { panic!("watch refused before a document handoff") };
     let Peer::Party(crate::engine::party::Out::WatchRefused { why, .. }) = value else { panic!("watch refusal") };
     assert_eq!(*why, WatchRefusal::NotAllowed);
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Read {
+        CoreEvent::Read {
             reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
             read: crate::reads::Read::Application { scope, connector: 1, read: Token::new(501), window: window() },
         },
     );
-    let Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { .. }))) = &out[0] else {
+    let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { .. }))) = &out[0] else {
         panic!("read refusal drops its prepared name")
     };
-    let Output::Port(Out::Held(value)) = &out[1] else { panic!("read refusal is held") };
+    let Output::Port(Request::Held(value)) = &out[1] else { panic!("read refusal is held") };
     let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = value else { panic!("one read terminal") };
     assert_eq!(*answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
 }
@@ -110,7 +110,7 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: application_subject(ApplicationScope::Project(1)),
@@ -125,7 +125,7 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
         1,
         contract::Up::Parts(contract::parts::Up::Made { watcher: internal, outcome: views::Made::Ready }),
     );
-    let Output::Port(Out::Held(value)) = &out[0] else { panic!("delivery is held") };
+    let Output::Port(Request::Held(value)) = &out[0] else { panic!("delivery is held") };
     let Peer::Party(crate::engine::party::Out::ApplicationDelivery { subject, .. }) = value else {
         panic!("connector construction")
     };
@@ -133,7 +133,7 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
     mark(&mut core, &limits, 1);
     mark(&mut core, &limits, 1);
     mark(&mut core, &limits, 2);
-    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+    let out = watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     assert_eq!(document_asks(&out), 1);
     let internal = core.watch_token(watcher).unwrap();
     let out = watch_connector_outputs(
@@ -142,11 +142,11 @@ fn connector_marks_twice_in_flight_make_one_more_whole_document() {
         1,
         contract::Up::Parts(contract::parts::Up::Made { watcher: internal, outcome: views::Made::Ready }),
     );
-    let Output::Port(Out::Held(value)) = &out[0] else { panic!("replacement delivery is held") };
+    let Output::Port(Request::Held(value)) = &out[0] else { panic!("replacement delivery is held") };
     let Peer::Party(crate::engine::party::Out::ApplicationDelivery { .. }) = value else {
         panic!("one replacement whole document")
     };
-    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+    let out = watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     assert_eq!(document_asks(&out), 0);
 }
 
@@ -157,7 +157,7 @@ fn a_connector_refusal_ends_its_watch_and_drops_the_owner_binding() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: application_subject(ApplicationScope::Project(1)),
@@ -174,7 +174,7 @@ fn a_connector_refusal_ends_its_watch_and_drops_the_owner_binding() {
             outcome: views::Made::Gone { why: views::End::NotAllowed },
         }),
     );
-    let Output::Port(Out::Held(value)) = &out[0] else { panic!("refused construction ends its watch") };
+    let Output::Port(Request::Held(value)) = &out[0] else { panic!("refused construction ends its watch") };
     let Peer::Party(crate::engine::party::Out::ApplicationWatchEnded { watcher: ended, connector, subject, why }) =
         value
     else {
@@ -191,7 +191,7 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: application_subject(ApplicationScope::Project(1)),
@@ -208,11 +208,11 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
     let mut delivery = None;
     for request in out {
         match request {
-            Output::Port(Out::Held(held)) => {
+            Output::Port(Request::Held(held)) => {
                 assert!(delivery.is_none());
                 delivery = Some(held);
             }
-            Output::Port(Out::Write(_) | Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     let delivery = delivery.unwrap();

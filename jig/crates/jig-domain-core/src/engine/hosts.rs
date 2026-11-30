@@ -2,10 +2,10 @@
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
 use super::{
-    Out, Peer, Resume,
+    Peer, Request, Resume,
     host::{Assembled, Channel, Down, In, Job},
 };
-use crate::{Assignment, Core, Event, Limits, SettledCall};
+use crate::{Assignment, Core, CoreEvent, Limits, SettledCall};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet as fleet;
@@ -87,20 +87,20 @@ impl Link {
         self.channels.remove(&channel);
     }
 
-    fn hold(&mut self, event: fleet::Event, out: &mut Queue<Out>) {
+    fn hold(&mut self, event: fleet::Event, out: &mut Queue<Request>) {
         self.hold_counted(event, 0, out);
     }
 
-    fn hold_counted(&mut self, event: fleet::Event, bytes: u64, out: &mut Queue<Out>) {
+    fn hold_counted(&mut self, event: fleet::Event, bytes: u64, out: &mut Queue<Request>) {
         self.keep(Continuation::Fleet(event), bytes, out);
     }
 
-    fn hold_answer(&mut self, to: ReplyTo, call: SettledCall, out: &mut Queue<Out>) {
+    fn hold_answer(&mut self, to: ReplyTo, call: SettledCall, out: &mut Queue<Request>) {
         let bytes = call.owned_bytes().expect("a bounded call's owned bytes");
         self.keep(Continuation::Relay { to, call }, bytes, out);
     }
 
-    fn keep(&mut self, continuation: Continuation, bytes: u64, out: &mut Queue<Out>) {
+    fn keep(&mut self, continuation: Continuation, bytes: u64, out: &mut Queue<Request>) {
         let token = Token::new(self.next_resume);
         self.next_resume = self.next_resume.checked_add(1).expect("host continuation names");
         self.bytes = self.bytes.checked_add(bytes).expect("held continuation bytes fit u64");
@@ -108,7 +108,7 @@ impl Link {
             self.continuations.insert(token, (continuation, bytes)).expect("uncapped host continuations").is_none(),
             "fresh continuation name"
         );
-        out.push(Out::Held(Peer::Resume(Resume(token))));
+        out.push(Request::Held(Peer::Resume(Resume(token))));
     }
 
     pub(super) fn resume(&mut self, token: Token) -> Option<Continuation> {
@@ -118,7 +118,7 @@ impl Link {
     }
 }
 
-pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Option<Event> {
+pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Option<CoreEvent> {
     let event = match input {
         In::Hello { worker, hello } => {
             link.channels.insert(channel, ()).expect("uncapped links");
@@ -133,11 +133,11 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Op
         In::Up(up) => return incoming::up(link, channel, up),
         In::Ended(ended) => incoming::ended(channel, *ended),
     };
-    Some(Event::Fleet(event))
+    Some(CoreEvent::Fleet(event))
 }
 
-pub(super) fn assembled(link: &mut Link, input: Assembled) -> Event {
-    Event::Fleet(match input {
+pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
+    CoreEvent::Fleet(match input {
         Assembled::Run { assignment, workstream, kinds, version } => {
             let task = assignment.task;
             let run = Token::new(task);
@@ -175,7 +175,7 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> Event {
 }
 
 /// Fence the decoded ask without retaining a call or making a decision.
-pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out: &mut Queue<Out>) {
+pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out: &mut Queue<Request>) {
     use super::host::Asked;
 
     core.start_input();
@@ -183,7 +183,7 @@ pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out:
     if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
         match decoded {
             Asked::Staged { connector, owner } => {
-                out.push(Out::Ask(
+                out.push(Request::Ask(
                     connector,
                     Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number }),
                 ));
@@ -195,7 +195,7 @@ pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out:
     send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
     match decoded {
         Asked::Staged { connector, owner } => {
-            out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+            out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
         }
         Asked::Answered(_) => {}
     }
@@ -207,9 +207,9 @@ fn send_asked(
     attempt: Token,
     number: u64,
     answer: wire::AskAnswer,
-    out: &mut Queue<Out>,
+    out: &mut Queue<Request>,
 ) {
-    out.push(Out::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
+    out.push(Request::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
 }
 
 pub(crate) use down::{HostWork, emit};

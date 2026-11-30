@@ -1,8 +1,8 @@
 //! Workspace judgements and the tasks child's claim (domain/engine/preparation.md, 4–5).
 
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
-use crate::{Claimed, ClaimedRun, Core, CoreRecord, Event, Limits, Output, Record, Write, routing::Work};
+use crate::engine::{Peer, Request};
+use crate::{Claimed, ClaimedRun, Core, CoreEvent, CoreRecord, Limits, Output, Record, Write, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_contract::{self as contract, parts};
 use jig_domain_tasks as tasks;
@@ -58,7 +58,7 @@ pub(super) fn begin(
     claim.remaining = List::with_capacity(u32::try_from(workspace.len()).expect("bounded workspace connectors"));
     for &part in workspace {
         claim.remaining.push(part).expect("counted workspace");
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
             contract::Ask::Parts(parts::Ask::Claim { task, attempt: claim.attempt, part: part.part }),
         )));
@@ -100,7 +100,7 @@ pub(crate) fn answered(
     if claim.refused {
         let mut out = Queue::uncapped();
         assert!(discard(core, task, &mut out), "answered claim is pending");
-        work.push(Work::Event(Event::Tasks(tasks::Event::PreparationPaused { task, reason: failure().reason() })));
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationPaused { task, reason: failure().reason() })));
         return out;
     }
     check(core, env, work, task)
@@ -156,7 +156,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, task: u64) 
     let writes =
         core::mem::replace(&mut core.brief_workspaces.get_mut(&task).expect("prepared workspace").holds, Box::new([]));
     drop(core.contexts.remove(&task));
-    work.push(Work::Event(Event::Tasks(tasks::Event::Claim {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Claim {
         session_end: claim.session_end,
         offered: claim.offered,
         reasons,
@@ -219,7 +219,7 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Que
     let mut out = Queue::uncapped();
     if discard(core, task, &mut out) {
         let event = super::preparation::preparation_failure(task, failure(), &mut out);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
     out
 }
@@ -228,7 +228,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     let Some(Pending { attempt, mut run, .. }) = core.claiming.remove(&task) else { return };
     drop(core.replaced.remove(&task));
     let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
-    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     let _attempt = core.preparation_attempts.remove(&task);
     let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
     if let ClaimedRun::Agent { assignment, unrendered, .. } = &mut run {
@@ -245,12 +245,12 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         *unrendered = core.unrendered_calls(task, attempt);
     }
     for part in &workspace {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
             contract::Ask::Parts(parts::Ask::Claimed { task, attempt, part: part.part }),
         )));
     }
-    out.push(Output::Port(Out::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
+    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
         task,
         attempt,
         workspace,

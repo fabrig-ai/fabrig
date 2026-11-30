@@ -481,11 +481,10 @@ fn agent_claim(
     }
 }
 
-fn claim_requests(claim: core::Claimed) -> Queue<core::engine::Out> {
+fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::engine::Out::Held(core::engine::Peer::Hosting(core::engine::host::Assemble::Claimed(
-        Box::new(claim),
-    ))));
+    requests
+        .push(core::Request::Held(core::engine::Peer::Hosting(core::engine::host::Assemble::Claimed(Box::new(claim)))));
     requests
 }
 
@@ -558,7 +557,7 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     let to = Token::new(11);
     let address = b"returned opaque address".as_slice();
     let mut requests = Queue::uncapped();
-    requests.push(core::engine::Out::Now(core::engine::Peer::Hosting(core::engine::host::Assemble::Refused {
+    requests.push(core::Request::Now(core::engine::Peer::Hosting(core::engine::host::Assemble::Refused {
         to: ReplyTo::new(to),
         key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
         name: address.into(),
@@ -613,10 +612,10 @@ fn bulk_task_drops_cross_the_journal_without_replacing_record_erases() {
         }),
     ];
     let mut requests = Queue::uncapped();
-    requests.push(core::engine::Out::Write(core::Write::DropTranscript { task: 7 }));
-    requests.push(core::engine::Out::Write(core::Write::DropHistory { task: 7 }));
+    requests.push(core::Request::Write(core::Write::DropTranscript { task: 7 }));
+    requests.push(core::Request::Write(core::Write::DropHistory { task: 7 }));
     for key in &erased {
-        requests.push(core::engine::Out::Write(core::Write::Erase(key.clone())));
+        requests.push(core::Request::Write(core::Write::Erase(key.clone())));
     }
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_test_decision(&mut domain, &env.limits.journal, decision, true);
@@ -684,21 +683,24 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
 
 mod internal_drive {
     use jig_domain_core::{
-        Limits,
-        engine::{Engine, Out},
-        test_access::{self, Event},
+        self as core, Engine, Limits,
+        test_access::{self, CoreEvent},
     };
     use skein_lib::{Env, Queue};
 
-    pub(super) fn task(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_tasks::Event) -> Queue<Out> {
+    pub(super) fn task(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_tasks::Event) -> Queue<core::Request> {
         let mut out = Queue::uncapped();
-        test_access::step_core(engine, env, Event::Tasks(event), &mut out);
+        test_access::step_core(engine, env, CoreEvent::Tasks(event), &mut out);
         out
     }
 
-    pub(super) fn fleet(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_fleet::Event) -> Queue<Out> {
+    pub(super) fn fleet(
+        engine: &mut Engine,
+        env: &Env<Limits>,
+        event: jig_domain_fleet::Event,
+    ) -> Queue<core::Request> {
         let mut out = Queue::uncapped();
-        test_access::step_core(engine, env, Event::Fleet(event), &mut out);
+        test_access::step_core(engine, env, CoreEvent::Fleet(event), &mut out);
         out
     }
 }
@@ -709,7 +711,7 @@ pub(crate) fn drive_task(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
     event: jig_domain_tasks::Event,
-) -> Queue<core::engine::Out> {
+) -> Queue<core::Request> {
     use jig_domain_contract::{Connector, Up, procedures, resources};
     use jig_domain_tasks::Event;
     let up = match event {
@@ -737,29 +739,21 @@ pub(crate) fn drive_task(
         }
         unsupported => panic!("no test drive for {unsupported:?}"),
     };
-    crate::engine::step(
-        &mut domain.engine,
-        env,
-        core::engine::In::Connector(Connector(domain.config.forge_connector), up),
-    )
+    crate::engine::step(&mut domain.engine, env, core::Event::Connector(Connector(domain.config.forge_connector), up))
 }
 
 pub(crate) fn step_tasks_for_test(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
     event: jig_domain_tasks::Event,
-) -> Queue<core::engine::Out> {
+) -> Queue<core::Request> {
     let makings = crate::route::forge_route::waiting_makings(domain, env);
     let out = drive_task(domain, env, event);
     crate::route::forge_route::retry_makings(domain, makings);
     out
 }
 
-fn drive_fleet(
-    domain: &mut Domain,
-    env: &Env<crate::Limits>,
-    event: jig_domain_fleet::Event,
-) -> Queue<core::engine::Out> {
+fn drive_fleet(domain: &mut Domain, env: &Env<crate::Limits>, event: jig_domain_fleet::Event) -> Queue<core::Request> {
     internal_drive::fleet(&mut domain.engine, &crate::limits::environment_core(env), event)
 }
 

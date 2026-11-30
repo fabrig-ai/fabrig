@@ -40,7 +40,7 @@ impl Protocol {
         self.engine.driver.send(
             self.now,
             fixtures::wall(self.now),
-            root::Event::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            root::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
                 act: Box::new(ops::Act::one(
                     ops::Actor::Run {
                         call: core::CallKey {

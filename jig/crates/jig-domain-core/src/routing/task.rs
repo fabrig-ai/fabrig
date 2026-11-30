@@ -12,7 +12,7 @@ mod save;
 mod terminals;
 
 use crate::{
-    Core, Event, Limits, Output,
+    Core, CoreEvent, Limits, Output,
     routing::{
         Work,
         flight::{Flight, Internal},
@@ -209,13 +209,13 @@ pub(crate) fn route_connector_repair(
     let (period, pool) = seed.opens;
     if let Some(open) = period {
         let event = crate::funding::pools::open_period(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
     if let Some(open) = pool {
         let event = crate::funding::pools::carve_pool(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -262,13 +262,13 @@ pub(crate) fn route_person_task(
     let (period, pool) = seed.opens;
     if let Some(open) = period {
         let event = crate::funding::pools::open_period(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
     if let Some(open) = pool {
         let event = crate::funding::pools::carve_pool(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),

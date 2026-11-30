@@ -1,6 +1,6 @@
 //! Small core steps with public bounds enabled (jig/docs/design/domain/people/public-reading.md, 6).
 use super::*;
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::tests::new_core;
 use jig_domain_contract as contract;
 
@@ -58,7 +58,7 @@ pub(super) fn send(core: &mut Core, limits: &Limits, event: tasks::Event) {
 }
 
 pub(super) fn send_in_decision(core: &mut Core, limits: &Limits, event: tasks::Event) {
-    let _out = crate::step(core, &environment(limits), Event::Tasks(event));
+    let _out = crate::routing::step(core, &environment(limits), CoreEvent::Tasks(event));
 }
 
 pub(super) fn make(
@@ -177,7 +177,8 @@ pub(super) fn visibility_in_decision(core: &mut Core, limits: &Limits, public: b
     });
     let mut work = Queue::uncapped();
     let _out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(crate::routing::Work::Event(Event::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
+    let Some(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop()
+    else {
         panic!("visibility decision");
     };
     assert_eq!(outcome, people::Outcome::VisibilitySet { project: 1, public });
@@ -235,7 +236,7 @@ pub(super) fn amend_in_decision(
     };
     let mut env = environment(limits);
     env.wall = wall;
-    let _out = crate::step(core, &env, Event::Tasks(event));
+    let _out = crate::routing::step(core, &env, CoreEvent::Tasks(event));
 }
 
 pub(super) fn end(core: &mut Core, limits: &Limits, task: u64) {
@@ -291,7 +292,7 @@ pub(super) fn finish_changes(core: &mut Core, limits: &Limits) {
             return;
         }
         for _ in 0..out.len() {
-            if let Some(Output::Port(Out::Ask(
+            if let Some(Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Projections(contract::projections::Ask::Project { feed }),
             ))) = out.pop()

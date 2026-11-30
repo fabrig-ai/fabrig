@@ -1,7 +1,7 @@
 //! Job admission (jig/docs/design/domain/engine/executors.md, 5).
 use crate::documents::{TaskRunWait, TaskWaitRefused, run_wait};
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::runs::delegation::job_member;
 use crate::tests::new_core;
 use crate::tests::*;
@@ -207,7 +207,10 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     let mut attempt = None;
     for request in out {
         match request {
-            Output::Port(Out::Ask(jig_domain_contract::Connector(1), contract::Ask::Parts(parts::Ask::Plan(plan)))) => {
+            Output::Port(Request::Ask(
+                jig_domain_contract::Connector(1),
+                contract::Ask::Parts(parts::Ask::Plan(plan)),
+            )) => {
                 assert_eq!(plan.task, 1);
                 assert_eq!(plan.executor, tasks::Executor::Job { kind: 7 });
                 assert!(plan.documents.is_empty());
@@ -215,8 +218,8 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 assert_eq!((plan.slots, plan.budget), (0, 0));
                 attempt = Some(plan.attempt);
             }
-            Output::Port(Out::Write(_)) => {}
-            other @ (Output::Port(Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_)) => {
+            Output::Port(Request::Write(_)) => {}
+            other @ (Output::Port(Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_)) => {
                 panic!("unexpected job activation: {other:?}");
             }
         }
@@ -242,7 +245,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     );
     let mut dropped = false;
     for request in &out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
             contract::Ask::Parts(parts::Ask::Drop { task: 1, part }),
         )) = request
@@ -254,7 +257,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     assert!(dropped, "a job drops the offered section");
     let mut asked = false;
     for request in &out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
             contract::Ask::Parts(parts::Ask::Claim { task: 1, attempt: named, part: JOB_WORKSPACE }),
         )) = request
@@ -282,11 +285,11 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     let mut saved = false;
     for request in out {
         match request {
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 jig_domain_contract::Connector(1),
                 contract::Ask::Parts(parts::Ask::Claimed { task: 1, attempt: named, part: JOB_WORKSPACE }),
             )) => assert_eq!(named, attempt),
-            Output::Port(Out::Held(held)) => {
+            Output::Port(Request::Held(held)) => {
                 let Peer::Hosting(Assemble::Claimed(claimed)) = held else { panic!("claimed job") };
                 let Claimed {
                     task: 1,
@@ -307,9 +310,9 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 assert_eq!(workspace.as_ref(), [parts::PartRef { connector: 1, part: JOB_WORKSPACE, size: 3 }]);
                 starts = starts.checked_add(1).unwrap();
             }
-            Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(_))))) => saved = true,
-            Output::Port(Out::Write(_)) => {}
-            other @ (Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_)) => {
+            Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(_))))) => saved = true,
+            Output::Port(Request::Write(_)) => {}
+            other @ (Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_)) => {
                 panic!("unexpected job claim: {other:?}");
             }
         }
@@ -348,7 +351,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Account(accounts::Event::Credential { number: 7, generation: 1, valid: Duration::from_secs(60) }),
+        CoreEvent::Account(accounts::Event::Credential { number: 7, generation: 1, valid: Duration::from_secs(60) }),
     ));
     assert!(core.due_ready(core.run_now, core.run_wall));
     drop(fire_activation(&mut core, &limits, 1));
@@ -358,7 +361,7 @@ fn a_jobs_credential_wait_keeps_it_due_and_its_claim_grants_only_the_application
     let out = accept_job_workspace(&mut core, &limits, 1, next);
     let mut selected = None;
     for request in &out {
-        let Output::Port(Out::Held(held)) = request else { continue };
+        let Output::Port(Request::Held(held)) = request else { continue };
         let Peer::Hosting(Assemble::Claimed(claimed)) = held else { continue };
         let ClaimedRun::Job { grants, .. } = &claimed.run else { continue };
         selected = Some(grants);
@@ -441,7 +444,7 @@ fn a_job_claims_the_names_its_connector_planned() {
     assert!(core.tasks.writer(&checked).is_none(), "authority paths do not name writer slots");
     let mut writers = List::with_capacity(limits.tasks.holdings);
     for request in out {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Writer(slot))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Writer(slot))))) = request {
             writers.push(slot.resource).expect("bounded writer slots");
         }
     }
@@ -464,7 +467,7 @@ fn a_full_store_work_lane_does_not_delay_a_job() {
         assert!(core.transcripts.is_empty());
         let mut workspaces = 0_u32;
         for request in out {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(1),
                 contract::Ask::Parts(parts::Ask::Plan(plan)),
             )) = request
@@ -479,7 +482,7 @@ fn a_full_store_work_lane_does_not_delay_a_job() {
 }
 
 fn job_fleet(core: &mut Core, limits: &Limits, event: fleet::Event) -> Box<[Output]> {
-    watch_outputs(core, limits, Event::Fleet(event))
+    watch_outputs(core, limits, CoreEvent::Fleet(event))
 }
 
 fn job_hello(core: &mut Core, limits: &Limits, channel: Token, worker: u32, jobs: Box<[JobBound]>) {
@@ -543,7 +546,7 @@ fn prepared_job(core: &mut Core, limits: &Limits) -> Box<[Output]> {
     let attempt = *core.preparation_attempts.get(&1).unwrap();
     let out = job_plan(core, limits, Box::new([]), job_items(1, Box::new([])));
     for request in &out {
-        if let Output::Port(Out::Ask(_, contract::Ask::Parts(parts::Ask::Claim { .. }))) = request {
+        if let Output::Port(Request::Ask(_, contract::Ask::Parts(parts::Ask::Claim { .. }))) = request {
             return accept_job_workspace(core, limits, 1, attempt);
         }
     }
@@ -581,7 +584,7 @@ fn a_job_checks_the_combined_workspace_size_before_claim() {
             };
             let mut dropped = List::with_capacity(2);
             for request in &out {
-                if let Output::Port(Out::Ask(
+                if let Output::Port(Request::Ask(
                     jig_domain_contract::Connector(connector),
                     contract::Ask::Parts(parts::Ask::Drop { task: 1, part }),
                 )) = request
@@ -627,7 +630,7 @@ fn assert_due(core: &Core, wait: TaskRunWait) {
 
 #[test]
 fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
-    use crate::engine::{self, Engine, In, host};
+    use crate::engine::{self, Engine, Event, host};
     let (mut core, limits) = due_job();
     activate_job(&mut core, &limits);
     let attempt = *core.preparation_attempts.get(&1).unwrap();
@@ -651,9 +654,9 @@ fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
         part: None,
     };
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Host(host::Channel(COVERING), host::In::Ended(Box::new(answer))), &mut out);
+    engine::step(&mut engine, &env, Event::Host(host::Channel(COVERING), host::In::Ended(Box::new(answer))), &mut out);
     for output in &out {
-        if let engine::Out::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
+        if let engine::Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row)))) = output
             && row.number == 1
         {
             assert_eq!(
@@ -787,14 +790,14 @@ fn a_job_whose_host_is_lost_goes_due_without_spending_a_try() {
             let out = prepared_job(&mut core, &limits);
             let mut dropped = false;
             for request in out {
-                if let Output::Port(Out::Ask(
+                if let Output::Port(Request::Ask(
                     _,
                     contract::Ask::Parts(parts::Ask::Drop { task: 1, part: JOB_WORKSPACE }),
                 )) = request
                 {
                     dropped = true;
                 }
-                if let Output::Port(Out::Held(held)) = request
+                if let Output::Port(Request::Held(held)) = request
                     && let Peer::Hosting(Assemble::Claimed(_)) = held
                 {
                     panic!("no handoff after losing placement");

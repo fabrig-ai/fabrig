@@ -1,7 +1,7 @@
 //! Task records, their projections, and the people entries they update
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     Core, CoreRecord, Limits, Output, Record, Write,
     routing::{children::append_people, view::routes::touch_task},
@@ -49,7 +49,7 @@ pub(crate) fn save(
         let made =
             archive.kind == tasks::ProposalKind::Batch && archive.choice == people::ProposalChoice::Accepted && by_task;
         if !made {
-            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(archive))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::ProposalDecision(archive))))));
         }
     }
     let record = prepare_record(core, env, record, out);
@@ -58,7 +58,7 @@ pub(crate) fn save(
     touch_record(core, env, &record);
     let waiting = waiting(core, env, &record);
     history(core, env, &record, out);
-    out.push(Output::Port(Out::Write(Write::Save(Record::Tasks(record)))));
+    out.push(Output::Port(Request::Write(Write::Save(Record::Tasks(record)))));
     if let Some((source, entries)) = waiting {
         append_people(core, env, people::Event::Waiting { source, entries }, out);
     }
@@ -115,7 +115,7 @@ fn prepare_record(core: &mut Core, env: &Env<Limits>, record: tasks::Stored, out
                     match proposal.action {
                         tasks::ProposalAction::Effect { connector, .. }
                         | tasks::ProposalAction::ProcedureEffect { connector, .. } => {
-                            out.push(Output::Port(Out::Ask(
+                            out.push(Output::Port(Request::Ask(
                                 contract::Connector(connector),
                                 contract::Ask::Effects(contract::effects::Ask::DropProposal {
                                     proposal: proposal.number,

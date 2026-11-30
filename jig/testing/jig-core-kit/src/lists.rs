@@ -49,7 +49,7 @@ impl World {
     /// Answer the latest placed read by the worker hub's event.
     pub fn answer_list(&mut self, outcome: ListOutcome) {
         let reading = self.list_reads.last().expect("worker received a list read");
-        self.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        self.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(reading.channel),
             jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::ListRead { read: reading.read, outcome }),
         )));

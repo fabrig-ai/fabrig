@@ -1,6 +1,6 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
-use crate::engine::{self, Class, Engine, In, Out, Peer, application};
+use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const DECLARED: Connector = Connector(1);
@@ -56,8 +56,8 @@ fn goal(context: &tasks::DelegationContext, budget: u64) -> connector::SeededGoa
     }
 }
 
-fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Out> {
-    let input = In::Connector(DECLARED, contract::Up::Procedures(make));
+fn make_goal(engine: &mut Engine, env: &Env<Limits>, make: procedures::Up) -> Queue<Request> {
+    let input = Event::Connector(DECLARED, contract::Up::Procedures(make));
     assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
@@ -90,7 +90,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     for request in &make_goal(&mut engine, &env, event) {
-        if let Out::Now(Peer::Application(application::Out::RequestRefused { problem, .. })) = request {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { problem, .. })) = request {
             panic!("goal refused: {problem:?}");
         }
     }
@@ -160,7 +160,7 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let out = make_goal(&mut engine, &env, made);
     let mut refused = false;
     for output in &out {
-        if let Out::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
             assert_eq!((*request, &problem.why), (Token::new(number), &why));
             refused = true;
         }
@@ -271,12 +271,12 @@ fn assert_engine_seed(
     ask: procedures::SeedAsk,
     expected: Option<&procedures::RepairSeed>,
 ) {
-    let input = In::Connector(DECLARED, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
+    let input = Event::Connector(DECLARED, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     assert!(out.len() == 1, "the single reply leaves in this step: {out:?}");
-    let Some(Out::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
+    let Some(Request::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
         out.pop()
     else {
         panic!("seed notification")
@@ -299,7 +299,7 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
     assert!(engine.core().tasks.task(number).is_none(), "admission refused the model");
     let mut refused = false;
     for output in &out {
-        if let Out::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
             assert_ne!(*request, Token::new(number), "the refusal names an internal admission, not the seed");
             assert_eq!(problem.why, tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority });
             refused = true;

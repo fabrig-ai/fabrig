@@ -3,10 +3,7 @@ use crate::{Domain, HostOutput, Limits, Output, Released};
 use alloc::boxed::Box;
 use jig_domain_core::{
     SettledAnswer,
-    engine::{
-        In,
-        host::{self, Channel, Down},
-    },
+    engine::host::{self, Channel, Down},
 };
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -57,8 +54,8 @@ pub(crate) fn delivery(domain: &Domain, env: &Env<Limits>, channel: Channel, dow
     Output::Host { channel, output }
 }
 
-pub(crate) fn invalid_assignment(channel: Channel, run: Token, attempt: Token) -> In {
-    In::Host(
+pub(crate) fn invalid_assignment(channel: Channel, run: Token, attempt: Token) -> jig_domain_core::Event {
+    jig_domain_core::Event::Host(
         channel,
         host::In::Ended(Box::new(host::Ended {
             run,

@@ -7,10 +7,7 @@ use jig_core_world::{
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
-use jig_domain_core::{
-    self as core, documents,
-    engine::{self, In, Out},
-};
+use jig_domain_core::{self as core, documents, engine};
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -24,10 +21,10 @@ fn job(world: &World, kind: u32, bytes: usize, seconds: u64) -> core::Delegate {
     jig_core_world::fixtures::job(world, kind, vec![0; bytes].into_boxed_slice(), Duration::from_secs(seconds))
 }
 
-fn step(world: &World, task: u64, child: core::Delegate) -> In {
+fn step(world: &World, task: u64, child: core::Delegate) -> core::Event {
     let (step, connector, code, context) = world.procedure_inputs.last().expect("procedure input");
     assert_eq!(context.task, task);
-    In::Connector(
+    core::Event::Connector(
         jig::Connector(*connector),
         jig::Up::Procedures(jig::procedures::Up::Step {
             task,
@@ -64,7 +61,7 @@ fn decide(world: &mut World, task: u64, child: core::Delegate) -> jig_domain_con
     let env = world.env().with(world.env().limits.core);
     let mut requests = Queue::uncapped();
     engine::step(world.domain.engine_mut(), &env, event, &mut requests);
-    let Some(Out::Ask(
+    let Some(core::Request::Ask(
         jig::Connector(1),
         jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: named, why, .. }),
     )) = requests.pop()
@@ -474,7 +471,7 @@ fn restart(world: &mut World, seed: u64) {
 }
 
 fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(9)),
         jig_domain_core::engine::host::In::Hello {
             worker: 1,

@@ -1,6 +1,6 @@
 //! Decision opening gates stale listings when the start opens (domain/engine/restart.md, domain/engine/fleet.md).
 use jig_core_kit::fixtures::start::Start;
-use jig_domain_core::engine::{In, Out, Peer, host};
+use jig_domain_core::engine::{Peer, host};
 use jig_domain_link::{Hello, Hosting, LinkDown};
 use skein_lib::{Duration, Env, Time, Token, Wall};
 
@@ -8,7 +8,7 @@ fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
     let channel = Token::new(7 + u64::from(worker));
     let run = Token::new(41 + u64::from(worker));
     let attempt = Token::new(11);
-    start.step(In::Host(
+    start.step(jig_domain_core::Event::Host(
         host::Channel(channel),
         host::In::Hello {
             worker,
@@ -26,8 +26,10 @@ fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
     ));
     let mut cancelled = Vec::new();
     while let Some(output) = start.out.pop() {
-        if let Out::Held(Peer::Host(host::Channel(channel), host::Down::Link(LinkDown::Cancel { run, attempt }))) =
-            output
+        if let jig_domain_core::Request::Held(Peer::Host(
+            host::Channel(channel),
+            host::Down::Link(LinkDown::Cancel { run, attempt }),
+        )) = output
         {
             cancelled.push((channel, run, attempt));
         }

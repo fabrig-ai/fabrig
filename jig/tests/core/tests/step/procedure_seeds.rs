@@ -10,7 +10,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Up, effects, procedures};
 use jig_domain_core as core;
-use jig_domain_core::{engine::Out, test_access};
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -26,7 +26,7 @@ const PERIOD_FUNDER: tasks::Funder = tasks::Funder::Period { project: PROJECT, p
 const POOL_FUNDER: tasks::Funder = tasks::Funder::Pool { project: PROJECT, person: PERSON, period: PERIOD };
 const EXECUTOR: tasks::Executor = tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE };
 
-fn collect(mut out: Queue<Out>) -> Vec<Out> {
+fn collect(mut out: Queue<core::Request>) -> Vec<core::Request> {
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
         requests.push(request);
@@ -34,12 +34,12 @@ fn collect(mut out: Queue<Out>) -> Vec<Out> {
     requests
 }
 
-fn period(domain: &mut core::engine::Engine, env: &Env<core::Limits>, period: u64, budget: u64) -> Vec<Out> {
-    use core::engine::{In, application};
+fn period(domain: &mut core::engine::Engine, env: &Env<core::Limits>, period: u64, budget: u64) -> Vec<core::Request> {
+    use core::engine::application;
     collect(jig_core_kit::fixtures::step_engine(
         domain,
         env,
-        In::Application(application::In::Period { project: PROJECT, period, budget, next: None }),
+        core::Event::Application(application::In::Period { project: PROJECT, period, budget, next: None }),
     ))
 }
 
@@ -108,7 +108,7 @@ fn step(
     env: &Env<core::Limits>,
     task: u64,
     decision: core::ProcedureStep,
-) -> Vec<Out> {
+) -> Vec<core::Request> {
     let (_, _, step) = domain.core().tasks.procedure_due(task).expect("procedure is due");
     collect(jig_core_world::test_support::answer_connector(
         domain,
@@ -141,7 +141,7 @@ fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Effects(effects::Up::Closed { task })));
     let ended = collect(answer_connector(&mut domain, &env, CONNECTOR, Up::Effects(effects::Up::Released { task })));
     assert!(ended.iter().any(|request| matches!(request,
-        Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row))))
+        core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row))))
             if row.number == task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(result.clone()))
     )));
     assert_eq!([numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)], before);
@@ -167,7 +167,8 @@ fn a_repair_with_unreserved_spend_keeps_its_funded_budget() {
     let before = numbers(domain.core(), PERIOD_FUNDER);
     let made = effect(&mut domain, &env, task);
     assert!(
-        made.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+        made.iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
     assert_eq!(domain.core().tasks.task(task).expect("funded repair").numbers.spent, EFFECT_PRICE);
     assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
@@ -233,12 +234,10 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
             ..core::ProcedureStep::new(core::StepEnd::Wait)
         },
     );
-    assert!(
-        requests.iter().any(|request| matches!(
-            request,
-            Out::Ask(_, jig::Ask::Procedures(jig::procedures::Ask::StepRefused { .. }))
-        ))
-    );
+    assert!(requests.iter().any(|request| matches!(
+        request,
+        core::Request::Ask(_, jig::Ask::Procedures(jig::procedures::Ask::StepRefused { .. }))
+    )));
     assert!(domain.core().tasks.task(task).expect("procedure").delegates.is_empty());
     assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
 }
@@ -270,7 +269,7 @@ fn description() -> connector::EffectDescription {
     }
 }
 
-fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64) -> Vec<Out> {
+fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64) -> Vec<core::Request> {
     let (_, _, step) = domain.core().tasks.procedure_due(task).expect("effect's procedure is due");
     let owner = request_effect_owner(domain, env, CONNECTOR);
     drop(answer_connector(
@@ -295,12 +294,12 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
     let waiting = effect(&mut domain, &env, task);
     assert!(waiting.iter().any(|request| matches!(
         request,
-        Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { answer: authority::Answer::Wait, .. }))
+        core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { answer: authority::Answer::Wait, .. }))
     )));
     assert!(
         !waiting
             .iter()
-            .any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
         "{waiting:?}"
     );
     assert_eq!([numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)], before);
@@ -320,7 +319,8 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Procedures(procedures::Up::Wake { task })));
     let made = effect(&mut domain, &env, task);
     assert!(
-        made.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
+        made.iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
         "{made:?}"
     );
     assert_eq!(
@@ -342,7 +342,7 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
     );
     assert!(
         made.iter().any(|request| matches!(request,
-            Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ledger(row))))
+            core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ledger(row))))
                 if row.funder == PERIOD_FUNDER && row.numbers.spent == EFFECT_PRICE
         )),
         "the effect's decision saves its period charge"
@@ -386,7 +386,7 @@ fn a_priced_procedure_effect_waits_when_one_unit_is_missing() {
     let requests = effect(&mut domain, &env, task);
     assert!(requests.iter().any(|request| matches!(
         request,
-        Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { answer: authority::Answer::Wait, .. }))
+        core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { answer: authority::Answer::Wait, .. }))
     )));
     assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
 }
@@ -464,13 +464,14 @@ fn a_procedures_priced_effect_uses_the_current_period() {
     let before = numbers(domain.core(), PERIOD_FUNDER);
     let opened = period(&mut domain, &env, NEXT_PERIOD, EFFECT_PRICE);
     assert!(opened.iter().any(|request| matches!(request,
-        Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::ClosedLedger(row))))
+        core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::ClosedLedger(row))))
             if row.funder == PERIOD_FUNDER && row.numbers.spent == before.spent
     )));
     assert!(domain.core().tasks.funding(PERIOD_FUNDER).is_none());
     let made = effect(&mut domain, &env, task);
     assert!(
-        made.iter().any(|request| matches!(request, Out::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
+        made.iter()
+            .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
     assert_eq!(domain.core().tasks.task(task).expect("procedure").funder, PERIOD_FUNDER);
     assert_eq!(

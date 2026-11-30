@@ -1,6 +1,6 @@
 //! Timer passes use deletion's one walk (protocol/store/retention.md, 4–6).
 use super::{Core, Env, Erasing, Key, Limits, Mode, Output, Phase, Queue, Walk, Write, people, reads, tasks};
-use crate::engine::Out;
+use crate::engine::Request;
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
 use tasks::{RetentionRow, RetentionStage as Stage};
@@ -48,7 +48,7 @@ pub(super) fn next(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, 
             if core.tasks.stub(row.number).is_some() {
                 defer(out, row, env.wall);
             } else {
-                out.push(Output::Port(Out::Write(Write::DropTranscript { task: row.number })));
+                out.push(Output::Port(Request::Write(Write::DropTranscript { task: row.number })));
                 move_row(out, row, Some(Stage::Record));
             }
             // One task per decision, with the next read behind this commit.
@@ -128,7 +128,7 @@ pub(super) fn loaded(
             reads::erase_load(core, reads::Range { after, ..range }, out);
         } else {
             for key in keys.into_boxed() {
-                out.push(Output::Port(Out::Write(Write::Erase(key))));
+                out.push(Output::Port(Request::Write(Write::Erase(key))));
             }
             move_row(out, row, None);
             next(core, env, out, walk);
@@ -165,7 +165,7 @@ pub(super) fn loaded(
             Some(crate::Record::Tasks(tasks::Stored::Summary(summary))) => {
                 if row.stage == Stage::Summary {
                     super::erase_ended_indexes(core, &summary, out);
-                    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(row.number))))));
+                    out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Summary(row.number))))));
                     move_row(out, row, None);
                     next(core, env, out, walk);
                 } else {
@@ -239,7 +239,7 @@ pub(super) fn loaded(
         Pending::Proposal { row, proposal } => {
             let at = match value {
                 Some(crate::Record::Core(crate::CoreRecord::ProposalDecision(decision))) => {
-                    out.push(Output::Port(Out::Write(Write::Erase(Key::Core(crate::CoreKey::ProposalDecision {
+                    out.push(Output::Port(Request::Write(Write::Erase(Key::Core(crate::CoreKey::ProposalDecision {
                         proposer: decision.proposer,
                         proposal: decision.proposal,
                     })))));
@@ -260,8 +260,8 @@ pub(super) fn loaded(
                 task: proposal.first(),
                 object: tasks::UpdateObject::Proposal { proposal: tasks::Newest::of(row.number) },
             };
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(update.key())))));
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(tasks::Key::DecidedProposal(row.number))))));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(update.key())))));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::DecidedProposal(row.number))))));
             move_row(out, row, None);
             next(core, env, out, walk);
         }
@@ -302,17 +302,16 @@ fn erase_record(
 }
 fn defer(out: &mut Queue<Output>, row: RetentionRow, now: Wall) {
     move_row(out, row, None);
-    out.push(Output::Port(Out::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
+    out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
         since: now,
         ..row
     }))))));
 }
 pub(super) fn move_row(out: &mut Queue<Output>, row: RetentionRow, next: Option<Stage>) {
-    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(row.key())))));
+    out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(row.key())))));
     if let Some(stage) = next {
-        out.push(Output::Port(Out::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(RetentionRow {
-            stage,
-            ..row
-        }))))));
+        out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(tasks::Stored::Retention(
+            RetentionRow { stage, ..row },
+        ))))));
     }
 }

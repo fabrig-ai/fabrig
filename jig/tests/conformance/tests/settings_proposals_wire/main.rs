@@ -92,7 +92,7 @@ fn a_real_pending_review_survives_both_wire_translations() {
     let mut world = World::new(Setup { seed: 6002, ..Setup::default() });
     grant_deployment_owner(&mut world);
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::Engine(core::engine::In::Party({
+    world.send(root::Event::Engine(core::Event::Party({
         let change = Box::new(s::Proposed {
             against: 1,
             items: Box::new([s::Item { setting: s::Setting::Template(2), edit: s::Edit::Removed }]),

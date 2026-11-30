@@ -462,13 +462,13 @@ pub(crate) fn answer_parties(
                 {
                     return Err(String::from("committed turns have no writing"));
                 }
-                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::engine::In::Party(
+                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::Event::Party(
                     core::engine::party::In::Delivered { watcher },
                 )));
             }
             PartyOutput::Immediate(core::engine::party::Out::RunText { watcher, text, .. }) => {
                 views.text_bytes += text.len();
-                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::engine::In::Party(
+                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::Event::Party(
                     core::engine::party::In::StreamDelivered { watcher },
                 )));
             }

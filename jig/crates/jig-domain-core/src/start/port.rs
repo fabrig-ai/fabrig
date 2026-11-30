@@ -1,7 +1,7 @@
 //! Serve the core's start script through its ports (`jig/docs/design/domain/engine/vocabulary.md`, 2.6).
 
 use super::{Action, ApplicationWhy, Failure, Phase, RestoreRange, SweepInput};
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
     Core, Limits, Output, Record,
     engine::{Resume, application, store},
@@ -204,7 +204,7 @@ pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, resume: Resume, out: &m
 }
 
 fn report(out: &mut Queue<Output>, report: application::Out) {
-    out.push(Output::Port(Out::Now(Peer::Application(report))));
+    out.push(Output::Port(Request::Now(Peer::Application(report))));
 }
 
 fn done(core: &mut Core, env: &Env<Limits>, phase: Phase, out: &mut Queue<Output>) -> Action {
@@ -240,7 +240,7 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
             Action::Step(phase) => phase,
             Action::Commit(continuation) => {
                 core.start.port.wait = Wait::Resume;
-                out.push(Output::Port(Out::Held(Peer::Resume(Resume(Token::new(continuation.sequence))))));
+                out.push(Output::Port(Request::Held(Peer::Resume(Resume(Token::new(continuation.sequence))))));
                 return;
             }
             Action::Refused(failure) => {
@@ -264,18 +264,18 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
                 let connector = Connector(connector);
                 core.start.port.wait = Wait::Restored(connector);
                 let interests = core.tasks.topic_interests(connector.0);
-                out.push(Output::Port(Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
+                out.push(Output::Port(Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
                 return;
             }
             Phase::Switch => {
                 core.start.port.wait = Wait::Switched;
-                out.push(Output::Port(Out::Held(Peer::Store(store::Out::Switch))));
+                out.push(Output::Port(Request::Held(Peer::Store(store::Out::Switch))));
                 return;
             }
             Phase::Wires => {
                 action = done(core, env, phase, out);
                 match &action {
-                    Action::Commit(_) => out.push(Output::Port(Out::Write(store::Write::Wires))),
+                    Action::Commit(_) => out.push(Output::Port(Request::Write(store::Write::Wires))),
                     Action::Step(_) | Action::Refused(_) | Action::Idle => {}
                 }
             }
@@ -317,7 +317,7 @@ fn load(core: &mut Core, after: Option<store::Cursor>, out: &mut Queue<Output>) 
     let ranges = core.start.port.ranges.as_ref().expect("a page has its walk's ranges").clone();
     let load = core.loads.name();
     core.start.port.wait = Wait::Load(load);
-    out.push(Output::Port(Out::Held(Peer::Store(store::Out::Load {
+    out.push(Output::Port(Request::Held(Peer::Store(store::Out::Load {
         load,
         range: store::Range::Start { ranges, after },
     }))));

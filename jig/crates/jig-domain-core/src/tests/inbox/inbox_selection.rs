@@ -1,6 +1,6 @@
 //! Inbox selection contexts preserve the source's membership and original rows.
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use tasks::{Newest, Update, UpdateObject};
 
@@ -399,8 +399,8 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
         tasks::Event::EffectsSettled { task },
         tasks::Event::Settled { task },
     ] {
-        for output in watch_outputs(&mut core, &limits, Event::Tasks(event)) {
-            if let Output::Port(Out::Write(Write::Save(record))) = output
+        for output in watch_outputs(&mut core, &limits, CoreEvent::Tasks(event)) {
+            if let Output::Port(Request::Write(Write::Save(record))) = output
                 && let Record::Tasks(
                     tasks::Stored::Activity(tasks::ActivityLine { line: tasks::Line::Turn { .. }, .. })
                     | tasks::Stored::Update(_)
@@ -507,8 +507,8 @@ fn assert_chat_replies(entries: &[InboxEntry], records: &[Record]) {
     assert_eq!(owner.last_reply, FINAL_REPLY);
 }
 
-fn chat_mark(seen: people::Seen, key: u8) -> Event {
-    Event::Act {
+fn chat_mark(seen: people::Seen, key: u8) -> CoreEvent {
+    CoreEvent::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: CHAT_SIGN_IN, key: [key; 16] },
             jig_domain_contract::requests::ApplicationScope::Own,
@@ -526,7 +526,7 @@ fn start_chat_mark(core: &mut Core, limits: &Limits, seen: people::Seen, key: u8
 
 #[test]
 fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_position() {
-    use crate::engine::{self, Engine, In, Out, Peer};
+    use crate::engine::{self, Engine, Event, Peer, Request};
     let (core, limits, _) = cancelled_chat();
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
@@ -537,18 +537,18 @@ fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_posi
         chat_mark(people::Seen::Conversation { task: CHAT, through: FINAL_REPLY }, 1),
         &mut out,
     );
-    let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
+    let Some(Request::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held ended header load")
     };
     assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))));
     assert!(out.is_empty());
-    engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
-    let Some(Out::Held(Peer::Party(engine::party::Out::Reply { reply, .. }))) = out.pop() else {
+    engine::step(&mut engine, &env, Event::Store(point_answer(load, None, true)), &mut out);
+    let Some(Request::Held(Peer::Party(engine::party::Out::Reply { reply, .. }))) = out.pop() else {
         panic!("busy party terminal")
     };
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     assert!(out.is_empty(), "a failed header does not load the position");
-    engine::step(&mut engine, &env, In::Store(point_answer(load, None, true)), &mut out);
+    engine::step(&mut engine, &env, Event::Store(point_answer(load, None, true)), &mut out);
     assert!(out.is_empty(), "a duplicate terminal changes nothing");
 }
 
@@ -556,7 +556,7 @@ fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: pe
     let outputs = start_chat_mark(core, limits, seen, 1);
     let mut request = None;
     for output in &outputs {
-        if let Output::Port(Out::Held(held)) = output
+        if let Output::Port(Request::Held(held)) = output
             && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))),
@@ -571,7 +571,7 @@ fn mark_chat_seen(core: &mut Core, limits: &Limits, records: &[Record], seen: pe
         watch_store_outputs(core, limits, ended_answer(request, Some(Box::new(chat_owner(records).clone())), false));
     let mut joined = None;
     for output in &loaded {
-        if let Output::Port(Out::Held(held)) = output
+        if let Output::Port(Request::Held(held)) = output
             && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range:
@@ -593,7 +593,7 @@ fn repeated_chat_mark() -> (Core, Limits, tasks::TaskRecord, Token) {
     let outputs = start_chat_mark(&mut core, &limits, seen, 1);
     let mut request = None;
     for output in &outputs {
-        if let Output::Port(Out::Held(held)) = output
+        if let Output::Port(Request::Held(held)) = output
             && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range: engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(CHAT))),
@@ -625,10 +625,10 @@ fn assert_mark_without_writes(outputs: &[Output], expected: people::Reply) {
     let mut wrote = false;
     let mut replies = List::with_capacity(1);
     for output in outputs {
-        if let Output::Port(Out::Write(_)) = output {
+        if let Output::Port(Request::Write(_)) = output {
             wrote = true;
         }
-        if let Output::Port(Out::Held(held)) = output
+        if let Output::Port(Request::Held(held)) = output
             && let Peer::Party(crate::engine::party::Out::Reply { reply, .. }) = held
         {
             replies.push(reply.clone()).unwrap();
@@ -644,7 +644,7 @@ fn a_repeated_seen_rechecks_role_after_its_header_load() {
     let _roles = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Roles { project: row.project, holdings: Box::new([]) }),
+        CoreEvent::People(people::Event::Roles { project: row.project, holdings: Box::new([]) }),
     );
     assert_refused_chat_mark(&mut core, &limits, row, request, None);
 }
@@ -665,7 +665,7 @@ fn overlapping_seen_stays_busy_during_header_and_position_loads() {
     let outputs = watch_store_outputs(&mut core, &limits, ended_answer(request, Some(Box::new(row)), false));
     let mut loading = None;
     for output in &outputs {
-        if let Output::Port(Out::Held(held)) = output
+        if let Output::Port(Request::Held(held)) = output
             && let Peer::Store(engine_store::Out::Load {
                 load: wanted,
                 range:
@@ -730,7 +730,7 @@ fn reading_the_last_turn_preserves_kept_result_and_history() {
         mark_chat_seen(&mut core, &limits, &records, people::Seen::Conversation { task: CHAT, through: FINAL_REPLY });
     let mut saved = false;
     for output in &marked {
-        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::EndedRead {
+        if let Output::Port(Request::Write(Write::Save(Record::People(people::Stored::EndedRead {
             task: CHAT,
             party: CHAT_PARTY,
             through: FINAL_REPLY,

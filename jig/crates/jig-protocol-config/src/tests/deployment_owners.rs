@@ -11,7 +11,7 @@ use super::{
     fixtures::{ENGINE_SMALL, with},
 };
 use jig_domain_contract::{Ask, Up, lifecycle};
-use jig_domain_core::engine::{self, Engine, In, Out, Peer, application, party, store};
+use jig_domain_core::engine::{self, Engine, Peer, application, party, store};
 use jig_domain_core::test_access;
 use jig_domain_core::{CoreRecord, Record};
 use jig_domain_people as people;
@@ -25,10 +25,10 @@ const ONE_SAVE: usize = 1;
 
 fn saves(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, input: party::In) -> Vec<Record> {
     let mut out = Queue::uncapped();
-    engine::step(engine, env, In::Party(input), &mut out);
+    engine::step(engine, env, engine::Event::Party(input), &mut out);
     let mut records = Vec::new();
     while let Some(request) = out.pop() {
-        if let Out::Write(store::Write::Save(record)) = request {
+        if let engine::Request::Write(store::Write::Save(record)) = request {
             records.push(record);
         }
     }
@@ -37,13 +37,16 @@ fn saves(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, input: party::
 
 fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Record]) -> Vec<Record> {
     let mut out = Queue::uncapped();
-    engine::step(engine, env, In::Store(store::In::Opened { pending: false }), &mut out);
+    engine::step(engine, env, engine::Event::Store(store::In::Opened { pending: false }), &mut out);
     let mut records = Vec::new();
     let mut opened = false;
     for _ in 0_u16..128 {
         let Some(request) = out.pop() else { break };
         let input = match request {
-            Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after } })) => {
+            engine::Request::Held(Peer::Store(store::Out::Load {
+                load,
+                range: store::Range::Start { ranges, after },
+            })) => {
                 assert!(after.is_none(), "fixture pages are complete");
                 let items = ranges
                     .iter()
@@ -53,27 +56,29 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                         rows.into_iter().map(|row| store::Item::Record(row.clone()))
                     })
                     .collect();
-                In::Store(store::In::Loaded {
+                engine::Event::Store(store::In::Loaded {
                     load,
                     result: store::Answer::Rows(store::Rows::Start { items, next: None }),
                 })
             }
-            Out::Held(Peer::Store(store::Out::Switch)) => In::Store(store::In::Switched),
-            Out::Held(Peer::Resume(resume)) => In::Resume(resume),
-            Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => In::Connector(
-                connector,
-                Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
-            ),
-            Out::Write(store::Write::Save(record)) => {
+            engine::Request::Held(Peer::Store(store::Out::Switch)) => engine::Event::Store(store::In::Switched),
+            engine::Request::Held(Peer::Resume(resume)) => engine::Event::Resume(resume),
+            engine::Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
+                engine::Event::Connector(
+                    connector,
+                    Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
+                )
+            }
+            engine::Request::Write(store::Write::Save(record)) => {
                 records.push(record);
                 continue;
             }
-            Out::Now(Peer::Application(application::Out::Start { phase: None })) => {
+            engine::Request::Now(Peer::Application(application::Out::Start { phase: None })) => {
                 opened = true;
                 continue;
             }
-            Out::Write(store::Write::Erase(_) | store::Write::Wires)
-            | Out::Now(
+            engine::Request::Write(store::Write::Erase(_) | store::Write::Wires)
+            | engine::Request::Now(
                 Peer::Application(
                     application::Out::Start { phase: Some(_) }
                     | application::Out::Numbered { .. }
@@ -83,10 +88,13 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                 )
                 | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
             )
-            | Out::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => {
+            | engine::Request::Ask(_, Ask::Lifecycle(lifecycle::Ask::CatchUp)) => {
                 continue;
             }
-            other @ (Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) => {
+            other @ (engine::Request::Write(_)
+            | engine::Request::Ask(..)
+            | engine::Request::Held(_)
+            | engine::Request::Now(_)) => {
                 panic!("unexpected first-owner start output: {other:?}")
             }
         };

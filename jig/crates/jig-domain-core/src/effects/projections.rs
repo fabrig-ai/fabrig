@@ -11,7 +11,7 @@
 //! | Changed | Decision finishing | Open or closing | Save and one feed per connector |
 //! | Closing | Last connector settles | Absent | Erase and forget asks |
 
-use crate::engine::Out;
+use crate::engine::Request;
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::effects::projections::*;
 
@@ -41,7 +41,7 @@ pub(crate) fn header(state: &Projection) -> ProjectionRecord {
 }
 
 fn write(out: &mut Queue<Output>, record: ProjectionRecord) {
-    out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Projection(record))))));
+    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(record))))));
 }
 
 fn goal(row: &tasks::TaskRecord) -> ProjectionGoal {
@@ -295,10 +295,9 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
                 state.pending.clone_from(&core.connector_recipients.projections);
             }
             for milestone in &state.milestones {
-                out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
-                    state.goal.number,
-                    milestone.identity,
-                )))))));
+                out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
+                    milestone_key(state.goal.number, milestone.identity),
+                ))))));
             }
             let milestones = core::mem::replace(&mut state.milestones, Box::new([]));
             if core.connector_recipients.projections.is_empty() {
@@ -313,12 +312,12 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
             && let Some((&last, earlier)) = core.connector_recipients.projections.split_last()
         {
             for &connector in earlier {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed.clone()) }),
                 )));
             }
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(last),
                 contract::Ask::Projections(contract::projections::Ask::Project { feed: Box::new(feed) }),
             )));
@@ -366,26 +365,27 @@ pub(crate) fn settled(core: &mut Core, goal: u64, connector: u16, out: &mut Queu
 fn forget(core: &mut Core, goal: u64, out: &mut Queue<Output>) {
     let state = core.projections.remove(&goal).expect("closing feed state retained");
     for row in &state.plan {
-        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
+        out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
             ProjectionKey::TaskWords { goal, task: row.number },
         ))))));
-        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Task {
-            goal,
-            task: row.number,
-        }))))));
+        out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
+            ProjectionKey::Task { goal, task: row.number },
+        ))))));
     }
     for milestone in &state.milestones {
-        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
+        out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(milestone_key(
             goal,
             milestone.identity,
         )))))));
     }
-    out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::GoalWords(
+    out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(
+        ProjectionKey::GoalWords(goal),
+    ))))));
+    out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Goal(
         goal,
     )))))));
-    out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Projection(ProjectionKey::Goal(goal)))))));
     for &connector in core.connector_recipients.projections.as_ref() {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Projections(contract::projections::Ask::Forget { goal }),
         )));

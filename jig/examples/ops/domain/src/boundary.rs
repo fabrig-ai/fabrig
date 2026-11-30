@@ -84,7 +84,7 @@ pub enum Event {
     /// A decoded party input.
     Party(core::engine::party::In),
     /// An input addressed to an engine port.
-    Engine(core::engine::In),
+    Engine(core::Event),
     /// Observability's typed protocol input.
     Observability(observability::Event),
     /// Infrastructure's typed protocol input.

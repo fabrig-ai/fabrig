@@ -1,6 +1,6 @@
 //! Application-owned settings (jig/docs/design/domain/engine/settings-application.md, 1).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::settings::application::*;
 
@@ -8,7 +8,7 @@ use alloc::boxed::Box;
 
 use super::{Change, Current, Failure, Fault, Setting};
 use crate::{
-    Core, Event, Limits, Output,
+    Core, CoreEvent, Limits, Output,
     effects::connector,
     routing::{Work, party::dispatch::Routed},
 };
@@ -221,7 +221,7 @@ pub(crate) fn start(
             .insert(Some(Group { connector, positions: positions.into_boxed(), judged: None }))
             .expect("one group per connector")
             .token();
-        routed.out.push(Output::Port(Out::Ask(
+        routed.out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Judge {
                 owner,
@@ -309,7 +309,7 @@ pub(crate) fn judged(
         Ok(revision) => people::Outcome::SettingsChanged { revision },
         Err(why) => people::Outcome::refused(why),
     };
-    routed.work.push(Work::Event(Event::People(people::Event::Decided { request: decision.request, outcome })));
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request: decision.request, outcome })));
     routed.finish(work)
 }
 
@@ -452,7 +452,7 @@ pub(crate) fn keep(
                 items.push(accepted.item.clone()).expect("accepted group");
             }
         }
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Keep {
                 revision: u64::from(revision),
@@ -489,7 +489,7 @@ pub(crate) fn keep(
                 .insert(setting, accepted.state.clone())
                 .expect("checked application settings count"),
         );
-        out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
+        out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
             super::Record::Application { setting, state: accepted.state },
         ))))));
     }
@@ -537,7 +537,7 @@ pub(crate) fn keep_proposal(core: &Core, set: &mut super::Proposal, proposal: u6
                 items.push(item).expect("connector proposal items");
             }
         }
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::KeepProposal { proposal, items: items.into_boxed() }),
         )));
@@ -553,7 +553,7 @@ pub(crate) fn drop_proposal(core: &Core, items: &[Recorded], proposal: u64, out:
         connectors.insert(connector, ()).expect("one connector per item");
     }
     for (&connector, ()) in &connectors {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
         )));
@@ -605,7 +605,7 @@ fn finish_proposal(
     let revision = match result {
         Ok(revision) => revision,
         Err(why) => {
-            routed.work.push(Work::Event(Event::People(people::Event::Decided {
+            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::refused(why),
             })));
@@ -649,7 +649,7 @@ fn finish_proposal(
             }
         }
     };
-    routed.work.push(Work::Event(Event::Tasks(event)));
+    routed.work.push(Work::Event(CoreEvent::Tasks(event)));
 }
 
 #[derive(Hash, Debug)]
@@ -924,10 +924,10 @@ pub(crate) fn save_start(core: &mut Core, revision: Option<u32>, out: &mut Queue
     match core::mem::replace(&mut core.settings_restore.applications, Starting::Saved) {
         Starting::Prepared { connectors, edits, writes } => {
             for write in writes {
-                out.push(Output::Port(Out::Write(write)));
+                out.push(Output::Port(Request::Write(write)));
             }
             for connector in connectors {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Settings(contract::settings::Ask::SaveDefaults {
                         revision: match revision {
@@ -976,7 +976,7 @@ pub(crate) fn drop_project(core: &mut Core, project: u32, out: &mut Queue<Output
     }
     for setting in erased.into_boxed() {
         drop(core.current.applications.remove(&setting));
-        out.push(Output::Port(Out::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
+        out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
             super::Key::Changed(setting),
         ))))));
     }

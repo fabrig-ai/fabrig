@@ -129,7 +129,9 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
         work: host::Work { left: None, saved: None },
     }));
     let link = domain.decode_answer(Token::new(task), Token::new(1), answer, Parts::none());
-    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(2), link) else { panic!("job answer") };
+    let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(2), link) else {
+        panic!("job answer")
+    };
     let (_, part) = ended.part.expect("the job's part waits for acceptance");
     assert!(domain.job_workspaces.get(&task).is_some(), "items persist until Left");
     assert!(left(&mut domain, task, 1, part).is_none());
@@ -368,14 +370,14 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
         answer,
         Parts { preparation: Some(preparation), ..Parts::none() },
     );
-    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
+    let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
         panic!("decoded answer")
     };
     let (connector, part) = ended.part.expect("staged answer part");
     assert!(domain.run_diagnostics.failed.is_empty());
     assert!(domain.facts.is_empty());
     let mut outputs = Queue::uncapped();
-    outputs.push(core::engine::Out::Ask(connector, Ask::Resources(resources::Ask::Left { task, attempt, part })));
+    outputs.push(core::Request::Ask(connector, Ask::Resources(resources::Ask::Left { task, attempt, part })));
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_engine_requests(&mut domain, &env, &mut decision, outputs);
     assert!(domain.answer_parts.is_empty());

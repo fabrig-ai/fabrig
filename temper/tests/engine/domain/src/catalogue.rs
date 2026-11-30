@@ -1,6 +1,6 @@
 //! Catalogue routing before the commit (jig/docs/design/domain/engine/settings-catalogue.md, 1).
 use crate::{PartyRequest, Request, StoreRequest};
-use jig_domain_core::engine::{Out, Peer, application};
+use jig_domain_core::engine::{Peer, application};
 use jig_domain_core::{
     self as core,
     settings::{CatalogueModel, ModelSource},
@@ -28,7 +28,7 @@ fn a_catalogue_report_tells_the_store_then_the_clients() {
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     decision.write(&env.limits.journal, crate::Write::Wires).unwrap();
     let mut routed = Queue::with_capacity(1);
-    routed.push(Out::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
+    routed.push(core::Request::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
     super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut out = Queue::uncapped();
@@ -73,7 +73,7 @@ fn the_catalogue_routes_names_and_efforts_by_model_number() {
         let (mut domain, env) = crate::tests::resume_fixture::root();
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         let mut routed = Queue::with_capacity(1);
-        routed.push(Out::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
+        routed.push(core::Request::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
         super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);

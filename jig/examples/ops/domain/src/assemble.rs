@@ -5,10 +5,7 @@ use crate::domain::Work;
 use crate::{Domain, Limits};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::{
-    In,
-    host::{Assembled, Hosting, Job},
-};
+use jig_domain_core::engine::host::{Assembled, Hosting, Job};
 use jig_domain_link as link;
 use jig_protocol_charter as charter;
 use skein_lib::{Env, Queue, ReplyTo};
@@ -63,7 +60,7 @@ pub(crate) struct ReadCall {
 
 pub(crate) fn read_answer(call: ReadCall, error: bool, body: Box<[u8]>, work: &mut Queue<Work>) {
     let answer = core::SettledCall { serial: 0, tool: call.tool, answer: core::SettledAnswer::Host { error, body } };
-    work.push(Work::Engine(In::Hosting(Hosting::Answered { to: call.to, answer: Some(answer) })));
+    work.push(Work::Engine(core::Event::Hosting(Hosting::Answered { to: call.to, answer: Some(answer) })));
 }
 
 pub(crate) fn connector_read(

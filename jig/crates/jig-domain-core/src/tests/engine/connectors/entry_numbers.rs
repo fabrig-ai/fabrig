@@ -1,16 +1,16 @@
 use super::*;
 use effects::EntryNumbers;
 
-fn say(engine: &mut Engine, env: &Env<Limits>, up: EntryNumbers) -> Queue<Out> {
-    let input = In::Connector(DECLARER, Up::Effects(effects::Up::EntryNumbers(up)));
+fn say(engine: &mut Engine, env: &Env<Limits>, up: EntryNumbers) -> Queue<Request> {
+    let input = Event::Connector(DECLARER, Up::Effects(effects::Up::EntryNumbers(up)));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
 }
 
-fn numbered(mut out: Queue<Out>, request: Token) -> Option<u64> {
-    let Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::EntryNumbered { request: answered, entry }))) =
+fn numbered(mut out: Queue<Request>, request: Token) -> Option<u64> {
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::EntryNumbered { request: answered, entry }))) =
         out.pop()
     else {
         panic!("numbering replies in the requesting step");
@@ -28,7 +28,7 @@ fn reserve(engine: &mut Engine, env: &Env<Limits>, token: u64) -> Option<u64> {
 fn ceiling(engine: &mut Engine, env: &Env<Limits>) -> Option<u64> {
     let mut out = say(engine, env, EntryNumbers::Review);
     match out.pop() {
-        Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through }))) => {
+        Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through }))) => {
             assert!(out.is_empty());
             Some(through)
         }
@@ -41,7 +41,7 @@ fn seal(engine: &mut Engine) -> Option<u64> {
     let mut out = Queue::uncapped();
     engine::seal(engine, false, &mut out);
     match out.pop() {
-        Some(Out::Write(Write::Save(crate::Record::Core(crate::CoreRecord::Deployment(header))))) => {
+        Some(Request::Write(Write::Save(crate::Record::Core(crate::CoreRecord::Deployment(header))))) => {
             assert!(out.is_empty());
             Some(header.connector_rows)
         }

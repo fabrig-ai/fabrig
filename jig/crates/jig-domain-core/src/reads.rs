@@ -15,7 +15,7 @@
 //! | retired | late duplicate terminal | retired | nothing |
 
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::reads::*;
 
@@ -43,7 +43,7 @@ pub(crate) use watches::start_watch;
 use watches::watch_loaded;
 
 use crate::{
-    CallKey, Core, Event, Limits, Output, ToolKind,
+    CallKey, Core, CoreEvent, Limits, Output, ToolKind,
     documents::{self, DocumentClock, Missing, Subject, Window},
     routing::{
         NoteRoute, Work,
@@ -104,7 +104,7 @@ impl Pending {
 
 fn terminal(reply: ReplyTo, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Read { reply, answer }))));
+    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Read { reply, answer }))));
     out
 }
 
@@ -253,7 +253,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
     match read {
         Read::Application { connector, read, .. } => {
             let mut out = Queue::uncapped();
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(*connector),
                 contract::Ask::Parts(contract::parts::Ask::DropDocument { subject: *read }),
             )));
@@ -326,7 +326,7 @@ fn application(core: &Core, destination: Destination, party: u64, read: &Read) -
         return refused_application(destination, read, Why::Unknown);
     }
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Ask(
+    out.push(Output::Port(Request::Ask(
         contract::Connector(*connector),
         contract::Ask::Parts(contract::parts::Ask::Read {
             reply: application_reply(destination),
@@ -438,13 +438,13 @@ fn recall(
         return out;
     }
     let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]) });
-    work.push(Work::Event(Event::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
+    work.push(Work::Event(CoreEvent::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
     out
 }
 
 fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
     out
 }
 

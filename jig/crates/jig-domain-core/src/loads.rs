@@ -1,6 +1,6 @@
 //! The core's store flights (`jig/docs/design/domain/engine/vocabulary.md`, 2.4).
 
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{Core, Limits, Output, engine::store, reads, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
@@ -117,12 +117,12 @@ impl Loads {
 
     pub(crate) fn window(&mut self, task: u64, from: (u64, u32)) -> Output {
         let load = self.insert_work(WorkFlight::Window(task));
-        Output::Port(Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Window { task, from } })))
+        Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Window { task, from } })))
     }
 
     pub(crate) fn notes(&mut self, owner: Token, range: notes::Range) -> Output {
         let load = self.insert_work(WorkFlight::Notes(owner));
-        Output::Port(Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(range) })))
+        Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(range) })))
     }
 
     pub(crate) fn wait_notes(&mut self, owner: Token, range: notes::Range) {
@@ -168,7 +168,7 @@ impl Loads {
 }
 
 pub(crate) fn read(load: Token, range: reads::Range) -> Output {
-    Output::Port(Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(Box::new(range)) })))
+    Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(Box::new(range)) })))
 }
 
 pub(crate) fn awaited(core: &Core, load: Token) -> bool {
@@ -297,5 +297,5 @@ pub(crate) fn try_point(core: &mut Core, limits: &Limits, out: &mut Queue<Output
 fn send_point(core: &mut Core, out: &mut Queue<Output>, point: Point) {
     let range = point.range();
     let load = core.loads.insert_work(WorkFlight::Point(point));
-    out.push(Output::Port(Out::Held(Peer::Store(store::Out::Load { load, range }))));
+    out.push(Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range }))));
 }

@@ -1,7 +1,7 @@
 //! Task acknowledgements, holdings, and keyed terminals
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{
     CallPart, Core, CoreRecord, Key, Limits, Output, PersonTaskRoute, Record, SentRoute, Write,
@@ -31,7 +31,7 @@ pub(crate) fn released(core: &mut Core, env: &Env<Limits>, revision: u32, out: &
 }
 
 pub(crate) fn erase(key: tasks::Key, out: &mut Queue<Output>) {
-    out.push(Output::Port(Out::Write(Write::Erase(Key::Tasks(key)))));
+    out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(key)))));
 }
 
 pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Queue<Output>) {
@@ -41,7 +41,7 @@ pub(crate) fn relay(core: &mut Core, env: &Env<Limits>, task: u64, out: &mut Que
 
 pub(crate) fn resolve_uncertain(core: &mut Core, entry: u64, again: bool, out: &mut Queue<Output>) {
     for connector in &core.connector_recipients.effects {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(*connector),
             contract::Ask::Effects(contract::effects::Ask::Resolve { entry, again }),
         )));
@@ -106,7 +106,7 @@ pub(crate) fn taken(
         }
     }
     for (resource, entry) in entries.into_boxed() {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(resource.connector),
             contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
         )));
@@ -114,7 +114,7 @@ pub(crate) fn taken(
 }
 
 pub(crate) fn end_topic(task: u64, subscription: u64, connector: u16, out: &mut Queue<Output>) {
-    out.push(Output::Port(Out::Ask(
+    out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Topics(contract::topics::Ask::Ended { task, subscription }),
     )));
@@ -153,9 +153,9 @@ pub(crate) fn acknowledged(
             if parked {
                 terminal.end = tasks::End::Parked;
             }
-            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone()))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Terminal(terminal.clone()))))));
         }
-        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }
     out.push(Output::Host(HostWork::TaskTerminalAcknowledged { task, attempt }));
     let lost = core.tasks.lost_writes(task, attempt);
@@ -166,7 +166,7 @@ pub(crate) fn acknowledged(
                 resources.push(name.clone()).expect("one name per lost writer");
             }
         }
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::Lost {
                 task,

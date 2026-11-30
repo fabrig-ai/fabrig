@@ -281,7 +281,7 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
     driver.collect();
     driver.fill_to_watermark();
     reconnect_with_stale_attempt(&mut driver, task, attempt);
-    driver.offer(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Stopping)));
+    driver.offer(root::Event::Engine(jig_domain_core::Event::Application(application::In::Stopping)));
     let returned = driver.returned;
     driver.offer(root::Event::Turn {
         opens_window: true,
@@ -496,7 +496,7 @@ fn clear_story(driver: &mut World) {
 }
 
 fn ask(session: u64, reply: Token, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {

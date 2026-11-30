@@ -1,11 +1,11 @@
 //! A paged proposal of what later revisions replaced (jig/docs/design/domain/engine/settings.md, 10).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::engine::store as engine_store;
 use crate::routing::{
     Work,
     party::dispatch::{Party, Routed},
 };
-use crate::{Core, Event, Limits, Output, effects::connector, reads, settings as s};
+use crate::{Core, CoreEvent, Limits, Output, effects::connector, reads, settings as s};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
@@ -44,9 +44,10 @@ fn empty() -> people::Refusal {
     people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged }
 }
 fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
-    routed
-        .work
-        .push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        request,
+        outcome: people::Outcome::refused(why),
+    })));
 }
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
     refuse(routed, core.restoring.pending.as_ref().expect("active restore").party.request, why);
@@ -66,7 +67,7 @@ fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
 }
 
 fn busy(core: &Core, routed: &mut Routed) {
-    routed.work.push(Work::Event(Event::People(people::Event::Decided {
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
         request: core.restoring.pending.as_ref().expect("active restore").party.request,
         outcome: people::Outcome::Again(people::Again::Busy),
     })));
@@ -336,9 +337,9 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
     let proposal = core.current.keys;
     core.current.keys = proposal.checked_add(1).expect("proposal preflighted");
     core.restoring.pending.as_mut().expect("active restore").proposal = Some(proposal);
-    routed.out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
-        s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys },
-    ))))));
+    routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+        crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
+    )))));
     for (&connector, ()) in &connectors {
         let pending = core.restoring.pending.as_ref().expect("active restore");
         let mut items = List::with_capacity(pending.items.len());
@@ -362,7 +363,7 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
             .insert(Some(s::RestoreGroup { connector, items: items.clone(), judged: None }))
             .expect("one group per connector")
             .token();
-        routed.out.push(Output::Port(Out::Ask(
+        routed.out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items }),
         )));
@@ -541,7 +542,7 @@ fn finish_groups(core: &mut Core, drop_proposal: Option<u64>, out: &mut Queue<Ou
     let mut names = List::with_capacity(core.restoring.groups.len());
     for (id, group) in &core.restoring.groups {
         if let Some(proposal) = drop_proposal {
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(group.as_ref().expect("active group").connector),
                 contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
             )));

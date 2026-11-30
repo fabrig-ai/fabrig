@@ -1,7 +1,7 @@
 //! Report retention and whole-batch admission (domain/tasks/holds.md, 2).
 use super::{fill::signed_in, *};
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
 
@@ -113,7 +113,7 @@ fn begin_at(core: &mut Core, env: &Env<Limits>, count: usize, position: u32) -> 
     let mut out = step(
         core,
         env,
-        Event::run_act(
+        CoreEvent::run_act(
             key,
             ReplyTo::new(Token::new(7300_u64.checked_add(u64::from(position)).unwrap())),
             1,
@@ -123,10 +123,10 @@ fn begin_at(core: &mut Core, env: &Env<Limits>, count: usize, position: u32) -> 
     );
     let mut request = None;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Held(ref held)) = next {
+        if let Output::Port(Request::Held(ref held)) = next {
             panic!("early answer: {held:?}");
         }
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request: token, .. }),
         )) = next
@@ -163,7 +163,7 @@ fn answer_names(core: &mut Core, env: &Env<Limits>, request: Token, prefix: u8, 
 fn call_answer(mut out: Queue<Output>) -> Option<CallPart> {
     let mut answer = None;
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Held(held)) = next
+        if let Output::Port(Request::Held(held)) = next
             && let Peer::Hosting(Assemble::Answer { part, .. }) = held
         {
             assert!(answer.replace(part).is_none(), "one answer");
@@ -249,7 +249,7 @@ fn a_batch_that_cannot_fit_beside_live_names_is_decided_whole() {
     let retry = step(
         &mut core,
         &env,
-        Event::run_act(
+        CoreEvent::run_act(
             key,
             ReplyTo::new(Token::new(7301)),
             1,
@@ -356,7 +356,7 @@ fn one_report_decides_every_waiting_batch_even_when_the_first_is_refused() {
     );
     let mut refused = List::with_capacity(2);
     while let Some(next) = out.pop() {
-        if let Output::Port(Out::Held(held)) = next
+        if let Output::Port(Request::Held(held)) = next
             && let Peer::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held
         {
             assert_eq!(problem.why, tasks::Refusal::ResourceUnavailable);

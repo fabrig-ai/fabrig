@@ -1,6 +1,6 @@
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
@@ -49,8 +49,8 @@ fn two_parties() -> (Core, Limits) {
     (core, limits)
 }
 
-fn application(project: u32) -> Event {
-    Event::Act {
+fn application(project: u32) -> CoreEvent {
+    CoreEvent::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(30)), sign_in: 10, key: [7; 16] },
             ApplicationScope::Project(project),
@@ -68,8 +68,8 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     let closed = watch_outputs(&mut core, &limits, application(1));
     let unknown = watch_outputs(&mut core, &limits, application(99));
     let [
-        Output::Port(Out::Held(unknown_reply)),
-        Output::Port(Out::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
+        Output::Port(Request::Held(unknown_reply)),
+        Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
     ] = unknown.as_ref()
     else {
         panic!("unknown project refuses without a save: {unknown:?}");
@@ -81,8 +81,8 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     }
     assert!(core.application_input.is_none());
     let [
-        Output::Port(Out::Held(reply)),
-        Output::Port(Out::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
+        Output::Port(Request::Held(reply)),
+        Output::Port(Request::Ask(_, contract::Ask::Requests(contract::requests::Ask::Drop { .. }))),
     ] = closed.as_ref()
     else {
         panic!("refusal has no flight or save: {closed:?}");
@@ -99,7 +99,7 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Read {
+            CoreEvent::Read {
                 reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(31)), sign_in: 10 },
                 read: crate::reads::Read::Application {
                     scope: ApplicationScope::Project(project),
@@ -110,8 +110,8 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
             },
         );
         let [
-            Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { .. }))),
-            Output::Port(Out::Held(value)),
+            Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::DropDocument { .. }))),
+            Output::Port(Request::Held(value)),
         ] = out.as_ref()
         else {
             panic!("read refuses without a handoff or save: {out:?}");
@@ -130,19 +130,19 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: Watched::Task { task: 1 },
             window: window(),
         }),
     );
-    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
+    watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher }));
     let application_watcher = Token::new(31);
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: application_watcher,
             sign_in: 10,
             subject: Watched::Application {
@@ -163,7 +163,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     close(&mut core);
     let mut out =
         crate::routing::view::routes::close_views(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, 1);
-    let Some(Output::Port(Out::Held(value))) = out.pop() else {
+    let Some(Output::Port(Request::Held(value))) = out.pop() else {
         panic!("held watch ending");
     };
     let Peer::Party(crate::engine::party::Out::WatchEnded { watcher: ended, why }) = value else {
@@ -173,9 +173,9 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: application_watcher }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: application_watcher }),
     );
-    let Output::Port(Out::Held(value)) = &out[0] else {
+    let Output::Port(Request::Held(value)) = &out[0] else {
         panic!("held application watch ending");
     };
     let Peer::Party(crate::engine::party::Out::ApplicationWatchEnded { watcher: ended, why, .. }) = value else {
@@ -190,7 +190,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher,
                 sign_in: 10,
                 subject: Watched::Application {
@@ -212,7 +212,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch { watcher, sign_in: 10, subject, window: window() }),
+            CoreEvent::Party(crate::engine::party::In::Watch { watcher, sign_in: 10, subject, window: window() }),
         );
         assert_watch_refusal(&out[0], WatchRefusal::NotAllowed);
         assert_eq!(out.len(), 1, "no retained load");
@@ -588,7 +588,7 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     let mut out = watch_outputs(
         core,
         limits,
-        Event::run_act(
+        CoreEvent::run_act(
             CallKey { task, attempt: 1, completion: 1, position: 0 },
             ReplyTo::new(Token::new(task)),
             1,
@@ -611,7 +611,7 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     for _ in 0_u32..2 {
         let mut owner = None;
         for request in &out {
-            if let Output::Port(Out::Held(value)) = request
+            if let Output::Port(Request::Held(value)) = request
                 && let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) }) = value
             {
                 assert!(owner.is_none(), "one notes load at a time");
@@ -623,7 +623,7 @@ fn write_chat_document(core: &mut Core, limits: &Limits, task: u64, title: &[u8]
     }
     let mut entry = None;
     for request in out {
-        if let Output::Port(Out::Write(Write::Save(Record::Notes(notes::Record::Entry(value))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Notes(notes::Record::Entry(value))))) = request {
             assert!(entry.is_none(), "one document written by this chat");
             entry = Some(value);
         }

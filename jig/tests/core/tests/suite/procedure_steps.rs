@@ -4,7 +4,7 @@ use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_core::engine::{Out, Peer};
+use jig_domain_core::engine::Peer;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -673,7 +673,7 @@ fn a_party_amendment_dropping_a_started_from_dependency_is_refused_naming_it() {
     let problem = tasks::Problem::naming(Some(procedure), tasks::Refusal::Dependencies, &[dependency]);
     let mut named = false;
     while let Some(output) = outputs.pop() {
-        if let Out::Now(work) = output
+        if let core::Request::Now(work) = output
             && let Peer::Application(core::engine::application::Out::RequestRefused { problem: refused, .. }) = work
         {
             assert_eq!(refused, problem);

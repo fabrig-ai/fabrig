@@ -145,7 +145,7 @@ impl World {
     }
 }
 fn sign_in(reply: Token) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply),

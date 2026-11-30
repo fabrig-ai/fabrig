@@ -42,7 +42,7 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     for (connector, answers) in [(domain.config.forge_connector, true), (u16::MAX, false)] {
         let mut requests = Queue::uncapped();
-        requests.push(core::engine::Out::Ask(
+        requests.push(core::Request::Ask(
             jig_domain_contract::Connector(connector),
             jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Public {
                 reply: REPLY,

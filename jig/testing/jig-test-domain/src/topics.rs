@@ -2,10 +2,7 @@
 use crate::{Domain, Work};
 use alloc::boxed::Box;
 use jig_domain_contract::effects;
-use jig_domain_core::{
-    self as core,
-    engine::{In, host::Hosting},
-};
+use jig_domain_core::{self as core, engine::host::Hosting};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Queue, ReplyTo, Token};
@@ -33,7 +30,7 @@ pub(super) fn described(
     let Some((to, key, topic)) = domain.topic_calls.remove(&token) else { return };
     match resources {
         Some(resources) => {
-            work.push(Work::Engine(In::Hosting(Hosting::Subscribe {
+            work.push(Work::Engine(core::Event::Hosting(Hosting::Subscribe {
                 to,
                 key,
                 connector: number,
@@ -42,7 +39,7 @@ pub(super) fn described(
             })));
         }
         None => {
-            work.push(Work::Engine(In::Hosting(Hosting::Decided {
+            work.push(Work::Engine(core::Event::Hosting(Hosting::Decided {
                 to,
                 key,
                 part: core::CallPart::SubscriptionRefused(tasks::Problem {

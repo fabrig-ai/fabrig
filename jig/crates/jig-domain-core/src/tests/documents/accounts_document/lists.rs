@@ -1,7 +1,7 @@
 //! List counts respect visibility; keyed retries retain their first answer
 //! (jig/docs/design/client/domain/contract/requests.md, 1, and jig/docs/design/client/domain/contract/documents.md, 1).
 use super::*;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 
 #[test]
 fn me_adds_the_largest_visible_list_omission_to_the_charters_count() {
@@ -104,7 +104,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Hello {
+            CoreEvent::Fleet(fleet::Event::Hello {
                 worker: 0,
                 channel: Token::new(77),
                 hello: Hello {
@@ -122,7 +122,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Logins { channel: Token::new(77), logins: Box::new([]) }),
+            CoreEvent::Fleet(fleet::Event::Logins { channel: Token::new(77), logins: Box::new([]) }),
         ));
         grant(&mut core, &env, FIRST_SOURCE);
         // Finish the automatic first read before the party presses read again.
@@ -139,7 +139,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             let mut out = step(
                 &mut core,
                 &env,
-                Event::Act {
+                CoreEvent::Act {
                     act: Box::new({
                         let intent = ask.clone();
                         ops::Act {
@@ -161,7 +161,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             let mut saved = 0_u32;
             while let Some(request) = out.pop() {
                 match request {
-                    Output::Port(Out::Held(held)) => {
+                    Output::Port(Request::Held(held)) => {
                         if let Peer::Party(crate::engine::party::Out::Reply {
                             reply: people::Reply::Outcome(outcome),
                             ..
@@ -171,7 +171,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                             answered += 1;
                         }
                     }
-                    Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer {
+                    Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Answer {
                         intent: kept,
                         outcome,
                         ..
@@ -180,7 +180,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
-                    Output::Port(Out::Write(_) | Out::Now(_) | Out::Ask(..)) | Output::Host(_) => {}
+                    Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {}
                 }
             }
             assert_eq!(answered, 1);
@@ -241,7 +241,7 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Hello {
+            CoreEvent::Fleet(fleet::Event::Hello {
                 worker: 0,
                 channel: Token::new(77),
                 hello: Hello {
@@ -259,7 +259,7 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Logins { channel: Token::new(77), logins: Box::new([]) }),
+            CoreEvent::Fleet(fleet::Event::Logins { channel: Token::new(77), logins: Box::new([]) }),
         ));
         grant(&mut core, &env, FIRST_SOURCE);
         finish_read(&mut core, &env, 0, if direct { 4 } else { 1 });
@@ -268,7 +268,7 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
 
 fn finish_read(core: &mut Core, env: &Env<Limits>, read: u64, expected_endpoint: u32) {
     let mut out = resume_fleet(core, env);
-    let Output::Port(Out::Held(held)) = out.pop().expect("a queued read reaches the worker") else {
+    let Output::Port(Request::Held(held)) = out.pop().expect("a queued read reaches the worker") else {
         panic!("worker read")
     };
     let Peer::Host(
@@ -285,7 +285,7 @@ fn finish_read(core: &mut Core, env: &Env<Limits>, read: u64, expected_endpoint:
     drop(step(
         core,
         env,
-        Event::Fleet(fleet::Event::ListRead {
+        CoreEvent::Fleet(fleet::Event::ListRead {
             channel,
             read,
             outcome: jig_domain_link::ListOutcome::Listed(Box::new([])),

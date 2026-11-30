@@ -41,15 +41,13 @@ fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     drain(world);
 }
 fn remove_project(world: &mut World, key: u8) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_kit::fixtures::deployment_event(
-            1,
-            [key; 16],
-            ReplyTo::new(Token::new(9500 + u64::from(key))),
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
-        ),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_kit::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(9500 + u64::from(key))),
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    ))));
     drain(world);
 }
 fn row(world: &World, task: u64) -> &tasks::TaskRecord {

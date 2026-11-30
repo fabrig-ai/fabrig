@@ -1,7 +1,7 @@
 //! Reading releases tasks of the forgotten-once-read retention class (domain/people/README.md, 5).
 //! Its erasure tells every connector (jig/docs/design/domain/connectors.md, 3.4).
 use crate::{Core, routing::Work};
-use crate::{Output, engine::Out};
+use crate::{Output, engine::Request};
 use jig_domain_contract as contract;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -93,21 +93,21 @@ pub(crate) fn forget(core: &mut Core, now: Wall, work: &mut Queue<Work>, owner: 
     if core.people.ready() && owner.result_position <= core.counters.deployment().messages {
         let party = owner.party;
         core.ended_index_changed(tasks::Party::Person(party), owner.project, owner.label, owner.listed);
-        work.push(Work::Event(crate::Event::People(people::Event::Forget {
+        work.push(Work::Event(crate::CoreEvent::People(people::Event::Forget {
             project: owner.project,
             task: owner.task,
             party: Some(party),
             last_reply: owner.last_reply.unwrap_or(0),
         })));
         for key in record_keys(owner).into_boxed() {
-            out.push(Output::Port(Out::Write(crate::Write::Erase(crate::Key::Tasks(key)))));
+            out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Tasks(key)))));
         }
         // Its remains go at the next pass (protocol/store/retention.md, 6.4).
-        out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Tasks(tasks::Stored::Retention(
+        out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Tasks(tasks::Stored::Retention(
             tasks::RetentionRow { stage: tasks::RetentionStage::Forgotten, since: now, number: owner.task },
         ))))));
         for &connector in core.connector_recipients.resources.as_ref() {
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Resources(contract::resources::Ask::Unname { task: owner.task }),
             )));

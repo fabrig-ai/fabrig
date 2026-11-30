@@ -1,5 +1,5 @@
 //! Parts kept between turns (jig/docs/design/domain/engine/executors-transcripts.md, 1).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::engine::hosts::HostWork;
 use crate::{Core, CoreKey, CoreRecord, Key, Output, PartRecord, Record, Write, start};
 use alloc::boxed::Box;
@@ -57,13 +57,13 @@ impl Core {
                 self.retire_parts(key.task, None, &mut out);
             } else {
                 self.insert_part(record.clone());
-                out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Part(record))))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Part(record))))));
             }
         }
         let proof = self.proofs.get_mut(&key.task).expect("current part proof");
         if key.number > proof.kept_part {
             proof.kept_part = key.number;
-            out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
+            out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
         }
         out.push(Output::Host(HostWork::TaskPartKept { key }));
         out
@@ -84,7 +84,7 @@ impl Core {
         for key in retired.into_boxed() {
             let removed = self.kept_parts.remove(&key).is_some();
             assert!(removed, "enumerated kept part {key:?} still holds its place at retirement");
-            out.push(Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Part(key))))));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Part(key))))));
         }
     }
 

@@ -92,7 +92,7 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     };
     let digest = *digest;
     let reply_token = reply_to.into_token();
-    world.send(root::Event::Engine(core::engine::In::Party({
+    world.send(root::Event::Engine(core::Event::Party({
         core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {

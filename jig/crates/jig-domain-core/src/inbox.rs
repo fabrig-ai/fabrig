@@ -489,7 +489,7 @@ pub(crate) fn seen_conversation_loaded(
     } else {
         people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) }
     };
-    work.push(Work::Event(crate::Event::People(event)));
+    work.push(Work::Event(crate::CoreEvent::People(event)));
     Queue::uncapped()
 }
 fn matches_ended(phase: &tasks::Phase) -> bool {

@@ -3,7 +3,7 @@
 
 use jig_domain_contract as contract;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine;
 use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
@@ -118,7 +118,7 @@ pub(super) fn start_task(
     }
 }
 
-fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> In {
+fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> core::Event {
     let when = Wall::from_nanos(1);
     assert_eq!(domain.forge.next_wall_deadline(), None);
     domain.forge.projection_after(goal, when);
@@ -139,7 +139,7 @@ fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> 
     assert_eq!(connector.0, domain.config.forge_connector);
     assert!(domain.work.is_empty());
     assert_eq!(domain.forge.next_wall_deadline(), None, "terminal cancels the forge timer");
-    In::Connector(connector, up)
+    core::Event::Connector(connector, up)
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn closing_projection() -> (crate::Domain, Env<crate::Limits>, core::ProjectionG
     (domain, env, projection)
 }
 
-fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64, event: In) {
+fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64, event: core::Event) {
     let mut out = Queue::uncapped();
     engine::step(&mut domain.engine, &crate::limits::environment_core(env), event, &mut out);
     for key in [
@@ -206,14 +206,17 @@ fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: 
         core::ProjectionKey::GoalWords(goal),
         core::ProjectionKey::Goal(goal),
     ] {
-        let Some(Out::Write(core::Write::Erase(core::Key::Core(core::CoreKey::Projection(received))))) = out.pop()
+        let Some(core::Request::Write(core::Write::Erase(core::Key::Core(core::CoreKey::Projection(received))))) =
+            out.pop()
         else {
             panic!("core erases the retained projection row");
         };
         assert_eq!(received, key);
     }
-    let Some(Out::Ask(connector, contract::Ask::Projections(contract::projections::Ask::Forget { goal: received }))) =
-        out.pop()
+    let Some(core::Request::Ask(
+        connector,
+        contract::Ask::Projections(contract::projections::Ask::Forget { goal: received }),
+    )) = out.pop()
     else {
         panic!("core forgets the settled connector projection")
     };
@@ -248,5 +251,5 @@ fn a_closing_projection_without_a_home_forgets_its_last_feed() {
     };
     assert_eq!(connector.0, domain.config.forge_connector);
     assert!(domain.work.is_empty());
-    assert_forgotten(&mut domain, &env, goal, In::Connector(connector, up));
+    assert_forgotten(&mut domain, &env, goal, core::Event::Connector(connector, up));
 }

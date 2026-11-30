@@ -1,9 +1,9 @@
 //! Owner settings decisions, atomic with their keyed answer (domain/engine/settings.md, 2).
 mod project_policy;
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
-    Core, Event, Limits, Output,
+    Core, CoreEvent, Limits, Output,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -153,7 +153,7 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
         Some((Err(why), _, _)) => people::Outcome::refused(why),
         None => people::Outcome::refused(people::Refusal::NotOffered),
     };
-    routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
 }
 /// An out-of-shape refusal (domain/engine/settings.md, 2): `at` is the position in
 /// `items` of the last item naming `failure.setting`, or 0 when none does.
@@ -443,7 +443,7 @@ fn decide_with(
         s::restart::forget_replaced(core, before, &mut routed.out);
     }
     for write in writes.into_boxed() {
-        routed.out.push(Output::Port(Out::Write(write)));
+        routed.out.push(Output::Port(Request::Write(write)));
     }
     withdraw_stale(core, env, &mut routed.out, proposal);
     if providers {
@@ -498,7 +498,7 @@ pub(crate) fn propose_admitted(
     let mut change = match result {
         Ok(change) => change,
         Err(why) => {
-            routed.work.push(Work::Event(Event::People(people::Event::Decided {
+            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::refused(why),
             })));
@@ -529,7 +529,7 @@ pub(crate) fn propose_admitted(
         request,
         crate::GoalRoute::Offering { proposal: fresh, to: people::Role::Owner.number(), stubs: Box::new([]) },
     );
-    routed.work.push(Work::Event(Event::Tasks(jig_domain_tasks::Event::ProposePerson {
+    routed.work.push(Work::Event(CoreEvent::Tasks(jig_domain_tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: jig_domain_tasks::PersonProposal {
             number: fresh,
@@ -728,12 +728,12 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
             let key = core.current.keys;
             core.current.keys = key.checked_add(1).expect("proposal key preflighted");
             value.key = Some(key);
-            out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
-                s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys },
-            ))))));
+            out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+                crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
+            )))));
             s::application::keep_proposal(core, &mut value, key, out);
         }
-        out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
+        out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
             s::Record::Proposal { proposer, proposal: number, value: value.clone() },
         ))))));
         assert!(core.settings_proposals.insert(key, value).expect("settings proposal bound").is_none(), "fresh set");
@@ -745,7 +745,7 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
         {
             s::application::drop_proposal(core, &value.applications, key, out);
         }
-        out.push(Output::Port(Out::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
+        out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
             s::Key::Proposal { proposer, proposal: number },
         ))))));
     }
@@ -898,7 +898,7 @@ pub(crate) fn propose_run(
     let token = to.into_token();
     core.fly(crate::routing::flight::Flight::SettingsOffering { request: token, by: key.task, number, value: set });
     let token = core.fly_call(token, crate::RoutedCall::Propose { key, proposal: next });
-    work.push(Work::Event(Event::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal })));
     Queue::uncapped()
 }
 

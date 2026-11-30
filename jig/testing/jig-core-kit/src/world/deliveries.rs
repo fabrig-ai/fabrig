@@ -245,7 +245,7 @@ impl World {
                 if !initial {
                     return Ok(());
                 }
-                self.events.push_back(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+                self.events.push_back(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = self.initial_ask.clone();
                         jig_domain_contract::ops::Act {

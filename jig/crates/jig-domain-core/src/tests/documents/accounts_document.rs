@@ -9,7 +9,7 @@
 pub(in crate::tests) mod catalogue;
 mod lists;
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     documents::{AccountLine, Accounts, LastEnd, SignInLine, SourceLine},
     tests::*,
@@ -114,9 +114,9 @@ fn fixture_with_roles_and_lists(
     }
     finish_people(&mut core.people, &people_env);
     for record in records {
-        drop(step(&mut core, &env, Event::Account(accounts::Event::Restore { record })));
+        drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Restore { record })));
     }
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Want)));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Want)));
     (core, env)
 }
 pub(in crate::tests) fn account(number: u32, holder: accounts::Holder) -> accounts::Stored {
@@ -164,7 +164,7 @@ fn ask(core: &mut Core, env: &Env<Limits>, by: u64, key: u8, holder: people::Acc
     let out = step(
         core,
         env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(u64::from(key))), sign_in, key: [key; 16] },
                 jig_domain_contract::requests::ApplicationScope::Own,
@@ -182,7 +182,7 @@ fn finish(core: &mut Core, env: &Env<Limits>, source: u32) {
     drop(step(
         core,
         env,
-        Event::Account(accounts::Event::SignedIn {
+        CoreEvent::Account(accounts::Event::SignedIn {
             source,
             subject: b"new".as_slice().into(),
             display: b"Name".as_slice().into(),
@@ -267,14 +267,18 @@ fn a_made_sign_in_settles_with_its_sources_first_answer() {
     drop(watch_outputs(
         &mut core,
         &env.limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: WATCHER,
             sign_in: ALICE_SIGN_IN,
             subject: Watched::Accounts,
             window: window(),
         }),
     ));
-    drop(watch_outputs(&mut core, &env.limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
+    drop(watch_outputs(
+        &mut core,
+        &env.limits,
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
+    ));
     drop(finish_watch_outputs(&mut core, &env.limits));
     let subject = core.named_watch(WATCHER).expect("accounts watch").subject;
     assert!(core.changed_views.is_empty());
@@ -327,7 +331,7 @@ fn grant(core: &mut Core, env: &Env<Limits>, source: u32) {
     drop(step(
         core,
         env,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: source,
             generation: 1,
@@ -404,7 +408,7 @@ fn an_unusable_program_passes_to_a_later_source_but_a_direct_source_holds_it() {
         accounts::Holder::Party(ALICE),
         accounts::Change::MoveSource { account: OWN, source: LAST_SOURCE, place: 0 },
     );
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: LAST_SOURCE, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: LAST_SOURCE, reset: None })));
     assert!(!document(&core, &env, ALICE).usable);
 }
 
@@ -427,7 +431,7 @@ fn a_later_state_keeps_its_source_wall_with_any_clock() {
     drop(step(
         &mut core,
         &env,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Failed {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Failed {
             account: FIRST_SOURCE,
             failure: accounts::Failure::Later { after: Some(Duration::from_nanos(5)) },
         })),
@@ -567,7 +571,7 @@ fn serves_work_follows_the_uses() {
         drop(step(
             &mut core,
             &env,
-            Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+            CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Key),
                 account: source,
                 generation: 1,
@@ -610,7 +614,7 @@ fn serves_work_follows_the_uses() {
     );
     assert!(document(&core, &env, ALICE).usable);
     assert!(!document(&core, &env, BOB).usable);
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: 41, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: 41, reset: None })));
     assert!(!document(&core, &env, ALICE).usable);
 }
 
@@ -622,7 +626,7 @@ fn needs_sign_in_retains_party_and_deployment_source_lines() {
         drop(step(
             &mut core,
             &env,
-            Event::Account(accounts::Event::Component(accounts::FromComponent::Failed {
+            CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Failed {
                 account: source,
                 failure: accounts::Failure::SignInAgain,
             })),
@@ -778,14 +782,18 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     drop(watch_outputs(
         &mut core,
         &env.limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: WATCHER,
             sign_in: ALICE_SIGN_IN,
             subject: Watched::Accounts,
             window: window(),
         }),
     ));
-    drop(watch_outputs(&mut core, &env.limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
+    drop(watch_outputs(
+        &mut core,
+        &env.limits,
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER }),
+    ));
     drop(finish_watch_outputs(&mut core, &env.limits));
     assert!(core.changed_views.is_empty());
     env.wall = Wall::from_nanos(1);
@@ -793,7 +801,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     let out = step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Logins {
+        CoreEvent::Fleet(fleet::Event::Logins {
             channel: HOST,
             logins: Box::new([Login {
                 name: SourceName::new(b"program").expect("fixture source"),
@@ -813,7 +821,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     assert_eq!(core.accounts.account_facts(OWN), core::slice::from_ref(&expected));
     let mut saved = None;
     for request in &out {
-        if let Output::Port(Out::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {
+        if let Output::Port(Request::Write(Write::Save(Record::Accounts(accounts::Stored::Facts {
             account: OWN,
             facts,
         })))) = request
@@ -829,14 +837,14 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Logins {
+            CoreEvent::Fleet(fleet::Event::Logins {
                 channel: HOST,
                 logins: Box::new([Login { name: SourceName::new(b"program").expect("fixture source"), state, email }]),
             }),
         ));
         assert_eq!(core.accounts.account_facts(OWN), core::slice::from_ref(&expected));
     }
-    drop(step(&mut core, &env, Event::Fleet(fleet::Event::Lost { channel: HOST })));
+    drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Lost { channel: HOST })));
     core.reclaim();
     program_host(&mut core, &env, 1, OTHER_HOST);
     env.wall = Wall::from_nanos(2);
@@ -844,7 +852,7 @@ fn a_hosts_program_email_is_kept_and_marks_the_holders_accounts() {
     drop(step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Logins {
+        CoreEvent::Fleet(fleet::Event::Logins {
             channel: OTHER_HOST,
             logins: Box::new([Login {
                 name: SourceName::new(b"program").expect("fixture source"),
@@ -863,7 +871,7 @@ fn program_host(core: &mut Core, env: &Env<Limits>, worker: u32, channel: Token)
     drop(step(
         core,
         env,
-        Event::Fleet(fleet::Event::Hello {
+        CoreEvent::Fleet(fleet::Event::Hello {
             worker,
             channel,
             hello: Hello {

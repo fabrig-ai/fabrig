@@ -1,5 +1,5 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     Core, Key, Limits, Output, Queue, Write, people,
     start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
@@ -103,10 +103,10 @@ impl Core {
             Phase::AdoptRuns => {
                 self.start_store_reports();
                 if let Some(wait) = self.counters.deployment.restart_wait_ms {
-                    let mut child = crate::step(
+                    let mut child = crate::routing::step(
                         self,
                         env,
-                        crate::Event::Fleet(crate::fleet::Event::Restarting {
+                        crate::CoreEvent::Fleet(crate::fleet::Event::Restarting {
                             wait: skein_lib::Duration::from_millis(wait),
                         }),
                     );
@@ -117,12 +117,12 @@ impl Core {
                 // Each restored claim is delivered once before the fleet opens placement.
                 for _ in 0..self.adopted.len() {
                     let event = self.adopted.pop().expect("restored claims are bounded by live tasks");
-                    let mut child = crate::step(self, env, crate::Event::Fleet(event));
+                    let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(event));
                     for _ in 0..child.len() {
                         out.push(child.pop().expect("bounded fleet outputs"));
                     }
                 }
-                let mut child = crate::step(self, env, crate::Event::Fleet(crate::fleet::Event::Loaded));
+                let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(crate::fleet::Event::Loaded));
                 for _ in 0..child.len() {
                     out.push(child.pop().expect("bounded fleet outputs"));
                 }
@@ -138,7 +138,7 @@ impl Core {
                 }
                 self.start.phase = None;
                 for &connector in &self.connectors {
-                    out.push(Output::Port(Out::Ask(
+                    out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
                         contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
                     )));
@@ -190,7 +190,7 @@ impl Core {
                     #[expect(clippy::wildcard_enum_match_arm, reason = "the borrowed expiry walk emits only erases")]
                     match request {
                         people::Request::Erase { key } => {
-                            out.push(Output::Port(Out::Write(Write::Erase(Key::People(key)))));
+                            out.push(Output::Port(Request::Write(Write::Erase(Key::People(key)))));
                         }
                         _ => unreachable!("expiry walk only erases"),
                     }
@@ -234,7 +234,7 @@ impl Core {
                 }
                 let pending = core::mem::replace(&mut self.start.waiting_tasks, Queue::uncapped());
                 crate::routing::start_task_outputs(self, env, pending, out);
-                let mut activated = crate::step(self, env, crate::Event::Tasks(tasks::Event::Restored));
+                let mut activated = crate::routing::step(self, env, crate::CoreEvent::Tasks(tasks::Event::Restored));
                 for _ in 0..activated.len() {
                     let request = activated.pop().expect("bounded restored activation outputs");
                     out.push(request);
@@ -379,7 +379,7 @@ impl Core {
             match request {
                 tasks::Request::RestoreRefused { .. } => unreachable!("start refusal collected before task outputs"),
                 tasks::Request::Save { record } => {
-                    out.push(Output::Port(Out::Write(Write::Save(crate::Record::Tasks(record)))));
+                    out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(record)))));
                 }
                 tasks::Request::Released { revision } => self.release_revision(env, revision, out),
                 request => self.start.waiting_tasks.push(request),

@@ -123,7 +123,7 @@ fn create(world: &mut World, making: Making) -> u64 {
             world.hold_procedures = true;
             let number = core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task)
                 .expect("task number");
-            world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+            world.send(root::Event::Engine(jig_domain_core::Event::Connector(
                 jig_domain_contract::Connector(1),
                 jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
                     reads_project: false,
@@ -159,7 +159,7 @@ fn create(world: &mut World, making: Making) -> u64 {
                 overlap: tasks::RecurringOverlap::Skip,
             };
             let input = application::In::StartRecurring { project: PROJECT, authority, template };
-            world.send(root::Event::Engine(core::engine::In::Application(input)));
+            world.send(root::Event::Engine(core::Event::Application(input)));
         }
         Making::Proposal => {
             world.send(world.run_act(
@@ -221,7 +221,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                             }]),
                             running: settings::Running::Stays,
                         });
-                        jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+                        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                             act: Box::new(jig_domain_contract::ops::Act::one(
                                 jig_domain_contract::ops::Actor::Party {
                                     reply: ReplyTo::new(Token::new(752)),
@@ -252,9 +252,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                     core::CharterPart { on: tasks::Reasons::QUESTION, instructions: b"Not first.".as_slice().into() },
                 ]);
                 let revision = set.revision;
-                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Charters(
-                    set,
-                ))));
+                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Charters(set))));
                 let made = create(&mut world, making);
                 assert_ne!(
                     made,

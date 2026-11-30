@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::documents::{Proposer, QueryOrder, SubjectShape as Shape, TaskQuery, Touch};
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 use jig_domain_people::ApplicationScope;
 
@@ -143,7 +143,7 @@ fn subject_partitions_preserve_watch_routing() {
         assert_eq!(application_subject(&core, watcher), application, "{:?}", row.subject);
         let mut refused = refused_subject(watcher, &row.subject, WatchRefusal::Busy);
         if let Some((connector, subject, ..)) = application {
-            let Some(Output::Port(Out::Ask(
+            let Some(Output::Port(Request::Ask(
                 contract::Connector(found_connector),
                 contract::Ask::Parts(contract::parts::Ask::DropDocument { subject: found_subject }),
             ))) = refused.pop()
@@ -152,7 +152,7 @@ fn subject_partitions_preserve_watch_routing() {
             };
             assert_eq!((found_connector, found_subject), (connector, subject), "{:?}", row.subject);
         }
-        let Some(Output::Port(Out::Now(now))) = refused.pop() else { panic!("watch refused: {:?}", row.subject) };
+        let Some(Output::Port(Request::Now(now))) = refused.pop() else { panic!("watch refused: {:?}", row.subject) };
         let Peer::Party(crate::engine::party::Out::WatchRefused { watcher: found, why }) = now else {
             panic!("watch refusal: {now:?}")
         };

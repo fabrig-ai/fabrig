@@ -1,5 +1,5 @@
 //! Chip facts through public row constructors and the fleet owner entry point.
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::Operation;
@@ -196,7 +196,7 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(watcher),
                 sign_in: 10,
                 subject,
@@ -206,17 +206,17 @@ fn chip_changes_refresh_inline_inbox_and_named_documents() {
         watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
+            CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
         );
     }
     let subject = core.named_watch(Token::new(30)).expect("inbox binding").subject;
     core.touch_task_number(&limits, 2);
     assert!(core.changed_views.contains(&subject), "a chip touch alone marks the inbox");
-    watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 2, why: tasks::Hold::Budget }));
     let out = finish_watch_outputs(&mut core, &limits);
     let mut watchers = skein_lib::Set::with_capacity(2);
     for request in &out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Delivery { watcher, .. }) = held
         {
             assert!(watchers.insert(*watcher).unwrap());
@@ -234,7 +234,7 @@ fn chip_closing_names_the_connectors_waited_on_without_counting_their_effects() 
     watch_outputs(
         &mut core,
         &limits,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(200)),
             by: tasks::Party::Person(1),
             operation: tasks::Cancel { task: 4, reason: Box::from(&b"done"[..]), grace: None, message: None },

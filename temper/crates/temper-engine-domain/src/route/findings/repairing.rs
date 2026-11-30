@@ -137,7 +137,7 @@ fn report_holdings(
         let Some(up) = forge_route::resource_report(connector, &env.limits.tasks, project, name, role, hold) else {
             return Err(refused(tasks::Refusal::Holds));
         };
-        let input = jig_domain_core::engine::In::Connector(jig_domain_contract::Connector(connector), up);
+        let input = jig_domain_core::Event::Connector(jig_domain_contract::Connector(connector), up);
         let routed = forge_route::step_engine(domain, env, input);
         super::super::route_engine_requests(domain, env, decision, routed);
     }

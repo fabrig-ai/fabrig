@@ -351,7 +351,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
     let number = stop(&mut s, sign_in);
     let proposal = propose(&mut s, number);
     s.world.restart_with(configuration(s.seed).0);
-    s.world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    s.world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -371,7 +371,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
             },
         },
     )));
-    s.world.send(root::Event::Engine(core::engine::In::Account(jig_domain_accounts::Event::Component(
+    s.world.send(root::Event::Engine(core::Event::Account(jig_domain_accounts::Event::Component(
         jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,

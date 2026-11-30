@@ -148,25 +148,23 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     story.session.driver.send(
         Time::ZERO,
         clock(Time::ZERO),
-        jig_test_domain::Event::Engine(jig_domain_core::engine::In::Hosting(
-            jig_domain_core::engine::host::Hosting::Act {
-                act: Box::new(ops::Act::one(
-                    ops::Actor::Run {
-                        call: jig_domain_core::CallKey {
-                            task: chat,
-                            attempt: assignment.attempt,
-                            completion: 1,
-                            position: 0,
-                        },
-                        reply: skein_lib::ReplyTo::new(Token::new(9_900)),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: chat,
+                        attempt: assignment.attempt,
+                        completion: 1,
+                        position: 0,
                     },
-                    jig_domain_people::ApplicationScope::Project(DOCUMENT_PROJECT),
-                    note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
-                )),
-                carrying: None,
-                models: Box::new([]),
-            },
-        )),
+                    reply: skein_lib::ReplyTo::new(Token::new(9_900)),
+                },
+                jig_domain_people::ApplicationScope::Project(DOCUMENT_PROJECT),
+                note(DOCUMENT_PROJECT, chat, assignment.attempt, b"Draft", body.clone(), 0),
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
     let client::ReadValue::Notes(notes) = story.read(client::Read::Notes {
         scope: client::NoteScope::Project(DOCUMENT_PROJECT),
@@ -251,25 +249,23 @@ pub(super) fn action(
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Engine(jig_domain_core::engine::In::Hosting(
-            jig_domain_core::engine::host::Hosting::Act {
-                act: Box::new(ops::Act::one(
-                    ops::Actor::Run {
-                        call: jig_domain_core::CallKey {
-                            task: assignment.task,
-                            attempt: assignment.attempt,
-                            completion,
-                            position: 0,
-                        },
-                        reply: skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Run {
+                    call: jig_domain_core::CallKey {
+                        task: assignment.task,
+                        attempt: assignment.attempt,
+                        completion,
+                        position: 0,
                     },
-                    jig_domain_people::ApplicationScope::Project(1),
-                    action,
-                )),
-                carrying: None,
-                models: Box::new([]),
-            },
-        )),
+                    reply: skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
+                },
+                jig_domain_people::ApplicationScope::Project(1),
+                action,
+            )),
+            carrying: None,
+            models: Box::new([]),
+        })),
     );
 }
 
@@ -359,21 +355,19 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Engine(jig_domain_core::engine::In::Hosting(
-            jig_domain_core::engine::host::Hosting::Read {
-                reader: jig_domain_core::reads::Reader::Run {
-                    to: skein_lib::ReplyTo::new(Token::new(9_902)),
-                    key: jig_domain_core::CallKey {
-                        task: assignment.task,
-                        attempt: assignment.attempt,
-                        completion: 2,
-                        position: 0,
-                    },
-                    standing: jig_domain_core::reads::Standing::Itself,
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
+            reader: jig_domain_core::reads::Reader::Run {
+                to: skein_lib::ReplyTo::new(Token::new(9_902)),
+                key: jig_domain_core::CallKey {
+                    task: assignment.task,
+                    attempt: assignment.attempt,
+                    completion: 2,
+                    position: 0,
                 },
-                read: jig_domain_core::reads::Read::Recall { by: jig_domain_notes::Recall::Name { name }, page: 0 },
+                standing: jig_domain_core::reads::Standing::Itself,
             },
-        )),
+            read: jig_domain_core::reads::Read::Recall { by: jig_domain_notes::Recall::Name { name }, page: 0 },
+        })),
     );
     assert!(matches!(world.front().session.driver.world.answers.last(),
         Some((_, _, jig_domain_core::CallPart::NoteRecalled { entries, more: false }))
@@ -419,7 +413,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     world.front().session.driver.send(
         now,
         clock(now),
-        root::Event::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Act {
+        root::Event::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Run {
                     call: jig_domain_core::CallKey {

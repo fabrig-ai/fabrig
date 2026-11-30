@@ -255,7 +255,7 @@ fn a_person_alone_reads_and_keeps_their_preferences() {
         let [reads::PageRow::Note(note)] = page.rows.as_slice() else { panic!("only project knowledge") };
         assert_eq!(note.number, PROJECT_NOTE);
         assert_eq!(preference_rows(&world), before);
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(
             jig_core_world::fixtures::deployment_event(
                 1,
                 [90; 16],

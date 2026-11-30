@@ -295,7 +295,7 @@ fn a_read_whose_sign_in_ends_while_it_loads_is_signed_out() {
 }
 
 fn end_sign_in(world: &mut jig_core_world::world::World) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::SignOut {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(80_000)),
         sign_in: world.sign_in.expect("original sign-in"),
     })));
@@ -387,7 +387,7 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
 fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     let mut world = world(792);
     let task = chat_task(&world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,
@@ -438,7 +438,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let task = chat_task(&world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,

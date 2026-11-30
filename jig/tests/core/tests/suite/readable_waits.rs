@@ -306,7 +306,7 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         tracked: None,
     }]);
     let creator = tasks::Party::Deployment { project: PROJECT };
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
             reads_project: false,

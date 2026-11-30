@@ -172,16 +172,14 @@ impl Observer {
     pub fn inbound(&mut self, store: &Store, now: u64, event: &mut root::Event) -> Result<(), String> {
         match event {
             root::Event::Engine(
-                jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Act {
-                    act, carrying, ..
-                })
-                | jig_domain_core::engine::In::Application(jig_domain_core::engine::application::In::Act {
+                jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act { act, carrying, .. })
+                | jig_domain_core::Event::Application(jig_domain_core::engine::application::In::Act {
                     act,
                     carrying,
                     ..
                 }),
             ) => self.inner.inbound(|| store_view(store), now, act, carrying.as_ref())?,
-            root::Event::Engine(jig_domain_core::engine::In::Party(input)) => {
+            root::Event::Engine(jig_domain_core::Event::Party(input)) => {
                 self.inner.inbound_party(|| store_view(store), now, input)?;
             }
             _ => {}

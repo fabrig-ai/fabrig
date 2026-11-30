@@ -23,8 +23,8 @@ pub(crate) mod view;
 
 use crate::engine::application;
 use crate::engine::host::Hosting;
-use crate::engine::{Out, Peer};
-pub(crate) use crate::vocabulary::{Event, HoldingsNeed, Limits, Output, Timer, ToolKind};
+use crate::engine::{Peer, Request};
+pub(crate) use crate::vocabulary::{CoreEvent, HoldingsNeed, Limits, Output, Timer, ToolKind};
 use crate::{
     CallHolder, CallKey, CallPart, Core, RoutedCall,
     engine::party::{In as PartyIn, Out as PartyOut},
@@ -350,22 +350,22 @@ impl Core {
 }
 
 /// Route one child event and each sibling continuation within one core decision.
-pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: Event) -> Queue<Output> {
+pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queue<Output> {
     core.start_input();
     let phase = core.start_phase();
     #[expect(clippy::wildcard_enum_match_arm, reason = "only restore entrances and kind installation need validation")]
     match &event {
-        Event::Tasks(tasks::Event::Kinds { .. }) => unreachable!("connector kinds are declared at construction"),
+        CoreEvent::Tasks(tasks::Event::Kinds { .. }) => unreachable!("connector kinds are declared at construction"),
         _ if core.start_failure().is_some() => return Queue::uncapped(),
-        Event::Account(accounts::Event::Want) if phase.is_some() => return want_accounts(core, env),
-        Event::Account(accounts::Event::Restore { .. })
-        | Event::People(people::Event::Restore { .. })
-        | Event::Tasks(tasks::Event::Restore { .. })
+        CoreEvent::Account(accounts::Event::Want) if phase.is_some() => return want_accounts(core, env),
+        CoreEvent::Account(accounts::Event::Restore { .. })
+        | CoreEvent::People(people::Event::Restore { .. })
+        | CoreEvent::Tasks(tasks::Event::Restore { .. })
             if phase.is_some() =>
         {
             assert!(core.start_loading(), "rows load before Link and outside a seed commit");
         }
-        Event::SettingsCommit { .. } if phase.is_some() => unreachable!("the start commits settings itself"),
+        CoreEvent::SettingsCommit { .. } if phase.is_some() => unreachable!("the start commits settings itself"),
         _ => {}
     }
     decide(core, env, Work::Event(event))
@@ -494,7 +494,7 @@ fn step_topics(
         | topics::Up::Notice { .. }) => return decide(core, env, Work::Connector(connector, Up::Topics(up))),
     };
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(connector), Ask::Topics(answer))));
+    out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(connector), Ask::Topics(answer))));
     out
 }
 
@@ -568,8 +568,8 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
         for _ in 0..out.len() {
             let request = out.pop().expect("bounded restored accounts output");
             match request {
-                Output::Port(Out::Write(_)) => writes.push(request),
-                Output::Port(Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => {
+                Output::Port(Request::Write(_)) => writes.push(request),
+                Output::Port(Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
                     core.start.held.push(request);
                 }
             }
@@ -679,52 +679,54 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher for core events")]
-fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<Work>) -> Queue<Output> {
+fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Queue<Work>) -> Queue<Output> {
     let event = match stopping::gate(core, event) {
         Ok(event) => event,
         Err(answer) => return answer,
     };
     match event {
-        Event::Application(input) => route_application(core, env, work, input),
-        Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
-        Event::Act { act, carrying, models }
-        | Event::Party(PartyIn::Act { act, carrying, models })
-        | Event::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
+        CoreEvent::Application(input) => route_application(core, env, work, input),
+        CoreEvent::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
+        CoreEvent::Act { act, carrying, models }
+        | CoreEvent::Party(PartyIn::Act { act, carrying, models })
+        | CoreEvent::Hosting(Hosting::Act { act, carrying, models }) => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
             Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
         },
-        Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
-        Event::Hosting(Hosting::Subscribe { to, key, connector, topic, resources }) => {
+        CoreEvent::EffectStart { owner, connector, origin } => {
+            crate::effects::start(core, env, owner, connector, origin)
+        }
+        CoreEvent::Hosting(Hosting::Subscribe { to, key, connector, topic, resources }) => {
             effect::topics::subscribe(core, env, work, to, key, (connector, topic), &resources)
         }
-        Event::Party(PartyIn::SignIn { reply_to, .. }) if !core.ready() => {
+        CoreEvent::Party(PartyIn::SignIn { reply_to, .. }) if !core.ready() => {
             let mut out = Queue::uncapped();
-            out.push(Output::Port(Out::Held(Peer::Party(PartyOut::Reply {
+            out.push(Output::Port(Request::Held(Peer::Party(PartyOut::Reply {
                 to: reply_to,
                 reply: people::Reply::Again(people::Again::NotReady),
             }))));
             out
         }
-        Event::Party(PartyIn::SignIn { until, reply_to, identity, held }) => {
+        CoreEvent::Party(PartyIn::SignIn { until, reply_to, identity, held }) => {
             sign_in(core, env, work, reply_to, identity, held, until)
         }
-        Event::Party(PartyIn::PublicRead { reply, read }) => crate::public::reads::start(core, reply, read),
-        Event::PublicResume { read } => crate::public::reads::durable(core, env, read),
-        Event::Read { reader, read }
-        | Event::Party(PartyIn::Read { reader, read })
-        | Event::Hosting(Hosting::Read { reader, read }) => crate::reads::start(core, env, work, reader, read),
-        Event::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
+        CoreEvent::Party(PartyIn::PublicRead { reply, read }) => crate::public::reads::start(core, reply, read),
+        CoreEvent::PublicResume { read } => crate::public::reads::durable(core, env, read),
+        CoreEvent::Read { reader, read }
+        | CoreEvent::Party(PartyIn::Read { reader, read })
+        | CoreEvent::Hosting(Hosting::Read { reader, read }) => crate::reads::start(core, env, work, reader, read),
+        CoreEvent::Party(PartyIn::Watch { watcher, sign_in, subject, window }) => {
             open(core, env, watcher, sign_in, subject, window)
         }
-        Event::Party(PartyIn::WatchRun { watcher, sign_in, task, turn, offset }) => {
+        CoreEvent::Party(PartyIn::WatchRun { watcher, sign_in, task, turn, offset }) => {
             view::routes::open_run(core, env, watcher, sign_in, task, turn, offset)
         }
-        Event::Party(PartyIn::Unwatch { watcher }) => {
+        CoreEvent::Party(PartyIn::Unwatch { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else {
                 let mut out = Queue::uncapped();
-                out.push(Output::Port(Out::Held(Peer::Party(PartyOut::WatchEnded {
+                out.push(Output::Port(Request::Held(Peer::Party(PartyOut::WatchEnded {
                     watcher,
                     why: views::End::Unwatched,
                 }))));
@@ -732,46 +734,48 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             };
             route_view(core, env, views::Event::EndWatch { watcher, end: views::End::Unwatched })
         }
-        Event::Party(PartyIn::Delivered { watcher }) => {
+        CoreEvent::Party(PartyIn::Delivered { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
             route_view(core, env, views::Event::Delivered { watcher })
         }
-        Event::Party(PartyIn::StreamDelivered { watcher }) => {
+        CoreEvent::Party(PartyIn::StreamDelivered { watcher }) => {
             let Some(watcher) = core.watch_token(watcher) else { return Queue::uncapped() };
             view::routes::stream_delivered(core, env, watcher)
         }
-        Event::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),
-        Event::RunInput { run, attempt, turn, retry, offset, id, tool, input } => {
+        CoreEvent::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),
+        CoreEvent::RunInput { run, attempt, turn, retry, offset, id, tool, input } => {
             let written =
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };
             view::routes::run_input(core, env, written, id, tool, input)
         }
-        Event::RunText { run, attempt, turn, retry, offset, text, call } => {
+        CoreEvent::RunText { run, attempt, turn, retry, offset, text, call } => {
             let written =
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };
             view::routes::run_text(core, env, written, text, call)
         }
-        Event::Tasks(event @ tasks::Event::RunGuides { .. }) => route_tasks(core, env, work, event),
-        Event::Tasks(event) => {
+        CoreEvent::Tasks(event @ tasks::Event::RunGuides { .. }) => route_tasks(core, env, work, event),
+        CoreEvent::Tasks(event) => {
             let mut out = route_tasks(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
-        Event::Party(PartyIn::Whose { reply_to, sign_in }) => {
+        CoreEvent::People(people::Event::Act { .. }) => {
+            unreachable!("outside acts enter through CoreEvent::Act or Up::Act")
+        }
+        CoreEvent::Party(PartyIn::Whose { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::Whose { reply_to, sign_in })
         }
-        Event::Party(PartyIn::SignOut { reply_to, sign_in }) => {
+        CoreEvent::Party(PartyIn::SignOut { reply_to, sign_in }) => {
             route_people(core, env, work, people::Event::SignOut { reply_to, sign_in })
         }
-        Event::People(event) => route_people(core, env, work, event),
-        Event::Fleet(event) => {
+        CoreEvent::People(event) => route_people(core, env, work, event),
+        CoreEvent::Fleet(event) => {
             let mut out = route_fleet(core, env, work, event);
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::Hosting(Hosting::Decided { to, key, part }) => route_named_answer(core, to, key, part),
-        Event::Hosting(
+        CoreEvent::Hosting(Hosting::Decided { to, key, part }) => route_named_answer(core, to, key, part),
+        CoreEvent::Hosting(
             Hosting::Assembled(_)
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
@@ -780,9 +784,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         ) => {
             unreachable!("host continuations enter through the engine")
         }
-        Event::Account(event) => route_account(core, env, work, event),
-        Event::View(event) => route_view(core, env, event),
-        Event::Notes(event) => route_notes(core, env, work, event),
+        CoreEvent::Account(event) => route_account(core, env, work, event),
+        CoreEvent::View(event) => route_view(core, env, event),
+        CoreEvent::Notes(event) => route_notes(core, env, work, event),
     }
 }
 
@@ -798,7 +802,7 @@ fn route_application(
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
             let mut out = tag_task_outputs(core, env, child);
-            out.push(Output::Port(Out::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
             out
         }
         In::Charters(set) => core.take_project_charters(&env.limits, set),
@@ -975,7 +979,7 @@ pub(crate) fn deletion_people(core: &mut Core, env: &Env<Limits>, event: people:
 }
 
 /// Drain deletion's bounded sibling decisions without a new root input or extent.
-pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: Event, out: &mut Queue<Output>) {
+pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Output>) {
     let previous = core.deletions.route(true);
     let mut work = Queue::uncapped();
     work.push(Work::Event(event));

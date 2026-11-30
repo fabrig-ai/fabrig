@@ -3,7 +3,7 @@
 use super::{Joint, session::Session};
 use crate::{Settings, Test, Until, World};
 use jig_client_domain::contract as client;
-use jig_domain_core::engine::{In, host};
+use jig_domain_core::engine::host;
 use jig_domain_link::{AgentActivity, LinkUp, Operation, Phase};
 use jig_domain_people as people;
 use jig_fake_workers::Script;
@@ -26,7 +26,7 @@ fn report(world: &mut World<Test, Joint>, assignment: &jig_fake_workers::Assignm
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Engine(In::Host(
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
             host::Channel(Token::new(1)),
             host::In::Up(LinkUp::Activity {
                 run: Token::new(assignment.task),

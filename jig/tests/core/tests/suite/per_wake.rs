@@ -792,7 +792,7 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
             if end.task == task && end.attempt == attempt && end.end == tasks::End::Recheck
     )));
     world.restart_with(setup().configuration.expect("same configuration"));
-    world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,

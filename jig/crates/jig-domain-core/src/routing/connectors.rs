@@ -7,7 +7,7 @@ use super::{
     run::{briefs, delegation},
     stopping, task, view,
 };
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{Core, Limits, Output, judgements::Subject};
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -36,7 +36,7 @@ pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumb
         effects::EntryNumbers::Review => {
             if let Some(through) = core.counters.connector_candidate_ceiling() {
                 let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through });
-                out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(source), ask)));
+                out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(source), ask)));
             }
             return;
         }
@@ -48,7 +48,7 @@ pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumb
         }
     };
     let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryNumbered { request, entry });
-    out.push(Output::Port(Out::Ask(jig_domain_contract::Connector(source), ask)));
+    out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(source), ask)));
 }
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
@@ -59,11 +59,14 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             lifecycle::Up::Adopt { .. } => unreachable!("adoption preflight is answered by the engine port"),
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
             lifecycle::Up::Decided { request, outcome } => {
-                super::step_one(core, env, crate::Event::People(people::Event::Decided { request, outcome }), work)
+                super::step_one(core, env, crate::CoreEvent::People(people::Event::Decided { request, outcome }), work)
             }
-            lifecycle::Up::Collaborators { project, collaborators } => {
-                super::step_one(core, env, crate::Event::People(people::Event::Seed { project, collaborators }), work)
-            }
+            lifecycle::Up::Collaborators { project, collaborators } => super::step_one(
+                core,
+                env,
+                crate::CoreEvent::People(people::Event::Seed { project, collaborators }),
+                work,
+            ),
             lifecycle::Up::Adopted { project, name, role, home } => {
                 assert_resource_phase(core, name.connector);
                 crate::effects::adopted(core, &env.limits, project, name, role, home);
@@ -99,11 +102,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 stopping::empty()
             }
             resources::Up::PoolSlots { name, slots } => {
-                work.push(Work::Event(crate::Event::Tasks(tasks::Event::Slots { pool: name, slots })));
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Slots { pool: name, slots })));
                 stopping::empty()
             }
             resources::Up::Drift { task, resource } => {
-                work.push(Work::Event(crate::Event::Tasks(tasks::Event::HoldFrom {
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::HoldFrom {
                     task,
                     why: tasks::Hold::Drift,
                     source: Box::new(tasks::HoldSource::Resource(resource)),
@@ -139,7 +142,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 if let Some(topics::Up::Notice { task, word }) =
                     core.connector_news(task, subscription, class, words, env.wall)
                 {
-                    work.push(Work::Event(crate::Event::Tasks(tasks::Event::Notice { task, word })));
+                    work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Notice { task, word })));
                 }
                 stopping::empty()
             }
@@ -287,7 +290,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
 
 // Take the task event's entrance in this route, without using a sibling slot.
 fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Output> {
-    super::step_one(core, env, crate::Event::Tasks(event), work)
+    super::step_one(core, env, crate::CoreEvent::Tasks(event), work)
 }
 
 pub(crate) fn task_event(

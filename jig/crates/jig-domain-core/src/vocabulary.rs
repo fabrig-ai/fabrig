@@ -4,7 +4,7 @@ pub use jig_domain_core_vocabulary::vocabulary::*;
 
 use crate::{
     CallKey,
-    engine::{Class, Out, application, hosts::HostWork},
+    engine::{Class, Request, application, hosts::HostWork},
 };
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
@@ -30,7 +30,7 @@ pub(crate) enum Work {
         worker: Option<u32>,
         terminal: Box<jig_domain_fleet::Terminal>,
     },
-    Event(Event),
+    Event(CoreEvent),
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),
@@ -64,7 +64,7 @@ pub(crate) enum Work {
 /// One position in the batch selected by the core, before the hosts' port drains it.
 #[derive(Hash, Debug)]
 pub(crate) enum Output {
-    Port(Out),
+    Port(Request),
     Host(HostWork),
 }
 
@@ -72,8 +72,8 @@ impl Output {
     pub(crate) fn is_now(&self) -> bool {
         match self {
             Self::Port(out) => match out {
-                Out::Now(_) => true,
-                Out::Ask(..) | Out::Write(_) | Out::Held(_) => false,
+                Request::Now(_) => true,
+                Request::Ask(..) | Request::Write(_) | Request::Held(_) => false,
             },
             Self::Host(work) => work.is_now(),
         }
@@ -82,7 +82,7 @@ impl Output {
 
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
-pub enum Event {
+pub enum CoreEvent {
     Party(crate::engine::party::In),
     Hosting(crate::engine::host::Hosting),
     Application(application::In),
@@ -159,7 +159,7 @@ pub(crate) fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op) 
     )
 }
 
-impl Event {
+impl CoreEvent {
     /// Make one run operation in the project of its task.
     #[must_use]
     pub fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op, carrying: Option<Carrying>) -> Self {
@@ -398,7 +398,7 @@ fn notes_new_work(event: &notes::Event) -> bool {
 
 #[cfg(test)]
 mod admission_tests {
-    use super::Event;
+    use super::CoreEvent;
     use jig_domain_fleet as fleet;
     use jig_domain_notes as notes;
     use jig_domain_people as people;
@@ -459,7 +459,7 @@ mod admission_tests {
                 false,
             ),
         ] {
-            let event = Event::Notes(event);
+            let event = CoreEvent::Notes(event);
             assert_eq!(event.new_work(), new, "{event:?}");
         }
     }
@@ -468,11 +468,11 @@ mod admission_tests {
     fn completions_and_requests_have_distinct_admission() {
         let reply_to = ReplyTo::new(Token::new(1));
         for (event, new) in [
-            (Event::Application(crate::engine::application::In::Stopping), false),
-            (Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(1) }), false),
-            (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
+            (CoreEvent::Application(crate::engine::application::In::Stopping), false),
+            (CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(1) }), false),
+            (CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
-                Event::Act {
+                CoreEvent::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [1; 16] },
                         jig_domain_contract::requests::ApplicationScope::Own,
@@ -484,7 +484,7 @@ mod admission_tests {
                 true,
             ),
             (
-                Event::Application(crate::engine::application::In::Period {
+                CoreEvent::Application(crate::engine::application::In::Period {
                     project: 1,
                     period: 1,
                     budget: 0,

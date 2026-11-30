@@ -128,8 +128,8 @@ pub use crate::{
 };
 
 use effects::projections::finish_decision;
-use routing::{fire, step};
-use vocabulary::{Event, Output};
+pub use engine::{Engine, Event, Peer, Request, due, finish, fire, idle, next_deadline, reclaim, seal, step};
+use vocabulary::{CoreEvent, Output};
 
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,

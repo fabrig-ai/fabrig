@@ -5,9 +5,9 @@ use jig_core_world::world::World;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Connector, Up, effects};
+use jig_domain_core as core;
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::host::Assemble;
-use jig_domain_core::engine::{Out, Peer};
-use jig_domain_core::{self as core, engine::In};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -221,10 +221,12 @@ fn effect_outputs(
     domain: &mut core::engine::Engine,
     limits: &core::Limits,
     wall: skein_lib::Wall,
-    input: In,
-) -> Vec<Out> {
+    input: core::Event,
+) -> Vec<core::Request> {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
-    let In::Connector(Connector(connector), up) = input else { panic!("the effect fixture sends a connector answer") };
+    let core::Event::Connector(Connector(connector), up) = input else {
+        panic!("the effect fixture sends a connector answer")
+    };
     let mut out = answer_connector(domain, &env, connector, up);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
@@ -237,7 +239,7 @@ fn answer_deadline_outputs(
     domain: &mut core::engine::Engine,
     limits: &core::Limits,
     wall: skein_lib::Wall,
-) -> Vec<Out> {
+) -> Vec<core::Request> {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
     let mut out = skein_lib::Queue::uncapped();
     core::engine::fire(domain, &env, core::Timer::Answers, &mut out);
@@ -262,7 +264,7 @@ fn kept_effect(
         domain,
         limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Start {
                 owner,
@@ -270,12 +272,12 @@ fn kept_effect(
             }),
         ),
     );
-    assert!(started.iter().any(|row| matches!(row, Out::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) if *actual == owner)));
+    assert!(started.iter().any(|row| matches!(row, core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) if *actual == owner)));
     let kept = effect_outputs(
         domain,
         limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Described {
                 owner,
@@ -299,13 +301,13 @@ fn kept_effect(
         ),
     );
     assert!(
-        !kept
-            .iter()
-            .any(|row| matches!(row, Out::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { .. }))))
+        !kept.iter().any(
+            |row| matches!(row, core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { .. })))
+        )
     );
     kept.iter()
         .find_map(|row| {
-            if let Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Call(record)))) = row {
+            if let core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Call(record)))) = row {
                 if record.key == key { Some(record.part.clone()) } else { None }
             } else {
                 None
@@ -314,13 +316,13 @@ fn kept_effect(
         .expect("the effect's actual committed evidence")
 }
 
-fn deadline_answers(outputs: Vec<Out>) -> Vec<(u64, core::CallKey, core::CallPart)> {
+fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, core::CallPart)> {
     outputs
         .into_iter()
         .map(|row| {
-            assert!(!matches!(row, Out::Write(_)), "a deadline makes no new commit");
+            assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
-                Out::Held(held) => {
+                core::Request::Held(held) => {
                     if let Peer::Hosting(Assemble::Answer { to, key, part }) = held {
                         (to.into_token().raw(), key, part)
                     } else {
@@ -328,7 +330,7 @@ fn deadline_answers(outputs: Vec<Out>) -> Vec<(u64, core::CallKey, core::CallPar
                     }
                 }
 
-                Out::Write(_) | Out::Ask(_, _) | Out::Now(_) => {
+                core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }
@@ -400,7 +402,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         &mut domain,
         &limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Start {
                 owner: duplicate_owner,
@@ -412,14 +414,14 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
             }),
         ),
     );
-    assert!(!duplicate.iter().any(|row| matches!(row, Out::Write(_) | Out::Held(_))));
+    assert!(!duplicate.iter().any(|row| matches!(row, core::Request::Write(_) | core::Request::Held(_))));
     assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(10)));
     let core::CallPart::Effect { entry, .. } = second else { panic!("kept second effect") };
     let made = effect_outputs(
         &mut domain,
         &limits,
         Wall::from_nanos(1),
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Outbox {
                 entry,
@@ -431,7 +433,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
     let made_answers: Vec<_> = made
         .into_iter()
         .filter_map(|row| {
-            if let Out::Held(Peer::Hosting(Assemble::Answer { to, key, part })) = row {
+            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part })) = row {
                 Some((to.into_token().raw(), key, part))
             } else {
                 None
@@ -469,7 +471,7 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
     jig_domain_core::engine::step(
         &mut domain,
         &env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
                 reply: ReplyTo::new(Token::new(322)),
@@ -518,7 +520,7 @@ fn an_unauthorized_grant_reaches_the_accounts_child() {
     let before = assignment(&world).grants[0];
     assert_eq!(before.generation, 1);
     let current = assignment(&world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Unauthorized {
             run: Token::new(current.task),
@@ -543,7 +545,7 @@ fn a_workers_limit_reaches_the_accounts_child_and_holds_its_charter_until_the_re
         (current.task, current.attempt, current.grants[0].account)
     };
     let reset = Duration::from_secs(5);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
             run: Token::new(run),

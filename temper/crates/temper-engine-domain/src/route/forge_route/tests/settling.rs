@@ -138,7 +138,7 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         let outputs = crate::engine::fire(&mut domain.engine, &env, timer);
         for output in &outputs {
-            if let jig_domain_core::engine::Out::Ask(
+            if let jig_domain_core::Request::Ask(
                 _,
                 jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::Start { context, .. }),
             ) = output

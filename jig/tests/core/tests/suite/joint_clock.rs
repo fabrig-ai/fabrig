@@ -238,7 +238,7 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
 }
 
 fn read(world: &mut World, number: u64, value: core::reads::Read) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(number)),
             sign_in: world.sign_in.expect("signed in"),
@@ -298,7 +298,7 @@ fn check_source_documents(world: &World, reset: Wall) {
 }
 
 fn ready_worker(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -348,7 +348,7 @@ fn source_wall_survives_held_reads_and_a_new_restore_origin() {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     world.set_clock(Time::from_nanos(1_000_000_000), Wall::from_nanos(10_000_000_000));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
             run: Token::new(task),

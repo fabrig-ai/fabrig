@@ -1180,7 +1180,7 @@ pub(crate) fn seal_header(
     }
     let mut outputs = Queue::with_capacity(1);
     engine::seal(engine, wrote, &mut outputs);
-    let Some(engine::Out::Write(engine::store::Write::Save(jig_domain_core::Record::Core(
+    let Some(engine::Request::Write(engine::store::Write::Save(jig_domain_core::Record::Core(
         jig_domain_core::CoreRecord::Deployment(header),
     )))) = outputs.pop()
     else {
@@ -1594,7 +1594,7 @@ fn released_into(
             }
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(*hosting))),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::Event::Hosting(*hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

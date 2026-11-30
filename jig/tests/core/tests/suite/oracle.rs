@@ -166,7 +166,7 @@ fn a_dead_hosts_runtime_observation_is_rebuilt() {
     let mut world = World::new(Setup { seed: 1904, ..Setup::default() });
     let assigned = world.assigned.as_ref().expect("assigned task");
     let (run, attempt) = (Token::new(assigned.task), Token::new(assigned.attempt));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
             run,
@@ -191,7 +191,7 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1915, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
             run: Token::new(task),
@@ -214,7 +214,7 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1916, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
             run: Token::new(task),

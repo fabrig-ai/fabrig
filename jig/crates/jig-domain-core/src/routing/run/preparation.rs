@@ -2,9 +2,9 @@
 //! notes and account children (`domain/engine/vocabulary.md`, section 1.4, and `domain/engine/executors-transcripts.md`, section 1).
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
-    Assignment, ClaimedRun, Core, Event, Limits, Output, RunCharter, RunProof,
+    Assignment, ClaimedRun, Core, CoreEvent, Limits, Output, RunCharter, RunProof,
     engine::store,
     routing::{NoteRoute, Work},
 };
@@ -303,7 +303,7 @@ pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
 pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
-    work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task, why })));
     out
 }
 
@@ -321,7 +321,7 @@ pub(super) fn wait_for_readiness(
 pub(super) fn wait_for_preparation(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queue<Output> {
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
-    work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationWaiting { task })));
     out
 }
 
@@ -374,7 +374,7 @@ pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<W
             .expect("admitted note resource scope room");
     }
     let owner = core.begin_note_route(NoteRoute::Brief { task });
-    work.push(Work::Event(Event::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.lines })));
+    work.push(Work::Event(CoreEvent::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.lines })));
     out
 }
 
@@ -594,7 +594,7 @@ fn prepare_agent(
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let number = context.task;
-    work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Prepare {
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
         task: number,
     })));
@@ -640,7 +640,7 @@ pub(crate) fn route_activate(
                 }
                 Err(crate::RunAdmission::Wait(_)) => unreachable!("a due job has passed admission"),
                 Err(crate::RunAdmission::Hold(why)) => {
-                    work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
+                    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task: number, why })));
                 }
                 Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
             }
@@ -649,12 +649,15 @@ pub(crate) fn route_activate(
             if let Some(step) = context.previous_attempt.checked_add(1) {
                 core.tasks.offer_procedure(&context);
                 let chat = core.tasks.served_chat(number);
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Procedures(contract::procedures::Ask::Start { context, step, chat }),
                 )));
             } else {
-                work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why: tasks::Hold::Effects })));
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold {
+                    task: number,
+                    why: tasks::Hold::Effects,
+                })));
             }
         }
         tasks::Executor::Agent { .. } => match core.run_admission(&context, env.wall, Box::new([])) {
@@ -665,7 +668,7 @@ pub(crate) fn route_activate(
             }
             crate::RunAdmission::Wait(_) => unreachable!("a due agent has passed admission"),
             crate::RunAdmission::Hold(why) => {
-                work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task: number, why })));
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task: number, why })));
             }
         },
     }
@@ -681,7 +684,7 @@ pub(crate) fn route_preparation_failed(
     let mut out = Queue::uncapped();
     clear_failed_preparation(core, task, &mut out);
     let event = preparation_failure(task, failure, &mut out);
-    work.push(Work::Event(Event::Tasks(event)));
+    work.push(Work::Event(CoreEvent::Tasks(event)));
     out
 }
 
@@ -697,7 +700,7 @@ pub(crate) fn clear_failed_preparation(core: &mut Core, task: u64, out: &mut Que
 pub(crate) fn preparation_failure(task: u64, failure: brief::GatherFailure, out: &mut Queue<Output>) -> tasks::Event {
     let reason = failure.reason();
     let fate = failure.fate;
-    out.push(Output::Port(Out::Now(Peer::Application(application::Out::BriefFailed { task, failure }))));
+    out.push(Output::Port(Request::Now(Peer::Application(application::Out::BriefFailed { task, failure }))));
     match fate {
         brief::GatherFate::Capacity => tasks::Event::PreparationPaused { task, reason },
         brief::GatherFate::Transient => {
@@ -789,9 +792,9 @@ fn transcript_unread(core: &mut Core, work: &mut Queue<Work>, task: u64) -> Queu
             },
         );
         if let Some(proof) = core.proofs.get(&task) {
-            out.push(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::RunProof(
-                proof.clone(),
-            ))))));
+            out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+                crate::CoreRecord::RunProof(proof.clone()),
+            )))));
         }
         return out;
     }

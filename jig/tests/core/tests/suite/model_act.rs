@@ -44,7 +44,7 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -63,7 +63,7 @@ fn entry(world: &World, number: u32) -> s::CatalogueModel {
     value.as_ref().clone()
 }
 fn act(world: &mut World, signed: u64, key: u8, act: ModelAct) -> people::Reply {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -161,7 +161,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     let (mut world, signed) = setup(1);
     super::models::host(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
@@ -169,9 +169,9 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     })));
     let initial = std::mem::take(&mut world.client_peer.as_mut().unwrap().delivered);
     assert_eq!(initial.len(), 1);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -206,7 +206,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
             other => panic!("unexpected picker publication: {other:?}"),
         }
     }
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     let same =
         s::Item { setting: s::Setting::Model(1), edit: s::Edit::Set(s::Value::Model(Box::new(entry(&world, 1)))) };
     assert_eq!(

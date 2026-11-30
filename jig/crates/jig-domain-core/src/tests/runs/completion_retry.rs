@@ -1,11 +1,11 @@
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u32, text: &[u8]) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
-        Event::RunText {
+        CoreEvent::RunText {
             run: Token::new(1),
             attempt: Token::new(attempt),
             turn: 1,
@@ -18,7 +18,7 @@ fn report(core: &mut Core, limits: &Limits, attempt: u64, retry: u32, offset: u3
 }
 fn current_stream(out: &[Output]) -> &Output {
     for request in out {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Party(crate::engine::party::Out::RunText { .. }) = now
         {
             return request;
@@ -32,15 +32,15 @@ fn is_empty(out: &[Output]) -> bool {
 fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
-            Output::Port(Out::Write(..)) => return true,
-            Output::Port(Out::Ask(..) | Out::Held(..) | Out::Now(..)) | Output::Host(_) => {}
+            Output::Port(Request::Write(..)) => return true,
+            Output::Port(Request::Ask(..) | Request::Held(..) | Request::Now(..)) | Output::Host(_) => {}
         }
     }
     false
 }
 fn has_watch_end(out: &[Output]) -> bool {
     for request in out {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::WatchEnded { .. }) = held
         {
             return true;
@@ -57,7 +57,7 @@ fn an_unwatched_empty_retry_opens_as_its_current_supplied_identity() {
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::WatchRun {
+        CoreEvent::Party(crate::engine::party::In::WatchRun {
             watcher: Token::new(30),
             sign_in: 10,
             task: 1,
@@ -77,16 +77,19 @@ fn the_last_watch_can_close_and_reopen_after_an_unwatched_retry() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
     );
-    let ended =
-        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }));
+    let ended = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }),
+    );
     assert!(has_watch_end(&ended));
     report(&mut core, &limits, 7, 1, 0, b"replacement");
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(31),
             sign_in: 10,
             subject: Watched::Run { task: 1 },
@@ -118,27 +121,27 @@ fn opaque_content_calls_are_attempt_fenced_without_deriving_a_text_turn() {
     let stale = watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(6), call: call.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(6), call: call.clone() },
     );
     assert!(is_empty(&stale));
     let supplied = watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
     );
     assert!(is_empty(&supplied), "unwatched content decides nothing");
     report(&mut core, &limits, 6, 99, 0, b"stale activation");
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(30),
             sign_in: 10,
             subject: Watched::Run { task: 1 },
             window: window(),
         }),
     );
-    let Output::Port(Out::Now(now)) = current_stream(&opened) else { panic!("now stream") };
+    let Output::Port(Request::Now(now)) = current_stream(&opened) else { panic!("now stream") };
     let Peer::Party(crate::engine::party::Out::RunText { turn, text, call: Some(shown), .. }) = now else {
         panic!("opaque current call")
     };
@@ -160,14 +163,14 @@ fn content_call(id: &[u8]) -> views::Call {
 fn delivered_run(out: &[Output]) -> Option<&Run> {
     for request in out {
         match request {
-            Output::Port(Out::Held(held)) => {
+            Output::Port(Request::Held(held)) => {
                 if let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held
                     && let Document::Run(run) = document.as_ref()
                 {
                     return Some(run);
                 }
             }
-            Output::Port(Out::Write(..) | Out::Ask(..) | Out::Now(..)) | Output::Host(_) => {}
+            Output::Port(Request::Write(..) | Request::Ask(..) | Request::Now(..)) | Output::Host(_) => {}
         }
     }
     None
@@ -181,7 +184,7 @@ fn a_call_only_report_makes_a_paced_run_document_without_inventing_a_text_turn()
     let out = watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
     );
     let shown = delivered_run(&out).expect("current call changes the ordinary paced document");
     assert_eq!((shown.task, shown.attempt, shown.committed_turn), (1, Some(7), 0));
@@ -195,18 +198,19 @@ fn a_call_only_report_makes_a_paced_run_document_without_inventing_a_text_turn()
     let held = watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: later.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: later.clone() },
     );
     assert!(is_empty(&held), "one whole run document remains in flight");
     let taken = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     );
     let latest = delivered_run(&taken).expect("taking the old document releases current state");
     assert!(latest.writing.is_none());
     assert_eq!(latest.call.as_ref().unwrap().identity, later.identity);
-    let stale = watch_outputs(&mut core, &limits, Event::RunCall { run: Token::new(1), attempt: Token::new(6), call });
+    let stale =
+        watch_outputs(&mut core, &limits, CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(6), call });
     assert!(is_empty(&stale));
 }
 
@@ -218,14 +222,14 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
     watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
     );
     core.proofs.get_mut(&1).unwrap().turn = Some(TurnProof { turn: 1, cumulative: 0, read: None });
     finish_watch_outputs(&mut core, &limits);
     let opened = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(30),
             sign_in: 10,
             subject: Watched::Run { task: 1 },
@@ -237,12 +241,12 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
     assert!(shown.writing.is_none());
     assert_eq!(shown.call.as_ref().unwrap().identity, call.identity);
     assert_eq!(shown.call.as_ref().unwrap().began, Some(Wall::EPOCH));
-    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }));
+    watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(30) }));
     finish_watch_outputs(&mut core, &limits);
     let reopened = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: Token::new(31),
             sign_in: 10,
             subject: Watched::Run { task: 1 },
@@ -252,7 +256,7 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
     assert_eq!(delivered_run(&reopened).unwrap().call, shown.call);
     core.proofs.get_mut(&1).unwrap().terminal =
         Some(TerminalRecord { task: 1, attempt: 7, cumulative: 0, end: tasks::End::Parked });
-    watch_outputs(&mut core, &limits, Event::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(tasks::Event::Hold { task: 1, why: tasks::Hold::Budget }));
     finish_watch_outputs(&mut core, &limits);
     let Document::Run(ended) = make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH).unwrap()
     else {
@@ -264,7 +268,7 @@ fn committed_main_text_keeps_its_independent_call_on_reopen_and_end_releases_it(
     assert!(is_empty(&watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call }
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call }
     )));
 }
 
@@ -276,7 +280,7 @@ fn assert_current_call_clear_is_delivered(turn: u32, retry: u32) {
     let shown = watch_outputs(
         &mut core,
         &limits,
-        Event::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
+        CoreEvent::RunCall { run: Token::new(1), attempt: Token::new(7), call: call.clone() },
     );
     let old = delivered_run(&shown).expect("whole current call is in flight");
     assert_eq!(old.call.as_ref().unwrap().identity, call.identity);
@@ -285,7 +289,7 @@ fn assert_current_call_clear_is_delivered(turn: u32, retry: u32) {
     let replaced = watch_outputs(
         &mut core,
         &limits,
-        Event::RunText {
+        CoreEvent::RunText {
             run: Token::new(1),
             attempt: Token::new(7),
             turn,
@@ -301,7 +305,7 @@ fn assert_current_call_clear_is_delivered(turn: u32, retry: u32) {
     let taken = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
+        CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(30) }),
     );
     let current = delivered_run(&taken).expect("taking the old document releases the actual call clear");
     assert_eq!((current.attempt, current.committed_turn), (Some(7), 0));

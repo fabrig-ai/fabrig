@@ -137,7 +137,7 @@ fn deleted_world(seed: u64) -> World {
         ),
     );
     crate::parking::finish_and_close(&mut world, 7, b"retained result", 59);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: PROJECT,
         period: 2,
         budget: 1000,
@@ -205,9 +205,13 @@ fn deleted_world(seed: u64) -> World {
 }
 
 fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_world::fixtures::deployment_event(1, [key; 16], ReplyTo::new(Token::new(u64::from(key))), scope, op),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(u64::from(key))),
+        scope,
+        op,
+    ))));
 }
 
 fn remove(world: &mut World, key: u8) {
@@ -282,7 +286,7 @@ fn restart_world(world: &mut World) {
         })
         .collect();
     if !hosting.is_empty() {
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(Token::new(7)),
             jig_domain_core::engine::host::In::Hello {
                 worker: 0,
@@ -765,7 +769,7 @@ fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4]
 
 fn watch_end(world: &mut World, project: u32, watcher: u64) -> core::WatchRefusal {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Query {

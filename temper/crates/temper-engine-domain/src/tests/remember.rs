@@ -353,7 +353,7 @@ fn a_remember_call_keeps_changes_and_drops_by_place() {
         let (mut domain, env, key) = root(tasks::Party::Person(PERSON));
         call(&mut domain, &env, key, action);
         load(&mut domain, count, true);
-        let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Act {
+        let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
             act,
             carrying: None,
             ..

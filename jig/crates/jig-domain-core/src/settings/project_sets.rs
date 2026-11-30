@@ -1,7 +1,7 @@
 //! Project charter retention (jig/docs/design/domain/engine/project-charters.md, 2–4 and 8).
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, ProjectCharters, ProjectChartersFault, Record, Write};
 use skein_lib::{List, Queue};
 
@@ -43,7 +43,7 @@ impl Core {
             self.erase_project_charters((project, previous), &mut out);
         }
         self.tasks.set_project_charters(project, revision);
-        out.push(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(
             super::Record::ProjectCharters(set.clone()),
         ))))));
         assert!(self.project_charter_sets.insert((project, revision), set) == Ok(None), "project and task slots");
@@ -114,7 +114,7 @@ impl Core {
 
     fn erase_project_charters(&mut self, key: SetKey, out: &mut Queue<Output>) {
         if self.project_charter_sets.remove(&key).is_some() {
-            out.push(Output::Port(Out::Write(Write::Erase(record_key(key)))));
+            out.push(Output::Port(Request::Write(Write::Erase(record_key(key)))));
         }
     }
 }
@@ -125,6 +125,10 @@ fn record_key((project, revision): SetKey) -> Key {
 
 pub(crate) fn refused(project: u32, revision: u64, fault: ProjectChartersFault) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Now(Peer::Application(application::Out::ChartersRefused { project, revision, fault }))));
+    out.push(Output::Port(Request::Now(Peer::Application(application::Out::ChartersRefused {
+        project,
+        revision,
+        fault,
+    }))));
     out
 }

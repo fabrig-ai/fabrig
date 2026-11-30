@@ -5,7 +5,7 @@ use jig_core_world::world::{Setup, World};
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{
     self as core,
-    engine::{self, In, Out, Peer, host},
+    engine::{self, Peer, host},
     reads::{Answer, Read, Reader, RunReadKind, Standing, TaskTextField, Why},
 };
 use jig_domain_notes as notes;
@@ -13,12 +13,12 @@ use jig_domain_people as people;
 use jig_test_domain as root;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
-fn step(world: &mut World, input: In) -> Queue<Out> {
+fn step(world: &mut World, input: core::Event) -> Queue<core::Request> {
     let cap = world.env().limits.core.call_answer_bytes;
     step_with_answer_cap(world, input, cap)
 }
 
-fn step_with_answer_cap(world: &mut World, input: In, cap: u32) -> Queue<Out> {
+fn step_with_answer_cap(world: &mut World, input: core::Event, cap: u32) -> Queue<core::Request> {
     let env = world.env();
     let mut out = Queue::uncapped();
     let limits = core::Limits { call_answer_bytes: cap, ..env.limits.core };
@@ -26,9 +26,9 @@ fn step_with_answer_cap(world: &mut World, input: In, cap: u32) -> Queue<Out> {
     out
 }
 
-fn related_text(world: &mut World, input: In, expected: core::CallKey) -> (ReplyTo, Answer) {
+fn related_text(world: &mut World, input: core::Event, expected: core::CallKey) -> (ReplyTo, Answer) {
     let mut out = step(world, input);
-    let Some(Out::Now(Peer::Hosting(Assemble::Read { to, key, kind: RunReadKind::RelatedTaskText, answer }))) =
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Read { to, key, kind: RunReadKind::RelatedTaskText, answer }))) =
         out.pop()
     else {
         panic!("immediate related task answer: {out:?}");
@@ -54,7 +54,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
     let applied = world.store.applied;
     let (_, from_root) = related_text(
         &mut world,
-        In::Hosting(host::Hosting::Read {
+        core::Event::Hosting(host::Hosting::Read {
             reader: Reader::Run { to: ReplyTo::new(ROOT_REPLY), key, standing: Standing::Itself },
             read: read.clone(),
         }),
@@ -62,7 +62,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
     );
     let (to, from_host) = related_text(
         &mut world,
-        In::Host(
+        core::Event::Host(
             CHANNEL,
             host::In::Call(Box::new(host::Call {
                 run: Token::new(key.task),
@@ -89,7 +89,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
     assert!(!text.words.bytes.is_empty());
     let mut out = step(
         &mut world,
-        In::Hosting(host::Hosting::Answered {
+        core::Event::Hosting(host::Hosting::Answered {
             to,
             answer: Some(core::SettledCall {
                 serial: 0,
@@ -98,7 +98,10 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
             }),
         }),
     );
-    assert!(matches!(out.pop(), Some(Out::Now(Peer::Host(CHANNEL, host::Down::Relayed { answer: Some(_), .. })))));
+    assert!(matches!(
+        out.pop(),
+        Some(core::Request::Now(Peer::Host(CHANNEL, host::Down::Relayed { answer: Some(_), .. })))
+    ));
     assert!(out.is_empty());
     assert_eq!(world.store.applied, applied);
     world.broken();
@@ -115,14 +118,15 @@ fn a_run_task_text_uses_the_named_room_up_to_the_engine_cap() {
     for (room, bytes) in [(3, 3), (CAP, CAP), (CAP + 1, CAP)] {
         let mut out = step_with_answer_cap(
             &mut world,
-            In::Hosting(host::Hosting::Read {
+            core::Event::Hosting(host::Hosting::Read {
                 reader: Reader::Run { to: ReplyTo::new(Token::new(800)), key, standing: Standing::Itself },
                 read: Read::RelatedTaskText { task, field: TaskTextField::Specification, from: 0, room },
             }),
             CAP,
         );
-        let Some(Out::Now(Peer::Hosting(Assemble::Read { answer, kind: RunReadKind::RelatedTaskText, .. }))) =
-            out.pop()
+        let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
+            answer, kind: RunReadKind::RelatedTaskText, ..
+        }))) = out.pop()
         else {
             panic!("task read: {out:?}");
         };
@@ -213,12 +217,14 @@ fn recall_replays_the_record_without_loading_notes_again() {
     let retry = Token::new(900);
     let mut out = step(
         &mut world,
-        In::Hosting(host::Hosting::Read {
+        core::Event::Hosting(host::Hosting::Read {
             reader: Reader::Run { to: ReplyTo::new(retry), key, standing: Standing::Itself },
             read: Read::Recall { by: notes::Recall::Name { name }, page: 0 },
         }),
     );
-    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay }))) = out.pop() else {
+    let Some(core::Request::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay }))) =
+        out.pop()
+    else {
         panic!("replayed answer, not a notes load");
     };
     assert_eq!((echoed, repeated, replay), (ReplyTo::new(retry), key, part));

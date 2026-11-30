@@ -4,7 +4,6 @@ use jig_core_world::fixtures;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
-use jig_domain_core::engine::Out;
 use jig_domain_core::engine::application;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{self as core, reads};
@@ -183,14 +182,14 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
         },
     )));
     for project in [PROJECT, OTHER_PROJECT] {
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
             project,
             period: 1,
             budget: 100,
             next: None,
         })));
     }
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -366,7 +365,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         jig_domain_core::engine::step(
             world.domain.engine_mut(),
             &env.with(env.limits.core),
-            jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Read {
+            jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
                 reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
                 read: reads::Read::Application {
                     scope: people::ApplicationScope::Project(project),
@@ -379,7 +378,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         );
         let output = out.pop().expect("connector read or unknown");
         if allowed {
-            let Out::Ask(
+            let core::Request::Ask(
                 jig::Connector(connector),
                 jig::Ask::Parts(jig::parts::Ask::Read { reply, scope, read, party, window: received }),
             ) = output
@@ -393,7 +392,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
             assert_eq!(party, PERSON);
             assert_eq!(received, window);
         } else {
-            let Out::Now(core::engine::Peer::Hosting(Assemble::Read {
+            let core::Request::Now(core::engine::Peer::Hosting(Assemble::Read {
                 kind: reads::RunReadKind::Requester,
                 answer,
                 ..

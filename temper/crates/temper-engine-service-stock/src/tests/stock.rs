@@ -1302,9 +1302,9 @@ fn stock_charters_put_revised_requests_and_answers_first() {
     let implementer = crate::stock::charter_set().implementer.expect("implementer text");
     assert!(implementer.lines().any(|line| line == "- **Your change's current spec and rulings end your spec:** its number and spec revision, each amendment's reason and each answer given on it. They outrank its original request, the pull request's title and body, and CI's and reviews' remarks, which are supporting evidence."));
     assert_eq!(
-        implementer.lines().find(|line| line.starts_with("- **In repairs and resolutions,**")),
+        implementer.lines().find(|line| line.starts_with("- **jig_domain_core::Event repairs and resolutions,**")),
         Some(
-            "- **In repairs and resolutions,** keep the requested change and unrelated base content, appended lines and blank lines included, and each side's intended deletions and renames: a file the base deleted stays deleted unless the requested change needs it, and you ask your requester why it went before you restore it. Restore losses a review names; never remove content just to pass a check, and keeping an intended deletion removes none; unless its current spec or a ruling says otherwise: your spec ends with them, and they come before its original request and this rule. Your result says, for each file deleted or renamed on either side, whether you kept the deletion or restored the file, and why."
+            "- **jig_domain_core::Event repairs and resolutions,** keep the requested change and unrelated base content, appended lines and blank lines included, and each side's intended deletions and renames: a file the base deleted stays deleted unless the requested change needs it, and you ask your requester why it went before you restore it. Restore losses a review names; never remove content just to pass a check, and keeping an intended deletion removes none; unless its current spec or a ruling says otherwise: your spec ends with them, and they come before its original request and this rule. Your result says, for each file deleted or renamed on either side, whether you kept the deletion or restored the file, and why."
         )
     );
 }
@@ -1520,7 +1520,7 @@ fn stock_and_init_admit_the_landing_procedure_and_its_effects() {
 fn a_stock_landing_can_start_its_prepare_job() {
     use jig_domain_core::{
         Delegate, ProcedureStep, StepEnd,
-        engine::{Engine, In, Out, step},
+        engine::{Engine, step},
     };
     use jig_domain_tasks as tasks;
     use skein_lib::{Env, Queue, Time, Wall};
@@ -1548,7 +1548,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Application(jig_domain_core::engine::application::In::Period {
+        jig_domain_core::Event::Application(jig_domain_core::engine::application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
@@ -1562,9 +1562,10 @@ fn a_stock_landing_can_start_its_prepare_job() {
         let mut reply = Queue::uncapped();
         let request = skein_lib::Token::new(1);
         let ask = procedures::SeedAsk::Procedure { project: 1 };
-        let input = In::Connector(Connector(1), Up::Procedures(procedures::Up::Seed { request, ask }));
+        let input =
+            jig_domain_core::Event::Connector(Connector(1), Up::Procedures(procedures::Up::Seed { request, ask }));
         step(&mut jig, &env, input, &mut reply);
-        let Some(Out::Ask(
+        let Some(jig_domain_core::Request::Ask(
             Connector(1),
             Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed) }),
         )) = reply.pop()
@@ -1590,7 +1591,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         contract: tasks::Contract::Report { words: prepare.result },
         holdings: Box::new([]),
     };
-    let input = In::Connector(
+    let input = jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Repair(Box::new(repair))),
     );
@@ -1633,7 +1634,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Step {
                 task,
@@ -1651,7 +1652,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     );
     let mut refused = None;
     while let Some(output) = out.pop() {
-        if let Out::Ask(
+        if let jig_domain_core::Request::Ask(
             _,
             jig_domain_contract::Ask::Procedures(jig_domain_contract::procedures::Ask::StepRefused { why, .. }),
         ) = output
@@ -1664,7 +1665,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(
         &mut jig,
         &env,
-        In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(1),
             jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::ProcedureHoldings {
                 task,

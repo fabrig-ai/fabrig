@@ -2,7 +2,7 @@
 use crate::engine::Peer;
 use crate::engine::host::Assemble;
 use crate::{
-    engine::{self, Class, Engine, In, Out},
+    engine::{self, Class, Engine, Event, Request},
     routing::flight::{Flight, Internal},
     tests::*,
 };
@@ -62,7 +62,7 @@ fn pending(core: &mut Core, limits: &Limits) -> Token {
 
 fn outcome(out: &Queue<Output>) -> people::Outcome {
     for row in out {
-        if let Output::Port(Out::Held(held)) = row
+        if let Output::Port(Request::Held(held)) = row
             && let Peer::Party(engine::party::Out::Reply { to, reply: people::Reply::Outcome(outcome) }) = held
         {
             assert_eq!(*to, ReplyTo::new(Token::new(77)));
@@ -85,7 +85,7 @@ fn pending_call(core: &mut Core) {
 }
 
 fn kept_call(out: &mut Queue<Output>) -> CallRecord {
-    let Some(Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Call(row)))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Call(row)))))) = out.pop() else {
         panic!("a call row commits before its answer")
     };
     assert_eq!(row.key, key());
@@ -103,7 +103,7 @@ fn an_unknown_done_is_ignored_and_an_unknown_refusal_returns_the_payload() {
         &limits,
         tasks::Request::Refused { reply_to: ReplyTo::new(token), problem: problem.clone() },
     );
-    let Some(Output::Port(Out::Now(now))) = out.pop() else { panic!("payload refusal") };
+    let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("payload refusal") };
     let Peer::Application(application::Out::RequestRefused { request, problem: found }) = now else {
         panic!("unknown payload refused")
     };
@@ -125,7 +125,7 @@ fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
     assert_eq!(core.flights.len(), 1);
     let mut out = outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(current) });
     assert_eq!(kept_call(&mut out).part, CallPart::Introduced);
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("named answer") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("named answer") };
     let Peer::Hosting(Assemble::Answer { to, key: named, part }) = held else { panic!("call continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(named, key());
@@ -233,14 +233,16 @@ fn an_effect_proposal_refusal_drops_the_connector_owner_before_answering_the_cal
         &limits,
         tasks::Request::Refused { reply_to: ReplyTo::new(token), problem: problem.clone() },
     );
-    let Some(Output::Port(Out::Ask(Connector(1), contract::Ask::Effects(contract::effects::Ask::Drop { owner, .. })))) =
-        out.pop()
+    let Some(Output::Port(Request::Ask(
+        Connector(1),
+        contract::Ask::Effects(contract::effects::Ask::Drop { owner, .. }),
+    ))) = out.pop()
     else {
         panic!("effect dropped first")
     };
     assert_eq!(owner, Token::new(88));
     assert_eq!(kept_call(&mut out).part, CallPart::ProposalRefused(problem.clone()));
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("call refused next") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("call refused next") };
     let Peer::Hosting(Assemble::Answer { to, part, .. }) = held else { panic!("named proposal refusal") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(part, CallPart::ProposalRefused(problem));
@@ -263,8 +265,10 @@ fn a_procedure_proposal_refusal_uses_its_owner_and_retires_the_followup() {
             problem: tasks::Problem::new(Some(1), tasks::Refusal::Unknown),
         },
     );
-    let Some(Output::Port(Out::Ask(Connector(1), contract::Ask::Effects(contract::effects::Ask::Drop { owner, .. })))) =
-        out.pop()
+    let Some(Output::Port(Request::Ask(
+        Connector(1),
+        contract::Ask::Effects(contract::effects::Ask::Drop { owner, .. }),
+    ))) = out.pop()
     else {
         panic!("procedure owner refused")
     };
@@ -311,7 +315,7 @@ fn person_and_task_escalations_choose_their_own_terminal() {
         },
     );
     assert_eq!(kept_call(&mut out).part, CallPart::PassedUp { task: 4 });
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("task escalation answer") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("task escalation answer") };
     let Peer::Hosting(Assemble::Answer { to, part, .. }) = held else { panic!("task escalation continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(part, CallPart::PassedUp { task: 4 });
@@ -332,7 +336,7 @@ fn internal_repair_and_delegate_refusals_notify_only_resource_connectors() {
             },
         );
         {
-            let Some(Output::Port(Out::Ask(Connector(2), ask))) = out.pop() else { panic!("connector refusal") };
+            let Some(Output::Port(Request::Ask(Connector(2), ask))) = out.pop() else { panic!("connector refusal") };
             if repair {
                 let contract::Ask::Resources(contract::resources::Ask::RepairRefused { repair, number, why }) = ask
                 else {
@@ -367,10 +371,10 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     loads::wait_point(&mut core, stale, 12);
     let mut issued = Queue::uncapped();
     loads::resume_waiting(&mut core, &env.limits, &mut issued);
-    let Some(Output::Port(Out::Held(held))) = issued.pop() else { panic!("held result load") };
+    let Some(Output::Port(Request::Held(held))) = issued.pop() else { panic!("held result load") };
     let Peer::Store(engine_store::Out::Load { load: stale_load, .. }) = held else { panic!("point load") };
     let mut out = crate::routing::step_store(&mut core, &env, ended_answer(stale_load, None, true));
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("load answer") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("load answer") };
     let Peer::Party(engine::party::Out::Reply { to, reply }) = held else { panic!("party load answer") };
     assert_eq!(to, ReplyTo::new(Token::new(77)));
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
@@ -383,7 +387,7 @@ fn an_ended_load_resumes_its_party_and_a_stale_load_leaves_the_next_read_pending
     assert_ne!(stale, current);
     loads::wait_point(&mut core, current, 13);
     loads::resume_waiting(&mut core, &env.limits, &mut issued);
-    let Some(Output::Port(Out::Held(held))) = issued.pop() else { panic!("held replacement result load") };
+    let Some(Output::Port(Request::Held(held))) = issued.pop() else { panic!("held replacement result load") };
     let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("point load") };
     assert_ne!(stale_load, load);
     assert!(crate::routing::step_store(&mut core, &env, ended_answer(stale_load, None, true)).is_empty());
@@ -408,7 +412,7 @@ fn a_refused_staged_effect_releases_its_owner_and_late_descriptions_leave_the_ne
             origin: EffectOrigin::Projection { goal: 99, entry: None },
         }),
     );
-    let Some(Output::Port(Out::Ask(
+    let Some(Output::Port(Request::Ask(
         Connector(1),
         contract::Ask::Effects(contract::effects::Ask::Drop { owner: dropped, .. }),
     ))) = out.pop()
@@ -433,7 +437,7 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
     let mut out = step(
         core,
         env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 9, key: [2; 16] },
                 scope,
@@ -445,15 +449,17 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
     );
     let mut admitted = None;
     while let Some(row) = out.pop() {
-        if let Output::Port(Out::Ask(_, contract::Ask::Requests(requests::Ask::Decide { request, token, .. }))) = row {
+        if let Output::Port(Request::Ask(_, contract::Ask::Requests(requests::Ask::Decide { request, token, .. }))) =
+            row
+        {
             admitted = Some((request, token));
         }
     }
     admitted.expect("application admitted")
 }
 
-fn part_input(request: Token, intent: requests::PartyIntent) -> In {
-    In::Connector(APPLICATION_CONNECTOR, contract::Up::Requests(requests::Up::Part { request, intent }))
+fn part_input(request: Token, intent: requests::PartyIntent) -> Event {
+    Event::Connector(APPLICATION_CONNECTOR, contract::Up::Requests(requests::Up::Part { request, intent }))
 }
 
 fn seen_intent(seen: people::Seen) -> requests::PartyIntent {
@@ -472,7 +478,7 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         let seen = people::Seen::Results { through };
         let mut part = Queue::uncapped();
         engine::step(&mut engine, &env, part_input(request, seen_intent(seen)), &mut part);
-        let Some(Out::Ask(
+        let Some(Request::Ask(
             APPLICATION_CONNECTOR,
             contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
         )) = part.pop()
@@ -489,7 +495,7 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
     engine::step(
         &mut engine,
         &env,
-        In::Connector(
+        Event::Connector(
             APPLICATION_CONNECTOR,
             contract::Up::Requests(requests::Up::Decided { request, outcome: Ok(token) }),
         ),
@@ -514,7 +520,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     let (request, _) = admit_application(&mut core, &env, requests::ApplicationScope::Own);
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Application(application::In::Stopping), &mut out);
+    engine::step(&mut engine, &env, Event::Application(application::In::Stopping), &mut out);
     assert!(engine.core().stopping());
     out.clear();
 
@@ -522,7 +528,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     let input = part_input(request, seen_intent(seen));
     assert_eq!(engine::class(&input), Class::Taken);
     engine::step(&mut engine, &env, input, &mut out);
-    let Some(Out::Ask(
+    let Some(Request::Ask(
         APPLICATION_CONNECTOR,
         contract::Ask::Requests(requests::Ask::PartAnswered { request: found, outcome }),
     )) = out.pop()
@@ -564,7 +570,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
         &mut out,
     );
     let first = out.pop();
-    let Some(Out::Ask(
+    let Some(Request::Ask(
         APPLICATION_CONNECTOR,
         contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, project: 1, .. }),
     )) = first
@@ -579,17 +585,17 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     assert!(core.application_mut(application).expect("live application").1.part);
     assert!(out.is_empty());
     let outcome = people::Outcome::Adopted { project: 1 };
-    let decided = In::Connector(
+    let decided = Event::Connector(
         APPLICATION_CONNECTOR,
         contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome: outcome.clone() }),
     );
     assert_eq!(
         engine::class(&decided) == Class::New,
-        Event::People(people::Event::Decided { request, outcome: outcome.clone() }).new_work()
+        CoreEvent::People(people::Event::Decided { request, outcome: outcome.clone() }).new_work()
     );
     assert_eq!(engine::class(&decided), Class::Taken);
     engine::step(&mut engine, &env, decided, &mut out);
-    let Some(Out::Ask(
+    let Some(Request::Ask(
         APPLICATION_CONNECTOR,
         contract::Ask::Requests(requests::Ask::PartAnswered { request: parent, outcome }),
     )) = out.pop()
@@ -604,7 +610,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     engine::step(
         &mut engine,
         &env,
-        In::Connector(APPLICATION_CONNECTOR, contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome })),
+        Event::Connector(APPLICATION_CONNECTOR, contract::Up::Lifecycle(lifecycle::Up::Decided { request, outcome })),
         &mut out,
     );
     assert!(out.is_empty(), "the retired adoption cannot answer again");
@@ -632,7 +638,7 @@ fn due_procedure() -> (Core, Env<Limits>) {
     drop(step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
@@ -663,12 +669,12 @@ fn a_procedure_owner_hears_its_step_before_a_retained_activation() {
     let mut saved = false;
     let mut acknowledged = false;
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) = &request
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) = &request
             && row.number == 1
         {
             saved = true;
         }
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Procedures(contract::procedures::Ask::StepMade { task: 1, .. }),
         )) = request
@@ -710,7 +716,7 @@ fn a_procedure_is_offered_the_words_that_arrive_before_its_timer() {
     let out = fire(&mut core, &env, Timer::Activate);
     let mut offered = None;
     for request in &out {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             _,
             contract::Ask::Procedures(contract::procedures::Ask::Start { context, step: 1, .. }),
         )) = request

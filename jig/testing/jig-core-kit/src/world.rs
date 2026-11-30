@@ -546,7 +546,7 @@ impl World {
             self.observer.systems(self.wall, &self.systems)?;
             if consume && let Some(mut event) = self.events.pop_front() {
                 self.start_input(&event);
-                if let root::Event::Engine(engine::In::Connector(
+                if let root::Event::Engine(engine::Event::Connector(
                     _,
                     jig::Up::Procedures(jig::procedures::Up::Step { decision, .. }),
                 )) = &event
@@ -566,10 +566,10 @@ impl World {
                         )
                         | root::Event::StartPageRefused { .. }
                         | root::Event::Engine(
-                            core::engine::In::Store(_)
-                                | core::engine::In::Connector(..)
-                                | core::engine::In::Host(..)
-                                | core::engine::In::Hosting(
+                            core::Event::Store(_)
+                                | core::Event::Connector(..)
+                                | core::Event::Host(..)
+                                | core::Event::Hosting(
                                     core::engine::host::Hosting::Assembled(_)
                                         | core::engine::host::Hosting::Answered { .. }
                                         | core::engine::host::Hosting::Rendered { .. }
@@ -578,7 +578,7 @@ impl World {
                                         | core::engine::host::Hosting::Decided { .. }
                                         | core::engine::host::Hosting::Subscribe { .. }
                                 )
-                                | core::engine::In::Resume(_)
+                                | core::Event::Resume(_)
                         )
                 ) {
                     self.observer.inbound(&self.store, self.wall, &mut event)?;
@@ -790,7 +790,7 @@ impl World {
                         self.events.extend(peers.tick(&self.store, env.now));
                     } else {
                         self.period_started = true;
-                        self.events.push_front(root::Event::Engine(jig_domain_core::engine::In::Application(
+                        self.events.push_front(root::Event::Engine(jig_domain_core::Event::Application(
                             application::In::Period { project: 1, period: 1, budget: 1000, next: None },
                         )));
                     }
@@ -932,7 +932,7 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        self.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
@@ -1045,7 +1045,7 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        self.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(3000 + u64::from(key))),

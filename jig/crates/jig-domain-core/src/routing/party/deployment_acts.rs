@@ -1,8 +1,8 @@
 //! Deployment acts retain the same child decisions as party requests (domain/people/acts.md, 3).
 use super::dispatch::Party;
 use crate::engine::application;
-use crate::engine::{Out, Peer};
-use crate::{Carried, Carrying, Core, Event, Limits, Output, PersonTaskRoute, routing::Work};
+use crate::engine::{Peer, Request};
+use crate::{Carried, Carrying, Core, CoreEvent, Limits, Output, PersonTaskRoute, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract as contract;
@@ -31,7 +31,7 @@ pub(crate) fn start(
         Actor::Party { key, .. } => {
             let source = source.expect("port input; outside acts dispatch by actor");
             let mut out = Queue::uncapped();
-            out.push(Output::Port(Out::Held(acted(
+            out.push(Output::Port(Request::Held(acted(
                 None,
                 people::ActKey { connector: source, key: *key },
                 not_offered,
@@ -114,7 +114,7 @@ fn answer(by: Actor, source: Option<u16>, carried: Option<Carried>, outcome: peo
         None => acted(reply, people::ActKey { connector: connector.0, key }, outcome),
     };
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Held(held)));
+    out.push(Output::Port(Request::Held(held)));
     crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out)
 }
 
@@ -178,7 +178,7 @@ pub(crate) fn route(
             if !core.open_project(project) {
                 return refused(work, request, people::Refusal::Unknown);
             }
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(adoption.resource.connector),
                 contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt { request, project, adoption }),
             )));
@@ -238,7 +238,7 @@ fn account(
     let holder = accounts::Holder::Deployment;
     let request = core.fly(crate::routing::flight::Flight::Key { request, route: None });
     match super::key_routes::admitted(core, request, holder, None, change) {
-        Ok(change) => work.push(Work::Event(Event::Account(accounts::Event::Change { request, holder, change }))),
+        Ok(change) => work.push(Work::Event(CoreEvent::Account(accounts::Event::Change { request, holder, change }))),
         Err(why) => {
             let outcome = people::Outcome::refused(why);
             let (request, unused) =
@@ -246,12 +246,15 @@ fn account(
             if let Some(number) = unused {
                 out.push(crate::routing::application_routes::unused(number));
             }
-            work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+            work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
         }
     }
 }
 fn refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        request,
+        outcome: people::Outcome::refused(why),
+    })));
 }
 fn close(
     core: &mut Core,
@@ -311,7 +314,7 @@ fn close(
     }
     let request = core
         .fly_person_task(request, PersonTaskRoute::Compound { project, operations: operations.len(), first_message });
-    work.push(Work::Event(Event::Tasks(tasks::Event::Compound {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Compound {
         reply_to: ReplyTo::new(request),
         by: tasks::Party::Deployment { project },
         project,

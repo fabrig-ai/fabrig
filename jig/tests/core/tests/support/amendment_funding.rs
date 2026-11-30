@@ -207,7 +207,7 @@ fn prepare(world: &mut World, child_state: u64, spent: u64) -> u64 {
         }
     }
     // No run reservation obscures the funding judgement while the drafts are compared.
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Lost,
     )));

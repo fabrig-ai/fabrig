@@ -7,7 +7,7 @@ use crate::{
 };
 use crate::{
     Output,
-    engine::{Out, Peer},
+    engine::{Peer, Request},
 };
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Time};
@@ -741,7 +741,7 @@ fn releasing_multiple_revisions_writes_one_extent_after_all_copies_and_erases() 
     assert_eq!(out.len(), 7, "two copies, two Held erases, two Charter erases and one extent");
     let mut extents = 0_u32;
     for request in &out {
-        if let Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(
+        if let Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(
             Record::Extent { oldest, .. },
         ))))) = request
         {
@@ -751,15 +751,14 @@ fn releasing_multiple_revisions_writes_one_extent_after_all_copies_and_erases() 
     }
     assert_eq!(extents, 1);
     for _ in 0_u32..6 {
-        let Some(Output::Port(Out::Write(write))) = out.pop() else { panic!("revision write") };
+        let Some(Output::Port(Request::Write(write))) = out.pop() else { panic!("revision write") };
         if let crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent { .. }))) = write {
             panic!("extent follows every revision write");
         }
     }
-    let Some(Output::Port(Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
-        oldest: 1,
-        ..
-    })))))) = out.pop()
+    let Some(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(
+        Record::Extent { oldest: 1, .. },
+    )))))) = out.pop()
     else {
         panic!("extent follows every revision write")
     };
@@ -966,7 +965,7 @@ fn a_held_revision_left_without_holders_is_released_by_the_start() {
     let mut erased_version = false;
     let mut saved_extent = false;
     while let Some(request) = out.pop() {
-        if let Output::Port(Out::Write(write)) = request {
+        if let Output::Port(Request::Write(write)) = request {
             if let crate::Write::CopySettingsRevision(number) = &write {
                 copied |= *number == 1;
             }
@@ -1654,7 +1653,7 @@ fn decide_worker(
 }
 fn workers_told(out: &skein_lib::Queue<Output>) -> Option<&[WorkerSetting]> {
     for request in out {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::Workers(workers)) = now
         {
             return Some(workers);
@@ -1664,7 +1663,7 @@ fn workers_told(out: &skein_lib::Queue<Output>) -> Option<&[WorkerSetting]> {
 }
 #[test]
 fn worker_replacement_reports_now_after_the_revision_write() {
-    use crate::engine::{Out, Peer};
+    use crate::engine::{Peer, Request};
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut core = new_core(config(1), &limits).expect("default workers");
@@ -1678,7 +1677,7 @@ fn worker_replacement_reports_now_after_the_revision_write() {
     let mut written = false;
     let mut told = false;
     for output in &out {
-        if let Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Revision {
+        if let Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Revision {
             revision,
             history: false,
         })))) = output
@@ -1686,7 +1685,7 @@ fn worker_replacement_reports_now_after_the_revision_write() {
         {
             written = true;
         }
-        if let Out::Now(Peer::Application(application::Out::Workers(table))) = output {
+        if let Request::Now(Peer::Application(application::Out::Workers(table))) = output {
             assert!(written, "the table stays after the revision write: {out:?}");
             assert!(!told, "one replacement table is given now: {out:?}");
             assert_eq!(table.first(), Some(&new));
@@ -1797,7 +1796,7 @@ fn provider_item(value: ProviderSetting) -> Item {
 }
 fn providers_told(out: &skein_lib::Queue<Output>) -> Option<&[ProviderSetting]> {
     for request in out {
-        if let Output::Port(Out::Now(now)) = request
+        if let Output::Port(Request::Now(now)) = request
             && let Peer::Application(application::Out::Providers(values)) = now
         {
             return Some(values);

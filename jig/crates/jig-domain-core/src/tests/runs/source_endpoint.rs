@@ -3,7 +3,7 @@
 use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
 use crate::engine::application;
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_link::{EndpointBound, Form, Grant, Hello, LoginState, Scheme, SourceName};
 
@@ -218,7 +218,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
         let planned = watch_connector_outputs(core, limits, connector, plan);
         let mut asked = false;
         for request in &planned {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(source),
                 contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item }),
             )) = request
@@ -239,7 +239,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
     let mut assigned = None;
     for request in out {
         match request {
-            Output::Port(Out::Held(held)) => {
+            Output::Port(Request::Held(held)) => {
                 if let Peer::Hosting(Assemble::Claimed(claimed)) = held
                     && let ClaimedRun::Agent { assignment, .. } = claimed.run
                 {
@@ -247,8 +247,8 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
                     assert!(assigned.replace(assignment).is_none());
                 }
             }
-            write @ Output::Port(Out::Write(_)) => writes.push(write).unwrap(),
-            Output::Port(Out::Ask(..) | Out::Now(_)) | Output::Host(_) => {}
+            write @ Output::Port(Request::Write(_)) => writes.push(write).unwrap(),
+            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(core.claim_bindings_usable(task, attempt));
@@ -436,7 +436,7 @@ fn claim_run(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (
 
 fn attempt_put(out: &[Output]) -> Option<&tasks::AttemptRow> {
     for request in out {
-        if let Output::Port(Out::Write(Write::Save(Record::Tasks(tasks::Stored::Attempt(row))))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Attempt(row))))) = request {
             return Some(row);
         }
     }
@@ -448,7 +448,7 @@ fn claims_record_the_prepared_revision_and_the_tasks_set() {
     let (mut core, limits) = fixture(false, true);
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
-    watch_outputs(&mut core, &limits, Event::Application(application::In::Charters(set)));
+    watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Charters(set)));
     make_task(&mut core, &limits, WITH_SET);
     for (task, charters, source) in [(TASK, 0, Box::from([])), (WITH_SET, CHARTER_REVISION, source)] {
         let (attempt, revision, out) = claim_run(&mut core, &limits, task, WORKSPACE_DIRS);
@@ -472,7 +472,7 @@ fn guide() -> Guide {
 }
 
 fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) -> Box<[Output]> {
-    watch_outputs(core, limits, Event::Tasks(tasks::Event::RunGuides { task: TASK, attempt, guides }))
+    watch_outputs(core, limits, CoreEvent::Tasks(tasks::Event::RunGuides { task: TASK, attempt, guides }))
 }
 
 #[test]

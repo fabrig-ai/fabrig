@@ -2,11 +2,11 @@
 
 use crate::engine::host::Assemble;
 use crate::engine::{
-    Engine, Out, Peer, core_event,
+    Engine, Peer, Request, core_event,
     host::{Call, Channel, Decoded, Down},
 };
 use crate::reads::Reader;
-use crate::{CallKey, Core, CoreRecord, Event, Limits, Record, SettledAnswer, SettledCall, Write};
+use crate::{CallKey, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
 use jig_domain_contract::{Ask, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
@@ -16,7 +16,7 @@ pub(in crate::engine) fn call(
     env: &Env<Limits>,
     channel: Channel,
     call: Call,
-    out: &mut Queue<Out>,
+    out: &mut Queue<Request>,
 ) {
     engine.core.start_input();
     let Call { run, attempt, name, tool, writes, deadline, decoded } = call;
@@ -40,10 +40,10 @@ pub(in crate::engine) fn call(
                 }),
                 CallRefused::Busy => None,
             };
-            out.push(Out::Now(Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer })));
+            out.push(Request::Now(Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer })));
             match decoded {
                 Decoded::Staged { connector, owner, .. } => {
-                    out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
                 }
                 Decoded::Act { .. } | Decoded::Read { .. } | Decoded::Answered(_) => {}
             }
@@ -54,17 +54,17 @@ pub(in crate::engine) fn call(
         Decoded::Act { completion, position, op, carrying } => {
             let key = key(run, attempt, completion, position);
             if let Some(act) = engine.core.run_act(key, to, *op, carrying) {
-                core_event(&mut engine.core, env, Event::Hosting(act), out);
+                core_event(&mut engine.core, env, CoreEvent::Hosting(act), out);
             }
         }
         Decoded::Read { completion, position, standing, read } => {
             let reader = Reader::Run { to, key: key(run, attempt, completion, position), standing };
-            core_event(&mut engine.core, env, Event::Read { reader, read }, out);
+            core_event(&mut engine.core, env, CoreEvent::Read { reader, read }, out);
         }
         Decoded::Staged { completion, position, connector, owner, read } => {
             if let Some(read) = read {
                 if engine.core.settling {
-                    out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
                     answered(&mut engine.core, to, None, out);
                     return;
                 }
@@ -76,14 +76,14 @@ pub(in crate::engine) fn call(
                         tool,
                         answer: SettledAnswer::Host { error: true, body: copy_of(b"refused") },
                     };
-                    out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
                     answered(&mut engine.core, to, Some(answer), out);
                     return;
                 }
             }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
             let key = key(run, attempt, completion, position);
-            out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Call { owner, to, key, deadline })));
+            out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Call { owner, to, key, deadline })));
         }
         Decoded::Answered(answer) => {
             answered(&mut engine.core, to, Some(SettledCall { serial: 0, tool, answer }), out);
@@ -101,7 +101,7 @@ pub(in crate::engine) fn rendered(
     to: ReplyTo,
     key: CallKey,
     call: SettledCall,
-    out: &mut Queue<Out>,
+    out: &mut Queue<Request>,
 ) {
     core.start_input();
     if core.start_failure().is_some() {
@@ -114,7 +114,7 @@ pub(in crate::engine) fn rendered(
     match crate::runs::conversation::settle(core, limits, key, call) {
         Ok((call, record)) => {
             if let Some(record) = record {
-                out.push(Out::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));
+                out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));
             }
             // Even a replay can name a row whose commit has not reached the store yet.
             core.hosting.port.hold_answer(to, call, out);
@@ -122,14 +122,14 @@ pub(in crate::engine) fn rendered(
         Err(tool) => {
             let token = to.into_token();
             let name = copy_of(fleet::pending_call_name(&core.fleet, token).expect("rendered call is pending"));
-            out.push(Out::Now(Peer::Hosting(Assemble::Refused { to: ReplyTo::new(token), key, name, tool })));
+            out.push(Request::Now(Peer::Hosting(Assemble::Refused { to: ReplyTo::new(token), key, name, tool })));
         }
     }
 }
 
-pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<SettledCall>, out: &mut Queue<Out>) {
+pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<SettledCall>, out: &mut Queue<Request>) {
     if let Some(fleet::CallRoute { channel, run, attempt, name, writes }) = fleet::answer_call(&mut core.fleet, to) {
         let peer = Peer::Host(Channel(channel), Down::Relayed { run, attempt, call: name, answer });
-        out.push(if writes { Out::Held(peer) } else { Out::Now(peer) });
+        out.push(if writes { Request::Held(peer) } else { Request::Now(peer) });
     }
 }

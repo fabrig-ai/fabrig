@@ -1,5 +1,5 @@
 //! Carried ownership precedes the whole admission output (skein's programming-model.md, 7.2).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_contract as contract;
 
@@ -27,13 +27,13 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     let _project = step(
         &mut core,
         &env,
-        Event::People(people::Event::Roles { project: UNASSIGNED_PROJECT, holdings: Box::new([]) }),
+        CoreEvent::People(people::Event::Roles { project: UNASSIGNED_PROJECT, holdings: Box::new([]) }),
     );
     let identity = core.people.identity(1).expect("fixture owner").clone();
     let mut signed = step(
         &mut core,
         &env,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             reply_to: ReplyTo::new(REPLY),
             identity,
@@ -42,7 +42,7 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     );
     let mut sign_in = None;
     while let Some(request) = signed.pop() {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in: number, .. },
                 ..
@@ -63,11 +63,11 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     }
     assert_eq!(outputs.len(), OUTPUTS);
     let [
-        Output::Port(Out::Held(unused)),
-        Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Answer(erased))))),
-        Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer { key, outcome, .. })))),
-        Output::Port(Out::Held(answer)),
-        Output::Port(Out::Ask(
+        Output::Port(Request::Held(unused)),
+        Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Answer(erased))))),
+        Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Answer { key, outcome, .. })))),
+        Output::Port(Request::Held(answer)),
+        Output::Port(Request::Ask(
             contract::Connector(CONNECTOR),
             contract::Ask::Requests(contract::requests::Ask::Drop { owner: OWNER }),
         )),
@@ -88,8 +88,8 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     assert_eq!(*outcome, people::Outcome::refused(people::Refusal::Role { held: None }));
 }
 
-fn application(sign_in: u64, carried: Option<Carried>) -> Event {
-    Event::Act {
+fn application(sign_in: u64, carried: Option<Carried>) -> CoreEvent {
+    CoreEvent::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in, key: KEY },
             people::ApplicationScope::Project(UNASSIGNED_PROJECT),

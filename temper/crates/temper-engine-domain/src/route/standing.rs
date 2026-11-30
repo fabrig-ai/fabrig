@@ -10,14 +10,9 @@ use skein_lib::{Env, List, Queue};
 
 /// The saved answer names the authenticated asker, even if they left the roster
 /// in this save. The continuation crosses the roles decision's commit barrier.
-pub(crate) fn saved(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    requests: &Queue<core::engine::Out>,
-) {
+pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, requests: &Queue<core::Request>) {
     for output in requests {
-        let core::engine::Out::Write(write) = output else { continue };
+        let core::Request::Write(write) = output else { continue };
         let core::Write::Save(core::Record::People(people::Stored::Roles { project, .. })) = write else {
             continue;
         };
@@ -33,7 +28,7 @@ pub(crate) fn saved(
         }
         let mut asker = None;
         for output in requests {
-            let core::engine::Out::Write(write) = output else { continue };
+            let core::Request::Write(write) = output else { continue };
             if let core::Write::Save(core::Record::People(people::Stored::Answer {
                 key,
                 outcome: people::Outcome::RolesSet { project: saved },

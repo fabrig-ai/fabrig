@@ -9,7 +9,7 @@ use skein_lib::{Duration, ReplyTo, Token};
 
 const CHANNEL: Token = Token::new(7);
 fn linked(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -27,7 +27,7 @@ fn linked(world: &mut World) {
     )));
 }
 fn pause(world: &mut World, signed: u64) -> PauseState {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Deployment,
     })));
@@ -64,7 +64,7 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
     }
     assert_eq!(world.worker_pauses.len(), 3, "a repeated ask is carried again");
     for state in [PauseState::Draining, PauseState::Drained, PauseState::Paused] {
-        world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
             jig_domain_core::engine::host::Channel(CHANNEL),
             jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Paused { state }),
         )));
@@ -84,7 +84,7 @@ fn each_owner_pause_ask_is_carried_and_its_document_follows_the_worker() {
     );
     assert_eq!(world.worker_pauses.last(), Some(&(CHANNEL, PauseMode::Resume)));
     assert_eq!(pause(&mut world, signed), PauseState::Paused);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(CHANNEL),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Paused { state: PauseState::Taking }),
     )));

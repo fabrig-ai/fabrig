@@ -492,7 +492,7 @@ fn raw_batch(world: &mut World, person: u64, field: BatchName) -> Option<Refusal
         BatchName::Funder => row.funder = tasks::Funder::Pool { project: PROJECT, person, period: 1 },
         BatchName::Requester => creator = tasks::Party::Person(person),
     }
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
             reads_project: false,
@@ -548,7 +548,7 @@ fn agent_new(world: &mut World) -> tasks::New {
 
 fn requester_agent(world: &mut World, person: u64) -> bool {
     let row = agent_new(world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
             reads_project: false,
@@ -596,7 +596,7 @@ fn escalation(world: &mut World, person: u64) -> Option<Refusal> {
     if !requester_agent(world, person) {
         return None;
     }
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task: DELEGATE,

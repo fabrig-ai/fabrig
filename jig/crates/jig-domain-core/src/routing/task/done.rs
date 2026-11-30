@@ -1,7 +1,7 @@
 //! Successful task continuations and their named-call terminals
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     CallPart, Core, GoalRoute, Limits, Output, PersonProposalRoute, PersonTaskRoute, RoutedCall,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
@@ -144,7 +144,7 @@ fn call_done(
     let (key, part) = match route {
         RoutedCall::Propose { key, proposal } => {
             if let Some((connector, owner)) = effect {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Effects(contract::effects::Ask::KeepProposal {
                         owner,
@@ -191,7 +191,7 @@ fn call_done(
         }
         RoutedCall::Subscribe { key, subscription, topic } => {
             if let Some((connector, topic)) = topic {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Topics(contract::topics::Ask::Subscribed { request, key, subscription, topic }),
                 )));
@@ -203,7 +203,7 @@ fn call_done(
                 core.tasks.break_quiet_wake(key.task, key.attempt);
             }
             if let Some((connector, topic)) = topic {
-                out.push(Output::Port(Out::Ask(
+                out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),
                     contract::Ask::Topics(contract::topics::Ask::Unsubscribed { request, key, subscription, topic }),
                 )));

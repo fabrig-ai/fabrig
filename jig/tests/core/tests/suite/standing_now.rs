@@ -44,7 +44,7 @@ fn start_with_spend(ending: people::EndedBy, resume: bool, kept: Vec<notes::Entr
     world.client_peer = Some(ClientPeer::default());
     let signed = support::sign_in(&mut world);
     world.sign_in = Some(signed);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -504,7 +504,7 @@ fn the_now_period_line_uses_the_tasks_funded_allotment() {
     assert_eq!(fixtures::live_row(&world, task).numbers.spent, 3);
     world.turn(1, 0, Some(read), b"Read the period");
     world.end(tasks::End::Parked, 0);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 100,

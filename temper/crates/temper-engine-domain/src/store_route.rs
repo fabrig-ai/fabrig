@@ -346,7 +346,7 @@ fn failed(
         let routed = crate::engine::step(
             &mut domain.engine,
             env,
-            jig_domain_core::engine::In::Store(store::In::Loaded {
+            jig_domain_core::Event::Store(store::In::Loaded {
                 load,
                 result: store::Answer::Failed(store::Failure::Failed),
             }),

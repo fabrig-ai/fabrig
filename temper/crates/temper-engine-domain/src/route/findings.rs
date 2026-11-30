@@ -429,7 +429,7 @@ fn install_topic(
     let requests = forge_route::step_engine(
         domain,
         env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             Connector(connector),
             Up::Topics(topics::Up::Subscribe { reply: super::internal(u64::MAX), task, subscription }),
         ),

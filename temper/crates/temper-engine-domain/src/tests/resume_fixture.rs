@@ -31,14 +31,17 @@ pub(super) fn settle_runtime(root: &mut engine::Domain, env: &Env<engine::Limits
 }
 
 fn settle_retention(root: &mut engine::Domain, env: &Env<engine::Limits>) {
-    use core::engine::{self as api, In, Out, Peer};
+    use core::engine::{self as api, Peer};
     use jig_domain_core as core;
     let env = crate::limits::environment_core(env);
     let mut requests = Queue::uncapped();
     api::fire(&mut root.engine, &env, core::Timer::Retention, &mut requests);
     for _ in 0..RETENTION_PASSES {
         let Some(output) = requests.pop() else { break };
-        let Out::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) })) = output
+        let jig_domain_core::Request::Held(Peer::Store(engine_store::Out::Load {
+            load,
+            range: engine_store::Range::Read(range),
+        })) = output
         else {
             panic!("retention loads its due range")
         };
@@ -47,7 +50,7 @@ fn settle_retention(root: &mut engine::Domain, env: &Env<engine::Limits>) {
         api::step(
             &mut root.engine,
             &env,
-            In::Store(engine_store::In::Loaded {
+            jig_domain_core::Event::Store(engine_store::In::Loaded {
                 load,
                 result: engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([]), next: None }),
             }),

@@ -5,8 +5,8 @@ use jig_core_world::{
     fixtures, peers,
     world::{Boot, Setup, World},
 };
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::application;
-use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -54,7 +54,7 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "catalogue start refused: {:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -115,7 +115,7 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -543,7 +543,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
         {
             let change =
                 Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
-            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+            jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(SEED)),
@@ -567,14 +567,14 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let mut committed = false;
     while let Some(next) = out.pop() {
         match next {
-            Out::Now(Peer::Application(application::Out::Catalogue { models })) => {
+            core::Request::Now(Peer::Application(application::Out::Catalogue { models })) => {
                 assert!(!committed, "catalogue precedes the revision's commit writes");
                 assert!(models.contains(&value));
                 told += 1;
             }
-            Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Settings(s::Record::Revision {
-                ..
-            })))) => committed = true,
+            core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Settings(
+                s::Record::Revision { .. },
+            )))) => committed = true,
             _ => {}
         }
     }
@@ -595,7 +595,7 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     restored.link();
     let mut told = 0;
     while let Some(request) = restored.out.pop() {
-        if let Out::Now(Peer::Application(application::Out::Catalogue { models })) = request {
+        if let core::Request::Now(Peer::Application(application::Out::Catalogue { models })) = request {
             assert!(models.contains(&value));
             told += 1;
         }

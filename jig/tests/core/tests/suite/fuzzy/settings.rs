@@ -129,13 +129,13 @@ fn restart_default(world: &mut jig_core_world::world::World, prepared: &root::Co
 
 fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
     // Two non-conversation goals retain their settings: one parked, one running.
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -212,7 +212,7 @@ fn draw_change(
                 items: Box::new([item.clone()]),
                 running: settings::Running::Moves,
             });
-            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Act {
+            jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),

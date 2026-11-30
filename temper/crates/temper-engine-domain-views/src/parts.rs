@@ -349,10 +349,10 @@ pub fn erased(memory: &mut Memory, key: &core::Key, projects: &Set<u32>) {
 
 /// Entry erasures omit scope; their decision's index writes name the project.
 #[must_use]
-pub fn note_projects(requests: &Queue<core::engine::Out>) -> Set<u32> {
+pub fn note_projects(requests: &Queue<core::Request>) -> Set<u32> {
     let mut projects = Set::with_capacity(requests.len());
     for output in requests {
-        let core::engine::Out::Write(write) = output else { continue };
+        let core::Request::Write(write) = output else { continue };
         let scope = if let core::Write::Save(core::Record::Notes(record)) = write {
             match record {
                 notes::Record::Entry(entry) => Some(&entry.scope),

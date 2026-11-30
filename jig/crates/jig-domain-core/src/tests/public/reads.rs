@@ -4,9 +4,9 @@ mod fixtures;
 #[path = "reads/races.rs"]
 mod races;
 
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Event, Limits, Output, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts,
+    Core, CoreEvent, Limits, Output, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts,
     PublicDocument, PublicExecutor, PublicGoal, PublicIndexLimits, PublicLine, PublicPhase, PublicProject,
     PublicProjects, PublicRead, documents::Text, people, tasks,
 };
@@ -19,7 +19,7 @@ fn read(kind: u16, task: Option<u64>) -> PublicRead {
 }
 
 fn terminal(reply: u64, answer: PublicAnswer) -> Output {
-    Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::PublicRead {
+    Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::PublicRead {
         reply: ReplyTo::new(Token::new(reply)),
         answer,
     })))
@@ -36,16 +36,16 @@ fn outputs(mut out: Queue<Output>, expected: &[Output]) {
 
 fn start(core: &mut Core, limits: &Limits, reply: u64, read: PublicRead) -> Queue<Output> {
     core.start_input();
-    crate::step(
+    crate::routing::step(
         core,
         &environment(limits),
-        Event::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(reply)), read }),
+        CoreEvent::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(reply)), read }),
     )
 }
 
 fn wait(mut out: Queue<Output>) -> Token {
     let before = format!("{out:?}");
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("one durability callback: {before}") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("one durability callback: {before}") };
     let Peer::Resume(resume) = held else { panic!("durability callback: {before}") };
     assert!(out.is_empty(), "only the callback: {before}");
     resume.0
@@ -53,18 +53,19 @@ fn wait(mut out: Queue<Output>) -> Token {
 
 fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Output> {
     let Some(read) = core.public_resumes.take(crate::engine::Resume(token)) else { return Queue::uncapped() };
-    crate::step(core, env, Event::PublicResume { read })
+    crate::routing::step(core, env, CoreEvent::PublicResume { read })
 }
 
 fn asking(mut out: Queue<Output>, read: PublicRead, public: &[u64]) -> Token {
     assert_eq!(out.len(), 1, "only the connector ask");
     let request = out.pop().unwrap();
     let before = format!("{request:?}");
-    let Output::Port(Out::Ask(_, contract::Ask::Parts(contract::parts::Ask::Public { reply, .. }))) = request else {
+    let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::Public { reply, .. }))) = request
+    else {
         panic!("{before}")
     };
     let token = reply.into_token();
-    let expected = Output::Port(Out::Ask(
+    let expected = Output::Port(Request::Ask(
         contract::Connector(read.owner.checked_sub(1).unwrap()),
         contract::Ask::Parts(contract::parts::Ask::Public {
             reply: ReplyTo::new(token),

@@ -3,7 +3,6 @@ use jig_core_world::world::World;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_core::engine::Out;
 use jig_domain_link::Hello;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -142,7 +141,7 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     let mut refusal = None;
     while let Some(request) = requests.pop() {
         match request {
-            Out::Ask(
+            core::Request::Ask(
                 jig_domain_contract::Connector(connector),
                 jig::Ask::Resources(jig::resources::Ask::ProcedureHoldings { .. }),
             ) => {
@@ -161,14 +160,14 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
                     requests.push(request);
                 }
             }
-            Out::Ask(
+            core::Request::Ask(
                 _,
                 jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: refused_task, step: refused_step, why }),
             ) => {
                 assert_eq!((refused_task, refused_step), (task, step));
                 refusal = Some(why);
             }
-            Out::Write(_) | Out::Ask(_, _) | Out::Held(_) | Out::Now(_) => {}
+            core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Held(_) | core::Request::Now(_) => {}
         }
     }
     assert!(
@@ -248,7 +247,7 @@ fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
     assert_eq!(world.assigned.as_ref().expect("chat stays assigned").task, chat);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.endpoints[0].endpoint = 2;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(8)),
         jig_domain_core::engine::host::In::Hello {
             worker: 1,
@@ -298,7 +297,7 @@ fn a_restart_restores_a_task_on_the_second_charter() {
 }
 
 fn rejoin(world: &mut World) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -317,7 +316,7 @@ fn rejoin(world: &mut World) {
 }
 
 fn set_goal(world: &mut World, charter: u32) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::goal(
                 world,
@@ -458,7 +457,7 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
 }
 
 fn worker_with_affinity(world: &mut World, task: u64) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(8)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,

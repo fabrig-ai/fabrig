@@ -232,7 +232,7 @@ impl Driven {
     pub fn party(&mut self, event: core::engine::party::In) {
         engine(&mut self.service)
             .scripted_inputs()
-            .push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(event)));
+            .push(jig_test_domain::Event::Engine(jig_domain_core::Event::Party(event)));
 
         self.turn(false);
     }

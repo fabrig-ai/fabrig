@@ -1,7 +1,7 @@
 //! Person reads admit one project and recheck retained ownership (domain/engine/executors-tools.md, 1).
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::reads::{
     self,
     person::{Admission, admitted},
@@ -139,7 +139,7 @@ fn stored_load(core: &mut Core, limits: &Limits) -> (Token, reads::Row) {
         KEY,
         reads::Read::Task { task: RETAINED },
     );
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("retained load") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("retained load") };
     let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("retained load") };
     assert!(out.is_empty());
     (load, row)
@@ -154,7 +154,7 @@ fn completed(core: &mut Core, limits: &Limits, load: Token, result: engine_store
         result,
     );
     let answer = match out.pop() {
-        Some(Output::Port(Out::Now(now))) => {
+        Some(Output::Port(Request::Now(now))) => {
             let Peer::Hosting(Assemble::Read { kind: reads::RunReadKind::Requester, key, answer, .. }) = now else {
                 panic!("person answer")
             };
@@ -262,7 +262,7 @@ fn retained_pages_prove_their_owner_even_when_empty() {
         core.settings.tools.ask = authority::Tools(1);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let mut out = reads::person::run(&mut core, &env, ReplyTo::new(Token::new(500)), KEY, read.clone());
-        let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("owner load: {read:?}") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("owner load: {read:?}") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("owner load")
         };
@@ -277,7 +277,7 @@ fn retained_pages_prove_their_owner_even_when_empty() {
             load,
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }),
         );
-        let Some(Output::Port(Out::Held(held))) = next.pop() else { panic!("page load: {read:?}") };
+        let Some(Output::Port(Request::Held(held))) = next.pop() else { panic!("page load: {read:?}") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("page load reuses its admission")
         };

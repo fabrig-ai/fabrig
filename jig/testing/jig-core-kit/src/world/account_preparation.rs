@@ -9,7 +9,7 @@ impl World {
     pub(super) fn load_window(&mut self, load: core::engine::store::Out) {
         if self.fail_account_before_workspace {
             self.fail_account_before_workspace = false;
-            self.events.push_back(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+            self.events.push_back(root::Event::Engine(core::Event::Account(accounts::Event::Component(
                 accounts::FromComponent::Failed { account: 1, failure: accounts::Failure::SignInAgain },
             ))));
         }
@@ -49,7 +49,7 @@ impl World {
             if let accounts::FromComponent::Granted { account, generation, .. } = &response {
                 self.account_generations.insert(*account, *generation);
             }
-            self.events.push_back(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(response))));
+            self.events.push_back(root::Event::Engine(core::Event::Account(accounts::Event::Component(response))));
         }
     }
 
@@ -89,7 +89,7 @@ impl World {
                     source,
                     address: format!("https://issuer.test/visit/{source}").into_bytes().into_boxed_slice(),
                 };
-                self.events.push_back(root::Event::Engine(core::engine::In::Account(visit)));
+                self.events.push_back(root::Event::Engine(core::Event::Account(visit)));
                 if self.wait_for_finish {
                     return;
                 }
@@ -106,9 +106,8 @@ impl World {
                 if let Some(why) = self.finish_script.pop_front().expect("a scripted finish") {
                     accounts::Event::FinishRefused { source, why }
                 } else {
-                    self.events.push_back(root::Event::Engine(core::engine::In::Account(accounts::Event::Finishing {
-                        source,
-                    })));
+                    self.events
+                        .push_back(root::Event::Engine(core::Event::Account(accounts::Event::Finishing { source })));
                     accounts::Event::SignedIn {
                         source,
                         subject: Box::from(SIGNED_IN),
@@ -147,7 +146,7 @@ impl World {
                 return;
             }
         };
-        self.events.push_back(root::Event::Engine(core::engine::In::Account(event)));
+        self.events.push_back(root::Event::Engine(core::Event::Account(event)));
     }
 }
 
@@ -159,7 +158,7 @@ impl World {
 
     fn grant_move(&mut self, source: u32) {
         let generation = self.next_account_generation(source);
-        self.events.push_back(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        self.events.push_back(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 account: source,
                 generation,

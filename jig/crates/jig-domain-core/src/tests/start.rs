@@ -10,7 +10,7 @@ pub(in crate::tests) mod runs;
 pub(in crate::tests) mod settings;
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
     Key, Output, Write, people,
@@ -323,7 +323,7 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "fire",
             input: |core, env| {
-                let _out = crate::fire(core, env, crate::Timer::Brief);
+                let _out = crate::routing::fire(core, env, crate::Timer::Brief);
             },
         },
         Entrance {
@@ -460,7 +460,7 @@ fn actual_account_outputs_wait_for_wires_release() {
     let mut component = false;
     for _ in 0..out.len() {
         let request = out.pop().expect("released account output");
-        if let Output::Port(Out::Now(now)) = request {
+        if let Output::Port(Request::Now(now)) = request {
             #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture asserts the two account startup outputs")]
             match now {
                 Peer::Account(crate::accounts::Request::Signing(crate::accounts::Signing::Restore {
@@ -580,7 +580,7 @@ fn frozen_expiry_resumes_after_cleanup() {
     let Action::Commit(token) = core.start_sweep(&env, SweepInput::Next, &mut out) else {
         panic!("expired row commits")
     };
-    let Some(Output::Port(Out::Write(Write::Erase(key)))) = out.pop() else { panic!("expected expiry erase") };
+    let Some(Output::Port(Request::Write(Write::Erase(key)))) = out.pop() else { panic!("expected expiry erase") };
     assert_eq!(key, Key::People(people::Key::SignIn(7)));
     assert!(out.is_empty());
     step_phase(core.start_resume(&env, token, &mut out), Phase::Sweep);
@@ -640,9 +640,9 @@ fn first_failure_is_sticky() {
 
 pub(super) fn worker_table(request: &Output) {
     match request {
-        Output::Port(Out::Now(now))
+        Output::Port(Request::Now(now))
             if let Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)) = *now => {}
-        Output::Port(Out::Write(_) | Out::Now(_) | Out::Held(_) | Out::Ask(..)) | Output::Host(_) => {
+        Output::Port(Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {
             panic!("only startup settings tables precede the startup commit: {request:?}")
         }
     }
@@ -654,14 +654,14 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<O
             while let Some(request) = out.pop() {
                 match request {
                     Output::Port(
-                        Out::Write(_)
-                        | Out::Now(Peer::Application(
+                        Request::Write(_)
+                        | Request::Now(Peer::Application(
                             application::Out::Catalogue { .. }
                             | application::Out::Workers(_)
                             | application::Out::Providers(_),
                         )),
                     ) => {}
-                    Output::Port(Out::Now(_) | Out::Ask(..) | Out::Held(_)) | Output::Host(_) => {
+                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::Held(_)) | Output::Host(_) => {
                         panic!("seed commit contains only writes and startup snapshots")
                     }
                 }

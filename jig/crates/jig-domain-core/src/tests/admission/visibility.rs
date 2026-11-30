@@ -1,5 +1,5 @@
 //! Visibility decisions, projections and kept rows (jig/docs/design/domain/people/public-reading.md, 2).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::tests::*;
 
@@ -59,7 +59,7 @@ fn ask(core: &mut Core, limits: &Limits, person: u64, key: u8, public: bool) -> 
     watch_outputs(
         core,
         limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(90)),
@@ -79,13 +79,13 @@ fn assert_answer(rows: &[Output], expected: people::Outcome) {
     let mut replies = 0_u32;
     let mut saved = 0_u32;
     for row in rows {
-        if let Output::Port(Out::Held(held)) = row
+        if let Output::Port(Request::Held(held)) = row
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             assert_eq!(*outcome, expected);
             replies = replies.checked_add(1).unwrap();
         }
-        if let Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Answer { outcome, .. })))) = row {
+        if let Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Answer { outcome, .. })))) = row {
             assert_eq!(*outcome, expected);
             saved = saved.checked_add(1).unwrap();
         }
@@ -95,18 +95,22 @@ fn assert_answer(rows: &[Output], expected: people::Outcome) {
 
 fn public_write(row: &Output, public: bool) -> bool {
     match row {
-        Output::Port(Out::Write(Write::Save(Record::People(people::Stored::Public { project })))) => {
+        Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Public { project })))) => {
             public && *project == 1
         }
-        Output::Port(Out::Write(Write::Erase(Key::People(people::Key::Public(project))))) => !public && *project == 1,
-        Output::Port(Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_)) | Output::Host(_) => false,
+        Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Public(project))))) => {
+            !public && *project == 1
+        }
+        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
+            false
+        }
     }
 }
 
 fn assert_frames(rows: &[Output], public: bool) {
     let mut parties = List::with_capacity(2);
     for row in rows {
-        if let Output::Port(Out::Held(held)) = row
+        if let Output::Port(Request::Held(held)) = row
             && let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held
             && let Document::Frame(frame) = document.as_ref()
         {
@@ -129,7 +133,7 @@ fn an_owner_makes_a_project_public_then_private() {
         let opened = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher: Token::new(person),
                 sign_in: person.checked_mul(10).expect("fixture sign-in number"),
                 subject: Watched::Frame,
@@ -150,7 +154,7 @@ fn an_owner_makes_a_project_public_then_private() {
             let _delivered = watch_outputs(
                 &mut core,
                 &limits,
-                Event::Party(crate::engine::party::In::Delivered { watcher: Token::new(person) }),
+                CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(person) }),
             );
         }
         let rows = ask(&mut core, &limits, 1, key, public);
@@ -209,7 +213,7 @@ fn routed(
     });
     let mut work = Queue::uncapped();
     let out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(Work::Event(Event::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
+    let Some(Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
         panic!("one decision")
     };
     assert_eq!(outcome, people::Outcome::refused(expected));

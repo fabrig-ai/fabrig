@@ -153,7 +153,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
     let mut member_authority = authority.clone();
     member_authority.budget.spend = 10;
     member_authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::StartRecurring {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::StartRecurring {
         project: 1,
         authority,
         template: tasks::RecurringTemplate {
@@ -194,7 +194,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
     let first = *world.assignments.last().expect("first period run");
     assert_ne!(first.0, world.assignments[0].0);
     finish(&mut world, first, b"first period done");
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 1000,
@@ -206,7 +206,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(second.0)))), Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.funder, tasks::Funder::Recurring { period: 2, .. }))
     );
     let count = world.assignments.len();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 1000,
@@ -951,7 +951,7 @@ fn a_lost_writer_is_read_afresh_only_after_its_loss_is_committed() {
     let run = running(&world, child);
     let reads = world.systems[0].reads().len();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Lost,
     )));
@@ -1030,7 +1030,7 @@ fn a_batch_waits_without_creating_a_task_or_reserving_funding_until_its_resource
         row => panic!("parent row: {row:?}"),
     };
     let member = resource_member(&world, 1, b"wait for its report");
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
             reads_project: false,
@@ -1236,7 +1236,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
         ),
     );
     let revision = live_row(&world, task).revisions.hold;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,
@@ -1260,7 +1260,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     );
     assert!(matches!(live_row(&world, task).phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
     let refusal = world.people_answers.last().cloned();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,
@@ -1283,7 +1283,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
 fn a_release_after_a_pass_up_keeps_the_hold_revision_and_uses_the_partys_tree() {
     let mut world = World::new(Setup { seed: 151, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,
@@ -1426,7 +1426,7 @@ fn an_amendment_and_a_release_are_one_decision() {
         })))
     );
     assert_eq!(live_row(&world, task).spec.words.as_ref(), b"first change");
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Connector(
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
         jig_domain_contract::Connector(1),
         jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
             task,

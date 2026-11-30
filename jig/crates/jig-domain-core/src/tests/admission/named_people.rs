@@ -1,6 +1,6 @@
 //! Raw application batches answer unknown names before changing a child
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 const PERSON: u64 = 1;
@@ -31,11 +31,11 @@ fn requester(_row: &mut tasks::New, creator: &mut tasks::Party, named: u64) {
     *creator = tasks::Party::Person(named);
 }
 
-fn batch_input(core: &Core, named: u64, name: fn(&mut tasks::New, &mut tasks::Party, u64)) -> Event {
+fn batch_input(core: &Core, named: u64, name: fn(&mut tasks::New, &mut tasks::Party, u64)) -> CoreEvent {
     let mut row = person_task(core, CREATED);
     let mut creator = tasks::Party::Deployment { project: 1 };
     name(&mut row, &mut creator, named);
-    Event::Tasks(tasks::Event::Make {
+    CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -44,22 +44,22 @@ fn batch_input(core: &Core, named: u64, name: fn(&mut tasks::New, &mut tasks::Pa
         batch: Box::new([row]),
     })
 }
-fn executor_input(core: &Core, named: u64) -> Event {
+fn executor_input(core: &Core, named: u64) -> CoreEvent {
     batch_input(core, named, executor)
 }
-fn funder_input(core: &Core, named: u64) -> Event {
+fn funder_input(core: &Core, named: u64) -> CoreEvent {
     batch_input(core, named, funder)
 }
-fn requester_input(core: &Core, named: u64) -> Event {
+fn requester_input(core: &Core, named: u64) -> CoreEvent {
     batch_input(core, named, requester)
 }
-fn amendment_input(core: &Core, named: u64) -> Event {
+fn amendment_input(core: &Core, named: u64) -> CoreEvent {
     let mut amendment = fixtures::unchanged(b"name a person");
     amendment.addressed = Some(tasks::AddressChange {
         revision: core.tasks.task(PERSON_TASK).expect("person task").revisions.person,
         address: tasks::PersonAddress::Person(named),
     });
-    Event::Tasks(tasks::Event::Amend {
+    CoreEvent::Tasks(tasks::Event::Amend {
         reads_project: false,
         reply_to: ReplyTo::new(Token::new(9053)),
         by: tasks::Party::Person(PERSON),
@@ -81,7 +81,7 @@ fn amendment_input(core: &Core, named: u64) -> Event {
     reason = "the table reports each route, person and case before running it (domain/testing-fakes.md, 1)"
 )]
 fn raw_writers_refuse_unknown_people_before_any_child_changes() {
-    type Input = fn(&Core, u64) -> Event;
+    type Input = fn(&Core, u64) -> CoreEvent;
     let routes: [(&str, Input, u64); 4] = [
         ("executor", executor_input, CREATED),
         ("funder", funder_input, CREATED),
@@ -120,13 +120,13 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
             let mut writes = Queue::uncapped();
             while let Some(request) = out.pop() {
                 match request {
-                    Output::Port(Out::Now(now)) => {
+                    Output::Port(Request::Now(now)) => {
                         if let Peer::Application(application::Out::RequestRefused { problem, .. }) = now {
                             refused = Some(problem);
                         }
                     }
-                    Output::Port(Out::Write(write)) => writes.push(write),
-                    Output::Port(Out::Held(_) | Out::Ask(..)) | Output::Host(_) => {}
+                    Output::Port(Request::Write(write)) => writes.push(write),
+                    Output::Port(Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {}
                 }
             }
             if named == PERSON {

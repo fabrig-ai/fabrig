@@ -1,7 +1,7 @@
 //! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
 use crate::engine::host::Assemble;
-use crate::engine::{Out, Peer};
-use crate::{CallHolder, CallKey, CallPart, Core, Event, Family, Limits, Output, RoutedCall, fresh, routing::Work};
+use crate::engine::{Peer, Request};
+use crate::{CallHolder, CallKey, CallPart, Core, CoreEvent, Family, Limits, Output, RoutedCall, fresh, routing::Work};
 use jig_domain_authority as authority;
 use jig_domain_contract::topics;
 use jig_domain_tasks as tasks;
@@ -38,11 +38,11 @@ pub(crate) fn subscribe(
         return out;
     }
     if let Some(record) = core.call_record(key) {
-        out.push(Output::Port(Out::Held(Peer::Hosting(Assemble::Answer { to, key, part: record.part }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part: record.part }))));
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Output::Port(Out::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         return out;
     }
     let mut findings = Queue::uncapped();
@@ -62,7 +62,7 @@ pub(crate) fn subscribe(
     } else if let Some(subscription) = fresh(&mut core.counters, Family::Message) {
         let token = to.into_token();
         let token = core.fly_call(token, RoutedCall::Subscribe { key, subscription, topic: Some((connector, topic)) });
-        work.push(Work::Event(Event::Tasks(tasks::Event::SubscribeTopic {
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::SubscribeTopic {
             reply_to: ReplyTo::new(token),
             task: key.task,
             subscription: tasks::Subscription {

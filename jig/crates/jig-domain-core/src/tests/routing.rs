@@ -10,15 +10,15 @@ mod erase;
 mod room;
 
 use crate::engine::application;
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::tests::{routing::engine_timers::timer_core, *};
 
 #[test]
 fn an_unknown_unwatch_answers_with_its_ending() {
     let (mut core, env) = timer_core(false);
     let watcher = Token::new(900);
-    let mut out = step(&mut core, &env, Event::Party(crate::engine::party::In::Unwatch { watcher }));
-    let Some(Output::Port(Out::Held(held))) = out.pop() else { panic!("watch ending") };
+    let mut out = step(&mut core, &env, CoreEvent::Party(crate::engine::party::In::Unwatch { watcher }));
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("watch ending") };
     let Peer::Party(crate::engine::party::Out::WatchEnded { watcher: got, why }) = held else { panic!("watch ending") };
     assert_eq!(got, watcher);
     assert_eq!(why, views::End::Unwatched);
@@ -30,9 +30,9 @@ fn settling_latches_even_after_stopping() {
     let (mut core, limits) = core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     assert!(!core.settling());
-    drop(step(&mut core, &env, Event::Application(application::In::Stopping)));
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Stopping)));
     for _ in 0_u32..2 {
-        let out = step(&mut core, &env, Event::Application(application::In::Settling));
+        let out = step(&mut core, &env, CoreEvent::Application(application::In::Settling));
         assert!(out.is_empty(), "settling after stopping adds no effect");
         assert!(core.settling(), "Settling latches even after Stopping");
         assert!(core.stopping());

@@ -38,7 +38,7 @@ fn hello(world: &mut World) {
         .iter()
         .map(|(task, attempt)| Hosting { run: Token::new(*task), attempt: Token::new(*attempt), phase: Phase::Active })
         .collect();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
             worker: 0,
@@ -217,7 +217,7 @@ const OTHER_WATCH: u64 = 61_002;
 const DEPLOYMENT_WATCH: u64 = 61_003;
 
 fn watch(world: &mut World, sign_in: u64, watcher: u64, subject: core::documents::Watched) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in,
         subject,
@@ -225,7 +225,7 @@ fn watch(world: &mut World, sign_in: u64, watcher: u64, subject: core::documents
     })));
 }
 fn take(world: &mut World, watcher: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(watcher),
     })));
 }
@@ -276,7 +276,7 @@ fn start_account(world: &mut World) -> u32 {
 #[test]
 fn a_partys_accounts_watch_follows_its_sign_in_from_start_to_end() {
     let mut world = signing(156);
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
         accounts::FromComponent::Failed { account: CONFIGURED_SOURCE, failure: accounts::Failure::SignInAgain },
     ))));
     let first = world.sign_in.expect("first sign-in");
@@ -310,7 +310,7 @@ fn a_partys_accounts_watch_follows_its_sign_in_from_start_to_end() {
     assert_eq!(awaiting.last_end, last_end);
 
     take(&mut world, OWN_WATCH);
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
         accounts::FromComponent::Granted {
             account: source,
             generation: 1,
@@ -444,7 +444,7 @@ fn llm_key(digest: u8) -> jig_domain_people::PartyIntent {
     )
 }
 fn carry(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent, number: u64, digest: u8) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -688,7 +688,7 @@ fn a_carried_llm_key_of_another_holders_shape_is_not_offered() {
 #[test]
 fn a_carried_llm_key_is_returned_unused_while_stopping() {
     let mut world = signing(174);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Stopping)));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Stopping)));
     let before = world.people_answers.len();
     carry(&mut world, 40, llm_key(7), 1_u64 << 63, 7);
     unused_before_answer(&world, before, 1_u64 << 63);
@@ -797,7 +797,7 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
         (assigned.task, assigned.attempt)
     };
     let count = world.assignments.len();
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Host(
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
             run: Token::new(task),
@@ -912,7 +912,7 @@ fn source_limit_wall_survives_a_corrected_accounts_watch_clock() {
     let (mut world, account, source) = own_key_run(182);
     let now = Time::from_nanos(1_000_000_000);
     world.set_clock(now, Wall::from_nanos(10_000_000_000));
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Limited {
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Limited {
         account: source,
         reset: Some(Time::from_nanos(31_000_000_000)),
     })));
@@ -1069,7 +1069,7 @@ fn usage_reports_change_only_live_sources_and_mark_accounts_documents() {
     let account = world.domain.accounts().account(PROGRAM_ACCOUNT).expect("program account");
     let provider = account.provider();
     let holder = account.holder();
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Change {
         request: Token::new(91),
         holder,
         change: accounts::Change::DeclareProgram {
@@ -1192,7 +1192,7 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
             },
         };
         world.set_clock(now, start);
-        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Usage {
+        world.send(root::Event::Engine(core::Event::Account(accounts::Event::Usage {
             source: CONFIGURED_SOURCE,
             window: window.clone(),
         })));
@@ -1214,7 +1214,7 @@ fn rate_only_reports_mark_the_holders_accounts_once_per_five_minutes_without_wri
             world.set_clock(now, Wall::from_nanos(start.as_nanos() + minute * 60_000_000_000));
             world.client_peer.as_mut().expect("peer").delivered.clear();
             let commits = world.commits.len();
-            world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Usage {
+            world.send(root::Event::Engine(core::Event::Account(accounts::Event::Usage {
                 source: CONFIGURED_SOURCE,
                 window: window.clone(),
             })));

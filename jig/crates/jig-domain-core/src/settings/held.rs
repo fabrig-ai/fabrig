@@ -1,5 +1,5 @@
 //! Revisions and charter versions retained by live work (domain/engine/settings.md, 3 and 8).
-use crate::engine::Out;
+use crate::engine::Request;
 use crate::{
     Charter, Core, CoreKey, CoreRecord, Limits, Output, Write,
     settings::{CharterVersion, Current, Edit, Head, Item, Key, Record, Setting},
@@ -179,10 +179,9 @@ impl Held {
         let mut changed = false;
         for (&key, ()) in &plan.candidates {
             if !plan.keep.contains_key(&key) && self.versions.remove(&key).is_some() {
-                out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Charter {
-                    charter: key.charter,
-                    revision: key.revision,
-                }))))));
+                out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(
+                    Key::Charter { charter: key.charter, revision: key.revision },
+                ))))));
                 changed = true;
             }
         }
@@ -207,7 +206,7 @@ impl Held {
                 None
             };
             let value = CharterVersion { overlay, charter };
-            out.push(Output::Port(Out::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+            out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
                 Record::Charter { charter: key.charter, revision: key.revision, value: value.clone() },
             ))))));
             self.versions.insert(key, value).expect("held versions preflighted");
@@ -311,10 +310,10 @@ impl Core {
         assert!(self.tasks.holders(revision) == 0, "released revision has no live holder");
         let cutoff = self.current.newest().saturating_sub(env.limits.settings.history).max(1);
         if revision >= cutoff {
-            out.push(Output::Port(Out::Write(Write::CopySettingsRevision(revision))));
+            out.push(Output::Port(Request::Write(Write::CopySettingsRevision(revision))));
             self.current.oldest = if self.current.oldest == 0 { revision } else { self.current.oldest.min(revision) };
         }
-        out.push(Output::Port(Out::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Held(revision)))))));
+        out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Held(revision)))))));
         if revision < cutoff {
             super::restart::forget_replaced(self, self.current.oldest.max(cutoff), out);
         }
@@ -328,18 +327,17 @@ impl Core {
         }
         for _ in 0..out.len() {
             let item = out.pop().expect("extent output count");
-            if let Output::Port(Out::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
-                ..
-            }))))) = item
+            if let Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+                Record::Extent { .. },
+            ))))) = item
             {
                 continue;
             }
             out.push(item);
         }
-        out.push(Output::Port(Out::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
-            oldest: self.current.oldest,
-            keys: self.current.keys,
-        }))))));
+        out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+            Record::Extent { oldest: self.current.oldest, keys: self.current.keys },
+        ))))));
     }
 }
 

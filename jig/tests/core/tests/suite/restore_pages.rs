@@ -31,7 +31,7 @@ fn sign_in(token: u64) -> root::Event {
 }
 
 fn ask(world: &World, sign_in: u64, token: u64) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::chat(world, 1, UTF8_TEXTS[0].into());
             jig_domain_contract::ops::Act {

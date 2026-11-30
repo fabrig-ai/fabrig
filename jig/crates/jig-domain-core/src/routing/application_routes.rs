@@ -2,9 +2,9 @@
 //! (`domain/connectors-facts.md`, section 1.5; `domain/model.md`, section 5).
 //! Closed at once (jig/docs/design/domain/people/acts.md, 2).
 
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Event, Family, Limits, Output, fresh,
+    Core, CoreEvent, Family, Limits, Output, fresh,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -51,12 +51,12 @@ pub(crate) fn start(
     if closed && core.people.person(sign_in, env.now, env.wall).is_some() {
         let Actor::Party { reply: reply_to, .. } = act.by else { unreachable!("party application input") };
         let mut out = Queue::uncapped();
-        out.push(Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::Reply {
+        out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
         }))));
         if core.connectors.contains(&input.connector) {
-            out.push(Output::Port(Out::Ask(
+            out.push(Output::Port(Request::Ask(
                 contract::Connector(input.connector),
                 contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
             )));
@@ -75,7 +75,7 @@ pub(crate) fn start(
     };
     let mut out = first(unused, routed);
     if core.connectors.contains(&connector) {
-        out.push(Output::Port(Out::Ask(
+        out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
         )));
@@ -93,7 +93,7 @@ pub(crate) fn number(carried: Option<crate::Carried>) -> Option<u64> {
 
 /// The output naming a carried value the core left unused.
 pub(crate) fn unused(number: u64) -> Output {
-    Output::Port(Out::Held(Peer::Party(crate::engine::party::Out::CarriedUnused { number })))
+    Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::CarriedUnused { number })))
 }
 
 /// Puts the carried value's unused output before every other output, so
@@ -131,7 +131,7 @@ pub(crate) fn admitted(
             if let Some(number) = carried {
                 routed.out.push(unused(number));
             }
-            routed.work.push(Work::Event(Event::People(people::Event::Decided {
+            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::refused(people::Refusal::NotOffered),
             })));
@@ -142,7 +142,7 @@ pub(crate) fn admitted(
         if let Some(number) = carried {
             routed.out.push(unused(number));
         }
-        routed.work.push(Work::Event(Event::People(people::Event::Decided {
+        routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
             request,
             outcome: people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Arithmetic }),
         })));
@@ -151,7 +151,7 @@ pub(crate) fn admitted(
     let token = Token::new(number);
     let request = core
         .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
-    routed.out.push(Output::Port(Out::Ask(
+    routed.out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Requests(contract::requests::Ask::Decide {
             request,
@@ -190,7 +190,7 @@ pub(crate) fn part(
 
 pub(crate) fn answer(connector: u16, request: Token, outcome: people::Outcome) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Out::Ask(
+    out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
         contract::Ask::Requests(contract::requests::Ask::PartAnswered { request, outcome }),
     )));

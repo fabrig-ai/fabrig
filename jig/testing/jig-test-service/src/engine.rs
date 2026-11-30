@@ -2,7 +2,7 @@
 use crate::{End, PartyOutput, route, stop, system::System};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit, In, application};
+use jig_domain_core::engine::{self, Admit, application};
 use jig_test_domain as root;
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 
@@ -91,11 +91,11 @@ impl Engine {
     }
     /// Offer an application input to the ready engine on the same admission lane.
     pub fn application_in(&mut self, input: application::In) {
-        self.scripted_inputs.push(root::Event::Engine(In::Application(input)));
+        self.scripted_inputs.push(root::Event::Engine(core::Event::Application(input)));
     }
     /// Announce an account event from the world at the component entrance.
     pub fn account(&mut self, event: jig_domain_accounts::Event) {
-        self.events.push(root::Event::Engine(In::Account(event)));
+        self.events.push(root::Event::Engine(core::Event::Account(event)));
     }
 
     pub const fn parties_out(&mut self) -> &mut Queue<PartyOutput> {
@@ -147,9 +147,9 @@ impl Engine {
         if !self.domain.ready() {
             return Some(event);
         }
-        let root::Event::Engine(In::Party(event)) = event else { return Some(event) };
+        let root::Event::Engine(core::Event::Party(event)) = event else { return Some(event) };
         match self.charter_room.settings(self.domain.settings(), event) {
-            Ok(event) => Some(root::Event::Engine(In::Party(event))),
+            Ok(event) => Some(root::Event::Engine(core::Event::Party(event))),
             Err((to, at, setting, failure)) => {
                 let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
                 let reply = jig_domain_people::Reply::Refused(why);
@@ -379,7 +379,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         let last = engine.first_periods.len().checked_sub(1).expect("configured first period");
         let (project, budget) = *engine.first_periods.get(last).expect("configured first period");
         engine.first_periods.truncate(last);
-        engine.step(root::Event::Engine(In::Application(application::In::Period {
+        engine.step(root::Event::Engine(core::Event::Application(application::In::Period {
             project,
             period: 1,
             budget,

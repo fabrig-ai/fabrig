@@ -4,7 +4,7 @@
     clippy::match_like_matches_macro,
     reason = "unit tests inspect selected boundary outputs"
 )]
-use crate::engine::{Out, Peer};
+use crate::engine::{Peer, Request};
 use crate::settings::{self as s, Kind, KindScope};
 use crate::tests::new_core;
 use crate::tests::*;
@@ -49,7 +49,7 @@ fn set(kind: u32, number: u32) -> s::Item {
 }
 
 /// The scripted root answers every judge within the same decision.
-fn send(core: &mut Core, limits: &Limits, event: Event, answers: Box<[Box<[connector::Judged]>]>) -> Box<[Output]> {
+fn send(core: &mut Core, limits: &Limits, event: CoreEvent, answers: Box<[Box<[connector::Judged]>]>) -> Box<[Output]> {
     let mut events = Queue::uncapped();
     let mut script = answers.into_iter();
     let mut output = List::with_capacity(512);
@@ -57,7 +57,7 @@ fn send(core: &mut Core, limits: &Limits, event: Event, answers: Box<[Box<[conne
     let mut out = step(core, &env, event);
     loop {
         while let Some(request) = out.pop() {
-            if let Output::Port(Out::Ask(
+            if let Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Settings(contract::settings::Ask::Judge { owner, .. }),
             )) = &request
@@ -85,7 +85,7 @@ fn propose(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Outp
         limits,
         {
             let change = Box::new(s::Proposed { against: 1, reason: b"review".as_slice().into(), items });
-            Event::Act {
+            CoreEvent::Act {
                 act: Box::new(ops::Act::one(
                     ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key: [1; 16] },
                     jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -111,7 +111,7 @@ fn ask(
     send(
         core,
         limits,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new({
                 let intent = ask;
                 ops::Act {
@@ -129,7 +129,7 @@ fn ask(
 }
 fn outcome(output: &[Output]) -> people::Outcome {
     for request in output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             return outcome.clone();
@@ -155,7 +155,7 @@ fn decision(proposal: u32, decision: people::ProposalDecision) -> jig_domain_peo
 fn drops(output: &[Output]) -> Box<[(u16, u64)]> {
     let mut drops = List::with_capacity(8);
     for request in output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
         )) = request
@@ -169,7 +169,7 @@ fn assert_no_application_writes(output: &[Output]) {
     for request in output {
         assert!(
             match request {
-                Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(
+                Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(
                     s::Record::Application { .. } | s::Record::Revision { .. },
                 ))))) => false,
                 _ => true,
@@ -199,7 +199,7 @@ fn application_only_proposal_keeps_its_sized_set() {
     );
     let mut groups = List::with_capacity(2);
     for request in &output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::KeepProposal { proposal: number, items }),
         )) = request
@@ -207,7 +207,7 @@ fn application_only_proposal_keeps_its_sized_set() {
             assert_eq!(*number, key);
             groups.push((*connector, items.clone())).unwrap();
         }
-        if let Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Proposal {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Proposal {
             value,
             ..
         }))))) = request
@@ -253,7 +253,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
     let output = propose(&mut core, &limits, Box::new([set(1, 1)]));
     let _proposal = proposed(&output);
     for request in &output {
-        if let Output::Port(Out::Held(held)) = request
+        if let Output::Port(Request::Held(held)) = request
             && let Peer::Party(crate::engine::party::Out::NeedArrived { .. }) = held
         {
             panic!("a party's settings proposal does not tell arrivals");
@@ -263,7 +263,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
     let _roles = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Roles {
+        CoreEvent::People(people::Event::Roles {
             project: 1,
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Member }]),
         }),
@@ -271,7 +271,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
     let output = watch_outputs(
         &mut core,
         &limits,
-        Event::People(people::Event::Waiting {
+        CoreEvent::People(people::Event::Waiting {
             source: people::NeedSource::Task(7),
             entries: Box::new([people::Entry {
                 task: 7,
@@ -282,7 +282,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
             }]),
         }),
     );
-    let [Output::Port(Out::Held(held))] = output.as_ref() else { panic!("one held arrival: {output:?}") };
+    let [Output::Port(Request::Held(held))] = output.as_ref() else { panic!("one held arrival: {output:?}") };
     let Peer::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held else {
         panic!("arrival: {held:?}")
     };
@@ -299,7 +299,7 @@ fn application_proposal_withdrawn_by_a_revision_drops_each_connector_once() {
         &limits,
         {
             let change = Box::new(s::Change { against: 1, items: Box::new([set(1, 4)]), running: s::Running::Stays });
-            Event::Act {
+            CoreEvent::Act {
                 act: Box::new(ops::Act::one(
                     ops::Actor::Party { reply: ReplyTo::new(Token::new(93)), sign_in: 10, key: [2; 16] },
                     jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -362,7 +362,7 @@ fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
     let mut keeps = 0_u32;
     for request in &output {
         match request {
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 contract::Connector(2),
                 contract::Ask::Settings(contract::settings::Ask::Judge { revision, proposal: number, items, .. }),
             )) => {
@@ -371,7 +371,7 @@ fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
                 assert_eq!(items.as_ref(), &expected);
                 assert_eq!(keeps, 0);
             }
-            Output::Port(Out::Ask(
+            Output::Port(Request::Ask(
                 contract::Connector(2),
                 contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal: number, items }),
             )) => {
@@ -423,7 +423,7 @@ fn application_proposal_refused_acceptance_stays_pending_without_a_drop_or_keep(
         assert!(drops(&output).is_empty());
         for request in &output {
             assert!(match request {
-                Output::Port(Out::Ask(_, contract::Ask::Settings(contract::settings::Ask::Keep { .. }))) => false,
+                Output::Port(Request::Ask(_, contract::Ask::Settings(contract::settings::Ask::Keep { .. }))) => false,
                 _ => true,
             });
         }
@@ -478,7 +478,7 @@ fn empty_or_malformed_application_proposals_keep_nothing() {
         for request in &output {
             assert!(
                 match request {
-                    Output::Port(Out::Ask(_, contract::Ask::Settings(_))) => false,
+                    Output::Port(Request::Ask(_, contract::Ask::Settings(_))) => false,
                     _ => true,
                 },
                 "no connector handoff for invalid set"
@@ -506,7 +506,7 @@ fn accepted_proposal_finishes_connectors_whose_items_are_all_unchanged() {
     assert!(drops(&output).is_empty());
     let mut connectors = List::with_capacity(2);
     for request in &output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Keep { proposal: number, items, .. }),
         )) = request
@@ -590,7 +590,7 @@ fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
 fn keeps(output: &[Output]) -> Box<[(u16, u64)]> {
     let mut keys = List::with_capacity(u32::try_from(output.len()).unwrap());
     for request in output {
-        if let Output::Port(Out::Ask(
+        if let Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::KeepProposal { proposal, .. }),
         )) = request
@@ -603,10 +603,10 @@ fn keeps(output: &[Output]) -> Box<[(u16, u64)]> {
 fn remember(rows: &mut Map<s::Key, s::Record>, output: &[Output]) {
     for request in output {
         match request {
-            Output::Port(Out::Write(Write::Save(Record::Core(CoreRecord::Settings(row))))) => {
+            Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(row))))) => {
                 rows.insert(row.key(), row.clone()).unwrap();
             }
-            Output::Port(Out::Write(Write::Erase(Key::Core(CoreKey::Settings(key))))) => {
+            Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Settings(key))))) => {
                 rows.remove(key);
             }
             _ => {}
@@ -709,7 +709,7 @@ fn jig_only_proposals_draw_no_key_and_send_no_connector_ask() {
         assert_eq!(core.current.keys, keys);
         for request in output {
             assert!(match request {
-                Output::Port(Out::Ask(_, contract::Ask::Settings(_))) => false,
+                Output::Port(Request::Ask(_, contract::Ask::Settings(_))) => false,
                 _ => true,
             });
         }
@@ -759,7 +759,7 @@ fn restart_refuses_a_proposal_key_at_or_past_the_counter() {
         let person = people::Stored::Person { number: 1, identity: core.people.identity(1).unwrap().clone() };
         assert_ne!(restarted.restore(&env, Record::People(person)), Restore::Refused);
         for request in &output {
-            if let Output::Port(Out::Write(Write::Save(Record::Tasks(row)))) = request {
+            if let Output::Port(Request::Write(Write::Save(Record::Tasks(row)))) = request {
                 assert_ne!(restarted.restore(&env, Record::Tasks(row.clone())), Restore::Refused);
             }
         }

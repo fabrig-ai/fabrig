@@ -3,7 +3,7 @@ use crate::world::Setup;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Engine, In, Out, application, host};
+use jig_domain_core::engine::{self, Engine, application, host};
 use jig_domain_core::test_access;
 
 pub mod start;
@@ -15,14 +15,18 @@ use jig_test_profile::fixtures::{CREDENTIAL_RESOURCE, Creating, Goal, account_ro
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
 /// Take one port input and collect the engine's outputs in order.
-pub fn step_engine(engine: &mut Engine, env: &Env<core::Limits>, input: In) -> Queue<Out> {
+pub fn step_engine(engine: &mut Engine, env: &Env<core::Limits>, input: core::Event) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
 }
 
 /// Drive what no port input can give, keeping the engine's output marks.
-pub fn drive_engine(engine: &mut Engine, env: &Env<core::Limits>, event: root::test_support::CoreEvent) -> Queue<Out> {
+pub fn drive_engine(
+    engine: &mut Engine,
+    env: &Env<core::Limits>,
+    event: root::test_support::CoreEvent,
+) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
     test_access::step_core(engine, env, event, &mut out);
     out
@@ -30,8 +34,14 @@ pub fn drive_engine(engine: &mut Engine, env: &Env<core::Limits>, event: root::t
 
 /// A run's act translated by the application from its own state.
 #[must_use]
-pub fn run_act(key: core::CallKey, to: ReplyTo, project: u32, op: ops::Op, carrying: Option<core::Carrying>) -> In {
-    In::Hosting(host::Hosting::Act {
+pub fn run_act(
+    key: core::CallKey,
+    to: ReplyTo,
+    project: u32,
+    op: ops::Op,
+    carrying: Option<core::Carrying>,
+) -> core::Event {
+    core::Event::Hosting(host::Hosting::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Run { call: key, reply: to },
             jig_domain_contract::requests::ApplicationScope::Project(project),
@@ -103,7 +113,7 @@ pub const CONNECTOR: u16 = 1;
 /// Sign in an identity without a held request.
 #[must_use]
 pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], name: &[u8]) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply_to),
@@ -116,12 +126,12 @@ pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], nam
 }
 
 /// These step fixtures have no workers' or providers' components.
-pub fn take_workers(out: &mut Queue<Out>) {
+pub fn take_workers(out: &mut Queue<core::Request>) {
     for _ in 0..out.len() {
         let output = out.pop().expect("bounded startup outputs");
         if !matches!(
             &output,
-            Out::Now(jig_domain_core::engine::Peer::Application(
+            core::Request::Now(jig_domain_core::engine::Peer::Application(
                 application::Out::Workers(_) | application::Out::Providers(_)
             ))
         ) {
@@ -162,7 +172,7 @@ const HOLDER_REQUEST_BASE: u64 = 8200;
 /// A keyed party request with the caller's reply-token range.
 #[must_use]
 pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {

@@ -1,12 +1,12 @@
 use jig_client_protocol_wire as wire;
 use jig_client_protocol_wire::Record as _;
 use jig_client_protocol_world::referee::{Broken, Rules};
-use jig_domain_core::engine::{In, host};
+use jig_domain_core::engine::host;
 use jig_domain_link::{LinkUp, LiveKind, Piece};
 use skein_lib::{Reader, Token, Writer};
 
-fn run_text(bytes: Box<[u8]>) -> In {
-    In::Host(
+fn run_text(bytes: Box<[u8]>) -> jig_domain_core::Event {
+    jig_domain_core::Event::Host(
         host::Channel(Token::new(1)),
         host::In::Up(LinkUp::Piece {
             run: Token::new(1),

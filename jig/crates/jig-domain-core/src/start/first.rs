@@ -1,7 +1,7 @@
 //! Configuration's first-start project seed and the deployment's roles
 //! (protocol/configuration-engine.md, 1, and protocol/configuration.md, 7; domain/people/README.md, 3).
 
-use crate::engine::Out;
+use crate::engine::Request;
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
@@ -52,7 +52,7 @@ pub(crate) fn start_seed(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Out
             crate::routing::step::step_people(core, env, people::Event::Restore { record: record.clone() }, &mut child);
             assert!(child.is_empty(), "selected seed emits only explicit writes");
         }
-        out.push(Output::Port(Out::Write(Write::Save(Record::People(record)))));
+        out.push(Output::Port(Request::Write(Write::Save(Record::People(record)))));
     }
 }
 

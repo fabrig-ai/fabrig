@@ -5,7 +5,7 @@ use jig_domain_accounts::{Holder, State as AccountState};
 use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
-use jig_domain_core::engine::{In as EngineIn, application};
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -91,7 +91,7 @@ pub(super) fn seeded(
     let event = match seed {
         Some(seed) => {
             let task = seed.number();
-            domain.work.push(Work::Engine(EngineIn::Application(application::In::PersonTask {
+            domain.work.push(Work::Engine(core::Event::Application(application::In::PersonTask {
                 seed,
                 executor: tasks::Executor::Agent { charter: TRIAL_CHARTER },
                 llm,

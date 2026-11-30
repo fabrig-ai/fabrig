@@ -821,7 +821,7 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         let (mut root, env, task) = run_root();
         run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
-            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
                 to,
                 answer: Some(call),
             }))) = root.work.pop()
@@ -831,7 +831,7 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             assert_eq!(to.into_token(), REPLY);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Act {
+            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
                 act,
                 carrying: Some(core::Carrying::Proposed(_)),
                 ..
@@ -861,7 +861,7 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let (mut root, env, task) = run_root();
     root.host_part = *host;
     let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
-    let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+    let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
         to,
         answer: Some(call),
     }))) = root.work.pop()

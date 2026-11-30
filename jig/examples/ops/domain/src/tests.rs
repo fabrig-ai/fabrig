@@ -163,7 +163,7 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
 
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::{self, Out, Peer, store};
+    use core::engine::{self, Peer, store};
     use jig_domain_contract::{ops, requests::ApplicationScope};
     use jig_domain_notes as notes;
     use jig_domain_people as people;
@@ -241,10 +241,10 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     // The deletion's phase writes are already durable. Bracket only the resumed load.
     let mut decision = domain.journal.decide();
     let mut out = Queue::uncapped();
-    out.push(Out::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
     engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut out);
-    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
@@ -624,7 +624,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     step(
         &mut domain,
         &env,
-        Event::Engine(core::engine::In::Application(application::In::Period {
+        Event::Engine(core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
@@ -633,8 +633,8 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     );
     settle(&mut domain, &env);
     for event in [
-        Event::Engine(core::engine::In::Account(accounts::Event::Want)),
-        Event::Engine(core::engine::In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        Event::Engine(core::Event::Account(accounts::Event::Want)),
+        Event::Engine(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -983,7 +983,7 @@ fn stopping_ignores_the_starts_mark_continuations() {
     step(&mut domain, &env, Event::Restart { pending: false });
     let continuation =
         start::drive(&mut domain, &env, &mut skein_lib::Map::uncapped(), true).expect("the durable Wires continuation");
-    step(&mut domain, &env, Event::Engine(core::engine::In::Application(application::In::Stopping)));
+    step(&mut domain, &env, Event::Engine(core::Event::Application(application::In::Stopping)));
     settle(&mut domain, &env);
     for event in [start::switched(), Event::Released(Released::Resume(continuation))] {
         step(&mut domain, &env, event);
@@ -1013,7 +1013,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
             None,
         )
         .expect("assigned chat");
-    step(&mut domain, &env, Event::Engine(core::engine::In::Hosting(subscribe)));
+    step(&mut domain, &env, Event::Engine(core::Event::Hosting(subscribe)));
     settle(&mut domain, &env);
     let mut subscription = None;
     let chat = domain.engine.core().tasks.task(CHAT).expect("live chat");
