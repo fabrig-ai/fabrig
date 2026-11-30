@@ -1,8 +1,8 @@
 //! The journeys binary's capture and dispatch (temper/docs/design/testing/tools.md, 3–4).
-use crate::{Build, REPOSITORY, Refusal, output};
+use crate::{Build, Refusal, output};
 use crate::{
     EnvironmentEntry, TABLE,
-    host::Host,
+    host::{Host, Stream},
     table::{
         CAUTION, DRIVE, JOURNEY_WALK, LOOK_COMPARE, LOOK_REFRESH, LOOK_RENDER, PRINT, RECIPE_HASH, RECIPE_LIST,
         RECIPE_WALK, WRITER,
@@ -46,7 +46,11 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
                 };
                 return session_exit(crate::recipe::run(mode, rest, &environment));
             } else if *command == JOURNEY_WALK {
-                return session_exit(crate::journey_walk::run(rest, &environment));
+                let root = match checkout(&mut Host::real(environment.clone())) {
+                    Ok(root) => root,
+                    Err(why) => return session_exit(crate::drive::Exit::own(why)),
+                };
+                return session_exit(crate::journey_walk::run(&root, rest, &environment));
             } else if *command == DRIVE {
                 return drive(rest, &environment);
             } else if *command == WRITER {
@@ -63,20 +67,24 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
             } else if *command == LOOK_RENDER {
                 return ExitCode::from(crate::look_render::run(rest, &mut Host::real(environment)));
             } else if *command == PRINT {
-                print_command(
-                    rest,
-                    &Build { wire: jig_client_protocol_wire::VERSION, temper: format!("{version} ({commit})") },
-                    |out| {
-                        crate::destination(
-                            out,
-                            Path::new(REPOSITORY),
-                            |path| std::path::absolute(path),
-                            |path| fs::canonicalize(path),
-                        )
-                    },
-                    |file| fs::read(file),
-                    &mut output::Disk,
-                )
+                match checkout(&mut Host::real(environment)) {
+                    Ok(root) => print_command(
+                        &root,
+                        rest,
+                        &Build { wire: jig_client_protocol_wire::VERSION, temper: format!("{version} ({commit})") },
+                        |out| {
+                            crate::destination(
+                                out,
+                                &root,
+                                |path| std::path::absolute(path),
+                                |path| fs::canonicalize(path),
+                            )
+                        },
+                        |file| fs::read(file),
+                        &mut output::Disk,
+                    ),
+                    Err(why) => Outcome::usage(&why),
+                }
             } else {
                 unreachable!("the table names every dispatched command")
             }
@@ -85,6 +93,12 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     print!("{}", outcome.stdout);
     eprint!("{}", outcome.stderr);
     ExitCode::from(outcome.exit)
+}
+
+fn checkout(host: &mut Host) -> Result<PathBuf, String> {
+    let cwd = std::env::current_dir().map_err(|why| format!("cannot determine working directory: {why}"))?;
+    crate::writer::checkout_root(host, Stream::Keep)
+        .ok_or_else(|| format!("{} is not in a Git checkout", cwd.display()))
 }
 
 fn drive(arguments: &[Box<[u8]>], environment: &[EnvironmentEntry]) -> ExitCode {
@@ -152,6 +166,7 @@ pub(super) fn print_arguments(arguments: &[Box<[u8]>]) -> Result<PrintArguments<
 }
 
 pub(super) fn print_command(
+    repository: &Path,
     arguments: &[Box<[u8]>],
     build: &Build,
     mut resolve: impl FnMut(&Path) -> Result<PathBuf, Refusal>,
@@ -177,7 +192,7 @@ pub(super) fn print_command(
         Ok(admitted) => admitted,
         Err(why) => return Outcome::failed(&refusal(why)),
     };
-    if let Err(why) = output::publish(output, &destination, &admitted) {
+    if let Err(why) = output::publish(repository, output, &destination, &admitted) {
         return Outcome::failed(&refusal(why));
     }
     let stdout = printing(&admitted.printed, admitted.client == crate::Client::Tui, out);

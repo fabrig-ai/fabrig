@@ -20,9 +20,9 @@ fn journey(root: &Path, name: &str, lines: &str) -> std::path::PathBuf {
 fn scratch_walk(name: &str) -> (skein_scratch::Scratch, Roots, drive::Options) {
     let scratch = skein_scratch::Scratch::new("journey-walk");
     let root = scratch.path();
-    let roots = Roots { web: root.join("web"), tui: root.join("tui") };
+    let roots = Roots { web: root.join(WEB), tui: root.join(TUI) };
     for path in [&roots.web, &roots.tui, &root.join("box")] {
-        fs::create_dir(path).expect("directory");
+        fs::create_dir_all(path).expect("directory");
     }
     let arguments = [
         name,
@@ -269,20 +269,20 @@ fn failed_line_stops_before_the_next_and_preserves_session_exits() {
 
 #[test]
 fn missing_journey_and_held_scratch_refuse_without_starting_a_session() {
-    let (_scratch, roots, options) = fixture();
+    let (scratch, roots, options) = fixture();
     fs::create_dir(options.scratch.join("session")).expect("previous session");
     let kept = options.scratch.join("session/lines");
     fs::write(&kept, "previous").expect("previous lines");
     // Executables and Chromium do not exist: these refusals precede drive preflight.
     let mut output = vec![];
-    let exit = walk(&roots, "missing", options.clone(), &[], &mut output);
+    let exit = walk(scratch.path(), "missing", options.clone(), &[], &mut output);
     assert_eq!(exit.status, 1);
     let error = exit.error.expect("missing refusal");
     assert!(error.contains("missing:0") && error.contains("missing journey"), "{error}");
     for directory in ["data", "config"] {
         let path = options.scratch.join(directory);
         fs::create_dir(&path).expect("held directory");
-        let exit = walk(&roots, "child", options.clone(), &[], &mut output);
+        let exit = walk(scratch.path(), "child", options.clone(), &[], &mut output);
         assert_eq!(exit.status, 1);
         let error = exit.error.expect("held refusal");
         assert!(error.contains("config/") && error.contains("data/"), "{error}");
@@ -291,7 +291,7 @@ fn missing_journey_and_held_scratch_refuse_without_starting_a_session() {
     }
     let mut overlap = options;
     overlap.scratch = roots.web.join("parent");
-    let exit = walk(&roots, "child", overlap, &[], &mut output);
+    let exit = walk(scratch.path(), "child", overlap, &[], &mut output);
     assert_eq!(exit.status, 1);
     assert!(exit.error.expect("root overlap").contains("overlap journey root"));
     assert_eq!(output, Vec::<u8>::new());

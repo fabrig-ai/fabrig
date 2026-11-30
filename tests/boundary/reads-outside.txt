@@ -35,10 +35,8 @@ temper-box-kit 1
 temper-box-shell 4
 temper-client-bundle 1
 temper-client-gallery-tool 1
-temper-client-journeys-tool 3
 temper-client-tools 7
 temper-client-walk-lines 1
-temper-client-walk-tool 1
 temper-client-walk-world 1
 temper-codecs-world 13
 temper-config-shell 3
