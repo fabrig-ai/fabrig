@@ -38,7 +38,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let fixture = std::fs::read(root.join("ways.toml")).unwrap();
     let ways = read_ways_toml(&fixture).expect("the fixture reads standalone too");
     let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
-    assert_eq!(ways.offer.as_ref(), [&[Box::from(b"land".as_slice())], names.as_slice()].concat());
+    assert_eq!(ways.offer.as_ref(), names.as_slice());
     assert_eq!(ways.chat.executor, agent(b"chat"));
     assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
     assert_eq!(
@@ -81,10 +81,13 @@ fn format_one_ways_can_add_the_stock_land() {
         let path = format!("charters/{name}.md");
         tree.file(&format!("{ROOT}/{path}"), &std::fs::read(frozen.join(path)).unwrap());
     }
+    let chat = "charters/chat.md";
+    tree.file(&format!("{ROOT}/{chat}"), &std::fs::read(frozen.join(chat)).unwrap());
     let offers = std::fs::read(land.join("ways.toml")).unwrap();
-    let names = read_ways_toml(&offers).expect("the expanded offer list reads").offer;
+    let ways = read_ways_toml(&offers).expect("the expanded offer list reads");
+    assert_eq!(ways.chat.executor, agent(b"chat"));
     assert_eq!(
-        names.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+        ways.offer.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
         [b"land".as_slice(), b"hand-it-over", b"milestone"]
     );
     tree.file(OFFERS, &offers);

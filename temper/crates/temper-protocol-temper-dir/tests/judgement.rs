@@ -593,6 +593,7 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
         offered: Box::new([
             CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
             CharterRoom { name: b"chat".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
+            CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
         ]),
         limit: 32,
     };
@@ -602,8 +603,12 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     assert_eq!(
         judged.faults.iter().map(shown).collect::<Vec<_>>(),
         [
+            ".temper/ways.toml:4: `default.chat`: a chat names no way; its recipe is `[chat]`",
             ".temper/ways/hand-it-over.toml: missing key `headline`",
             ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
+            ".temper/ways/pair.toml: missing key `headline`",
+            ".temper/ways/pair.toml:7: `holds`: a copy is the chat's alone, `[chat]` in ways.toml",
+            ".temper/ways/pair.toml:8: `offers`: a chat's exits are the ways `offer` names that have `takes`"
         ]
     );
 }

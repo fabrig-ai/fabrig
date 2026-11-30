@@ -51,7 +51,7 @@ pub(super) struct WayCopy {
 impl WayCopy {
     fn new(call: &Call, json: bool) -> Result<Self, Vec<u8>> {
         let Some(Value::Text(name)) = value(call, 0) else { unreachable!("way copy takes a name") };
-        let entry = gallery_way(name)?;
+        let entry = gallery_way(gallery(), name)?;
         let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
         let name = entry.name;
         let text = way.text;
@@ -271,10 +271,10 @@ impl OneShot {
     }
 }
 
-fn gallery_way(name: &[u8]) -> Result<&'static GalleryEntry, Vec<u8>> {
-    let Some(entry) = gallery().iter().find(|entry| entry.name == name) else {
+fn gallery_way<'a>(entries: &'a [GalleryEntry], name: &[u8]) -> Result<&'a GalleryEntry, Vec<u8>> {
+    let Some(entry) = entries.iter().find(|entry| entry.name == name) else {
         let mut words = [b"the gallery has no way named ", name, b"; its ways: "].concat();
-        let built = gallery().iter().filter(|entry| entry.kind == GalleryKind::Way && entry.needs.is_none());
+        let built = entries.iter().filter(|entry| entry.kind == GalleryKind::Way && entry.needs.is_none());
         for (index, way) in built.enumerate() {
             if index > 0 {
                 words.extend_from_slice(b", ");
@@ -296,10 +296,16 @@ fn gallery_way(name: &[u8]) -> Result<&'static GalleryEntry, Vec<u8>> {
 
 #[test]
 fn names_what_a_held_way_needs() {
-    // `way copy pair` finds stock Pair before looking in the gallery.
+    let held = GalleryEntry {
+        name: b"handoff",
+        kind: GalleryKind::Way,
+        line: b"Hand off the chat's notes.",
+        needs: Some(b"document exits"),
+        files: &[],
+    };
     assert_eq!(
-        gallery_way(b"pair").expect_err("Pair is held in the gallery"),
-        b"way pair isn't in this build: it needs a pair's own copy and its Land this",
+        gallery_way(&[held], b"handoff").expect_err("the handoff is held in the gallery"),
+        b"way handoff isn't in this build: it needs document exits",
     );
 }
 

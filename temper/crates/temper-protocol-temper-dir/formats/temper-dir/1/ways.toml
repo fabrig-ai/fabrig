@@ -1,4 +1,5 @@
-offer = ["land", "hand-it-over"]
+offer = ["pair", "hand-it-over"]
 
 [default]
+chat = "pair"
 change = "hand-it-over"
