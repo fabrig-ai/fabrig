@@ -28,10 +28,11 @@ pub(super) fn encode_decided(row: &d::Decided) -> w::Decided {
         why: row.why.clone(),
         overturned: row.overturned,
         reach: encode_reach(row.reach),
+        goal: row.goal,
     }
 }
 pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable> {
-    let w::Decided { project, number, party, task, at, question, options, took, why, overturned, reach } = row;
+    let w::Decided { project, number, party, task, at, question, options, took, why, overturned, reach, goal } = row;
     let options = options.into_boxed();
     match took {
         Some(index) => {
@@ -58,6 +59,7 @@ pub(super) fn decode_decided(row: w::Decided) -> Result<d::Decided, Undecodable>
         why,
         overturned,
         reach,
+        goal,
     })
 }
 

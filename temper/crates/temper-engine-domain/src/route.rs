@@ -27,17 +27,18 @@ pub(crate) mod findings;
 mod follow_tool;
 mod goal;
 mod kinds;
-pub(crate) mod landing;
 mod limit_settings;
 pub(crate) mod now;
 mod panels;
 pub(crate) mod parts;
-pub(crate) mod policy_translate;
 pub(crate) mod public;
 mod red_tool;
 pub(crate) mod remember;
 pub(crate) mod see;
+mod seeds;
 pub(crate) mod settings_parts;
+#[cfg(test)]
+pub(crate) use seeds::forge_reply as ask_seed_for_test;
 mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
@@ -52,22 +53,23 @@ use crate::translate::{
     call_needs_input, checked_call, connector_answer, core_call, environment_forge, keep_connector_answer, named_call,
     relay_call, tool_kind,
 };
-use crate::{CallAnswer, CallKey, Decision, Delivery, Family, Key, Record, Write, loads};
+use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out, Peer, application as application_port, party, store};
+use jig_domain_core::engine::{Peer, application as application_port, host::Hosting, party, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-pub use landing::{Approval, Freshness, Gate, LandingRule};
+pub use policy_translate::{Approval, Freshness, Gate, LandingRule};
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
+pub(crate) use temper_engine_domain_translate::landing_policy as policy_translate;
 pub(crate) use tools::relay_payload;
 
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
@@ -164,13 +166,13 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Stop => crate::settling::start(domain),
         Event::Credential { number, generation, valid } => {
-            domain.work.push(Work::Engine(In::Account(jig_domain_accounts::Event::Credential {
+            domain.work.push(Work::Engine(core::Event::Account(jig_domain_accounts::Event::Credential {
                 number,
                 generation,
                 valid,
             })));
         }
-        Event::Account(event) => domain.work.push(Work::Engine(In::Account(event))),
+        Event::Account(event) => domain.work.push(Work::Engine(core::Event::Account(event))),
         Event::Party(crate::PartyInput::PublicRead { reply, read }) => {
             let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             public::start(domain, env, &mut decision, reply, read);
@@ -179,7 +181,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             return;
         }
         Event::Party(crate::PartyInput::StartRecurring { project, authority, template }) => {
-            domain.work.push(Work::Engine(In::Application(application_port::In::StartRecurring {
+            domain.work.push(Work::Engine(core::Event::Application(application_port::In::StartRecurring {
                 project,
                 authority,
                 template,
@@ -194,7 +196,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 match times {
                     Some(times) if times.next.is_some() => {
                         // Replaying the first source cannot move a durable boundary.
-                        domain.work.push(Work::Engine(In::Application(application_port::In::Period {
+                        domain.work.push(Work::Engine(core::Event::Application(application_port::In::Period {
                             project,
                             period,
                             budget,
@@ -220,7 +222,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                     ),
                 }
             }
-            None | Some(_) => domain.work.push(Work::Engine(In::Application(application_port::In::Period {
+            None | Some(_) => domain.work.push(Work::Engine(core::Event::Application(application_port::In::Period {
                 project,
                 period,
                 budget,
@@ -231,16 +233,16 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(procedure_step(connector, task, step, code, decision));
         }
         Event::Party(crate::PartyInput::Whose { reply_to, sign_in }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::Whose { reply_to, sign_in })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Whose { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::Act { act, carrying, models, kinds }) => {
             party_act(domain, act, carrying, models, kinds);
         }
         Event::Party(crate::PartyInput::SignOut { reply_to, sign_in }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::SignOut { reply_to, sign_in })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::SignOut { reply_to, sign_in })));
         }
         Event::Party(crate::PartyInput::SignedIn { until, reply_to, identity, held }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::SignIn { until, reply_to, identity, held })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::SignIn { until, reply_to, identity, held })));
         }
         Event::Party(crate::PartyInput::Application { reply_to, sign_in, key, digest, scope, request, carried }) => {
             let admission = applications::Admission { reply_to, sign_in, key, digest, scope, carried };
@@ -250,25 +252,31 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             domain.work.push(Work::ForgeRead { reply, sign_in, scope, query });
         }
         Event::Party(crate::PartyInput::Read { reply_to, sign_in, read }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::Read {
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Read {
                 reader: core::reads::Reader::Party { reply: reply_to, sign_in },
                 read: *read,
             })));
         }
         Event::Party(crate::PartyInput::Watch { watcher, sign_in, subject, window }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::Watch { watcher, sign_in, subject, window })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Watch { watcher, sign_in, subject, window })));
         }
         Event::Party(crate::PartyInput::WatchRun { watcher, sign_in, task, turn, offset }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::WatchRun { watcher, sign_in, task, turn, offset })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::WatchRun {
+                watcher,
+                sign_in,
+                task,
+                turn,
+                offset,
+            })));
         }
         Event::Party(crate::PartyInput::Unwatch { watcher }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::Unwatch { watcher })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Unwatch { watcher })));
         }
         Event::Party(crate::PartyInput::Delivered { watcher }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::Delivered { watcher })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::Delivered { watcher })));
         }
         Event::Party(crate::PartyInput::StreamDelivered { watcher }) => {
-            domain.work.push(Work::Engine(In::Party(party::In::StreamDelivered { watcher })));
+            domain.work.push(Work::Engine(core::Event::Party(party::In::StreamDelivered { watcher })));
         }
         Event::Store(crate::StoreInput::Checkpointed { token, checkpoint }) => {
             checkpoints::terminal(domain, token, Ok(checkpoint));
@@ -297,7 +305,8 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 return;
             }
             domain.durable_commit = number;
-            let filled = crate::engine::step(&mut domain.engine, env, In::Store(store::In::Fill { bytes: fill }));
+            let filled =
+                crate::engine::step(&mut domain.engine, env, core::Event::Store(store::In::Fill { bytes: fill }));
             if !filled.is_empty() {
                 let mut decision = load_decision(domain, &env.limits);
                 route_engine_requests(domain, env, &mut decision, filled);
@@ -418,10 +427,14 @@ pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    mut outputs: Queue<Out>,
+    mut outputs: Queue<core::Request>,
 ) {
-    let mut job_answer = None;
     forge_route::limit_holds::reconcile(domain, env, decision);
+    if outputs.is_empty() {
+        crate::assemble::retire_document_titles(domain);
+        return;
+    }
+    let mut job_answer = None;
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     let amended = crate::decided::amended(&outputs);
@@ -446,11 +459,17 @@ pub(crate) fn route_engine_requests(
                     && revision.head.number == domain.settings_revision()
                 {
                     domain.give_deployment_charters();
+                    domain.give_signers();
+                } else if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) =
+                    &record
+                {
+                    domain.give_signers();
                 }
                 temper_engine_domain_views::parts::saved(&mut domain.parts, &record);
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up_making.remove(&row.number));
                 }
@@ -491,6 +510,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
+                    domain.give_signers();
+                }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
@@ -513,32 +535,33 @@ fn engine_output(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    output: Out,
+    output: core::Request,
     job_answer: &mut Option<forge_route::job_history::Answer>,
 ) -> Option<store::Write> {
     match output {
-        Out::Write(write) => return Some(write),
-        Out::Held(Peer::Party(output)) => held::party_held(domain, env, decision, output),
-        Out::Now(Peer::Party(output)) => now::party_now(domain, output),
-        Out::Now(Peer::Application(report)) => application::now(domain, env, decision, report),
-        Out::Held(Peer::Application(report)) => application::held(domain, env, decision, report),
-        Out::Held(Peer::Resume(resume)) => {
+        core::Request::Write(write) => return Some(write),
+        core::Request::Held(Peer::Party(output)) => held::party_held(domain, env, decision, output),
+        core::Request::Now(Peer::Party(output)) => now::party_now(domain, output),
+        core::Request::Now(Peer::Application(report)) => application::now(domain, env, decision, report),
+        core::Request::Held(Peer::Application(report)) => application::held(domain, env, decision, report),
+        core::Request::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
-        Out::Now(Peer::Hosting(value)) => hosting::now(domain, env, decision, value),
-        Out::Held(Peer::Hosting(value)) => hosting::held(domain, env, decision, value),
-        Out::Now(Peer::Account(request)) => {
+        core::Request::Now(Peer::Hosting(value)) => hosting::now(domain, env, decision, value),
+        core::Request::Held(Peer::Hosting(value)) => hosting::held(domain, env, decision, value),
+        core::Request::Now(Peer::Account(request)) => {
             assert!(now(domain, Request::Account(request)), "admitted account output fits the door");
         }
-        Out::Now(Peer::Host(channel, down)) => crate::link::now(domain, channel, down),
-        Out::Held(Peer::Host(channel, down)) => {
-            let delivery = crate::link::delivery(domain, channel, down);
+        core::Request::Now(Peer::Host(channel, down)) => crate::link::now(domain, env, channel, down),
+        core::Request::Held(Peer::Host(channel, down)) => {
+            let delivery = crate::link::delivery(domain, env, channel, down);
             emit(decision, &env.limits, delivery);
         }
-        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
+        core::Request::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
+        | core::Request::Held(Peer::Account(_)) => {
             unreachable!("engine port marks determine their delivery")
         }
-        Out::Ask(
+        core::Request::Ask(
             connector,
             jig_domain_contract::Ask::Resources(jig_domain_contract::resources::Ask::Left { task, attempt, part }),
         ) => {
@@ -548,11 +571,11 @@ fn engine_output(
                 assert!(job_answer.replace(answer).is_none(), "one job answer in its decision");
             }
         }
-        Out::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
-        Out::Held(Peer::Connector(connector, released)) => {
+        core::Request::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
+        core::Request::Held(Peer::Connector(connector, released)) => {
             asks::connector_released(domain, env, decision, connector, released);
         }
-        Out::Held(Peer::Store(load)) => {
+        core::Request::Held(Peer::Store(load)) => {
             if let store::Out::Load { range: store::Range::Start { ranges, after }, .. } = &load {
                 domain.start_page = domain.start_walk.waiting(ranges, after.as_ref());
                 if let Some(after) = after
@@ -588,10 +611,10 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::PartsFailed { waiter, why } => parts::failed(domain, env, decision, waiter, why),
             Work::PartsLoaded { waiter, result } => parts::joined(domain, env, decision, waiter, result),
             Work::EngineResume(resume) => {
-                let routed = forge_route::step_engine(domain, env, In::Resume(resume));
+                let routed = forge_route::step_engine(domain, env, core::Event::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::Engine(In::Application(input)) => application::step(domain, env, decision, input),
+            Work::Engine(core::Event::Application(input)) => application::step(domain, env, decision, input),
             Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
                 route_engine_requests(domain, env, decision, routed);
@@ -611,15 +634,27 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                         continue;
                     }
                 }
-                let routed = forge_route::step_engine(domain, env, In::Connector(connector, up));
+                let routed = forge_route::step_engine(domain, env, core::Event::Connector(connector, up));
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::EngineStore(answer) => {
-                let routed = forge_route::step_engine(domain, env, In::Store(answer));
+                let routed = forge_route::step_engine(domain, env, core::Event::Store(answer));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::RepairFindings { goal, writes } => {
+            Work::EscalateFindings(row) => {
+                assert!(domain.engine.has_task(row.task), "a preflighted escalation was made");
+                let mut out = Queue::uncapped();
+                domain.forge.commit_escalation(&env.limits.forge, row, &mut out);
+                forge_route::outputs(domain, env, decision, &mut out);
+            }
+            Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
+            Work::RepairFindings { goal, writes, answered } => {
                 assert!(domain.engine.core().tasks.task(goal).is_some(), "a preflighted repair goal was made");
+                if let Some(task) = answered {
+                    let mut out = Queue::uncapped();
+                    domain.forge.consume_escalation(&env.limits.forge, task, &mut out);
+                    forge_route::outputs(domain, env, decision, &mut out);
+                }
                 for write in writes {
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }
@@ -655,10 +690,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     }
     // Every synchronous projection has now answered. Only the change gathers
     // still in flight can use candidates from this decision.
-    let counters = &mut domain.engine.core_mut().counters;
-    if let Some(ceiling) = counters.connector_candidate_ceiling() {
-        counters.retain_connector_candidates(domain.forge.last_change_candidate(ceiling));
-    }
+    forge_route::entry_numbers::retain(domain, env);
 }
 
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
@@ -671,7 +703,7 @@ pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
 
 pub(crate) fn decide_call(
     domain: &mut Domain,
-    limits: &Limits,
+    env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
     key: CallKey,
@@ -713,22 +745,28 @@ pub(crate) fn decide_call(
         | core::CallPart::HoldOwner { .. }
         | core::CallPart::Unavailable => false,
     };
-    if !domain.engine.core_mut().decide_named_call(key, part) {
-        relay_call(domain, limits, decision, to, answer);
-        return;
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    let input = core::Event::Hosting(Hosting::ConnectorDecided { connector, key, part });
+    let mut outputs = crate::engine::step(&mut domain.engine, env, input);
+    if !outputs.is_empty() {
+        let Some(core::Request::Ask(source, jig_domain_contract::Ask::Requests(requests::Ask::Kept { key: kept }))) =
+            outputs.pop()
+        else {
+            unreachable!("named call decision notifies its connector before its write");
+        };
+        assert!(source == connector && kept == key, "notice for this named call");
+        if connector_owned {
+            assert!(keep_connector_answer(domain, key, answer.clone()) == Ok(None), "connector answer room reserved");
+        }
+        save_connector_answer(domain, &env.limits, decision, key);
+        let Some(core::Request::Write(store::Write::Save(record))) = outputs.pop() else {
+            unreachable!("kept named call saves its core record");
+        };
+        save(decision, &env.limits, Write::Save(Record::Core(record)));
+        assert!(outputs.is_empty(), "named call decision only keeps its core record");
     }
-    if connector_owned {
-        assert!(keep_connector_answer(domain, key, answer.clone()) == Ok(None), "connector answer room reserved");
-    }
-    save_connector_answer(domain, limits, decision, key);
-    save(
-        decision,
-        limits,
-        Write::Save(Record::Core(core::Record::Core(core::CoreRecord::Call(
-            domain.engine.core().call_record(key).expect("admitted core call"),
-        )))),
-    );
-    relay_call(domain, limits, decision, to, answer);
+    // The connector's full answer, including render-only fields, stays on this relay.
+    relay_call(domain, &env.limits, decision, to, answer);
 }
 
 pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, key: CallKey, batch: Box<[Delegate]>) {
@@ -750,7 +788,7 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
 
 fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
     if let Some(act) = domain.engine.core().run_act(key, to, op, carrying) {
-        domain.work.push(Work::Engine(In::Hosting(act)));
+        domain.work.push(Work::Engine(core::Event::Hosting(act)));
     }
 }
 
@@ -824,6 +862,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
+        domain.give_signers();
         temper_engine_domain_views::parts::restored(&mut domain.parts, domain.engine.core(), &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
@@ -938,7 +977,7 @@ fn party_act(
     {
         *task = producer;
     }
-    domain.work.push(Work::Engine(In::Party(party::In::Act { act, carrying, models })));
+    domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
 }
 
 pub(crate) fn room_refusal(domain: &Domain, items: &[core::settings::Item]) -> Option<people::Refusal> {

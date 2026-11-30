@@ -257,12 +257,8 @@ impl World {
 
     fn reach_merge_job(&mut self) -> (Box<[u8]>, u64, u64) {
         if self.merge_story().row == Row::Clean {
-            for _ in 0..STEPS {
-                self.tick();
-                if self.merge_story().job.is_some() {
-                    break;
-                }
-            }
+            let until = self.landing_patience();
+            while self.merge_story().job.is_none() && self.landing_tick(until) {}
             let change = self.merge_change();
             (
                 change.branch.clone(),

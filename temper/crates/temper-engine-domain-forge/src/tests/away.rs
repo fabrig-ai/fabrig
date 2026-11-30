@@ -9,6 +9,7 @@ use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason
 const PARTY: u64 = 7;
 const OTHER: u64 = 8;
 const PROJECT: u32 = 1;
+const GOAL: u64 = 17;
 const REQUEST: Token = Token::new(90);
 const ANSWER: Token = Token::new(91);
 const NOW: Wall = Wall::from_nanos(100);
@@ -31,6 +32,7 @@ fn decision(number: u32) -> Decided {
         why: Box::from(b"Because".as_slice()),
         overturned: false,
         reach: reach(Kind::Retry, Class::Decide, false, Reason::Kind),
+        goal: None,
     }
 }
 fn call(kind: Kind) -> DecidedCall {
@@ -234,9 +236,19 @@ fn classes_judge_every_call_and_keep_its_reach() {
         if custom {
             let classes = Classes {
                 items: Box::new([
-                    Item { subject: Subject::Kind(Kind::Dependency), words: Box::new([]), class: Class::AskAway },
-                    Item { subject: Subject::Kind(Kind::Wording), words: Box::new([]), class: Class::Decide },
-                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway },
+                    Item {
+                        subject: Subject::Kind(Kind::Dependency),
+                        words: Box::new([]),
+                        class: Class::AskAway,
+                        act: None,
+                    },
+                    Item {
+                        subject: Subject::Kind(Kind::Wording),
+                        words: Box::new([]),
+                        class: Class::Decide,
+                        act: None,
+                    },
+                    Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
                 ]),
                 sets: Box::new([PathSet {
                     number: 1,
@@ -292,8 +304,13 @@ fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
     // Seed the held classes directly: the settings validator does not admit Wait items.
     let project = Classes {
         items: Box::new([
-            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class },
-            Item { subject: Subject::Set(1), words: b"read-only fixtures".as_slice().into(), class: Class::Decide },
+            Item { subject: Subject::Set(1), words: Box::new([]), class: set_class, act: None },
+            Item {
+                subject: Subject::Set(1),
+                words: b"read-only fixtures".as_slice().into(),
+                class: Class::Decide,
+                act: None,
+            },
         ]),
         sets: Box::new([PathSet {
             number: 1,
@@ -318,9 +335,9 @@ fn classes_for_work_decisions(d: &mut Domain, set_class: Class) -> Classes {
     let subject = Subject::Kind(Kind::Tests);
     Classes {
         items: Box::new([
-            Item { subject, words: Box::new([]), class: Class::Ask },
-            Item { subject, words: b"snapshots".as_slice().into(), class: Class::Decide },
-            Item { subject, words: b"test names".as_slice().into(), class: Class::Decide },
+            Item { subject, words: Box::new([]), class: Class::Ask, act: None },
+            Item { subject, words: b"snapshots".as_slice().into(), class: Class::Decide, act: None },
+            Item { subject, words: b"test names".as_slice().into(), class: Class::Decide, act: None },
         ]),
         sets: Box::new([]),
     }
@@ -411,6 +428,55 @@ fn the_bound_keeps_a_day_sweeps_seven_days_and_numbers_rise() {
         assert!(d.decisions.contains_key(&(2, 1)));
     }
 }
+fn one_decision_at_bound(age: u64) -> (Domain, Env<Limits>, Decided) {
+    const ONE_DECISION: u32 = 1;
+    let mut env = env();
+    env.limits.decided_per_project = ONE_DECISION;
+    env.wall = Wall::from_nanos(DECIDED_KEPT_NS + 2);
+    let mut d = domain_with_limits(&env.limits);
+    let row = Decided { at: Wall::from_nanos(env.wall.as_nanos().checked_sub(age).unwrap()), ..decision(1) };
+    outputs(&mut d, Event::Restore { record: Stored::Decided(row.clone()) });
+    (d, env, row)
+}
+
+#[test]
+fn room_checks_the_days_bound_without_changing_any_row() {
+    for (age, room) in [(DECIDED_DAY_NS, false), (DECIDED_DAY_NS + 1, true), (DECIDED_KEPT_NS + 1, true)] {
+        let (d, env, row) = one_decision_at_bound(age);
+        assert_eq!(d.decided_room(&env, PROJECT), room);
+        assert_eq!(d.decisions.get(&(PROJECT, row.number)), Some(&row));
+        assert_eq!(d.decisions.len(), 1);
+    }
+}
+
+#[test]
+fn a_written_goal_decision_replaces_the_old_row_and_names_its_goal() {
+    for age in [DECIDED_DAY_NS + 1, DECIDED_KEPT_NS + 1] {
+        let (mut d, env, old) = one_decision_at_bound(age);
+        let row = Decided { goal: Some(GOAL), at: env.wall, ..decision(0) };
+        let mut out = Queue::uncapped();
+        assert_eq!(d.write_decided(&env, row.clone(), &mut out), Some(2));
+        assert_eq!(out.pop(), Some(Request::Erase { key: Key::Decided { project: PROJECT, number: old.number } }));
+        assert_eq!(out.pop(), Some(saved(Stored::Decided(Decided { number: 2, ..row }))));
+        assert_eq!(out.pop(), Some(mark(decided_subject(PROJECT))));
+        assert!(out.is_empty());
+        let view = d.decisions_view(PROJECT, PARTY);
+        assert_eq!(view.rows.len(), 1);
+        let shown = view.rows.first().unwrap();
+        assert_eq!((shown.number, shown.goal), (2, Some(GOAL)));
+    }
+}
+
+#[test]
+fn writing_without_room_leaves_the_project_as_it_was() {
+    let (mut d, env, old) = one_decision_at_bound(DECIDED_DAY_NS);
+    let mut out = Queue::uncapped();
+    assert_eq!(d.write_decided(&env, Decided { goal: Some(GOAL), at: env.wall, ..decision(0) }, &mut out), None);
+    assert!(out.is_empty());
+    assert_eq!(d.decisions.len(), 1);
+    assert_eq!(d.decisions.get(&(PROJECT, old.number)), Some(&old));
+}
+
 fn decide_at_a_full_day(with_expired: bool) -> (Domain, Queue<Request>) {
     let mut env = env();
     env.limits.decided_per_project = 4;
@@ -515,6 +581,7 @@ fn decisions_say_the_options_words() {
             project: PROJECT,
             rows: Box::new([
                 DecisionView {
+                    goal: None,
                     number: 1,
                     task: KEY.task,
                     at: NOW,
@@ -526,6 +593,7 @@ fn decisions_say_the_options_words() {
                     facts: None,
                 },
                 DecisionView {
+                    goal: None,
                     number: 3,
                     task: KEY.task,
                     at: NOW,

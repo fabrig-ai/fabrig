@@ -312,7 +312,7 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
     });
 }
 fn run_act(call: core::CallKey, reply: ReplyTo, project: u32, op: ops::Op) -> root::Event {
-    root::Event::Engine(core::engine::In::Hosting(Hosting::Act {
+    root::Event::Engine(core::Event::Hosting(Hosting::Act {
         act: Box::new(ops::Act::one(ops::Actor::Run { call, reply }, ApplicationScope::Project(project), op)),
         carrying: None,
         models: Box::new([]),
@@ -730,7 +730,7 @@ impl ScenarioApplication for Ops {
                     .expect("standing batch");
                 finish(world, task)?;
                 for _ in 0..2 {
-                    world.send(root::Event::Engine(core::engine::In::Application(application::In::Period {
+                    world.send(root::Event::Engine(core::Event::Application(application::In::Period {
                         project: 1,
                         period,
                         budget: 1000,
@@ -947,7 +947,7 @@ pub(super) fn infrastructure(peers: &mut Peers, call: &infra::SystemRequest) -> 
 fn standing(world: &mut World) {
     let mut authority = super::config::task_authority(10);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
+    world.send(root::Event::Engine(core::Event::Application(application::In::StartRecurring {
         project: 1,
         authority: super::config::task_authority(100),
         template: tasks::RecurringTemplate {

@@ -4,7 +4,6 @@ use jig_core_kit::{
     world::{Setup, World},
 };
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_link::{Hello, Hosting, Part, PartKind, Phase};
 use jig_domain_tasks as tasks;
@@ -28,7 +27,10 @@ fn hello(world: &mut World, channel: Token, hosting: Box<[Hosting]>) {
             },
         },
     });
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins { channel, logins: Box::new([]) })));
+    world.send(root::Event::Link {
+        channel,
+        link: root::link::Event::Up(jig_domain_link::LinkUp::Logins { logins: Box::new([]) }),
+    });
 }
 
 #[test]
@@ -91,7 +93,7 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
             Err(core::RunWait::Worker { worker: 1, until: suspended.until })
         );
         assert_eq!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+        world.send(root::Event::Link { channel: Token::new(7), link: root::link::Event::Lost });
         hello(&mut world, Token::new(8), Box::new([]));
         let assigned = world.assigned.as_ref().expect("resumed assignment");
         assert!(assigned.attempt > attempt);

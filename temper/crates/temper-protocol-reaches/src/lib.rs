@@ -64,11 +64,18 @@ pub enum Subject {
     Set(u8),
 }
 
+/// An act that judges itself under a classes item (temper/docs/design/domain/red-repairs.md, 4.5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Act {
+    Repair,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Item {
     pub subject: Subject,
     pub words: Box<[u8]>,
     pub class: Class,
+    pub act: Option<Act>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -101,6 +108,8 @@ pub enum Refusal {
     Words { item: u8 },               // words past WORDS_BYTES
     NoSet { item: u8 },               // names a set the table lacks
     Twice { item: u8 },               // a second item without words of its subject
+    ActSubject { item: u8 },          // the act governs another subject
+    ActTwice { item: u8 },            // a second item of one act
     Number { set: u8 },               // a number outside 1 to SETS, or twice
     Name { set: u8 },                 // empty or past NAME_BYTES
     Patterns { set: u8 },             // none, or more than PATTERNS

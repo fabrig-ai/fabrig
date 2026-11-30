@@ -74,7 +74,7 @@ fn signed_in(world: &mut World, token: Token) -> (u64, u64) {
 }
 
 fn mark_seen(token: Token, sign_in: u64, key: [u8; 16]) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(token), sign_in, key },
             jig_domain_contract::requests::ApplicationScope::Own,
@@ -220,13 +220,15 @@ fn registered_and_scripted_sign_ins_wait_for_release_and_are_observed_once() {
 fn keyed_client_work_replays_after_explicit_registration_reset_and_cold_restart() {
     let mut world = world(ClientPeer::routed());
     let (person, session) = signed_in(&mut world, CLIENT);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     let creation = jig_core_world::fixtures::chat(&world, 1, b"one chat".as_slice().into());
     let chat = || {
-        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = creation.clone();
                 jig_domain_contract::ops::Act {
@@ -312,11 +314,13 @@ fn default_capture_and_independent_worker_delivery_keep_their_original_paths() {
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].1, CLIENT);
     let people::Reply::SignedIn { person, sign_in: session, .. } = received[0].2 else { panic!("sign-in succeeded") };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::chat(&world, 1, b"worker still receives work".as_slice().into());
             jig_domain_contract::ops::Act {

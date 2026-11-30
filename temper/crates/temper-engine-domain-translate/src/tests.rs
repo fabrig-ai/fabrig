@@ -1,3 +1,4 @@
+mod change;
 mod copy_holdings;
 
 use jig_domain_tasks as tasks;

@@ -83,7 +83,9 @@ pub fn narrowed(classes: &Classes, reach: &Reach, offer: Offer, words: &[u8]) ->
                 items.get_mut(u32::try_from(index).expect("checked item")).expect("existing item").class =
                     Class::Decide;
             } else {
-                items.push(Item { subject, words: Box::default(), class: Class::Decide }).expect("one additional item");
+                items
+                    .push(Item { subject, words: Box::default(), class: Class::Decide, act: None })
+                    .expect("one additional item");
             }
         }
         Offer::Words(number) => {
@@ -92,7 +94,7 @@ pub fn narrowed(classes: &Classes, reach: &Reach, offer: Offer, words: &[u8]) ->
                 return Err(Refusal::Words { item });
             }
             items
-                .push(Item { subject: Subject::Set(number), words: words.into(), class: Class::Decide })
+                .push(Item { subject: Subject::Set(number), words: words.into(), class: Class::Decide, act: None })
                 .expect("one additional item");
         }
         Offer::Split(number) => {
@@ -124,7 +126,12 @@ pub fn narrowed(classes: &Classes, reach: &Reach, offer: Offer, words: &[u8]) ->
             }
             sets.push(PathSet { number: new_number, name, patterns: moved.into_boxed() }).expect("one additional set");
             items
-                .push(Item { subject: Subject::Set(new_number), words: Box::default(), class: Class::Decide })
+                .push(Item {
+                    subject: Subject::Set(new_number),
+                    words: Box::default(),
+                    class: Class::Decide,
+                    act: None,
+                })
                 .expect("one additional item");
         }
     }

@@ -130,8 +130,8 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     // Inspect the core's refusal before the root translates it to the connector's vocabulary.
     let (configuration, _) = jig_test_profile::two_charters(SEED);
     let env = world.env().with(world.env().limits.core);
-    let mut recovered = crate::first_support::with_effects(configuration.core, &env.limits, &[]);
-    super::start_links::reopen(recovered.core_mut(), &world, &env);
+    let recovered = crate::first_support::with_effects(configuration.core, &env.limits, &[]);
+    let mut recovered = super::start_links::reopen(recovered, &world, &env);
     let mut requests = jig_core_world::test_support::answer_connector(
         &mut recovered,
         &env,
@@ -141,10 +141,10 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
     let mut refusal = None;
     while let Some(request) = requests.pop() {
         match request {
-            core::Request::Ask {
-                connector,
-                ask: core::Ask::Connector(jig::Ask::Resources(jig::resources::Ask::ProcedureHoldings { .. })),
-            } => {
+            core::Request::Ask(
+                jig_domain_contract::Connector(connector),
+                jig::Ask::Resources(jig::resources::Ask::ProcedureHoldings { .. }),
+            ) => {
                 let mut answered = jig_core_world::test_support::answer_connector(
                     &mut recovered,
                     &env,
@@ -160,19 +160,14 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
                     requests.push(request);
                 }
             }
-            core::Request::Ask {
-                ask:
-                    core::Ask::Connector(jig::Ask::Procedures(jig::procedures::Ask::StepRefused {
-                        task: refused_task,
-                        step: refused_step,
-                        why,
-                    })),
-                ..
-            } => {
+            core::Request::Ask(
+                _,
+                jig::Ask::Procedures(jig::procedures::Ask::StepRefused { task: refused_task, step: refused_step, why }),
+            ) => {
                 assert_eq!((refused_task, refused_step), (task, step));
                 refusal = Some(why);
             }
-            core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Held(_) | core::Request::Now(_) => {}
+            core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Held(_) | core::Request::Now(_) => {}
         }
     }
     assert!(
@@ -234,7 +229,6 @@ fn a_task_waits_while_its_charters_account_is_unusable() {
 
 #[test]
 fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
-    use jig_domain_fleet as fleet;
     let (mut config, mut limits) = jig_test_profile::two_charters(151);
     limits.core.fleet.workers = 2;
     config.core.defaults.charters[1].policy.model.name = b"specialist".as_slice().into();
@@ -253,20 +247,22 @@ fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
     assert_eq!(world.assigned.as_ref().expect("chat stays assigned").task, chat);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.endpoints[0].endpoint = 2;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 1,
-        channel: Token::new(8),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds,
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(8)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 1,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds,
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let assignment = world.assigned.as_ref().expect("delegate after suitable hello");
     assert_eq!(assignment.charter, 2);
     assert_eq!(assignment.run.policy.model.name.as_ref(), b"specialist");
@@ -301,24 +297,26 @@ fn a_restart_restores_a_task_on_the_second_charter() {
 }
 
 fn rejoin(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: skein_lib::Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 
 fn set_goal(world: &mut World, charter: u32) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::goal(
                 world,
@@ -459,21 +457,22 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
 }
 
 fn worker_with_affinity(world: &mut World, task: u64) {
-    use jig_domain_fleet as fleet;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(8),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([task]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(8)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([task]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 
 fn both_host_world(seed: u64) -> World {

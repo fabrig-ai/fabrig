@@ -8,6 +8,7 @@ use skein_lib::{Decimal, Env, List, Queue};
 use temper_engine_domain_forge::settings;
 
 use crate::{Decision, Domain, Limits, Work};
+use temper_engine_domain_translate::forge_people;
 use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
@@ -128,7 +129,8 @@ fn restore(
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
             let why = match way_refusal(domain, None, &asked) {
                 Some(_) => Some(settings::Refusal::Way.words()),
-                None => project_refusal(domain, &asked).or(owner_refusal_words(
+                // Restoring a pending proposal is not accepting it.
+                None => project_refusal(domain, &asked, false).or(owner_refusal_words(
                     domain.core(),
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
@@ -196,7 +198,7 @@ fn judge(
         settings::Judged::Accept { .. } | settings::Judged::Same => {
             match way_refusal(domain, Some(owner), &asked)
                 .or(approval_refusal(domain, &asked))
-                .or(project_refusal(domain, &asked))
+                .or(project_refusal(domain, &asked, true))
                 .or(owner_refusal_words(domain.core(), &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
             {
                 Some(why) => application::Judged::Refuse { why },
@@ -206,7 +208,7 @@ fn judge(
     }
 }
 
-fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gates: bool) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let core = domain.core();
     let forge = &domain.forge;
@@ -228,7 +230,7 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
             return Some(why);
         }
         if landing.temper_dir_sign_off
-            && let Some(why) = sign_off_refusal(domain, asked.scope)
+            && let Some(why) = forge_people::sign_off_refusal(core, forge, asked.scope)
         {
             return Some(why);
         }
@@ -237,23 +239,23 @@ fn project_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>
         }
         return None;
     }
-    project_settings::refusal(core, forge, asked, standing_owner)
+    project_settings::refusal(core, forge, asked, standing_owner, check_file_held_gates)
 }
 
-fn sign_off_refusal(domain: &Domain, project: u32) -> Option<Box<[u8]>> {
-    let owner = jig_domain_people::Role::Owner.number();
-    for (forge, host) in domain.forge.writable_forges(project) {
-        if fake_forge(domain, forge) {
-            return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
+impl Domain {
+    /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
+    pub(crate) fn give_signers(&mut self) {
+        let pairs = self.forge.writable_forge_pairs();
+        let mut signers = skein_lib::Map::with_capacity(pairs.len());
+        for (&(project, forge), &host) in &pairs {
+            if let Some(reason) =
+                forge_people::unavailable_signers(&self.core().people, &self.forge, project, forge, host)
+            {
+                signers.insert((project, forge), reason).expect("at most one reason per writable forge");
+            }
         }
-        if eligible_people(domain, project, forge, owner) == 0 {
-            return Some(skein_lib::bytes::concat(&[
-                b"temper_dir_sign_off: no eligible project owner on forge ",
-                host,
-            ]));
-        }
+        self.forge.give_signers(signers);
     }
-    None
 }
 
 pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
@@ -313,7 +315,8 @@ fn way_refusal(domain: &Domain, owner: Option<skein_lib::Token>, asked: &setting
 
 // temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.
 fn approval_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    approval_for_projects(domain, asked, domain.engine.core().projects.as_slice())
+    let core = domain.core();
+    forge_people::approval_for_projects(core, &domain.forge, asked, core.projects.as_slice())
 }
 
 /// Acceptance's approval refusal, judged for one project at the call
@@ -326,182 +329,14 @@ pub(super) fn call_approval_refusal(domain: &Domain, project: u32, kinds: &[crat
             number: value.number,
             edit: settings::Edit::Set(value.value.clone()),
         };
-        if let Some(why) = approval_for_projects(domain, &asked, core::slice::from_ref(&project)) {
+        if let Some(why) =
+            forge_people::approval_for_projects(domain.core(), &domain.forge, &asked, core::slice::from_ref(&project))
+        {
             return Some(why);
         }
     }
     None
 }
-fn approval_for_projects(domain: &Domain, asked: &settings::Asked, projects: &[u32]) -> Option<Box<[u8]>> {
-    let value = match &asked.edit {
-        settings::Edit::Set(value) => &value.value,
-        settings::Edit::Remove | settings::Edit::Reset => return None,
-    };
-    let rule = match value {
-        settings::Value::Rule(rule) => rule,
-        settings::Value::Dependency(_)
-        | settings::Value::Follow(_)
-        | settings::Value::Charter(_)
-        | settings::Value::Questions(_)
-        | settings::Value::Classes(_)
-        | settings::Value::Goal(_)
-        | settings::Value::CharterWords(_)
-        | settings::Value::ProjectAreas(_)
-        | settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
-        | settings::Value::Limits(_)
-        | settings::Value::Welcome(_)
-        | settings::Value::ProjectTriager(_)
-        | settings::Value::ProjectWords(_)
-        | settings::Value::Ways(_) => return None,
-    };
-    if !rule.enforce || rule.approvals.is_empty() {
-        return None;
-    }
-    for &project in projects {
-        if asked.scope != 0 && asked.scope != project {
-            continue;
-        }
-        let repositories = domain.forge.writable_repositories(project);
-        let capacity = u32::try_from(repositories.len()).expect("bounded repositories");
-        let mut seen = skein_lib::Set::with_capacity(capacity);
-        for repository in repositories {
-            let forge = repository.provider.forge;
-            if !covers_repository(rule, repository) || !seen.insert(forge).expect("one entry per covered forge") {
-                continue;
-            }
-            if fake_forge(domain, forge) {
-                return Some(fake_approval_words(project));
-            }
-            for approval in &rule.approvals {
-                let count = eligible_people(domain, project, forge, approval.role);
-                if count < approval.people {
-                    return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
-                }
-            }
-        }
-    }
-    None
-}
-
-/// Ways can land in any writable repository, so every such forge must have signers.
-pub(super) fn work_signers(
-    domain: &Domain,
-    project: u32,
-    approvals: &[temper_protocol_temper_dir::Approval],
-) -> Option<Box<[u8]>> {
-    if approvals.is_empty() {
-        return None;
-    }
-    let repositories = domain.forge.writable_repositories(project);
-    let mut seen = skein_lib::Set::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
-    for repository in repositories {
-        let forge = repository.provider.forge;
-        if !seen.insert(forge).expect("one entry per forge") {
-            continue;
-        }
-        if fake_forge(domain, forge) {
-            return Some(fake_approval_words(project));
-        }
-        for approval in approvals {
-            let count = eligible_people(domain, project, forge, approval.role);
-            if count < approval.people {
-                return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
-            }
-        }
-    }
-    None
-}
-
-fn fake_forge(domain: &Domain, forge: u16) -> bool {
-    match domain.forge.configured(forge) {
-        Some(configured) => configured.mode == temper_engine_domain_forge::Mode::Fake,
-        None => false,
-    }
-}
-
-pub(super) fn covers_repository(
-    rule: &settings::LandingRule,
-    repository: &temper_engine_domain_forge::Repository,
-) -> bool {
-    use jig_domain_authority::{Last, Pattern, pattern_at_most};
-    use temper_engine_domain_forge::GateLast;
-    if let Some(first) = rule.pattern.segments.first()
-        && first.as_ref() == b"branch"
-    {
-        return true;
-    }
-    let pattern = Pattern {
-        segments: rule.pattern.segments.clone(),
-        last: match &rule.pattern.last {
-            GateLast::Exact(last) => Last::Exact(last.clone()),
-            GateLast::Open(last) => Last::Open(last.clone()),
-        },
-    };
-    let branches = Pattern {
-        segments: Box::new([
-            Box::from(b"forge".as_slice()),
-            repository.host.clone(),
-            repository.owner.clone(),
-            repository.name.clone(),
-            Box::from(b"branch".as_slice()),
-        ]),
-        last: Last::Open(Box::new([])),
-    };
-    pattern_at_most(&pattern, &branches) || pattern_at_most(&branches, &pattern)
-}
-
-/// The project's members with `role` who count as people on `forge` (domain/forge/change/gates.md, 3).
-pub(super) fn eligible_people(domain: &Domain, project: u32, forge: u16, role: u32) -> u32 {
-    eligible_members(domain, project, forge, role).len()
-}
-
-/// Eligible members in the people domain's order (domain/forge/change/questions.md, 2).
-pub(super) fn eligible_members(domain: &Domain, project: u32, forge: u16, role: u32) -> List<u64> {
-    let mut people = List::uncapped();
-    let Some(members) = domain.engine.core().people.project_members(project) else { return people };
-    for member in members {
-        if member.role.number() == role && super::forge_route::forge_human(domain, project, forge, member.person) {
-            people.push(member.person).expect("project members bound eligible people");
-        }
-    }
-    people
-}
-
-fn approval_words(project: u32, host: &[u8], role: u32, required: u32, count: u32) -> Box<[u8]> {
-    let project = Decimal::of(u64::from(project));
-    let role = Decimal::of(u64::from(role));
-    let required = Decimal::of(u64::from(required));
-    let count = Decimal::of(u64::from(count));
-    let mut words = List::uncapped();
-    for part in [
-        b"project ".as_slice(), project.as_bytes(), b" role ", role.as_bytes(), b" on forge ", host, b" requires ",
-        required.as_bytes(), b" distinct known forge people; currently ", count.as_bytes(),
-        b" eligible. Before accepting, add the person as a collaborator on the forge, give that role the permission in this project's policy if needed and adopt the repository again; ",
-        b"then propose afresh against the newest revision, or remove the approval requirement.",
-    ] {
-        for &byte in part {
-            words.push(byte).expect("measured approval refusal");
-        }
-    }
-    words.into_boxed()
-}
-
-fn fake_approval_words(project: u32) -> Box<[u8]> {
-    let project = Decimal::of(u64::from(project));
-    let mut words = List::uncapped();
-    for part in [
-        b"project ".as_slice(), project.as_bytes(),
-        b": the playground's forge has no accounts, so no one can approve there. Name a branch pattern or a project that leaves its repository out, or remove the approval requirement.",
-    ] {
-        for &byte in part {
-            words.push(byte).expect("measured fake forge approval refusal");
-        }
-    }
-    words.into_boxed()
-}
-
 fn bounds(limits: &Limits) -> settings::Bounds {
     settings::Bounds {
         landing_members: limits.forge.landing_members,
@@ -628,7 +463,9 @@ pub(super) fn read(
                     temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
                 ),
                 crate::ForgeRead::Finding { project, number } => {
-                    crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number) {
+                    let party = read_party(domain, env, sign_in).expect("admitted finding read");
+                    let by = temper_engine_domain_forge::Filer::Party(party);
+                    crate::ForgeReadAnswer::Finding(match super::findings::read_by(domain, env, project, number, by) {
                         Some(answer) => Some(Box::new(answer)),
                         None => None,
                     })
@@ -653,6 +490,11 @@ pub(super) fn read(
                             None => None,
                         },
                         revision,
+                        files: if scope != 0 && (kind == 4 || kind == 5) {
+                            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
+                        } else {
+                            Box::default()
+                        },
                     }
                 }
                 crate::ForgeRead::RevisionSetting { .. } => unreachable!("revision reads load their metadata"),
@@ -818,24 +660,19 @@ fn revision_begin(
     }
     match scope {
         jig_domain_people::ApplicationScope::Project(project) => {
-            let requests = jig_domain_core::reads::settings::revision_metadata(
-                domain.engine.core_mut(),
-                &super::environment_core(env),
-                reply,
-                sign_in,
-                project,
-                revision,
-            );
-            let mut outputs = Queue::uncapped();
-            jig_domain_core::engine::append(&mut domain.engine, &super::environment_core(env), requests, &mut outputs);
+            let input = jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
+                reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
+                read: jig_domain_core::reads::Read::RevisionMetadata { project, number: revision },
+            });
+            let outputs = crate::engine::step(&mut domain.engine, env, input);
             super::route_engine_requests(domain, env, decision, outputs);
         }
-        jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Engine(
-            jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Read {
+        jig_domain_people::ApplicationScope::Deployment => {
+            domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
                 reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
                 read: jig_domain_core::reads::Read::Revision { number: revision },
-            }),
-        )),
+            })));
+        }
         jig_domain_people::ApplicationScope::Own => unreachable!("settings reads require a shared scope"),
     }
 }
@@ -876,7 +713,7 @@ pub(super) fn revision_answer(
             ),
             jig_domain_core::reads::RevisionAnswer::Unknown
             | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None }
+                crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() }
             }
         },
         _ => {
@@ -895,7 +732,7 @@ fn revision_value(
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
     if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting { value: None, revision: None };
+        return crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() };
     }
     let mut value = None;
     for item in &record.applications {
@@ -908,7 +745,7 @@ fn revision_value(
             break;
         }
     }
-    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number) }
+    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number), files: Box::default() }
 }
 
 fn history_begin(

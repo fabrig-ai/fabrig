@@ -82,6 +82,7 @@ fn facts() -> Facts {
             merge: Status::Unknown,
             merged: None,
             gates: Box::new([GateFacts {
+                retries: None,
                 expired: None,
                 run: 0,
                 blocking: true,

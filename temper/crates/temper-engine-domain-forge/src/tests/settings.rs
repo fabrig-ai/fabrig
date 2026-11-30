@@ -495,6 +495,7 @@ fn a_projects_kinds_are_judged() {
             subject: reaches::Subject::Kind(reaches::Kind::Money),
             words: Box::new([]),
             class: reaches::Class::Ask,
+            act: None,
         }]),
         sets: Box::new([]),
     };

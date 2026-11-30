@@ -66,7 +66,12 @@ fn project_asks(world: &mut World) {
     classes(
         world,
         Classes {
-            items: Box::new([Item { subject: Subject::Kind(Kind::Tests), words: Box::new([]), class: Class::Ask }]),
+            items: Box::new([Item {
+                subject: Subject::Kind(Kind::Tests),
+                words: Box::new([]),
+                class: Class::Ask,
+                act: None,
+            }]),
             sets: Box::new([]),
         },
     );

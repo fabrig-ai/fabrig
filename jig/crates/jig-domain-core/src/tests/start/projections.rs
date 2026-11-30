@@ -7,6 +7,7 @@ use crate::{
     start::{Linked, LiveSet},
     tests::start::{Core, Failure, Key, Wall, config, limits, tasks},
 };
+use crate::{Output, engine::Request};
 
 fn loaded() -> (Core, Limits) {
     loaded_policy(true)
@@ -258,7 +259,8 @@ fn held_goal_phases_written_past_the_old_bound_start_unchanged() {
         restore_live(&mut started, &limits, live);
         for _ in 0..writes.len() {
             let write = writes.pop().expect("written row");
-            let crate::Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Projection(row)))) = write
+            let Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Projection(row))))) =
+                write
             else {
                 panic!("projection save: {write:?}");
             };
@@ -293,7 +295,7 @@ fn an_over_bound_goal_phase_is_rebuilt_from_its_task_and_saved_at_link() {
     let projection = core.projections.get(&1).expect("repaired goal");
     assert_eq!(projection.goal.phase, live.phase);
     assert!(projection.changed, "feed the repaired goal");
-    let Some(crate::Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Projection(saved))))) =
+    let Some(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Projection(saved)))))) =
         repairs.pop()
     else {
         panic!("repaired header is saved");

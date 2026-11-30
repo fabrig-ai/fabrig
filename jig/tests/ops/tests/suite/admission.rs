@@ -237,7 +237,7 @@ fn a_health_fact_settles_under_load_and_its_news_waits() {
     let mut driver = Driver::started(SEED);
     driver.chat();
     let connector = number(Connector::Observability);
-    driver.send(root::Event::Engine(core::engine::In::Connector(
+    driver.send(root::Event::Engine(core::Event::Connector(
         contract::Connector(connector),
         Up::Topics(topics::Up::Subscribe {
             reply: ReplyTo::new(FIRST),

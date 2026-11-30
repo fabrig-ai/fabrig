@@ -519,6 +519,8 @@ fn change_steps_wait_without_reads_until_their_forge_connects() {
         assert_no_connection_poll(&mut d, &mut env);
         assert_connection_wait(&send(&mut d, &env, fixtures::change_step()));
         reconnect_change(&mut d, &env);
+        fixtures::settle_home_reads(&mut d, &env, fixtures::BASE);
+        assert!(d.repository_revision(REPO).is_some(), "the queued startup read runs after connection");
     }
 }
 

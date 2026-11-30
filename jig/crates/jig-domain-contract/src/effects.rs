@@ -381,9 +381,30 @@ pub struct Write {
     pub held: Writer,
 }
 
+/// Numbering for a connector's own outbox, in the deployment's row order.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum EntryNumbers {
+    /// Reserve a candidate without advancing the deployment's rows.
+    Reserve { request: Token },
+    /// Allocate a number even if the connector makes no entry.
+    Take { request: Token },
+    /// Take a previously reserved candidate as an outbox entry.
+    Kept { entry: u64 },
+    /// After routing drains, ask what reserved ceiling can be trimmed.
+    Review,
+    /// The highest candidate still held through that ceiling, or zero if none.
+    Held { last: u64 },
+}
+
 /// What the engine asks of an effect connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
+    /// Notification in the requesting step; `None` means no number was available.
+    EntryNumbered { request: Token, entry: Option<u64> },
+    /// Notification of the reserved ceiling, only if it is ahead of the allocated rows.
+    EntryCandidateCeiling { through: u64 },
+    /// Notification: the owner under which to stage the requested effect; no answer.
+    Owner { request: Token, owner: Token },
     /// Judgement: describe this effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
     Describe { owner: Token },
     /// Judgement: describe the kept proposal's effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
@@ -409,6 +430,8 @@ pub enum Ask {
 /// An effect connector's answers, outbox outcomes and effect starts.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Number or report the connector's own outbox entries.
+    EntryNumbers(EntryNumbers),
     /// The effect's description.
     Described { owner: Token, description: Box<EffectDescription> },
     /// The effect description was refused.
@@ -423,6 +446,8 @@ pub enum Up {
     Closed { task: u64 },
     /// A closing task's holds are released.
     Released { task: u64 },
+    /// Unasked: obtain an owner before staging an effect.
+    Owner { request: Token },
     /// Unasked: start an effect for a procedure step or projection.
     Start { owner: Token, origin: EffectOrigin },
 }

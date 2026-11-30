@@ -22,6 +22,7 @@ fn a_merge_logs_its_change_with_its_title() {
         let expected = LandingLog {
             repository: REPO,
             landings: Box::new([LoggedLanding {
+                checks: None,
                 tiers: Box::new([]),
                 commit: FIRST,
                 branch: Box::from(b"main".as_slice()),
@@ -43,6 +44,29 @@ fn a_merge_logs_its_change_with_its_title() {
         assert_eq!(saved(&out).as_ref(), core::slice::from_ref(&expected));
         assert_eq!(d.landing_log(REPO), Some(&expected));
         assert_eq!(d.change(CHANGE).unwrap().change.state, change::State::Landed { merge: FIRST, since: env().wall });
+    }
+}
+
+#[test]
+fn a_logged_landing_keeps_its_checks_revision_across_restart() {
+    use crate::tests::{
+        ci_start::{CHECKS, EMPTY_CI, revision, stored_gates},
+        outputs,
+    };
+    for (file, expected) in [(Some(EMPTY_CI), Some(CHECKS)), (None, None)] {
+        let mut d = domain();
+        outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+        outputs(&mut d, Event::Restore { record: stored_gates(Box::new([])) });
+        outputs(&mut d, Event::Restore { record: revision(file) });
+        outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        add_change(&mut d, CHANGE, b"main");
+        let log = saved(&merged(&mut d, CHANGE, FIRST))[0].clone();
+        assert_eq!(log.landings[0].checks, expected);
+        let mut cold = domain();
+        outputs(&mut cold, Event::Restore { record: Stored::Repository(adopted()) });
+        outputs(&mut cold, Event::Restore { record: Stored::LandingLog(log) });
+        outputs(&mut cold, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+        assert_eq!(cold.landing_log(REPO).unwrap().landings[0].checks, expected);
     }
 }
 

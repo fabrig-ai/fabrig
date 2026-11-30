@@ -44,7 +44,7 @@ fn start_with_spend(ending: people::EndedBy, resume: bool, kept: Vec<notes::Entr
     world.client_peer = Some(ClientPeer::default());
     let signed = support::sign_in(&mut world);
     world.sign_in = Some(signed);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -186,13 +186,15 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     else {
         panic!("member signs in")
     };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([
-            people::Holding { person: support::OWNER, role: people::Role::Owner },
-            people::Holding { person, role: people::Role::Member },
-        ]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: support::OWNER, role: people::Role::Owner },
+                people::Holding { person, role: people::Role::Member },
+            ]),
+        },
+    )));
     world.sign_in = Some(member);
     let client_peer = world.client_peer.take();
     world.reads = Some(Parties::new(world.store.applied));
@@ -502,7 +504,7 @@ fn the_now_period_line_uses_the_tasks_funded_allotment() {
     assert_eq!(fixtures::live_row(&world, task).numbers.spent, 3);
     world.turn(1, 0, Some(read), b"Read the period");
     world.end(tasks::End::Parked, 0);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 2,
         budget: 100,

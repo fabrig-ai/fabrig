@@ -73,7 +73,7 @@ fn random_table(rng: &mut Rng) -> Classes {
                 .expect("word count")
                 .saturating_add(1)
         };
-        items.push(Item { subject, words: vec![b'w'; length].into_boxed_slice(), class: pick_class(rng) });
+        items.push(Item { subject, words: vec![b'w'; length].into_boxed_slice(), class: pick_class(rng), act: None });
     }
     Classes { items: items.into_boxed_slice(), sets: sets.into_boxed_slice() }
 }
@@ -281,6 +281,7 @@ fn the_judgement_keeps_its_rules() {
                 subject: Subject::Kind(Kind::Money),
                 words: Box::default(),
                 class: Class::Decide,
+                act: None,
             }]),
             sets: Box::default(),
         };

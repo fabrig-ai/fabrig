@@ -250,7 +250,7 @@ Nothing the core decides depends on a view arriving.
   and one with a part a connector answered `Busy` waits on that connector.
   The core marks a watch waiting on its slots changed once they have room,
   and a watch waiting on a connector at the connector's `parts::Up::Freed`,
-  routed by the root through `In::Connector`; a making that answers no part
+  routed by the root through `Event::Connector`; a making that answers no part
   busy ends the wait. What a watch waits on is kept with it, bounded by the
   watches. A connector sends `Freed` once the loads that refused a part have
   room, once for all it refused since it last sent one
@@ -271,7 +271,7 @@ Nothing the core decides depends on a view arriving.
   (`briefs.md`, section 2); for `delegate_notes`, the same in a delegate's
   scope; for `delegates`, a delegate touched; for `records`, its
   connector's `parts::Up::Marked { tasks }`, routed by the root through
-  `In::Connector`. Such a touch of a task that has ended
+  `Event::Connector`. Such a touch of a task that has ended
   grows the ended mark instead (below).
 - **The ended group's mark** (`../../client/domain/contract/parts.md`,
   6): the core keeps, in a bounded table, the commit position at which

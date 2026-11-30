@@ -26,10 +26,6 @@ pub enum Out {
         context: Box<ops::RunContext>,
     },
     Projection(Box<projections::ProjectionFeed>),
-    EffectOwner {
-        effect: Effect,
-        origin: effects::EffectOrigin,
-    },
     ApplicationRelease {
         request: Token,
         project: u32,
@@ -54,6 +50,9 @@ pub(crate) struct Port {
     number: u16,
     settings_owner: bool,
     restoring: bool,
+    restored_interests: Map<(u64, u64), List<u64>>,
+    next_effect_request: u64,
+    pending_effects: Map<Token, (Effect, effects::EffectOrigin)>,
     inputs: Map<Token, Effect>,
     effect_tasks: Map<Token, u64>,
     outbox: Map<u64, (u64, crate::Purpose)>,
@@ -78,6 +77,9 @@ impl Port {
             number: 1,
             settings_owner: false,
             restoring: false,
+            restored_interests: Map::uncapped(),
+            next_effect_request: 1,
+            pending_effects: Map::with_capacity(limits.procedures),
             inputs: Map::with_capacity(limits.staged.saturating_add(1)),
             effect_tasks: Map::with_capacity(limits.procedures),
             outbox: Map::with_capacity(limits.entries.saturating_add(1)),
@@ -95,6 +97,24 @@ impl Port {
             reports: Queue::uncapped(),
             waits: None,
         }
+    }
+
+    fn restore(&mut self, interests: Box<[lifecycle::Interest]>) {
+        self.restoring = true;
+        let mut groups = Map::<(u64, u64), List<u64>>::with_capacity(
+            u32::try_from(interests.len()).expect("bounded live interests"),
+        );
+        for interest in interests {
+            let key = (interest.task, interest.topic);
+            if let Some(numbers) = groups.get_mut(&key) {
+                numbers.push(interest.subscription).expect("bounded bindings for the row");
+            } else {
+                let mut numbers = List::uncapped();
+                numbers.push(interest.subscription).expect("the first binding for the row");
+                groups.insert(key, numbers).expect("at most one group per restored interest");
+            }
+        }
+        self.restored_interests = groups;
     }
 }
 
@@ -209,15 +229,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             jig::Released::Make { entry } => crate::step_system(domain, env, Event::Make { entry }, &mut raw),
             jig::Released::Answered { .. } => {} // the fake sends no deployment acts
         },
-        Event::StageEffect { owner, effect, start } => {
-            domain.port.inputs.insert(owner, effect).expect("admitted effect owner");
-            if let Some(origin) = start {
-                if let effects::EffectOrigin::Procedure { task, .. } = &origin {
-                    domain.port.effect_tasks.insert(owner, *task).expect("admitted procedure effect");
-                }
-                say_effect(out, effects::Up::Start { owner, origin });
-            }
-        }
+        Event::StageEffect { owner, effect, start } => stage_effect(domain, owner, effect, start, out),
         Event::ReleasePlan { task, attempt } => {
             if let Some(plan) = domain.port.plans.get(&task)
                 && plan.attempt == attempt
@@ -317,7 +329,7 @@ fn restore_record(domain: &mut Domain, env: &Env<Limits>, record: Record, out: &
 fn restored_page(
     domain: &mut Domain,
     env: &Env<Limits>,
-    rows: Box<[crate::RestoreRow]>,
+    rows: Box<[Record]>,
     after: Option<Box<[u8]>>,
     out: &mut Queue<Out>,
 ) {
@@ -325,13 +337,15 @@ fn restored_page(
         return;
     }
     for row in rows {
-        let subscription = row.record.subscription();
-        restore_record(domain, env, row.record, out);
+        let subscription = row.subscription();
+        restore_record(domain, env, row, out);
         if !domain.port.restoring {
             return;
         }
-        if let Some((topic, task)) = subscription {
-            for number in row.interests {
+        if let Some((topic, task)) = subscription
+            && let Some(numbers) = domain.port.restored_interests.remove(&(task, u64::from(topic)))
+        {
+            for &number in &numbers {
                 domain.restore_interest(task, topic, number);
             }
         }
@@ -340,6 +354,8 @@ fn restored_page(
         out.push(Out::LoadLive { after });
         return;
     }
+    // A core interest without a connector row did not restore a binding.
+    domain.port.restored_interests = Map::uncapped();
     if domain.port.settings_owner {
         let mut raw = Queue::uncapped();
         crate::settings::defaults(domain, &mut raw);
@@ -366,8 +382,8 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Out>) {
 fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<Request>, out: &mut Queue<Out>) {
     let event = match ask {
         jig::Ask::Lifecycle(ask) => match ask {
-            lifecycle::Ask::Restore => {
-                domain.port.restoring = true;
+            lifecycle::Ask::Restore { interests } => {
+                domain.port.restore(interests);
                 out.push(Out::LoadLive { after: None });
                 return;
             }
@@ -387,6 +403,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                     lifecycle::ResourceRole::Context => crate::ResourceRole::Context,
                 },
             },
+            lifecycle::Ask::Adopted { .. } => return,
             lifecycle::Ask::ReleaseProject { project } => {
                 if let Some(releases) = &mut domain.port.releases {
                     releases.push(project);
@@ -412,6 +429,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
             return;
         }
         jig::Ask::Procedures(ask) => match ask {
+            procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+                unreachable!("the fixture's caller takes seed replies inline")
+            }
             procedures::Ask::Start { context, step, chat: _ } => {
                 start_procedure(domain, context, step, out);
                 return;
@@ -447,6 +467,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
+            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => return,
             requests::Ask::PartAnswered { request, outcome } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
             }
@@ -562,6 +583,28 @@ fn holdings(
     Some(holdings.into_boxed())
 }
 
+fn stage_effect(
+    domain: &mut Domain,
+    owner: Token,
+    effect: Effect,
+    start: Option<effects::EffectOrigin>,
+    out: &mut Queue<Out>,
+) {
+    domain.port.inputs.insert(owner, effect).expect("admitted effect owner");
+    if let Some(origin) = start {
+        match &origin {
+            effects::EffectOrigin::Procedure { task, .. } => {
+                domain.port.effect_tasks.insert(owner, *task).expect("admitted procedure effect");
+            }
+            effects::EffectOrigin::Projection { .. }
+            | effects::EffectOrigin::Call { .. }
+            | effects::EffectOrigin::Propose { .. }
+            | effects::EffectOrigin::Accept { .. } => {}
+        }
+        say_effect(out, effects::Up::Start { owner, origin });
+    }
+}
+
 fn effect_ask(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -571,6 +614,14 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("the test connector does not ask for outbox numbers")
+        }
+        effects::Ask::Owner { request, owner } => {
+            let (effect, origin) = domain.port.pending_effects.remove(&request).expect("pending procedure effect");
+            stage_effect(domain, owner, effect, Some(origin), out);
+            return;
+        }
         effects::Ask::Describe { owner } => {
             let Some(effect) = domain.port.inputs.remove(&owner) else {
                 say_effect(out, effects::Up::Refused { owner });
@@ -679,7 +730,10 @@ fn topic_ask(domain: &mut Domain, env: &Env<Limits>, ask: topics::Ask, raw: &mut
             let Some((_, topic)) = domain.port.interests.get(&subscription) else { return };
             (subscription, task, *topic)
         }
-        topics::Ask::Refused { .. } => return,
+        topics::Ask::TopicNumbered { .. }
+        | topics::Ask::CallNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Refused { .. } => return,
     };
     domain.port.interests.remove(&subscription);
     for (_, interest) in &domain.port.interests {
@@ -985,6 +1039,7 @@ fn reported(domain: &mut Domain, raw: &mut Queue<Request>, out: &mut Queue<Out>)
             Request::SettingsDefaults { defaults, dropped } => jig::Up::Settings(setting_defaults(defaults, dropped)),
             Request::RestoreRefused { kind, scope, number } => {
                 domain.port.restoring = false;
+                domain.port.restored_interests = Map::uncapped();
                 jig::Up::Settings(settings::Up::Unfit { kind, scope, number })
             }
             Request::ProjectReleased { project } => jig::Up::Lifecycle(lifecycle::Up::Released { project }),
@@ -1047,10 +1102,12 @@ fn reported(domain: &mut Domain, raw: &mut Queue<Request>, out: &mut Queue<Out>)
             Request::Step { task, decision } => {
                 let (step, code, context) = domain.port.steps.get(&task).expect("one admitted procedure start");
                 if let crate::StepDecision::Effect(effect) = decision {
-                    out.push(Out::EffectOwner {
-                        effect,
-                        origin: effects::EffectOrigin::Procedure { task, step: *step, entry: None },
-                    });
+                    let request = Token::new(domain.port.next_effect_request);
+                    domain.port.next_effect_request =
+                        domain.port.next_effect_request.checked_add(1).expect("effect request names");
+                    let origin = effects::EffectOrigin::Procedure { task, step: *step, entry: None };
+                    domain.port.pending_effects.insert(request, (effect, origin)).expect("one effect per procedure");
+                    say_effect(out, effects::Up::Owner { request });
                     continue;
                 }
                 jig::Up::Procedures(procedures::Up::Step {

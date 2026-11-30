@@ -1,6 +1,6 @@
 //! The project's checked table (temper/docs/design/domain/forge/attention.md, 6).
 use crate::{
-    Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Refusal, SETS, Subject,
+    Act, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Refusal, SETS, Subject,
     WORDS_BYTES, Way, well_formed,
 };
 use alloc::boxed::Box;
@@ -109,6 +109,17 @@ impl Classes {
                     }
                 }
             }
+            if let Some(act) = entry.act {
+                let subject = match act {
+                    Act::Repair => Subject::Kind(Kind::Findings),
+                };
+                if entry.subject != subject {
+                    return Err(Refusal::ActSubject { item });
+                }
+                if self.acting(act) != item {
+                    return Err(Refusal::ActTwice { item });
+                }
+            }
         }
         for (index, entry) in self.sets.iter().enumerate() {
             let set = u8::try_from(index.saturating_add(1)).expect("bounded sets");
@@ -154,11 +165,22 @@ impl Classes {
                         subject: Subject::Kind(Kind::Findings),
                         words: b"a repair goal for a routine red after landing".as_slice().into(),
                         class: Class::Decide,
+                        act: Some(Act::Repair),
                     },
                 ]),
                 sets: Box::default(),
             },
         }
+    }
+    /// The marked item's number in a checked table, or 0 if there is none.
+    #[must_use]
+    pub fn acting(&self, act: Act) -> u8 {
+        for (index, item) in self.items.iter().enumerate() {
+            if item.act == Some(act) {
+                return u8::try_from(index.saturating_add(1)).expect("bounded items");
+            }
+        }
+        0
     }
     #[must_use]
     pub fn class_of(&self, subject: Subject) -> Class {
@@ -198,5 +220,5 @@ impl Classes {
     }
 }
 fn own(kind: Kind, class: Class) -> Item {
-    Item { subject: Subject::Kind(kind), words: Box::default(), class }
+    Item { subject: Subject::Kind(kind), words: Box::default(), class, act: None }
 }

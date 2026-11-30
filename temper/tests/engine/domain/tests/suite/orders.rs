@@ -10,7 +10,7 @@ use jig_domain_core::reads;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_lib::{Duration, ReplyTo, Time, Token};
 use std::collections::VecDeque;
 use temper_engine_domain::{self as engine, Delivery, Record, Write};
 use temper_engine_domain_world::{direct::Driver, protocol, roles, walking::config};
@@ -251,7 +251,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_callback_pressure() {
     driver.send_retaining(older);
     assert_eq!(driver.returned, returned, "the older durable release is taken even at the watermark");
     assert!(worker_notices(&driver).is_empty(), "both worker acknowledgements still wait on their callbacks");
-    settle_retaining(&mut driver);
+    settle_retaining(&mut driver, None);
     assert_eq!(
         worker_notices(&driver),
         [
@@ -310,7 +310,10 @@ fn one_channels_records_apply_in_order_under_load() {
         answer,
         protocol::lost(WORKER),
     ]);
-    settle_retaining(&mut driver);
+    // The retained records all enter at this instant. Engine idle does not
+    // wait for the lost channel's future fleet alarm.
+    let grace = driver.env.now.saturating_add(driver.env.limits.fleet.grace);
+    settle_retaining(&mut driver, Some(grace));
     let mut records = Vec::new();
     let mut keys = Vec::new();
     for (commit, key) in attempt_records(&driver, &assignment) {
@@ -495,7 +498,7 @@ fn worker_notices(driver: &Driver) -> Vec<&host::LinkDown> {
         .collect()
 }
 
-fn settle_retaining(driver: &mut Driver) {
+fn settle_retaining(driver: &mut Driver, through: Option<Time>) {
     for _ in 0..STEPS {
         if let Some(event) = driver.events.pop_front() {
             driver.send_retaining(event);
@@ -506,14 +509,16 @@ fn settle_retaining(driver: &mut Driver) {
         temper_engine_domain_world::poll(&mut driver.root, &driver.env, &mut driver.out);
         driver.collect();
         driver.root.reclaim();
-        if driver.root.quiescent() && driver.events.is_empty() && driver.store.pending.is_empty() {
-            return;
-        }
-        if driver.events.is_empty()
-            && driver.store.pending.is_empty()
-            && let Some(deadline) = driver.root.next_deadline(&driver.env)
-        {
-            driver.fire_at(Duration::from_nanos(deadline.as_nanos()));
+        if driver.events.is_empty() && driver.store.pending.is_empty() {
+            let now = driver.env.now;
+            let deadline = driver.root.next_deadline(&driver.env);
+            if driver.root.quiescent() && through.is_none_or(|at| now >= at && deadline.is_none_or(|due| due > now)) {
+                return;
+            }
+            if let Some(deadline) = deadline {
+                let at = through.filter(|at| *at > now).map_or(deadline, |at| deadline.min(at));
+                driver.fire_at(Duration::from_nanos(now.max(at).as_nanos()));
+            }
         }
     }
     panic!("retained-head root inputs did not settle: {:?}", driver.root);

@@ -1,12 +1,12 @@
 //! A description promises room until its flight ends (domain/forge/room.md, 2 and 5–6).
-use super::{adopted, change_row};
+use super::adopted;
 use crate::{
     CallAnswer, CallKey, Decision, Domain, Limits, Work,
     route::{forge_route as route, host_route},
 };
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
-use jig_domain_contract::{Up, effects, procedures, resources};
+use jig_domain_contract::{Connector, Up, effects, procedures, resources};
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -76,14 +76,7 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
     repository.project = 1;
     domain.forge.restore_begin(env.wall);
     step(&mut domain, &env, forge::Event::Restore { record: forge::Stored::Repository(repository) });
-    step(
-        &mut domain,
-        &env,
-        forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        },
-    );
+    step(&mut domain, &env, super::connected_forge());
     step(
         &mut domain,
         &env,
@@ -200,9 +193,7 @@ fn keep(
 }
 
 fn open(domain: &mut Domain, env: &Env<Limits>) -> Queue<forge::Request> {
-    let mut row = change_row(None);
-    row.task = CHANGE;
-    row.change.task = CHANGE;
+    let mut row = super::task_change_row(CHANGE, None);
     row.repository = adopted(1).provider;
     row.branch = b"temper/51".as_slice().into();
     row.change.state = change::State::Opening { requested: false };
@@ -279,14 +270,7 @@ fn assert_unheld(domain: &Domain, key: CallKey) {
 }
 
 fn rendered(domain: &mut Domain, env: &Env<Limits>, decision: Decision) -> CallAnswer {
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        false,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     if let Some(crate::JournalOutput::Commit { number, .. }) =
         crate::decision::commit(&mut domain.journal, &env.limits.journal)
     {
@@ -412,7 +396,22 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
                 row: forge::ProposedEffect { number: 71, resource: forge::What::Issue(1), entry: entry(0, key.task) },
             },
         );
-        let owner = domain.engine.core_mut().effect_owner();
+        let request = RIGHT;
+        let connector = Connector(domain.config.forge_connector);
+        let mut out = crate::engine::step(
+            &mut domain.engine,
+            &env,
+            jig_domain_core::Event::Connector(connector, Up::Effects(effects::Up::Owner { request })),
+        );
+        let Some(jig_domain_core::Request::Ask(
+            number,
+            jig_domain_contract::Ask::Effects(Ask::Owner { request: echoed, owner }),
+        )) = out.pop()
+        else {
+            panic!("owner for the proposal fixture");
+        };
+        assert_eq!((number, echoed), (connector, request));
+        assert!(out.is_empty());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         ask(&mut domain, &env, &mut decision, Ask::DescribeProposal { owner, proposal: 71 });
         if full {

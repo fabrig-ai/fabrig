@@ -6,6 +6,7 @@ use crate::{Deployment, Domain, Family, Key, Record, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue, Token, Wall};
 use step_journal_fixture::{Journal, accept, decision, fresh};
 use temper_engine_step_kit::assignment::held_assignment;
@@ -20,6 +21,7 @@ pub(crate) use temper_engine_step_kit::project_charters::owned_repository;
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
 mod admission;
+mod attention_fixture;
 mod budget;
 mod change_facts;
 pub(crate) use temper_engine_step_kit::change_row;
@@ -37,7 +39,7 @@ mod projection_room;
 mod projection_settled;
 mod public;
 mod remember;
-pub(crate) use projection_settled::{live_task, make_task};
+pub(crate) use projection_settled::{funded_task, live_task, make_task, plain_task_batch};
 mod kinds;
 mod release;
 mod removal;
@@ -51,15 +53,25 @@ mod start_wait;
 mod validity;
 
 pub(crate) fn accept_step(domain: &mut Domain, env: &Env<crate::Limits>, decision: Decision) {
-    accept_routed(&mut domain.journal, &mut domain.engine.core_mut().counters, &env.limits.journal, decision, false)
-        .unwrap();
+    accept_test_decision(domain, &env.limits.journal, decision, false);
+}
+
+pub(crate) fn accept_test_decision(
+    domain: &mut Domain,
+    limits: &crate::JournalLimits,
+    decision: Decision,
+    persist_header: bool,
+) {
+    let header = crate::domain::seal_header(&mut domain.engine, &decision, persist_header);
+    accept_routed(&mut domain.journal, limits, decision, header).unwrap();
 }
 
 #[test]
 fn a_refused_commit_stops_the_root_once() {
     for (durable, sent, number) in [(0, 0, 0), (0, 0, 1), (0, 0, u64::MAX), (8, 9, 7), (8, 9, 10)] {
         let (mut domain, env) = resume_fixture::root();
-        domain.engine.core_mut().counters = Counters::new(Deployment { commits: durable, ..domain.deployment() });
+        test_access::core_mut(&mut domain.engine).counters =
+            Counters::new(Deployment { commits: durable, ..domain.deployment() });
         domain.journal = SkeinJournal::uncapped(1, durable);
         domain.sent_commit = durable;
         domain.durable_commit = durable;
@@ -147,10 +159,10 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     let mut limits = resume_fixture::limits();
     limits.watermark = limits.journal.commits + 2;
     assert_ne!(limits.watermark, crate::default_watermark(&limits.journal));
-    let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(1), &limits);
+    let (mut domain, env) = budget::turn_root(&limits);
     // Header-only commits give an exact backlog without held-output entries.
     for _ in 0..u64::from(env.limits.watermark) - 1 {
-        crate::fresh(&mut domain.engine.core_mut().counters, Family::Message).unwrap();
+        crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, Family::Message).unwrap();
         crate::try_step(&mut domain, &env, Event::Resume).unwrap();
     }
     assert_eq!(crate::limits::backlog(&domain), u64::from(env.limits.watermark) - 1);
@@ -176,11 +188,7 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
             jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) }
         )
     );
-    let mut callbacks = released_fleet_callbacks(
-        &mut domain,
-        &env,
-        Box::new([core::Held::TaskTurnKept { task: 1, attempt: 1, turn: 1 }]),
-    );
+    let mut callbacks = released_fleet_callbacks(&mut domain, &env, HostCallbacks::Turn);
     let released = callbacks.pop().expect("durable turn acknowledgement");
     crate::try_step(&mut domain, &env, released).expect("released work advances at the mark");
     let mut last = 0;
@@ -206,7 +214,8 @@ fn counter_and_commit_overflow_cannot_reuse_names() {
     assert_eq!(j.deployment().tasks, u64::MAX);
 
     let (mut domain, env) = resume_fixture::root();
-    domain.engine.core_mut().counters = Counters::new(Deployment { commits: u64::MAX, ..domain.deployment() });
+    test_access::core_mut(&mut domain.engine).counters =
+        Counters::new(Deployment { commits: u64::MAX, ..domain.deployment() });
     domain.journal = SkeinJournal::uncapped(1, u64::MAX);
     domain.sent_commit = u64::MAX;
     domain.durable_commit = u64::MAX;
@@ -475,9 +484,8 @@ fn agent_claim(
 
 fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Held(Box::new(core::Held::Hosting(core::engine::host::Assemble::Claimed(Box::new(
-        claim,
-    ))))));
+    requests
+        .push(core::Request::Held(core::engine::Peer::Hosting(core::engine::host::Assemble::Claimed(Box::new(claim)))));
     requests
 }
 
@@ -521,7 +529,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
     };
     let pending = core::CallPart::Sent { message: 7, deferred: false };
-    let core = domain.engine.core_mut();
+    let core = test_access::core_mut(&mut domain.engine);
     core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
     core.call_settled.insert(rendered, call.clone()).unwrap();
@@ -554,12 +562,12 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     let to = Token::new(11);
     let address = b"returned opaque address".as_slice();
     let mut requests = Queue::uncapped();
-    requests.push(core::Request::Now(Box::new(core::Now::Hosting(core::engine::host::Assemble::Refused {
+    requests.push(core::Request::Now(core::engine::Peer::Hosting(core::engine::host::Assemble::Refused {
         to: ReplyTo::new(to),
         key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
         name: address.into(),
         tool: b"read".as_slice().into(),
-    }))));
+    })));
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_step(&mut domain, &env, decision);
     let mut out = Queue::uncapped();
@@ -569,6 +577,7 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     assert_eq!(right.into_token(), to);
     let delivery = crate::link::delivery(
         &mut domain,
+        &env,
         Channel(Token::new(7)),
         Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
     );
@@ -615,8 +624,7 @@ fn bulk_task_drops_cross_the_journal_without_replacing_record_erases() {
         requests.push(core::Request::Write(core::Write::Erase(key.clone())));
     }
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
-    accept_routed(&mut domain.journal, &mut domain.engine.core_mut().counters, &env.limits.journal, decision, true)
-        .unwrap();
+    accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     let Some(Output::Commit { writes, .. }) = crate::decision::commit(&mut domain.journal, &env.limits.journal) else {
         panic!("the erasure reaches the store through its journal commit");
     };
@@ -679,53 +687,153 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
     }
 }
 
-/// Drive a core-owned input without making it a root port.
-pub(crate) fn step_core_for_test(
-    engine: &mut core::engine::Engine,
-    env: &Env<core::Limits>,
-    event: core::Event,
-    out: &mut Queue<core::engine::Out>,
+/// Restore a replacement people child; with no output queue, discard each row's requests.
+pub(crate) fn restore_people(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    records: impl IntoIterator<Item = jig_domain_people::Stored>,
+    mut out: Option<&mut Queue<jig_domain_people::Request>>,
 ) {
-    let requests = jig_domain_core::step(engine.core_mut(), env, event);
-    core::engine::append(engine, env, requests, out);
+    use jig_domain_people as people;
+    let env = env.with(env.limits.people);
+    let child = &mut test_access::core_mut(&mut domain.engine).people;
+    *child = people::Domain::new(&env.limits, Box::new([]), 1, Box::new([]));
+    child.start_restore(env.wall);
+    for record in records {
+        let event = people::Event::Restore { record };
+        if let Some(out) = out.as_deref_mut() {
+            people::step(child, &env, event, out);
+        } else {
+            people::step(child, &env, event, &mut Queue::uncapped());
+        }
+    }
+    assert!(child.start_link());
+    child.start_sweep();
+    assert!(child.start_complete(&env));
+}
+
+pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
+    let proof = core::RunProof {
+        kept_part: 0,
+        worker,
+        task,
+        attempt,
+        conversation: 1,
+        endpoint: None,
+        credentials: Box::new([]),
+        accounts: Box::new([]),
+        placement: Some(placement),
+        account_failure: None,
+        account_terminal: false,
+        window: None,
+        crossed: false,
+        host: jig_domain_fleet::HostKind::Worker,
+        offered: None,
+        outstanding: Box::new([]),
+        turn: None,
+        terminal: None,
+    };
+    test_access::core_mut(&mut domain.engine).proofs.insert(task, proof).unwrap();
+}
+
+mod internal_drive {
+    use jig_domain_core::{
+        self as core, Engine, Limits,
+        test_access::{self, CoreEvent},
+    };
+    use skein_lib::{Env, Queue};
+
+    pub(super) fn task(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_tasks::Event) -> Queue<core::Request> {
+        let mut out = Queue::uncapped();
+        test_access::step_core(engine, env, CoreEvent::Tasks(event), &mut out);
+        out
+    }
+
+    pub(super) fn fleet(
+        engine: &mut Engine,
+        env: &Env<Limits>,
+        event: jig_domain_fleet::Event,
+    ) -> Queue<core::Request> {
+        let mut out = Queue::uncapped();
+        test_access::step_core(engine, env, CoreEvent::Fleet(event), &mut out);
+        out
+    }
+}
+
+/// Adapt a synthetic task operation to the connector port when it carries that operation.
+#[expect(clippy::wildcard_enum_match_arm, reason = "only fixture inputs with a named drive are accepted")]
+pub(crate) fn drive_task(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    event: jig_domain_tasks::Event,
+) -> Queue<core::Request> {
+    use jig_domain_contract::{Connector, Up, procedures, resources};
+    use jig_domain_tasks::Event;
+    let up = match event {
+        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { task, why, source: None }),
+        Event::HoldFrom { task, why, source } => Up::Resources(resources::Up::Hold { task, why, source: Some(source) }),
+        Event::Release { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
+            reply: reply_to,
+            by,
+            control: procedures::Control::Release(operation),
+        }),
+        Event::Cancel { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
+            reply: reply_to,
+            by,
+            control: procedures::Control::Cancel(operation),
+        }),
+        Event::Make { reads_project, maker, places, reply_to, creator, batch } => {
+            Up::Procedures(procedures::Up::Make { reply: Some(reply_to), reads_project, maker, places, creator, batch })
+        }
+        internal @ (Event::PreparationWaiting { .. }
+        | Event::EffectsSettled { .. }
+        | Event::Settled { .. }
+        | Event::Procedure { .. }
+        | Event::Amend { .. }) => {
+            return internal_drive::task(&mut domain.engine, &crate::limits::environment_core(env), internal);
+        }
+        unsupported => panic!("no test drive for {unsupported:?}"),
+    };
+    crate::engine::step(&mut domain.engine, env, core::Event::Connector(Connector(domain.config.forge_connector), up))
 }
 
 pub(crate) fn step_tasks_for_test(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
     event: jig_domain_tasks::Event,
-) -> Queue<core::engine::Out> {
+) -> Queue<core::Request> {
     let makings = crate::route::forge_route::waiting_makings(domain, env);
-    let mut out = Queue::uncapped();
-    step_core_for_test(&mut domain.engine, &crate::limits::environment_core(env), core::Event::Tasks(event), &mut out);
+    let out = drive_task(domain, env, event);
     crate::route::forge_route::retry_makings(domain, makings);
     out
 }
 
-/// Release exactly the host continuations after their fixture decision is durable.
+fn drive_fleet(domain: &mut Domain, env: &Env<crate::Limits>, event: jig_domain_fleet::Event) -> Queue<core::Request> {
+    internal_drive::fleet(&mut domain.engine, &crate::limits::environment_core(env), event)
+}
+
+enum HostCallbacks {
+    Turn,
+    Terminal,
+    TurnAndTerminal,
+}
+
+/// Release the host port's continuations after their fixture decision is durable.
 /// Use a separate journal so a callback can already be in the door while the
 /// root's admission checks run against their own backlog.
 fn released_fleet_callbacks(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
-    callbacks: Box<[core::Held]>,
+    callbacks: HostCallbacks,
 ) -> Queue<crate::Event> {
-    use core::engine::{Out, Peer};
-    let mut requests = Queue::uncapped();
-    for callback in callbacks {
-        requests.push(core::Request::Held(Box::new(callback)));
-    }
-    let mut outputs = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &crate::limits::environment_core(env), requests, &mut outputs);
-
+    let outputs = budget::host_callbacks(domain, env, callbacks);
     let mut journal = skein_lib::Journal::uncapped(1, 0);
     let mut decision = journal.decide();
     decision.push_write(turn(1, 1));
     let count = outputs.len();
     let mut expected = Queue::with_capacity(count);
-    for output in outputs.into_boxed() {
-        let Out::Held(Peer::Resume(resume)) = output else { panic!("a held fleet callback: {output:?}") };
-        expected.push(resume.0);
+    for resume in outputs.into_boxed() {
+        expected.push(resume);
         decision.push_held(Delivery::Resume(crate::StartResume::Core(resume)));
     }
     journal.accept(decision);
@@ -739,20 +847,11 @@ fn released_fleet_callbacks(
         assert_eq!(journal.release(&mut durable), skein_lib::Released::Some);
         let delivery = durable.pop().expect("one durable fleet callback");
         let Delivery::Resume(crate::StartResume::Core(resume)) = delivery else { panic!("a core continuation") };
-        assert_eq!(resume.0, expected, "the callback keeps its place");
+        assert_eq!(resume, expected, "the callback keeps its place");
         events.push(crate::Event::Released(released(Delivery::Resume(crate::StartResume::Core(resume)))));
     }
     assert_eq!(journal.release(&mut durable), skein_lib::Released::None, "callbacks release once");
     events
 }
 
-pub(crate) fn route_requests_for_test(
-    domain: &mut Domain,
-    env: &Env<crate::Limits>,
-    decision: &mut Decision,
-    requests: Queue<core::Request>,
-) {
-    let mut outputs = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &crate::limits::environment_core(env), requests, &mut outputs);
-    crate::route::route_engine_requests(domain, env, decision, outputs);
-}
+pub(crate) use crate::route::route_engine_requests as route_requests_for_test;

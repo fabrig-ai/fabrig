@@ -635,7 +635,7 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
                 project: SECOND,
                 task: u64::from(FIRST),
                 words: c::Text::new(
-                    forge::decided::overturn_words(b"Which approach?", b"The smaller change"),
+                    forge::decided::overturn_words(b"Which approach?", b"The smaller change", None),
                     fixture.limits.client.domain.text
                 )
                 .unwrap(),
@@ -798,7 +798,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
         let out =
             fixture.act(Act::Needs(needs::Act::Choose { object: f::acts::QUESTION, words: b"Yes".as_slice().into() }));
         assert!(sends(&out).is_empty(), "{case}: held before sending");
-        assert!(fixture.root.pages().needs().held(f::acts::QUESTION), "{case}");
+        assert!(fixture.root.pages().needs().held(needs::Subject::Object(f::acts::QUESTION)), "{case}");
         assert_eq!(
             all_home::facts(&fixture.root, Wall::EPOCH).needs,
             Needs::Count { count: 2, cut: inbox_cut || more > 0, findings: Counted::default() },

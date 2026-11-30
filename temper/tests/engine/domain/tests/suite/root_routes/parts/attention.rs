@@ -251,6 +251,7 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
     use temper_engine_domain_forge::{Stored, findings as f};
     let (mut world, piece, _, _) = repairing();
     let red = f::Finding {
+        escalation: None,
         project: PROJECT,
         number: 1,
         kind: f::FindingKind::Red,

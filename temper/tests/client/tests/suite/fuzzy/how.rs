@@ -331,6 +331,7 @@ fn words_item(sets: &[PathSet], rng: &mut Rng) -> Item {
         subject: random_subject(sets, rng),
         words: vec![b'w'; 1 + draw(rng, WORDS_BYTES)].into_boxed_slice(),
         class: random_class(rng),
+        act: None,
     }
 }
 
@@ -353,7 +354,7 @@ fn random_table(rng: &mut Rng) -> Classes {
     let mut items = Vec::new();
     for subject in subjects {
         if all_own || rng.chance(500) {
-            items.push(Item { subject, words: Box::default(), class: random_class(rng) });
+            items.push(Item { subject, words: Box::default(), class: random_class(rng), act: None });
         }
     }
     for _ in 0..draw(rng, ITEMS - items.len() + 1) {
@@ -389,7 +390,12 @@ fn moved_table(classes: &Classes, rng: &mut Rng) -> Classes {
             if let Some(number) = free.get(draw(rng, free.len())).copied() {
                 sets.push(random_set(number, rng));
                 if rng.chance(500) {
-                    items.push(Item { subject: Subject::Set(number), words: Box::default(), class: random_class(rng) });
+                    items.push(Item {
+                        subject: Subject::Set(number),
+                        words: Box::default(),
+                        class: random_class(rng),
+                        act: None,
+                    });
                 }
             }
         }

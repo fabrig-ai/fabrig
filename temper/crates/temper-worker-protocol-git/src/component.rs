@@ -467,7 +467,7 @@ impl Component {
                 };
                 Next::Run(command)
             }
-            Next::Snapshot { parent, merging } => {
+            Next::Snapshot { parent, merging, check } => {
                 let operation = self.slots.get_mut(id).expect("live snapshot");
                 let Some(git::Op::Commit { parent: target, merging: second, always, .. }) = &mut operation.op else {
                     unreachable!("snapshot sequence belongs to a commit")
@@ -477,6 +477,7 @@ impl Component {
                 }
                 *target = parent;
                 *second = merging;
+                operation.check_merge = check;
                 let command = if merging.is_some() { Command::Unmerged } else { Command::Add };
                 Next::Run(command)
             }
@@ -498,13 +499,8 @@ impl Component {
         };
         match next {
             Next::Run(command) => {
-                if command == Command::Add {
-                    let operation = self.slots.get_mut(id).expect("live scan");
-                    if let Some(directory) = operation.scan_index.take() {
-                        let task = Task::remove_index(directory, Next::Run(command), operation.word);
-                        self.file_start(id, task, out);
-                        return;
-                    }
+                if self.prepare_index(id, &command, out) {
+                    return;
                 }
                 if !self.store_step(id, &command) {
                     self.slots.get_mut(id).expect("live waiter").wait(command);
@@ -661,6 +657,32 @@ impl Component {
             }
         }
     }
+    fn prepare_index(&mut self, id: Id<Operation>, command: &Command, out: &mut Outputs) -> bool {
+        use crate::invocation::SnapshotCheck;
+        let operation = self.slots.get_mut(id).expect("live index");
+        let done = if let Command::CommitTree { .. } | Command::SnapshotCheck(SnapshotCheck::Changed { .. }) = command {
+            true
+        } else {
+            command == &Command::Add
+        };
+        if done && let Some(directory) = operation.scan_index.take() {
+            let task = Task::remove_index(directory, Next::Run(command.clone()), operation.word);
+            self.file_start(id, task, out);
+            return true;
+        }
+        if command == &Command::Add
+            && let Some(parents) = operation.check_merge.take()
+        {
+            let Some(git::Op::Commit { at, .. }) = &operation.op else { unreachable!("snapshot commit") };
+            let directory = crate::invocation::git_dir(at);
+            operation.scan_index = Some(directory.clone());
+            let next = Next::Run(Command::SnapshotCheck(SnapshotCheck::Stage { parents }));
+            self.file_start(id, Task::copy_index(directory, next), out);
+            return true;
+        }
+        false
+    }
+
     fn documents_files(
         &mut self,
         id: Id<Operation>,

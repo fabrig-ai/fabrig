@@ -1,4 +1,5 @@
 use super::{commit_text, landing_words};
+use crate::tests::{funded_task, plain_task_batch};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector, Up, effects,
@@ -6,6 +7,7 @@ use jig_domain_contract::{
     procedures, resources as resource_port,
 };
 use jig_domain_core::engine::application;
+use jig_domain_core::test_access;
 
 mod ask_dropped;
 mod call_room;
@@ -50,6 +52,54 @@ const COMMITS: &[([u8; 32], &[u8])] = &[
     (SHA1, b"abcdef0123456789abcdef0123456789abcdef01"),
     (SHA256, b"abababababababababababababababababababababababababababababababab"),
 ];
+
+#[test]
+fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
+    use super::{Decision, forge, tasks};
+    use jig_domain_contract::topics;
+    use skein_lib::{Queue, Wall};
+
+    let (mut domain, mut env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    env.wall = Wall::from_nanos(81);
+    let connector = domain.config.forge_connector;
+    let subscription = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message)
+        .expect("fixture subscription");
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::forge_up(
+        &mut domain,
+        Up::Topics(topics::Up::Subscribe {
+            reply: crate::domain::internal(u64::MAX),
+            task,
+            subscription: topics::Subscription {
+                number: subscription,
+                kind: tasks::SubscriptionKind::Topic { connector, topic: subscription },
+            },
+        }),
+    );
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let before = domain.deployment().messages;
+    let [dropped, kept] = [b"dropped".as_slice(), b"forge news"];
+    let mut out = Queue::uncapped();
+    for (class, words) in [(forge::Class::Dropped, dropped), (forge::Class::Kept, kept)] {
+        out.push(forge::Request::News {
+            task,
+            subscription,
+            topic: forge::Topic::Copy { holder: task },
+            news: forge::News::Copy { words: words.into(), class },
+            class,
+        });
+    }
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    assert_eq!(domain.deployment().messages, before, "the root has not numbered the news");
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let row = domain.tasks().task(task).expect("subscriber");
+    let [word] = row.inbox.as_ref() else { panic!("only the kept notice reaches the inbox: {:?}", row.inbox) };
+    assert_eq!(word.number, before + 1);
+    assert_eq!(word.at, env.wall);
+    assert_eq!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Kept });
+    assert_eq!(word.words.as_ref(), kept);
+    assert_eq!(domain.deployment().messages, word.number, "dropped news uses no number");
+}
 
 #[test]
 fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
@@ -165,23 +215,30 @@ fn goal_spec() -> super::tasks::Spec {
     super::tasks::Spec { job: None, asks: false, words: Box::new([]), inputs: Box::new([]), parameters: Box::new([]) }
 }
 
+fn goal_symbol_holdings(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    project: u32,
+    executor: super::tasks::Executor,
+    tracked: bool,
+    symbol: u16,
+) -> Result<Box<[super::tasks::Holding]>, Option<jig_domain_core::HoldingsRefusal>> {
+    super::task_holdings(domain, env, project, GOAL_ROOT, GOAL_TASK, executor, &goal_spec(), None, tracked, &[symbol])
+}
+
 #[test]
 fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
     use super::{Work, tasks};
     use jig_domain_core::effects::connector;
     let (mut domain, env) = two_forges();
     let forge_connector = domain.config.forge_connector;
-    let holdings = super::task_holdings(
+    let holdings = goal_symbol_holdings(
         &mut domain,
         &env,
         GOAL_PROJECT,
-        GOAL_ROOT,
-        GOAL_TASK,
         tasks::Executor::Agent { charter: 1 },
-        &goal_spec(),
-        None,
         true,
-        &[super::GOAL_BRANCH_SYMBOL],
+        super::GOAL_BRANCH_SYMBOL,
     )
     .expect("tracked goal admitted");
     let expected_goal = tasks::Holding::Write {
@@ -233,18 +290,7 @@ fn a_tracked_task_naming_its_own_goal_branch_holds_g_in_the_home() {
 fn assert_goal_symbol_refused(project: u32, executor: super::tasks::Executor, tracked: bool, symbol: u16) {
     let (mut domain, env) = two_forges();
     assert_eq!(
-        super::task_holdings(
-            &mut domain,
-            &env,
-            project,
-            GOAL_ROOT,
-            GOAL_TASK,
-            executor,
-            &goal_spec(),
-            None,
-            tracked,
-            &[symbol]
-        ),
+        goal_symbol_holdings(&mut domain, &env, project, executor, tracked, symbol,),
         Err(Some(jig_domain_core::HoldingsRefusal::Symbol { symbol }))
     );
 }
@@ -372,7 +418,7 @@ fn goal_holds_branch_beneath(beneath: bool) -> (super::Domain, skein_lib::Env<su
     let task_env = env.with(env.limits.tasks);
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &task_env,
         tasks::Event::OpenPeriod {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
@@ -412,7 +458,9 @@ fn a_nested_goal_holding_its_branch_under_its_own_number_keeps_the_default_desti
     assert_eq!(domain.forge.hold(&name).expect("old branch held").task, GOAL_TASK);
     let change = crate::ChangeCall::words(b"Small fix".as_slice().into(), None);
     assert_eq!(change.landing, None);
-    let Ok(destination) = super::change_destination(&domain, &env, GOAL_TASK, &adopted(1), &change) else {
+    let Ok(destination) =
+        super::change_inputs(&domain, &env.limits).change_destination(GOAL_TASK, &adopted(1), &change)
+    else {
         panic!("legacy goal's change admitted")
     };
     assert_eq!(destination.as_ref(), b"main");
@@ -430,40 +478,13 @@ fn make_goal_task(
     let (source, _, source_task) = crate::tests::live_task(None, executor);
     let authority = source.engine.core().tasks.task(source_task).unwrap().authority.clone();
     let mut out = skein_lib::Queue::uncapped();
+    let mut new = funded_task(number, GOAL_PROJECT, executor, authority);
+    new.holdings = holdings;
+    new.tracked = Some(1);
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(number)),
-            creator,
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                number,
-                project: GOAL_PROJECT,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor,
-                llm: None,
-                spec: goal_spec(),
-                contract: tasks::Contract::Report { words: 1 },
-                deadline: tasks::Deadline::Named,
-                authority,
-                numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: GOAL_PROJECT, period: 1 },
-                dependencies: Box::new([]),
-                holdings,
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: Some(1),
-            }]),
-        },
+        plain_task_batch(skein_lib::ReplyTo::new(skein_lib::Token::new(number)), creator, Box::new([new])),
         &mut out,
     );
     assert!(domain.engine.core().tasks.task(number).is_some(), "fixture task made");
@@ -512,7 +533,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     let mut domain = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(gathering.clone())) },
         &mut out,
@@ -523,7 +544,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     goal.requester = tasks::Party::Task(number);
     goal.executor = executor;
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal)) },
         &mut out,
@@ -564,9 +585,7 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
     // forge, host, owner, repository, branch, temper, root, marker/task.
     env.limits.authority.segments = 8;
     make_goal_task(&mut domain, &env, GOAL_CHANGE, tasks::Party::Task(GOAL_TASK), Box::new([]));
-    let mut row = change_row(Some(1));
-    row.task = GOAL_CHANGE;
-    row.change.task = GOAL_CHANGE;
+    let mut row = task_change_row(GOAL_CHANGE, Some(1));
     row.repository = adopted(1).provider;
     row.base = Box::from(b"temper/8/g8".as_slice());
     let prior = row.change.clone();
@@ -702,30 +721,22 @@ fn forge_party_with_link(
 ) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use jig_domain_people as people;
     let (mut domain, env) = two_forges_with_link(link);
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
-    let people_env = env.with(env.limits.people);
-    for record in [
-        people::Stored::Person {
-            number: 1,
-            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
-        },
-        people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) },
-        people::Stored::Roles {
-            project: 5,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Maintainer }]),
-        },
-    ] {
-        people::step(
-            &mut domain.engine.core_mut().people,
-            &people_env,
-            people::Event::Restore { record },
-            &mut skein_lib::Queue::uncapped(),
-        );
-    }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+            },
+            people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) },
+            people::Stored::Roles {
+                project: 5,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Maintainer }]),
+            },
+        ],
+        None,
+    );
     (domain, env)
 }
 
@@ -814,7 +825,11 @@ fn forge_human_is_known_on_its_forge_and_is_not_its_writer() {
                 }),
             );
         }
-        assert_eq!(super::forge_human(&domain, project, forge, 1), counted, "key {key:?}, writer forge {writer_forge}");
+        assert_eq!(
+            super::forge_people::forge_human(&domain.core().people, &domain.forge, project, forge, 1),
+            counted,
+            "key {key:?}, writer forge {writer_forge}"
+        );
     }
 }
 
@@ -941,7 +956,7 @@ fn a_workspace_repository_copies_the_tasks_delivery() {
 #[test]
 fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
     use super::{Work, forge, forge_change as change};
-    use core::engine::{In, host as port};
+    use core::engine::host as port;
     use jig_domain_core as core;
     use jig_domain_host as host;
     use skein_lib::{Queue, Token};
@@ -993,7 +1008,9 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
             ..crate::Parts::none()
         },
     );
-    let In::Host(_, port::In::Ended(ended)) = crate::link::receive(&mut domain, Token::new(7), link) else {
+    let jig_domain_core::Event::Host(_, port::In::Ended(ended)) =
+        crate::link::receive(&mut domain, Token::new(7), link)
+    else {
         panic!("parked answer")
     };
     let (_, part) = ended.part.expect("pushed heads wait for Left");
@@ -1134,6 +1151,19 @@ fn writable_repositories_exclude_an_ended_forge() {
 
 use crate::tests::change_row::change_row;
 
+fn queue_change_answer(domain: &mut super::Domain, task: u64, decision: super::forge_change::Decision) {
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(super::forge::Request::ChangeDecision {
+        task,
+        decision,
+        entry: None,
+        evidence: None,
+        close_at: None,
+        close_refusal: None,
+    });
+    domain.work.push(super::Work::ForgeSettings(out));
+}
+
 fn task_change_row(task: u64, pull: Option<u64>) -> super::forge::ChangeRow {
     let mut row = change_row(pull);
     row.task = task;
@@ -1169,7 +1199,7 @@ fn restore_in_forge_env(
 
 fn reset_tasks_for_restore(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, seed: u64) {
     use super::tasks;
-    domain.engine.core_mut().tasks = tasks::Domain::new(
+    test_access::core_mut(&mut domain.engine).tasks = tasks::Domain::new(
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
         seed,
@@ -1181,7 +1211,7 @@ fn reset_tasks_for_restore(domain: &mut super::Domain, env: &skein_lib::Env<supe
 
 fn task_event(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, event: super::tasks::Event) {
     super::tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         event,
         &mut skein_lib::Queue::uncapped(),
@@ -1195,7 +1225,7 @@ pub(super) fn connector_event(
     up: Up,
 ) {
     assert_eq!(connector, Connector(domain.config.forge_connector));
-    drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
+    drop(super::step_engine(domain, env, jig_domain_core::Event::Connector(connector, up)));
 }
 
 fn passed_evidence(
@@ -2265,17 +2295,16 @@ fn procedure_root_with_grants(
     limits.tasks.parameters = 4;
     limits.tasks.spec_bytes = 256;
     let (mut domain, env) = crate::tests::resume_fixture::root_with_records(config, limits, records);
-    for event in [
-        jig_domain_core::Event::Tasks(super::tasks::Event::Restored),
+    drop(super::step_engine(
+        &mut domain,
+        &env,
         jig_domain_core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
             next: None,
         }),
-    ] {
-        drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
-    }
+    ));
     domain.forge.restore_begin(env.wall);
     let mut repository = adopted(1);
     repository.project = 1;
@@ -2283,19 +2312,24 @@ fn procedure_root_with_grants(
     (domain, env)
 }
 
+fn connected_forge() -> super::forge::Event {
+    super::forge::Event::Connection {
+        forge: 1,
+        state: super::forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
+    }
+}
+
+fn catch_up_forge(domain: &mut super::Domain, env: &skein_lib::Env<super::forge::Limits>) {
+    use super::forge;
+    for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
+    {
+        forge::step(&mut domain.forge, env, event, &mut skein_lib::Queue::uncapped());
+    }
+}
+
 fn fresh_procedure_forge(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) {
     // Finish the fixture's empty fresh pass before supplying its procedure facts.
-    for event in [
-        super::forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        super::forge::Event::CatchUp,
-    ] {
-        super::forge::step(
-            &mut domain.forge,
-            &super::super::environment_forge(env),
-            event,
-            &mut skein_lib::Queue::uncapped(),
-        );
-    }
+    catch_up_forge(domain, &super::super::environment_forge(env));
     assert!(domain.forge.fresh_reads_in());
 }
 
@@ -2304,25 +2338,32 @@ fn forge_request(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
     out.push(request);
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     super::outputs(domain, env, &mut decision, &mut out);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 
-fn fuzzy_tier(repository: skein_forge::api::Repository) -> super::forge::Request {
-    super::forge::Request::TierRun { repository, tier: Box::from(b"fuzzy".as_slice()), number: 7, tip: SHA1 }
+fn decide_tier(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    task: u64,
+    decision: super::forge::TierDecision,
+    entry: Option<u64>,
+) {
+    forge_request(domain, env, super::forge::Request::TierDecision { projection: None, task, decision, entry });
+}
+
+fn request_fuzzy_tier(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    repository: skein_forge::api::Repository,
+) {
+    let request = super::forge::Request::TierRun { repository, tier: b"fuzzy".as_slice().into(), number: 7, tip: SHA1 };
+    forge_request(domain, env, request);
 }
 
 fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
     use super::{Up, Work, forge, procedures, tasks};
-    use jig_domain_core::engine::In;
     let repository = adopted(1).provider;
-    forge_request(domain, env, fuzzy_tier(repository));
+    request_fuzzy_tier(domain, env, repository);
     let Some(Work::Connector(connector, up @ Up::Procedures(_))) = domain.work.pop() else { panic!("make tier task") };
     let Up::Procedures(procedures::Up::Repair(repair)) = &up else { panic!("deployment seed") };
     assert_eq!(connector.0, domain.config.forge_connector);
@@ -2346,7 +2387,7 @@ fn make_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) ->
     assert_eq!(got, repository);
     assert_eq!(tier.as_ref(), b"fuzzy");
     assert!(domain.work.is_empty());
-    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
+    drop(crate::engine::step(&mut domain.engine, env, jig_domain_core::Event::Connector(connector, up)));
     let row = domain.engine.core().tasks.task(task).expect("tier task admitted");
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
@@ -2360,7 +2401,10 @@ fn a_tier_task_starts_while_the_period_is_reserved_whole() {
     let funder = tasks::Funder::Period { project: 1, period: domain.engine.core().period(1) };
     reserve_period(&mut domain, &env);
     let ledger = *domain.engine.core().tasks.funding(funder).expect("reserved period");
-    assert!(domain.engine.core_mut().repair_seed(1).is_none(), "agent repair still needs unreserved spend");
+    assert!(
+        crate::route::ask_seed_for_test(&mut domain, &env, procedures::SeedAsk::Repair { project: 1 }).is_none(),
+        "agent repair still needs unreserved spend"
+    );
     make_tier(&mut domain, &env);
     assert_eq!(domain.engine.core().tasks.funding(funder).unwrap().numbers.reserved, ledger.numbers.budget);
 }
@@ -2369,23 +2413,13 @@ fn a_tier_task_starts_while_the_period_is_reserved_whole() {
 fn a_tier_without_a_project_seed_is_refused() {
     use super::{Work, forge};
     let (mut domain, env) = two_forges(); // The repository names project 5; only project 1 has a policy.
-    forge_request(&mut domain, &env, fuzzy_tier(adopted(1).provider));
+    request_fuzzy_tier(&mut domain, &env, adopted(1).provider);
     let Some(Work::Forge(forge::Event::TierRefused { repository, tier, number: 7 })) = domain.work.pop() else {
         panic!("refuse missing seed")
     };
     assert_eq!(repository, adopted(1).provider);
     assert_eq!(tier.as_ref(), b"fuzzy");
     assert!(domain.work.is_empty());
-}
-
-fn tier_decision(
-    domain: &mut super::Domain,
-    env: &skein_lib::Env<super::Limits>,
-    task: u64,
-    decision: super::forge::TierDecision,
-    entry: Option<u64>,
-) {
-    forge_request(domain, env, super::forge::Request::TierDecision { projection: None, task, decision, entry });
 }
 
 #[test]
@@ -2400,7 +2434,7 @@ fn a_held_tier_keeps_its_words_and_a_release_steps_it_again() {
     assert_eq!(got, task);
     assert!(!heard.released);
     let words = b"Tier fuzzy run 7 held after 3 runner faults, last: dispatch";
-    tier_decision(&mut domain, &env, task, forge::TierDecision::Held { words: Box::from(words.as_slice()) }, None);
+    decide_tier(&mut domain, &env, task, forge::TierDecision::Held { words: Box::from(words.as_slice()) }, None);
     let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. }))) = domain.work.pop() else {
         panic!("held step")
     };
@@ -2417,7 +2451,7 @@ fn a_held_tier_keeps_its_words_and_a_release_steps_it_again() {
         }
     );
     assert!(decision.ops.is_empty());
-    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     let tasks::Phase::Held { why, source, .. } = &domain.engine.core().tasks.task(task).unwrap().phase else {
         panic!("held tier")
     };
@@ -2435,13 +2469,13 @@ fn a_done_tier_ends_with_the_verdicts_words() {
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
     let words = b"Tier fuzzy run 7: green, cleared 2 landings";
-    tier_decision(&mut domain, &env, task, forge::TierDecision::Done { words: Box::from(words.as_slice()) }, None);
+    decide_tier(&mut domain, &env, task, forge::TierDecision::Done { words: Box::from(words.as_slice()) }, None);
     let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. }))) = domain.work.pop() else {
         panic!("done step")
     };
     let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
     assert_eq!(decision.end, super::StepEnd::Result(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
-    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     let tasks::Phase::Closing(closing) = &domain.engine.core().tasks.task(task).unwrap().phase else {
         panic!("closing tier")
     };
@@ -2461,8 +2495,8 @@ fn a_landing_merge_waiting_on_authority_is_deferred_not_vetoed() {
 
 fn reserve_period(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
     use super::{Connector, Up, procedures, tasks};
-    use jig_domain_core::engine::In;
-    let seed = domain.engine.core_mut().repair_seed(1).expect("unreserved period can fund an agent");
+    let seed = *crate::route::ask_seed_for_test(domain, env, procedures::SeedAsk::Repair { project: 1 })
+        .expect("unreserved period can fund an agent");
     let task = seed.number();
     let repair = procedures::Repair {
         seed,
@@ -2477,7 +2511,7 @@ fn reserve_period(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits
         contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
         holdings: Box::new([]),
     };
-    let input = In::Connector(
+    let input = jig_domain_core::Event::Connector(
         Connector(domain.config.forge_connector),
         Up::Procedures(procedures::Up::Repair(Box::new(repair))),
     );
@@ -2507,18 +2541,17 @@ fn take_landing_admission(
 ) -> (super::forge::LandingRow, Box<[super::forge::Name]>) {
     use super::Work;
     use jig_domain_contract::{Up, procedures, resources};
-    use jig_domain_core::engine::In;
 
     let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Resource { .. }))) = domain.work.pop() else {
         panic!("branch resource")
     };
     assert_eq!(connector.0, domain.config.forge_connector);
-    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
+    drop(crate::engine::step(&mut domain.engine, env, jig_domain_core::Event::Connector(connector, up)));
     let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Repair(_)))) = domain.work.pop() else {
         panic!("landing task")
     };
     assert_eq!(connector.0, domain.config.forge_connector);
-    drop(crate::engine::step(&mut domain.engine, env, In::Connector(connector, up)));
+    drop(crate::engine::step(&mut domain.engine, env, jig_domain_core::Event::Connector(connector, up)));
     let Some(Work::LandingAdmission { row, names }) = domain.work.pop() else { panic!("landing admission") };
     (row, names)
 }
@@ -2722,14 +2755,14 @@ fn an_uncleared_cancelled_change_names_cancellation() {
     row.change.state = forge_change::State::Uncleared { merge: SHA1 };
     domain.forge.restore_begin(env.wall);
     restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(tasks::Event::Cancel {
+    drop(crate::tests::drive_task(
+        &mut domain,
+        &env,
+        tasks::Event::Cancel {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(123)),
             by: tasks::Party::Deployment { project: 1 },
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-        }),
+        },
     ));
     assert_eq!(
         super::change_verification_words(&domain, task, &SHA1, 128).as_ref(),
@@ -2748,14 +2781,7 @@ fn offer_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, t
         domain.config.forge_connector,
         jig_domain_contract::Ask::Procedures(procedures::Ask::Start { context, step, chat: None }),
     );
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 
 #[test]
@@ -2764,8 +2790,8 @@ fn a_tier_without_a_task_number_is_refused() {
     let (mut domain, env) = procedure_root();
     let mut deployment = domain.engine.core().counters.deployment();
     deployment.tasks = u64::MAX;
-    domain.engine.core_mut().counters = crate::Counters::new(deployment);
-    forge_request(&mut domain, &env, fuzzy_tier(adopted(1).provider));
+    test_access::core_mut(&mut domain.engine).counters = crate::Counters::new(deployment);
+    request_fuzzy_tier(&mut domain, &env, adopted(1).provider);
     let Some(Work::Forge(forge::Event::TierRefused { number: 7, .. })) = domain.work.pop() else {
         panic!("exhausted task number refuses tier")
     };
@@ -2776,7 +2802,7 @@ fn waiting_tier() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
     use super::{Work, forge};
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
-    tier_decision(
+    decide_tier(
         &mut domain,
         &env,
         task,
@@ -2788,7 +2814,7 @@ fn waiting_tier() -> (super::Domain, skein_lib::Env<super::Limits>, u64) {
     };
     let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
     assert_eq!(decision.end, super::StepEnd::Wait);
-    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     assert!(domain.engine.core().tasks.procedure_due(task).is_none());
     (domain, env, task)
 }
@@ -2801,7 +2827,7 @@ fn a_waiting_tier_ends_its_step_and_is_stepped_on_a_forge_wake() {
     let Some(Work::Connector(connector, up @ Up::Procedures(procedures::Up::Wake { .. }))) = domain.work.pop() else {
         panic!("wake tier")
     };
-    drop(super::step_engine(&mut domain, &env, jig_domain_core::engine::In::Connector(connector, up)));
+    drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     assert_tier_offered(&mut domain, &env, task);
 }
 
@@ -2827,14 +2853,7 @@ fn a_connector_wake_makes_the_next_procedure_step_due() {
     crate::route::route_into(&mut domain, &env, &mut decision);
     let due = domain.engine.core().tasks.procedure_due(task);
     assert_eq!(due, Some((domain.config.forge_connector, super::AFTER_LANDING_CODE, next)));
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
     assert_tier_offered(&mut domain, &env, task);
 }
 
@@ -2843,7 +2862,7 @@ fn a_tier_effect_without_a_description_is_vetoed_before_it_can_run() {
     use super::{Work, forge, tasks};
     let (mut domain, env) = procedure_root();
     let task = make_tier(&mut domain, &env);
-    tier_decision(&mut domain, &env, task, forge::TierDecision::Wait { until: None }, Some(8));
+    decide_tier(&mut domain, &env, task, forge::TierDecision::Wait { until: None }, Some(8));
     let Some(Work::Forge(forge::Event::VetoTier { task: got, entry: 8 })) = domain.work.pop() else {
         panic!("veto tier entry")
     };
@@ -3083,7 +3102,7 @@ fn a_restored_hold_keeps_its_deciding_read_account_and_refreshes_its_release_rev
     assert_eq!(hold.words.as_ref(), ACCOUNT);
 
     // Restore the committed hot part without the read. The task is live at a later revision.
-    crate::tests::accept_step(&mut domain, &env, decision);
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut committed_hot = None;
     while let Some(commit) = domain.journal.commit() {
         for write in &commit.writes {
@@ -3228,14 +3247,14 @@ fn a_hold_past_questions_names_its_bound() {
 
 fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
     use super::{Work, forge, tasks};
-    let release = jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(env),
-        jig_domain_core::Event::Tasks(tasks::Event::Release {
+    let release = crate::tests::drive_task(
+        domain,
+        env,
+        tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(123)),
             by: tasks::Party::Person(1),
             operation: tasks::Release { task, again: None, message: None },
-        }),
+        },
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released, "{release:?}");
     offer_tier(domain, env, task);
@@ -3341,35 +3360,6 @@ fn malformed_repairs_refuses_a_change_start() {
 }
 
 /// temper/docs/design/domain/worker/jobs.md: the root writes R1's repository-relative command.
-#[test]
-#[expect(
-    clippy::disallowed_macros,
-    clippy::disallowed_methods,
-    reason = "unit fixtures format expected protocol bytes and resolution text"
-)]
-fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    for (head, head_text) in COMMITS {
-        for (base, base_text) in COMMITS {
-            let bytes =
-                super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, 4096).expect("merge spec");
-            let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
-            assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/merge");
-            assert!(decoded.find && !decoded.refusal);
-            assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/merge");
-            let expected = alloc::format!(
-                "{{\"version\":1,\"head\":\"{}\",\"base\":\"{}\"}}",
-                core::str::from_utf8(head_text).unwrap(),
-                core::str::from_utf8(base_text).unwrap(),
-            );
-            assert_eq!(decoded.request.as_ref(), expected.as_bytes());
-            let bound = u32::try_from(bytes.len()).unwrap();
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound), Some(bytes));
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound - 1), None);
-        }
-    }
-}
-
 fn word_parts(parts: &[&[u8]]) -> Box<[u8]> {
     let mut words = super::List::uncapped();
     for part in parts {
@@ -3474,7 +3464,7 @@ fn live_delegate_amendment(
 
 fn offer_fixture_procedure(domain: &mut super::Domain, task: u64) {
     let context = domain.engine.core().tasks.run_context(task).expect("due fixture procedure");
-    domain.engine.core_mut().tasks.offer_procedure(&context);
+    test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
 }
 
 fn live_amendment_step(
@@ -3494,9 +3484,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
     env.limits.tasks.batch = 1;
     env.wall = skein_lib::Wall::from_nanos(2_000_000_000);
-    let mut row = change_row(Some(7));
-    row.task = task;
-    row.change.task = task;
+    let mut row = task_change_row(task, Some(7));
     row.questions.route = change::Route::Up;
     row.questions.open = Box::new([change::Open {
         asker: LIVE_DELEGATE,
@@ -3741,100 +3729,6 @@ fn choice_at_speed(model: u8, effort: Option<u8>, speed: &[u8]) -> super::tasks:
     let mut llm = choice(model, effort);
     llm.main.speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
     llm
-}
-
-#[test]
-fn change_llm_text_round_trips_each_role_and_optional_effort() {
-    use super::{change_llm, tasks};
-    for (text, producer, llm) in [
-        (b";;".as_slice(), None, crate::ChangeLlm::default()),
-        (b"6;;", Some(6), crate::ChangeLlm::default()),
-        (b";3;", None, crate::ChangeLlm { producer: Some(choice(3, None)), review: None }),
-        (b";;3.0", None, crate::ChangeLlm { producer: None, review: Some(choice(3, Some(0))) }),
-        (
-            b"6;3.1 0.0 2;3.0",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice(3, Some(1))
-                }),
-                review: Some(choice(3, Some(0))),
-            },
-        ),
-        (
-            b"6;3.1@ultrafast 0.0 2;3.0@standard",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice_at_speed(3, Some(1), b"ultrafast")
-                }),
-                review: Some(choice_at_speed(3, Some(0), b"standard")),
-            },
-        ),
-        (
-            b"4294967295;255.255;0",
-            Some(u32::MAX),
-            crate::ChangeLlm { producer: Some(choice(u8::MAX, Some(u8::MAX))), review: Some(choice(0, None)) },
-        ),
-    ] {
-        assert_eq!(change_llm::spell(producer, &llm).as_ref(), text);
-        assert_eq!(change_llm::read(text), Some((producer, llm)));
-    }
-}
-
-#[test]
-fn change_llm_text_refuses_malformed_parts_and_too_many_entries() {
-    for text in [
-        b"".as_slice(),
-        b";",
-        b";;;",
-        b"6;3",
-        b"0;;",
-        b"4294967296;;",
-        b"-1;;",
-        b"+1;;",
-        b"x;;",
-        b";256;",
-        b";1.256;",
-        b";1.;",
-        b";.1;",
-        b";1.2.3;",
-        b";1@;",
-        b";1@abcdefghijklmnopqrstuvwxyz0123456;",
-        b";1@Fast;",
-        b";1@fast@standard;",
-        b";;1@fast.speed",
-        b";1@\xff;",
-        b"; 1;",
-        b";1 ;",
-        b";1  2;",
-        b";1\t2;",
-        b";x;",
-        b";;1  ",
-        b";;\xff",
-        b" 6;;",
-    ] {
-        assert_eq!(super::change_llm::read(text), None, "{text:?}");
-    }
-    let mut text = skein_lib::List::with_capacity(140);
-    super::append(&mut text, b";0");
-    for _ in 0..super::tasks::MODELS {
-        super::append(&mut text, b" 1");
-    }
-    text.push(b';').unwrap();
-    let accepted = super::change_llm::read(text.as_slice()).expect("main plus MODELS sub-agents");
-    assert_eq!(super::change_llm::spell(accepted.0, &accepted.1).as_ref(), text.as_slice());
-    text.truncate(text.len() - 1);
-    super::append(&mut text, b" 2;");
-    assert_eq!(super::change_llm::read(text.as_slice()), None);
 }
 
 pub(super) fn change_choice_world() -> (super::Domain, skein_lib::Env<super::Limits>, super::tasks::DelegationContext) {
@@ -4434,9 +4328,7 @@ fn a_changes_spending_floors_use_its_saved_charters() {
     use super::forge;
     for (producer, review, found) in [(1, 1, true), (2, 1, false), (1, 2, false)] {
         let (mut domain, env, context) = change_start_fixture();
-        let mut row = change_row(None);
-        row.task = context.task;
-        row.change.task = context.task;
+        let mut row = task_change_row(context.task, None);
         row.repository = skein_forge::api::Repository { forge: 1, repository: 1 };
         row.producing_charter = producer;
         row.review_charter = review;
@@ -4454,7 +4346,7 @@ fn a_changes_spending_floors_use_its_saved_charters() {
             &mut skein_lib::Queue::uncapped(),
         );
         assert!(domain.forge.change(context.task).is_some());
-        let spend = super::change_spend(&domain, context.task);
+        let spend = super::change_inputs(&domain, &env.limits).change_spend(context.task);
         assert_eq!(spend.is_some(), found);
         if let Some(spend) = spend {
             assert_eq!(spend.coding, expected);
@@ -4642,7 +4534,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
         let task_env = env.with(env.limits.tasks);
         for row in [row, upstream] {
             tasks::step(
-                &mut domain.engine.core_mut().tasks,
+                &mut test_access::core_mut(&mut domain.engine).tasks,
                 &task_env,
                 tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) },
                 &mut Queue::uncapped(),
@@ -4651,9 +4543,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
         assert!(domain.engine.core().tasks.task(7).is_some());
         assert!(domain.engine.core().tasks.task(8).is_some());
         let forge_env = super::super::environment_forge(&env);
-        let mut upstream = change_row(None);
-        upstream.task = 8;
-        upstream.change.task = 8;
+        let mut upstream = task_change_row(8, None);
         upstream.repository.forge = repository;
         upstream.base = base.into();
         upstream.branch = b"temper/8".as_slice().into();
@@ -4724,9 +4614,7 @@ fn a_dependency_head_refreshes_a_change_already_reading_its_facts() {
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });
     }
     let forge_env = super::super::environment_forge(&env);
-    let mut upstream = change_row(None);
-    upstream.task = 8;
-    upstream.change.task = 8;
+    let mut upstream = task_change_row(8, None);
     upstream.branch = b"temper/8".as_slice().into();
     for row in [change_row(None), upstream.clone()] {
         restore_in_forge_env(&mut domain, &forge_env, forge::Stored::Change(Box::new(row)));
@@ -4791,7 +4679,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             SPEND,
         );
         if capacity < PARAMETERS {
-            assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");
+            assert_eq!(super::task_refusal(result.unwrap_err()), tasks::Refusal::Spec, "capacity {capacity}");
         } else {
             assert_eq!(result.unwrap().spec.parameters.len(), usize::try_from(PARAMETERS).unwrap());
         }
@@ -5021,15 +4909,11 @@ fn apply_change_task_work(domain: &mut super::Domain, env: &skein_lib::Env<super
     use super::Work;
     while let Some(work) = domain.work.pop() {
         if let Work::Connector(connector, up) = work {
-            drop(super::step_engine(domain, env, jig_domain_core::engine::In::Connector(connector, up)));
+            drop(super::step_engine(domain, env, jig_domain_core::Event::Connector(connector, up)));
             continue;
         }
         let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
-        drop(jig_domain_core::step(
-            domain.engine.core_mut(),
-            &crate::limits::environment_core(env),
-            jig_domain_core::Event::Tasks(event),
-        ));
+        drop(crate::tests::drive_task(domain, env, event));
     }
 }
 
@@ -5107,7 +4991,7 @@ fn a_persons_release_reaches_the_row_without_holding_its_task_again() {
             operation: tasks::Release { task, again: None, message: None },
         },
     ] {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
     }
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released);
     let row = domain.forge.change(task).unwrap();
@@ -5200,30 +5084,6 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert!(spec.find);
         assert!(spec.fallback.is_empty());
     }
-}
-
-/// temper/docs/design/domain/worker/jobs.md: preserve the close request whole.
-#[test]
-fn a_close_jobs_spec_is_its_command_and_its_request() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    let request = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-    let bytes = super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, 16384).expect("close spec");
-    let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("job spec");
-    assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/close");
-    assert!(decoded.find && decoded.refusal);
-    assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/close");
-    assert_eq!(decoded.request.as_ref(), request);
-    let bound = u32::try_from(bytes.len()).expect("bounded spec");
-    assert_eq!(super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, bound), Some(bytes));
-    assert_eq!(
-        super::forge::jobs::close(
-            b"fabrig",
-            Some(b".temper/close"),
-            request,
-            bound.checked_sub(1).expect("nonempty spec")
-        ),
-        None
-    );
 }
 
 fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, project: u32, commits: &[[u8; 32]]) {
@@ -5388,9 +5248,7 @@ fn a_change_rerun_is_kind_17_on_its_own_branch() {
     let (mut domain, mut env) = goal_holds_branch();
     env.limits.authority.segments = 8;
     make_goal_task(&mut domain, &env, GOAL_CHANGE, tasks::Party::Task(GOAL_TASK), Box::new([]));
-    let mut row = change_row(Some(1));
-    row.task = GOAL_CHANGE;
-    row.change.task = GOAL_CHANGE;
+    let mut row = task_change_row(GOAL_CHANGE, Some(1));
     row.repository = adopted(1).provider;
     let expected = super::resource_name(
         &adopted(1),
@@ -5422,71 +5280,47 @@ fn a_change_rerun_is_kind_17_on_its_own_branch() {
     assert_eq!(recovery, Some(effects::Recovery::Unrecoverable));
 }
 
-fn connect_train_forge(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) {
-    use super::forge;
-    forge::step(
-        &mut domain.forge,
-        &crate::translate::environment_forge(env),
-        forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        },
-        &mut skein_lib::Queue::uncapped(),
-    );
+fn passed_agent_gate(row: &mut super::forge::ChangeRow) {
+    use super::forge_change as change;
+    row.change.state = change::State::Gating { head: SHA1, asked: Box::new([1]) };
+    row.change.gates = Box::new([change::Gate {
+        number: 1,
+        kind: change::GateKind::Agent,
+        blocking: true,
+        freshness: change::Freshness::Exact,
+        eager: false,
+    }]);
+    row.verdicts =
+        Box::new([change::GateReport { revision: 0, number: 1, head: SHA1, status: change::Status::Passed }]);
+    row.change.last_head = Some(SHA1);
 }
 
-fn train_task(
-    template: &super::tasks::TaskRecord,
-    number: u64,
-    parameters: Box<[super::tasks::Parameter]>,
-    contract: super::tasks::Contract,
-    dependencies: Box<[u64]>,
-) -> super::tasks::New {
-    use super::tasks;
-    tasks::New {
-        recipe: None,
-        recipes: None,
-        symbols: Box::new([]),
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        number,
-        project: 1,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        executor: tasks::Executor::Procedure { connector: 0, code: 2 },
-        llm: None,
-        spec: tasks::Spec { parameters, ..template.spec.clone() },
-        contract,
-        deadline: tasks::Deadline::Named,
-        authority: template.authority.clone(),
-        numbers: template.numbers,
-        funder: tasks::Funder::Period { project: 1, period: 1 },
-        dependencies,
-        holdings: Box::new([]),
-        wake: tasks::WakePolicy::DEFAULT,
-        recurring: None,
-        tracked: None,
-    }
+fn turn_change(task: u64, env: &skein_lib::Env<super::Limits>) -> super::forge::ChangeRow {
+    let mut row = task_change_row(task, Some(task));
+    let repository = adopted(1);
+    row.repository = repository.provider;
+    row.branch = super::tree_branch(&repository, task, b'c', task, None, env.limits.forge.name_bytes).unwrap();
+    row.change.way = super::forge_change::Way::Turn;
+    row
 }
 
-fn train_change_parameters(repository: u32) -> Box<[super::tasks::Parameter]> {
+fn batched_change_task(number: u64, template: &super::tasks::TaskRecord, repository: Option<u32>) -> super::tasks::New {
     use super::{forge, tasks};
-    Box::new([
-        tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, repository) },
-        tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
-    ])
-}
-
-fn train_batch(batch: Box<[super::tasks::New]>) -> super::tasks::Event {
-    use super::tasks;
-    tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: super::super::internal(u64::MAX),
-        creator: tasks::Party::Deployment { project: 1 },
-        batch,
-    }
+    let executor = tasks::Executor::Procedure { connector: 0, code: 2 };
+    let mut new = funded_task(number, 1, executor, template.authority.clone());
+    new.spec = tasks::Spec {
+        parameters: if let Some(repository) = repository {
+            Box::new([
+                tasks::Parameter::Resource { name: 1, connector: 0, resource: forge::tag(1, repository) },
+                tasks::Parameter::Bytes { name: 2, value: b"main".as_slice().into() },
+            ])
+        } else {
+            Box::new([])
+        },
+        ..template.spec.clone()
+    };
+    new.numbers = template.numbers;
+    new
 }
 
 fn wait_train_task(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
@@ -5523,19 +5357,11 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     let mut batch = skein_lib::List::with_capacity(2);
     for number in [8, 7] {
         let repository = if joined && number == 8 { 2 } else { 1 };
-        let dependencies: Box<[u64]> = if joined && number == 7 { Box::new([8]) } else { Box::new([]) };
-        batch
-            .push(train_task(
-                &template,
-                number,
-                train_change_parameters(repository),
-                template.contract.clone(),
-                dependencies,
-            ))
-            .expect("two changes");
-        let mut row = change_row(Some(number));
-        row.task = number;
-        row.change.task = number;
+        let mut new = batched_change_task(number, &template, Some(repository));
+        new.contract = template.contract.clone();
+        new.dependencies = if joined && number == 7 { Box::new([8]) } else { Box::new([]) };
+        batch.push(new).expect("two changes");
+        let mut row = task_change_row(number, Some(number));
         row.repository = adopted(1).provider;
         if joined && number == 8 {
             row.repository.repository = 2;
@@ -5552,9 +5378,9 @@ fn train_root(joined: bool) -> (super::Domain, skein_lib::Env<super::Limits>) {
     );
     let mut made = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
-        train_batch(batch.into_boxed()),
+        plain_task_batch(super::super::internal(u64::MAX), tasks::Party::Deployment { project: 1 }, batch.into_boxed()),
         &mut made,
     );
     assert!(domain.engine.core().tasks.task(7).is_some(), "{made:?}");
@@ -5593,14 +5419,7 @@ fn turn_project(domain: &mut super::Domain) {
 fn judge_trains(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) {
     let mut decision = super::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(domain, env, &mut decision);
-    crate::decision::accept_routed(
-        &mut domain.journal,
-        &mut domain.engine.core_mut().counters,
-        &env.limits.journal,
-        decision,
-        true,
-    )
-    .unwrap();
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
 #[test]
 fn the_root_forms_a_fresh_repositorys_train_while_another_repository_is_unread() {
@@ -5639,10 +5458,7 @@ fn the_root_forms_a_fresh_repositorys_train_while_another_repository_is_unread()
         };
         restore_in_forge_env(&mut domain, &forge_env, forge::Stored::Names { task, resources: Box::new([name]) });
     }
-    for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
-    {
-        forge::step(&mut domain.forge, &forge_env, event, &mut Queue::uncapped());
-    }
+    catch_up_forge(&mut domain, &forge_env);
     turn_project(&mut domain);
     assert!(!landing_route::form_landings(&mut domain, &env));
     let mut calls = Queue::uncapped();
@@ -6086,7 +5902,7 @@ fn prepare_child(
     let mut out = skein_lib::Queue::uncapped();
     for task in [parent, child] {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             tasks::Event::Restore { record: tasks::Stored::Live(Box::new(task)) },
             &mut out,
@@ -6194,7 +6010,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
     let requester = tasks::Party::Person(1);
     let mut out = skein_lib::Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
         tasks::Event::Amend {
             reads_project: false,

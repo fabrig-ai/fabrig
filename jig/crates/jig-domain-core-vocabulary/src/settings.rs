@@ -2,6 +2,7 @@
 pub mod application;
 pub mod catalogue;
 pub mod change;
+pub mod charter_room;
 pub mod charters;
 pub use charters::Document;
 pub mod check;

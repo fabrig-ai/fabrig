@@ -3,7 +3,7 @@ use jig_core_world::fixtures::finish_chat;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, host::Hosting};
+use jig_domain_core::engine::host::Hosting;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{ReplyTo, Token};
@@ -103,7 +103,7 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
     let answers = world.people_answers.len();
     world.store.fault(Fault::Hold { commits: 1 });
     for request in [70, 71] {
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request))),
@@ -163,12 +163,12 @@ fn a_runs_write_answer_waits_for_an_unrelated_commit_in_flight() {
     world.turn(1, 1, None, b"unrelated turn");
     let right = world.host_call(b"write-held", b"write", b"{}", true);
     let key = world.call_key(2);
-    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
+    world.send(root::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
     })));
-    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
+    world.send(root::Event::Engine(core::Event::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
         call: core::SettledCall {
@@ -253,7 +253,14 @@ fn a_seen_conversation_is_read_back_through_the_store_after_restart() {
 fn a_ended_escalation_is_read_through_the_store() {
     let mut world = World::new(Setup { seed: 132, ..Setup::default() });
     let task = world.assigned.as_ref().expect("the world's chat").task;
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))]

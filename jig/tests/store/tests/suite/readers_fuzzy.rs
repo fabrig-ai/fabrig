@@ -2,7 +2,7 @@
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::{
     self as core,
-    engine::{self, In, Out, Peer},
+    engine::{self, Peer},
     reads,
 };
 use jig_domain_tasks as tasks;
@@ -260,19 +260,21 @@ fn joined_answer(
 ) -> reads::Answer {
     let env = stand.env().with(stand.env().limits.core);
     let sign_in = stand.sign_in.expect("signed in");
-    stand.domain.core_mut().reclaim();
+    stand.domain.reclaim();
     let mut output = Queue::uncapped();
     engine::step(
         stand.domain.engine_mut(),
         &env,
-        In::Party(core::engine::party::In::Read {
+        core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: skein_lib::ReplyTo::new(Token::new(900)), sign_in },
             read,
         }),
         &mut output,
     );
-    let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(mut range) }))) =
-        output.pop()
+    let Some(core::Request::Held(Peer::Store(engine_store::Out::Load {
+        load,
+        range: engine_store::Range::Read(mut range),
+    }))) = output.pop()
     else {
         panic!("one load")
     };
@@ -281,8 +283,13 @@ fn joined_answer(
     let mut events = world.request(jig_protocol_store::Request::Read { owner: load, range: *range }).into_iter();
     let Some(jig_protocol_store::Event::Read { result, .. }) = events.next() else { panic!("store read") };
     assert!(events.next().is_none());
-    engine::step(stand.domain.engine_mut(), &env, In::Store(engine_store::In::Loaded { load, result }), &mut output);
-    let Some(Out::Held(Peer::Party(core::engine::party::Out::Read { answer, .. }))) = output.pop() else {
+    engine::step(
+        stand.domain.engine_mut(),
+        &env,
+        core::Event::Store(engine_store::In::Loaded { load, result }),
+        &mut output,
+    );
+    let Some(core::Request::Held(Peer::Party(core::engine::party::Out::Read { answer, .. }))) = output.pop() else {
         panic!("one read answer")
     };
     assert!(output.is_empty());

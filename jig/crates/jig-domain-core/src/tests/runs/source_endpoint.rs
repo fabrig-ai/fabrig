@@ -3,6 +3,7 @@
 use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_link::{EndpointBound, Form, Grant, Hello, LoginState, Scheme, SourceName};
 
@@ -188,12 +189,7 @@ fn prepare(core: &mut Core, limits: &Limits) -> (Box<RunCharter>, Box<[Grant]>) 
     (assignment.run, assignment.grants)
 }
 
-fn prepare_for(
-    core: &mut Core,
-    limits: &Limits,
-    task: u64,
-    guide_limit: u32,
-) -> (u64, Box<Assignment>, Box<[Request]>) {
+fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, Box<Assignment>, Box<[Output]>) {
     use jig_domain_contract::{self as contract, parts};
 
     let connector = super::briefs::SERVING;
@@ -222,11 +218,10 @@ fn prepare_for(
         let planned = watch_connector_outputs(core, limits, connector, plan);
         let mut asked = false;
         for request in &planned {
-            if let Request::Ask {
-                connector: source,
-                ask:
-                    Ask::Connector(contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item })),
-            } = request
+            if let Output::Port(Request::Ask(
+                jig_domain_contract::Connector(source),
+                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item }),
+            )) = request
             {
                 assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));
                 asked = true;
@@ -244,16 +239,16 @@ fn prepare_for(
     let mut assigned = None;
     for request in out {
         match request {
-            Request::Held(held) => {
-                if let Held::Hosting(Assemble::Claimed(claimed)) = *held
+            Output::Port(Request::Held(held)) => {
+                if let Peer::Hosting(Assemble::Claimed(claimed)) = held
                     && let ClaimedRun::Agent { assignment, .. } = claimed.run
                 {
                     assert_eq!(claimed.attempt, attempt);
                     assert!(assigned.replace(assignment).is_none());
                 }
             }
-            write @ Request::Write(_) => writes.push(write).unwrap(),
-            Request::Ask { .. } | Request::Now(_) => {}
+            write @ Output::Port(Request::Write(_)) => writes.push(write).unwrap(),
+            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(core.claim_bindings_usable(task, attempt));
@@ -434,14 +429,14 @@ const WITH_SET: u64 = 2;
 const CHARTER_REVISION: u64 = 4;
 const WORKSPACE_DIRS: u32 = 2;
 
-fn claim_run(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, u32, Box<[Request]>) {
+fn claim_run(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) -> (u64, u32, Box<[Output]>) {
     let (attempt, assignment, out) = prepare_for(core, limits, task, guide_limit);
     (attempt, assignment.run.revision, out)
 }
 
-fn attempt_put(out: &[Request]) -> Option<&tasks::AttemptRow> {
+fn attempt_put(out: &[Output]) -> Option<&tasks::AttemptRow> {
     for request in out {
-        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Attempt(row)))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Attempt(row))))) = request {
             return Some(row);
         }
     }
@@ -453,7 +448,7 @@ fn claims_record_the_prepared_revision_and_the_tasks_set() {
     let (mut core, limits) = fixture(false, true);
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
-    watch_outputs(&mut core, &limits, Event::Application(application::In::Charters(set)));
+    watch_outputs(&mut core, &limits, CoreEvent::Application(application::In::Charters(set)));
     make_task(&mut core, &limits, WITH_SET);
     for (task, charters, source) in [(TASK, 0, Box::from([])), (WITH_SET, CHARTER_REVISION, source)] {
         let (attempt, revision, out) = claim_run(&mut core, &limits, task, WORKSPACE_DIRS);
@@ -476,8 +471,8 @@ fn guide() -> Guide {
     }
 }
 
-fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) -> Box<[Request]> {
-    watch_outputs(core, limits, Event::Tasks(tasks::Event::RunGuides { task: TASK, attempt, guides }))
+fn report(core: &mut Core, limits: &Limits, attempt: u64, guides: Box<[Guide]>) -> Box<[Output]> {
+    watch_outputs(core, limits, CoreEvent::Tasks(tasks::Event::RunGuides { task: TASK, attempt, guides }))
 }
 
 #[test]

@@ -1665,7 +1665,9 @@ fn a_goal_branch_taking_waits_for_its_forge_to_connect() {
     outputs(&mut d, Event::Restore { record: Stored::Repository(Repository { home: false, ..adopted() }) });
     restore_done(&mut d);
     take(&mut d);
-    fixtures::answer_next(&mut d, Err(Error::NotConnected));
+    let (call, op) = fixtures::next_call(&mut d);
+    assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
+    fixtures::answer(&mut d, call, Err(Error::NotConnected));
     assert!(!d.is_ready());
     outputs(
         &mut d,
@@ -1679,6 +1681,8 @@ fn a_goal_branch_taking_waits_for_its_forge_to_connect() {
     assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
     let found = fixtures::answer(&mut d, call, Ok(Answer::Commit(TIP)));
     assert_no_making(&found);
+    fixtures::settle_home_reads(&mut d, &env(), TIP);
+    assert!(d.repository_revision(REPO).is_some(), "the queued startup read runs after connection");
 }
 
 #[test]

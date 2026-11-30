@@ -811,6 +811,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
     let mut rows = List::with_capacity(count);
     for number in 1..=count {
         rows.push(w::Decision {
+            goal: None,
             number,
             task: 99,
             at: STATUS_NOW - 55 * STATUS_MINUTE,

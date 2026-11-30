@@ -25,6 +25,7 @@ pub struct Checked {
     /// The spawn's directory, beneath which init and clone resolve their operands.
     pub root: Box<[u8]>,
     pub home: Box<[u8]>,
+    pub private_index: Option<Box<[u8]>>,
     pub committer: Author,
     pub author: Option<Author>,
     pub credential: Option<Credential>,
@@ -85,6 +86,35 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
     if !home.starts_with(b"/") {
         return Err(Refusal::Broken("absolute HOME"));
     }
+    let private_index = env.remove(b"GIT_INDEX_FILE".as_slice());
+    let private_index = if let Some(index) = private_index {
+        if !matches!(
+            command,
+            Command::Add
+                | Command::WriteTree
+                | Command::MergeBases { .. }
+                | Command::SnapshotCheck(
+                    invocation::SnapshotCheck::Read { .. } | invocation::SnapshotCheck::Drops { .. }
+                )
+        ) {
+            return Err(Refusal::Broken("unexpected private index"));
+        }
+        let root = home.strip_suffix(b"/home").ok_or(Refusal::Broken("worker home"))?;
+        let directory = git_dir.as_ref().ok_or(Refusal::Broken("private index's git directory"))?;
+        let directory = explicit_path(&spawn.dir, directory);
+        if index != [root, b"/", &directory, b"/temper-scan"].concat() {
+            return Err(Refusal::Broken("the private index must belong to the worker git directory"));
+        }
+        Some([directory.as_slice(), b"/temper-scan"].concat().into_boxed_slice())
+    } else {
+        if matches!(
+            command,
+            Command::SnapshotCheck(invocation::SnapshotCheck::Read { .. } | invocation::SnapshotCheck::Drops { .. })
+        ) {
+            return Err(Refusal::Broken("merge listing requires a private index"));
+        }
+        None
+    };
     let committer = (take(&mut env, b"GIT_COMMITTER_NAME")?, take(&mut env, b"GIT_COMMITTER_EMAIL")?);
     let author = if env.contains_key(b"GIT_AUTHOR_NAME".as_slice()) || env.contains_key(b"GIT_AUTHOR_EMAIL".as_slice())
     {
@@ -92,6 +122,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Unmerged
             | Command::Add
@@ -99,6 +130,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::WriteTree
             | Command::CommitTree { .. }
             | Command::Documents(Documents::Commit { .. }) => {}
+            Command::MergeBases { .. } if private_index.is_some() => {}
             Command::UpdateIndex { .. }
             | Command::Reds(_)
             | Command::Origin { .. }
@@ -204,6 +236,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
         git_dir,
         root: spawn.dir.clone(),
         home,
+        private_index,
         committer,
         author,
         credential,
@@ -274,6 +307,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
         | Command::Clone { .. }
@@ -343,7 +377,10 @@ fn parse_directories(mut args: &[&[u8]]) -> Option<Directories> {
     Some((command?, git_dir, work_tree))
 }
 fn parse(args: &[&[u8]]) -> Option<Command> {
-    use invocation::Project;
+    use invocation::{MergeParents, Project};
+    if let Some(command) = snapshot_check(args) {
+        return Some(command);
+    }
     Some(match args {
         [b"rev-parse", b"--verify", b"--quiet", b"refs/temper/landing^{commit}"] => Command::Reds(CheckCommand::Pin),
         [b"merge-base", b"refs/temper/landing", b"HEAD"] => Command::Reds(CheckCommand::Base { merging: false }),
@@ -352,7 +389,7 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
         }
         [b"log", b"-1", b"--format=%H %P", b"HEAD", b"--"] => Command::SnapshotHead,
         [b"rev-parse", b"--verify", b"--quiet", b"MERGE_HEAD"] => {
-            Command::SnapshotMerge { head: dummy(), second: None }
+            Command::SnapshotMerge { head: dummy(), committed: None }
         }
         [
             b"fetch",
@@ -365,9 +402,18 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             remote,
             b"+refs/heads/*:refs/temper/delivery/heads/*",
             b"+refs/tags/*:refs/temper/delivery/tags/*",
-        ] => Command::SnapshotFetch { remote: (*remote).into(), head: dummy(), merging: None, second: dummy() },
+        ] => Command::SnapshotFetch {
+            remote: (*remote).into(),
+            head: dummy(),
+            merging: None,
+            parents: MergeParents { first: dummy(), second: dummy() },
+        },
         [b"for-each-ref", b"--count=1", b"--format=%(objectname)", b"--contains", second, b"refs/temper/delivery/"] => {
-            Command::SnapshotReachable { head: dummy(), merging: None, second: invocation::object(second)? }
+            Command::SnapshotReachable {
+                head: dummy(),
+                merging: None,
+                parents: MergeParents { first: dummy(), second: invocation::object(second)? },
+            }
         }
         [b"reset", b"--mixed", b"-q", commit] => Command::SnapshotReset { commit: invocation::object(commit)? },
         [b"count-objects", b"-v"] => Command::CountObjects { store: None },
@@ -657,4 +703,48 @@ fn push(url: &[u8], spec: &[u8], lease: Option<&[u8]>) -> Option<Command> {
 
 fn dummy() -> temper_worker_domain_checkout::git::Commit {
     temper_worker_domain_checkout::git::Commit::new([0; 32])
+}
+
+fn snapshot_check(args: &[&[u8]]) -> Option<Command> {
+    use invocation::{MergeParents, SnapshotCheck};
+    Some(match args {
+        [b"read-tree", b"-m", b"-i", b"--aggressive", base, tree, second] => {
+            Command::SnapshotCheck(SnapshotCheck::Read {
+                parents: MergeParents { first: dummy(), second: invocation::object(second)? },
+                tree: invocation::object(tree)?,
+                base: invocation::object(base)?,
+            })
+        }
+        [
+            b"diff-index",
+            b"--cached",
+            b"-r",
+            b"--name-only",
+            b"-z",
+            b"--no-renames",
+            b"--ignore-submodules=none",
+            b"--diff-filter=ADMT",
+            tree,
+            b"--",
+        ] => Command::SnapshotCheck(SnapshotCheck::Drops {
+            parents: MergeParents { first: dummy(), second: dummy() },
+            tree: invocation::object(tree)?,
+            base: dummy(),
+        }),
+        [
+            b"diff-tree",
+            b"--quiet",
+            b"-r",
+            b"--no-renames",
+            b"--no-ext-diff",
+            b"--ignore-submodules=none",
+            head,
+            tree,
+            b"--",
+        ] => Command::SnapshotCheck(SnapshotCheck::Changed {
+            head: invocation::object(head)?,
+            tree: invocation::object(tree)?,
+        }),
+        _ => return None,
+    })
 }

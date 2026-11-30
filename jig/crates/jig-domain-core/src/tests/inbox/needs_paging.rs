@@ -1,4 +1,5 @@
 //! Needs page over live state, independently of the updates cache.
+use crate::engine::Peer;
 use crate::reads::{self, Filter, Group, PageRow, Read};
 use crate::tests::*;
 
@@ -100,7 +101,7 @@ fn projected(core: &mut Core, limits: &Limits, task: u64, project: u32, needs: &
 
 fn page(core: &mut Core, limits: &Limits, filter: Filter, from: Option<reads::Cursor>) -> Box<reads::Page> {
     let held = read_start(core, limits, 10, Read::Inbox { group: Group::Needs, filter, from });
-    let Held::Party(crate::engine::party::Out::Read { answer: reads::Answer::Page(page), .. }) = held else {
+    let Peer::Party(crate::engine::party::Out::Read { answer: reads::Answer::Page(page), .. }) = held else {
         panic!("needs must be answered from live state: {held:?}")
     };
     assert!(page.rows.len() <= limits.documents.rows);
@@ -220,7 +221,7 @@ fn a_standing_roles_person_delegate_is_live_beyond_the_first_needs_page() {
     drop(step(
         &mut core,
         &Env { now: Time::ZERO, wall: Wall::from_nanos(8), limits },
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),

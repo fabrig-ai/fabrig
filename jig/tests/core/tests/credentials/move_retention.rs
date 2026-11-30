@@ -209,7 +209,7 @@ fn an_existing_full_store_waits_for_answers_to_expire() {
 #[test]
 fn a_refused_withdrawal_releases_its_written_answer_place() {
     let (mut world, account, source) = signed(WHOLE_MOVE);
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
         accounts::FromComponent::Failed { account: source, failure: accounts::Failure::SignInAgain },
     ))));
     let refused = ask(&mut world, EXPORT, change(people::AccountChange::MoveOut { account })).cloned();
@@ -229,7 +229,7 @@ fn a_refused_withdrawal_releases_its_written_answer_place() {
 #[test]
 fn closing_accounts_releases_the_unwritten_moves_answer_place() {
     let (mut world, _, source, _) = moving(WHOLE_MOVE);
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Close)));
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Close)));
     // The request reaches the closed accounts child instead of failing people's capacity check.
     assert_eq!(retry(&mut world, source), Some(people::Reply::Again(people::Again::NotReady)));
 }

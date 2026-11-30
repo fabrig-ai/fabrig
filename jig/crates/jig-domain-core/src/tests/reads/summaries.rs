@@ -1,4 +1,5 @@
 //! Lines survive record erasure; point reads do not (protocol/store/retention.md, 7).
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::reads::{self, Answer, EndedGroup, Read, Why};
 use crate::tests::*;
@@ -104,7 +105,7 @@ fn a_query_read_returns_the_summary_line_and_filters_its_kept_keys() {
         (TaskQuery { root: Some(999), ..query() }, 0),
     ] {
         core.reclaim();
-        let Held::Store(engine_store::Out::Load { load, .. }) =
+        let Peer::Store(engine_store::Out::Load { load, .. }) =
             read_start(&mut core, &limits, 10, Read::Tasks { query: query.clone(), live: None, ended: None })
         else {
             panic!("ended task query loads")
@@ -135,7 +136,7 @@ fn an_ended_delegate_read_draws_its_chip_from_the_summary() {
     summary.requester = tasks::Party::Task(1);
     let mut row = summary_row(&summary);
     row.value = Record::Tasks(tasks::Stored::EndedDelegate(tasks::Edge { requester: 1, task: TASK }));
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 10, Read::EndedDelegates { task: 1, from: None })
     else {
         panic!("ended delegates load")
@@ -163,7 +164,7 @@ fn a_gone_point_load_answers_gone() {
         Read::TaskText { task: TASK, field: reads::TaskTextField::Specification, from: 0 },
     ] {
         core.reclaim();
-        let Held::Store(engine_store::Out::Load { load, .. }) = read_start(&mut core, &limits, 10, read) else {
+        let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(&mut core, &limits, 10, read) else {
             panic!("retained load")
         };
         assert_eq!(

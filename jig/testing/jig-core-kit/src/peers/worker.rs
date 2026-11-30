@@ -1,4 +1,4 @@
-use super::{Peers, Store, authority, core, delegate, end_value, fleet, root, tasks, workers};
+use super::{Peers, Store, authority, core, delegate, end_value, root, tasks, workers};
 use jig_domain_contract::ops;
 use jig_domain_link::{Hello, Hosting, Phase};
 use skein_lib::{Duration, ReplyTo, Token};
@@ -39,14 +39,17 @@ impl Peers {
             workers::Up::Lost { channel } => {
                 root::Event::Link { channel: Token::new(channel), link: root::link::Event::Lost }
             }
-            workers::Up::Writing { channel, task, attempt } => {
-                root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
-                    channel: Token::new(channel),
+            workers::Up::Writing { channel, task, attempt } => root::Event::Link {
+                channel: Token::new(channel),
+                link: root::link::Event::Up(jig_domain_link::LinkUp::Activity {
                     run: Token::new(task),
                     attempt: Token::new(attempt),
-                    report: fleet::Report::Activity(fleet::Activity::Writing),
-                }))
-            }
+                    activity: jig_domain_link::AgentActivity::Long {
+                        operation: jig_domain_link::Operation::Completion,
+                        span: Duration::ZERO,
+                    },
+                }),
+            },
             workers::Up::Text { channel, task, attempt, turn, offset, text } => piece(
                 Token::new(channel),
                 task,
@@ -105,14 +108,14 @@ impl Peers {
             _ => 0, // A late call whose task has left the live store cannot pass its proof.
         };
         match call {
-            workers::Call::Question { target, words } => root::Event::CoreForTest(core::Event::run_act(
+            workers::Call::Question { target, words } => root::Event::Engine(crate::fixtures::run_act(
                 key,
                 to,
                 project,
                 ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words },
                 None,
             )),
-            workers::Call::Delegate { words, budget } => root::Event::CoreForTest(core::Event::run_act(
+            workers::Call::Delegate { words, budget } => root::Event::Engine(crate::fixtures::run_act(
                 key,
                 to,
                 project,
@@ -137,7 +140,7 @@ impl Peers {
                     Duration::from_secs(1),
                 )
             }
-            workers::Call::ProposeGoal { words, budget, priority } => root::Event::CoreForTest(core::Event::run_act(
+            workers::Call::ProposeGoal { words, budget, priority } => root::Event::Engine(crate::fixtures::run_act(
                 key,
                 to,
                 project,
@@ -164,7 +167,7 @@ impl Peers {
                         tasks::Verdict { fields: Box::new([]), code: 2, words: 64, followups: 0 },
                     ]),
                 };
-                root::Event::CoreForTest(core::Event::run_act(
+                root::Event::Engine(crate::fixtures::run_act(
                     key,
                     to,
                     project,

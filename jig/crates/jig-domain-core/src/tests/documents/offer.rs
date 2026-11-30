@@ -5,6 +5,7 @@
     clippy::disallowed_macros,
     reason = "unit fixtures are ordinary Rust under programming-model.md, 10.2"
 )]
+use crate::engine::{Peer, Request};
 use crate::tests::runs::run_choice::{account, granted, host, inventory, login};
 use crate::tests::*;
 use jig_domain_link::{LoginState, SourceName};
@@ -246,7 +247,7 @@ fn offers_require_a_host_with_current_source_facts() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Sources {
+        CoreEvent::Fleet(fleet::Event::Sources {
             sources: Box::new([SourceName::new(b"personal").unwrap(), SourceName::new(b"pending").unwrap()]),
         }),
     ));
@@ -257,7 +258,7 @@ fn offers_require_a_host_with_current_source_facts() {
     assert_eq!(offered(&core, &limits).len(), 0);
     program_login(&mut core, &limits, LoginState::Usable);
     assert_eq!(offered(&core, &limits), [(0, vec![0])]);
-    drop(watch_outputs(&mut core, &limits, Event::Fleet(fleet::Event::Lost { channel: HOST })));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Fleet(fleet::Event::Lost { channel: HOST })));
     assert_eq!(offered(&core, &limits).len(), 0);
 
     let (mut core, limits) = fixture();
@@ -269,7 +270,7 @@ fn offers_require_a_host_with_current_source_facts() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Sources { sources: Box::new([SourceName::new(b"pending").unwrap()]) }),
+        CoreEvent::Fleet(fleet::Event::Sources { sources: Box::new([SourceName::new(b"pending").unwrap()]) }),
     ));
     assert_eq!(offered(&core, &limits).len(), 0);
     inventory(&mut core, &limits, HOST, Box::new([login(b"pending", LoginState::NotSignedIn)]));
@@ -473,14 +474,14 @@ fn watching() -> (Core, Limits) {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher: WATCHER,
             sign_in: 10,
             subject: Watched::Frame,
             window: window(),
         }),
     ));
-    drop(watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
+    drop(watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher: WATCHER })));
     drop(finish_watch_outputs(&mut core, &limits));
     (core, limits)
 }
@@ -493,9 +494,9 @@ fn marked(core: &Core) -> bool {
 fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
     let (mut core, limits) = watching();
     for (event, moves_offer) in [
-        (Event::Account(accounts::Event::Limited { account: SOURCE, reset: None }), true),
-        (Event::Fleet(fleet::Event::Logins { channel: HOST, logins: Box::new([]) }), false),
-        (Event::Fleet(fleet::Event::Lost { channel: HOST }), false),
+        (CoreEvent::Account(accounts::Event::Limited { account: SOURCE, reset: None }), true),
+        (CoreEvent::Fleet(fleet::Event::Logins { channel: HOST, logins: Box::new([]) }), false),
+        (CoreEvent::Fleet(fleet::Event::Lost { channel: HOST }), false),
     ] {
         let before = offered(&core, &limits);
         drop(watch_outputs(&mut core, &limits, event));
@@ -515,7 +516,7 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
     };
     drop(watch_outputs(&mut core, &limits, {
         let change = Box::new(change);
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in: 10, key: [4; 16] },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -534,7 +535,7 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
     drop(watch_outputs(
         &mut core,
         &limits,
-        Event::Fleet(fleet::Event::Acknowledge { run: Token::new(90), attempt: Token::new(92) }),
+        CoreEvent::Fleet(fleet::Event::Acknowledge { run: Token::new(90), attempt: Token::new(92) }),
     ));
     assert!(!marked(&core));
     core.touch_accounts(Some(2));
@@ -573,8 +574,10 @@ fn account_login_host_and_charter_changes_mark_me_with_unrelated_negatives() {
         assert_eq!(before != after, due, "{name}: only expiry moves the offer");
         let mut deliveries = finish_decision(&mut core, &env);
         if due {
-            let Some(Request::Held(held)) = deliveries.pop() else { panic!("{name}: a due firing delivers me") };
-            let Held::Party(crate::engine::party::Out::Delivery { watcher, document }) = *held else {
+            let Some(Output::Port(Request::Held(held))) = deliveries.pop() else {
+                panic!("{name}: a due firing delivers me")
+            };
+            let Peer::Party(crate::engine::party::Out::Delivery { watcher, document }) = held else {
                 panic!("{name}: a Frame delivery")
             };
             assert_eq!(watcher, WATCHER, "{name}");

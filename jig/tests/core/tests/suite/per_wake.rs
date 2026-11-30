@@ -376,15 +376,17 @@ fn read_question_in_run(seed: u64, wakes: bool, asker_parks: bool) -> (World, (u
     let task = first.0;
     let child = story::child(&mut world, first);
     let question = story::question_from(&mut world, child, first.0);
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(tasks::Event::Subscribe {
-        reads_project: false,
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(9481)),
-        task: first.0,
-        subscription: tasks::Subscription {
-            number: 9481,
-            kind: tasks::SubscriptionKind::Task { target: child.0, held: false, result: true },
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::Subscribe {
+            reads_project: false,
+            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(9481)),
+            task: first.0,
+            subscription: tasks::Subscription {
+                number: 9481,
+                kind: tasks::SubscriptionKind::Task { target: child.0, held: false, result: true },
+            },
         },
-    })));
+    )));
     assert!(live_row(&world, first.0).subscriptions.iter().any(|watch| watch.number == 9481));
     if asker_parks {
         story::park_on_wakes(&mut world, child, None);
@@ -865,11 +867,13 @@ fn waiting_keeps_whole_questions_oldest_first_and_drops_answers_and_ended_questi
     let words = "Words sent to you, not yet recorded, oldest first:\nPerson 1 wrote (message 3); once it is in a spec or a note, mark_read messages=[3], or name 3 in that note's records:\nconsider again\n";
     let expected = format!("{expected}\n{words}");
     assert_eq!(waiting(&world), Some(expected.as_bytes()));
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(tasks::Event::CancelQuestion {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(9400)),
-        task: child.0,
-        question: second,
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::CancelQuestion {
+            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(9400)),
+            task: child.0,
+            question: second,
+        },
+    )));
     next_brief_after_read(&mut world, run, 89);
     let expected = format!(
         "{words}Person 1 wrote (message 5); once it is in a spec or a note, mark_read messages=[5], or name 5 in that note's records:\nconsider again\n"
@@ -1011,20 +1015,22 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
 }
 
 fn reconnect_worker(world: &mut World) {
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: skein_lib::Token::new(7),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     world.grant_account(1);
     world.grant_account(2);
 }

@@ -96,14 +96,14 @@ fn roles(driver: &mut Driver, now: Time, wall: Wall) {
             },
         })
         .collect();
-    driver.send(
-        now,
-        wall,
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
-            project: 1,
-            holdings,
-        })),
-    );
+    driver.send(now, wall, roster(holdings));
+}
+
+/// These identities have no initial owner. Seed their first roster through the
+/// test root's drive so its writes and watch invalidation retain their marks.
+fn roster(holdings: Box<[people::Holding]>) -> jig_test_domain::Event {
+    use jig_test_domain::test_support;
+    test_support::drive(test_support::people_input(people::Event::Roles { project: 1, holdings }))
 }
 
 fn with_driver(driver: Driver, receiving: &jig_client_test_domain::Limits) -> Joint {

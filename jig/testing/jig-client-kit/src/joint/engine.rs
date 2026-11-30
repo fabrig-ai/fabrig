@@ -61,7 +61,7 @@ impl Driver {
 
     pub fn send(&mut self, now: Time, wall: Wall, event: root::Event) {
         self.register_replies();
-        if let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) = &event {
+        if let root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })) = &event {
             self.referee.acknowledged(*watcher);
         }
         self.world.set_clock(now, wall);
@@ -233,10 +233,10 @@ mod tests {
         );
         driver.world.cut = Some(jig_core_kit::world::Cut::Submitted(driver.world.store.applied + 1));
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(now, wall, root::Event::Engine(core::Event::Party(event)));
         assert!(driver.world.reached_cut.is_some());
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(now, wall, root::Event::Engine(core::Event::Party(event)));
         assert!(driver.poll(now, wall).is_empty());
         assert_eq!(driver.snapshots().len(), 0);
     }
@@ -259,7 +259,7 @@ mod tests {
         let event = driver.transport.start_sign_in(ClientId(0));
         let core::engine::party::In::SignIn { identity, .. } = &event else { panic!("real sign-in") };
         assert_eq!(identity, &supplied);
-        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(now, wall, root::Event::Engine(core::Event::Party(event)));
         assert!(driver.world.reached_cut.is_some(), "the existing world paused at actual submission");
         assert!(driver.withhold_completion().expect("the sign-in becomes durable").is_none());
         assert!(driver.poll(now, wall).is_empty(), "no protocol answer crosses a withheld durable completion");
@@ -309,7 +309,7 @@ mod tests {
         let expected = driver.world.store.applied + 1;
         driver.world.cut = Some(jig_core_kit::world::Cut::Durable(expected));
         let event = driver.transport.start_sign_in(ClientId(0));
-        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(now, wall, root::Event::Engine(core::Event::Party(event)));
         assert!(driver.poll(now, wall).is_empty(), "the durable cut still withholds the owner answer");
         let snapshots = driver.snapshots();
         assert_eq!(snapshots.len(), 1);
@@ -356,7 +356,7 @@ mod tests {
         );
         let event = driver.transport.start_sign_in(ClientId(0));
         assert_eq!(driver.transport.reply_tokens(), [Token::new(1)]);
-        driver.send(now, wall, root::Event::Engine(core::engine::In::Party(event)));
+        driver.send(now, wall, root::Event::Engine(core::Event::Party(event)));
         let mut packets = driver.poll(now, wall);
         assert_eq!(packets.len(), 1);
         let Packet::Held { commit, delivery } = packets.remove(0) else { panic!("durable sign-in") };
@@ -419,7 +419,7 @@ mod tests {
         driver.send(
             now,
             wall,
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+            root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
                 act: Box::new(jig_domain_people::operations::Act::one(
                     jig_domain_people::operations::Actor::Party { reply: token, sign_in: session, key: [92; 16] },
                     jig_domain_people::ApplicationScope::Own,

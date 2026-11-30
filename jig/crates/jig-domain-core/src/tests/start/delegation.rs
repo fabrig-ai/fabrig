@@ -53,7 +53,7 @@ fn stored(env: &Env<Limits>, rules: &[Executor], held: &[Executor]) -> Box<[Reco
     let mut rows = List::with_capacity(out.len().checked_add(1).expect("start outputs and one header"));
     rows.push(Record::Core(CoreRecord::Deployment(header))).unwrap();
     for request in out.into_boxed() {
-        if let Request::Write(Write::Save(record)) = request {
+        if let Output::Port(Request::Write(Write::Save(record))) = request {
             rows.push(record).unwrap();
         }
     }
@@ -72,7 +72,7 @@ fn link(env: &Env<Limits>, rows: &[Record], rules: &[Executor]) -> (Core, Action
     let action = link_writes(&mut core, env, &mut out);
     let mut writes = List::with_capacity(out.len());
     for request in out.into_boxed() {
-        if let Request::Write(write) = request {
+        if let Output::Port(Request::Write(write)) = request {
             writes.push(write).unwrap();
         }
     }
@@ -157,14 +157,14 @@ fn a_project_owner_can_create_with_a_brought_executor() {
     drop(step(
         &mut core,
         &env,
-        Event::Application(application::In::Period { project: PROJECT, period: 1, budget: 1000, next: None }),
+        CoreEvent::Application(application::In::Period { project: PROJECT, period: 1, budget: 1000, next: None }),
     ));
     let mut member = fixtures::member(b"New charter", 100);
     member.executor = people::TaskExecutor::Agent { charter: CHARTER };
     let out = step(
         &mut core,
         &env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(3)), sign_in, key: [1; 16] },
                 jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
@@ -183,7 +183,7 @@ fn signed_in(core: &mut Core, env: &Env<Limits>) -> u64 {
     let out = step(
         core,
         env,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(2)),
@@ -191,10 +191,10 @@ fn signed_in(core: &mut Core, env: &Env<Limits>) -> u64 {
         }),
     );
     for request in out.into_boxed() {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply {
                 reply: people::Reply::SignedIn { sign_in, .. }, ..
-            }) = *held
+            }) = held
         {
             return sign_in;
         }

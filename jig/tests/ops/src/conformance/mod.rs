@@ -285,7 +285,7 @@ impl Application for Ops {
                     run.call_timeout,
                 )
             },
-            protocol: crate::protocol::Stand::new(config.limits.core),
+            protocol: crate::protocol::Stand::new(&config.limits),
             call_answers: Vec::new(),
             asked_accept: std::collections::BTreeSet::new(),
         }
@@ -392,7 +392,7 @@ impl Application for Ops {
         outputs
     }
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
-        if let root::Event::Engine(core::engine::In::Hosting(Hosting::Act { act, .. })) = event
+        if let root::Event::Engine(core::Event::Hosting(Hosting::Act { act, .. })) = event
             && let ops::Actor::Run { call, .. } = act.by
             && let [op] = act.ops.as_slice()
         {
@@ -701,7 +701,7 @@ impl Application for Ops {
             root::Output::Account(accounts::Request::Component(request)) => {
                 peers::account(request, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
+                    .map(|event| Input::Event(root::Event::Engine(core::Event::Account(event))))
                     .collect()
             }
             root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) => {
@@ -825,14 +825,14 @@ impl Application for Ops {
                 project: 1,
                 period: 1,
             })))) {
-                events.push(Input::Event(root::Event::Engine(core::engine::In::Application(
+                events.push(Input::Event(root::Event::Engine(core::Event::Application(
                     application_port::In::Period { project: 1, period: 1, budget: 1000, next: None },
                 ))));
             }
             events.extend(
                 peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(7200))
                     .into_iter()
-                    .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
+                    .map(|event| Input::Event(root::Event::Engine(core::Event::Account(event)))),
             );
         }
         if ready && let Some(up) = peers.party.tick(Time::from_nanos(clock.now)) {
@@ -1045,7 +1045,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
     let mut standing = config::task_authority(30);
     standing.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Procedure(1)]), tasks: 1, depth: 1 };
-    world.send(root::Event::Engine(core::engine::In::Application(application_port::In::StartRecurring {
+    world.send(root::Event::Engine(core::Event::Application(application_port::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {

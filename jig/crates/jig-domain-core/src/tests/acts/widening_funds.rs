@@ -297,7 +297,7 @@ fn a_run_widening_takes_back_a_delegate_then_resizes_its_own_reservation() {
         drop(watch_outputs(
             &mut core,
             &limits,
-            Event::run_act(
+            CoreEvent::run_act(
                 CallKey { task: PARENT, attempt: 7, completion, position: 0 },
                 ReplyTo::new(Token::new(90 + u64::from(completion))),
                 1,

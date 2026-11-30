@@ -1,7 +1,7 @@
 //! Route bounded store pages and correlate their answers (temper/docs/design/domain/root.md, 7).
 use crate::archive::{Waiting, goal_failed, goal_loaded, note_failed, settings_note_loaded, waiting};
 use crate::boundary::{Request, Work};
-use crate::domain::{Domain, close};
+use crate::domain::{Domain, close, seal_header};
 use crate::limits::Limits;
 use crate::{Decision, Key, Range, Record, loads};
 use alloc::boxed::Box;
@@ -17,14 +17,9 @@ pub(crate) fn load_decision(domain: &mut Domain, limits: &Limits) -> Decision {
 
 pub(crate) fn accept_load(domain: &mut Domain, env: &Env<Limits>, decision: Option<Decision>) {
     if let Some(decision) = decision {
-        crate::decision::accept_routed(
-            &mut domain.journal,
-            &mut domain.engine.core_mut().counters,
-            &env.limits.journal,
-            decision,
-            false,
-        )
-        .expect("read-only store terminal was admitted before changing its owner");
+        let header = seal_header(&mut domain.engine, &decision, false);
+        crate::decision::accept_routed(&mut domain.journal, &env.limits.journal, decision, header)
+            .expect("read-only store terminal was admitted before changing its owner");
     }
 }
 
@@ -35,7 +30,7 @@ pub(crate) fn request_load(
     after: Option<Key>,
     out: &mut Queue<Request>,
 ) {
-    if waiter == RESTORE && (domain.engine.core().stopping() || domain.settling.active()) {
+    if waiter == RESTORE && (domain.stopping || domain.settling.active()) {
         return;
     }
     let mut load_out = Queue::with_capacity(1);
@@ -232,7 +227,7 @@ pub(crate) fn load_forge(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
 /// The engine sees a terminal only for the page it asked for. The store adapter
 /// retains the walk's typed position behind the opaque cursor it hands back.
 pub(crate) fn released(domain: &mut Domain, request: store::Out, out: &mut Queue<Request>) {
-    if domain.engine.core().stopping() || domain.settling.active() {
+    if domain.stopping || domain.settling.active() {
         return;
     }
     match request {
@@ -287,7 +282,7 @@ fn restored(
 ) {
     domain.start_page = None;
     let range = domain.startup_range.take().expect("restore load in flight");
-    if domain.engine.core().stopping() || domain.settling.active() {
+    if domain.stopping || domain.settling.active() {
         domain.start_load = None;
         domain.start_missing.clear();
     } else if let Some(load) = domain.start_load.take() {
@@ -351,7 +346,7 @@ fn failed(
         let routed = crate::engine::step(
             &mut domain.engine,
             env,
-            jig_domain_core::engine::In::Store(store::In::Loaded {
+            jig_domain_core::Event::Store(store::In::Loaded {
                 load,
                 result: store::Answer::Failed(store::Failure::Failed),
             }),
@@ -359,7 +354,7 @@ fn failed(
         crate::route::route_engine_requests(domain, env, &mut decision, routed);
     }
     domain.start_missing.clear();
-    if !domain.engine.core().stopping() && !domain.settling.active() {
+    if !domain.stopping && !domain.settling.active() {
         domain.stop_start(crate::StartStop::Load(loads::RestoreFailure { range: loads::kind(&range), failure }));
     }
     close(domain, env, decision, out);

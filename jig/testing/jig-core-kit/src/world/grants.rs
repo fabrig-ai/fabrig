@@ -35,7 +35,7 @@ impl World {
         });
         if placing {
             let response = self.renew_on_running.take().expect("scripted renewal");
-            self.events.push_back(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(response))));
+            self.events.push_back(root::Event::Engine(core::Event::Account(accounts::Event::Component(response))));
         }
     }
 
@@ -49,7 +49,7 @@ impl World {
     /// Announce the source's form before placement starts its run.
     pub fn announce_grant(&mut self, account: u32, generation: u64, form: Form) {
         self.account_generations.insert(account, generation);
-        self.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        self.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted { account, generation, valid: Duration::from_secs(60), form },
         ))));
     }

@@ -111,6 +111,7 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
+        | forge::Key::RepositoryRevision { .. }
         | forge::Key::KeptDocuments { .. }
         | forge::Key::Documents { .. }
         | forge::Key::PendingDocumentsChange { .. }
@@ -120,6 +121,7 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::LandedDraft { .. }
         | forge::Key::Away { .. }
         | forge::Key::Finding { .. }
+        | forge::Key::Escalation { .. }
         | forge::Key::Follow { .. }
         | forge::Key::Red { .. }
         | forge::Key::RedPass { .. }
@@ -136,4 +138,4 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

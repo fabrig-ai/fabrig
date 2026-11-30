@@ -324,15 +324,17 @@ fn an_unoffered_result_starts_a_fresh_session_with_its_part() {
 fn closed_work_ends_at_the_park_despite_a_timer_and_subscription() {
     let (mut world, run) = start(true);
     story::turn(&mut world, run, None);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-        reads_project: false,
-        reply_to: ReplyTo::new(Token::new(985)),
-        task: run.0,
-        subscription: tasks::Subscription {
-            number: 985,
-            kind: tasks::SubscriptionKind::Task { target: 1, held: true, result: true },
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::Subscribe {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(985)),
+            task: run.0,
+            subscription: tasks::Subscription {
+                number: 985,
+                kind: tasks::SubscriptionKind::Task { target: 1, held: true, result: true },
+            },
         },
-    })));
+    )));
     story::park(&mut world, run, None);
     assert_eq!(ends(&world, run.0), [(run.1, tasks::SessionEnd::Closed)]);
     assert!(live_row(&world, run.0).session.is_none());
@@ -378,24 +380,26 @@ fn retries_and_an_interrupted_attempt_are_not_judged_as_wakes() {
 
 pub(super) fn restart(world: &mut World, child: (u64, u64)) {
     world.restart_with(setup().configuration.expect("same configuration"));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([jig_domain_link::Hosting {
-                run: Token::new(child.0),
-                attempt: Token::new(child.1),
-                phase: jig_domain_link::Phase::Active,
-            }]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([jig_domain_link::Hosting {
+                    run: Token::new(child.0),
+                    attempt: Token::new(child.1),
+                    phase: jig_domain_link::Phase::Active,
+                }]),
+            },
         },
-    })));
+    )));
     world.grant_account(1);
 }
 
@@ -450,7 +454,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
     story::park(&mut world, run, None);
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {
@@ -459,7 +463,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
             }]),
             running: core::settings::Running::Stays,
         });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(986)),
@@ -475,7 +479,7 @@ fn moving_to_new_settings_ends_rules_and_the_next_run_is_fresh() {
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
     assert_eq!(world.domain.settings().newest(), 2, "settings reply: {:?}", world.people_answers.last());
     fixtures::ask(
@@ -550,20 +554,22 @@ fn an_engine_stop_preserves_the_activation_and_session() {
     assert!(live_row(&world, run.0).activation_open);
     assert_eq!(ends(&world, run.0).len(), 0);
     world.restart_with(config);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     world.grant_account(1);
     let next = assignment(&world, run.0, FIRST, true);
     assert!(next.1 > run.1);
@@ -669,7 +675,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
 
     let mut charter = setup().configuration.unwrap().core.defaults.charters[1].clone();
     charter.policy.instructions = b"T".as_slice().into();
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change = Box::new(core::settings::Change {
             against: 1,
             items: Box::new([core::settings::Item {
@@ -678,7 +684,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
             }]),
             running: core::settings::Running::Stays,
         });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(986)),
@@ -694,7 +700,7 @@ fn a_talk_lapses_at_a_wake_and_a_settings_move_keeps_the_talk_not_the_session() 
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     }));
     fixtures::ask(
         &mut world,

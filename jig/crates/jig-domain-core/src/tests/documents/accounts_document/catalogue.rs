@@ -72,7 +72,7 @@ fn readiness_excludes_explicit_empty_uses() {
 #[test]
 fn readiness_keeps_an_unknown_reset_unavailable() {
     let (mut core, env) = serving();
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Unavailable);
 }
 #[test]
@@ -89,7 +89,7 @@ fn readiness_survives_cut_account_rows() {
 #[test]
 fn readiness_excludes_a_disconnected_host() {
     let (mut core, env) = serving();
-    drop(step(&mut core, &env, Event::Fleet(fleet::Event::Lost { channel: Token::new(77) })));
+    drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(77) })));
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Unavailable);
 }
 #[test]
@@ -144,7 +144,7 @@ fn readiness_rechecks_a_projects_current_members() {
     drop(step(
         &mut core,
         &env,
-        Event::People(people::Event::Roles {
+        CoreEvent::People(people::Event::Roles {
             project: 1,
             holdings: Box::new([
                 people::Holding { person: ALICE, role: people::Role::Owner },
@@ -172,7 +172,7 @@ fn a_pending_inventory_keeps_readiness_unknown() {
     drop(step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Sources {
+        CoreEvent::Fleet(fleet::Event::Sources {
             sources: Box::new([SourceName::new(b"program").expect("bounded fixture name")]),
         }),
     ));
@@ -201,7 +201,7 @@ fn a_limited_candidate_does_not_hide_a_program_host_wait() {
     ]);
     let (mut core, env) = serving_records(records);
     core.settings.models[0].program = Some(b"claude_code".as_slice().into());
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
     let coverage = core.account_coverage(tasks::Payer::Party(ALICE), None);
     assert_eq!(
         core.accounts
@@ -254,14 +254,14 @@ fn readiness_ignores_another_provider_s_logins() {
 #[test]
 fn readiness_reads_a_usable_program_login() {
     let (mut core, env) = catalogue_host(accounts::Holder::Party(ALICE), true);
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: 1, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: 1, reset: None })));
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Usable);
 }
 
 #[test]
 fn usable_requires_a_current_program_login() {
     let (mut core, env) = catalogue_host(accounts::Holder::Party(ALICE), true);
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: 1, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: 1, reset: None })));
     let assert_usable = |core: &Core, usable| {
         let doc = document(core, &env, ALICE);
         assert_eq!(doc.usable, usable);
@@ -285,7 +285,7 @@ fn usable_requires_a_current_program_login() {
     drop(step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Sources {
+        CoreEvent::Fleet(fleet::Event::Sources {
             sources: Box::new([SourceName::new(b"personal").unwrap(), SourceName::new(b"pending").unwrap()]),
         }),
     ));
@@ -294,7 +294,7 @@ fn usable_requires_a_current_program_login() {
         drop(step(
             &mut core,
             &env,
-            Event::Fleet(fleet::Event::Logins {
+            CoreEvent::Fleet(fleet::Event::Logins {
                 channel: host.channel,
                 logins: Box::new([
                     Login { name: SourceName::new(b"personal").unwrap(), state: LoginState::Usable, email: None },
@@ -305,7 +305,7 @@ fn usable_requires_a_current_program_login() {
     }
     assert_usable(&core, true);
     for host in core.fleet.host_views().as_slice().to_vec() {
-        drop(step(&mut core, &env, Event::Fleet(fleet::Event::Lost { channel: host.channel })));
+        drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Lost { channel: host.channel })));
     }
     assert_usable(&core, false);
 }
@@ -324,10 +324,10 @@ fn readiness_requires_one_models_source_and_host_together() {
     runs::run_choice::host(&mut core, &env.limits, Token::new(7), &[b"scripted"]);
     // The program model has a host but no source; the direct model has a source but no host.
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Unavailable);
-    drop(step(&mut core, &env, Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
     core.fleet.reclaim();
     runs::run_choice::host(&mut core, &env.limits, Token::new(11), &[b"scripted", b"direct"]);
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Usable);
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Limited { account: FIRST_SOURCE, reset: None })));
     assert_eq!(own(&core, &env, ALICE).readiness, Readiness::Unavailable);
 }
