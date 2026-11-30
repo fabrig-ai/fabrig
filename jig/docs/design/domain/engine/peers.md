@@ -102,6 +102,12 @@ jig's task numbers (the draft's 6.7).
   names in its restore answer. So what it keeps of its own tasks is current, and the engine fences a
   decision made from a stale copy by what it names, as it fences one today: a step no longer
   offered, a hold's or a spec's revision moved, a task gone, each refused with why.
+- **The people a document counts.** A document's ask carries, beside its rosters, the display
+  identity (login and name) of each person its connector names as counted in one of those
+  rosters' projects, a member or one no longer: the connector names them, by project, as they
+  change and after its restoration, and the engine makes that project's documents again when
+  they or one's identity changes. So a forge's approval panel names a counted signer who has
+  left the project as it did, and no other party is read (the requester's ruling, 2026-11-30).
 - **What jig judges, the engine judges.** No root or connector checks ahead what is jig's to
   decide (authority over a tool, a note, a connector's read or write; a run's proof, a call's
   replay and room; an LLM choice; delegation room and spend; a writer slot): it acts or asks,
