@@ -35,7 +35,7 @@ fn seeded_parties_take_frame_chat_tree_and_inbox_deliveries_at_their_own_pace() 
                         bytes: b"provisional".as_slice().into(),
                     },
                 ));
-                burst.push(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+                burst.push(root::Event::Engine(core::Event::Party(core::engine::party::In::StreamDelivered {
                     watcher: Token::new(5),
                 })));
                 burst.push(root::Event::Turn {

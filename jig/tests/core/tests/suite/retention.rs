@@ -466,7 +466,7 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
     assert!(has(&w, recent.number), "the second task still has its full record");
     let before = w.commits.len();
     w.send_all(vec![
-        root::Event::Engine(jig_domain_core::engine::In::Application(jig_core_world::fixtures::deployment_event(
+        root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(
             1,
             [72; 16],
             skein_lib::ReplyTo::new(skein_lib::Token::new(72)),

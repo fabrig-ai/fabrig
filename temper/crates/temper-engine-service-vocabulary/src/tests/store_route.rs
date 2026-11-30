@@ -3,6 +3,7 @@ use crate::store::route::{self, CommitStop, RouteStop, Up};
 use ::core::mem::size_of;
 use jig_domain_core as core;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_protocol_store as store;
 use skein_lib::{Queue, Token};
 use smith_transcript::Record;
@@ -966,10 +967,10 @@ fn loaded_tail(transcript: Box<[u8]>) -> Box<[u8]> {
         declarations.push(jig_domain_contract::Declaration::empty(jig_domain_contract::Connector(*connector))).unwrap();
     }
     let mut jig = core::engine::Engine::new(config, declarations.as_slice(), &settings.jig.limits.core).unwrap();
-    jig.core_mut().begin_transcript(7, 1, None);
-    jig.core_mut().transcripts.get_mut(&7).unwrap().window = Some((1, 1));
+    test_access::core_mut(&mut jig).begin_transcript(7, 1, None);
+    test_access::core_mut(&mut jig).transcripts.get_mut(&7).unwrap().window = Some((1, 1));
     for (turn, text) in turns {
-        assert!(jig.core_mut().append_transcript(7, turn, text));
+        assert!(test_access::core_mut(&mut jig).append_transcript(7, turn, text));
     }
     core::read_brief_part(
         jig.core(),

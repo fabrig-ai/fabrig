@@ -115,7 +115,7 @@ pub(super) fn ask_key(
     reply
 }
 pub(super) fn frame(world: &mut World, signed: u64) -> documents::Frame {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: reads::Read::Frame,
     })));
@@ -219,10 +219,10 @@ pub(super) fn propose(
     against: u32,
     items: Box<[settings::Item]>,
 ) -> people::Reply {
-    world.send(root::Event::CoreForTest({
+    world.send(root::Event::Engine({
         let change =
             Box::new(settings::Proposed { against, items, reason: b"Please review these settings".as_slice().into() });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(SEED)),
@@ -241,7 +241,7 @@ pub(super) fn propose(
             )),
             carrying: Some(core::Carrying::Proposed(change)),
             models: Box::new([]),
-        }
+        })
     }));
     let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")
@@ -295,10 +295,9 @@ pub(super) fn party(world: &mut World, subject: &[u8], role: Option<(u32, people
         };
         let mut holdings = holdings.to_vec();
         holdings.push(people::Holding { person, role });
-        world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-            project,
-            holdings: holdings.into_boxed_slice(),
-        })));
+        world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+            people::Event::Roles { project, holdings: holdings.into_boxed_slice() },
+        )));
     }
     (person, sign_in)
 }
@@ -327,7 +326,7 @@ pub(super) fn decide(
     )
 }
 pub(super) fn read(world: &mut World, signed: u64, value: reads::Read) -> reads::Answer {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed },
         read: value,
     })));
@@ -465,26 +464,28 @@ pub(super) fn settings_run_with_limits(
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let first = settings_goal(&mut world, signed, 1, 101, settings_family);
     (world, signed, first)
 }
@@ -752,7 +753,7 @@ fn request_domain(mut config: root::Config, limits: &root::Limits) -> root::Doma
 }
 
 fn ask_event(signed: u64, key: [u8; 16], ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -772,9 +773,9 @@ fn ask_event(signed: u64, key: [u8; 16], ask: jig_domain_people::PartyIntent) ->
 }
 
 fn change_event(signed: u64, key: [u8; 16], against: u32, items: Box<[settings::Item]>) -> root::Event {
-    root::Event::CoreForTest({
+    root::Event::Engine({
         let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
-        core::Event::Act {
+        jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(SEED)), sign_in: signed, key },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -786,7 +787,7 @@ fn change_event(signed: u64, key: [u8; 16], against: u32, items: Box<[settings::
             )),
             carrying: Some(core::Carrying::Settings(change)),
             models: Box::new([]),
-        }
+        })
     })
 }
 

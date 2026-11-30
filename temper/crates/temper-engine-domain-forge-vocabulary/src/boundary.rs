@@ -2669,7 +2669,8 @@ pub enum Event {
     FollowAct {
         request: Token,
         token: Token,
-        retention: skein_lib::Duration,
+        /// None for a tool call whose answer is returned inline and not stored here.
+        retention: Option<skein_lib::Duration>,
         project: u32,
         follow: u32,
         act: crate::follows::FollowAct,
@@ -3583,6 +3584,10 @@ pub enum Request {
     ApplicationAgain {
         request: Token,
         why: jig_domain_people::Again,
+    },
+    FollowAnswer {
+        request: Token,
+        refusal: Option<Box<[u8]>>,
     },
     /// A pushed or first-read change head can enable its dependents (domain/forge/change/questions.md, 1).
     StepDependents {

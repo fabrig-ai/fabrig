@@ -719,6 +719,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
         | Request::ApplicationAgain { .. }
+        | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }
@@ -833,6 +834,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
         | Request::ApplicationAgain { .. }
+        | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }
@@ -940,6 +942,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
         | Request::ApplicationAgain { .. }
+        | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
         | Request::CatchUpLanding { .. }
         | Request::CatchUpMade { .. }

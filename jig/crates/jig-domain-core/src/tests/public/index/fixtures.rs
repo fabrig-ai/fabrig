@@ -43,7 +43,7 @@ pub(super) fn reply() -> ReplyTo {
 }
 
 pub(super) fn send(core: &mut Core, limits: &Limits, event: tasks::Event) {
-    let _out = crate::step(core, &environment(limits), Event::Tasks(event));
+    let _out = crate::routing::step(core, &environment(limits), CoreEvent::Tasks(event));
     core.reclaim();
 }
 
@@ -129,7 +129,8 @@ pub(super) fn visibility(core: &mut Core, limits: &Limits, public: bool) {
     });
     let mut work = Queue::uncapped();
     let _out = crate::routing::party::people::tag_people(core, &environment(limits), child, &mut work);
-    let Some(crate::routing::Work::Event(Event::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
+    let Some(crate::routing::Work::Event(CoreEvent::People(people::Event::Decided { outcome, .. }))) = work.pop()
+    else {
         panic!("visibility decision");
     };
     assert_eq!(outcome, people::Outcome::VisibilitySet { project: 1, public });
@@ -200,7 +201,7 @@ pub(super) fn amend_at(
     };
     let mut env = environment(limits);
     env.wall = wall;
-    let _out = crate::step(core, &env, Event::Tasks(event));
+    let _out = crate::routing::step(core, &env, CoreEvent::Tasks(event));
     core.reclaim();
 }
 

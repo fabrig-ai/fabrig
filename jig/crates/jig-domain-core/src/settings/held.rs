@@ -1,6 +1,7 @@
 //! Revisions and charter versions retained by live work (domain/engine/settings.md, 3 and 8).
+use crate::engine::Request;
 use crate::{
-    Charter, Core, CoreKey, CoreRecord, Limits, Request, Write,
+    Charter, Core, CoreKey, CoreRecord, Limits, Output, Write,
     settings::{CharterVersion, Current, Edit, Head, Item, Key, Record, Setting},
 };
 use alloc::boxed::Box;
@@ -174,14 +175,13 @@ impl Held {
     }
 
     /// Commit a preflighted selection, moving existing values only once.
-    pub(crate) fn retain(&mut self, current: &Current, plan: &Plan, out: &mut Queue<Request>) -> bool {
+    pub(crate) fn retain(&mut self, current: &Current, plan: &Plan, out: &mut Queue<Output>) -> bool {
         let mut changed = false;
         for (&key, ()) in &plan.candidates {
             if !plan.keep.contains_key(&key) && self.versions.remove(&key).is_some() {
-                out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Charter {
-                    charter: key.charter,
-                    revision: key.revision,
-                })))));
+                out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(
+                    Key::Charter { charter: key.charter, revision: key.revision },
+                ))))));
                 changed = true;
             }
         }
@@ -206,11 +206,9 @@ impl Held {
                 None
             };
             let value = CharterVersion { overlay, charter };
-            out.push(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Charter {
-                charter: key.charter,
-                revision: key.revision,
-                value: value.clone(),
-            })))));
+            out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+                Record::Charter { charter: key.charter, revision: key.revision, value: value.clone() },
+            ))))));
             self.versions.insert(key, value).expect("held versions preflighted");
             changed = true;
         }
@@ -293,7 +291,7 @@ impl Core {
         self.held.versions.get(&key)?.overlay.as_deref()
     }
 
-    pub(crate) fn release_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Request>) {
+    pub(crate) fn release_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Output>) {
         if !self.archive_revision(env, revision, out) {
             return;
         }
@@ -305,17 +303,17 @@ impl Core {
     }
 
     /// Archive the head separately so a start can prune all versions in one plan.
-    pub(crate) fn archive_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Request>) -> bool {
+    pub(crate) fn archive_revision(&mut self, env: &Env<Limits>, revision: u32, out: &mut Queue<Output>) -> bool {
         if self.held.heads.remove(&revision).is_none() {
             return false;
         }
         assert!(self.tasks.holders(revision) == 0, "released revision has no live holder");
         let cutoff = self.current.newest().saturating_sub(env.limits.settings.history).max(1);
         if revision >= cutoff {
-            out.push(Request::Write(Write::CopySettingsRevision(revision)));
+            out.push(Output::Port(Request::Write(Write::CopySettingsRevision(revision))));
             self.current.oldest = if self.current.oldest == 0 { revision } else { self.current.oldest.min(revision) };
         }
-        out.push(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Held(revision))))));
+        out.push(Output::Port(Request::Write(Write::Erase(crate::Key::Core(CoreKey::Settings(Key::Held(revision)))))));
         if revision < cutoff {
             super::restart::forget_replaced(self, self.current.oldest.max(cutoff), out);
         }
@@ -323,22 +321,23 @@ impl Core {
     }
 
     /// Coalesce extent changes after all sibling routes.
-    pub(crate) fn finish_extent(&self, previous: u32, out: &mut Queue<Request>) {
+    pub(crate) fn finish_extent(&self, previous: u32, out: &mut Queue<Output>) {
         if previous == self.current.oldest {
             return;
         }
         for _ in 0..out.len() {
-            match out.pop().expect("extent output count") {
-                Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent { .. })))) => {}
-                request @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
-                    out.push(request);
-                }
+            let item = out.pop().expect("extent output count");
+            if let Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+                Record::Extent { .. },
+            ))))) = item
+            {
+                continue;
             }
+            out.push(item);
         }
-        out.push(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {
-            oldest: self.current.oldest,
-            keys: self.current.keys,
-        })))));
+        out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
+            Record::Extent { oldest: self.current.oldest, keys: self.current.keys },
+        ))))));
     }
 }
 

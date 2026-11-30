@@ -11,9 +11,10 @@ pub(in crate::tests) mod runs;
 pub(in crate::tests) mod settings;
 
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
-    Key, Request, Write, people,
+    Key, Output, Write, people,
     start::{Action, Failure, Phase, SweepInput},
     tests::{Core, Env, Queue, Time, Wall, config, limits, tasks},
 };
@@ -311,19 +312,19 @@ fn every_operational_entrance_consumes_input() {
         Entrance {
             name: "want_accounts",
             input: |core, env| {
-                let _out = crate::want_accounts(core, env);
+                let _out = crate::routing::want_accounts(core, env);
             },
         },
         Entrance {
             name: "resume_fleet",
             input: |core, env| {
-                let _out = crate::resume_fleet(core, env);
+                let _out = crate::routing::resume_fleet(core, env);
             },
         },
         Entrance {
             name: "fire",
             input: |core, env| {
-                let _out = crate::fire(core, env, crate::Timer::Brief);
+                let _out = crate::routing::fire(core, env, crate::Timer::Brief);
             },
         },
         Entrance {
@@ -394,8 +395,8 @@ fn every_operational_entrance_consumes_input() {
 #[test]
 fn queries_drains_and_configuration_leave_start_open() {
     let limits = limits();
-    let mut core = new_core(config(41), &limits).expect("valid core configuration");
-    core.person_answers();
+    let mut core =
+        new_core(crate::Config { person_answers: true, ..config(41) }, &limits).expect("valid core configuration");
     assert_eq!(core.effect_deadline(), None);
     assert_eq!(core.start_phase(), None);
     assert_eq!(core.start_failure(), None);
@@ -460,19 +461,16 @@ fn actual_account_outputs_wait_for_wires_release() {
     let mut component = false;
     for _ in 0..out.len() {
         let request = out.pop().expect("released account output");
-        if let Request::Now(now) = request {
+        if let Output::Port(Request::Now(now)) = request {
             #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture asserts the two account startup outputs")]
-            match *now {
-                crate::Now::Account(crate::accounts::Request::Signing(crate::accounts::Signing::Restore {
-                    source,
-                    ..
+            match now {
+                Peer::Account(crate::accounts::Request::Signing(crate::accounts::Signing::Restore {
+                    source, ..
                 })) => {
                     assert_eq!(source, 2);
                     signing = true;
                 }
-                crate::Now::Account(crate::accounts::Request::Component(crate::accounts::ToComponent::Want {
-                    account,
-                })) => {
+                Peer::Account(crate::accounts::Request::Component(crate::accounts::ToComponent::Want { account })) => {
                     assert_eq!(account, 2);
                     component = true;
                 }
@@ -493,7 +491,7 @@ fn step_phase(action: Action, phase: Phase) {
     }
 }
 
-fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) {
+fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     finish_core_load(core, env, out);
     let connectors = core.connectors.clone();
     let mut phase = Phase::LoadInbox;
@@ -583,7 +581,7 @@ fn frozen_expiry_resumes_after_cleanup() {
     let Action::Commit(token) = core.start_sweep(&env, SweepInput::Next, &mut out) else {
         panic!("expired row commits")
     };
-    let Some(Request::Write(Write::Erase(key))) = out.pop() else { panic!("expected expiry erase") };
+    let Some(Output::Port(Request::Write(Write::Erase(key)))) = out.pop() else { panic!("expected expiry erase") };
     assert_eq!(key, Key::People(people::Key::SignIn(7)));
     assert!(out.is_empty());
     step_phase(core.start_resume(&env, token, &mut out), Phase::Sweep);
@@ -641,29 +639,30 @@ fn first_failure_is_sticky() {
     assert_eq!(core.start_failure(), Some(first));
 }
 
-pub(super) fn worker_table(request: &Request) {
+pub(super) fn worker_table(request: &Output) {
     match request {
-        Request::Now(now)
-            if let crate::Now::Application(application::Out::Workers(_) | application::Out::Providers(_)) = **now => {}
-        Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask { .. } => {
+        Output::Port(Request::Now(now))
+            if let Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)) = *now => {}
+        Output::Port(Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {
             panic!("only startup settings tables precede the startup commit: {request:?}")
         }
     }
 }
 
-fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) {
+fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Output>) {
     match core.start_done(env, Phase::LoadCore, out) {
         Action::Commit(token) => {
             while let Some(request) = out.pop() {
                 match request {
-                    Request::Write(_) => {}
-                    Request::Now(now)
-                        if let crate::Now::Application(
+                    Output::Port(
+                        Request::Write(_)
+                        | Request::Now(Peer::Application(
                             application::Out::Catalogue { .. }
                             | application::Out::Workers(_)
                             | application::Out::Providers(_),
-                        ) = *now => {}
-                    Request::Now(_) | Request::Ask { .. } | Request::Held(_) => {
+                        )),
+                    ) => {}
+                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::Held(_)) | Output::Host(_) => {
                         panic!("seed commit contains only writes and startup snapshots")
                     }
                 }

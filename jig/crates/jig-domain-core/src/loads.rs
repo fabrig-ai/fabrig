@@ -1,6 +1,7 @@
 //! The core's store flights (`jig/docs/design/domain/engine/vocabulary.md`, 2.4).
 
-use crate::{Core, Held, Limits, Request, engine::store, reads, routing::Work};
+use crate::engine::{Peer, Request};
+use crate::{Core, Limits, Output, engine::store, reads, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
 use skein_lib::{Env, Map, Queue, Token};
@@ -114,14 +115,14 @@ impl Loads {
         self.waiting.is_empty() && self.has_slot(limits)
     }
 
-    pub(crate) fn window(&mut self, task: u64, from: (u64, u32)) -> Request {
+    pub(crate) fn window(&mut self, task: u64, from: (u64, u32)) -> Output {
         let load = self.insert_work(WorkFlight::Window(task));
-        Request::Held(Box::new(Held::Store(store::Out::Load { load, range: store::Range::Window { task, from } })))
+        Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Window { task, from } })))
     }
 
-    pub(crate) fn notes(&mut self, owner: Token, range: notes::Range) -> Request {
+    pub(crate) fn notes(&mut self, owner: Token, range: notes::Range) -> Output {
         let load = self.insert_work(WorkFlight::Notes(owner));
-        Request::Held(Box::new(Held::Store(store::Out::Load { load, range: store::Range::Notes(range) })))
+        Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Notes(range) })))
     }
 
     pub(crate) fn wait_notes(&mut self, owner: Token, range: notes::Range) {
@@ -166,8 +167,8 @@ impl Loads {
     }
 }
 
-pub(crate) fn read(load: Token, range: reads::Range) -> Request {
-    Request::Held(Box::new(Held::Store(store::Out::Load { load, range: store::Range::Read(Box::new(range)) })))
+pub(crate) fn read(load: Token, range: reads::Range) -> Output {
+    Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(Box::new(range)) })))
 }
 
 pub(crate) fn awaited(core: &Core, load: Token) -> bool {
@@ -184,7 +185,7 @@ pub(crate) fn loaded(
     work: &mut Queue<Work>,
     load: Token,
     result: store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.loads.read(load).is_some() {
         let result = match result {
             store::Answer::Rows(store::Rows::Read { .. })
@@ -263,7 +264,7 @@ pub(crate) fn discard_waiting(core: &mut Core) -> Option<Token> {
     notes
 }
 
-pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<Request>) {
+pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<Output>) {
     if core.stopping() {
         assert!(discard_waiting(core).is_none(), "stopping notes do not queue pages");
         return;
@@ -285,7 +286,7 @@ pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<R
 }
 
 /// Immediate loads cannot overtake a queued result or notes page.
-pub(crate) fn try_point(core: &mut Core, limits: &Limits, out: &mut Queue<Request>, point: Point) -> bool {
+pub(crate) fn try_point(core: &mut Core, limits: &Limits, out: &mut Queue<Output>, point: Point) -> bool {
     if !core.loads.room(limits) {
         return false;
     }
@@ -293,8 +294,8 @@ pub(crate) fn try_point(core: &mut Core, limits: &Limits, out: &mut Queue<Reques
     true
 }
 
-fn send_point(core: &mut Core, out: &mut Queue<Request>, point: Point) {
+fn send_point(core: &mut Core, out: &mut Queue<Output>, point: Point) {
     let range = point.range();
     let load = core.loads.insert_work(WorkFlight::Point(point));
-    out.push(Request::Held(Box::new(Held::Store(store::Out::Load { load, range }))));
+    out.push(Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range }))));
 }

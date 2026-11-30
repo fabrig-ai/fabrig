@@ -44,7 +44,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     });
     let parent = world.assignments[0];
     world.turn(1, 2, None, b"the first committed turn");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(5001)),

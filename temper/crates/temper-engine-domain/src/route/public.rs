@@ -21,7 +21,7 @@ pub(crate) fn start(
         emit(decision, &env.limits, Delivery::Public { reply, answer: core::PublicAnswer::Unknown });
         return;
     }
-    domain.work.push(Work::Engine(core::engine::In::Party(core::engine::party::In::PublicRead { reply, read })));
+    domain.work.push(Work::Engine(core::Event::Party(core::engine::party::In::PublicRead { reply, read })));
 }
 
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, connector: u16, ask: jig_domain_contract::parts::Ask) {

@@ -5,10 +5,10 @@ use jig_core_world::{
 };
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 use jig_domain_tasks::{self as tasks, Active, Hold, HoldSource, Phase};
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 use skein_world::inspect::Moment;
 
@@ -47,7 +47,7 @@ fn plain(world: &mut World) -> u64 {
 }
 
 fn task_event(world: &mut World, event: tasks::Event) {
-    world.send(root::Event::CoreForTest(core::Event::Tasks(event)));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(event)));
 }
 
 fn subscribe(world: &mut World, task: u64, number: u64, at: Wall) {
@@ -128,7 +128,9 @@ fn a_periodic_timer_loop_is_held_once() {
     let wall = plus(bound, 1);
     world.set_clock(now, wall);
     let env = Env { now, wall, limits: world.env().limits.core };
-    assert!(core::fire(world.domain.core_mut(), &env, core::Timer::Answers).is_empty());
+    let mut outcomes = skein_lib::Queue::uncapped();
+    core::engine::fire(world.domain.engine_mut(), &env, core::Timer::Answers, &mut outcomes);
+    assert!(outcomes.is_empty());
     let moment = Moment { seed, at: now, iteration: world.iterations() };
     let finding = jig_inspect::records(world.domain.core(), moment, wall).expect_err("untaken news bound");
     assert!(finding.contains(&format!("jig task {task}: news ")), "{finding}");
@@ -209,7 +211,7 @@ fn a_quiet_run_that_parks_late_is_held_before_it_can_wake_again() {
 
 fn topic_news(world: &mut World, task: u64, class: tasks::NewsClass) {
     let at = world.clocks().1;
-    let up = world.domain.core_mut().connector_news(task, 5, class, Box::from(*b"topic changed"), at);
+    let up = domain_test::core_mut(&mut world.domain).connector_news(task, 5, class, Box::from(*b"topic changed"), at);
     world.send(root::Event::connector_up(1, jig_domain_contract::Up::Topics(up.expect("topic's news is kept"))));
 }
 
@@ -219,17 +221,17 @@ fn topic_news_carried_by_a_timer_wake_or_relayed_to_it_starts_a_fresh_wait() {
     let task = plain(&mut world);
     let period = 20 * HOUR;
     subscribe_timer(&mut world, task, 3, plus(T, period), Some(Duration::from_secs(period)));
-    task_event(
-        &mut world,
-        tasks::Event::SubscribeTopic {
-            reply_to: ReplyTo::new(Token::new(5)),
+    world.send(root::Event::connector_up(
+        1,
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Subscribe {
+            reply: ReplyTo::new(Token::new(5)),
             task,
             subscription: tasks::Subscription {
                 number: 5,
                 kind: tasks::SubscriptionKind::Topic { connector: 0, topic: 5 },
             },
-        },
-    );
+        }),
+    ));
     assert_eq!(live_row(&world, task).authority.budget.deadline, None);
     mark_park(&mut world, task, T);
     for n in 1..=4 {
@@ -326,20 +328,22 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
         .collect::<Vec<_>>();
     let attempt = world.attempt();
     world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: CHANNEL,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 3,
-            workstreams: Box::new([]),
-            hosting: hosting.into_boxed_slice(),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 3,
+                workstreams: Box::new([]),
+                hosting: hosting.into_boxed_slice(),
+            },
         },
-    })));
+    )));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Running { attempt }));
     let park = plus(wake, 60);
     mark_park(&mut world, task, park);
@@ -460,12 +464,14 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     world.turn(1, 1, None, b"committed waiting turn");
     let (now, at) = clocks(&world, T);
     world.set_clock(now, at);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
-        channel: CHANNEL,
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        report: fleet::Report::Activity(fleet::Activity::Waiting),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            activity: jig_domain_link::AgentActivity::Phase(jig_domain_link::Phase::Waiting),
+        }),
+    )));
     fire_at(&mut world, before(plus(T, NEWS)));
     assert_eq!(world.cancellations, []);
     fire_at(&mut world, plus(T, NEWS));
@@ -540,9 +546,12 @@ fn a_due_wait_for_a_host_or_an_account_without_a_reset_holds_at_two_hours() {
     for kind in [core::WaitKind::Host, core::WaitKind::Account] {
         let mut world = plan(17236);
         let event = if kind == core::WaitKind::Host {
-            root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Draining { channel: CHANNEL }))
+            root::Event::Engine(jig_domain_core::Event::Host(
+                jig_domain_core::engine::host::Channel(CHANNEL),
+                jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Draining),
+            ))
         } else {
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Limited { account: 1, reset: None }))
+            root::Event::Engine(core::Event::Account(accounts::Event::Limited { account: 1, reset: None }))
         };
         world.send(event);
         let task = 2;

@@ -14,7 +14,6 @@ use jig_domain_contract as jig;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -138,7 +137,7 @@ fn deleted_world(seed: u64) -> World {
         ),
     );
     crate::parking::finish_and_close(&mut world, 7, b"retained result", 59);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: PROJECT,
         period: 2,
         budget: 1000,
@@ -206,9 +205,13 @@ fn deleted_world(seed: u64) -> World {
 }
 
 fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
-        jig_core_world::fixtures::deployment_event(1, [key; 16], ReplyTo::new(Token::new(u64::from(key))), scope, op),
-    )));
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(jig_core_world::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(u64::from(key))),
+        scope,
+        op,
+    ))));
 }
 
 fn remove(world: &mut World, key: u8) {
@@ -283,20 +286,22 @@ fn restart_world(world: &mut World) {
         })
         .collect();
     if !hosting.is_empty() {
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-            worker: 0,
-            channel: Token::new(7),
-            hello: Hello {
-                fresh: false,
-                reads_usage: true,
-                jobs: Box::default(),
-                bounds: profile_fixtures::bounds(),
-                stop_bound: Duration::from_millis(100),
-                slots: 3,
-                workstreams: Box::new([]),
-                hosting,
+        world.send(root::Event::Engine(jig_domain_core::Event::Host(
+            jig_domain_core::engine::host::Channel(Token::new(7)),
+            jig_domain_core::engine::host::In::Hello {
+                worker: 0,
+                hello: Hello {
+                    fresh: false,
+                    reads_usage: true,
+                    jobs: Box::default(),
+                    bounds: profile_fixtures::bounds(),
+                    stop_bound: Duration::from_millis(100),
+                    slots: 3,
+                    workstreams: Box::new([]),
+                    hosting,
+                },
             },
-        })));
+        )));
     }
 }
 
@@ -764,7 +769,7 @@ fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4]
 
 fn watch_end(world: &mut World, project: u32, watcher: u64) -> core::WatchRefusal {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Query {
@@ -1067,10 +1072,9 @@ fn deployment_spend_keeps_paging_periods_without_a_project_role() {
     let mut world = deleted_world(SEED);
     let before = spend(&mut world);
     assert_eq!(before.get(&1), Some(&7));
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: PROJECT, holdings: Box::new([]) },
+    )));
     assert_eq!(spend(&mut world), before);
     restart_world(&mut world);
     assert_eq!(spend(&mut world), before);

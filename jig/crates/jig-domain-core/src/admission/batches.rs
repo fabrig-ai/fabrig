@@ -17,7 +17,9 @@ impl Core {
             procedures::Up::MakeApplicationDelegate { task, batch, .. } => {
                 (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, [].as_slice())
             }
-            procedures::Up::Step { .. }
+            procedures::Up::Seed { .. }
+            | procedures::Up::SeedPerson { .. }
+            | procedures::Up::Step { .. }
             | procedures::Up::Waits { .. }
             | procedures::Up::Wake { .. }
             | procedures::Up::Control { .. }
@@ -50,23 +52,15 @@ impl Core {
         }
     }
 
-    /// Give a preflighted application Make an internal reply right rather than
-    /// treating its task number as a pending continuation's token.
-    #[must_use]
-    pub fn bind_seeded_goal(&mut self, mut make: procedures::Up) -> procedures::Up {
-        let reply = match &mut make {
-            procedures::Up::Make { creator: tasks::Party::Task(_), reply, .. }
-            | procedures::Up::MakeApplicationDelegate { reply, .. } => reply,
-            procedures::Up::Make { .. }
-            | procedures::Up::Step { .. }
-            | procedures::Up::Waits { .. }
-            | procedures::Up::Wake { .. }
-            | procedures::Up::Control { .. }
-            | procedures::Up::Repair(_) => unreachable!("a seeded goal is a task's making"),
-        };
-        let token = self.internal(crate::routing::flight::Internal::Admission);
-        *reply = ReplyTo::new(token);
-        make
+    /// Give a seeded making an internal reply right when it names no reply of its own.
+    pub(crate) fn bind_seeded_goal(&mut self, reply: Option<ReplyTo>) -> ReplyTo {
+        match reply {
+            Some(reply) => reply,
+            None => {
+                let token = self.internal(crate::routing::flight::Internal::Admission);
+                ReplyTo::new(token)
+            }
+        }
     }
 
     pub(crate) fn make_room(

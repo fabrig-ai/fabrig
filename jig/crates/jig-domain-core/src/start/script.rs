@@ -1,7 +1,7 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
-use crate::vocabulary::connector_ask;
+use crate::engine::Request;
 use crate::{
-    Core, Key, Limits, Queue, Request, Write, people,
+    Core, Key, Limits, Output, Queue, Write, people,
     start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
     tasks,
 };
@@ -21,7 +21,7 @@ impl Core {
     }
 
     #[expect(clippy::too_many_lines, reason = "the start script keeps its ordered phase transitions together")]
-    pub fn start_done(&mut self, env: &Env<Limits>, done: Phase, out: &mut Queue<Request>) -> Action {
+    pub(crate) fn start_done(&mut self, env: &Env<Limits>, done: Phase, out: &mut Queue<Output>) -> Action {
         self.start_input();
         self.start_collect_failure();
         if let Some(failure) = self.start_failure() {
@@ -54,6 +54,9 @@ impl Core {
                         return Action::Refused(failure);
                     }
                     return self.start_commit(Phase::LoadInbox);
+                }
+                if let Some(failure) = self.start_charter_room() {
+                    return self.start_refuse(failure);
                 }
                 Phase::LoadInbox
             }
@@ -100,10 +103,10 @@ impl Core {
             Phase::AdoptRuns => {
                 self.start_store_reports();
                 if let Some(wait) = self.counters.deployment.restart_wait_ms {
-                    let mut child = crate::step(
+                    let mut child = crate::routing::step(
                         self,
                         env,
-                        crate::Event::Fleet(crate::fleet::Event::Restarting {
+                        crate::CoreEvent::Fleet(crate::fleet::Event::Restarting {
                             wait: skein_lib::Duration::from_millis(wait),
                         }),
                     );
@@ -114,12 +117,12 @@ impl Core {
                 // Each restored claim is delivered once before the fleet opens placement.
                 for _ in 0..self.adopted.len() {
                     let event = self.adopted.pop().expect("restored claims are bounded by live tasks");
-                    let mut child = crate::step(self, env, crate::Event::Fleet(event));
+                    let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(event));
                     for _ in 0..child.len() {
                         out.push(child.pop().expect("bounded fleet outputs"));
                     }
                 }
-                let mut child = crate::step(self, env, crate::Event::Fleet(crate::fleet::Event::Loaded));
+                let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(crate::fleet::Event::Loaded));
                 for _ in 0..child.len() {
                     out.push(child.pop().expect("bounded fleet outputs"));
                 }
@@ -135,7 +138,10 @@ impl Core {
                 }
                 self.start.phase = None;
                 for &connector in &self.connectors {
-                    out.push(connector_ask(connector, contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp)));
+                    out.push(Output::Port(Request::Ask(
+                        contract::Connector(connector),
+                        contract::Ask::Lifecycle(contract::lifecycle::Ask::CatchUp),
+                    )));
                 }
                 return Action::Idle;
             }
@@ -143,7 +149,7 @@ impl Core {
         self.start_ask(next)
     }
 
-    pub fn start_sweep(&mut self, env: &Env<Limits>, input: SweepInput, out: &mut Queue<Request>) -> Action {
+    pub(crate) fn start_sweep(&mut self, env: &Env<Limits>, input: SweepInput, out: &mut Queue<Output>) -> Action {
         self.start_input();
         if let Some(failure) = self.start_failure() {
             return Action::Refused(failure);
@@ -183,7 +189,9 @@ impl Core {
                     let request = child.pop().expect("one expiry output per row");
                     #[expect(clippy::wildcard_enum_match_arm, reason = "the borrowed expiry walk emits only erases")]
                     match request {
-                        people::Request::Erase { key } => out.push(Request::Write(Write::Erase(Key::People(key)))),
+                        people::Request::Erase { key } => {
+                            out.push(Output::Port(Request::Write(Write::Erase(Key::People(key)))));
+                        }
                         _ => unreachable!("expiry walk only erases"),
                     }
                 }
@@ -196,7 +204,12 @@ impl Core {
         }
     }
 
-    pub fn start_resume(&mut self, env: &Env<Limits>, continuation: Continuation, out: &mut Queue<Request>) -> Action {
+    pub(crate) fn start_resume(
+        &mut self,
+        env: &Env<Limits>,
+        continuation: Continuation,
+        out: &mut Queue<Output>,
+    ) -> Action {
         self.start_input();
         assert!(self.start.waiting.as_ref() == Some(&continuation), "stale or out-of-order start continuation");
         if let Some(failure) = self.start_failure() {
@@ -221,7 +234,7 @@ impl Core {
                 }
                 let pending = core::mem::replace(&mut self.start.waiting_tasks, Queue::uncapped());
                 crate::routing::start_task_outputs(self, env, pending, out);
-                let mut activated = crate::step(self, env, crate::Event::Tasks(tasks::Event::Restored));
+                let mut activated = crate::routing::step(self, env, crate::CoreEvent::Tasks(tasks::Event::Restored));
                 for _ in 0..activated.len() {
                     let request = activated.pop().expect("bounded restored activation outputs");
                     out.push(request);
@@ -237,7 +250,12 @@ impl Core {
                     });
                 }
             }
-            Phase::LoadInbox | Phase::Sweep => {}
+            Phase::LoadInbox => {
+                if let Some(failure) = self.start_charter_room() {
+                    return self.start_refuse(failure);
+                }
+            }
+            Phase::Sweep => {}
             Phase::LoadCore
             | Phase::RestoreConnector { .. }
             | Phase::Link
@@ -310,7 +328,7 @@ impl Core {
         }
     }
 
-    fn start_link(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) {
+    fn start_link(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) {
         if self.start.failure.is_some() {
             return;
         }
@@ -343,7 +361,7 @@ impl Core {
             let _refused = self.start_refuse(failure);
             return;
         }
-        let mut accounts = crate::want_accounts(self, env);
+        let mut accounts = crate::routing::want_accounts(self, env);
         self.start_collect_failure();
         if self.start.failure.is_some() {
             return;
@@ -360,7 +378,9 @@ impl Core {
             )]
             match request {
                 tasks::Request::RestoreRefused { .. } => unreachable!("start refusal collected before task outputs"),
-                tasks::Request::Save { record } => out.push(Request::Write(Write::Save(crate::Record::Tasks(record)))),
+                tasks::Request::Save { record } => {
+                    out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(record)))));
+                }
                 tasks::Request::Released { revision } => self.release_revision(env, revision, out),
                 request => self.start.waiting_tasks.push(request),
             }

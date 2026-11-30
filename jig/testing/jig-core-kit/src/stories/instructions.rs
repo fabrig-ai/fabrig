@@ -41,21 +41,23 @@ pub fn task_document(w: &mut World, task: u64, request: u64) -> documents::Task 
 }
 pub fn sign_in(w: &mut World) {
     w.grant_account(1);
-    w.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: skein_lib::Duration::from_millis(100),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    w.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: skein_lib::Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
-    w.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+    )));
+    w.send(root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(Token::new(70_010)),

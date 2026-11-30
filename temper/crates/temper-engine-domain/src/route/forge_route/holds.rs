@@ -30,7 +30,7 @@ pub(super) fn apply_from(
     let requests = super::step_engine(
         domain,
         env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             Connector(domain.config.forge_connector),
             Up::Resources(resources::Up::Hold { task, why, source: Some(Box::new(source.clone())) }),
         ),

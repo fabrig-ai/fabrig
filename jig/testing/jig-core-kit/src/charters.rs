@@ -12,7 +12,7 @@ use skein_lib::{Duration, ReplyTo, Token};
 impl World {
     /// Make this charter's account usable without changing another charter's grant.
     pub fn grant_account(&mut self, account: u32) {
-        self.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        self.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account,

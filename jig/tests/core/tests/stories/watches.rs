@@ -40,9 +40,7 @@ fn a_slow_watcher_of_a_tree_sees_fewer_deliveries_and_the_last_state() {
         world.turn(turn, u64::from(turn), None, b"later");
     }
     world.park_for_message(4);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
-        watcher: Token::new(3),
-    })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: Token::new(3) })));
     let watches = world.watches.as_ref().expect("watches");
     let slow = watches.deliveries.iter().filter(|(watcher, _, _)| *watcher == 3).count();
     let fast = watches.deliveries.iter().filter(|(watcher, _, _)| *watcher == 2).count();
@@ -76,7 +74,7 @@ fn a_tree_window_past_the_rows_is_clamped_and_cut() {
     }
     world.watches =
         Some(jig_core_world::watches::Parties::new(seed, world.store.applied, true, world.sign_in.expect("signed in")));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(3),
         sign_in: world.sign_in.expect("signed in"),
         subject: Watched::Tree { task: parent.0 },
@@ -141,7 +139,7 @@ fn a_run_s_text_streams_by_turn_and_is_replaced_by_the_committed_turn() {
                 bytes: text.into(),
             },
         ));
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::StreamDelivered {
             watcher: Token::new(5),
         })));
     }
@@ -331,7 +329,7 @@ fn scoped_inbox(world: &mut jig_core_world::world::World, sign_in: u64, addition
         );
     }
     let project = 2;
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(5),
         sign_in,
         subject: Watched::Inbox { project: Some(project), parts: skein_lib::List::with_capacity(0) },

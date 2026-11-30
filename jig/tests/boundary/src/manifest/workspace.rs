@@ -10,7 +10,7 @@ pub(crate) struct Package {
     pub dev_dependencies: Vec<String>,
 }
 
-fn read_manifest(path: &Path) -> Table {
+pub(crate) fn read_manifest(path: &Path) -> Table {
     let source = fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
     source.parse().unwrap_or_else(|error| panic!("parse {}: {error}", path.display()))
 }

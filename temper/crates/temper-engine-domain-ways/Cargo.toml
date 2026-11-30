@@ -20,6 +20,7 @@ temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
 
 [dev-dependencies]
+temper-engine-step-kit.workspace = true
 jig-test-profile.workspace = true
 
 [lints]

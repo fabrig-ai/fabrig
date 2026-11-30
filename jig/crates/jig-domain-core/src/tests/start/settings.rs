@@ -5,6 +5,7 @@ use crate::{
     settings::{Changed, CharterVersion, Fault, Head, Record, Revision, Setting, Value},
     tests::start::{Action, Core, Env, Failure, Key, Phase, Queue, Time, Wall, config, limits, people},
 };
+use crate::{Output, engine::Request};
 use skein_lib::List;
 
 fn loaded() -> (Core, Env<Limits>) {
@@ -253,7 +254,7 @@ fn stored_stock_number_settings_start_with_their_references() {
     assert!(core.charter(17).is_some());
     assert!(core.charter(19).is_some());
     for request in &out {
-        if let crate::Request::Write(write) = request {
+        if let Output::Port(Request::Write(write)) = request {
             panic!("settings start writes nothing: {write:?}");
         }
     }
@@ -617,10 +618,9 @@ fn small_allows_a_release_changing_every_charter_with_a_held_revision() {
     assert!(core.held(1));
     let mut kept = 0_u32;
     for request in &out {
-        if let crate::Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Charter {
-            revision: 1,
-            ..
-        })))) = request
+        if let Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(
+            Record::Charter { revision: 1, .. },
+        ))))) = request
         {
             kept += 1;
         }

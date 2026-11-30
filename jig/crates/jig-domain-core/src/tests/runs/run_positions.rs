@@ -1,3 +1,4 @@
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 
 fn resumed(
@@ -6,11 +7,11 @@ fn resumed(
     watcher: u64,
     turn: Option<views::TurnName>,
     offset: u32,
-) -> Box<[Request]> {
+) -> Box<[Output]> {
     watch_outputs(
         core,
         limits,
-        Event::Party(crate::engine::party::In::WatchRun {
+        CoreEvent::Party(crate::engine::party::In::WatchRun {
             watcher: Token::new(watcher),
             sign_in: 10,
             task: 1,
@@ -20,10 +21,10 @@ fn resumed(
     )
 }
 
-fn stream(out: &[Request]) -> &Request {
+fn stream(out: &[Output]) -> &Output {
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::Party(crate::engine::party::Out::RunText { .. }) = now.as_ref()
+        if let Output::Port(Request::Now(now)) = request
+            && let Peer::Party(crate::engine::party::Out::RunText { .. }) = now
         {
             return request;
         }
@@ -42,8 +43,8 @@ fn newly_opened_run_watches_resume_at_independent_named_offsets() {
         assert_stream(stream(&out), watcher, turn, offset, 8, suffix, false);
         let mut delivered = false;
         for request in &out {
-            if let Request::Held(held) = request
-                && let Held::Party(crate::engine::party::Out::Delivery { .. }) = held.as_ref()
+            if let Output::Port(Request::Held(held)) = request
+                && let Peer::Party(crate::engine::party::Out::Delivery { .. }) = held
             {
                 delivered = true;
             }
@@ -98,7 +99,7 @@ fn run_position_admission_keeps_signin_visibility_and_watch_bounds() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::WatchRun {
+            CoreEvent::Party(crate::engine::party::In::WatchRun {
                 watcher: Token::new(31),
                 sign_in,
                 task,

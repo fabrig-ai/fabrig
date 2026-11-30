@@ -59,8 +59,8 @@ pub use boundary::{
     Added, Adoption, ApplyResult, Attempt, Class, Classed, Config, Description, Effect, EffectPhase, Event, Fact, Form,
     Hold, HoldMode, Item, Key, KindSpec, Looked, Named, Origin, OutboxEntry, Outcome, Path, PoolSpec, ProcedureAction,
     ProcedureResult, ProcedureSignal, ProcedureSpec, ProcedureState, Purpose, Read, Record, RecordKey, Recovery,
-    Request, RequirementSpec, ResourceRole, ResourceSpec, RestartStep, RestoreRow, StepDecision, StepRejected,
-    StepWait, SystemEvent, SystemRequest, TopicSpec, Verdict,
+    Request, RequirementSpec, ResourceRole, ResourceSpec, RestartStep, StepDecision, StepRejected, StepWait,
+    SystemEvent, SystemRequest, TopicSpec, Verdict,
 };
 pub use domain::{Domain, OUTPUTS_BOUND, closing_ready, fire_system, next_deadline, restart_ready, step_system};
 pub use limits::{Limits, valid};

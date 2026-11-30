@@ -1,15 +1,17 @@
 //! Procedure steps, decisions and delegates (jig/docs/design/domain/connectors.md, 2).
 
 use crate::ops::{
-    Amend, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice, Message, New,
-    Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
+    Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
+    Message, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
 };
 use alloc::boxed::Box;
 
 mod waits;
 pub use waits::{ReportRefusal, Reported, ReportedBound};
 
-use crate::ops::{CharterScope, Funder, Numbers, Party, Refusal as TaskRefusal, RunContext, SeededGoal, Status};
+use crate::ops::{
+    CharterScope, Funder, Models, Numbers, Party, Refusal as TaskRefusal, RunContext, SeededGoal, Status,
+};
 use crate::resources::Holding;
 use skein_lib::{List, ReplyTo, Token};
 
@@ -139,9 +141,22 @@ pub enum Budget {
     AsAllowed { cap: Option<u64> },
 }
 
+/// What the connector needs to make a task (jig/docs/design/domain/engine/peers.md, 5.1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SeedAsk {
+    Repair { project: u32 },
+    Procedure { project: u32 },
+    RepairOrProcedure { project: u32 },
+    Pool { project: u32, person: u64 },
+}
+
 /// What the engine asks of a procedure connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
+    /// Notification: the seed or its refusal, in the same step; no answer.
+    Seeded { request: Token, seed: Option<Box<RepairSeed>> },
+    /// Notification: a seed in the person's deployment pool, or its refusal; no answer.
+    PersonSeeded { request: Token, seed: Option<Box<PersonSeed>> },
     /// Notification: start a procedure task with this context; no answer.
     Start { context: Box<RunContext>, step: u64, chat: Option<u64> },
     /// Notification: the step committed with these spec revisions; no answer.
@@ -155,6 +170,10 @@ pub enum Ask {
 /// A connector's inputs on the procedures port.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Allocate a task number and check the funding for this kind of work.
+    Seed { request: Token, ask: SeedAsk },
+    /// Seed a person's task in no project, before the application's task admission.
+    SeedPerson { request: Token, person: u64 },
     /// A procedure step's decision.
     Step { task: u64, step: u64, code: u32, decision: ProcedureStep },
     /// Unasked: replace the task's wait report; empty clears it.
@@ -165,7 +184,8 @@ pub enum Up {
     Control { reply: ReplyTo, by: Party, control: Control },
     /// Make a batch that the connector translated in the root.
     Make {
-        reply: ReplyTo,
+        /// None for a seeded goal: the engine supplies its internal admission reply.
+        reply: Option<ReplyTo>,
         reads_project: bool,
         maker: Option<u64>,
         places: Box<[DependencyPlace]>,
@@ -173,7 +193,12 @@ pub enum Up {
         batch: Box<[New]>,
     },
     /// Make a procedure delegate chosen by the application, without an agent-selectable kind.
-    MakeApplicationDelegate { reply: ReplyTo, task: u64, batch: Box<[New]> },
+    MakeApplicationDelegate {
+        /// As with Make, the reply may be left to the engine's admission route.
+        reply: Option<ReplyTo>,
+        task: u64,
+        batch: Box<[New]>,
+    },
     /// Make connector work with a seed allocated by the core.
     Repair(Box<Repair>),
 }
@@ -214,29 +239,25 @@ pub struct DependencyPlace {
     pub status: Status,
 }
 
-/// One authenticated party operation in a single project's whole request.
+/// One connector operation in a project's whole request (jig/docs/design/domain/engine/peers.md, 5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Operation {
     Cancel(Cancel),
     Move(Move),
-    Amend(Amend),
+    /// The engine supplies the amendment's message number in operation order.
+    Amend {
+        funder: Option<Funder>,
+        task: u64,
+        stop_run: bool,
+        amendment: Box<Amendment>,
+    },
     Release(Release),
     Message(Message),
-    Stop { task: u64, hold: u64, reason: Box<[u8]> },
-}
-impl Operation {
-    /// The task this operation addresses.
-    #[must_use]
-    pub const fn task(&self) -> u64 {
-        match self {
-            Self::Cancel(Cancel { task, .. })
-            | Self::Release(Release { task, .. })
-            | Self::Move(Move { task, .. })
-            | Self::Amend(Amend { task, .. })
-            | Self::Message(Message { task, .. })
-            | Self::Stop { task, .. } => *task,
-        }
-    }
+    Stop {
+        task: u64,
+        hold: u64,
+        reason: Box<[u8]>,
+    },
 }
 
 /// Move a task to a person's tree (domain/tasks/changes.md).
@@ -287,6 +308,29 @@ pub struct CarvePool {
     pub budget: u64,
 }
 
+/// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PersonSeed {
+    pub number: u64,
+    pub funder: Funder,
+    pub authority: Authority,
+    pub opens: (Option<OpenPeriod>, Option<CarvePool>),
+}
+
+impl PersonSeed {
+    /// The models its authority allows.
+    #[must_use]
+    pub const fn models(&self) -> Models {
+        self.authority.models
+    }
+
+    /// The allocated task number.
+    #[must_use]
+    pub const fn number(&self) -> u64 {
+        self.number
+    }
+}
+
 /// Core-allocated connector work, funded by its project, a person's pool or its requesting task
 /// (jig/docs/design/domain/authority.md, 6–6.3).
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -332,7 +376,7 @@ impl RepairSeed {
             reads_project: false,
             maker: None,
             places: Box::new([]),
-            reply: ReplyTo::new(Token::new(self.number)),
+            reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
                 recipe: None,
@@ -389,7 +433,7 @@ impl RepairSeed {
             return Err(TaskRefusal::Funding);
         }
         Ok(Up::MakeApplicationDelegate {
-            reply: ReplyTo::new(Token::new(self.number)),
+            reply: Some(ReplyTo::new(Token::new(self.number))),
             task,
             batch: Box::new([New {
                 recipe: None,

@@ -1,4 +1,5 @@
 //! Complete stored ancestry must not keep the live walk's provisional cut.
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::tests::*;
 
@@ -22,7 +23,7 @@ fn task_with_stored_parent(subscriptions: Box<[tasks::Subscription]>) -> Box<Tas
     let mut row = stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(child))), None);
     row.ancestors = Box::new([PARENT]);
     row.linked = Box::new([Box::new(parent)]);
-    let Held::Store(engine_store::Out::Load { load, .. }) =
+    let Peer::Store(engine_store::Out::Load { load, .. }) =
         read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: CHILD })
     else {
         panic!("retained task load")

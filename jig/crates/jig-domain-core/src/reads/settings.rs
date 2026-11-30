@@ -2,8 +2,9 @@
 
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, CoreRecord, Limits, Record, Request,
+    Core, CoreRecord, Limits, Output, Record,
     reads::{
         Answer, Range, Read, RevisionAnswer, RevisionEdit, RevisionItemHead, RevisionRow, RevisionsPage, Row,
         RunReadKind, Scope, SettingDocument, Why, run_answer, terminal,
@@ -33,7 +34,7 @@ pub(crate) fn run_proposal(
     key: crate::CallKey,
     proposer: people::Proposer,
     number: u64,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
     }
@@ -93,7 +94,7 @@ fn proposal_scope(core: &Core, caller: u64, proposer: people::Proposer) -> bool 
     }
 }
 
-fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Request> {
+fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Output> {
     let value = match value {
         Answer::Document(_) | Answer::Ended(_) => value,
         Answer::None(Why::Busy) => return refused(to, key, crate::CallPart::Unavailable),
@@ -116,7 +117,7 @@ pub(super) fn proposal_loaded(
     env: &Env<Limits>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("pending proposal load");
     let super::Destination::Proposal { to, key } =
         core::mem::replace(&mut pending.destination, super::Destination::Done)
@@ -163,7 +164,7 @@ struct Recipient {
     party: u64,
 }
 
-pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey, read: Read) -> Queue<Request> {
+pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey, read: Read) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
     }
@@ -182,6 +183,8 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         Read::Revision { number } => revision_read(core, env, recipient, number),
         Read::Revisions { before } => revisions_read(core, env, recipient, before),
         Read::Setting { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Tasks { .. }
@@ -210,13 +213,13 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
     }
 }
 
-fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Request> {
+fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(crate::Now::Hosting(Assemble::Effect { to, key, part }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
     out
 }
 
-pub(super) fn answer(destination: super::Destination, value: Answer) -> Queue<Request> {
+pub(super) fn answer(destination: super::Destination, value: Answer) -> Queue<Output> {
     let super::Destination::Settings { to, key } = destination else {
         let reply = match destination {
             super::Destination::Read(reply)
@@ -253,7 +256,7 @@ pub(super) fn run_loaded(
     env: &Env<Limits>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("pending settings load");
     let destination = core::mem::replace(&mut pending.destination, super::Destination::Done);
     let range = pending.range.clone();
@@ -284,7 +287,7 @@ pub(super) fn setting(
     party: u64,
     setting: settings::Setting,
     revision: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.people.role(party, people::DEPLOYMENT).is_none() {
         return terminal(reply, Answer::None(Why::Unknown));
     }
@@ -430,7 +433,7 @@ pub(super) fn proposed_setting(
     party: u64,
     setting: settings::Setting,
     proposal: (people::Proposer, u64),
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (proposer, number) = proposal;
     if !pending_settings_review(core, party, proposer, number) {
         return terminal(reply, Answer::None(Why::Unknown));
@@ -564,7 +567,7 @@ pub(super) fn revision(
     sign_in: u64,
     party: u64,
     number: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.people.role(party, people::DEPLOYMENT).is_none() {
         return terminal(reply, Answer::None(Why::Unknown));
     }
@@ -573,14 +576,14 @@ pub(super) fn revision(
 
 /// A project's member may load its application revision metadata for the application's own reads.
 /// Core values and other scopes' items stay private (jig/docs/design/domain/engine/settings-application.md, 1, and jig/docs/design/domain/engine/settings-store.md, 1).
-pub fn revision_metadata(
+pub(crate) fn revision_metadata(
     core: &mut Core,
     env: &Env<Limits>,
     reply: ReplyTo,
     sign_in: u64,
     project: u32,
     number: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         return terminal(reply, Answer::None(if core.people.ready() { Why::SignedOut } else { Why::Unknown }));
     };
@@ -598,7 +601,7 @@ pub fn revision_metadata(
 /// A project's member reads a proposal of settings that touches the project, for the application's own reads
 /// (jig/docs/design/domain/engine/settings-proposals.md, 1). Other scopes' items and core values stay as the run's read gives them.
 /// Decided party proposals have no retained projects and are unknown to this read.
-pub fn project_proposal(
+pub(crate) fn project_proposal(
     core: &mut Core,
     env: &Env<Limits>,
     reply: ReplyTo,
@@ -606,7 +609,7 @@ pub fn project_proposal(
     project: u32,
     proposer: people::Proposer,
     number: u64,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         return terminal(reply, Answer::None(if core.people.ready() { Why::SignedOut } else { Why::Unknown }));
     };
@@ -668,7 +671,7 @@ pub(super) fn project_proposal_loaded(
     env: &Env<Limits>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read(name).expect("pending project proposal load");
     let super::Destination::ProjectProposal { project, .. } = pending.destination else {
         unreachable!("project proposal destination")
@@ -716,7 +719,7 @@ pub(super) fn metadata_loaded(
     env: &Env<Limits>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read(name).expect("pending revision metadata load");
     let super::Destination::RevisionMetadata { project, .. } = pending.destination else {
         unreachable!("revision metadata destination")
@@ -769,7 +772,7 @@ fn metadata(answer: Answer, project: u32) -> Answer {
     Answer::Revision(answer)
 }
 
-fn revision_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, number: u32) -> Queue<Request> {
+fn revision_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, number: u32) -> Queue<Output> {
     if core.held(number) {
         return load(core, env, recipient, number, number, true);
     }
@@ -788,13 +791,13 @@ pub(super) fn revisions(
     sign_in: u64,
     party: u64,
     before: Option<u32>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.people.role(party, people::DEPLOYMENT).is_none() {
         return terminal(reply, Answer::None(Why::Unknown));
     }
     revisions_read(core, env, Recipient { destination: super::Destination::Read(reply), sign_in, party }, before)
 }
-fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, before: Option<u32>) -> Queue<Request> {
+fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, before: Option<u32>) -> Queue<Output> {
     let cutoff = oldest(core, &env.limits);
     let last = match before {
         Some(before) => core.current.newest().min(before.saturating_sub(1)),
@@ -826,14 +829,7 @@ fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, befo
         ),
     }
 }
-fn load(
-    core: &mut Core,
-    env: &Env<Limits>,
-    recipient: Recipient,
-    first: u32,
-    last: u32,
-    whole: bool,
-) -> Queue<Request> {
+fn load(core: &mut Core, env: &Env<Limits>, recipient: Recipient, first: u32, last: u32, whole: bool) -> Queue<Output> {
     let rows = last.checked_sub(first).expect("ordered revision range").checked_add(1).expect("nonzero revision range");
     let Some(bytes) = load_bytes(&env.limits, rows) else {
         return answer(recipient.destination, Answer::None(Why::Busy));
@@ -1025,7 +1021,7 @@ pub(crate) fn restore_load(
     first: u32,
     last: u32,
     party: u64,
-) -> Option<Queue<Request>> {
+) -> Option<Queue<Output>> {
     let rows = last.checked_sub(first)?.checked_add(1)?;
     if core.loads.read_slots_full()
         || core.loads.reads() >= env.limits.load_slots
@@ -1041,7 +1037,7 @@ pub(super) fn restore_loaded(
     work: &mut Queue<crate::routing::Work>,
     name: Token,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("pending restore page");
     pending.destination = super::Destination::Done;
     let range = pending.range.clone();
@@ -1089,17 +1085,15 @@ mod tests {
 
     fn metadata_load(core: &mut Core, env: &Env<Limits>) -> Token {
         let mut out = revision_metadata(core, env, REPLY, SIGN_IN, PROJECT, REVISION);
-        let Some(Request::Held(held)) = out.pop() else { panic!("metadata load") };
-        let crate::Held::Store(engine_store::Out::Load { load, .. }) = *held else { panic!("metadata load") };
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("metadata load") };
+        let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("metadata load") };
         assert!(out.is_empty());
         load
     }
 
-    fn read_answer(mut out: Queue<Request>) -> Answer {
-        let Some(Request::Held(held)) = out.pop() else { panic!("metadata answer") };
-        let crate::Held::Party(crate::engine::party::Out::Read { reply, answer }) = *held else {
-            panic!("metadata answer")
-        };
+    fn read_answer(mut out: Queue<Output>) -> Answer {
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("metadata answer") };
+        let Peer::Party(crate::engine::party::Out::Read { reply, answer }) = held else { panic!("metadata answer") };
         assert_eq!(reply, REPLY);
         assert!(out.is_empty());
         answer
@@ -1397,8 +1391,8 @@ mod tests {
                 people::Proposer::Task(PROPOSER),
                 PROPOSAL + 1,
             );
-            let Some(Request::Held(held)) = out.pop() else { panic!("proposal load") };
-            let crate::Held::Store(engine_store::Out::Load { load, .. }) = *held else { panic!("proposal load") };
+            let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("proposal load") };
+            let Peer::Store(engine_store::Out::Load { load, .. }) = held else { panic!("proposal load") };
             core.people = metadata_core(role).0.people;
             env.wall = wall;
             let out = crate::reads::loaded(

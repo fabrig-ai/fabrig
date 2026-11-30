@@ -6,7 +6,7 @@ use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Time, Token, Wall};
 
-use crate::{Core, Event, Limits, Request, routing::Work};
+use crate::{Core, CoreEvent, Limits, Output, routing::Work};
 
 impl Core {
     pub(crate) fn job_declaration(&self, kind: u32) -> Option<jig_domain_link::JobBound> {
@@ -29,14 +29,14 @@ pub(crate) fn activate(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let task = context.task;
     let Some(_) = super::preparation::begin(core, task) else {
-        work.push(Work::Event(Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
         return Queue::uncapped();
     };
     assert!(core.contexts.insert(task, context).is_ok(), "bounded activation context");
-    work.push(Work::Event(Event::Tasks(tasks::Event::Prepare {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Prepare {
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Acknowledge)),
         task,
     })));
@@ -129,7 +129,7 @@ pub(crate) fn prepared(
     context: Box<tasks::RunContext>,
     attempt: u64,
     writes: Box<[authority::Write]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let task = context.task;
     match admission(core, &context, env.wall, writes) {
         Ok(()) => {}

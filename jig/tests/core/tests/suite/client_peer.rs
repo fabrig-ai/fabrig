@@ -31,15 +31,17 @@ fn client_world() -> (World, u64) {
     else {
         panic!("sign-in succeeded");
     };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     (world, sign_in)
 }
 
 fn chat(world: &mut World, sign_in: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::chat(world, 1, Box::from(&b"hello from a client"[..]));
             jig_domain_contract::ops::Act {
@@ -66,7 +68,7 @@ fn a_client_answer_and_read_wait_for_the_engines_commit_completion() {
     chat(&mut world, sign_in);
     assert!(world.store.applied > before, "the store made the transaction durable");
     assert!(world.client_peer.as_ref().expect("client peer").delivered.is_empty(), "no answer skips the journal");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(45_102)), sign_in },
         read: reads::Read::Frame,
     })));
@@ -89,7 +91,7 @@ fn a_client_watch_coalesces_until_its_delivery_is_taken() {
     let task = world.assignments.first().expect("the independent worker received a chat").0;
     world.client_peer.as_mut().expect("client peer").delivered.clear();
     let watcher = Token::new(45_103);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher,
         sign_in,
         subject: documents::Watched::Task { task },
@@ -97,7 +99,7 @@ fn a_client_watch_coalesces_until_its_delivery_is_taken() {
     })));
     assert_eq!(world.client_peer.as_ref().expect("client peer").delivered.len(), 1);
     world.client_peer.as_mut().expect("client peer").delivered.clear();
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(45_104)), sign_in, key: [46; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -115,18 +117,18 @@ fn a_client_watch_coalesces_until_its_delivery_is_taken() {
         root::Delivery::Party(core::engine::party::Out::Delivery { watcher: delivered, .. }) if *delivered == watcher))
     );
     world.client_peer.as_mut().expect("client peer").delivered.clear();
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     assert!(
         world.client_peer.as_ref().expect("client peer").delivered.iter().any(|(_, receipt)| matches!(receipt,
         root::Delivery::Party(core::engine::party::Out::Delivery { watcher: delivered, .. }) if *delivered == watcher))
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch { watcher })));
     assert!(
         !world.client_peer.as_ref().expect("client peer").delivered.iter().any(|(_, receipt)| matches!(receipt,
         root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher: ended, .. }) if *ended == watcher)),
         "closing preserves the outstanding delivery obligation"
     );
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     assert!(world.client_peer.as_ref().expect("client peer").delivered.iter().any(|(_, receipt)| matches!(receipt,
         root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher: ended, .. }) if *ended == watcher)));
 }
@@ -136,7 +138,7 @@ fn a_client_watch_refusal_is_immediate_without_a_store_commit() {
     let (mut world, _) = client_world();
     let before = world.store.applied;
     let watcher = Token::new(45_105);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: u64::MAX,
         subject: documents::Watched::Frame,
@@ -162,7 +164,7 @@ fn a_watched_task_query_is_delivered_again_when_its_task_ends() {
         ..jig_test_profile::fixtures::own_tasks()
     };
     world.client_peer.as_mut().expect("configured fixture").delivered.clear();
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(QUERY_WATCHER),
         sign_in,
         subject: documents::Watched::Query { query },
@@ -175,12 +177,12 @@ fn a_watched_task_query_is_delivered_again_when_its_task_ends() {
     };
     let documents::Document::Lines(value) = document.as_ref() else { panic!("task lines") };
     assert_eq!(value.lines.get(0).expect("configured fixture").chip.number, task);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(QUERY_WATCHER),
     })));
     world.client_peer.as_mut().expect("configured fixture").delivered.clear();
     let before = world.store.applied;
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(CANCEL_REPLY)),
@@ -193,7 +195,7 @@ fn a_watched_task_query_is_delivered_again_when_its_task_ends() {
         carrying: None,
         models: Box::new([]),
     })));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(QUERY_WATCHER),
     })));
     let (durable, root::Delivery::Party(core::engine::party::Out::Delivery { document, .. })) = world
@@ -223,13 +225,13 @@ const COMMITTED_TURN: u32 = 1;
 fn a_committed_turn_of_a_conversation_marks_the_query_listing_it() {
     let mut world = crate::read_support::world(1210);
     world.client_peer = Some(ClientPeer::default());
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(TURN_QUERY_WATCHER),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Query { query: jig_test_profile::fixtures::own_tasks() },
         window: documents::Window { rows: 1, after: None },
     })));
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(TURN_QUERY_WATCHER),
     })));
     world.client_peer.as_mut().expect("client peer").delivered.clear();

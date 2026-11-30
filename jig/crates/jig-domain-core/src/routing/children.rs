@@ -1,22 +1,25 @@
 //! Fleet and account outputs translated for the root, with sibling continuations
 //! (`domain/engine/vocabulary.md`, section 1.4).
 
-use crate::engine::host::Assemble;
-use crate::host_work::HostWork;
+use crate::engine::hosts::HostWork;
+use crate::engine::{
+    Peer, Request,
+    host::{Channel, Down},
+};
 use crate::{
-    Core, CoreRecord, Event, Held, Key, Limits, Now, Record, Request, Write,
+    Core, CoreEvent, CoreRecord, Key, Limits, Output, Record, Write,
     routing::{Work, task::tag_task_outputs},
 };
-use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract::{self as contract, resources};
 use jig_domain_fleet as fleet;
 use jig_domain_link::GrantTable;
+use jig_domain_link::LinkDown;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token};
 
-pub(crate) fn append_people(core: &mut Core, env: &Env<Limits>, event: people::Event, out: &mut Queue<Request>) {
+pub(crate) fn append_people(core: &mut Core, env: &Env<Limits>, event: people::Event, out: &mut Queue<Output>) {
     let mut work = Queue::uncapped();
     let mut routed = super::party::people::route_people(core, env, &mut work, event);
     assert!(work.is_empty(), "a keyed party terminal does not start a task route");
@@ -26,7 +29,7 @@ pub(crate) fn append_people(core: &mut Core, env: &Env<Limits>, event: people::E
     }
 }
 
-pub(crate) fn append_tasks(core: &mut Core, env: &Env<Limits>, event: tasks::Event, out: &mut Queue<Request>) {
+pub(crate) fn append_tasks(core: &mut Core, env: &Env<Limits>, event: tasks::Event, out: &mut Queue<Output>) {
     let mut child = Queue::uncapped();
     super::step::step_tasks(core, env, event, &mut child);
     if core.start_phase() == Some(crate::start::Phase::Link) {
@@ -64,7 +67,7 @@ pub(crate) fn tag_fleet(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     mut child: Queue<fleet::Request>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let mut pending = Queue::uncapped();
     for _ in 0..child.len() {
@@ -84,7 +87,7 @@ pub(crate) fn tag_fleet(
                 continue;
             }
             fleet::Request::ProgramTargets { source, workers } => {
-                work.push(Work::Event(Event::Account(accounts::Event::ProgramTargets { source, hosts: workers })));
+                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramTargets { source, hosts: workers })));
                 continue;
             }
             fleet::Request::ProgramSignedOut { source, worker, result } => {
@@ -94,23 +97,25 @@ pub(crate) fn tag_fleet(
                     fleet::ProgramResult::Lost => accounts::ProgramResult::Lost,
                     fleet::ProgramResult::Failed => accounts::ProgramResult::Failed,
                 };
-                work.push(Work::Event(Event::Account(accounts::Event::ProgramSignedOut {
+                work.push(Work::Event(CoreEvent::Account(accounts::Event::ProgramSignedOut {
                     source,
                     host: worker,
                     result,
                 })));
                 continue;
             }
-            fleet::Request::ReadUsage { channel, read, source } => {
-                Request::Held(Box::new(Held::ReadUsage { channel, read, source }))
-            }
+            fleet::Request::ReadUsage { channel, read, source } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::ReadUsage { read, source }),
+            ))),
             fleet::Request::UsageRead { read, outcome } => {
                 append_account(core, env, accounts::Event::UsageRead { read, outcome }, &mut out);
                 continue;
             }
-            fleet::Request::ReadList { channel, read, endpoint, grant } => {
-                Request::Held(Box::new(Held::ReadList { channel, read, endpoint, grant }))
-            }
+            fleet::Request::ReadList { channel, read, endpoint, grant } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::ReadList { read, endpoint, grant }),
+            ))),
             fleet::Request::ListRead { read, outcome } => {
                 let mut routed = super::party::dispatch::Routed::new(work);
                 super::lists::answered(core, env, &mut routed, read, outcome);
@@ -120,12 +125,20 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Sources { channel, sources } => Request::Held(Box::new(Held::Sources { channel, sources })),
-            fleet::Request::Pause { channel, mode } => Request::Held(Box::new(Held::PauseWorker { channel, mode })),
-            fleet::Request::Check { channel, name } => Request::Held(Box::new(Held::CheckSource { channel, name })),
-            fleet::Request::SignOut { channel, name } => Request::Held(Box::new(Held::SignOutSource { channel, name })),
+            fleet::Request::Sources { channel, sources } => {
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Sources { sources }))))
+            }
+            fleet::Request::Pause { channel, mode } => {
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Pause { mode }))))
+            }
+            fleet::Request::Check { channel, name } => {
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Check { name }))))
+            }
+            fleet::Request::SignOut { channel, name } => {
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::SignOut { name }))))
+            }
             fleet::Request::SignedOut { to, channel, name, result } => {
-                Request::Held(Box::new(Held::Party(crate::engine::party::Out::SourceSignedOut {
+                Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::SourceSignedOut {
                     to,
                     channel,
                     name,
@@ -137,24 +150,27 @@ pub(crate) fn tag_fleet(
             {
                 continue;
             }
-            fleet::Request::Acknowledge { channel, run, attempt } => {
-                Request::Held(Box::new(Held::Acknowledge { channel, run, attempt }))
-            }
-            fleet::Request::AcknowledgePart { channel, run, attempt, part } => {
-                Request::Held(Box::new(Held::AcknowledgePart { channel, run, attempt, part }))
-            }
+            fleet::Request::Acknowledge { channel, run, attempt } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::Acknowledge { run, attempt }),
+            ))),
+            fleet::Request::AcknowledgePart { channel, run, attempt, part } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::PartKept { run, attempt, part }),
+            ))),
             fleet::Request::PartBusy { channel, run, attempt, part } => {
-                Request::Held(Box::new(Held::PartBusy { channel, run, attempt, part }))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part })))
             }
-            fleet::Request::AcknowledgeTurn { channel, run, attempt, turn } => {
-                Request::Held(Box::new(Held::AcknowledgeTurn { channel, run, attempt, turn }))
-            }
+            fleet::Request::AcknowledgeTurn { channel, run, attempt, turn } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::TurnKept { run, attempt, turn }),
+            ))),
             fleet::Request::Cancel { channel, run, attempt } => {
-                Request::Held(Box::new(Held::Cancel { channel, run, attempt }))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Cancel { run, attempt }))))
             }
-            fleet::Request::Refuse { channel, hello } => Request::Held(Box::new(Held::Refuse { channel, hello })),
+            fleet::Request::Refuse { channel, hello } => Output::Host(HostWork::Refuse { channel, hello }),
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
-                Request::Held(Box::new(Held::TurnBusy { channel, run, attempt, turn }))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn })))
             }
             fleet::Request::Drop { part } => {
                 forget_answer_part(part, &mut out);
@@ -194,7 +210,7 @@ pub(crate) fn tag_fleet(
             fleet::Request::Refused { to, run, attempt, refusal: fleet::Refusal::Recheck } => {
                 let _answered = to.into_token();
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Recheck);
-                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
+                out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
                 let token = core.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
@@ -223,7 +239,7 @@ pub(crate) fn tag_fleet(
                 let _answered = to.into_token();
                 let _: Option<u64> = core.unreported_restored.remove(&run.raw());
                 core.remember_unpriced_terminal(run, attempt, tasks::End::Refused);
-                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
+                out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
                 let token = core.internal(super::flight::Internal::Acknowledge);
                 append_tasks(
                     core,
@@ -309,7 +325,7 @@ pub(crate) fn tag_fleet(
                 );
                 continue;
             }
-            fleet::Request::Assign { channel, kind, run, attempt, activation, assignment } => {
+            fleet::Request::Assign { channel, kind, run, attempt, .. } => {
                 let proof = core.proofs.get(&run.raw()).expect("assigned run has a claim");
                 assert!(proof.attempt == attempt.raw() && proof.host == kind, "placement follows the claimed kind");
                 if let Some(selected) = proof.placement {
@@ -337,21 +353,15 @@ pub(crate) fn tag_fleet(
                     for _ in 0..cancelled.len() {
                         pending.push(cancelled.pop().expect("cancelled placement outputs"));
                     }
-                    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
+                    out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
                     continue;
                 }
                 super::view::routes::touch_number(core, &env.limits, run.raw());
-                Request::Held(Box::new(Held::Assign { channel, run, attempt, activation, assignment }))
+                Output::Host(HostWork::Assign { channel, run, attempt })
             }
             fleet::Request::AssignJob { channel, run, attempt } => {
                 super::view::routes::touch_number(core, &env.limits, run.raw());
-                Request::Held(Box::new(Held::Assign {
-                    channel,
-                    run,
-                    attempt,
-                    activation: attempt.raw(),
-                    assignment: fleet::Assignment { turns: run, answered: run },
-                }))
+                Output::Host(HostWork::Assign { channel, run, attempt })
             }
             fleet::Request::Inbound { channel, run, attempt, message } => {
                 let (deliver, brings_news) = match core.relaying.remove(&run.raw()) {
@@ -387,19 +397,21 @@ pub(crate) fn tag_fleet(
                         Some(previous) => previous.max(message.number),
                         None => message.number,
                     });
-                    out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
+                    out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(
+                        proof.clone(),
+                    ))))));
                 }
-                out.push(Request::Held(Box::new(Held::Inbound { channel, run, attempt, message })));
+                out.push(Output::Port(Request::Held(Peer::Host(
+                    Channel(channel),
+                    Down::Message { run, attempt, word: message },
+                ))));
                 if let Some(relay) = crate::effects::relays::next(core, run.raw(), env.limits.tasks.run_inbox) {
-                    out.push(Request::Held(Box::new(relay)));
+                    out.push(Output::Host(relay));
                 }
                 continue;
             }
             fleet::Request::Asked { channel, run, attempt, number, answer } => {
-                Request::Now(Box::new(Now::Host(HostWork::Send {
-                    channel,
-                    down: jig_domain_link::LinkDown::Asked { run, attempt, number, answer },
-                })))
+                Output::Host(HostWork::Send { channel, down: LinkDown::Asked { run, attempt, number, answer } })
             }
             fleet::Request::Undelivered { run, .. } => {
                 let _pending = core.relaying.remove(&run.raw());
@@ -434,9 +446,10 @@ pub(crate) fn tag_fleet(
                 append_account(core, env, accounts::Event::Refused { account, code, reason }, &mut out);
                 continue;
             }
-            fleet::Request::Grant { channel, run, attempt, grant } => {
-                Request::Held(Box::new(Held::Grant { channel, run, attempt, grant }))
-            }
+            fleet::Request::Grant { channel, run, attempt, grant } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::Grant { run, attempt, grant }),
+            ))),
             fleet::Request::Parted { run, attempt, part } => {
                 let mut kept = core.keep_part(crate::PartRecord {
                     key: crate::PartKey { task: run.raw(), attempt: attempt.raw(), number: part.number },
@@ -495,12 +508,9 @@ pub(crate) fn tag_fleet(
     out
 }
 
-pub(crate) fn forget_answer_part(part: Option<(contract::Connector, Token)>, out: &mut Queue<Request>) {
+pub(crate) fn forget_answer_part(part: Option<(contract::Connector, Token)>, out: &mut Queue<Output>) {
     if let Some((connector, part)) = part {
-        out.push(crate::vocabulary::connector_ask(
-            connector.0,
-            contract::Ask::Resources(resources::Ask::Forget { part }),
-        ));
+        out.push(Output::Port(Request::Ask(connector, contract::Ask::Resources(resources::Ask::Forget { part }))));
     }
 }
 
@@ -523,7 +533,7 @@ fn run_failed(now: Time, turned: fleet::Turned) -> accounts::Event {
     }
 }
 
-fn append_account(core: &mut Core, env: &Env<Limits>, event: accounts::Event, out: &mut Queue<Request>) {
+fn append_account(core: &mut Core, env: &Env<Limits>, event: accounts::Event, out: &mut Queue<Output>) {
     let mut work = Queue::uncapped();
     let mut routed = route_account(core, env, &mut work, event);
     assert!(work.is_empty(), "a run's account turn answers no party");
@@ -538,7 +548,7 @@ pub(crate) fn tag_account(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     mut child: Queue<accounts::Request>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     for _ in 0..child.len() {
         match child.pop().expect("account output count") {
@@ -599,16 +609,13 @@ pub(crate) fn tag_account(
                 append_fleet(core, env, work, fleet::Event::SignOutProgram { source, name }, &mut out);
             }
             accounts::Request::Granted { grant } => {
-                let mut routed = route_fleet(
+                append_fleet(
                     core,
                     env,
                     work,
                     fleet::Event::Grant { grant: super::sibling_routes::fleet_grant(grant) },
+                    &mut out,
                 );
-                for _ in 0..routed.len() {
-                    let request = routed.pop().expect("grant output count");
-                    out.push(request);
-                }
             }
             // The accounts' component starts a party's sign-in and revokes a signed-out
             // record (accounts.md, 3.3 and section 5), as it grants and releases.
@@ -621,12 +628,16 @@ pub(crate) fn tag_account(
                 } else if let accounts::Request::Component(accounts::ToComponent::Close) = &request {
                     core.people.cancel_moves(None);
                 }
-                out.push(Request::Now(Box::new(Now::Account(request))));
+                out.push(Output::Port(Request::Now(Peer::Account(request))));
             }
             // The accounts family (protocol/store/keys.md, 1.4 item 9) keeps each record in the
             // decision that changes it.
-            accounts::Request::Save { record } => out.push(Request::Write(Write::Save(Record::Accounts(record)))),
-            accounts::Request::Erase { key } => out.push(Request::Write(Write::Erase(Key::Accounts(key)))),
+            accounts::Request::Save { record } => {
+                out.push(Output::Port(Request::Write(Write::Save(Record::Accounts(record)))));
+            }
+            accounts::Request::Erase { key } => {
+                out.push(Output::Port(Request::Write(Write::Erase(Key::Accounts(key)))));
+            }
             // People keeps the answer under the party's key, and replies once it is durable.
             accounts::Request::Answer { request, answer } => {
                 let outcome = super::party::account_requests::outcome(core, answer);
@@ -636,7 +647,7 @@ pub(crate) fn tag_account(
                 if let Some(number) = unused {
                     out.push(super::application_routes::unused(number));
                 }
-                work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+                work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
             }
         }
     }
@@ -706,7 +717,7 @@ pub(crate) fn route_account(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: accounts::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let accounts::Event::Change {
         holder: accounts::Holder::Party(party),
         change:
@@ -815,7 +826,7 @@ pub(crate) fn route_fleet(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     mut event: fleet::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let fleet::Event::Start { run, attempt, placement: Some(placement), .. } = &event
         && !core.fleet.placement_available(*placement)
     {
@@ -836,7 +847,7 @@ pub(crate) fn route_fleet(
             },
             &mut out,
         );
-        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Dropped { task: run.raw() }))));
+        out.push(Output::Host(HostWork::DropAssignment { task: run.raw() }));
         return out;
     }
     if let fleet::Event::StartJob { job, adopt: false, .. } = &mut event {
@@ -920,7 +931,7 @@ pub(crate) fn route_fleet(
     tag_fleet(core, env, work, out)
 }
 
-pub(crate) fn route_projection_settled(core: &mut Core, goal: u64, connector: u16) -> Queue<Request> {
+pub(crate) fn route_projection_settled(core: &mut Core, goal: u64, connector: u16) -> Queue<Output> {
     let mut out = Queue::uncapped();
     crate::effects::projections::settled(core, goal, connector, &mut out);
     out
@@ -933,7 +944,7 @@ fn claim_source(
     attempt: Token,
     source: u32,
     terminal: bool,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) -> bool {
     if !has_source(core, run, attempt, source) {
         return false;
@@ -944,7 +955,7 @@ fn claim_source(
         if terminal {
             proof.account_terminal = true;
         }
-        out.push(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone())))));
+        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     }
     true
 }
@@ -1032,7 +1043,7 @@ pub(crate) fn append_fleet(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: fleet::Event,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let mut routed = route_fleet(core, env, work, event);
     for _ in 0..routed.len() {

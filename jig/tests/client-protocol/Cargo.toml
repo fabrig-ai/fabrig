@@ -46,6 +46,7 @@ disallowed_macros = "deny"
 disallowed_methods = "deny"
 
 [dev-dependencies]
+jig-domain-link.workspace = true
 jig-domain-notes.workspace = true
 jig-protocol-transcript.workspace = true
 smith-transcript.workspace = true

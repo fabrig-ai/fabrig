@@ -7,7 +7,6 @@ use crate::{
     stories::Story,
     world::{self, Store},
 };
-use jig_domain_core as core;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_protocol_worker_wire as wire;
@@ -206,18 +205,16 @@ impl Judge {
                             },
                             self.expires,
                         );
-                        engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(core::Event::Fleet(
-                            fleet::Event::ReadList {
-                                read: READ,
-                                endpoint: self.endpoint,
-                                grant: Grant {
-                                    account: ACCOUNT,
-                                    generation: GENERATION,
-                                    form: Form::Credential(self.scheme),
-                                    valid: Duration::from_secs(1),
-                                },
+                        engine.scripted_inputs().push(crate::drive::fleet_command(fleet::Event::ReadList {
+                            read: READ,
+                            endpoint: self.endpoint,
+                            grant: Grant {
+                                account: ACCOUNT,
+                                generation: GENERATION,
+                                form: Form::Credential(self.scheme),
+                                valid: Duration::from_secs(1),
                             },
-                        )));
+                        }));
                         self.asked = true;
                     }
                     for (_, kind, bytes) in host.wire.frames.iter().skip(self.observed) {
