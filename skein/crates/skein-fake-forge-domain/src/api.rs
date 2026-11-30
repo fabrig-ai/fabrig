@@ -436,6 +436,9 @@ pub enum Git {
     /// objects. `None` keeps the unconditional fast-forward behavior.
     /// Answered by [`Answer::Pushed`].
     Push { branch: Box<[u8]>, commit: u64, expected: Option<u64> },
+    /// Moves an existing `branch` even when not a fast-forward, but only
+    /// over its exact `expected` head. Answered by [`Answer::Pushed`].
+    PushWithLease { branch: Box<[u8]>, commit: u64, expected: u64 },
     /// Creates `branch` at `commit`, which the repository has, only if it is
     /// nowhere. Answered by [`Answer::Branch`].
     Create { branch: Box<[u8]>, commit: u64 },

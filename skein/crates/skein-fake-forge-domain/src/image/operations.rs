@@ -288,6 +288,12 @@ fn put_git(out: &mut Sink, git: &Git) {
             out.bytes(branch);
             out.u64(*commit);
         }
+        Git::PushWithLease { branch, commit, expected } => {
+            out.u8(5);
+            out.bytes(branch);
+            out.u64(*commit);
+            out.u64(*expected);
+        }
         Git::PushNew { branch, commit } => {
             out.u8(4);
             out.bytes(branch);
@@ -314,6 +320,11 @@ fn get_git(input: &mut Reader<'_>, limits: &Limits) -> Result<Git, Refusal> {
         }),
         3 => Ok(Git::Create { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
         4 => Ok(Git::PushNew { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
+        5 => Ok(Git::PushWithLease {
+            branch: bytes(input, limits.name_bytes, "push branch")?,
+            commit: u64(input)?,
+            expected: u64(input)?,
+        }),
         _tag => Err(Refusal::Malformed("landing git")),
     }
 }

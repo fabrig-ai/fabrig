@@ -1,5 +1,6 @@
 //! The actual service, native client and hosted programs on the crashing machine.
 mod box_listener;
+pub mod chat_landed;
 pub mod fixtures;
 pub mod golden;
 pub mod held_program;

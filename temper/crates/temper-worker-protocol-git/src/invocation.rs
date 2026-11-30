@@ -1,4 +1,5 @@
 //! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
+pub use crate::copies::Command as CopyCommand;
 pub use crate::projection::Step as Project;
 use crate::{Identity, contents, tree_merge};
 use alloc::boxed::Box;

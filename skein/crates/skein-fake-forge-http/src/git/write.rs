@@ -73,6 +73,12 @@ pub(super) fn call(json: &mut Encoder, call: &Call) -> Result<(), writer::Refusa
                 number(json, b"expected", *expected);
             }
         }
+        Call::PushWithLease { repository, branch, commit, expected } => {
+            text(json, b"repository", repository);
+            text(json, b"branch", branch);
+            number(json, b"commit", *commit);
+            number(json, b"lease", *expected);
+        }
         Call::Branch { repository, branch } => {
             text(json, b"repository", repository);
             text(json, b"branch", branch);

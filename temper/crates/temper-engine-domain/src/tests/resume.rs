@@ -341,15 +341,19 @@ fn watch_root((mut domain, env): (Domain, Env<Limits>)) -> (Domain, Env<Limits>)
     (domain, env)
 }
 
-#[test]
-fn a_projection_feed_then_committed_resume_delivers_the_watch() {
+fn make_projection_goal(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    words: &[u8],
+    before_goal: Option<jig_domain_tasks::Event>,
+) -> (crate::Decision, u64) {
     use jig_domain_tasks as tasks;
-    let (mut domain, env) = watched_root();
     let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let core_env = crate::limits::environment_core(env);
     let mut authority = jig_domain_core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
     authority.budget.spend = 100;
-    for event in [
+    for event in before_goal.into_iter().chain([
         tasks::Event::OpenPeriod {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 2)),
             project: 1,
@@ -377,7 +381,7 @@ fn a_projection_feed_then_committed_resume_delivers_the_watch() {
                 spec: tasks::Spec {
                     job: None,
                     asks: false,
-                    words: b"goal".as_slice().into(),
+                    words: words.into(),
                     parameters: Box::new([]),
                     inputs: Box::new([]),
                 },
@@ -393,14 +397,17 @@ fn a_projection_feed_then_committed_resume_delivers_the_watch() {
                 tracked: Some(0),
             }]),
         },
-    ] {
-        let requests = jig_domain_core::step(
-            domain.engine.core_mut(),
-            &crate::limits::environment_core(&env),
-            jig_domain_core::Event::Tasks(event),
-        );
-        crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
+    ]) {
+        let requests = jig_domain_core::step(domain.engine.core_mut(), &core_env, jig_domain_core::Event::Tasks(event));
+        crate::tests::route_requests_for_test(domain, env, &mut decision, requests);
     }
+    (decision, goal)
+}
+
+#[test]
+fn a_projection_feed_then_committed_resume_delivers_the_watch() {
+    let (mut domain, env) = watched_root();
+    let (mut decision, _) = make_projection_goal(&mut domain, &env, b"goal", None);
     crate::route::route_into(&mut domain, &env, &mut decision);
     let mut immediate = Queue::uncapped();
     crate::domain::close(&mut domain, &env, decision, &mut immediate);
@@ -479,65 +486,12 @@ fn stop_from_settled_still_releases_the_drain_terminal() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "the exhaustive output rejection includes public forge requests")]
 fn stopping_continues_projection_deferred_finishing_without_new_commits() {
     use jig_domain_core as core;
-    use jig_domain_tasks as tasks;
     let (mut domain, env) = watched_root();
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).unwrap();
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let (mut decision, goal) =
+        make_projection_goal(&mut domain, &env, b"queued goal before Stop", Some(jig_domain_tasks::Event::Restored));
     let core_env = crate::limits::environment_core(&env);
-    let mut authority = core::task_authority(&domain.engine.core().authority.policy(1).unwrap().ceiling);
-    authority.budget.spend = 100;
-    for event in [
-        tasks::Event::Restored,
-        tasks::Event::OpenPeriod {
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 2)),
-            project: 1,
-            period: 1,
-            budget: 100,
-        },
-        tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
-            creator: tasks::Party::Deployment { project: 1 },
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                number: goal,
-                project: 1,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"queued goal before Stop".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                deadline: tasks::Deadline::Named,
-                authority,
-                numbers: tasks::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 1 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: Some(0),
-            }]),
-        },
-    ] {
-        let requests = core::step(domain.engine.core_mut(), &core_env, core::Event::Tasks(event));
-        crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
-    }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
     let requests = core::step(domain.engine.core_mut(), &core_env, core::Event::Application(application::In::Stopping));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);

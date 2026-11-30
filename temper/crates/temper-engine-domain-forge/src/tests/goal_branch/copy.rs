@@ -5,6 +5,56 @@ const COPY: &[u8] = b"temper/7/p8";
 const OFFER: &[u8] = b"temper/7/o8";
 const OFFER_TAKING: u64 = TAKING + 1;
 const OFFER_CLOSING: u64 = CLOSING + 1;
+fn marked_copy(requests: &[Request]) {
+    assert!(requests.contains(&Request::Marked { tasks: Box::new([copy_subject(HOLDER)]) }), "{requests:?}");
+}
+
+#[test]
+fn copy_subjects_are_disjoint_from_other_forge_subjects() {
+    let tasks = [HOLDER, u64::from(u32::MAX), (1_u64 << 63_u32) - 1];
+    for task in tasks {
+        let subject = copy_subject(task);
+        assert_eq!(copy_task(subject), Some(task));
+        for bare in tasks {
+            assert_ne!(subject, bare);
+            assert_eq!(copy_task(bare), None);
+        }
+        for project in [0, adopted().project, u32::MAX] {
+            for other in [
+                drafts_subject(project),
+                status_subject(project),
+                changes_subject(project),
+                landings_subject(project, false),
+                landings_subject(project, true),
+                follows_subject(project),
+            ] {
+                assert_ne!(subject, other);
+                assert_eq!(copy_task(other), None);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_copy_subject_is_not_a_forge_panel() {
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    let mut change = fixtures::opening_row();
+    let subject = copy_subject(HOLDER);
+    change.task = subject;
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(change)) });
+    assert_eq!(
+        d.document(
+            subject,
+            jig_domain_people::ApplicationScope::Project(adopted().project),
+            1,
+            env().wall,
+            &env().limits,
+        ),
+        None
+    );
+}
+
 fn record() -> CopyRecord {
     CopyRecord::new(HOLDER, tag(REPO.forge, REPO.repository), TIP)
 }
@@ -57,6 +107,7 @@ fn a_copy_is_taken_only_after_both_refs_use_one_landing_read() {
     let saved = landing_tip(&mut d);
     let record = Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(record())) };
     assert!(saved.contains(&record), "{saved:?}");
+    marked_copy(&saved);
     assert!(d.copy_waiting(HOLDER));
     made_at(&mut d, TAKING, COPY);
     assert!(d.copy_waiting(HOLDER));
@@ -116,6 +167,7 @@ fn cancelling_a_copy_deletes_even_an_already_absent_ref() {
     fixtures::answer(&mut d, call, Ok(Answer::Done));
     let settled = outputs(&mut d, Event::ContinueRelease { task: HOLDER, entry: OFFER_CLOSING });
     assert!(settled.contains(&Request::Erase { key: Key::Copy(HOLDER) }), "{settled:?}");
+    marked_copy(&settled);
     assert!(settled.contains(&Request::Up(contract::Up::Effects(contract::effects::Up::Released { task: HOLDER }))));
 }
 
@@ -243,7 +295,9 @@ fn the_copy_accepts_its_live_holder_and_settles_only_its_own_head() {
     claim_copy(&mut d, ATTEMPT, None);
     admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush::default()).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().copy_head, TIP);
-    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    let mut out = Queue::uncapped();
+    d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut out);
+    marked_copy(&out.into_boxed());
     let copy = d.copy(HOLDER).unwrap();
     assert_eq!((copy.copy_head, copy.offer_head, copy.base, copy.offer.clone()), (AFTER, TIP, TIP, None));
 }
@@ -255,7 +309,9 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let offer = CopyPush { offer: Some(facts()), rewind: false, exit: None };
     admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
-    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
+    let mut out = Queue::uncapped();
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut out);
+    marked_copy(&out.into_boxed());
     let row = d.copy(HOLDER).unwrap();
     let OfferFacts { title, body, finish, .. } = facts();
     assert_eq!(
@@ -448,9 +504,13 @@ fn copy_idle_sweeps_at_most_hourly_and_keeps_the_latest_four_asks() {
     assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS - 1)), None);
     assert_eq!(d.copy_idle_candidate(Wall::from_nanos(HOUR_NS)), Some(HOLDER));
     for revision in 1..=5 {
-        assert!(d.keep_copy_ask(HOLDER, revision).is_some());
+        let mut out = Queue::uncapped();
+        assert!(d.keep_copy_ask(HOLDER, revision, &mut out));
+        marked_copy(&out.into_boxed());
     }
-    assert_eq!(d.keep_copy_ask(HOLDER, 5), None);
+    let mut out = Queue::uncapped();
+    assert!(!d.keep_copy_ask(HOLDER, 5, &mut out));
+    assert!(out.is_empty());
     assert_eq!(d.copy(HOLDER).unwrap().asks.as_ref(), &[2, 3, 4, 5]);
 }
 
@@ -542,7 +602,9 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             &mut Queue::uncapped(),
         )
         .unwrap();
-        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, &mut Queue::uncapped());
+        let mut out = Queue::uncapped();
+        d.observe(&name(OFFER), Some(NEXT), Actor::Writer, &mut out);
+        marked_copy(&out.into_boxed());
         let offer = view(&d).offer.unwrap();
         assert_eq!((offer.number, offer.commit, offer.saves_after), (2, NEXT, 0));
     }

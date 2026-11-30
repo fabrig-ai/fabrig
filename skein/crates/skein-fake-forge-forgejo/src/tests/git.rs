@@ -395,6 +395,34 @@ fn git_branch_moves_share_the_domain() {
     );
 }
 #[test]
+fn git_push_with_lease_checks_the_head_before_uploading_a_rewind() {
+    let mut h = fixtures::Harness::new(fixtures::config());
+    for message in [b"old".as_slice(), b"replacement"] {
+        ask(&mut h, &Call::CommitTree { parent: FIRST, merging: None, tree: tree(), message: boxed(message) });
+    }
+    let Answer::Stored(Some(replacement)) = answer(&h, Name::CommitTree) else { panic!("stored replacement") };
+    ask(&mut h, &Call::PushNew { repository: boxed(b"org/repo"), branch: boxed(b"work"), commit: SECOND });
+    assert_eq!(answer(&h, Name::PushNew), Answer::PushNew { existing: None });
+
+    for (expected, status, head) in [(FIRST, api::Pushed::Rejected, SECOND), (SECOND, api::Pushed::Pushed, replacement)]
+    {
+        let call = Call::PushWithLease {
+            repository: boxed(b"org/repo"),
+            branch: boxed(b"work"),
+            commit: replacement,
+            expected,
+        };
+        ask(&mut h, &call);
+        assert_eq!(answer(&h, Name::Push), Answer::Pushed(status));
+        assert_eq!(
+            h.domain.inspect(&h.fake_env.limits, b"org/repo", &api::Read::Branch { branch: boxed(b"work") }),
+            Ok(api::Answer::Commit(head))
+        );
+        assert_eq!(h.domain.has(b"org/repo").contains(&replacement), head == replacement);
+    }
+}
+
+#[test]
 fn git_push_new_uploads_and_reports_the_atomic_existing_head() {
     let mut h = fixtures::Harness::new(fixtures::config());
     assert!(Name::PushNew.repository() && Name::PushNew.writes());

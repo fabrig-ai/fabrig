@@ -257,6 +257,14 @@ pub trait Parts: core::fmt::Debug {
     fn task_details_read(&self, _project: u32, _task: u64) -> Option<jig_client::Readable> {
         None
     }
+    /// Watch the supplemental document beside its task, for the offered condition.
+    fn task_details_watch(&self, _task: u64) -> Option<jig_client::Watchable> {
+        None
+    }
+    /// Whether this supplemental delivery shows a standing offer.
+    fn task_details_offered(&self, _record: &jig_client::Family) -> bool {
+        false
+    }
     fn task_details_text(&self, _page: &Readout, _out: &mut Text) {}
     fn task_details_json(&self, _page: &Readout, _out: &mut Encoder) {}
     /// Supplemental watches are read once and retained as family pages at their first delivery.

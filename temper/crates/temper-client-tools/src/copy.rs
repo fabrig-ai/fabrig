@@ -1,6 +1,6 @@
 //! The joined copy section of `task show` (temper/docs/design/domain/copies/README.md, 6).
 use crate::jig::render::Text;
-use jig_client::{Readable, Readout, contract as c};
+use jig_client::{Family, Readable, Readout, Watchable, contract as c};
 use skein_json::writer::Encoder;
 use skein_lib::{Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -10,13 +10,34 @@ pub(super) fn read(project: u32, task: u64) -> Readable {
     Readable::Family {
         scope: c::Scope::Project(project),
         window: c::Window { rows: 1, after: None },
-        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
     }
+}
+
+pub(super) fn watch(task: u64) -> Watchable {
+    let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task }) });
+    Watchable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 1, after: None },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+    }
+}
+
+pub(super) fn offered(record: &Family) -> bool {
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return false;
+    }
+    let Some(copy) = decode(&record.bytes) else { return false };
+    copy.offer.is_some()
 }
 
 fn record(page: &Readout) -> Option<w::CopyAnswer> {
     let Readout::Family { family: wire::FORGE, record: Some(record) } = page else { return None };
-    wire::decode_copy_answer(record, &w::CEILINGS)
+    decode(record)
+}
+
+fn decode(bytes: &[u8]) -> Option<w::CopyAnswer> {
+    wire::decode_copy_answer(bytes, &w::CEILINGS)
 }
 
 pub(super) fn text(page: &Readout, out: &mut Text) {

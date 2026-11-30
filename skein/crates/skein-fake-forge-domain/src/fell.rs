@@ -125,9 +125,10 @@ impl Fell {
             }
             Op::Git(git) => {
                 fell.commit = match git {
-                    Git::Push { commit, .. } | Git::PushNew { commit, .. } | Git::Create { commit, .. } => {
-                        Some(*commit)
-                    }
+                    Git::Push { commit, .. }
+                    | Git::PushWithLease { commit, .. }
+                    | Git::PushNew { commit, .. }
+                    | Git::Create { commit, .. } => Some(*commit),
                     Git::Fetch { want } => match want {
                         Want::Commit(commit) => Some(*commit),
                         Want::Branch(_) | Want::Default => None,

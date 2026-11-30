@@ -229,9 +229,143 @@ fn the_fake_box_writes_and_settles_the_farewell_draft() {
     }
 }
 
-fn document_reply(model: &crate::llm::Document, system: &str, request: &str, written: &str) -> (Value, Box<[u8]>) {
+#[test]
+fn the_fake_box_copy_chat_writes_delivers_and_replies() {
     use skein_fake_llm_domain::api::{Finish, Message, Part, Role};
-    let mut query = skein_fake_llm_domain::api::Query {
+    const CUE: &str = "Add a copy note to hello.";
+    const SYSTEM: &str = "## Task\n\nAdd a copy note to hello.";
+    const REQUEST: &str = "Begin the work your brief describes.";
+    let (temper, paths, peers) = fixture();
+    let docs = write(&temper, &paths, &peers).expect("rewrite init");
+    let document = json(&docs.llm);
+    let cued = document["cued"].as_array().expect("cued scripts");
+    assert_eq!(cued.iter().filter(|script| script["cue"] == CUE).count(), 1);
+    for script in cued.iter().chain(document["asked"].as_array().into_iter().flatten()) {
+        let cue = script["cue"].as_str().expect("cue text");
+        if cue != CUE {
+            assert!(!SYSTEM.contains(cue), "another cue matches the copy chat's system text: {cue}");
+            assert!(!cue.contains(CUE), "the copy chat's cue matches another script's cue: {cue}");
+        }
+    }
+    assert!(!document["asked"].as_array().into_iter().flatten().any(|script| script["cue"] == CUE));
+
+    let model = crate::llm::Document::decode(&docs.llm).expect("box scripts fit the model format").with_strict(true);
+    let mut query = document_query(SYSTEM, REQUEST);
+    for (tool, expected, output) in [
+        (
+            b"write".as_slice(),
+            json!({"path":"notes/copy.txt","content":"Written in the chat's own copy on the local fake box.\n"}),
+            b"Wrote notes/copy.txt".as_slice(),
+        ),
+        (
+            b"deliver".as_slice(),
+            json!({"fields":{"title":"Add a copy note","body":"Add notes/copy.txt, written in the chat's own copy."}}),
+            b"Offer 1 kept".as_slice(),
+        ),
+    ] {
+        let call = document_answer(&model, query.clone());
+        assert_eq!(call.finish, Finish::ToolCalls);
+        let [Part::ToolCall { id, name, arguments }] = call.parts.as_ref() else { panic!("one tool call: {call:?}") };
+        assert_eq!(name.as_ref(), tool);
+        assert_eq!(json(arguments), expected);
+        check_copy_call(name, arguments);
+        let mut messages = query.messages.into_vec();
+        messages.push(Message { role: Role::Assistant, parts: call.parts.clone() });
+        messages.push(Message {
+            role: Role::User,
+            parts: Box::new([Part::ToolOutput { id: id.clone(), output: output.into(), is_error: false }]),
+        });
+        query.messages = messages.into_boxed_slice();
+    }
+    let reply = document_answer(&model, query.clone());
+    assert_eq!(reply.finish, Finish::Stop);
+    let [Part::Text { text }] = reply.parts.as_ref() else { panic!("one text reply: {reply:?}") };
+    assert_eq!(
+        text.as_ref(),
+        b"I wrote notes/copy.txt in my copy and offered it to land. Accept the offer to land it."
+    );
+    let mut messages = query.messages.into_vec();
+    messages.push(Message { role: Role::Assistant, parts: reply.parts });
+    messages.push(Message { role: Role::User, parts: Box::new([Part::Text { text: b"Thanks.".as_slice().into() }]) });
+    query.messages = messages.into_boxed_slice();
+    let failure = document_result(&model, query).expect_err("a fourth turn is unscripted under strict");
+    assert_eq!(failure.report.code.as_ref(), b"no_script");
+    assert!(
+        core::str::from_utf8(&failure.message)
+            .expect("strict failure text")
+            .contains("past the 3 turns of the script cued \"Add a copy note to hello.\"")
+    );
+}
+
+fn check_copy_call(name: &[u8], arguments: &[u8]) {
+    use smith_domain::{llm, run, tools};
+    use smith_protocol_llm::{decode, decode_deliver, schemas_for_contract};
+    let limits = smith_shapes::workspace::decode_limits(&smith_shapes::workspace::TOOLS);
+    let delivery = run::outcome::ChangeSpec {
+        checks_must_pass: true,
+        fields: [
+            (b"title".as_slice(), 1024, false),
+            (b"body".as_slice(), 63_738, false),
+            (b"way".as_slice(), 32, true),
+        ]
+        .into_iter()
+        .map(|(name, max, optional)| run::outcome::FieldRule { name: name.into(), max, optional })
+        .collect(),
+    };
+    let prompt = llm::Prompt {
+        asker: llm::Asker::Main,
+        endpoint: llm::Endpoint(0),
+        affinity: llm::Affinity { key: [0; 16], thread: 0 },
+        model: b"gpt-6.1-sol".as_slice().into(),
+        effort: None,
+        speed: None,
+        system: Box::default(),
+        tools: tools::Grants { inspect: false, modify: true, shell: false },
+        namespace: tools::Namespace::One,
+        served: Box::new([llm::Served::Deliver]),
+        choice: llm::ToolChoice::Auto,
+        messages: Box::default(),
+        max_tokens: 8192,
+        purpose: llm::Purpose::Ordinary { guard: None },
+    };
+    let outcome = run::outcome::OutcomeSpec { change: None, verdicts: Box::default(), report: None, failure: None };
+    let schemas = schemas_for_contract(&prompt, &limits.stated, &outcome, Some(&delivery), 4096)
+        .expect("smith copy tool declarations");
+    let schema = schemas.iter().find(|schema| schema.name.as_ref() == name).expect("smith declares the scripted tool");
+    check_copy_arguments(&json(&schema.schema), &json(arguments));
+    if name == b"write" {
+        let call = decode(name, arguments, prompt.tools, &prompt.served, prompt.asker, &limits);
+        let llm::Decoded::Owned { call: tools::Call::Write { .. } } = call else { panic!("{call:?}") };
+    } else {
+        let call = decode_deliver(arguments, &delivery, &limits);
+        let llm::Decoded::Served { ask: run::Ask::Deliver { change } } = call else { panic!("{call:?}") };
+        assert_eq!(change.fields.len(), 2, "the copy delivery leaves the way to the project");
+    }
+}
+
+fn check_copy_arguments(schema: &Value, arguments: &Value) {
+    match schema["type"].as_str() {
+        Some("object") => {
+            let fields = arguments.as_object().expect("scripted object");
+            for name in schema["required"].as_array().expect("required fields") {
+                assert!(fields.contains_key(name.as_str().expect("field name")), "missing required field: {name}");
+            }
+            for (name, value) in fields {
+                check_copy_arguments(&schema["properties"][name], value);
+            }
+        }
+        Some("string") => {
+            let length = u64::try_from(arguments.as_str().expect("scripted text").len()).expect("text length");
+            assert!(length >= schema["minLength"].as_u64().unwrap_or(0));
+            assert!(length <= schema["maxLength"].as_u64().unwrap_or(u64::MAX));
+        }
+        _ => panic!("no smith schema for {arguments}: {schema}"),
+    }
+}
+
+fn document_query(system: &str, request: &str) -> skein_fake_llm_domain::api::Query {
+    use skein_fake_llm_domain::api::{Message, Part, Role};
+    skein_fake_llm_domain::api::Query {
         credential: Some(0),
         model: b"gpt-6.1-sol".as_slice().into(),
         system: system.as_bytes().into(),
@@ -243,7 +377,12 @@ fn document_reply(model: &crate::llm::Document, system: &str, request: &str, wri
         choice: skein_fake_llm_domain::api::ToolChoice::None,
         max_tokens: 8192,
         caching: skein_fake_llm_domain::api::Caching::Unscoped,
-    };
+    }
+}
+
+fn document_reply(model: &crate::llm::Document, system: &str, request: &str, written: &str) -> (Value, Box<[u8]>) {
+    use skein_fake_llm_domain::api::{Finish, Message, Part, Role};
+    let mut query = document_query(system, request);
     let call = document_answer(model, query.clone());
     assert_eq!(call.finish, Finish::ToolCalls);
     let [Part::ToolCall { id, name, arguments }] = call.parts.as_ref() else { panic!("one note call: {call:?}") };
@@ -266,9 +405,16 @@ fn document_answer(
     model: &crate::llm::Document,
     query: skein_fake_llm_domain::api::Query,
 ) -> skein_fake_llm_domain::api::Answer {
+    document_result(model, query).expect("successful answer")
+}
+
+fn document_result(
+    model: &crate::llm::Document,
+    query: skein_fake_llm_domain::api::Query,
+) -> Result<skein_fake_llm_domain::api::Answer, skein_fake_llm_domain::api::Failure> {
     use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
     let mut domain = model.domain(SEED);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: crate::llm::LIMITS };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: model.limits() };
     let mut out = Queue::with_capacity(1);
     skein_fake_llm_domain::step(
         &mut domain,
@@ -280,7 +426,7 @@ fn document_answer(
         skein_fake_llm_domain::fire(&mut domain, &env, &mut out);
     }
     match out.pop().expect("model answer") {
-        skein_fake_llm_domain::Request::Reply { result, .. } => result.expect("successful answer"),
+        skein_fake_llm_domain::Request::Reply { result, .. } => result,
         skein_fake_llm_domain::Request::Piece { .. } | skein_fake_llm_domain::Request::Hold { .. } => {
             panic!("whole answer")
         }

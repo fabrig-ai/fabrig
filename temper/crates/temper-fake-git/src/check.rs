@@ -5,8 +5,7 @@ use skein_lib::{Secret, base64};
 use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
-    copies,
-    invocation::{self, Command, Source},
+    invocation::{self, Command, CopyCommand, Source},
     reds::CheckCommand,
 };
 /// The name and email the commit's environment carries.
@@ -117,7 +116,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::Create { .. }
             | Command::CheckOut { .. }
             | Command::Clean
-            | Command::Copy(copies::Command::Clean)
+            | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::Contents(_)
@@ -131,7 +130,6 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::IsAncestor { .. }
             | Command::Project(_)
             | Command::Push { .. } => return Err(Refusal::Broken("author outside commit")),
-            Command::Copy(..) => return Err(Refusal::Usage),
         }
         let author = (take(&mut env, b"GIT_AUTHOR_NAME")?, take(&mut env, b"GIT_AUTHOR_EMAIL")?);
         if author != committer {
@@ -147,8 +145,17 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
         return Err(Refusal::Broken("commit author"));
     }
     let credential = if remote(&command).is_some()
-        || matches!(command, Command::CheckOut { .. } | Command::Merge { .. } | Command::MergeHistory { .. })
-        || (matches!(command, Command::IsAncestor { .. }) && env.contains_key(b"GIT_CONFIG_COUNT".as_slice()))
+        || matches!(
+            command,
+            Command::CheckOut { .. }
+                | Command::Merge { .. }
+                | Command::MergeHistory { .. }
+                | Command::Copy(CopyCommand::Replay { .. } | CopyCommand::Abort { .. })
+        )
+        || (matches!(
+            command,
+            Command::IsAncestor { .. } | Command::Unmerged | Command::Copy(CopyCommand::Quit | CopyCommand::Head)
+        ) && env.contains_key(b"GIT_CONFIG_COUNT".as_slice()))
     {
         Some(read_credential(&mut env, spawn)?)
     } else {
@@ -433,7 +440,41 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             Command::CheckOut { commit: invocation::object(commit)? }
         }
         [b"clean", b"-ffdxq"] => Command::Clean,
-        [b"clean", b"-ffdq"] => Command::Copy(copies::Command::Clean),
+        [b"clean", b"-ffdq"] => Command::Copy(CopyCommand::Clean),
+        [b"rebase", b"--quit"] => Command::Copy(CopyCommand::Quit),
+        [
+            b"-c",
+            b"remote.origin.promisor=true",
+            b"rebase",
+            b"--quiet",
+            b"--no-rebase-merges",
+            b"--no-autostash",
+            b"--no-update-refs",
+            b"--no-autosquash",
+            b"--no-fork-point",
+            b"--no-gpg-sign",
+            b"--reapply-cherry-picks",
+            b"--empty=keep",
+            b"--force-rebase",
+            b"--onto",
+            onto,
+            from,
+        ] => Command::Copy(CopyCommand::Replay { from: invocation::object(from)?, onto: invocation::object(onto)? }),
+        [b"rev-parse", b"--verify", b"HEAD"] => Command::Copy(CopyCommand::Head),
+        [b"-c", b"remote.origin.promisor=true", b"rebase", b"--abort"] => {
+            // The conflict report is sequence state, never part of argv.
+            Command::Copy(CopyCommand::Abort { files: Box::new([]), cut: false })
+        }
+        [b"ls-tree", b"-z", commit, b"--", b".temper/hooks"] => {
+            Command::Copy(CopyCommand::HookDirectory { commit: invocation::object(commit)? })
+        }
+        [b"ls-tree", b"-z", tree, b"--", b"deliver", b"finish"] => {
+            Command::Copy(CopyCommand::HookEntries { tree: invocation::object(tree)? })
+        }
+        // The prior deliver identity is sequence state, never part of argv.
+        [b"cat-file", b"blob", blob] => {
+            Command::Copy(CopyCommand::HookLink { blob: invocation::object(blob)?, hook: Box::default() })
+        }
         [b"-c", b"remote.origin.promisor=true", b"merge", b"--no-commit", b"--no-ff", b"--", theirs] => {
             Command::Merge { theirs: invocation::object(theirs)? }
         }

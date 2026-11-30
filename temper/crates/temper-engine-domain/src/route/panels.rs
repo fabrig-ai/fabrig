@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_core::engine::{In, Out};
 use jig_domain_people::ApplicationScope;
 use jig_domain_views as views;
+use temper_engine_domain_forge::{self as forge, Document};
 
 #[expect(clippy::too_many_arguments, reason = "the core document ask carries the watcher and its party")]
 #[expect(clippy::too_many_lines, reason = "one exhaustive document handoff includes core-derived findings")]
@@ -51,27 +52,20 @@ pub(crate) fn document(
     } else {
         None
     };
-    let mut panel = if let ApplicationScope::Project(project) = scope
-        && connector == domain.config.forge_connector
-        && domain.engine.core().people.role(party, project).is_some()
-        && let Some(filter) = temper_engine_domain_forge::findings::findings_filter(subject.raw(), project)
-    {
-        Some(temper_engine_domain_forge::Document::Findings(super::findings::document(domain, project, party, filter)))
-    } else if connector == domain.config.forge_connector {
-        domain.forge.document(subject.raw(), scope, party, env.wall, &env.limits.forge)
-    } else {
-        None
+    let (mut panel, why) = match panel(domain, env, connector, scope, subject.raw(), party) {
+        Ok(panel) => (panel, views::End::Gone),
+        Err(why) => (None, why),
     };
-    if let Some(temper_engine_domain_forge::Document::Changes(view)) = &mut panel {
+    if let Some(Document::Changes(view)) = &mut panel {
         crate::changes_from::fill(domain, env, decision, party, view);
     }
-    if let Some(temper_engine_domain_forge::Document::Decisions(view)) = &mut panel {
+    if let Some(Document::Decisions(view)) = &mut panel {
         crate::decided::fill(domain, env, decision, view);
     }
     let outcome = if panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
         views::Made::Ready
     } else {
-        views::Made::Gone { why: views::End::Gone }
+        views::Made::Gone { why }
     };
     let mut requests = crate::engine::step(
         &mut domain.engine,
@@ -104,20 +98,19 @@ pub(crate) fn document(
                         None => match forges.take() {
                             Some(forges) => Delivery::Forges { watcher, forges },
                             None => match panel.take().expect("one whole ready document") {
-                                temper_engine_domain_forge::Document::Change(panel) => {
-                                    Delivery::Panel { watcher, panel: Box::new(panel) }
-                                }
-                                document @ (temper_engine_domain_forge::Document::Landing(_)
-                                | temper_engine_domain_forge::Document::Landings(_)
-                                | temper_engine_domain_forge::Document::Devices(_)
-                                | temper_engine_domain_forge::Document::Follows(_)
-                                | temper_engine_domain_forge::Document::Aways(_)
-                                | temper_engine_domain_forge::Document::Decisions(_)
-                                | temper_engine_domain_forge::Document::Findings(_)
-                                | temper_engine_domain_forge::Document::Status(_)
-                                | temper_engine_domain_forge::Document::Drafts(_)
-                                | temper_engine_domain_forge::Document::Changes(_)
-                                | temper_engine_domain_forge::Document::Dismissals(_)) => {
+                                Document::Change(panel) => Delivery::Panel { watcher, panel: Box::new(panel) },
+                                document @ (Document::Landing(_)
+                                | Document::Landings(_)
+                                | Document::Devices(_)
+                                | Document::Follows(_)
+                                | Document::Aways(_)
+                                | Document::Decisions(_)
+                                | Document::Findings(_)
+                                | Document::Status(_)
+                                | Document::Drafts(_)
+                                | Document::Copy(_)
+                                | Document::Changes(_)
+                                | Document::Dismissals(_)) => {
                                     Delivery::ForgeDocument { watcher, document: Box::new(document) }
                                 }
                             },
@@ -135,6 +128,32 @@ pub(crate) fn document(
         panel.is_none() && forges.is_none() && trials.is_none() && approvals.is_none() && ways.is_none(),
         "every ready document was taken where it was made"
     );
+}
+
+fn panel(
+    domain: &Domain,
+    env: &Env<Limits>,
+    connector: u16,
+    scope: ApplicationScope,
+    subject: u64,
+    party: u64,
+) -> Result<Option<Document>, views::End> {
+    if connector != domain.config.forge_connector {
+        return Ok(None);
+    }
+    if let Some(task) = forge::copy_task(subject) {
+        // Deployment copy watches use the party's own scope; the holder supplies the project.
+        let scope = if scope == ApplicationScope::Own { ApplicationScope::Deployment } else { scope };
+        let copy = super::copy_read::document(domain, env, scope, task, party)?;
+        return Ok(Some(Document::Copy(copy)));
+    }
+    if let ApplicationScope::Project(project) = scope
+        && domain.engine.core().people.role(party, project).is_some()
+        && let Some(filter) = forge::findings::findings_filter(subject, project)
+    {
+        return Ok(Some(Document::Findings(super::findings::document(domain, project, party, filter))));
+    }
+    Ok(domain.forge.document(subject, scope, party, env.wall, &env.limits.forge))
 }
 
 fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::TrialRow]> {

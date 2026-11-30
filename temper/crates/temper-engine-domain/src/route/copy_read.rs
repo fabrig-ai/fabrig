@@ -12,26 +12,40 @@ pub(super) fn read(
     scope: people::ApplicationScope,
     task: u64,
 ) -> Option<Box<forge::CopyView>> {
-    let core = domain.core();
     let party = super::kinds::read_party(domain, env, sign_in)?;
-    let copy = domain.forge.copy(task)?;
-    let holder = domain.tasks().task(task)?;
+    document(domain, env, scope, task, party).ok()?
+}
+
+pub(super) fn document(
+    domain: &Domain,
+    env: &Env<Limits>,
+    scope: people::ApplicationScope,
+    task: u64,
+    party: u64,
+) -> Result<Option<Box<forge::CopyView>>, jig_domain_views::End> {
+    use jig_domain_views::End;
+    let holder = domain.tasks().task(task).ok_or(End::Gone)?;
     match scope {
         people::ApplicationScope::Project(project) if project == holder.project => {}
         people::ApplicationScope::Deployment => {}
-        people::ApplicationScope::Own | people::ApplicationScope::Project(_) => return None,
+        people::ApplicationScope::Own | people::ApplicationScope::Project(_) => return Err(End::NotAllowed),
     }
-    if !core.open_project(holder.project) || super::kinds::read_role(domain, party, holder.project).is_none() {
-        return None;
+    if !domain.core().open_project(holder.project) || super::kinds::read_role(domain, party, holder.project).is_none() {
+        return Err(End::NotAllowed);
     }
+    Ok(view(domain, env, holder))
+}
+
+fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Option<Box<forge::CopyView>> {
+    let copy = domain.forge.copy(holder.number)?;
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
     view.exits = read_exits(domain, holder.project);
     if let Some(offer) = &mut view.offer
         && offer.way.is_none()
         && offer.prompt.is_none()
         && let Some(text) = super::land_offer::legacy_change_text(domain, holder)
-        && let Some(context) = domain.tasks().run_context(task)
-        && let Some(recorded) = change::read(core, &context, text, None, domain.forge.charters().review)
+        && let Some(context) = domain.tasks().run_context(holder.number)
+        && let Some(recorded) = change::read(domain.core(), &context, text, None, domain.forge.charters().review)
     {
         offer.prompt = Some(landing_waits(&recorded.way.landing));
     }

@@ -46,12 +46,16 @@ fn charter(number: u32) -> settings::SizedValue {
 }
 
 fn root() -> (Domain, Env<RootLimits>) {
-    root_with_limits(resume_fixture::limits())
+    root_with_limits(&resume_fixture::limits())
 }
 
-fn root_with_limits(mut limits: RootLimits) -> (Domain, Env<RootLimits>) {
+fn root_with_limits(limits: &RootLimits) -> (Domain, Env<RootLimits>) {
+    root_with_config(resume_fixture::config(7), *limits)
+}
+
+fn root_with_config(config: crate::Config, mut limits: RootLimits) -> (Domain, Env<RootLimits>) {
     limits.tasks.charters = CHARTERS;
-    let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits);
+    let (mut domain, env) = resume_fixture::root_with_config_and_limits(config, &limits);
     domain.forge.give_settings_defaults(Box::new([
         settings::Stock { kind: 1, scope: 0, number: RULE, value: rule(true) },
         settings::Stock { kind: 3, scope: 0, number: 1, value: charter(2) },
