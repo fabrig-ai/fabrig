@@ -46,7 +46,7 @@ pub mod judgement {
     //! in the tree between parse phases, before the faults are reported.
     pub use crate::fault::Report;
     pub use crate::way_checks::find;
-    pub use crate::way_toml::{File, as_table, line, name_words};
+    pub use crate::way_toml::{File, as_table, line, name_words, open_toml};
     pub use crate::ways::{offer_names, offers, way, way_path};
 
     /// The path of the repository's offers and defaults.

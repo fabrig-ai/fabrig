@@ -955,6 +955,9 @@ fn finish_adoption(
         if row.home || (was_home && !stored.home) {
             crate::temper_revision::provisional(d, row.provider, owner);
         }
+        if row.project == stored.project {
+            crate::repository_revision::provisional(d, row.provider, owner);
+        }
         let project = stored.project;
         d.repositories.insert(row.provider, Box::new(stored.clone())).expect("adoption capacity checked");
         d.tier_ops.dirty |= !crate::tiers::configured_all(d, row.provider).is_empty();
@@ -1072,6 +1075,7 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
     crate::dismissed::erase_project(d, project, out_project);
     crate::status::erase_project(d, project, out_project);
     crate::temper_revision::erase_project(d, project, out_project);
+    crate::repository_revision::erase_project(d, project, out_project);
     crate::away::erase_project(d, project, out_project);
     crate::findings::erase_project(d, project, out_project);
     crate::drafts::erase_project(d, project, out_project);

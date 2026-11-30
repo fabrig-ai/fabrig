@@ -401,7 +401,12 @@ fn resolution(
         Ok(resolved) => resolved,
         Err(why) => return Err(Refusal::Unresolved(why)),
     };
-    if let Some(why) = super::kinds::work_signers(domain, project, &resolved.approvals) {
+    if let Some(why) = temper_engine_domain_translate::forge_people::work_signers(
+        &domain.core().people,
+        &domain.forge,
+        project,
+        &resolved.approvals,
+    ) {
         return Err(Refusal::Approval(why));
     }
     if let Some(grant) = grant

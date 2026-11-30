@@ -209,6 +209,15 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             commit: [1; 32],
             state: KeptState::Reading,
         }),
+        RecordKind::RepositoryRevision => Stored::RepositoryRevision(RepositoryRevision {
+            repository: REPO,
+            project: 1,
+            number: 0,
+            commit: None,
+            files: Box::new([]),
+            observed: 1,
+            refused: None,
+        }),
         RecordKind::DotTemperRevision => Stored::DotTemperRevision(DotTemperRevision {
             project: u32::try_from(n).unwrap(),
             number: 1,
@@ -1199,6 +1208,7 @@ fn landing_logs_restore_and_report_their_missing_repository() {
     let record = Stored::LandingLog(LandingLog {
         repository: REPO,
         landings: Box::new([LoggedLanding {
+            checks: None,
             tiers: Box::new([]),
             commit: [7; 32],
             branch: b"main".as_slice().into(),
@@ -1235,6 +1245,7 @@ fn landing_logs_restore_and_report_their_missing_repository() {
 #[test]
 fn landing_log_fields_fit_at_the_limit_and_refuse_one_more() {
     let landing = LoggedLanding {
+        checks: None,
         tiers: Box::new([]),
         commit: [7; 32],
         branch: vec![b'x'; usize::try_from(LIMITS.name_bytes).unwrap()].into(),

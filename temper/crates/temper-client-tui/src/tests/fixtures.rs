@@ -278,7 +278,11 @@ fn ways_setting(drafts: bool, way: u32) -> Box<[u8]> {
         usize::try_from(value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
     );
     value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-    wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) })
+    wire::setting_answer(&w::SettingAnswer {
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(writer.finish()),
+    })
 }
 
 pub fn ways_read(record: &[u8]) -> bool {

@@ -24,6 +24,7 @@ pub(crate) mod read_wait;
 #[path = "landing_follow.rs"]
 mod saved_follow;
 pub(crate) use saved_follow::rebuild;
+mod file_checks;
 pub(crate) mod members;
 mod temper_dir;
 pub(crate) mod timeout;
@@ -57,13 +58,14 @@ type ProjectLanding = (
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, LandingRow>,
-    pub(crate) unmade: Map<u64, crate::unmade::Readback>,
+    pub(crate) unmade: Map<u64, crate::unmade::Recovery>,
     memberships: Map<u64, u64>,
     memberships_unbuilt: bool,
     claims: Map<u64, u64>,
     pub(crate) due: Map<u64, Wall>,
     pub(crate) receipts: Map<ReceiptKey, Receipt>,
     pub(crate) projects: Map<u32, ProjectLanding>,
+    file_checks: Map<api::Repository, file_checks::Checks>,
     pub(crate) settings: Map<u32, crate::settings::ProjectLanding>,
     repairs: Map<u32, Result<crate::settings::Repairs, &'static [u8]>>,
     pub(crate) held: bool,
@@ -303,6 +305,7 @@ impl State {
             due: Map::with_capacity(l.landings),
             receipts: Map::with_capacity(receipt_slots(l).expect("receipt bounds")),
             projects: Map::with_capacity(l.judge_projects),
+            file_checks: Map::with_capacity(l.repositories),
             settings: Map::with_capacity(l.judge_projects),
             repairs: Map::with_capacity(l.judge_projects),
             held: false,
@@ -324,14 +327,37 @@ impl State {
         }
     }
     pub(crate) fn gates(&self, project: u32, repository: api::Repository) -> &[policy::Gate] {
-        if let Some((_, repositories, _, _, _, _, _)) = self.projects.get(&project) {
-            for row in repositories {
-                if row.repository == repository {
-                    return &row.gates;
-                }
+        match self.repository_gates(project, repository) {
+            Some(checks) => &checks.gates,
+            None => &[],
+        }
+    }
+    #[expect(clippy::manual_find, reason = "the step subset searches without iterator closures")]
+    fn repository_gates(&self, project: u32, repository: api::Repository) -> Option<&RepositoryGates> {
+        if let Some(checks) = self.file_checks(project, repository) {
+            return Some(&checks.gates);
+        }
+        let (_, repositories, _, _, _, _, _) = self.projects.get(&project)?;
+        for row in repositories {
+            if row.repository == repository {
+                return Some(row);
             }
         }
-        &[]
+        None
+    }
+    fn file_checks(&self, project: u32, repository: api::Repository) -> Option<&file_checks::Checks> {
+        let checks = self.file_checks.get(&repository)?;
+        if checks.project == project { Some(checks) } else { None }
+    }
+
+    fn settings_gates(&self, project: u32, repositories: &[RepositoryGates]) -> Box<[RepositoryGates]> {
+        let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded kind 5 repositories"));
+        for row in repositories {
+            if self.file_checks(project, row.repository).is_none() {
+                kept.push(row.clone()).expect("at most the retained settings");
+            }
+        }
+        kept.into_boxed()
     }
 }
 fn valid_tier(tier: &crate::Tier, limits: &Limits) -> bool {
@@ -420,7 +446,7 @@ impl Domain {
         };
         Err(skein_lib::bytes::concat(&[b"repairs are off in project ", number.as_bytes(), &suffix]))
     }
-    pub(crate) fn restore_landing_settings(&mut self) {
+    pub(crate) fn restore_landing_settings(&mut self, out: &mut Queue<Request>) {
         use crate::settings::{SettingSlot, Value};
         self.landing.repairs = Map::with_capacity(self.landing.limits.judge_projects);
         let mut projects = Map::uncapped();
@@ -437,6 +463,7 @@ impl Domain {
                 }
             }
         }
+        file_checks::restore(self, &mut projects, out);
         for (&project, ()) in &projects {
             let settings = match self.setting(4, project, 1) {
                 Some(value) => match &value.value {
@@ -462,7 +489,7 @@ impl Domain {
             };
             let gates = match self.setting(5, project, 1) {
                 Some(value) => match &value.value {
-                    Value::Gates(v) => v.repositories.clone(),
+                    Value::Gates(v) => self.landing.settings_gates(project, &v.repositories),
                     Value::Landing(_)
                     | Value::Rule(_)
                     | Value::Charter(_)
@@ -658,15 +685,29 @@ impl Domain {
     }
     /// A repository's configured gates and tiers in its project, if it has any.
     #[must_use]
-    #[expect(clippy::manual_find, reason = "the step subset searches without iterator closures")]
     pub fn repository_gates(&self, project: u32, repository: api::Repository) -> Option<&RepositoryGates> {
-        let (_, repositories, _, _, _, _, _) = self.landing.projects.get(&project)?;
-        for row in repositories {
-            if row.repository == repository {
-                return Some(row);
-            }
+        self.landing.repository_gates(project, repository)
+    }
+    /// Write out the kind 5 entry in force with this start's kind 4 tries.
+    #[must_use]
+    pub fn repository_ci(&self, project: u32, repository: api::Repository) -> Option<Box<[u8]>> {
+        if self.landing.file_checks(project, repository).is_some() {
+            return None;
         }
-        None
+        let checks = self.repository_gates(project, repository)?;
+        let file = crate::ci_checks::settings_ci(checks, self.landing_settings(project));
+        Some(temper_protocol_temper_dir::write_ci(&file))
+    }
+    /// The revision whose CI file supplied this start's gates and tiers.
+    #[must_use]
+    pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
+        Some(self.landing.file_checks.get(&repository)?.revision)
+    }
+    pub(crate) fn tier_retries(&self, project: u32, repository: api::Repository, tier: u16) -> Option<u8> {
+        *self.landing.file_checks(project, repository)?.tries.tiers.get(usize::from(tier))?
+    }
+    fn gate_tries(&self, project: u32, repository: api::Repository, gate: u16) -> Option<&crate::GateTries> {
+        self.landing.file_checks(project, repository)?.tries.gates.get(usize::from(gate))
     }
     /// The project's optional merge fallback (temper/docs/design/protocol/configuration/engine.md).
     #[must_use]
@@ -947,7 +988,17 @@ impl Domain {
         read_wait::last_advance(self, task)
     }
 
-    pub(crate) fn landing_gate_timeout(&self, project: u32) -> skein_lib::Duration {
+    pub(crate) fn landing_gate_timeout(
+        &self,
+        project: u32,
+        repository: api::Repository,
+        gate: u16,
+    ) -> skein_lib::Duration {
+        if let Some(tries) = self.gate_tries(project, repository, gate)
+            && let Some(ms) = tries.timeout_ms
+        {
+            return skein_lib::Duration::from_millis(ms);
+        }
         match self.landing.projects.get(&project) {
             Some((_, _, _, _, _, settings, _)) => settings.gate_timeout,
             None => policy::Project::DEFAULT.gate_timeout,
@@ -1335,6 +1386,7 @@ fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
         facts
             .push(policy::GateFacts {
                 blocking: gate.blocking,
+                retries: None,
                 key: None,
                 receipt: policy::Status::Unknown,
                 flight: policy::Flight::None,
@@ -3684,6 +3736,10 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let failed = fact.failed.get_mut(usize::from(number)).expect("gate failures");
             *failed = None;
             let fact = fact.gates.get_mut(usize::from(number)).expect("gate fact");
+            fact.retries = match d.gate_tries(row.landing.project, repository(member), number) {
+                Some(tries) => tries.retries,
+                None => None,
+            };
             let candidate = member.candidate.unwrap_or([0; 32]);
             fact.key = match d.landing.keys.get(&(p.task, position, number)) {
                 Some((tip, base, key)) if *tip == candidate && *base == if gate.base { member.base } else { None } => {
@@ -3739,7 +3795,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     if let Some(run) = &flight.run {
                         fact.run = run.number;
                     }
-                    let gate_timeout = d.landing_gate_timeout(row.landing.project);
+                    let gate_timeout = d.landing_gate_timeout(row.landing.project, repository(member), number);
                     if row.room.is_none()
                         && flight.outcome.is_none()
                         && flight.run.is_some()
@@ -5238,8 +5294,8 @@ fn remove_entry(row: &mut LandingRow, entry: u64, limits: &Limits) -> bool {
     removed
 }
 
-/// A held write leaves on explicit settlement rather than on its hold.
-pub(crate) fn not_made(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
+/// Explicit settlement retires a write without running the landing’s outcome policy.
+pub(crate) fn forget_entry(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
     if let Some(mut row) = d.landing.rows.get(&task).cloned()
         && remove_entry(&mut row, entry, &d.landing.limits)
     {
@@ -6084,6 +6140,7 @@ impl Domain {
             ])),
             policy::Hold::Turn => Some(concat(&[b"turn: ", &failure])),
             policy::Hold::Faults { member, gate } | policy::Hold::Timeout { member, gate, .. } => {
+                let number = gate;
                 let m = row.landing.members.get(usize::from(member))?;
                 let repo = self.repository(repository(m))?;
                 let proof = proof_key(m.gates.get(usize::from(gate))?.proof);
@@ -6113,10 +6170,7 @@ impl Domain {
                             if let Some(flight) = self.landing.flights.get(&key)
                                 && let Some(clock) = flight.clock
                             {
-                                let timeout = match self.landing.projects.get(&row.landing.project) {
-                                    Some((_, _, _, _, _, settings, _)) => settings.gate_timeout,
-                                    None => policy::Project::DEFAULT.gate_timeout,
-                                };
+                                let timeout = self.landing_gate_timeout(row.landing.project, repository(m), number);
                                 waiting = clock.ran(clock.at) <= timeout
                                     && (clock.waited(clock.at) >= self.landing.limits.change_policy.runner_wait
                                         || clock.seen == change::Execution::Waiting);
@@ -7442,6 +7496,7 @@ pub(crate) fn release_repository(
     for key in keys.into_boxed() {
         let _row = d.landing.flights.remove(&key).expect("collected landing.flights");
     }
+    d.landing.file_checks.remove(&repository);
     let mut projects = List::with_capacity(d.landing.projects.len());
     for (project, (_, repositories, _, _, _, _, _)) in &d.landing.projects {
         let mut kept = List::with_capacity(u32::try_from(repositories.len()).expect("bounded gate repositories"));

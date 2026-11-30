@@ -739,6 +739,12 @@ impl jig::render::Parts for Parts {
     fn setting_value(&self, kind: u32, bytes: &[u8], out: &mut skein_json::writer::Encoder) -> bool {
         crate::settings::render(kind, bytes, out)
     }
+    fn setting_details_text(&self, kind: u32, page: &jig_client::Readout, out: &mut jig::render::Text) {
+        crate::settings::details_text(kind, page, out);
+    }
+    fn setting_details_json(&self, kind: u32, page: &jig_client::Readout, out: &mut skein_json::writer::Encoder) {
+        crate::settings::details_json(kind, page, out);
+    }
     fn diagnostic_prefix(&self) -> &'static [u8] {
         DIAGNOSTIC_PREFIX
     }

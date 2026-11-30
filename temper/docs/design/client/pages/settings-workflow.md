@@ -177,6 +177,24 @@ Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), an
     no tiers' box. A section with no box isn't drawn. Nothing in it is a
     control: a follow changes by a proposal of kind 12, or by its owner's
     acts in `temper ctl` (`../../domain/forge/follows.md`, section 5).
+  - *Gates and tiers from files,* the `ways` panel's `files`
+    (`../forge/records.md`, *A project's ways*;
+    `../../domain/landing-settings.md`, 1.4), after What follows a
+    landing: a section "Gates and tiers from files", at its head's right,
+    small and muted, "a landing changes them, an owner signs"; a row a
+    `RepositoryFile`, in order: its `name` in the code face, then its
+    words: "Its gates and tiers come from .temper/ci.toml at C12." where
+    `taken` names a file, C12 its commit's first twelve hex digits, else
+    "Its gates and tiers come from its settings."; then, small and muted,
+    "C12 waits for the next start." where `stored` holds a file other
+    than `taken`'s, "Its file was removed at C12; its settings take over
+    at the next start." where `stored` is `absent` and `taken` names a
+    file, and "A read at C12 was refused: WORDS. The last good one
+    holds." where it has `refused`, its commit's, or "A read was
+    refused" where that has none. The rows' values are the gates and
+    tiers the path above draws. No row, no section; until the `ways`
+    read answers, none. Nothing in it is a control: the file changes by
+    a landing.
   - *Roles,* every agent the project's work runs
     (`../../draft/surfaces.md`, section 7): a section "Roles", at its head's
     right, small and muted, "every agent PROJECT runs"; a row a role of

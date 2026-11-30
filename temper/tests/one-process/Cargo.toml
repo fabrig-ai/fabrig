@@ -83,6 +83,7 @@ skein-codec.workspace = true
 skein-deflate.workspace = true
 skein-oauth-accounts.workspace = true
 skein-http.workspace = true
+skein-tls.workspace = true
 skein-push.workspace = true
 skein-fake-push.workspace = true
 skein-io.workspace = true

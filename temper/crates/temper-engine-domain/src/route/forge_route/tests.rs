@@ -825,7 +825,11 @@ fn forge_human_is_known_on_its_forge_and_is_not_its_writer() {
                 }),
             );
         }
-        assert_eq!(super::forge_human(&domain, project, forge, 1), counted, "key {key:?}, writer forge {writer_forge}");
+        assert_eq!(
+            super::forge_people::forge_human(&domain.core().people, &domain.forge, project, forge, 1),
+            counted,
+            "key {key:?}, writer forge {writer_forge}"
+        );
     }
 }
 
@@ -5023,6 +5027,39 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
     assert_eq!(*why, tasks::Hold::Stalled);
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("stall account") };
     assert!(skein_lib::bytes::find(words, b"stall bound").is_some());
+}
+
+#[test]
+fn an_expired_change_relay_holds_without_taking_the_offered_step() {
+    use super::{Work, forge, forge_change as change, tasks};
+    const WORDS: &[u8] =
+        b"no progress at producing for 30 minutes: waiting for message room to relay the answer to question 30";
+    let (mut domain, env, task) =
+        crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
+    offer_fixture_procedure(&mut domain, task);
+    let mut row = task_change_row(task, None);
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    hold.words = WORDS.into();
+    row.change.state = change::State::Held { was: Box::new(change::State::Producing { requested: true }), hold };
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    let attempt = domain.engine.core().tasks.task(task).expect("offered task").attempt;
+
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(forge::Request::ChangeRelayStalled { task });
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { .. }))) = domain.work.pop() else {
+        panic!("expiry takes a hold, not a relay step")
+    };
+    assert!(domain.work.is_empty());
+    connector_event(&mut domain, &env, connector, up);
+    let after = domain.engine.core().tasks.task(task).expect("held task");
+    assert_eq!(after.attempt, attempt);
+    let tasks::Phase::Held { why: tasks::Hold::Stalled, source: Some(source), .. } = &after.phase else {
+        panic!("ordinary stall hold, got {:?}", after.phase)
+    };
+    assert_eq!(source.as_ref(), &tasks::HoldSource::Account { connector: 0, entry: None, words: WORDS.into() });
 }
 
 #[test]

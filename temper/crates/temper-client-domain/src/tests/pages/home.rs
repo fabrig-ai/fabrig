@@ -1619,7 +1619,11 @@ fn needs_count_falls_when_answered_and_keeps_later_cards() {
     );
     event(
         &mut f.root,
-        Event::Act { action: Action::Pages(Act::Needs(pages::needs::Act::Undo { object: f::acts::QUESTION })) },
+        Event::Act {
+            action: Action::Pages(Act::Needs(pages::needs::Act::Undo {
+                subject: pages::needs::Subject::Object(f::acts::QUESTION),
+            })),
+        },
     );
     assert_eq!(
         home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,

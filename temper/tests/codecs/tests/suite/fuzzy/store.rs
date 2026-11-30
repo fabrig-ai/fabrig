@@ -383,6 +383,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
         None
     } else {
         Some(p::Run {
+            checks: None,
             number: rng.next_u64(),
             tip: [3; 32],
             key: [4; 32],
@@ -589,6 +590,7 @@ fn verification_row(
     let row = forge::Stored::LandingLog(forge::LandingLog {
         repository,
         landings: Box::new([forge::LoggedLanding {
+            checks: None,
             tiers: Box::new([]),
             commit: [7; 32],
             branch: temper_codecs_world::drawn(rng, LIMITS.name_bytes).into_boxed_slice(),

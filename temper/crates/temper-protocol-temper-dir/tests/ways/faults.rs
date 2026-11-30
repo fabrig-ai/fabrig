@@ -4,7 +4,7 @@ use temper_protocol_temper_dir::STOCK_LAND;
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment());
+    let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
     let (path, line, why) = wanted;
     assert_eq!(
         verdict.faults.as_ref(),
@@ -157,7 +157,7 @@ fn share_links_follow_charter_links_and_use_the_tree() {
     tree.file(OFFERS, b"offer = ['fast']\n");
     tree.file(".temper/ways/unlisted.toml", BASE.as_bytes());
     let (reading, _) = tree.read(FILE_BYTES);
-    let verdict = reading.judge(Home::Here, &deployment());
+    let verdict = reading.judge(Home::Here, &deployment(), &Signers::Owners);
     assert_eq!(
         verdict.faults.as_ref(),
         [
@@ -350,7 +350,7 @@ fn agreement_and_depth_faults_pin_the_related_recipe() {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
     let (reading, _) = project(DEEP.as_bytes()).read(FILE_BYTES);
-    assert!(reading.judge(Home::Here, &deployment()).faults.is_empty(), "level four is admitted");
+    assert!(reading.judge(Home::Here, &deployment(), &Signers::Owners).faults.is_empty(), "level four is admitted");
 }
 
 const GATHERING: &str =
@@ -619,7 +619,7 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
     tree.file(OFFERS, b"offer = ['fast']\n[default]\nchange = 'fast'\n[defaults]\nquestions = false\n");
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
-        reading.judge(Home::Here, &deployment()).faults.iter().map(shown).collect::<Vec<_>>(),
+        reading.judge(Home::Here, &deployment(), &Signers::Owners).faults.iter().map(shown).collect::<Vec<_>>(),
         [
             ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
             ".temper/ways.toml:5: `questions`: `up` or `none`",

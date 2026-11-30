@@ -23,7 +23,14 @@ pub(super) fn encode_value(value: &c::SettingValue, out: &mut Encoder) {
 pub(crate) fn proposal_text(proposal: c::ProposalKey, out: &mut Text) {
     settings_form::render::proposal_text(a::form_proposal_key(&proposal), out);
 }
-pub(crate) fn text(value: &c::ReadValue, call: &Call, limits: &Limits, vocabulary: &dyn Parts, out: &mut Text) {
+pub(crate) fn text(
+    value: &c::ReadValue,
+    call: &Call,
+    limits: &Limits,
+    vocabulary: &dyn Parts,
+    shown: Option<&jig_client::Readout>,
+    out: &mut Text,
+) {
     if let c::ReadValue::Setting(document) = value
         && let Some(Project::Number(project)) = settings_file::preview_project(call)
         && let c::Setting::Charter(setting) = document.setting
@@ -41,7 +48,7 @@ pub(crate) fn text(value: &c::ReadValue, call: &Call, limits: &Limits, vocabular
         return;
     }
     if let c::ReadValue::Setting(document) = value
-        && let c::Setting::Application { .. } = document.setting
+        && let c::Setting::Application { kind, .. } = document.setting
     {
         if let c::Setting::Application { kind: 11, .. } = document.setting
             && document.value.is_none()
@@ -63,6 +70,9 @@ pub(crate) fn text(value: &c::ReadValue, call: &Call, limits: &Limits, vocabular
             None => out.put(b"none"),
         }
         out.put(b"\n");
+        if let Some(page) = shown {
+            vocabulary.setting_details_text(kind, page, out);
+        }
         if call.tool != rows::SETTING_AT || settings_file::revision(call).is_none() {
             settings_form::render::stock_text(&a::form_read_value(value), out);
         }
@@ -231,7 +241,7 @@ pub(super) fn providers_text(
     let mut any = false;
     for (_, page) in reading.pages.range(8..) {
         if let jig_client::Readout::Jig(c::ReadResult::Value(value @ c::ReadValue::Setting(_))) = page {
-            text(value, &reading.called.call, limits, vocabulary, out);
+            text(value, &reading.called.call, limits, vocabulary, None, out);
             provider_marks(value, reading, out);
             any = true;
         }
@@ -264,6 +274,20 @@ pub(super) fn edit_word(edit: &c::RevisionItemEdit) -> &'static [u8] {
 }
 pub(in crate::jig::render) fn encode(value: &c::ReadValue, out: &mut Encoder) {
     settings_form::render::encode(&a::form_read_value(value), out);
+}
+
+pub(super) fn encode_read(value: &c::ReadValue, reading: &crate::jig::runner::reads::Reading, out: &mut Encoder) {
+    if let Some(page) = &reading.application.shown
+        && let c::ReadValue::Setting(document) = value
+        && let c::Setting::Application { kind, .. } = document.setting
+    {
+        out.object_start();
+        settings_form::render::encode_fields(&a::form_read_value(value), out);
+        reading.parts.setting_details_json(kind, page, out);
+        out.object_end();
+    } else {
+        encode(value, out);
+    }
 }
 
 pub(crate) fn fault_word(fault: c::SettingFault) -> &'static [u8] {

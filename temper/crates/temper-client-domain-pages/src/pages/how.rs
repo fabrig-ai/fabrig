@@ -493,6 +493,22 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
     };
     follows(panel.as_ref(), path, members, reader, &roles)
 }
+/// File-held gates and tiers from the shown ways read
+/// (temper/docs/design/client/pages/settings-workflow.md, 1).
+#[must_use]
+pub fn files(root: &dyn Root, project: u32) -> &[w::RepositoryFile] {
+    use super::stock_ways::State;
+    let pages = root.pages();
+    if pages.address() != &(crate::Address::Settings { project }) {
+        return &[];
+    }
+    let Some(ways) = pages.stock_ways() else { return &[] };
+    match ways.state() {
+        State::Shown(panel) => panel.files.as_slice(),
+        State::Loading | State::Ended => &[],
+    }
+}
+
 /// Settings-only watches (client/pages/settings.md, 2, *What the client holds*).
 #[derive(Debug)]
 pub(crate) struct Open {

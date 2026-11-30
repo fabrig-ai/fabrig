@@ -1077,7 +1077,7 @@ fn gate_step(
             Decision::Wait { until: Some(poll), on: Awaited::Receipt { member, gate: number } }
         }
         Flight::Broke | Flight::Mine { run: Some(Verdict::Fault(_)) } => {
-            if gate.faults >= project.gate_retries {
+            if gate.faults >= fact.retry_limit(project) {
                 if fact.blocking {
                     return Decision::Hold(Hold::Faults { member, gate: number });
                 }

@@ -285,7 +285,7 @@ fn offer_exit(
     goals: goals::Delivery,
 ) -> Result<Option<Box<forge::OfferExit>>, Box<[u8]>> {
     let task = asking.run.raw();
-    let Some(record) = domain.core().work(task) else { return Ok(None) };
+    let Some(record) = domain.tasks().work(task) else { return Ok(None) };
     if record.name.as_ref() != b"chat" {
         return Ok(None); // The old Pair's work keeps its own offers recipe.
     }

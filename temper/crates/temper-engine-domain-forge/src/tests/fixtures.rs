@@ -64,6 +64,15 @@ pub fn adoption() -> Adoption {
 
 /// Play the core after the connector's locate, returning the adoption outputs.
 pub fn begin_adoption(d: &mut Domain, request: Token, adoption: Adoption) -> Box<[Request]> {
+    begin_adoption_for(d, request, adoption, REPO)
+}
+
+pub fn begin_adoption_for(
+    d: &mut Domain,
+    request: Token,
+    adoption: Adoption,
+    repository: skein_forge::api::Repository,
+) -> Box<[Request]> {
     let started = outputs(
         d,
         Event::Application {
@@ -89,7 +98,7 @@ pub fn begin_adoption(d: &mut Domain, request: Token, adoption: Adoption) -> Box
             rate: None,
             call: *call,
             cost: 1,
-            result: Ok(skein_forge::api::Answer::Located { repository: REPO.repository }),
+            result: Ok(skein_forge::api::Answer::Located { repository: repository.repository }),
         }),
     );
     outputs(d, Event::Adopt { request })
@@ -360,26 +369,35 @@ pub fn connected() -> Connection {
 }
 
 /// Finish the background revision reads before scripting a scenario's own calls.
-/// These homes have no `.temper/`: asking the forge to list it returns Missing.
+/// These repositories have no `.temper/`: asking the forge to list it returns Missing.
 pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::api::Commit) {
     use skein_forge::api::{Answer, Error, Op, Read};
-    while d.temper_revisions.has_pending_read() {
-        assert!(crate::temper_revision::ready(d), "settle home reads before other forge work");
+    if d.repository_revisions.has_pending_read() && d.connection(REPO.forge) == Connection::NotConnected {
+        connection_at(d, clock, connected());
+    }
+    while d.temper_revisions.has_pending_read() || d.repository_revisions.has_pending_read() {
+        let home_read = d.temper_revisions.has_pending_read();
         let mut out = Queue::uncapped();
-        crate::temper_revision::resume(d, clock, &mut out);
+        if home_read {
+            assert!(crate::temper_revision::ready(d), "settle home reads before other forge work");
+            crate::temper_revision::resume(d, clock, &mut out);
+        } else {
+            assert!(crate::repository_revision::ready(d), "settle repository reads before other forge work");
+            crate::repository_revision::resume(d, clock, &mut out);
+        }
         assert!(out.is_empty(), "revision read is queued in the forge client: {out:?}");
         // Send just the queued read; leave procedure wakes and outbox work for the scenario.
         let mut client = Queue::uncapped();
         skein_forge_client::resume(&mut d.client, &clock.with(clock.limits.client), &mut client);
         let Some(skein_forge_client::Request::Call { call, repository, op }) = client.pop() else {
-            panic!("expected a home revision call: {client:?}");
+            panic!("expected a revision call: {client:?}");
         };
-        assert!(client.is_empty(), "one home revision call at a time");
-        let home = d.repository(repository).expect("revision reads an adopted repository");
-        assert!(home.home, "only a home has a revision read");
+        assert!(client.is_empty(), "one revision call at a time");
+        let adopted = d.repository(repository).expect("revision reads an adopted repository");
+        assert!(!home_read || adopted.home, "a home read reads the home");
         let result = match &op {
             Op::Read(Read::Branch { branch }) => {
-                assert_eq!(*branch, home.landing);
+                assert_eq!(*branch, adopted.landing);
                 Ok(Answer::Commit(tip))
             }
             Op::Read(Read::File { head, path, .. }) => {
@@ -387,14 +405,19 @@ pub fn settle_home_reads(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::
                 assert_eq!(path.as_ref(), b".temper");
                 Err(Error::Missing)
             }
-            other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected home revision call: {other:?}"),
+            other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected revision call: {other:?}"),
         };
         let mut answered = answer_at(d, clock, call, result);
         if matches!(op, Op::Read(Read::File { .. })) {
-            assert!(matches!(answered.pop(), Some(Request::SaveTemperRevision { row, .. })
-                if row.home == repository && !row.method && row.refused.is_none()));
+            if home_read {
+                assert!(matches!(answered.pop(), Some(Request::SaveTemperRevision { row, .. })
+                    if row.home == repository && !row.method && row.refused.is_none()));
+            } else {
+                assert!(matches!(answered.pop(), Some(Request::Save { record: Stored::RepositoryRevision(row), .. })
+                    if row.repository == repository && row.number > 0 && row.ci().is_none() && row.refused.is_none()));
+            }
         }
-        assert!(answered.is_empty(), "ordinary home read has no other effects: {answered:?}");
+        assert!(answered.is_empty(), "ordinary revision read has no other effects: {answered:?}");
     }
 }
 

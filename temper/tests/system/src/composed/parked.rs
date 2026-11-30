@@ -5,9 +5,8 @@ use super::{Script, VecDeque, World, call, engine, questioning_config, run, task
 // The goal creates the waiting change and its producer before the independent change runs.
 const CHANGE: u64 = 2;
 const PRODUCER: u64 = 4;
-// The clean story resumes three times; each activation uses the composed world's tick bound.
+// The clean story resumes three times; each activation uses the composed world's landing patience.
 const RESUMES: u32 = 3;
-const STEPS: u32 = 10000;
 
 impl World {
     /// A goal's producer delivers one edit, writes two more, and asks;
@@ -49,21 +48,22 @@ impl World {
         let goal = self.advance_goal_for_producer(&base);
         let mut starts = Vec::new();
         for _ in 0..RESUMES {
-            for _ in 0..STEPS {
+            let until = self.landing_patience();
+            loop {
                 let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(CHANGE)));
-                if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
-                    self.store.rows.get(&key)
-                    && !row.questions.is_empty()
+                if matches!(self.store.rows.get(&key),
+                    Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                    if !row.questions.is_empty())
+                    || !self.landing_tick(until)
                 {
                     break;
                 }
-                self.tick();
             }
             let attempt = self.assignment().attempt;
             let spawns = self.observed.spawns;
             self.answer_producer_question();
-            for _ in 0..STEPS {
-                self.tick();
+            let until = self.landing_patience();
+            while self.landing_tick(until) {
                 if self.assignment().task == PRODUCER
                     && self.assignment().attempt > attempt
                     && self.observed.spawns > spawns

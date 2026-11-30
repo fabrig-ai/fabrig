@@ -912,7 +912,7 @@ fn a_card_gone_from_the_rows_leaves_at_the_swap() {
         &mut out,
     );
     assert!(out.is_empty(), "{out:?}");
-    assert!(!root.pages().needs().held(fixtures::acts::QUESTION));
+    assert!(!root.pages().needs().held(crate::pages::needs::Subject::Object(fixtures::acts::QUESTION)));
 }
 #[test]
 fn overlapping_filtered_refreshes_show_the_newest_rows() {

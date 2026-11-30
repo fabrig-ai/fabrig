@@ -291,14 +291,40 @@ fn theme(tui: &Tui, words: &Words) -> Options {
 }
 
 #[expect(clippy::disallowed_methods, reason = "commands reject Unicode whitespace in validated UTF-8 composer words")]
-fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
-    if crate::landing(root) || !value.starts_with(b"/") {
+fn command_prefix(value: &[u8]) -> bool {
+    if !value.starts_with(b"/") {
+        return false;
+    }
+    let Ok(value) = core::str::from_utf8(value) else { return false };
+    for character in value.chars() {
+        if character.is_whitespace() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Before sign-in lands, a send presses the first matching row, or `/quit` for a whole `/exit`.
+/// See temper/docs/design/client/tui/pages/README.md, 1, *Typed before the sign-in lands*.
+#[must_use]
+pub fn landing_command(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Event> {
+    if crate::sign_in_drawn(root, tui) || !command_prefix(value) {
         return None;
     }
-    for character in core::str::from_utf8(value).expect("composer words are UTF-8").chars() {
-        if character.is_whitespace() {
-            return None;
+    if value == crate::EXIT {
+        return Some(Event::Command { command: Command::Exit });
+    }
+    for item in command_items(root, tui, words) {
+        if item.name.starts_with(value) {
+            return Some(item.event);
         }
+    }
+    None
+}
+
+fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+    if !command_prefix(value) {
+        return None;
     }
     let commands = command_items(root, tui, words);
     let mut items = List::with_capacity(u32::try_from(commands.len()).expect("commands fit"));

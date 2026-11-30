@@ -510,7 +510,7 @@ pub fn document(domain: &Domain, project: u32, party: u64, filter: forge::Findin
         if !keep {
             continue;
         }
-        if rows.push(row.row(held)).is_err() {
+        if rows.push(domain.forge.finding_row(row, held)).is_err() {
             cut = true;
         }
     }
@@ -555,7 +555,7 @@ fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
 pub fn read(domain: &Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
     let held = holder(domain, project, row.area.as_deref());
-    Some(answer(row, held, Box::new([])))
+    Some(answer(domain, row, held, Box::new([])))
 }
 
 pub(super) fn read_by(
@@ -572,12 +572,12 @@ pub(super) fn read_by(
     } else {
         Box::new([])
     };
-    Some(answer(row, held, outlook))
+    Some(answer(domain, row, held, outlook))
 }
 
-fn answer(row: &forge::Finding, held: Holder, outlook: Box<[u8]>) -> forge::FindingAnswer {
+fn answer(domain: &Domain, row: &forge::Finding, held: Holder, outlook: Box<[u8]>) -> forge::FindingAnswer {
     forge::FindingAnswer {
-        row: row.row(held),
+        row: domain.forge.finding_row(row, held),
         body: row.body.clone(),
         filer: row.filer,
         blame: row.blame.clone(),

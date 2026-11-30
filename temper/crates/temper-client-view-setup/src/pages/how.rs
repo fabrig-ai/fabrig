@@ -396,6 +396,59 @@ pub fn draw_follows(b: &mut Builder, w: &Words, landed: &how::Landed) {
     b.close();
     b.close();
 }
+/// Repository files (temper/docs/design/client/pages/settings-workflow.md, 1).
+pub(crate) fn files(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
+    let files = how::files(root, project);
+    if files.is_empty() {
+        return;
+    }
+    super::settings::section_head(b, &w.say(Word::HowFiles, &[]));
+    text(b, Role::Text, &w.say(Word::HowFilesLine, &[]), look::HOW_WAY);
+    b.close();
+    for file in files {
+        b.open(Role::Slot);
+        b.style(look::HOW_FILE);
+        b.open(Role::Paragraph);
+        b.name(&file.name);
+        b.text(Run::Code, &file.name);
+        b.close();
+        let source = match &file.taken {
+            Some(taken) => w.say(Word::HowFileTaken, &[commit_hole(&taken.commit)]),
+            None => w.say(Word::HowFileSettings, &[]),
+        };
+        crate::cards::text(b, Role::Paragraph, &source);
+        file_notes(b, w, file);
+        b.close();
+    }
+    b.close();
+}
+
+fn file_notes(b: &mut Builder, w: &Words, file: &wire::RepositoryFile) {
+    let pending = match &file.stored {
+        wire::FileState::Held(stored) if Some(stored) != file.taken.as_ref() => {
+            Some(w.say(Word::HowFileWaiting, &[commit_hole(&stored.commit)]))
+        }
+        wire::FileState::Absent(stored) if file.taken.is_some() => {
+            Some(w.say(Word::HowFileRemoved, &[commit_hole(&stored.commit)]))
+        }
+        wire::FileState::Held(_) | wire::FileState::Absent(_) | wire::FileState::Unread => None,
+    };
+    if let Some(pending) = pending {
+        text(b, Role::Paragraph, &pending, look::HOW_REACH_NOTE);
+    }
+    if let Some(refused) = &file.refused {
+        let words = match &refused.commit {
+            Some(commit) => w.say(Word::HowFileRefused, &[commit_hole(commit), Hole::Name(refused.words.clone())]),
+            None => w.say(Word::HowFileRefusedUnknown, &[]),
+        };
+        text(b, Role::Paragraph, &words, look::HOW_REACH_NOTE);
+    }
+}
+
+fn commit_hole(commit: &[u8]) -> Hole {
+    Hole::Name(copy_of(commit.get(..12).unwrap_or(commit)))
+}
+
 fn box_head(b: &mut Builder, title: &[u8]) {
     b.open(Role::Group);
     b.style(look::HOW_FOLLOW);

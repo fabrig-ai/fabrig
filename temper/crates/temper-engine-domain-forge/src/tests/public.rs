@@ -974,6 +974,7 @@ fn logged(commit: [u8; 32], at: u64, tasks: &[u64]) -> LoggedLanding {
             .expect("logged change");
     }
     LoggedLanding {
+        checks: None,
         tiers: Box::new([]),
         commit,
         branch: Box::from(MARKERS[0]),

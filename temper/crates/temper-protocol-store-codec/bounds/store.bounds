@@ -71,6 +71,7 @@ CharterValue: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
 Check: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChecksAnswer: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
+ChecksRevision: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 Ci: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CiRecheck: ceilings encoded=58 decoded=0; at_most(3) encoded=58 decoded=0
 CiState: ceilings encoded=39 decoded=0; at_most(3) encoded=39 decoded=0
@@ -354,7 +355,7 @@ LandingEntry: ceilings encoded=149 decoded=0; at_most(3) encoded=149 decoded=0
 LandingFallback: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 LandingFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LandingFlakeRerun: ceilings encoded=1185 decoded=1184; at_most(3) encoded=236 decoded=183
-LandingFollow: ceilings encoded=13900809 decoded=14162997; at_most(3) encoded=400 decoded=288
+LandingFollow: ceilings encoded=13900850 decoded=14162997; at_most(3) encoded=441 decoded=288
 LandingFollows: ceilings encoded=2097156 decoded=2097152; at_most(3) encoded=7 decoded=3
 LandingGateFailed: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 LandingGateRefused: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -362,7 +363,7 @@ LandingHanded: ceilings encoded=8268 decoded=8192; at_most(3) encoded=136 decode
 LandingLastPrepare: ceilings encoded=209 decoded=128; at_most(3) encoded=87 decoded=6
 LandingLeave: ceilings encoded=75 decoded=0; at_most(3) encoded=75 decoded=0
 LandingLeftChange: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-LandingLog: ceilings encoded=561001482 decoded=569604096; at_most(3) encoded=2722 decoded=4698
+LandingLog: ceilings encoded=561011978 decoded=569616384; at_most(3) encoded=2845 decoded=4842
 LandingMember: ceilings encoded=6908 decoded=6912; at_most(3) encoded=375 decoded=135
 LandingOperation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingOwnHold: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
@@ -409,7 +410,7 @@ LlmChoice: ceilings encoded=2609 decoded=3616; at_most(3) encoded=53 decoded=84
 Located: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LoggedChange: ceilings encoded=1250 decoded=1184; at_most(3) encoded=231 decoded=165
 LoggedCleared: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-LoggedLanding: ceilings encoded=2191412 decoded=2224896; at_most(3) encoded=904 decoded=1446
+LoggedLanding: ceilings encoded=2191453 decoded=2224896; at_most(3) encoded=945 decoded=1446
 LoggedMany: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LoggedRed: ceilings encoded=65815 decoded=66560; at_most(3) encoded=44 decoded=57
 LoggedTier: ceilings encoded=65852 decoded=66592; at_most(3) encoded=52 decoded=60
@@ -560,6 +561,7 @@ RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20
 RepositoryMaking: ceilings encoded=4655 decoded=4608; at_most(3) encoded=62 decoded=15
 RepositoryProtection: ceilings encoded=3145747 decoded=3145728; at_most(3) encoded=25 decoded=6
 RepositoryRecord: ceilings encoded=23 decoded=0; at_most(3) encoded=23 decoded=0
+RepositoryRevision: ceilings encoded=4199277 decoded=4200704; at_most(3) encoded=154 decoded=117
 ResetStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Resetting: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Resolving: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
@@ -639,10 +641,10 @@ TierPostedTests: ceilings encoded=2052 decoded=2048; at_most(3) encoded=10 decod
 TierPosting: ceilings encoded=3630342 decoded=3743972; at_most(3) encoded=388 decoded=456
 TierProbe: ceilings encoded=1624290356 decoded=1643309136; at_most(3) encoded=232 decoded=600
 TierProbeBranch: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
-TierRecord: ceilings encoded=1626498337 decoded=1645545616; at_most(3) encoded=651 decoded=930
+TierRecord: ceilings encoded=1626498378 decoded=1645545616; at_most(3) encoded=692 decoded=930
 TierRepair: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
-TierRow: ceilings encoded=1909124283 decoded=1933618837; at_most(3) encoded=3646 decoded=5070
-TierRun: ceilings encoded=1624388805 decoded=1643407504; at_most(3) encoded=505 decoded=792
+TierRow: ceilings encoded=1909124324 decoded=1933618837; at_most(3) encoded=3687 decoded=5070
+TierRun: ceilings encoded=1624388846 decoded=1643407504; at_most(3) encoded=546 decoded=792
 TierSelection: ceilings encoded=1052677 decoded=1064960; at_most(3) encoded=26 decoded=57
 TierTests: ceilings encoded=1052676 decoded=1064960; at_most(3) encoded=25 decoded=57
 TierVerdict: ceilings encoded=1052686 decoded=1064960; at_most(3) encoded=35 decoded=57

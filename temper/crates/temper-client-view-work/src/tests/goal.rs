@@ -1519,14 +1519,17 @@ fn a_questions_choices_answer_as_needs_you_does() {
         fixtures::root_event(&mut root, Event::Act { action });
         let lines = root.pages().needs().answered(fixtures::NOW, needs::ANSWERED_ON_NEEDS, Some(fixtures::PROJECT));
         assert_eq!(lines.len(), CHOSEN_ANSWERS);
-        assert_eq!(lines[0].object, object);
+        assert_eq!(lines[0].subject, needs::Subject::Object(object));
         assert_eq!(lines[0].label, needs::Label::Choice(Box::from(b"Second".as_slice())));
         let answered_tree = draw(&root, &words).0;
         assert!(bands(&answered_tree).is_empty());
         assert!(skein_lib::bytes::find(&styled_text(&answered_tree, look::GOAL_META), b"running").is_some());
         assert_eq!(
             root.pages().needs().toast(),
-            Some(&needs::Toasted::Answered { object, label: needs::Label::Choice(Box::from(b"Second".as_slice())) })
+            Some(&needs::Toasted::Answered {
+                subject: needs::Subject::Object(object),
+                label: needs::Label::Choice(Box::from(b"Second".as_slice()))
+            })
         );
     }
 }

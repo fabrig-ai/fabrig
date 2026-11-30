@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_people::Role;
 use skein_lib::{Env, List};
 use temper_engine_domain_forge::{self as forge, settings};
+use temper_engine_domain_translate::forge_people;
 
 use crate::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
 
@@ -57,7 +58,8 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
             return None;
         }
     }
-    let eligible = super::kinds::eligible_members(domain, wait.project, wait.forge, approval.role);
+    let eligible =
+        forge_people::eligible_members(&domain.core().people, &domain.forge, wait.project, wait.forge, approval.role);
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
         signed.push(person(domain, review.person)).expect("eight signed people");
@@ -89,7 +91,7 @@ pub(super) fn row(domain: &Domain, wait: &forge::ApprovalWait, party: u64) -> Op
     }
     let yours = if eligible.len() < approval.required {
         YourReview::TooFew
-    } else if !super::forge_route::forge_human(domain, wait.project, wait.forge, party) {
+    } else if !forge_people::forge_human(&domain.core().people, &domain.forge, wait.project, wait.forge, party) {
         YourReview::NoAccount
     } else if approval.role != role.number() {
         YourReview::OtherRole
@@ -180,7 +182,7 @@ pub(super) fn owned_approval(domain: &Domain, items: &[(settings::SettingKey, se
             }
             for repository in domain.forge.writable_repositories(project) {
                 let Some(forge) = domain.forge.configured(repository.provider.forge) else { continue };
-                if forge.mode == forge::Mode::Owned && super::kinds::covers_repository(rule, repository) {
+                if forge.mode == forge::Mode::Owned && forge_people::covers_repository(rule, repository) {
                     return true;
                 }
             }

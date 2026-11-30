@@ -150,8 +150,8 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   lines too (`box.md`). A completion goes by its tag: the
   terminal's (`Terminal::owns`), the signals' (bit 61), else the native
   shell's.
-- **Its settings,** `temper-client-shell-tui`'s `limits`: the client's
-  and its connections' from `temper-client-shell-terminal`'s
+- **Its settings,** `temper-client-shell-tui`'s `limits`: the client's,
+  its connections' and the native shell's io from `temper-client-shell-terminal`'s
   `limits::native()`; the TUI's tree's from `temper-client-tui`'s
   `limits`, at least the browser view's tree's (`../view.md`, 4), since the TUI
   draws no more of a chat than the chat's page holds, and at least its
@@ -160,6 +160,21 @@ it (`pages/README.md`). `temper-box open` stays the tests' line client
   keeps too (`../README.md`, section 5); a frame drawn at most every
   20 ms; the terminal's background, asked at every start, waited for at
   most 200 ms, `limits::BACKGROUND` (`theme.md`).
+- **Its io carries TLS at a name:** each socket's intake is 18,432
+  bytes, `skein_tls::client::LARGEST_READ`, one TLS record's longest
+  body, the most skein's TLS client demands of the stream below at once
+  (skein's `net/tls.md`, 2 and 3.5); it holds HTTP's largest read, a
+  head of 4,096 bytes, too. Less, and every start at a name would stop
+  at the native shell's own check of its io (jig's
+  `protocol/client/shells.md`, 1). A receive stays 4,096 bytes, as
+  skein-io asks no more than the intake's room, and the output 8,192,
+  past TLS's largest room at a send of 4,096, 4,179 bytes.
+  `limits::valid`, and so `limits::checked`, refuses limits whose io
+  can't carry TLS, `LARGEST_READ` on the intake and `largest_room` of
+  the connections' TLS limits on the output, whatever the address, since
+  one build's limits serve every origin: such limits are refused where
+  they are checked, never met first by the native shell's check as it
+  starts at a name.
 - **Its run's settings** (`run::Settings`), the binary's: beside the
   engine, the native shell's `Engine` (jig's `protocol/client/shells.md`,
   section 1: `Plain` at an `http://` origin, `Tls` at a name, with the

@@ -43,7 +43,9 @@ pub(crate) use change_plan::ChangeRefused;
 use change_plan::{ChangeHead, change_batch_spend, change_dependencies, change_task_rooms};
 pub(super) use change_plan::{HandedSource, OpenedSource, prepared_parameter_conflict, task_refusal};
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
-use temper_engine_domain_translate::{Holdings, change_delegate, change_llm, change_plan, in_subtree, workspaces};
+use temper_engine_domain_translate::{
+    Holdings, change_delegate, change_llm, change_plan, forge_people, in_subtree, workspaces,
+};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -234,39 +236,6 @@ fn seeded_role(domain: &Domain, project: u32, permission: skein_forge::api::Perm
     None
 }
 
-/// Who a forge's user is in a project: the one lookup, by forge and user
-/// (domain/forge/adoption.md). The link's person first, else the party whose key names
-/// that pair, with their role there, else unknown.
-pub(super) fn forge_person(domain: &Domain, project: u32, forge: u16, user: u64) -> Option<(u64, people::Role)> {
-    if let Some(link) = domain.forge.link(forge)
-        && link.user == user
-    {
-        let role = domain.engine.core().people.role(link.person, project)?;
-        return Some((link.person, role));
-    }
-    domain.engine.core().people.role_for_identity(forge::user_key(forge, user), project)
-}
-
-/// The user a party is on a forge: the one `forge_person` answers them for, else unknown.
-pub(super) fn person_forge_user(domain: &Domain, project: u32, forge: u16, person: u64) -> Option<u64> {
-    let user = match domain.forge.link(forge) {
-        Some(link) if link.person == person => link.user,
-        Some(_) | None => {
-            let identity = domain.engine.core().people.identity(person)?;
-            let (identity_forge, user) = forge::key_user(&identity.key)?;
-            if identity_forge != forge {
-                return None;
-            }
-            user
-        }
-    };
-    let (known, _) = forge_person(domain, project, forge, user)?;
-    if known != person {
-        return None;
-    }
-    Some(user)
-}
-
 /// A person's account on each forge of the project's repositories (domain/agent/agents.md, 1).
 pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[PersonForge]> {
     let repositories = domain.forge.readable_repositories(project);
@@ -278,7 +247,7 @@ pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[
         if !seen.insert(forge).expect("at most one forge per repository") {
             continue;
         }
-        let user = person_forge_user(domain, project, forge, person);
+        let user = forge_people::person_forge_user(&domain.core().people, &domain.forge, project, forge, person);
         let writer = match user {
             Some(user) => domain.forge.is_writer(forge, user),
             None => false,
@@ -288,15 +257,6 @@ pub(super) fn person_forges(domain: &Domain, project: u32, person: u64) -> Box<[
             .expect("at most one forge per repository");
     }
     forges.into_boxed()
-}
-
-/// Whether a party counts as a person for approvals on a forge of a project: known
-/// there, as a user who isn't its retained writer (domain/forge/adoption.md and domain/forge/change/gates.md, 3).
-pub(super) fn forge_human(domain: &Domain, project: u32, forge: u16, person: u64) -> bool {
-    match person_forge_user(domain, project, forge, person) {
-        Some(user) => !domain.forge.is_writer(forge, user),
-        None => false,
-    }
 }
 
 pub(crate) fn watch_names(
@@ -1402,9 +1362,13 @@ fn landing_reviewers(
         if superseded {
             continue;
         }
-        let Some((person, role)) =
-            forge_person(domain, domain.forge.repository(row.repository)?.project, row.repository.forge, review.author)
-        else {
+        let Some((person, role)) = forge_people::forge_person(
+            &domain.core().people,
+            &domain.forge,
+            domain.forge.repository(row.repository)?.project,
+            row.repository.forge,
+            review.author,
+        ) else {
             unmapped
                 .push(forge::UnmappedReview { account: review.author, head: review.commit, verdict: review.verdict })
                 .ok()?;
@@ -3698,7 +3662,10 @@ fn outputs_judging(
     mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
-        if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
+        if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::ReplayJudgement { task, .. }
+        | forge::Request::ChangeRelayStalled { task } = &request
+        {
             domain.forge.set_settling(*task, false, out);
         }
         match request {
@@ -3722,6 +3689,7 @@ fn outputs_judging(
             forge::Request::HistoryPage { read, answer } => {
                 super::kinds::history_answer(domain, env, decision, read, answer);
             }
+            forge::Request::StartupWarning { line } => domain.startup_warnings.push(line),
             forge::Request::LandingRead(note) => super::diagnostics::emit(domain, crate::Fact::LandingRead(note)),
             forge::Request::LinkDisagreed { change, named, landing } => {
                 super::diagnostics::emit(domain, crate::Fact::LinkDisagreed { change, named, landing });
@@ -3729,10 +3697,28 @@ fn outputs_judging(
             forge::Request::ConversionAskDropped { change, landing, kind } => {
                 super::diagnostics::emit(domain, crate::Fact::ConversionAskDropped { change, landing, kind });
             }
-            forge::Request::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
+            forge::Request::LandingUnmade {
+                task,
+                repository,
+                branch,
+                changes,
+                settled_entries,
+                readback,
+                landed,
+                unrecorded,
+            } => {
                 super::diagnostics::emit(
                     domain,
-                    crate::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded },
+                    crate::Fact::LandingUnmade {
+                        task,
+                        repository,
+                        branch,
+                        changes,
+                        settled_entries,
+                        readback,
+                        landed,
+                        unrecorded,
+                    },
                 );
             }
             forge::Request::HoldDropped { name, task } => {
@@ -3976,6 +3962,9 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                if let forge::Stored::Forge(_) | forge::Stored::Repository(_) | forge::Stored::Writer(_) = &record {
+                    domain.give_signers();
+                }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -3996,6 +3985,9 @@ fn outputs_judging(
                 }
                 if let forge::Stored::Milestone(row) = &record {
                     super::parts::marked(domain, row.task);
+                }
+                if let forge::Stored::RepositoryRevision(row) = &record {
+                    super::ways::mark(domain, row.project);
                 }
                 // Both opening and finding a pull save the change with its number.
                 if let forge::Stored::ChangeHot(hot) = &record
@@ -4020,6 +4012,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
+                    domain.give_signers();
+                }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -4099,21 +4094,18 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
+                                domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
-                                let was_home = match previous {
-                                    Some(previous) => previous.home,
-                                    None => false,
-                                };
-                                if adopted.repository.home || was_home {
-                                    emit(
-                                        decision,
-                                        &env.limits,
-                                        Delivery::TakeForgeAdoption {
-                                            repository: adopted.repository.provider,
-                                            request: reply_to,
-                                        },
-                                    );
-                                }
+                                // A non-home writer also waits for its adoption to be durable
+                                // before the forge can observe its own .temper/ revision.
+                                emit(
+                                    decision,
+                                    &env.limits,
+                                    Delivery::TakeForgeAdoption {
+                                        repository: adopted.repository.provider,
+                                        request: reply_to,
+                                    },
+                                );
                                 super::ways::mark(domain, adopted.repository.project);
                                 super::forge_up(
                                     domain,
@@ -4547,6 +4539,11 @@ fn outputs_judging(
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
             forge::Request::RelayRefusal { .. } => {}
+            forge::Request::ChangeRelayStalled { task } => {
+                // This is a timer hold, not another chance to relay or take inbox words.
+                let end = hold_change_decision(domain, env, task, forge_change::Cause::Stalled, None).end;
+                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+            }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
                     forge_change::Decision::Effect(effect) => {

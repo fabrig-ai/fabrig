@@ -8,7 +8,6 @@ use temper_worker_domain::tooling;
 const REMOTE: &[u8] = b"org/repo";
 const COMMAND: &[u8] = b"world close command\n";
 const REQUEST: &[u8] = br#"{"version":1,"goal":1,"changes":[{"task":9,"landed":true}]}"#;
-const STEPS: u32 = 10000;
 
 /// Whether the command stages the status file (temper/docs/design/protocol/tooling.md, 4.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,8 +250,8 @@ impl World {
 
     /// Record the job's delivery, then check that the hooks-only goal lands.
     pub fn run_close_job(&mut self) -> CloseJobReport {
-        for _ in 0..STEPS {
-            self.tick();
+        let until = self.landing_patience();
+        while self.landing_tick(until) {
             if let Some(change) = self.close_change()
                 && (change.pull.is_some() || self.close_ended_without_change(change.task))
                 && self.close_job_result().is_some()
@@ -295,8 +294,8 @@ impl World {
 
     fn finish_close_hook(&mut self) {
         let before = self.forge.branch(REMOTE, b"main").expect("home landing tip");
-        for _ in 0..STEPS {
-            self.tick();
+        let until = self.landing_patience();
+        while self.landing_tick(until) {
             let head = self.forge.branch(REMOTE, b"main").expect("home landing tip");
             if head != before {
                 assert!(self.close_job.as_ref().expect("close story").compared_plan);

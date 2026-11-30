@@ -48,6 +48,19 @@ impl Domain {
     pub fn findings(&self, project: u32) -> impl DoubleEndedIterator<Item = (&(u32, u32), &Finding)> {
         self.finding_rows().range((project, 0)..=(project, u32::MAX))
     }
+    /// Project the finding against the tiers in force (after-landing-runs.md, 1).
+    #[must_use]
+    pub fn finding_row(&self, finding: &Finding, holder: Holder) -> FindingRow {
+        let mut row = finding.row(holder);
+        if row.cleared.is_none()
+            && let Some(signature) = &finding.signature
+            && crate::tiers::filing::filed_by_tier(finding, signature)
+            && crate::tiers::setting(self, signature.repository, &signature.source).is_none()
+        {
+            row.no_longer_run = Some(signature.source.clone());
+        }
+        row
+    }
     /// Count uncleared reds once per finding, whatever its triage state (red-findings.md, 10).
     #[must_use]
     pub fn reds_owed(&self, project: u32, milestone: u64) -> u32 {

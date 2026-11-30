@@ -1194,6 +1194,14 @@ pub fn forge_record() -> top::ForgeRecord {
 }
 
 /// A policy row with every bounded collection full.
+pub(super) const CHECKS: top::ChecksRevision = top::ChecksRevision { number: 17, commit: [29; 32] };
+
+pub(super) fn tier_with_checks(checks: Option<top::ChecksRevision>) -> top::Stored {
+    let mut row = tier_row();
+    row.record.run.as_mut().expect("fixture run").checks = checks;
+    top::Stored::Tier(row)
+}
+
 pub fn tier_row() -> top::TierRow {
     use temper_engine_domain_forge_tiers as p;
     let mut tests = List::with_capacity(LIMITS.tiers.failing_tests);
@@ -1271,6 +1279,7 @@ pub fn tier_row() -> top::TierRow {
             failing: failures.clone(),
             flakes: flakes.into_boxed(),
             run: Some(p::Run {
+                checks: None,
                 number: 3,
                 tip: [4; 32],
                 key: [5; 32],

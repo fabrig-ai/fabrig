@@ -9,6 +9,16 @@ use skein_toml::{Array, Document, Entry, Limit, Limits, Table, Value, ValueKind,
 
 const LIMITS: Limits = Limits { input_bytes: FILE_BYTES, depth: FILE_BYTES, entries: FILE_BYTES };
 
+/// Open a format-1 repository TOML file with the shared format and syntax checks.
+/// # Errors
+/// Its syntax, size or format is refused at `path`.
+pub fn open_toml(path: &[u8], body: &[u8]) -> Result<Document, Box<[Fault]>> {
+    match File::open(body, true) {
+        Ok(file) => Ok(file.doc),
+        Err(faults) => Err(faults.boxed(path)),
+    }
+}
+
 /// A bounded TOML file and its faults in parse order.
 #[derive(Debug)]
 pub struct File {

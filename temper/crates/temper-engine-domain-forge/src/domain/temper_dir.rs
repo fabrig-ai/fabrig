@@ -2,17 +2,17 @@
 //! and temper/docs/design/domain/forge/goal-plan.md, 5).
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, State};
-use skein_lib::{Decimal, Env, Overflow, Queue, Token, Writer};
+use skein_lib::{Decimal, Env, List, Map, Overflow, Queue, Token, Writer};
 use temper_engine_domain_forge_change as change;
-use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
+use temper_protocol_temper_dir::{Home, Reading, Signers, Touch, Verdict};
 
 mod path_bound;
 pub(crate) use path_bound::judge as judge_tree;
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
-    ChangeRow, Criterion, Domain, DotGoal, Limits, Repository, Request, Reviewer, Role, TemperDirEvidence, dot_goal,
-    judge,
+    ChangeRow, CiEvidence, Criterion, Domain, DotGoal, Limits, Repository, Request, Reviewer, Role, TemperDirEvidence,
+    dot_goal, judge,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -43,6 +43,7 @@ struct Judged {
     tree: Commit,
     goal: bool,
     temper: bool,
+    ci: CiEvidence,
 }
 
 impl Judged {
@@ -53,9 +54,10 @@ impl Judged {
                 base: self.pair.base,
                 tree: self.tree,
                 temper: self.temper,
+                ci: self.ci,
             }
         } else {
-            TemperDirEvidence::Passed { tree: self.tree }
+            TemperDirEvidence::Passed { tree: self.tree, ci: self.ci }
         }
     }
 }
@@ -69,15 +71,38 @@ struct GoalPair {
 #[derive(Clone, Copy, Hash, Debug)]
 pub(super) struct Probed {
     pair: Pair,
-    head_method: bool,
-    base_method: bool,
+    head: Presence,
+    base: Presence,
     goal: Option<GoalPair>,
     touch: Option<Touch>,
 }
 
+/// What the pinned root listing establishes without reading files.
+#[derive(Clone, Copy, Hash, Debug)]
+pub(crate) struct Presence {
+    pub(crate) method: bool,
+    pub(crate) ci: bool,
+}
+
+impl Presence {
+    pub(crate) fn read(root: &Reading) -> Option<Self> {
+        Some(Self { method: root.method_present()?, ci: root.ci_present()? })
+    }
+
+    pub(crate) fn relevant(self) -> bool {
+        self.method || self.ci
+    }
+}
+
+pub(crate) fn ci_touch(touch: Touch, whole: bool, head: Presence, base: Presence) -> Touch {
+    let removed = base.ci && !head.ci;
+    let may_touch_ci = !whole && (head.ci || base.ci);
+    if removed || may_touch_ci { Touch::Ci } else { touch }
+}
+
 #[derive(Hash, Debug)]
 enum Probe {
-    Temper { root: Reading, base: bool },
+    Temper { root: Reading, head: Option<Presence> },
     Goal { probed: Probed, head: Option<bool> },
 }
 
@@ -125,7 +150,7 @@ impl Check {
 /// a partial comparison can also use the method at the base tip.
 pub(crate) fn covered(touch: Touch, head_method: bool, base_method: bool) -> bool {
     match touch {
-        Touch::Method => true,
+        Touch::Ci | Touch::Method => true,
         Touch::Temper => head_method,
         Touch::Unknown => head_method || base_method,
         Touch::None => false,
@@ -212,8 +237,12 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     }
     let Some(pair) = Pair::at(step) else { return false };
     // A complete probe can establish the step's default, Uncovered, for
-    // a non-goal pair without method. A goal still needs a joint pass.
-    if no_method(d, row.task, pair.head, pair.base) && goal_owner(d, row).is_none() {
+    // a non-goal pair without method or CI. A goal still needs a joint pass.
+    if let Some((head, base, _)) = probe_pair(d, row.task, pair.head, pair.base)
+        && !head.relevant()
+        && !base.relevant()
+        && goal_owner(d, row).is_none()
+    {
         return false;
     }
     if let Some(repository) = d.repository(row.repository) { can_check(d, row, repository, step) } else { false }
@@ -231,7 +260,7 @@ pub(super) fn probe(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep,
     {
         probed_temper(d, env, owner, pending, probed, out);
     } else {
-        probe_root(d, env, owner, pending, pair.head, false, out);
+        probe_root(d, env, owner, pending, pair.head, None, out);
     }
 }
 
@@ -241,15 +270,19 @@ fn probe_root(
     owner: Token,
     mut pending: PendingStep,
     commit: Commit,
-    base: bool,
+    head: Option<Presence>,
     out: &mut Queue<Request>,
 ) {
     // The earlier gather has finished; this probe still owes its reads.
     // Refresh retains the count when probing the next endpoint of the pair.
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    let Some(root) = crate::workflows::temper_reading(d, env, row.repository, commit) else {
+        finish_step(d, env, pending, out);
+        return;
+    };
     super::arm_gather(d, env, &pending, out);
-    let root = Reading::new(commit, env.limits.client.answer_bytes);
     let read = root.next().expect("new reader lists the root");
-    pending.temper_dir.probe = Some(Box::new(Probe::Temper { root, base }));
+    pending.temper_dir.probe = Some(Box::new(Probe::Temper { root, head }));
     ask(d, env, owner, pending, StepStage::TemperProbe, read, out);
 }
 
@@ -267,25 +300,27 @@ pub(super) fn probe_answered(
         return;
     }
     match probe {
-        Probe::Temper { mut root, base } => {
+        Probe::Temper { mut root, head } => {
             if root.take(answer).is_err() {
                 finish_step(d, env, pending, out);
                 return;
             }
-            let Some(method) = root.method_present() else {
+            let Some(presence) = Presence::read(&root) else {
                 finish_step(d, env, pending, out);
                 return;
             };
             let pair = Pair::at(&pending).expect("probe has current endpoints");
-            if !base {
+            let (head, base) = if let Some(head) = head {
+                (head, presence)
+            } else {
                 pending.temper_dir.head_listing = Some(Box::new(root));
-                if !method && pair.head != pair.base {
-                    probe_root(d, env, owner, pending, pair.base, true, out);
+                if pair.head != pair.base {
+                    probe_root(d, env, owner, pending, pair.base, Some(presence), out);
                     return;
                 }
-            }
-            let probed =
-                Probed { pair, head_method: !base && method, base_method: base && method, goal: None, touch: None };
+                (presence, presence)
+            };
+            let probed = Probed { pair, head, base, goal: None, touch: None };
             probed_temper(d, env, owner, pending, probed, out);
         }
         Probe::Goal { mut probed, head } => {
@@ -442,7 +477,7 @@ fn probed_pair(
             }
         }
     }
-    if !probed.head_method && !probed.base_method {
+    if !probed.head.relevant() && !probed.base.relevant() {
         without_temper(d, env, owner, pending, probed, out);
     } else if pending.temper_dir.compared {
         after_paths(d, env, owner, pending, out);
@@ -471,12 +506,14 @@ fn ask(
     gather_read(d, env, owner, repository, read, out);
 }
 
-pub(crate) fn no_method(d: &Domain, task: u64, head: Commit, base: Commit) -> bool {
-    if let Some(probed) = d.temper_dir_probes.get(&task) {
-        !probed.head_method && !probed.base_method && probed.pair == (Pair { head, base })
-    } else {
-        false
-    }
+pub(crate) fn probe_pair(
+    d: &Domain,
+    task: u64,
+    head: Commit,
+    base: Commit,
+) -> Option<(Presence, Presence, Option<Touch>)> {
+    let probed = d.temper_dir_probes.get(&task)?;
+    if probed.pair == (Pair { head, base }) { Some((probed.head, probed.base, probed.touch)) } else { None }
 }
 
 pub(super) fn unread(d: &Domain, row: &ChangeRow) -> TemperDirEvidence {
@@ -525,12 +562,16 @@ pub(super) fn after_paths(
     }
     let pair = Pair::at(&pending).expect("comparison has endpoints");
     let stored_probe = d.temper_dir_probes.get_mut(&pending.task).expect("comparison follows the probe");
-    let touch = pending.temper_dir.touch;
+    let mut touch = pending.temper_dir.touch;
+    if pending.temper_dir.compared {
+        touch = ci_touch(touch, pending.paths_whole, stored_probe.head, stored_probe.base);
+    }
+    pending.temper_dir.touch = touch;
     stored_probe.touch = Some(touch);
     let probed = *stored_probe;
-    let base_method = probed.base_method;
+    let base_method = probed.base.method;
     // Before a queue update the base's method could enter the head that will land.
-    let head_method = probed.head_method
+    let head_method = probed.head.method
         || (touch == Touch::Temper
             && base_method
             && crate::readiness::selected_way(d, row) == change::Way::Queue
@@ -542,13 +583,20 @@ pub(super) fn after_paths(
     } else if let Some(pass) = d.temper_dir_passes.get(&pending.task)
         && pass.judged.pair == pair
         && pass.judged.temper
+        && pass.judged.ci.touched == (touch == Touch::Ci)
         && pass.judged.goal == probed.goal.is_some()
     {
         passed(d, env, owner, pending, pass.judged, out);
     } else {
         pending.temper_dir.reading = match pending.temper_dir.head_listing.take() {
             Some(listing) => Some(listing),
-            None => Some(Box::new(Reading::new(pair.head, env.limits.client.answer_bytes))),
+            None => {
+                let Some(reading) = crate::workflows::temper_reading(d, env, row.repository, pair.head) else {
+                    finish_step(d, env, pending, out);
+                    return;
+                };
+                Some(Box::new(reading))
+            }
         };
         next(d, env, owner, pending, out);
     }
@@ -589,21 +637,22 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
         return;
     }
     let pair = Pair::at(&pending).expect("judgement has endpoints");
-    let root_known = reader.method_present().is_some();
-    let verdict = judge_tree(d, row.repository, reader);
+    let root_known = Presence::read(reader).is_some();
+    let verdict = judge_tree(d, row.repository, reader, &env.limits);
     pending.temper_dir.reading = None;
-    if (verdict.method || !root_known) && !verdict.faults.is_empty() {
+    if (verdict.method || verdict.ci || !root_known) && !verdict.faults.is_empty() {
         pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
         pending.temper_dir.fault = fault_words(pair.head, &verdict, 65_536);
         finish_step(d, env, pending, out);
     } else {
         let probed = d.temper_dir_probes.get(&pending.task).expect("judgement follows the probe");
+        let ci = CiEvidence { touched: pending.temper_dir.touch == Touch::Ci, present: verdict.ci };
         keep_pass(
             d,
             env,
             owner,
             pending,
-            Judged { pair, tree: pair.head, goal: probed.goal.is_some(), temper: true },
+            Judged { pair, tree: pair.head, goal: probed.goal.is_some(), temper: true, ci },
             out,
         );
     }
@@ -666,7 +715,14 @@ fn without_temper(
 ) {
     if probed.goal.is_some() {
         let pair = probed.pair;
-        keep_pass(d, env, owner, pending, Judged { pair, tree: pair.head, goal: true, temper: false }, out);
+        keep_pass(
+            d,
+            env,
+            owner,
+            pending,
+            Judged { pair, tree: pair.head, goal: true, temper: false, ci: CiEvidence::default() },
+            out,
+        );
     } else {
         pending.temper_dir.fact = change::TemperDir::Uncovered;
         finish_step(d, env, pending, out);
@@ -699,15 +755,16 @@ fn passed(
     pending.temper_dir.fact = change::TemperDir::Passed;
     let Some(row) = d.changes.get(&pending.task) else { return };
     let repository = d.repository(row.repository).expect("adopted repository");
-    let sign_off = d.temper_dir_sign_off(repository.project, judged.evidence()).is_some();
-    if judged.goal
+    let sign_off = d.temper_dir_sign_off(repository, judged.evidence()).is_some();
+    if (judged.goal || judged.ci.touched)
         && let Some(pass) = d.temper_dir_passes.get_mut(&pending.task)
     {
         pass.owner_short = sign_off;
     }
     if sign_off {
         // The owner check changes eligibility before the root returns the reviews.
-        if (super::in_queue(&row.change.state) || (judged.goal && crate::landing::ready_state(&row.change.state)))
+        if (super::in_queue(&row.change.state)
+            || ((judged.goal || judged.ci.touched) && crate::landing::ready_state(&row.change.state)))
             && let Some(tasks) = crate::views::changes_mark(d, row.repository)
         {
             super::emit(out, Request::Marked { tasks: Box::new(tasks) });
@@ -723,6 +780,30 @@ fn passed(
 }
 
 impl Domain {
+    /// The root's volatile word, replaced before the forge judges again.
+    pub fn give_signers(&mut self, signers: Map<(u32, u16), Signers>) {
+        let mut stale = List::uncapped();
+        for (task, pass) in &self.temper_dir_passes {
+            if pass.judged.ci.present
+                && let Some(row) = self.changes.get(task)
+                && let Some(repository) = self.repository(row.repository)
+                && self.signers(repository.project, row.repository.forge)
+                    != signers.get(&(repository.project, row.repository.forge)).unwrap_or(&Signers::Owners)
+            {
+                stale.push(*task).expect("bounded live changes");
+            }
+        }
+        for task in &stale {
+            self.temper_dir_passes.remove(task);
+        }
+        self.signers = signers;
+    }
+
+    #[must_use]
+    pub fn signers(&self, project: u32, forge: u16) -> &Signers {
+        self.signers.get(&(project, forge)).unwrap_or(&Signers::Owners)
+    }
+
     pub(crate) fn temper_dir_owner_short(&self, row: &ChangeRow) -> bool {
         let Some(pass) = self.temper_dir_passes.get(&row.task) else { return false };
         pass.owner_short
@@ -743,9 +824,15 @@ impl Domain {
         let Some(row) = self.changes.get(&pending.task) else { return };
         let Some(repository) = self.repository(row.repository) else { return };
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
+        if judged.ci.present && self.signers(repository.project, row.repository.forge) != &Signers::Owners {
+            pending.temper_dir.fact = change::TemperDir::Pending;
+            pending.temper_dir.judged = None;
+            finish_step(self, env, pending, out);
+            return;
+        }
         let head = judged.tree;
         if let Some(Criterion::Approval { role, freshness, people }) =
-            self.temper_dir_sign_off(repository.project, judged.evidence())
+            self.temper_dir_sign_off(repository, judged.evidence())
         {
             pending.temper_dir.fact = match judge::approval(
                 role,

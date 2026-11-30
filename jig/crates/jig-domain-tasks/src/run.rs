@@ -1045,7 +1045,7 @@ fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phas
     Phase::Held { was: Was::Active(Active::Due), why, source: None }
 }
 
-/// A fence-taken directing word earns one idle wake, never a poll
+/// A fence-taken directing word or answer earns one idle wake, never a poll
 /// (domain/tasks/lifecycle.md, 2).
 fn words_left_unrecorded(domain: &mut Domain, number: u64) -> bool {
     let row = record(domain, number).expect("answered task live");

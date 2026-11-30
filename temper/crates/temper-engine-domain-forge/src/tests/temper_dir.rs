@@ -138,6 +138,11 @@ fn good_root(d: &mut Domain) {
     );
 }
 
+fn good_probe(d: &mut Domain, base: Commit) {
+    good_root(d);
+    file_read(d, base, b".temper", Err(Error::Missing));
+}
+
 fn good_tree(d: &mut Domain) -> Box<[Request]> {
     directory(d, HEAD, b".temper/ways", b"pair.toml", EntryKind::File);
     file_read(
@@ -190,8 +195,8 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
     for (path, whole, expected) in [
         (b"src/main.rs".as_slice(), true, TemperDirEvidence::Uncovered),
         (b".temper/hooks/config.toml".as_slice(), true, TemperDirEvidence::Uncovered),
-        (b"src/main.rs".as_slice(), false, TemperDirEvidence::Passed { tree: HEAD }),
-        (WAYS, true, TemperDirEvidence::Passed { tree: HEAD }),
+        (b"src/main.rs".as_slice(), false, TemperDirEvidence::Passed { tree: HEAD, ci: CiEvidence::default() }),
+        (WAYS, true, TemperDirEvidence::Passed { tree: HEAD, ci: CiEvidence::default() }),
     ] {
         let mut d = fixture(first(), Way::Queue, b"main");
         gather(&mut d, BASE, Status::Passed);
@@ -200,14 +205,14 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
             directory(&mut d, BASE, b".temper", b"ways.toml", EntryKind::File);
             compare(&mut d, BASE, path, whole)
         } else if path == WAYS {
-            good_root(&mut d);
+            good_probe(&mut d, BASE);
             compare(&mut d, BASE, path, whole);
             good_tree(&mut d)
         } else if path.starts_with(b".temper/") {
             directory(&mut d, HEAD, b".temper", b"hooks", EntryKind::Directory);
             file_read(&mut d, BASE, b".temper", Err(Error::Missing))
         } else {
-            good_root(&mut d);
+            good_probe(&mut d, BASE);
             compare(&mut d, BASE, path, whole)
         };
         merged(&done, BASE, expected);
@@ -223,7 +228,7 @@ fn temper_dir_coverage_controls_the_reads_and_merge_evidence() {
 fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base() {
     let mut d = fixture(first(), Way::Queue, b"main");
     gather(&mut d, BASE, Status::Failed);
-    good_root(&mut d);
+    good_probe(&mut d, BASE);
     let compared = compare(&mut d, BASE, WAYS, true);
     let (effect, evidence) = decision(&compared);
     assert_eq!(effect, Decision::Effect(Effect::Update { head: HEAD, base: BASE }));
@@ -232,18 +237,18 @@ fn temper_dir_waits_to_read_until_the_queue_update_and_invalidates_a_moved_base(
 
     let mut d = fixture(gating(), Way::Turn, b"main");
     gather(&mut d, BASE, Status::Passed);
-    good_root(&mut d);
+    good_probe(&mut d, BASE);
     compare(&mut d, BASE, WAYS, true);
     assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
     let row = d.changes.get_mut(&CHANGE).expect("ready change");
     row.change.state = first();
     row.change.way = Way::Queue;
     gather(&mut d, MOVED, Status::Passed);
-    good_root(&mut d);
+    good_probe(&mut d, MOVED);
     compare(&mut d, MOVED, WAYS, true);
     // The head stayed the same; a pass at the old base cannot authorize this merge.
     let approved = good_tree(&mut d);
-    merged(&approved, MOVED, TemperDirEvidence::Passed { tree: HEAD });
+    merged(&approved, MOVED, TemperDirEvidence::Passed { tree: HEAD, ci: CiEvidence::default() });
 }
 
 #[test]
@@ -258,6 +263,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
         });
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
+        file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         compare(&mut d, BASE, CHARTER, true);
         directory(&mut d, HEAD, b".temper/charters", b"careful.md", EntryKind::File);
         let checked = file_read(
@@ -293,7 +299,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     assert!(matches!(decision(&pending).0, Decision::Wait { .. }));
     assert_eq!(d.change(CHANGE).expect("waiting change").change.repairs, 0);
     gather(&mut d, BASE, Status::Failed);
-    good_root(&mut d);
+    good_probe(&mut d, BASE);
     compare(&mut d, BASE, WAYS, true);
     assert_eq!(decision(&good_tree(&mut d)).0, Decision::Ready);
 
@@ -301,6 +307,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
         let mut d = fixture(state, way, b"main");
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"ways.toml", EntryKind::File);
+        file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         compare(&mut d, BASE, WAYS, true);
         let fault = offers(&mut d, b"offer = [\"pair\"]\n");
         let why = Repair::TemperDir { head: HEAD };
@@ -319,6 +326,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     let mut bounded = fixture(first(), Way::Queue, b"main");
     gather(&mut bounded, BASE, Status::Passed);
     directory(&mut bounded, HEAD, b".temper", b"ways.toml", EntryKind::File);
+    file_read(&mut bounded, BASE, b".temper", Err(Error::Missing));
     compare(&mut bounded, BASE, WAYS, true);
     offers(&mut bounded, b"offer = [\"pair\"]\na=0\nb=0\nc=0\nd=0\ne=0\nf=0\ng=0\nh=0\ni=0\nj=0\nk=0\nl=0\nm=0\nn=0\no=0\np=0\nq=0\nr=0\ns=0\nt=0\n");
     let reason = bounded.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault text");
@@ -339,6 +347,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     d.repositories.insert(home.provider, Box::new(home)).expect("home beside changed repository");
     gather(&mut d, BASE, Status::Passed);
     directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
+    file_read(&mut d, BASE, b".temper", Err(Error::Missing));
     compare(&mut d, BASE, b".temper/charters/intro.md", true);
     let done = file_read(
         &mut d,
@@ -360,4 +369,101 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
             .expect("fault words")
             .ends_with(b".temper/charters: a project's ways live in its home repository, org/method")
     );
+}
+
+const CI: &[u8] = b".temper/ci.toml";
+const GOOD_CI: &[u8] = b"format = 1\n";
+
+fn ci_roots(d: &mut Domain, base_ci: bool, head_ci: bool) {
+    for (at, holds_ci) in [(HEAD, head_ci), (BASE, base_ci)] {
+        if holds_ci {
+            directory(d, at, b".temper", b"ci.toml", EntryKind::File);
+        } else {
+            file_read(d, at, b".temper", Err(Error::Missing));
+        }
+    }
+}
+
+fn read_ci_file(d: &mut Domain) -> Box<[Request]> {
+    file_read(d, HEAD, CI, Ok(Answer::File { head: HEAD, path: CI.into(), bytes: GOOD_CI.into(), truncated: false }));
+    let path = b".forgejo/workflows";
+    file_read(
+        d,
+        HEAD,
+        path,
+        Ok(Answer::Directory { head: HEAD, path: path.as_slice().into(), entries: Box::default(), truncated: false }),
+    )
+}
+
+fn owner_check(requests: &[Request]) -> (Token, TemperDirEvidence) {
+    for request in requests {
+        if let Request::Reviewed { evidence, temper_dir: Some(owner), .. } = request {
+            return (*owner, evidence.temper_dir);
+        }
+    }
+    panic!("the check must ask for owner sign-off: {requests:?}");
+}
+
+#[test]
+fn methodless_ci_changes_wait_for_an_owner_even_with_sign_off_off() {
+    for (base_ci, head_ci, path, whole) in [
+        (false, true, CI, true),
+        (true, true, CI, true),
+        (true, false, CI, true),
+        (true, false, b"config/ci.toml", true),
+        (false, true, b"src/other", false),
+        (true, false, b"src/other", false),
+        (true, true, b".temper/hooks/close", false),
+    ] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        d.repositories.get_mut(&REPO).expect("adopted").home = false;
+        gather(&mut d, BASE, Status::Passed);
+        ci_roots(&mut d, base_ci, head_ci);
+        let mut requests = compare(&mut d, BASE, path, whole);
+        if head_ci {
+            requests = read_ci_file(&mut d);
+        }
+        let expected = TemperDirEvidence::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: head_ci } };
+        let (owner, evidence) = owner_check(&requests);
+        assert_eq!(evidence, expected);
+        let mut out = Queue::uncapped();
+        d.temper_dir_reviewed(
+            &env(),
+            owner,
+            &[Reviewer {
+                person: 8,
+                role: jig_domain_people::Role::Owner.number(),
+                head: HEAD,
+                verdict: skein_forge::api::Verdict::Approve,
+                at: env().wall,
+            }],
+            &mut out,
+        );
+        merged(&out.into_boxed(), BASE, expected);
+    }
+}
+
+#[test]
+fn the_playground_repairs_a_ci_addition_but_allows_its_removal() {
+    for (base_ci, head_ci) in [(false, true), (true, false)] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        let mut signers = skein_lib::Map::with_capacity(1);
+        signers.insert((5, REPO.forge), Signers::Playground).unwrap();
+        d.give_signers(signers);
+        gather(&mut d, BASE, Status::Passed);
+        ci_roots(&mut d, base_ci, head_ci);
+        let compared = compare(&mut d, BASE, CI, true);
+        if head_ci {
+            let judged = read_ci_file(&mut d);
+            assert_eq!(decision(&judged).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: HEAD })));
+            let fault = d.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault words");
+            assert!(fault.ends_with(b"\n.temper/ci.toml: the playground's forge has no accounts, so no owner can sign a change of it; its gates and tiers stay the project's settings"));
+        } else {
+            merged(
+                &compared,
+                BASE,
+                TemperDirEvidence::Passed { tree: HEAD, ci: CiEvidence { touched: true, present: false } },
+            );
+        }
+    }
 }

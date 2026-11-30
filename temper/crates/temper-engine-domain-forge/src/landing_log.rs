@@ -113,9 +113,15 @@ pub(crate) fn landed(
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
         let mut landings = List::from_boxed(core::mem::replace(&mut row.landings, Box::new([])));
         landings.raise(count.checked_add(1).expect("one new landing"));
-        landings
-            .push(LoggedLanding { commit, branch, at: now, changes: Box::new([logged]), tiers: tiers.into_boxed() })
-            .expect("ring room");
+        let landing = LoggedLanding {
+            commit,
+            branch,
+            at: now,
+            changes: Box::new([logged]),
+            tiers: tiers.into_boxed(),
+            checks: d.checks_revision(repository),
+        };
+        landings.push(landing).expect("ring room");
         row.landings = landings.into_boxed();
         retain(&mut row, limits);
         changed = true;

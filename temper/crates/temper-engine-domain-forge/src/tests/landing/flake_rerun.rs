@@ -52,7 +52,7 @@ fn gate_with_flakes(flakes: crate::settings::Flakes) -> (Domain, ReceiptKey, api
             },
         );
     }
-    d.restore_landing_settings();
+    d.restore_landing_settings(&mut Queue::uncapped());
     seed_flake(&mut d);
     begin_reporting_gate(&mut d, 91);
     (d, key, run)
@@ -109,6 +109,7 @@ fn gather(d: &mut Domain, run: &api::Run, report: Result<Answer, api::Error>) ->
                 assert_eq!(id, run.id);
                 report.clone()
             }
+            Op::Read(Read::File { path, .. }) if path.as_ref() == b".temper" => Err(api::Error::Missing),
             Op::Read(Read::Compare { before, after }) => {
                 Ok(Answer::Compare { before, after, ahead: 1, behind: 0, changed: 0, files: Box::new([]) })
             }

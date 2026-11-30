@@ -17,7 +17,7 @@ use temper_engine_domain_forge_vocabulary as d;
 
 // Dev holds both change parts, but no person briefs, limit holds, branch writes, repository revisions,
 // copies, documents, pending documents rows or escalations. Limit holds are not registered in the current set either.
-const NEW_TYPES: usize = 9;
+const NEW_TYPES: usize = 10;
 const fn after_dev(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::PERSON_BRIEF
@@ -29,7 +29,8 @@ const fn after_dev(from: &[u8]) -> bool {
             || from[0] == crate::keys::DOCUMENTS
             || from[0] == crate::keys::PENDING_DOCUMENTS_CHANGE
             || from[0] == crate::keys::PENDING_OFFER_DOCUMENTS
-            || from[0] == crate::keys::ESCALATION)
+            || from[0] == crate::keys::ESCALATION
+            || from[0] == crate::keys::REPOSITORY_REVISION)
 }
 const fn dev_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;
