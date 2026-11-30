@@ -35,6 +35,7 @@ serde_json.workspace = true
 skein-codegen.workspace = true
 smith-agent-document-fixtures.workspace = true
 skein-scratch.workspace = true
+skein-tls-kit.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

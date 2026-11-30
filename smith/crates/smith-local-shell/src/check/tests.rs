@@ -48,7 +48,7 @@ fn check_names_both_sides_of_the_turn_ceiling() {
 fn a_small_declared_memory_checks() {
     let files = crate::credentials::tests::Files::new("smith-credentials");
     crate::credentials::tests::private_key(&files);
-    let certificate = crate::fixture::trust();
+    let certificate = crate::fixture::trust(files.path());
     let text = format!(
         "credentials='{}'\nmodel='openai/gpt-6-luna'\n\
          [deployment]\nmemory=1\n[environment]\ninherit=['PATH']\n\
@@ -98,7 +98,8 @@ fn interactive_checks_enable_the_live_front() {
 }
 
 fn resolved(trace: bool) -> settings::resolve::Resolved {
-    let certificate = crate::fixture::trust().display().to_string();
+    let scratch = skein_scratch::Scratch::new("smith-check-trust");
+    let certificate = crate::fixture::trust(scratch.path()).display().to_string();
     let trace = if trace { "[trace]\npath='/unopened-events'\n" } else { "" };
     let text = format!(
         "model='openai/gpt-6-luna'\n[deployment]\nmemory=8589934592\n[accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n[endpoints.openai]\ntrust.system=false\ntrust.der=['{certificate}']\n{trace}"
@@ -186,7 +187,8 @@ fn interactive_chat_checks_derive_accounts_endpoints_and_the_live_sink() {
     // The smoke-tools Chat arm: standard profile, openai/gpt-6-luna
     // selected at low effort, an env token and an everything trace.
     // Invocation derivation checks the selected sources without reading the variable.
-    let certificate = crate::fixture::trust().display().to_string();
+    let scratch = skein_scratch::Scratch::new("smith-check-trust");
+    let certificate = crate::fixture::trust(scratch.path()).display().to_string();
     let text = format!(
         "model='openai/gpt-6-luna'\neffort='low'\n\
          [accounts.openai]\nprovider='openai'\nsource='env'\nvariable='SMITH_FIXTURE_TOKEN'\n\

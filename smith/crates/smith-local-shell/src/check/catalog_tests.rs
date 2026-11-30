@@ -5,7 +5,7 @@ use std::{os::unix::fs::PermissionsExt, path::Path};
 
 fn check_settings(files: &Files, model: &str, source: &str, extra: &str) -> Settings {
     let (endpoint, _) = model.split_once('/').expect("fixture model");
-    let certificate = crate::fixture::trust();
+    let certificate = crate::fixture::trust(files.path());
     let path = crate::fixture::commands_path();
     let base = format!(
         "model='{model}'\ncredentials='{}'\n[accounts.{endpoint}]\nsource='{source}'\n\
@@ -248,7 +248,7 @@ fn check_given_program_answers(
         panic!("check command");
     };
     let commands_path = crate::fixture::commands_path();
-    let certificate = crate::fixture::trust();
+    let certificate = crate::fixture::trust(scratch.path());
     let program = crate::fixture::program(scratch);
     let text = format!(
         "model='anthropic/claude-haiku-5-5'\ncredentials='{}'\n[programs]\nclaude_code='{}'\n\
@@ -417,7 +417,7 @@ fn the_report_lists_each_program_a_run_may_use() {
     let executable = files.path().join("claude");
     std::fs::write(&executable, b"").expect("scratch executable");
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).expect("executable mode");
-    let certificate = crate::fixture::trust().display().to_string();
+    let certificate = crate::fixture::trust(files.path()).display().to_string();
     let text = format!(
         "model='openai/gpt-6-luna'\ncredentials='{}'\n[environment]\ninherit=['PATH']\n[programs]\nclaude_code='{}'\n[accounts.openai]\nprovider='openai'\nsource='key'\n[endpoints.openai]\naddress='127.0.0.1:443'\nprogram='claude_code'\ntrust.system=false\ntrust.der=['{certificate}']\n",
         files.path().display(),
