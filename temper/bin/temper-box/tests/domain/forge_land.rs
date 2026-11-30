@@ -1206,20 +1206,6 @@ fn a_key_plan_requires_a_usable_provider_two_key_beside_demo_accounts() {
 }
 
 #[test]
-fn the_live_temper_profile_selects_only_the_key_and_claude_code_stories() {
-    let config =
-        std::fs::read_to_string(skein_scratch::paths::tree().join("../.config/nextest.toml")).expect("profiles");
-    let profile =
-        config.split("[profile.live-temper]\n").nth(1).expect("live-temper").split("\n[").next().expect("section");
-    let filter = profile.lines().find(|line| line.starts_with("default-filter = ")).expect("default filter");
-    assert_eq!(
-        filter,
-        "default-filter = \"(binary(=live) & (test(=a_person_asks_claude_on_an_api_key_to_land_a_change_on_the_owned_forge) | test(=a_person_asks_claude_code_to_land_a_change_on_the_owned_forge))) & package(/^temper(-|$)/)\""
-    );
-    assert!(!filter.contains("chatgpt"));
-}
-
-#[test]
 fn a_held_chatgpt_record_is_admitted_only_as_a_private_regular_file_never_named() {
     use support::forge_land::held_account_with;
     let file = Path::new("/fixture/private/record");

@@ -12,6 +12,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
 use temper_engine_domain_world::host_tool::host_tool;
+use temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
 
 // People in this story: owner (forge 7), signed-in member (8), retained
 // writer (1), another project's person (9), adopted collaborator (2), service.
@@ -658,10 +659,7 @@ fn an_owners_asking_chat_proposes_and_hears_it_accepted() {
     let mut world = World::stock();
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
     assert_eq!(run.charter, ASK_CHARTER);
-    assert_eq!(
-        run.run.policy.instructions.as_ref(),
-        include_bytes!("../../../../../crates/temper-engine-service-stock/src/stock/ask.txt")
-    );
+    assert_eq!(run.run.policy.instructions.as_ref(), ASK_INSTRUCTIONS.as_bytes());
     let offered = temper_engine_smith::charter(&run);
     for name in [b"see".as_slice(), b"document", b"remember", b"propose_settings"] {
         assert!(offered.grants.host_tools.iter().any(|tool| tool.name.as_ref() == name));

@@ -54,12 +54,17 @@ pub fn settings_setup(client: &Path, following: Vec<ctl::Call>) -> Vec<ctl::Step
     steps
 }
 
+/// The GitHub stories' description and process templates.
+#[must_use]
+pub fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/github")
+}
+
 pub fn restart() {
     let clock = Clock::new();
     let began = clock.now().now;
     let scratch = Scratch::new("github_git");
-    let directory = skein_scratch::paths::tree().join("bin/temper-box/tests/fixtures/github");
-    let mut description = cluster::Cluster::read_from(scratch.path(), &directory);
+    let mut description = cluster::Cluster::read_from(scratch.path(), &fixture());
     let [clients, workers] = super::free_addresses(&[]);
     description.bind("story.clients", &clients.to_string());
     description.prepare("forge");

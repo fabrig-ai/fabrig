@@ -6,6 +6,7 @@ use super::goal_branch::{branch_tip, forge_hold, goal_request, writer};
 use super::goal_landing::{assert_goal_holds, ended, finish_run, land_into_goal, row, status};
 use super::*;
 use temper_engine_domain_forge_change::State;
+use temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
 
 const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and hold release.
@@ -115,7 +116,7 @@ fn assert_design_first_recipe() {
     let charter = crate::reference_settings::charter(&stock, 5);
     let shared = std::str::from_utf8(&charter.policy.instructions).expect("shared instructions");
     assert!(shared.contains("live changes by task number"), "the recipe names live dependencies");
-    let ask = include_str!("../../../../../../crates/temper-engine-service-stock/src/stock/ask.txt");
+    let ask = ASK_INSTRUCTIONS;
     assert!(ask.contains("Use after only for live prerequisites"), "Ask temper must propose live dependencies");
     assert!(ask.contains("cite design's repository path and section in words; omit its ended task from after"));
 }
@@ -198,7 +199,7 @@ fn assert_confirmed_design_recipe() {
     let charter = crate::reference_settings::charter(&stock, 5);
     let first = std::str::from_utf8(&charter.parts[0].instructions).expect("first instructions");
     assert!(first.contains("deliver a design before you cut the changes that need it"));
-    let ask = include_str!("../../../../../../crates/temper-engine-service-stock/src/stock/ask.txt");
+    let ask = ASK_INSTRUCTIONS;
     assert!(ask.contains("confirm all required design landed into g before dispatching coding"));
     assert!(ask.contains("A push, delivery or designer report is insufficient"));
 }
