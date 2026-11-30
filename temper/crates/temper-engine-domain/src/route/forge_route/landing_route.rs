@@ -2,8 +2,8 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 //! Task-first admission and refused trains follow domain/landing-forming.md, 2 and 3.
 use super::{
-    Box, Domain, EffectDescription, Env, Family, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work,
-    append, authority, effect_access, forge, forge_change, landing, resource_name, tasks,
+    Box, Domain, EffectDescription, Env, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work, append,
+    authority, effect_access, entry_numbers, forge, forge_change, landing, resource_name, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
 use jig_domain_contract::{Up, procedures, topics};
@@ -615,24 +615,19 @@ pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context
         }
     }
     let graph = dependencies(domain, env, row.landing.project);
-    let Some(entry) = crate::fresh(&mut domain.engine.core_mut().counters, Family::ConnectorRow) else { return };
-    domain.forge.offered_landing(task);
-    domain.work.push(Work::Forge(forge::Event::StepLanding {
-        task,
-        entry,
-        heard: forge::LandingHeard {
-            job: None,
-            outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
-            dependencies: graph,
-            held: held.into_boxed(),
-            ended: ended.into_boxed(),
-            failure: prepare::failure(&context.inbox),
-            preparation: Some(preparation(domain, context)),
-            released,
-            cancelled: false,
-            kept: Box::new([]),
-        },
-    }));
+    let heard = forge::LandingHeard {
+        job: None,
+        outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
+        dependencies: graph,
+        held: held.into_boxed(),
+        ended: ended.into_boxed(),
+        failure: prepare::failure(&context.inbox),
+        preparation: Some(preparation(domain, context)),
+        released,
+        cancelled: false,
+        kept: Box::new([]),
+    };
+    entry_numbers::take(domain, env, entry_numbers::Take::Landing { task, heard });
 }
 
 pub(super) fn describe_landing_effect(

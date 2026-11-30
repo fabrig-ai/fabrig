@@ -314,6 +314,7 @@ pub(crate) fn up(
     use crate::judgements::Subject;
     let mut out = Queue::uncapped();
     match event {
+        contract::effects::Up::EntryNumbers(_) => unreachable!("entry numbering is handled at the connector entrance"),
         contract::effects::Up::Busy { owner } => {
             core.judgements.answered(source, Subject::Describe(owner));
             describe_busy(core, env, work, &mut out, owner);

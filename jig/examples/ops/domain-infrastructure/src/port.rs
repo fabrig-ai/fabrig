@@ -206,6 +206,9 @@ fn effects(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("infrastructure does not ask for outbox numbers")
+        }
         effects::Ask::Owner { request, owner } => {
             let (task, step, effect) =
                 domain.port.procedure_effects.remove(&request).expect("pending procedure effect");

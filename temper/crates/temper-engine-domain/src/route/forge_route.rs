@@ -2,9 +2,9 @@
 //! calls cross one root decision; the connector never owns the store.
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use super::{
-    CallAnswer, CallKey, Decision, Delivery, Domain, Env, Family, ForgeWorkspace, Key, Limits, List, ProcedureStep,
-    Queue, Record, ReplyTo, Request, StepEnd, Token, Work, Write, authority, connector_answer, core_call, decide_call,
-    emit, forge, forge_change, forge_issues, people, save, save_connector_answer, tasks,
+    CallAnswer, CallKey, Decision, Delivery, Domain, Env, ForgeWorkspace, Key, Limits, List, ProcedureStep, Queue,
+    Record, ReplyTo, Request, StepEnd, Token, Work, Write, authority, connector_answer, core_call, decide_call, emit,
+    forge, forge_change, forge_issues, people, save, save_connector_answer, tasks,
 };
 use crate::{PersonForge, commit_text};
 use forge::change_words::{
@@ -110,6 +110,7 @@ pub(super) use seeding::{Draft as SeedDraft, seeded};
 
 mod close;
 pub(crate) mod delegate_record;
+pub(super) mod entry_numbers;
 pub(crate) mod way_catch_up;
 mod way_change;
 pub(super) mod work_change;
@@ -788,21 +789,18 @@ pub(crate) fn project_goal(
         let words = if words.is_empty() { "Task milestone" } else { words };
         milestones.push(forge_issues::Milestone { key, text: Box::from(words) }).expect("feed capacity");
     }
-    let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() else { return };
-    domain.work.push(Work::Forge(forge::Event::Project {
-        entry,
-        repository: provider,
-        view: forge_issues::GoalView {
-            phase: goal_phase(&goal.phase),
-            goal: goal.number,
-            repository: u64::from(provider.repository),
-            title: Box::from(title),
-            goal_text: Box::from(text),
-            plan: plan.into_boxed(),
-            milestones: milestones.into_boxed(),
-            finished: if feed.closing { Some(Box::from("Goal finished")) } else { None },
-        },
-    }));
+    let view = forge_issues::GoalView {
+        phase: goal_phase(&goal.phase),
+        goal: goal.number,
+        repository: u64::from(provider.repository),
+        title: Box::from(title),
+        goal_text: Box::from(text),
+        plan: plan.into_boxed(),
+        milestones: milestones.into_boxed(),
+        finished: if feed.closing { Some(Box::from("Goal finished")) } else { None },
+    };
+    let _numbered =
+        entry_numbers::reserve(domain, env, entry_numbers::Candidate::Project { repository: provider, view });
 }
 
 /// Move live changes that follow their goal, independently of its issue projection (domain/forge/queues.md).
@@ -2614,32 +2612,11 @@ fn change_start(
         domain.work.push(super::procedure_step(connector, task, step, code, ProcedureStep::new(StepEnd::Wait)));
         return true;
     }
-    let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() else { return false };
-    let released_questions = match (domain.forge.change(task), domain.engine.core().tasks.task(task)) {
-        (Some(row), Some(task)) => {
-            relay::questions_held(&row.change.state) && delegate_record::release_reason(task.due_reason)
-        }
-        _ => false,
-    };
-    if released_questions && let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) {
-        domain
-            .forge_delegating
-            .insert(
-                (task, step),
-                ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
-            )
-            .expect("one released relay per change step");
-        let record = domain.engine.core().tasks.task(task).expect("released change");
-        let release = forge::TaskRelease {
-            revision: record.revisions.hold,
-            at: record.phase_since,
-            measure: record.due_reason == tasks::Why::Measured,
-        };
-        domain.work.push(Work::Forge(forge::Event::ReleaseChange { task, release: Some(release) }));
-    }
-    let step = change_step(domain, env, task, entry, provider, &base, false);
-    domain.work.push(Work::Forge(step));
-    true
+    entry_numbers::reserve(
+        domain,
+        env,
+        entry_numbers::Candidate::Change { task, repository: provider, base, mode: entry_numbers::Change::Due },
+    )
 }
 
 fn held_by(domain: &Domain, name: &forge::Name, goal: u64) -> bool {
@@ -4944,8 +4921,14 @@ fn wake_procedure(domain: &mut Domain, task: u64) {
 fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
     let Some(upstream) = domain.forge.change(dependency) else { return };
     let Some(repository) = domain.forge.repository(upstream.repository) else { return };
-    for repository in domain.forge.writable_repositories(repository.project) {
-        for task in domain.forge.changes_for(repository.provider, env.limits.forge.changes) {
+    let repositories = domain.forge.writable_repositories(repository.project);
+    // Walk owned names so each inline answer can route through the whole root.
+    let mut providers = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repositories"));
+    for repository in repositories {
+        providers.push(repository.provider).expect("one name per writable repository");
+    }
+    for provider in providers.into_boxed() {
+        for task in domain.forge.changes_for(provider, env.limits.forge.changes) {
             let Some(change) = domain.forge.change(task) else { continue };
             if change.delegate.is_none()
                 && change.change.state == (forge_change::State::Producing { requested: false })
@@ -4957,11 +4940,18 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
                     // An idle-only wake cannot refresh a step already reading its facts.
                     let repository = change.repository;
                     let base = change.base.clone();
-                    let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate() else {
+                    if !entry_numbers::reserve(
+                        domain,
+                        env,
+                        entry_numbers::Candidate::Change {
+                            task,
+                            repository,
+                            base,
+                            mode: entry_numbers::Change::Refresh,
+                        },
+                    ) {
                         return;
-                    };
-                    let step = change_step(domain, env, task, entry, repository, &base, false);
-                    domain.work.push(Work::Forge(step));
+                    }
                 } else {
                     domain.work.push(Work::Connector(
                         Connector(domain.config.forge_connector),
@@ -5294,10 +5284,17 @@ fn outputs_judging(
                     }
                     if domain.engine.core().tasks.procedure_due(task).is_some()
                         && let Some(row) = domain.forge.change(task).cloned()
-                        && let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate()
                     {
-                        let step = change_step(domain, env, task, entry, row.repository, &row.base, false);
-                        domain.work.push(Work::Forge(step));
+                        let _numbered = entry_numbers::reserve(
+                            domain,
+                            env,
+                            entry_numbers::Candidate::Change {
+                                task,
+                                repository: row.repository,
+                                base: row.base,
+                                mode: entry_numbers::Change::Refresh,
+                            },
+                        );
                     }
                 }
                 step_dependents(domain, env, task);
@@ -5308,10 +5305,17 @@ fn outputs_judging(
                         && forge_change::held_on_ci(&row.change.state)
                         && let Some(record) = domain.engine.core().tasks.task(task)
                         && own_hold(record)
-                        && let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate()
                     {
-                        let step = change_step(domain, env, task, entry, row.repository, &row.base, true);
-                        domain.work.push(Work::Forge(step));
+                        let _numbered = entry_numbers::reserve(
+                            domain,
+                            env,
+                            entry_numbers::Candidate::Change {
+                                task,
+                                repository: row.repository,
+                                base: row.base,
+                                mode: entry_numbers::Change::Held,
+                            },
+                        );
                     }
                 }
                 // A due change refreshes its own coherent gather. Other
@@ -5410,7 +5414,7 @@ fn outputs_judging(
             }
             forge::Request::Save { mut record, release, read_afresh } => {
                 if let forge::Stored::Entry { entry, .. } = &record {
-                    domain.engine.core_mut().counters.keep_connector_candidate(entry.number);
+                    entry_numbers::keep(domain, env, entry.number);
                 }
                 if let forge::Stored::ChangeHot(hot) = &mut record {
                     if let Some(tasks) = temper_engine_domain_views::parts::change_saved(
@@ -5753,11 +5757,7 @@ fn outputs_judging(
                         continue;
                     }
                 }
-                if let Some(entry) = crate::fresh(&mut domain.engine.core_mut().counters, Family::ConnectorRow) {
-                    domain.work.push(Work::Forge(forge::Event::ContinueGoalBranch { task, entry }));
-                } else {
-                    holds::hold(domain, task, b"connector entry numbers exhausted while making a goal branch");
-                }
+                entry_numbers::take(domain, env, entry_numbers::Take::GoalBranch { task });
             }
             forge::Request::ContinueRelease { task } => {
                 if domain.forge.room_asked(task)
@@ -5772,11 +5772,7 @@ fn outputs_judging(
                         continue;
                     }
                 }
-                if let Some(entry) = crate::fresh(&mut domain.engine.core_mut().counters, Family::ConnectorRow) {
-                    domain.work.push(Work::Forge(forge::Event::ContinueRelease { task, entry }));
-                } else {
-                    holds::hold(domain, task, b"connector entry numbers exhausted while releasing resources");
-                }
+                entry_numbers::take(domain, env, entry_numbers::Take::Release { task });
             }
             forge::Request::Up(Up::Lifecycle(lifecycle::Up::Released { project })) => {
                 // The project may go only once the forge's erasures are durable.
@@ -5868,7 +5864,7 @@ fn outputs_judging(
                 let flight = EffectFlight::Projection { description: Box::new(description), row: Box::new(row), entry };
                 let origin = jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) };
                 let start = prepare_effect_start(domain, env, decision, Some(flight), origin);
-                domain.engine.core_mut().counters.keep_connector_candidate(number);
+                entry_numbers::keep(domain, env, number);
                 super::forge_up(domain, start);
             }
             forge::Request::ProjectionFailed { goal } => {
@@ -6085,9 +6081,9 @@ fn outputs_judging(
                 } else if match domain.forge.issue(goal) {
                     Some(row) => row.pending.is_none(),
                     None => false,
-                } && let Some(entry) = domain.engine.core_mut().counters.reserve_connector_candidate()
-                {
-                    domain.work.push(Work::Forge(forge::Event::ProjectDesired { entry, goal }));
+                } {
+                    let _numbered =
+                        entry_numbers::reserve(domain, env, entry_numbers::Candidate::ProjectDesired { goal });
                 }
             }
         }
@@ -6540,6 +6536,9 @@ pub(crate) fn effect_ask(
                 Connector(number),
                 Up::Effects(effects::Up::Verdict { owner, judge, verdict, at: env.wall, guarded, state }),
             ));
+        }
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("entry numbering answers inline")
         }
         effects::Ask::Resolve { .. }
         | effects::Ask::Close { .. }

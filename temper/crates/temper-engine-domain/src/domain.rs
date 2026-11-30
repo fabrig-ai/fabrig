@@ -146,6 +146,7 @@ pub struct Domain {
     pub(crate) forge_effects: Map<Token, forge_route::EffectFlight>,
     pub(crate) next_effect_request: u64,
     pub(crate) next_effect_owner: u64,
+    pub(crate) next_entry_request: u64,
     pub(crate) follow_steps: Map<(u64, u64), forge_route::follow_route::Pending>,
     pub(crate) closer_reports: Map<u64, forge_route::goal_report::Observation>,
     pub(crate) closer_steps: Map<(u64, u64), forge_route::CloserStep>,
@@ -800,6 +801,7 @@ impl Domain {
             ),
             next_effect_request: 1,
             next_effect_owner: 1,
+            next_entry_request: 1,
             follow_steps: Map::with_capacity(
                 limits.forge.judge_projects.checked_mul(limits.forge.follows).expect("follow capacity"),
             ),

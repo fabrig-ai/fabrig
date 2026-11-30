@@ -463,7 +463,9 @@ pub(super) fn connector_ask(
             forward(domain, ask);
         }
         Ask::Effects(
-            ask @ (effects::Ask::Owner { .. }
+            ask @ (effects::Ask::EntryNumbered { .. }
+            | effects::Ask::EntryCandidateCeiling { .. }
+            | effects::Ask::Owner { .. }
             | effects::Ask::Describe { .. }
             | effects::Ask::DescribeProposal { .. }
             | effects::Ask::Keep { .. }

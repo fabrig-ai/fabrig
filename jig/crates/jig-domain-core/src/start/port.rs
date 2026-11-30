@@ -7,7 +7,7 @@ use crate::{
     vocabulary::connector_ask,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::{Ask, Connector, Up, lifecycle, resources, settings};
+use jig_domain_contract::{Ask, Connector, Up, effects, lifecycle, resources, settings};
 use skein_lib::{Env, Queue, Token};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -91,6 +91,9 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
 pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Request>) {
     let restoring = core.start.port.wait == Wait::Restored(number);
     match up {
+        Up::Effects(effects::Up::EntryNumbers(up)) => {
+            crate::routing::connectors::entry_numbers(core, number.0, up, out);
+        }
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
                 finish(core, env, Phase::RestoreConnector { connector: number.0 }, out);

@@ -590,6 +590,9 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("the test connector does not ask for outbox numbers")
+        }
         effects::Ask::Owner { request, owner } => {
             let (effect, origin) = domain.port.pending_effects.remove(&request).expect("pending procedure effect");
             stage_effect(domain, owner, effect, Some(origin), out);

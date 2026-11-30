@@ -425,6 +425,9 @@ pub(crate) fn step_connector(
             // Giving a staging owner does not run the decision's other continuations.
             crate::effects::up(core, env, &mut Queue::uncapped(), connector, request)
         }
+        Up::Lifecycle(lifecycle::Up::Adopt { .. }) => {
+            unreachable!("adoption preflight is answered by the engine port")
+        }
         Up::Lifecycle(lifecycle::Up::Done { stage }) => {
             match stage {
                 lifecycle::RestartStage::Restored => {}

@@ -54,7 +54,7 @@ use crate::translate::{
     call_needs_input, checked_call, connector_answer, core_call, environment_forge, keep_connector_answer, named_call,
     relay_call, tool_kind,
 };
-use crate::{CallAnswer, CallKey, Decision, Delivery, Family, Key, Record, Write, loads};
+use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
@@ -656,10 +656,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     }
     // Every synchronous projection has now answered. Only the change gathers
     // still in flight can use candidates from this decision.
-    let counters = &mut domain.engine.core_mut().counters;
-    if let Some(ceiling) = counters.connector_candidate_ceiling() {
-        counters.retain_connector_candidates(domain.forge.last_change_candidate(ceiling));
-    }
+    forge_route::entry_numbers::retain(domain, env);
 }
 
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {

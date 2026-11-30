@@ -97,6 +97,18 @@ step(tasks::Event::HoldFrom { .. });
             RULE,
         ])
 
+    def test_connector_outbox_numbering_counts_as_core_calls(self):
+        root = self.repository({"crates/temper-engine-domain/src/route.rs": """
+engine.core_mut().counters.reserve_connector_candidate();
+counters.keep_connector_candidate(entry);
+counters.connector_candidate_ceiling();
+counters.retain_connector_candidates(last);
+fresh(&mut engine.core_mut().counters, Family::ConnectorRow);
+fresh(counters, crate::Family::ConnectorRow);
+fresh(&mut engine.core_mut().counters, Family::Message);
+"""})
+        self.run_script(root, exit=1, lines=["core_call: count 6, baseline 0", RULE])
+
     def test_a_use_in_a_comment_or_a_doc_comment_does_not_count(self):
         root = self.repository({"src/lib.rs": """
 // max_out JournalRoom journal.takes(&room) worst_case

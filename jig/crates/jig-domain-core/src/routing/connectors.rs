@@ -9,11 +9,46 @@ use super::{
 };
 use crate::{Core, Limits, Request, judgements::Subject};
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, requests, resources, settings, topics};
+use jig_domain_contract::{
+    Up, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
+};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{Env, List, Queue, ReplyTo};
+
+/// Numbering is synchronous bookkeeping: it neither drains sibling work nor wakes any loads.
+pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Request>) {
+    let (request, entry) = match up {
+        effects::EntryNumbers::Reserve { request } => {
+            let entry = core.counters.reserve_connector_candidate();
+            (request, entry)
+        }
+        effects::EntryNumbers::Take { request } => {
+            let entry = crate::fresh(&mut core.counters, crate::Family::ConnectorRow);
+            (request, entry)
+        }
+        effects::EntryNumbers::Kept { entry } => {
+            core.counters.keep_connector_candidate(entry);
+            return;
+        }
+        effects::EntryNumbers::Review => {
+            if let Some(through) = core.counters.connector_candidate_ceiling() {
+                let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through });
+                out.push(crate::vocabulary::connector_ask(source, ask));
+            }
+            return;
+        }
+        effects::EntryNumbers::Held { last } => {
+            if core.counters.connector_candidate_ceiling().is_some() {
+                core.counters.retain_connector_candidates(last);
+            }
+            return;
+        }
+    };
+    let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryNumbered { request, entry });
+    out.push(crate::vocabulary::connector_ask(source, ask));
+}
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
 pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {

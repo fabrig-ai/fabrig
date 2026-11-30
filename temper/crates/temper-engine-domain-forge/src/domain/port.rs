@@ -129,7 +129,9 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
             };
             super::settle_effects(d, env, task, root, ending, out);
         }
-        effects::Ask::Owner { .. }
+        effects::Ask::EntryNumbered { .. }
+        | effects::Ask::EntryCandidateCeiling { .. }
+        | effects::Ask::Owner { .. }
         | effects::Ask::Describe { .. }
         | effects::Ask::DescribeProposal { .. }
         | effects::Ask::Judge { .. }

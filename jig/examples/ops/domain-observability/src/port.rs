@@ -167,6 +167,9 @@ fn effect(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("observability does not ask for outbox numbers")
+        }
         effects::Ask::Describe { owner } => {
             let Some(effect) = domain.port.staged_effects.remove(&owner) else {
                 say_effect(out, effects::Up::Refused { owner });

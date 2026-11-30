@@ -11,10 +11,14 @@ FORMS = {
     'JournalRoom': re.compile(r'\bJournalRoom\b'),
     'takes': re.compile(r'\.takes\(&'),
     'worst_case': re.compile(r'\b\w*worst_case\w*\b'),
-    # Methods reached through the core (temper/docs/design/draft/jig-domain-api.md, 16, count 3).
+    # Methods reached through the core, including outbox numbering through its counters
+    # (temper/docs/design/draft/jig-domain-api.md, 16, count 3).
     'core_call': re.compile(
         r'\bcore(?:\s*\(\s*\)|_mut\s*\(\s*\))?\s*\.\s*'
         r'(?!(?:core|core_mut)\s*\()[a-z_]\w*\s*\('
+        r'|\.\s*(?:reserve_connector_candidate|keep_connector_candidate|connector_candidate_ceiling|'
+        r'retain_connector_candidates)\s*\('
+        r'|\bfresh\s*\([^,;]+,\s*(?:crate\s*::\s*)?Family\s*::\s*ConnectorRow\s*,?\s*\)'
     ),
     # State reached through the core (temper/docs/design/draft/jig-domain-api.md, 16, count 4).
     'child_state': re.compile(
@@ -50,7 +54,8 @@ RULE = (
 MARKERS = {
     'max_out': ('max_out', 'MAX_OUT'), 'JournalRoom': ('JournalRoom',),
     'takes': ('takes',), 'worst_case': ('worst_case',),
-    'core_call': ('core',), 'child_state': ('core',), 'child_event': ('Event',),
+    'core_call': ('core', 'connector_candidate', 'ConnectorRow'),
+    'child_state': ('core',), 'child_event': ('Event',),
 }
 WORDS = ('max_out', 'JournalRoom', 'worst_case')
 COMMENT_FORMS = {

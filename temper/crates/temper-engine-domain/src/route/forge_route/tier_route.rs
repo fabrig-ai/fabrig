@@ -1,7 +1,7 @@
 //! Deployment-started tier run tasks (temper/docs/design/domain/after-landing-runs.md, 2, temper/docs/design/domain/after-landing-storage.md, 1).
 use super::{
-    AFTER_LANDING_CODE, Box, Domain, EffectDescription, Env, Family, Limits, List, ProcedureStep, StepEnd, Work,
-    authority, effect_access, forge, resource_name, tasks,
+    AFTER_LANDING_CODE, Box, Domain, EffectDescription, Env, Limits, List, ProcedureStep, StepEnd, Work, authority,
+    effect_access, entry_numbers, forge, resource_name, tasks,
 };
 use jig_domain_contract::procedures;
 use skein_forge::api::{Commit, Repository};
@@ -99,13 +99,8 @@ pub(crate) fn start_tier_step(domain: &mut Domain, env: &Env<Limits>, context: &
         tier_decision(domain, env, task, forge::TierDecision::Wait { until: Some(env.wall) }, None);
         return;
     }
-    let Some(entry) = crate::fresh(&mut domain.engine.core_mut().counters, Family::ConnectorRow) else { return };
-    domain.forge.offered_tier(task);
-    domain.work.push(Work::Forge(forge::Event::StepTier {
-        task,
-        entry,
-        heard: forge::TierHeard { released, message_bytes: env.limits.tasks.message_bytes },
-    }));
+    let heard = forge::TierHeard { released, message_bytes: env.limits.tasks.message_bytes };
+    entry_numbers::take(domain, env, entry_numbers::Take::Tier { task, heard });
 }
 
 pub(super) fn tier_decision(
