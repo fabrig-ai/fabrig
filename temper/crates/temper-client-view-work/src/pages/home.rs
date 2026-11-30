@@ -272,7 +272,7 @@ fn needs(
     super::home_cards::compact(b, root, &open, total, w, bindings, times);
     b.close();
 }
-/// A project's Home region head (temper/docs/design/client/pages/contracts.md, 5).
+/// A project's Home region head (temper/docs/design/client/pages/home.md, 1.1, Needs you).
 pub(crate) fn section_head(
     b: &mut Builder,
     w: &Words,

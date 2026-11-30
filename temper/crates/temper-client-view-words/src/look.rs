@@ -21,7 +21,8 @@ pub const MS_MARK: Style = Style { owner: owner(), token: 809 };
 /// A Work card's quiet from-line facts (client/pages/work.md, 1).
 pub const WORK_FROM_QUIET: Style = Style { owner: owner(), token: 811 };
 
-/// Where things stand and Work's attention (client/pages/contracts.md, 5).
+/// Where things stand (temper/docs/design/client/pages/home.md, 1.1) and
+/// Work's attention (temper/docs/design/client/pages/work.md, 1).
 pub const HOME_STAND: Style = Style { owner: owner(), token: 821 };
 pub const HOME_ENDED: Style = Style { owner: owner(), token: 822 };
 pub const HOME_STAND_MARK: Style = Style { owner: owner(), token: 823 };
