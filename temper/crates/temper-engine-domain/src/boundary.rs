@@ -75,9 +75,6 @@ pub(crate) enum Work {
         task: u64,
         revision: u64,
     },
-    StatusAccount {
-        procedure: u64,
-    },
     ProjectGoal {
         feed: Box<jig_domain_core::ProjectionFeed>,
         context: Option<Box<jig_domain_contract::projections::ProjectionGoalContext>>,

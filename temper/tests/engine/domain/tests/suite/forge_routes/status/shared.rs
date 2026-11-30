@@ -422,6 +422,8 @@ fn refused_without_account(shared: &mut Shared) {
         .collect::<Vec<_>>();
     let procedure = cancelled.iter().find(|row| row.funder == funder).expect("unpaid procedure cancelled");
     assert_eq!(procedure.executor, tasks::Executor::Procedure { connector: 1, code: 5 });
+    assert!(matches!(&procedure.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. })
+        if reason.as_ref() == b"no account pays for the person's brief"));
     assert!(
         cancelled.iter().any(|row| row.funder == tasks::Funder::Task(procedure.number)
             && row.executor == tasks::Executor::Agent { charter: 9 }),

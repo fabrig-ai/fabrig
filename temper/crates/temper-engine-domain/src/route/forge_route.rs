@@ -1092,7 +1092,6 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
             | Work::ForgeLimitRelease { .. }
-            | Work::StatusAccount { .. }
             | Work::EngineResume(_)
             | Work::Engine(..)
             | Work::JigCall { .. }
@@ -6064,8 +6063,8 @@ fn outputs_judging(
                     holds::drift(domain, task, &resource);
                 }
             }
-            forge::Request::StatusRun { project, party, since, words, findings, signers } => {
-                status_route::start_status_run(domain, env, project, party, since, words, &findings, &signers);
+            forge::Request::StatusRun { project, party, words, findings, signers, .. } => {
+                status_route::start_status_run(domain, project, party, words, findings, signers);
             }
             forge::Request::FollowRun { project, follow } => follow_route::start(domain, env, project, follow),
             forge::Request::CancelFollow { project, task, reason } => {

@@ -464,7 +464,7 @@ const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tool
 const ASK_TOOLS: jig_domain_core::tasks::Tools =
     jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
 const REVIEWING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(512);
-const STATUS_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(0);
+const STATUS_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0);
 const TRIAL_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(0);
 
 /// One stock value past a limit the document set (protocol/configuration/stock.md).

@@ -134,12 +134,16 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             .expect("bounded brief sections");
     }
     let policy = &assignment.run.policy;
-    let declarations = crate::calls::tools_for(
-        policy.call_timeout,
-        policy.tools,
-        assignment.run.authority.tools,
-        assignment.run.ended_by == tasks::EndedBy::Standing,
-    );
+    let declarations = if assignment.charter == 9 {
+        crate::calls::status_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools)
+    } else {
+        crate::calls::tools_for(
+            policy.call_timeout,
+            policy.tools,
+            assignment.run.authority.tools,
+            assignment.run.ended_by == tasks::EndedBy::Standing,
+        )
+    };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));
     for tool in declarations {
         tools

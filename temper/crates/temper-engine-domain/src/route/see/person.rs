@@ -1,5 +1,5 @@
 //! Handoffs for reads as the chat's requester (temper/docs/design/domain/routing.md, 1).
-use super::{Address, Decision, Domain, Env, FlightRender, Limits, ReplyTo, SeeAnswer, SeeFlight, SeeReading, Work};
+use super::{Address, Domain, FlightRender, ReplyTo, SeeAnswer, SeeFlight, SeeReading, Work};
 use crate::SeeNotRead;
 use alloc::boxed::Box;
 use jig_domain_core::{
@@ -16,11 +16,8 @@ pub(crate) struct Flight {
     naming: Option<Token>,
 }
 
-#[expect(clippy::too_many_arguments, reason = "the person read carries its call and parsed address")]
 pub(super) fn read(
     domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
     to: ReplyTo,
     key: crate::CallKey,
     line: Box<[u8]>,
@@ -31,13 +28,6 @@ pub(super) fn read(
     let to = ReplyTo::new(right);
     let flight = domain.call_renders.get(&right).expect("admitted see flight");
     let project = flight.project.expect("caller project");
-    match flight.requester.expect("caller requester") {
-        jig_domain_tasks::Party::Person(_) => {}
-        jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
-            super::deliver(env, decision, to, line, from, SeeAnswer::NotRead(SeeNotRead::NoPerson));
-            return;
-        }
-    }
     let gathered = Gathered::new(domain.config.forge_connector);
     let read = match next(&address, project, &gathered) {
         Step::Read(read) => read,
@@ -118,7 +108,8 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
     let Some(flight) = domain.call_renders.get_mut(&right) else { return };
     let key = flight.key.expect("decoded person read");
     let project = flight.project.expect("caller project");
-    let Some(jig_domain_tasks::Party::Person(party)) = flight.requester else { unreachable!("person read requester") };
+    let party = read_person(flight);
+    let access = flight.see_access;
     let (see, _) = flight_context(&mut flight.render);
     let address = super::address(&see.line, project);
     let person = match &mut see.reading {
@@ -128,12 +119,17 @@ fn answered_part(domain: &mut Domain, to: ReplyTo, answer: Part) {
         }
     };
     person.gathered.push(&address, answer);
-    match next(&address, project, &person.gathered) {
+    let next = match access {
+        super::Access::General => next(&address, project, &person.gathered),
+        super::Access::ProjectTasks => person::next_task(&address, project, &person.gathered),
+    };
+    match next {
         Step::Read(read) => {
             ask(domain, ReplyTo::new(right), key, read);
         }
         Step::Deliver(Some(why)) => deliver(domain, right, SeeAnswer::NotRead(why)),
         Step::Deliver(None) => {
+            let Some(party) = party else { return deliver(domain, right, SeeAnswer::NotRead(SeeNotRead::Unknown)) };
             let token = domain.fresh_part();
             let flight = domain.call_renders.get_mut(&right).expect("person read flight");
             let (see, _) = flight_context(&mut flight.render);
@@ -164,7 +160,8 @@ pub(crate) fn named(domain: &mut Domain, reply: ReplyTo, answer: Answer, facts: 
     let Some(right) = right else { return };
     let flight = domain.call_renders.get_mut(&right).expect("matched read flight");
     let project = flight.project.expect("caller project");
-    let Some(jig_domain_tasks::Party::Person(party)) = flight.requester else { unreachable!("person read requester") };
+    let party = read_person(flight).expect("a successful read with a display principal");
+    let access = flight.see_access;
     let (see, _) = flight_context(&mut flight.render);
     let SeeReading::Person(person) = &mut see.reading else { unreachable!("person read context") };
     person.naming = None;
@@ -184,8 +181,16 @@ pub(crate) fn named(domain: &mut Domain, reply: ReplyTo, answer: Answer, facts: 
         person::names(project, name, &skein_lib::List::with_capacity(0), &skein_lib::List::with_capacity(0))
     };
     let address = super::address(&see.line, project);
-    let answer = person::answer(names, &domain.forge, address, party, project, gathered);
+    let answer = match access {
+        super::Access::General => person::answer(names, &domain.forge, address, party, project, gathered),
+        super::Access::ProjectTasks => person::status_answer(names, &domain.forge, address, party, project, gathered),
+    };
     deliver(domain, right, SeeAnswer::Person(Box::new(answer)));
+}
+
+// Display names only: jig independently resolves and checks the reader before this use.
+fn read_person(flight: &super::super::host_route::Flight) -> Option<u64> {
+    if let Some(jig_domain_tasks::Party::Person(person)) = flight.requester { Some(person) } else { flight.read_payer }
 }
 
 fn deliver(domain: &mut Domain, right: Token, answer: SeeAnswer) {

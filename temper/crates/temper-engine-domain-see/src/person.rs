@@ -200,6 +200,27 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
     })
 }
 
+/// The status charter can read task addresses, but not their optional note reports.
+#[must_use]
+#[expect(clippy::match_like_matches_macro, reason = "step code selects task addresses without matches!")]
+pub fn task_address(address: &Address) -> bool {
+    if let Address::Goals { ended: false } | Address::Tasks | Address::Task { .. } | Address::Tree { .. } = address {
+        true
+    } else {
+        false
+    }
+}
+
+#[must_use]
+pub fn next_task(address: &Address, project: u32, gathered: &Gathered) -> Step {
+    if let Some(first) = &gathered.first
+        && let Address::Goals { .. } | Address::Task { .. } = address
+    {
+        return Step::Deliver(refused(first));
+    }
+    next(address, project, gathered)
+}
+
 /// Select only questions from the answered page, skipping the word reads already gathered.
 fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
     let part = match address {
@@ -482,6 +503,26 @@ pub fn answer(
         names.project.name.clone_from(&row.name.bytes);
     }
     SeePerson { read: record(connector, address, person, project, gathered), names }
+}
+
+/// Render status's task addresses without any supplementary note reads.
+#[must_use]
+pub fn status_answer(
+    names: crate::SeeNames,
+    connector: &forge::Domain,
+    address: Address,
+    person: u64,
+    project: u32,
+    gathered: Gathered,
+) -> SeePerson {
+    let read = if let Address::Goals { .. } = address {
+        SeeRead::StatusGoals { goals: jig(gathered.first) }
+    } else if let Address::Task { number } = address {
+        SeeRead::StatusTask { number, task: jig(gathered.first) }
+    } else {
+        record(connector, address, person, project, gathered)
+    };
+    SeePerson { read, names }
 }
 
 mod names;

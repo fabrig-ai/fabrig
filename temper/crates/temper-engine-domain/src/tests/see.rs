@@ -377,8 +377,8 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
     use jig_domain_tasks::Party;
     use skein_lib::{Queue, ReplyTo};
     for (line, requester, why) in [
-        ("me", Party::Task(9), None),
-        ("me", Party::Deployment { project: 1 }, None),
+        ("me", Party::Task(9), Some(Why::Unknown)),
+        ("me", Party::Deployment { project: 1 }, Some(Why::Unknown)),
         ("me", Party::Person(1), Some(Why::Unknown)),
         ("project", Party::Person(1), Some(Why::Busy)),
         ("me", Party::Person(1), None),
@@ -397,14 +397,6 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             line.as_bytes().into(),
             17,
         );
-        if requester != Party::Person(1) {
-            assert!(domain.work.is_empty(), "no read without a person");
-            assert_eq!(
-                delivered(&mut domain, &env, decision, line.as_bytes()),
-                SeeAnswer::NotRead(SeeNotRead::NoPerson)
-            );
-            continue;
-        }
         let read = take_read(&mut domain, key);
         if let Some(why) = why {
             person_now(&mut domain, &env, &mut decision, key, Answer::None(why));

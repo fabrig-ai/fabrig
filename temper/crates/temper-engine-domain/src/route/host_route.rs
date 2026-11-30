@@ -23,6 +23,8 @@ pub(crate) struct Flight {
     pub project_open: bool,
     pub deadline: Option<skein_lib::Wall>,
     pub requester: Option<ops::Party>,
+    pub read_payer: Option<u64>,
+    pub see_access: super::see::Access,
     pub reply_bound: Option<u32>,
     pub how: AskHow,
     pub work_member: bool,
@@ -46,6 +48,8 @@ impl Flight {
             project_open: false,
             deadline: None,
             requester: None,
+            read_payer: None,
+            see_access: super::see::Access::General,
             reply_bound: None,
             how: AskHow::None,
             work_member: false,
@@ -389,7 +393,20 @@ pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyT
 
 pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
     let IncomingCall { run, attempt, name, tool, writes, deadline, decoded } = call;
+    let status = if let Some(run) = domain.claimed_run(run.raw(), attempt.raw()) {
+        super::forge_route::status_route::status_agent(run.executor)
+    } else {
+        false
+    };
     let decoded = match decoded {
+        CallInput::Tool(Call { tool: crate::Tool::See { .. }, .. }) if status => {
+            let CallInput::Tool(body) = decoded else { unreachable!("see call") };
+            stage(domain, channel, run.raw(), attempt.raw(), &name, &tool, body)
+        }
+        CallInput::Jig { .. } | CallInput::Tool(_) if status => host::Decoded::Answered(SettledAnswer::Host {
+            error: true,
+            body: b"This run has only the see tool for project tasks.".as_slice().into(),
+        }),
         CallInput::Answered(answer) => host::Decoded::Answered(answer),
         CallInput::Jig { decoded, from } => {
             let call = Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded });
@@ -621,6 +638,12 @@ pub(super) fn take_up(
     flight.project_open = caller.project_open;
     flight.deadline = Some(deadline);
     flight.requester = Some(caller.delegation.requester);
+    if let ops::Payer::Party(person) = caller.context.payer {
+        flight.read_payer = Some(person);
+    }
+    if super::forge_route::status_route::status_agent(caller.context.executor) {
+        flight.see_access = super::see::Access::ProjectTasks;
+    }
     flight.reply_bound = reply_bound;
     flight.how = call_how(&caller);
     flight.work_member = caller.context.recipes.is_some();

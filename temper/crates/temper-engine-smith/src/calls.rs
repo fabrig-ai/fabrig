@@ -243,6 +243,18 @@ pub(crate) fn tools_for(
     offered_tools(timeout, charter, authority, false, standing)
 }
 
+/// The status charter's single read within the asking family.
+pub(crate) fn status_tools(timeout: Duration, charter: tasks::Tools, authority: tasks::Tools) -> Box<[run::HostTool]> {
+    if charter.0 & authority.0 & FAMILIES.ask.0 == 0 {
+        return Box::new([]);
+    }
+    let see = Spec {
+        description: b"Read project tasks as your person. Use goals for live goals and milestones, tasks for the project's task list (including standing roles), task N for its details, or task N tree for its parts.",
+        ..SEE
+    };
+    Box::new([declaration(see, timeout, false, false)])
+}
+
 fn offered_tools(
     timeout: Duration,
     charter: tasks::Tools,

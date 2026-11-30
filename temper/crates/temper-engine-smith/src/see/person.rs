@@ -53,6 +53,11 @@ pub(super) fn text(person: &SeePerson, catalogue: &[jig_domain_core::settings::C
         SeeRead::Task { number, task, report } => {
             task_text(*number, task, report.as_ref(), names, catalogue, &mut lines);
         }
+        SeeRead::StatusGoals { goals } => status_goals(goals, names, &mut lines),
+        SeeRead::StatusTask { number, task } => {
+            task_text(*number, task, None, names, catalogue, &mut lines);
+            status_questions(task, &mut lines);
+        }
         SeeRead::Tree { number, live, ended } => tree(*number, live, ended, names, catalogue, &mut lines),
         SeeRead::Inbox { needs, words } => inbox(needs, words, names, &mut lines),
         SeeRead::Activity { number, activity } => runs::activity(*number, activity, names, &mut lines),
@@ -339,6 +344,53 @@ fn goals_text(ended: bool, goals: &Answer, reports: &Answer, names: &SeeNames, l
             .expect("goal row");
     }
 }
+fn status_goals(goals: &Answer, names: &SeeNames, lines: &mut List<Box<[u8]>>) {
+    let Some((rows, more)) = task_rows(goals, false) else {
+        lines.push(b"goals: not read\n".as_slice().into()).expect("unread goals");
+        return;
+    };
+    lines
+        .push(join(&[
+            b"goals of ",
+            &project_name(names),
+            b": ",
+            &count(u32::try_from(rows.len()).expect("bounded rows"), more),
+            b" live goals and milestones\n",
+        ]))
+        .expect("goal heading");
+    for row in rows {
+        let milestone = jig_domain_core::tasks::gathering::executor(row.chip.details.executor);
+        lines
+            .push(join(&[
+                &task_name(if milestone { b"milestone" } else { b"goal" }, &row.chip),
+                b": ",
+                &number(u64::from(row.delegates_done)),
+                b" of ",
+                &number(u64::from(row.delegates_total)),
+                if milestone { b" goals done; " } else { b" parts done; " },
+                &state(&row.chip, &row.waits_on, names),
+                b"\n",
+            ]))
+            .expect("goal progress");
+    }
+}
+
+fn status_questions(answer: &Answer, lines: &mut List<Box<[u8]>>) {
+    let Some(task) = task_document(answer) else { return };
+    let mut questions = 0_u32;
+    for delegate in &task.delegates {
+        if delegate.chip.executor == d::ExecutorKind::Person {
+            questions = questions.checked_add(1).expect("bounded delegates");
+        }
+    }
+    lines
+        .push(join(&[
+            &number(u64::from(questions)),
+            if questions == 1 { b" question open to a person\n" } else { b" questions open to a person\n" },
+        ]))
+        .expect("questions open to a person");
+}
+
 fn goal_note(answer: &Answer, task: u64, project: u64) -> Option<&d::Note> {
     let Answer::Page(page) = answer else { return None };
     let mut newest: Option<&d::Note> = None;

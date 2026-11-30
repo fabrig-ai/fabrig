@@ -10,6 +10,12 @@ use jig_domain_core as core;
 use temper_engine_domain_see::SeeAnswer;
 pub(crate) use temper_engine_domain_see::{Address, address};
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum Access {
+    General,
+    ProjectTasks,
+}
+
 /// A `see` read in flight (domain/agent/ask-temper.md, 1).
 #[derive(Hash, Debug)]
 pub(crate) struct SeeFlight {
@@ -39,7 +45,12 @@ pub(crate) fn call(
     let flight = domain.call_renders.get(&right).expect("admitted see flight");
     let project = flight.project.expect("caller project");
     let caller = flight.requester.expect("caller requester");
-    let read = match address(&line, project) {
+    let address = address(&line, project);
+    if flight.see_access == Access::ProjectTasks && !temper_engine_domain_see::person::task_address(&address) {
+        deliver(env, decision, to, line, from, SeeAnswer::Unknown);
+        return;
+    }
+    let read = match address {
         Address::Ways => {
             let party = match caller {
                 jig_domain_tasks::Party::Person(party) => party,
@@ -94,7 +105,7 @@ pub(crate) fn call(
         | Address::Change { .. }
         | Address::Changes
         | Address::Inbox) => {
-            person::read(domain, env, decision, to, key, line, from, address);
+            person::read(domain, to, key, line, from, address);
             return;
         }
         Address::Unknown => {

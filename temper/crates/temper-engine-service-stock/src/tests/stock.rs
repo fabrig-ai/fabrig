@@ -2395,7 +2395,7 @@ fn assert_document_rule(words: &str) {
 }
 
 #[test]
-fn the_status_charter_is_small_and_reaches_nothing() {
+fn the_status_charter_is_small_and_can_read() {
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let status = defaults.charters.iter().find(|charter| charter.number == 9).expect("status charter");
@@ -2408,7 +2408,7 @@ fn the_status_charter_is_small_and_reaches_nothing() {
     expected.policy.reserve_time = skein_lib::Duration::from_secs(60);
     expected.policy.inspect = false;
     expected.policy.agents = false;
-    expected.policy.tools = jig_domain_tasks::Tools(0);
+    expected.policy.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0);
     assert_eq!(*status, expected);
     assert_eq!(status.policy.reserve_turns, 1);
     assert_eq!(status.policy.reserve_time, skein_lib::Duration::from_secs(60));
@@ -2416,7 +2416,7 @@ fn the_status_charter_is_small_and_reaches_nothing() {
     assert!(!status.policy.modify);
     assert!(!status.policy.shell);
     assert!(!status.policy.agents);
-    assert_eq!(status.policy.tools, jig_domain_tasks::Tools(0));
+    assert_eq!(status.policy.tools, jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.ask.0));
 }
 
 #[test]
@@ -2424,7 +2424,7 @@ fn the_status_charters_words_are_the_requests() {
     let words = include_str!("../stock/status.txt");
     assert_eq!(
         words,
-        "You write the few lines at the top of a project's home page, for a person, from the facts in your task. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: \"Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
+        "You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: \"Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked.\" Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice."
     );
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

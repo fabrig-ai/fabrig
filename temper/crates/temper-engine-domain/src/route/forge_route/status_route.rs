@@ -3,33 +3,25 @@ use super::{Box, Domain, Env, Limits, ProcedureStep, RunWorkspace, STATUS_CODE, 
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::procedures;
 
-use temper_engine_domain_views::status;
-
 mod roles;
-pub(crate) use roles::{Reading, indexed as notes_indexed, recalled as notes_recalled, refused as notes_refused};
+pub(crate) use roles::{
+    Reading, answered as read_answered, indexed as notes_indexed, recalled as notes_recalled, refused as notes_refused,
+};
 
-#[expect(clippy::too_many_arguments, reason = "carry the status request's party through the existing root plumbing")]
+#[expect(clippy::match_like_matches_macro, reason = "step code tests the executor without matches!")]
+pub(crate) fn status_agent(executor: tasks::Executor) -> bool {
+    if let tasks::Executor::Agent { charter: super::STATUS_CHARTER } = executor { true } else { false }
+}
+
 pub(super) fn start_status_run(
     domain: &mut Domain,
-    env: &Env<Limits>,
     project: u32,
     party: u64,
-    since: skein_lib::Wall,
     words: Box<[u8]>,
-    findings: &[u8],
-    signers: &[u64],
+    findings: Box<[u8]>,
+    signers: Box<[u64]>,
 ) {
-    let words = status::words(
-        domain.engine.core(),
-        &domain.forge,
-        &crate::core_limits(&env.limits),
-        project,
-        since,
-        &words,
-        findings,
-        signers,
-    );
-    roles::start(domain, env, project, party, words);
+    roles::start(domain, project, party, words, findings, signers);
 }
 
 pub(crate) fn admission(domain: &Domain, project: u32, party: u64, task: u64) -> forge::Event {
@@ -142,13 +134,12 @@ pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context:
     step(domain, task, decision);
 }
 
-pub(crate) fn check_account(domain: &mut Domain, procedure: u64) {
-    let Some(row) = domain.engine.core().tasks.task(procedure) else { return };
-    let Some(delegate) = row.delegates.first() else { return };
-    let Err(jig_domain_core::RunWait::Account { account: None, .. }) = domain.engine.core().run_choice(*delegate)
-    else {
+pub(crate) fn step_made(domain: &mut Domain, procedure: u64, first: Option<u64>, no_account: &[u64]) {
+    // The status step creates just one delegate, its agent.
+    let Some(agent) = first else { return };
+    if !no_account.contains(&agent) {
         return;
-    };
+    }
     let Some((party, project)) = domain.forge.status_owner(procedure) else { return };
     domain.work.push(Work::Forge(forge::Event::StatusRefused { project, party }));
     crate::route::forge_procedure(
@@ -169,10 +160,11 @@ pub(crate) fn check_account(domain: &mut Domain, procedure: u64) {
 fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::super::Delegate> {
     let context = domain.forge.procedure_context(task)?;
     let mut authority = super::child_authority(&super::seeding::delegation(context))?;
-    authority.tools = tasks::Tools(0);
+    authority.tools.0 &= jig_domain_core::ToolFamilies::JIG.ask.0;
     authority.grants = Box::new([]);
     authority.notes = tasks::Scopes(0);
     authority.note_resources = Box::new([]);
+    authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     Some(super::super::Delegate {
         recipe: None,
         recipes: None,
@@ -205,13 +197,29 @@ fn step(domain: &mut Domain, task: u64, decision: ProcedureStep) {
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 fn finish(domain: &mut Domain, task: u64, report: Option<Box<[u8]>>) {
-    domain.work.push(Work::Forge(forge::Event::StatusHeard { task, report }));
-    step(domain, task, ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })));
+    let Some(offer) = domain.forge.offered_step(task) else { return };
+    finish_offered(domain, task, offer, report);
 }
 
-pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
-    let Some((connector, code, _)) = domain.forge.offered_step(task) else { return false };
-    if connector != domain.config.forge_connector || code != STATUS_CODE {
+fn finish_offered(domain: &mut Domain, task: u64, (connector, code, step): (u16, u32, u64), report: Option<Box<[u8]>>) {
+    domain.work.push(Work::Forge(forge::Event::StatusHeard { task, report }));
+    domain.work.push(super::super::procedure_step(
+        connector,
+        task,
+        step,
+        code,
+        ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })),
+    ));
+}
+
+pub(crate) fn refused(
+    domain: &mut Domain,
+    (task, step): (u64, u64),
+    offer: Option<(u16, u32, u64)>,
+    why: &Why,
+) -> bool {
+    let Some(offer @ (connector, code, offered)) = offer else { return false };
+    if connector != domain.config.forge_connector || code != STATUS_CODE || offered != step {
         return false;
     }
     match why {
@@ -223,7 +231,8 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
         | Why::HoldOwner { .. }
         | Why::Again { .. }
         | Why::Unavailable => {
-            finish(domain, task, None);
+            // The refused batch did not take its step. Answer the same fence without that batch.
+            finish_offered(domain, task, offer, None);
             true
         }
     }

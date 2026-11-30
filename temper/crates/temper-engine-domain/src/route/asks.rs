@@ -85,13 +85,16 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
             unreachable!("seed replies return inline to their requesting route")
         }
-        Ask::Procedures(procedures::Ask::StepMade { task, step, first, tasks, questions, context, .. }) => {
+        Ask::Procedures(procedures::Ask::StepMade {
+            task, step, first, tasks, questions, context, no_account, ..
+        }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.answer_procedure_step(task, step);
                 if let Some(context) = context {
                     domain.forge.keep_procedure_context(context);
                     forge_route::procedure_changed(domain, env, decision, task);
                 }
+                forge_route::status_route::step_made(domain, task, first, &no_account);
             }
             step_made(domain, env, decision, (task, step), first, &tasks, &questions);
         }
@@ -348,10 +351,6 @@ pub(super) fn connector_ask(
                 Connector(connector),
                 Up::Resources(resources::Up::ProcedureHoldings { refused, task, step, holdings }),
             ));
-            if domain.forge.status_owner(task).is_some() {
-                // The holdings answer drains the status delegate's make before its account is read.
-                domain.work.push(Work::StatusAccount { procedure: task });
-            }
         }
         Ask::Resources(resources::Ask::RepairRefused { repair, number, why }) => {
             if connector == domain.config.forge_connector
@@ -631,7 +630,7 @@ fn step_refused(
     if connector == domain.config.forge_connector && forge_route::closer_refused(domain, task, step, &why) {
         return;
     }
-    if connector == domain.config.forge_connector && forge_route::status_refused(domain, task, &why) {
+    if connector == domain.config.forge_connector && forge_route::status_refused(domain, (task, step), offer, &why) {
         return;
     }
     if connector == domain.config.forge_connector && forge_route::follow_route::refused(domain, task, step, &why) {

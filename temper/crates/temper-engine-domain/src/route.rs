@@ -688,7 +688,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             Work::LandingAdmission { row, names } => {
                 forge_route::landing_admission(domain, env, decision, row, &names);
             }
-            Work::StatusAccount { procedure } => forge_route::status_route::check_account(domain, procedure),
             Work::Forge(event) => forge_event(domain, env, decision, event),
             Work::ForgeSettings(mut output) => forge_route::outputs(domain, env, decision, &mut output),
             Work::ProjectGoal { feed, context } => forge_route::project_goal(domain, env, &feed, context.as_deref()),

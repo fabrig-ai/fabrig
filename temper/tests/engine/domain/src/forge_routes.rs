@@ -4807,6 +4807,14 @@ impl World {
         }
         // Start the cold open before draining its terminals and the queued reconnects.
         self.send(engine::Event::Restart { pending: self.store.pending_generation });
+        // Restoration and the newly opened root's peer exchanges are separate phases.
+        for _ in 0..STEPS {
+            if self.root.ready() {
+                break;
+            }
+            self.tick();
+        }
+        assert!(self.root.ready(), "restart oracle opens the cold root");
         self.oracle_settle();
         snapshot.compare_rows_after_restart(&self.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));

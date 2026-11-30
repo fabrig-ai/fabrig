@@ -510,6 +510,20 @@ impl Protocol {
                             Ok(vec![rendered(to, name)])
                         }
                     }
+                    engine::HostDelivery::See { to, line, from, answer } if self.host_calls => {
+                        let rendered = temper_engine_smith::see_answer(
+                            &line,
+                            from,
+                            &answer,
+                            &self.catalogue,
+                            4096,
+                            temper_engine_smith::ForgeReadBounds::STOCK,
+                        );
+                        Ok(vec![engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+                            to,
+                            answer: core::SettledAnswer::Host { error: rendered.error(), body: rendered.text().into() },
+                        })])
+                    }
                     other @ (engine::HostDelivery::Settings { .. }
                     | engine::HostDelivery::See { .. }
                     | engine::HostDelivery::Answer { .. }) => Err(Box::new(engine::Request::Worker(
