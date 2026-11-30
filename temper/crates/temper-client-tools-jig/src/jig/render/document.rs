@@ -609,7 +609,14 @@ fn encode(
                     cut.digest = digest;
                     tasks::encode_ended_task(task, result, out, &mut cut);
                 }
-                None => subjects::task_read(task, limits, digest, vocabulary, reading.task_details.as_ref(), out),
+                None => subjects::task_read(
+                    task,
+                    limits,
+                    digest,
+                    vocabulary,
+                    super::TaskDetails::from_read(reading.task_details.as_ref()),
+                    out,
+                ),
             }
             if reading.person.is_some() {
                 out.object_end();

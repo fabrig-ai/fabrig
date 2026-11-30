@@ -162,6 +162,11 @@ pub enum Request {
         name: Box<[u8]>,
         id: u64,
     },
+    Ref {
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        reference: Box<[u8]>,
+    },
     Branch {
         owner: Box<[u8]>,
         name: Box<[u8]>,
@@ -186,6 +191,13 @@ pub enum Request {
         name: Box<[u8]>,
         before: api::Commit,
         after: api::Commit,
+        page: u32,
+        per_page: u32,
+    },
+    History {
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        head: api::Commit,
         page: u32,
         per_page: u32,
     },
@@ -380,11 +392,13 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
         | Request::ClassicProtection { .. }
@@ -604,6 +618,11 @@ fn target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         Request::Job { owner, name, id } => out.job(owner, name, *id, b"")?,
         Request::Followed { target } => out.put(target),
         Request::JobLog { owner, name, id } => out.job(owner, name, *id, b"/logs")?,
+        Request::Ref { owner, name, reference } => {
+            out.repo(owner, name)?;
+            out.put(b"/git/ref/");
+            out.file(crate::reference::suffix(reference).ok_or(Refusal::Text)?)?;
+        }
         Request::Branch { owner, name, branch } => {
             out.repo(owner, name)?;
             out.put(b"/branches/");
@@ -616,6 +635,15 @@ fn target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
             out.put(b"...");
             out.commit(after)?;
             out.put(b"?page=");
+            out.number(u64::from(*page));
+            out.put(b"&per_page=");
+            out.number(u64::from(*per_page));
+        }
+        Request::History { owner, name, head, page, per_page } => {
+            out.repo(owner, name)?;
+            out.put(b"/commits?sha=");
+            out.commit(head)?;
+            out.put(b"&page=");
             out.number(u64::from(*page));
             out.put(b"&per_page=");
             out.number(u64::from(*per_page));
@@ -771,9 +799,11 @@ fn items_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -858,11 +888,13 @@ fn selection(request: &Request) -> (Method, Auth) {
         | Request::CheckRuns { .. }
         | Request::Job { .. }
         | Request::JobLog { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -916,11 +948,13 @@ fn body(request: &Request, limits: &Limits) -> Result<Option<Box<[u8]>>, Refusal
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1102,11 +1136,13 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1187,11 +1223,13 @@ fn app_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Job { .. }
         | Request::JobLog { .. }
         | Request::Followed { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1225,6 +1263,7 @@ fn bounded(text: &[u8], limit: u32) -> Result<(), Refusal> {
 
 fn bounded_fields(request: &Request, limits: &Limits) -> Result<(), Refusal> {
     match request {
+        Request::Ref { reference, .. } => bounded(reference, limits.string_bytes)?,
         Request::LogDelivery { event, .. } => bounded(event, limits.string_bytes)?,
         Request::Enqueue { id, .. } => bounded(id, limits.string_bytes)?,
         Request::PullGraphql { owner, name, number } => {
@@ -1306,6 +1345,7 @@ fn bounded_fields(request: &Request, limits: &Limits) -> Result<(), Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
         | Request::ClassicProtection { .. }

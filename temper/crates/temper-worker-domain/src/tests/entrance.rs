@@ -43,7 +43,7 @@ fn workspace_items_are_refused_naming_the_item_or_carry_their_program_to_checkou
             assert_eq!(h.domain.host().hosted(), 0, "{row}");
         } else {
             assert_eq!(crate::assignment::check(&workspace, &h.env.limits), Ok(()), "{row}");
-            let spec = translate::spec(7, workspace);
+            let spec = translate::spec(7, 7, 1, workspace);
             assert_eq!(
                 spec.repositories.first().expect("one repository").git.as_deref(),
                 program,
@@ -291,7 +291,7 @@ fn landing_branch_is_bounded_and_translated_to_checkout() {
         };
         if length == 32 {
             assert_eq!(crate::assignment::check(&workspace, &h.env.limits), Ok(()));
-            let spec = translate::spec(7, workspace);
+            let spec = translate::spec(7, 7, 1, workspace);
             assert_eq!(spec.repositories[0].landing.as_ref().unwrap().len(), length);
             assert_eq!(spec.repositories[0].expected.unwrap().raw(), [1; 32]);
         } else {
@@ -319,7 +319,7 @@ fn merged_heads_are_bounded_at_the_workers_entrance_and_keep_their_order() {
     heads[HEADS - 1] = [4; 32];
     workspace.repositories[0].start = wire::Start::Merged { branch: b"main".as_slice().into(), heads };
     assert_eq!(crate::assignment::check(&workspace, &h.env.limits), Ok(()));
-    let spec = translate::spec(7, workspace);
+    let spec = translate::spec(7, 7, 1, workspace);
     let crate::checkout::Start::Merged { branch, heads } = &spec.repositories[0].start else { panic!("merged start") };
     assert_eq!(branch.as_ref(), b"main");
     assert_eq!(heads.len(), HEADS);

@@ -262,3 +262,95 @@ fn zero_token_life_and_zero_git_records_are_refused() {
         Some(crate::Problem::Limits)
     );
 }
+
+#[test]
+fn github_fake_git_keeps_documents_refs_out_of_heads_but_reads_their_history() {
+    use super::read_support as r;
+    use skein_forge::api as client;
+    const REF: &[u8] = b"refs/temper/temper/1/d2";
+    let mut h = r::harness();
+    let first = h.first;
+    let one = commit(&mut h);
+    let two = domain::commit_tree(
+        &mut h.domain,
+        &h.env.limits,
+        one,
+        None,
+        Box::new([api::File { path: boxed(b"plan.md"), content: boxed(b"plan bytes") }]),
+        b"second save\n",
+    )
+    .unwrap();
+    let minted = h.mint(1, false).token;
+    let authorization = basic(b"x-access-token", minted.expose());
+    let call_push = |commit, expected| Call::PushRef {
+        repository: boxed(b"acme/widgets"),
+        reference: boxed(REF),
+        commit,
+        expected,
+    };
+    let fetch = Call::Fetch { repository: boxed(b"acme/widgets"), want: api::Want::Ref(boxed(REF)) };
+    let initial = call(&mut h, &clone(), Some(&authorization));
+    for (request, status) in
+        [(call_push(one, None), 200), (call_push(two, Some(first)), 409), (call_push(two, Some(one)), 200)]
+    {
+        assert_eq!(call(&mut h, &request, Some(&authorization)).status, status, "{request:?}");
+    }
+    let fetched = call(&mut h, &fetch, Some(&authorization));
+    let answer = git::server::encode(&git::Answer::Commit(two), &crate::git::limits(&h.limits)).unwrap();
+    assert_eq!((fetched.status, fetched.body), (200, answer));
+    assert_eq!(call(&mut h, &clone(), Some(&authorization)).body, initial.body);
+    let token = f::bearer(minted.expose());
+    assert_eq!(
+        r::read(&mut h, &token, client::Read::Branches { prefix: boxed(b"refs/temper/") }),
+        Ok(client::Answer::Branches(Box::new([])))
+    );
+    let head = r::object(two);
+    for (name, answer) in [
+        (REF, Ok(client::Answer::Commit(head))),
+        (b"refs/heads/trunk", Ok(client::Answer::Commit(r::object(first)))),
+        (b"refs/temper/temper/1/d", Err(client::Error::Missing)),
+    ] {
+        assert_eq!(r::read(&mut h, &token, client::Read::Ref { name: boxed(name) }), answer, "{name:?}");
+    }
+    let expected = [
+        client::CommitMessage {
+            id: head,
+            parents: Box::new([r::object(one)]),
+            message: boxed(b"second save\n"),
+            time: h.domain.object(two).unwrap().time,
+        },
+        client::CommitMessage {
+            id: r::object(one),
+            parents: Box::new([r::object(first)]),
+            message: boxed(b"next"),
+            time: h.domain.object(one).unwrap().time,
+        },
+    ];
+    let client::Answer::Commits { commits, more } =
+        r::read(&mut h, &token, client::Read::History { head, page: 1 }).unwrap()
+    else {
+        panic!("history")
+    };
+    assert!(more, "three commits at two per page");
+    for (row, expected) in commits.iter().zip(&expected) {
+        assert_eq!(row.id, expected.id);
+        assert_eq!(row.parents, expected.parents);
+        assert_eq!(row.message, expected.message);
+        assert_eq!(row.time, expected.time);
+    }
+    assert_eq!(commits.len(), expected.len());
+    let client::Answer::Commits { commits, more } =
+        r::read(&mut h, &token, client::Read::History { head, page: 2 }).unwrap()
+    else {
+        panic!("history")
+    };
+    assert_eq!(commits.len(), 1);
+    assert_eq!(commits[0].id, r::object(first));
+    assert!(!more);
+    let client::Answer::File { bytes, .. } =
+        r::read(&mut h, &token, client::Read::File { head, path: boxed(b"plan.md"), max_bytes: 128 }).unwrap()
+    else {
+        panic!("file")
+    };
+    assert_eq!(&*bytes, b"plan bytes");
+}

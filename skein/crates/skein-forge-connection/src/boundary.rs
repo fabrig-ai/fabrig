@@ -34,6 +34,10 @@ pub enum Fact {
     },
     /// The delivery log ended at its age or page bound before the kept guid.
     Gap,
+    /// A verified push outside heads and tags; never a branch hint.
+    IgnoredPush {
+        repository: u64,
+    },
 }
 
 /// One call's terminal, the forge client's `Event::Answered` field for field. The

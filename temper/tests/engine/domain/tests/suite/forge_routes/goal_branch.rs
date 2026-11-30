@@ -89,7 +89,7 @@ pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template)
     )
 }
 
-fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
+pub(super) fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
     let defaults = stock_defaults();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8;
@@ -291,6 +291,36 @@ pub(crate) fn forge_hold<'a>(world: &'a World, branch: &[u8]) -> Option<&'a forg
     })
 }
 
+/// Start a goal as if its branch's creation were committed on the previous build.
+pub(super) fn assigned_goal_with_ownership(
+    world: &mut World,
+    request: jig_domain_people::PartyIntent,
+    ownership: forge_top::DotGoal,
+) -> engine::Assignment {
+    world.hold_write_answers = Some(HoldWrite::All);
+    let people::Outcome::Created { first: task, .. } = ask(world, GOAL_REQUEST, request) else {
+        panic!("the goal starts taking its branch")
+    };
+    let branch = format!("temper/{task}/g{task}");
+    for _ in 0..STEPS {
+        if world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::CreateBranch { branch: made, .. } if made.as_ref() == branch.as_bytes())) {
+            break;
+        }
+        world.tick();
+    }
+    assert_eq!(world.assigned.as_slice(), []);
+    let mut hold = forge_hold(world, branch.as_bytes()).expect("the goal holds its branch").clone();
+    hold.dot_goal = ownership;
+    let key = Key::Forge(forge_top::Key::Hold(hold.name.clone()));
+    let record = forge_top::Stored::Hold(hold);
+    world.store.rows.insert(key, Record::Forge { row: Box::new(record.clone()) });
+    world.send(engine::Event::Forge(Box::new(forge_top::Event::Restore { record })));
+    world.release_write_answers();
+    let run = reviews::next_assignment(world, 0);
+    assert_eq!(run.task, task);
+    run
+}
+
 pub(super) fn writer(world: &World, branch: &[u8]) -> Option<tasks::Writer> {
     let resource = resource(branch);
     world
@@ -373,7 +403,7 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
     );
     let charter = temper_engine_smith::charter(&goal);
     assert!(charter.grants.deliver.is_some(), "the first run can deliver its first-wave design");
-    assert_design_home(&goal, GOAL_PLAN_LINE);
+    assert_design_home(&goal, &super::work_documents::goal_line("documents"));
     early_start::stop(&mut world, &goal);
 }
 
@@ -386,21 +416,6 @@ pub(super) fn assert_design_home(goal: &engine::Assignment, plan: &str) {
         .expect("design Home section");
     let expected = format!("{DELIVERY_LINE}\n{plan}").into_bytes().into_boxed_slice();
     assert_eq!(home.body, engine::BriefBody::Text(expected));
-}
-
-#[test]
-fn a_design_brief_says_when_dot_goal_belongs_to_the_project() {
-    let (mut world, request) = stock_goal_world();
-    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".goal/project.md", b"Project content", 1)
-        .expect("main gains the project's .goal directory");
-    ask(&mut world, GOAL_REQUEST, request);
-    let goal = reviews::next_assignment(&mut world, FIRST_RUN);
-    assert_design_home(
-        &goal,
-        "This goal holds no plan of its own: its base held .goal/ \
-         as the goal began, so .goal/ is the project's, ordinary content.",
-    );
-    early_start::stop(&mut world, &goal);
 }
 
 #[test]

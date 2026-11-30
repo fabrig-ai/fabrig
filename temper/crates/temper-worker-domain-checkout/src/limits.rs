@@ -65,5 +65,5 @@ pub(crate) fn holds(limits: &Limits) -> Option<u32> {
 
 /// Most stores the workspaces can borrow (domain/worker/checkouts.md).
 pub(crate) fn stores(limits: &Limits) -> Option<u32> {
-    limits.workspaces.checked_mul(limits.repositories)
+    limits.workspaces.checked_mul(limits.repositories.checked_add(1)?)
 }

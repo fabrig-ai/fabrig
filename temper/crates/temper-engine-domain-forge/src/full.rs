@@ -403,6 +403,7 @@ fn task(d: &Domain, owner: &CallOwner) -> Option<u64> {
 }
 fn read_name(read: Read) -> Box<[u8]> {
     match read {
+        Read::Ref { name } => bytes::concat(&[b"ref ", &name]),
         Read::Branch { branch } => bytes::concat(&[b"branch ", &branch]),
         Read::Pull { number, .. } | Read::Reviews { number, .. } | Read::PullFiles { number, .. } => {
             bytes::concat(&[b"pull ", Decimal::of(number).as_bytes()])
@@ -423,7 +424,8 @@ fn read_name(read: Read) -> Box<[u8]> {
         | Read::Permission { .. }
         | Read::Runs { .. }
         | Read::Run { .. }
-        | Read::Commits { .. } => bytes::copy_of(b"the listing"),
+        | Read::Commits { .. }
+        | Read::History { .. } => bytes::copy_of(b"the listing"),
     }
 }
 #[cfg(test)]

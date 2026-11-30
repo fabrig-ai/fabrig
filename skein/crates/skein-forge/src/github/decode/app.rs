@@ -166,6 +166,7 @@ impl State {
             | Node::Permission
             | Node::Repository
             | Node::Owner
+            | Node::Ref
             | Node::Branch
             | Node::Commit
             | Node::BranchRows
@@ -237,6 +238,7 @@ impl State {
             | Kind::PullGraphql
             | Kind::User
             | Kind::Compare
+            | Kind::CommitRows
             | Kind::EntryRows
             | Kind::FileRows
             | Kind::ReviewRows
@@ -245,6 +247,7 @@ impl State {
             | Kind::Permission
             | Kind::Repository
             | Kind::Branch
+            | Kind::Ref
             | Kind::BranchRows
             | Kind::LogRows
             | Kind::LogDelivery
@@ -388,6 +391,7 @@ impl State {
                 | Node::Permission
                 | Node::Repository
                 | Node::Owner
+                | Node::Ref
                 | Node::Branch
                 | Node::Commit
                 | Node::BranchRows

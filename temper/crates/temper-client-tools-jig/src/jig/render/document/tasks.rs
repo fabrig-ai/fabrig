@@ -72,7 +72,7 @@ pub(super) fn encode_task_with_details(
     value: &jig_client::contract::Task,
     out: &mut Encoder,
     budget: &mut super::Cut,
-    details: Option<(&dyn crate::jig::render::Parts, &jig_client::Readout)>,
+    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
 ) {
     let digest = budget.digest.take();
     out.object_start();
@@ -95,6 +95,16 @@ pub(super) fn encode_ended_task(
     out: &mut Encoder,
     budget: &mut super::Cut,
 ) {
+    encode_ended_task_with_details(value, result, out, budget, None);
+}
+
+pub(super) fn encode_ended_task_with_details(
+    value: &jig_client::contract::Task,
+    result: &jig_client::contract::Result,
+    out: &mut Encoder,
+    budget: &mut super::Cut,
+    details: Option<(&dyn crate::jig::render::Parts, crate::jig::render::TaskDetails<'_>)>,
+) {
     let digest = budget.digest.take();
     out.object_start();
     super::super::task_source::reads(value, out);
@@ -103,6 +113,9 @@ pub(super) fn encode_ended_task(
     encode_task_from_person_revision(value, out, budget);
     encode_task_from_hold(value, out, budget);
     encode_task_from_delegates(value, out, budget);
+    if let Some((vocabulary, page)) = details {
+        vocabulary.task_details_json(page, out);
+    }
     out.key(b"result");
     super::encode_result(result, out, budget);
     super::subject_end(digest, out);

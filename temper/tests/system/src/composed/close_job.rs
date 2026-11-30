@@ -211,6 +211,28 @@ impl World {
                 || (path == b".temper/hooks/config.toml" && self.forge.tree(tip).contains_key(path)))
     }
 
+    // This story still compares the goal's branch with main. It runs with the
+    // hold of a goal that already owned .goal/ on the previous build
+    // (temper/docs/design/domain/documents/README.md, 10).
+    pub(super) fn close_hook_restore_plan_hold(&mut self) {
+        use temper_engine_domain_forge::{DotGoal, Event, Stored, What};
+        let hold = self
+            .store
+            .rows
+            .values_mut()
+            .find_map(|record| match record {
+                engine::Record::Forge { row } => match row.as_mut() {
+                    Stored::Hold(hold) if hold.task == 1 && matches!(hold.name.what, What::Branch(_)) => Some(hold),
+                    _ => None,
+                },
+                engine::Record::Core(_) => None,
+            })
+            .expect("the goal holds its branch");
+        hold.dot_goal = DotGoal::Goal;
+        let record = Stored::Hold(hold.clone());
+        self.root_events.push_back(engine::Event::Forge(Box::new(Event::Restore { record })));
+    }
+
     pub(super) fn close_hook_plan_comparison(
         &mut self,
         before: skein_forge::api::Commit,

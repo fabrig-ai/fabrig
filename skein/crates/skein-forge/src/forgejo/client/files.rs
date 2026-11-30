@@ -17,6 +17,7 @@ pub(crate) enum FileKind {
     Messages,
     Message,
     MessageBody,
+    Committer,
     Parents,
     Parent,
     Tree,
@@ -53,7 +54,15 @@ pub(crate) fn fields(kind: FileKind) -> &'static [Field] {
                 ]
             }
         }
-        FileKind::MessageBody => const { &[field(b"message", Read::Body, true)] },
+        FileKind::MessageBody => {
+            const {
+                &[
+                    field(b"message", Read::Body, true),
+                    field(b"committer", Read::Object(Kind::File(FileKind::Committer)), true),
+                ]
+            }
+        }
+        FileKind::Committer => const { &[field(b"date", Read::Time, true)] },
         FileKind::Tree => {
             const {
                 &[
@@ -110,6 +119,7 @@ pub(crate) fn element(kind: FileKind) -> Option<Kind> {
         FileKind::Range
         | FileKind::Message
         | FileKind::MessageBody
+        | FileKind::Committer
         | FileKind::Parent
         | FileKind::DirectoryEntry
         | FileKind::Tree
@@ -151,6 +161,13 @@ fn target(request: &Request, out: &mut Target) {
             out.put(b"...");
             out.put(&id::write(after));
             out.put(b"?files=false&verification=false");
+        }
+        Request::History { at, head, page } => {
+            out.repo(at);
+            out.put(b"/commits?sha=");
+            out.put(&id::write(head));
+            out.page(*page, true);
+            out.put(b"&stat=false&verification=false&files=false");
         }
         Request::Tree { at, object, page } => {
             out.repo(at);
@@ -241,6 +258,7 @@ fn target(request: &Request, out: &mut Target) {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -315,6 +333,7 @@ pub(super) struct Files {
     truncated: bool,
     parents: skein_lib::List<ObjectId>,
     message: Box<[u8]>,
+    time: u64,
     parent: Option<ObjectId>,
     skip_commits: u32,
     commit_rows: u32,
@@ -327,8 +346,13 @@ impl Files {
             kind: None,
             entry: entry(),
             truncated: false,
-            parents: skein_lib::List::with_capacity(if root == FileKind::Range { rows } else { 0 }),
+            parents: skein_lib::List::with_capacity(if root == FileKind::Range || root == FileKind::Messages {
+                rows
+            } else {
+                0
+            }),
             message: Box::new([]),
+            time: 0,
             parent: None,
             file: file(),
             commit: ObjectId { format: ObjectFormat::Sha1, bytes: [0; 32] },
@@ -341,6 +365,7 @@ impl Files {
         // The document byte bound is a u32: a larger offset skips the entire array.
         self.skip_commits = u32::try_from(after).unwrap_or(u32::MAX);
     }
+    #[expect(clippy::too_many_lines, reason = "the file decoder lists the events of its shared field tables")]
     pub(super) fn step(&mut self, movement: Move, walk: &mut Walk) -> Step {
         match movement {
             Move::Demand(demand) => {
@@ -362,6 +387,7 @@ impl Files {
                 Step::Row(
                     Row::CommitMessage(crate::forgejo::document::CommitMessage {
                         id: self.commit,
+                        time: self.time,
                         parents,
                         message: core::mem::replace(&mut self.message, Box::new([])),
                     }),
@@ -392,6 +418,7 @@ impl Files {
                 FileKind::Range
                 | FileKind::Messages
                 | FileKind::MessageBody
+                | FileKind::Committer
                 | FileKind::Parents
                 | FileKind::DirectoryEntries
                 | FileKind::Tree
@@ -427,10 +454,12 @@ impl Files {
                     Document::Compare(self.compare)
                 }
                 FileKind::Compare => Document::Compare(self.compare),
-                FileKind::DirectoryEntries | FileKind::Files => Document::Listed { skipped: walk.skipped() },
-                FileKind::Messages
-                | FileKind::Message
+                FileKind::DirectoryEntries | FileKind::Files | FileKind::Messages => {
+                    Document::Listed { skipped: walk.skipped() }
+                }
+                FileKind::Message
                 | FileKind::MessageBody
+                | FileKind::Committer
                 | FileKind::Parents
                 | FileKind::Parent
                 | FileKind::DirectoryEntry
@@ -493,7 +522,7 @@ impl Files {
             Value::Body(crate::forgejo::document::Body::Long(_)) => {
                 return Err(Malformed::TooLong { field: key });
             }
-            Value::Time(_) => unreachable!("file scalar table"),
+            Value::Time(time) => self.time = time.as_secs(),
         }
         Ok(())
     }

@@ -42,6 +42,7 @@ impl Plan {
             }
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -55,6 +56,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => {
@@ -165,6 +167,7 @@ impl Plan {
                 | Read::Item { .. }
                 | Read::Locate { .. }
                 | Read::Settings
+                | Read::Ref { .. }
                 | Read::Branch { .. }
                 | Read::Branches { .. }
                 | Read::Pull { .. }
@@ -178,6 +181,7 @@ impl Plan {
                 | Read::File { .. }
                 | Read::Compare { .. }
                 | Read::Commits { .. }
+                | Read::History { .. }
                 | Read::PullFiles { .. }
                 | Read::Protection { .. }
                 | Read::Job { .. },
@@ -215,6 +219,7 @@ impl Plan {
             | Read::Items { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -228,6 +233,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => return Err(api::Error::InvalidAnswer),
@@ -256,6 +262,7 @@ impl Plan {
             Read::Items { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -269,6 +276,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => return Err(api::Error::InvalidAnswer),
@@ -310,6 +318,7 @@ impl Plan {
             | Read::Item { .. }
             | Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Pull { .. }
@@ -323,6 +332,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => Err(api::Error::InvalidAnswer),

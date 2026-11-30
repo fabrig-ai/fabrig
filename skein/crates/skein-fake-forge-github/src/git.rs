@@ -131,6 +131,9 @@ impl Service {
             Call::Push { repository, branch, commit, expected } => {
                 (repository, api::Op::Git(api::Git::Push { branch, commit, expected }))
             }
+            Call::PushRef { repository, reference, commit, expected } => {
+                (repository, api::Op::Git(api::Git::PushRef { reference, commit, expected }))
+            }
             Call::PushWithLease { repository, branch, commit, expected } => {
                 (repository, api::Op::Git(api::Git::PushWithLease { branch, commit, expected }))
             }

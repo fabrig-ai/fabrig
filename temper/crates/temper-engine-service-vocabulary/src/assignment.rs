@@ -103,6 +103,13 @@ pub fn down(
             return Err(kit::Unencoded { reason: Some(problem.reason), ..unencoded(problem.path.name()) });
         }
     };
+    // Request step 7 for writable documents without changing transcript
+    // resumption or adding a saved-work destination to any repository.
+    let save = assignment.run.policy.resume
+        || match &assignment.workspace.documents {
+            Some(item) => item.writable,
+            None => false,
+        };
     let mut parts = List::with_capacity(1);
     let workspace = match items {
         Some(items) => {
@@ -144,7 +151,7 @@ pub fn down(
                     run: Token::new(assignment.task),
                     attempt: Token::new(assignment.attempt),
                     workspace,
-                    save: assignment.run.policy.resume,
+                    save,
                     charter,
                     grants,
                 },

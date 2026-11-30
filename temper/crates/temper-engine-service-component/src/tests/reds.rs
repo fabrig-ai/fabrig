@@ -348,6 +348,7 @@ fn an_attempt_without_a_push_destination_is_refused_admission() {
     let (mut service, run) = fixtures::claimed_chat();
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
     let bytes = payload::ask(&v1::Ask::Admit(v1::Admit {
+        documents: None,
         offer: None,
         rewind: false,
         tag: 7,

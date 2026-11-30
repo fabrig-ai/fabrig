@@ -498,7 +498,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
             R::Entry => Some(b"forge.entries"),
             R::Binding => Some(b"forge.bindings"),
             R::Hold => Some(b"forge.holds"),
-            R::Closer | R::GoalPlan | R::Copy => Some(b"forge.tasks"),
+            R::Closer | R::KeptDocuments | R::Documents | R::Copy => Some(b"forge.tasks"),
             R::Repository => Some(b"forge.repositories"),
             R::Forge
             | R::Call
@@ -678,7 +678,8 @@ fn opening_value(
         | forge::Stored::Dismissed { .. }
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
-        | forge::Stored::GoalPlan(_)
+        | forge::Stored::KeptDocuments(_)
+        | forge::Stored::Documents(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)
@@ -695,6 +696,8 @@ fn opening_value(
         | forge::Stored::HistoryChange(_)
         | forge::Stored::HistoryLanding(_)
         | forge::Stored::HistoryLast(_)
+        | forge::Stored::PendingDocumentsChange(_)
+        | forge::Stored::PendingOfferDocuments(_)
         | forge::Stored::Writes(_) => return Err(()),
     };
     Ok(match row.edit {

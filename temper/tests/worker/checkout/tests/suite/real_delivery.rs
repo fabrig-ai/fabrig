@@ -25,6 +25,7 @@ fn store_token(remote: &[u8]) -> Token {
 
 fn delivery_spec(remote: &[u8], push: &[u8], start: checkout::Start) -> checkout::Spec {
     checkout::Spec {
+        documents: None,
         rerun: None,
         key: b"delivery".as_slice().into(),
         repositories: Box::new([checkout::Repository {
@@ -170,6 +171,7 @@ impl World {
         remote: &[u8],
     ) -> (Token, Box<[checkout::Conflicts]>) {
         let spec = checkout::Spec {
+            documents: None,
             rerun: None,
             key: b"view".as_slice().into(),
             repositories: Box::new([checkout::Repository {
@@ -208,7 +210,7 @@ impl World {
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"View".as_slice().into(), body: Box::default() },
         });
-        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
             panic!("delivered: {answer:?}")
         };
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("landed: {landings:?}") };
@@ -358,7 +360,7 @@ impl World {
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"Redirected git".as_slice().into(), body: Box::default() },
         });
-        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
             panic!("redirected delivery: {answer:?}")
         };
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("delivered: {landings:?}") };
@@ -424,7 +426,7 @@ impl World {
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"A link in the plan".as_slice().into(), body: Box::default() },
         });
-        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
             panic!("design push terminal: {answer:?}");
         };
         assert_eq!(
@@ -668,7 +670,7 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
             message: checkout::Message { title: b"Design".as_slice().into(), body: Box::default() },
         });
         world.no_planted_program_ran();
-        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+        let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
             panic!("push terminal")
         };
         let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("delivered: {landings:?}") };
@@ -707,7 +709,7 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
                 message: checkout::Message { title: b"More design".as_slice().into(), body: Box::default() },
             });
             assert!(
-                matches!(answer, checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { ref landings }, .. }
+                matches!(answer, checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { ref landings, .. }, .. }
                 if matches!(landings.as_ref(), [checkout::Landing::DesignMerged { tip, .. }] if *tip == moved)),
                 "{answer:?}"
             );
@@ -972,6 +974,7 @@ fn a_kept_one_directory_checkout_is_taken_on_without_running_its_filters() {
     fs::write(work_tree.join("README.md"), b"dirty kept README\n").expect("dirty tracked file");
     assert!(!world.root.join("gitdirs/0/specimen").exists());
     let spec = checkout::Spec {
+        documents: None,
         rerun: None,
         key: b"kept".as_slice().into(),
         repositories: Box::new([checkout::Repository {
@@ -1009,7 +1012,7 @@ fn a_kept_one_directory_checkout_is_taken_on_without_running_its_filters() {
         hold: world.hold.expect("held"),
         message: checkout::Message { title: b"Kept checkout".as_slice().into(), body: Box::default() },
     });
-    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
         panic!("push: {answer:?}")
     };
     let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("landed: {landings:?}") };
@@ -1091,6 +1094,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     world.run_git("seed", &["push", &remote_text, "main"]);
     let remote: Box<[u8]> = remote_text.as_bytes().into();
     let spec = checkout::Spec {
+        documents: None,
         rerun: None,
         key: b"paged-merge".as_slice().into(),
         repositories: Box::new([checkout::Repository {
@@ -1137,7 +1141,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
         hold: world.hold.expect("held"),
         message: checkout::Message { title: b"Resolve merge".as_slice().into(), body: Box::default() },
     });
-    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } = answer else {
+    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
         panic!("push terminal")
     };
     let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("merge delivered: {landings:?}") };
@@ -1310,4 +1314,124 @@ fn supplied_trees_leave_the_moved_path_conflicted_in_the_view() {
     world.release();
     world.git.borrow_mut().close();
     instance.stop().expect("stopped");
+}
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "the real story shares a bare remote through two saves and a fresh fetch")]
+fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
+    use checkout::documents::Saved;
+    use std::os::unix::fs::PermissionsExt;
+    const REF: &str = "refs/temper/temper/1/d2";
+    let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "documents-delivery");
+    let root = scratch.path().join("worker");
+    fs::create_dir_all(&root).expect("workspace root");
+    // Only the bare-remote fixture permits file transport.
+    let git = scratch.path().join("fixture-git");
+    fs::write(&git, b"#!/bin/sh\nexec /usr/bin/git -c protocol.file.allow=always \"$@\"\n")
+        .expect("fixture git program");
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o700)).expect("fixture program is executable");
+    let mut world = World {
+        git: std::cell::RefCell::new(io::Driver::with_program(&root, git.as_os_str().as_bytes())),
+        root,
+        identity: Identity {
+            token: Secret::new(Box::new([])),
+            login: b"writer".as_slice().into(),
+            name: b"Writer".as_slice().into(),
+            email: b"writer@example.invalid".as_slice().into(),
+        },
+        domain: checkout::Domain::new(&LIMITS),
+        hold: None,
+        operations: Vec::new(),
+    };
+    let remote = world.root.join("documents.git");
+    world.run_git(".", &["init", "--bare", remote.to_str().expect("remote path")]);
+    let spec = |start| checkout::Spec {
+        key: b"documents".as_slice().into(),
+        rerun: None,
+        repositories: Box::new([]),
+        documents: Some(Box::new(checkout::documents::Item {
+            name: b"documents-2".as_slice().into(),
+            remote: remote.as_os_str().as_bytes().into(),
+            git: None,
+            identity: 1,
+            account: None,
+            reference: REF.as_bytes().into(),
+            start,
+            writable: true,
+            task: 2,
+            run: 3,
+        })),
+    };
+    let client = Token::new(27);
+    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } =
+        world.finish(checkout::Event::Prepare { client, spec: spec(None) })
+    else {
+        panic!("empty documents")
+    };
+    let directory = world.root.join(format!("workspaces/{}/documents-2", workspace.raw()));
+    assert!(directory.is_dir() && !directory.join(".git").exists());
+    let first = b"plan\0first\r\n";
+    let mut prior = None;
+    let mut start = None;
+    for (index, bytes) in [first.as_slice(), b"second".as_slice()].into_iter().enumerate() {
+        fs::write(directory.join("plan.md"), bytes).expect("edit plain documents");
+        let hold = world.hold.expect("held documents");
+        let event = if index == 0 {
+            checkout::Event::Push {
+                hold,
+                message: checkout::Message { title: b"Delivery".as_slice().into(), body: Box::new([]) },
+                way: None,
+            }
+        } else {
+            checkout::Event::Save {
+                hold,
+                message: checkout::Message { title: b"Save".as_slice().into(), body: Box::new([]) },
+            }
+        };
+        let checkout::Request::AdmitPush {
+            branch, expected, commit, admission: checkout::Admission::Documents(_), ..
+        } = world.finish(event)
+        else {
+            panic!("admit a documents push")
+        };
+        assert_eq!(&*branch, REF.as_bytes());
+        assert_eq!(expected, prior);
+        let told = world.finish(checkout::Event::PushAdmission { hold, answer: Ok(()) });
+        assert!(
+            matches!(told, checkout::Request::TellDocuments { outcome, .. } if *outcome == (checkout::Landing::Landed { commit }))
+        );
+        let answer = world.finish(checkout::Event::DocumentsTold { hold, answer: Ok(()) });
+        let outcome = match answer {
+            checkout::Request::Pushed { outcome, .. } | checkout::Request::Saved { outcome, .. } => outcome,
+            other => panic!("write terminal: {other:?}"),
+        };
+        assert!(
+            matches!(outcome, checkout::Outcome::Pushed { documents: Some(documents), .. } if *documents == Saved::Landing(Box::new(checkout::Landing::Landed { commit })))
+        );
+        assert_eq!(world.run_git("documents.git", &["show", &format!("{REF}:plan.md")]), bytes);
+        let subject = if index == 0 { "delivered" } else { "ended" };
+        assert_eq!(
+            world.run_git("documents.git", &["log", "-1", "--format=%s", REF]),
+            format!("Documents of task 2, saved by run 3 as it {subject}\n").as_bytes()
+        );
+        let mut parent = if let Some(commit) = prior { invocation::hex(commit).into_vec() } else { Vec::new() };
+        parent.push(b'\n');
+        assert_eq!(world.run_git("documents.git", &["log", "-1", "--format=%P", REF]), parent);
+        if index == 0 {
+            start = Some(commit);
+        }
+        prior = Some(commit);
+    }
+    world.release();
+    let checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } =
+        world.finish(checkout::Event::Prepare { client, spec: spec(start) })
+    else {
+        panic!("reachable older documents")
+    };
+    assert_eq!(
+        fs::read(world.root.join(format!("workspaces/{}/documents-2/plan.md", workspace.raw())))
+            .expect("fetched by the full ref"),
+        first
+    );
+    world.release();
 }

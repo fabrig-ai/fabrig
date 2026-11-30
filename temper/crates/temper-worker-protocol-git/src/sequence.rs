@@ -16,6 +16,8 @@ const PACKS: u32 = 50;
 #[expect(clippy::large_enum_variant, reason = "bounded diagnostics stay inline as in git::Done")]
 pub enum Next {
     Run(Command),
+    ReadDocuments,
+    WriteDocuments { files: Box<[checkout::documents::File]> },
     Reds { directory: Box<[u8]>, content: Option<Box<[u8]>>, marker: bool, rerun: Option<u32> },
     Results { directory: Box<[u8]> },
     Snapshot { parent: git::Commit, merging: Option<git::Commit> },
@@ -36,6 +38,7 @@ pub enum Next {
 #[must_use]
 pub fn first(op: &git::Op) -> Next {
     Next::Run(match op {
+        git::Op::Documents { at, operation } => return crate::documents::first(at, operation),
         git::Op::Reds { .. } => return crate::reds::first(op),
         git::Op::Keep { .. } => return Next::Keep,
         git::Op::Make { .. } => return Next::Make,
@@ -118,6 +121,7 @@ pub fn after(
         return next;
     }
     match ran {
+        Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
         Command::Contents(step) => return contents::after(step, code, stdout, tail, cut),
         Command::TreeMerge(step) => return tree_merge::after(op, *step, code, stdout, tail, cut),
@@ -182,6 +186,7 @@ pub fn after(
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
             | git::Op::Push { .. }
+            | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
         },
         Command::Format if code == 0 => {
@@ -315,6 +320,7 @@ pub fn after(
             | git::Op::Merge { .. }
             | git::Op::ProjectHead { .. }
             | git::Op::Push { .. }
+            | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
         Command::DiffIndex { parent } => match code {
@@ -390,6 +396,7 @@ pub fn after(
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
         Command::SnapshotHead
@@ -545,6 +552,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
+        | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
 }
@@ -578,6 +586,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
         | git::Op::Push { .. }
+        | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
 }
@@ -595,6 +604,7 @@ fn checked_out(op: &git::Op) -> Next {
 
 fn remote(command: &Command) -> bool {
     match command {
+        Command::Documents(step) => step.remote().is_some(),
         Command::Store { .. }
         | Command::Fetch { .. }
         | Command::FetchCounts { .. }
@@ -687,6 +697,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Look { .. }
         | git::Op::Create { .. }
         | git::Op::Push { .. }
+        | git::Op::Documents { .. }
         | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
@@ -701,7 +712,9 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
 pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
     match done {
         git::Done::Failed { .. } | git::Done::FailedWithOutput { .. } => false,
-        git::Done::Results { .. }
+        git::Done::DocumentFiles { .. }
+        | git::Done::InvalidDocuments(_)
+        | git::Done::Results { .. }
         | git::Done::Paths { .. }
         | git::Done::ParentUnreachable { .. }
         | git::Done::Looked { .. }
@@ -758,6 +771,7 @@ pub(crate) fn after_view(
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
         | Command::SnapshotReset { .. }
+        | Command::Documents(_)
         | Command::Version
         | Command::Origin { .. }
         | Command::Clone { .. }

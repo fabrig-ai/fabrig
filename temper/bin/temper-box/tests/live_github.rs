@@ -7,3 +7,9 @@ use temper_box_kit as support;
 fn a_chat_lands_a_change_on_github_com_through_a_restart() {
     support::live_github::run();
 }
+
+#[test]
+#[ignore = "live: github.com, the public probe repository and its App; scripts/proof-live-github.sh fabrig-ai FIXTURES documents-refs"]
+fn documents_refs_on_github_com() {
+    support::live_github::documents_proof();
+}

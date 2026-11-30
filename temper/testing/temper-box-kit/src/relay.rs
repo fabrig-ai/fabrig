@@ -32,6 +32,8 @@ pub struct Guard {
     pub installation: u64,
     /// The run's branch prefix: the only refs a write may name.
     pub prefix: String,
+    /// Set only for the documents story; admits one full ref to receive-pack and the exact-ref API.
+    pub document_ref: Option<String>,
 }
 impl Guard {
     /// `body` is `None` when the request's content is encoded and so unread; `id` is the probe
@@ -54,6 +56,7 @@ impl Guard {
             return match (method, path.strip_prefix(&prefix)) {
                 ("GET", Some("info/refs")) | ("POST", Some("git-upload-pack")) => true,
                 ("POST", Some("git-receive-pack")) => body.is_some_and(|body| self.pushes(body)),
+                ("HEAD", None) => self.document_web(path),
                 _ => false,
             };
         }
@@ -64,6 +67,15 @@ impl Guard {
             return method == "GET";
         }
         if let Some(rest) = path.strip_prefix(&format!("{repo}/")).filter(|rest| !rest.is_empty()) {
+            if git_ref_route(rest.as_bytes()) {
+                return method == "GET"
+                    && path == target
+                    && self
+                        .document_ref
+                        .as_deref()
+                        .and_then(|name| name.strip_prefix("refs/"))
+                        .is_some_and(|name| !name.is_empty() && rest.strip_prefix("git/ref/") == Some(name));
+            }
             return matches!(method, "GET" | "HEAD") || self.writes(method, rest, body);
         }
         if method == "POST" {
@@ -117,6 +129,16 @@ impl Guard {
             .and_then(|branch| branch.strip_prefix(self.prefix.as_str()))
             .is_some_and(|rest| !rest.is_empty())
     }
+    fn document_web(&self, path: &str) -> bool {
+        if self.document_ref.is_none() {
+            return false;
+        }
+        let prefix = format!("/{}/{}/blob/", self.owner, self.repository);
+        path.strip_prefix(&prefix).and_then(|tail| tail.split_once('/')).is_some_and(|(sha, name)| {
+            sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit()) && name == crate::documents_refs::NAME
+        })
+    }
+
     /// GraphQL carries skein's two read documents alone, the pull's on the probe; never a mutation.
     fn reads(&self, body: &[u8]) -> bool {
         use skein_forge::github::document::{PULL, VIEWER};
@@ -147,7 +169,9 @@ impl Guard {
             let command = command.strip_suffix(b"\n").unwrap_or(command);
             let mut fields = command.splitn(3, |b| *b == b' ');
             let (Some(_), Some(_), Some(name)) = (fields.next(), fields.next(), fields.next()) else { return false };
-            if !std::str::from_utf8(name).is_ok_and(|name| self.held(name)) {
+            if !std::str::from_utf8(name)
+                .is_ok_and(|name| self.held(name) || self.document_ref.as_deref() == Some(name))
+            {
                 return false;
             }
             commands += 1;
@@ -155,6 +179,28 @@ impl Guard {
         }
     }
 }
+// Catch escaped spellings before the generic repository GET rule. The
+// allowed spelling above is the canonical, unescaped path of the fixture.
+fn git_ref_route(mut path: &[u8]) -> bool {
+    for &byte in b"git/ref" {
+        if path_byte(&mut path) != Some(byte) {
+            return false;
+        }
+    }
+    path.is_empty() || path_byte(&mut path) == Some(b'/')
+}
+
+fn path_byte(path: &mut &[u8]) -> Option<u8> {
+    let (&byte, tail) = path.split_first()?;
+    if byte != b'%' {
+        *path = tail;
+        return Some(byte);
+    }
+    let (&[high, low], rest) = tail.split_first_chunk::<2>()?;
+    *path = rest;
+    Some(skein_lib::bytes::hex_value(high)? * 16 + skein_lib::bytes::hex_value(low)?)
+}
+
 fn number(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -375,15 +421,19 @@ impl Relay {
         self.shared.ledger.lock().expect("ledger").merge_heads.clone()
     }
     pub fn ask(&self, method: &str, path: &str, authorization: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>)> {
-        self.shared.request(false, method, path, authorization, body)
+        self.shared.request("api", false, method, path, authorization, body)
+    }
+    pub(crate) fn file_permalink(&self, path: &str) -> Result<(u16, Vec<u8>)> {
+        self.shared.request("git", false, "HEAD", path, b"", b"")
     }
     pub fn teardown(&self, method: &str, path: &str, authorization: &[u8], body: &[u8]) -> Result<(u16, Vec<u8>)> {
-        self.shared.request(true, method, path, authorization, body)
+        self.shared.request("api", true, method, path, authorization, body)
     }
 }
 impl<O: LedgerOutput, U: Connect> Shared<O, U> {
     fn request(
         &self,
+        listener: &str,
         teardown: bool,
         method: &str,
         path: &str,
@@ -393,16 +443,20 @@ impl<O: LedgerOutput, U: Connect> Shared<O, U> {
         if authorization.iter().any(|b| matches!(b, b'\r' | b'\n')) || path.bytes().any(|b| b <= 32) {
             return Err(invalid());
         }
-        let mut wire = format!("{method} {path} HTTP/1.1\r\nHost: api.github.com\r\nUser-Agent: temper-live-relay\r\nAccept: application/vnd.github+json\r\nContent-Type: application/json\r\nAuthorization: ").into_bytes();
-        wire.extend_from_slice(authorization);
-        wire.extend_from_slice(format!("\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes());
+        let mut wire = format!("{method} {path} HTTP/1.1\r\nHost: api.github.com\r\nUser-Agent: temper-live-relay\r\nAccept: application/vnd.github+json\r\nContent-Type: application/json\r\n").into_bytes();
+        if !authorization.is_empty() {
+            wire.extend_from_slice(b"Authorization: ");
+            wire.extend_from_slice(authorization);
+            wire.extend_from_slice(b"\r\n");
+        }
+        wire.extend_from_slice(format!("Content-Length: {}\r\n\r\n", body.len()).as_bytes());
         wire.extend_from_slice(body);
         if wire.len() > BOUND {
             return Err(invalid());
         }
         let head = wire.windows(4).position(|s| s == b"\r\n\r\n").ok_or_else(invalid)? + 4;
         let message = Message { wire, head };
-        let answer = self.exchange("api", &message, teardown)?;
+        let answer = self.exchange(listener, &message, teardown)?;
         let status = answer.status()?;
         let body = if method == "HEAD" || matches!(status, 204 | 304) { Vec::new() } else { answer.body()? };
         Ok((status, body))
@@ -960,5 +1014,49 @@ pub mod managed_transport {
                 ForwardError::OpenPlain(error) | ForwardError::Upstream(error) => error,
             })
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn documents_relay_admits_only_the_storys_exact_full_ref() {
+    let mut guard = crate::relay_fixture::guard();
+    let target = "/owner/probe.git/git-receive-pack";
+    let reference = "refs/temper/temper/1/d2";
+    let request = |name| {
+        let line = format!("{} {} {name}\0report-status\n", "0".repeat(40), "1".repeat(40));
+        format!("{:04x}{line}0000", line.len() + 4)
+    };
+    assert!(!guard.allows("git", "POST", target, Some(request(reference).as_bytes()), None));
+    guard.document_ref = Some(reference.into());
+    for (name, allowed) in [
+        (reference, true),
+        ("refs/temper/temper/1/d3", false),
+        ("refs/heads/temper/live-1/control", true),
+        ("refs/heads/main", false),
+    ] {
+        assert_eq!(guard.allows("git", "POST", target, Some(request(name).as_bytes()), None), allowed, "{name}");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn documents_relay_admits_only_the_exact_ref_api_read() {
+    const REF: &str = "refs/temper/temper/1/d2";
+    const TIP: &str = "/repos/owner/probe/git/ref/temper/temper/1/d2";
+    let mut guard = crate::relay_fixture::guard();
+    assert!(!guard.allows("api", "GET", TIP, None, None));
+    guard.document_ref = Some(REF.into());
+    for (method, target, allowed) in [
+        ("GET", TIP, true),
+        ("HEAD", TIP, false),
+        ("GET", "/repos/elsewhere/probe/git/ref/temper/temper/1/d2", false),
+        ("GET", "/repos/owner/probe/git/ref/temper/temper/1/d20", false),
+        ("GET", "/repos/owner/probe/git/ref/temper/temper/1/d", false),
+        ("GET", "/repos/owner/probe/git%2Fref/temper/temper/1/d2", false),
+        ("GET", "/repos/owner/probe/git/ref", false),
+        ("GET", "/repos/owner/probe/git/matching-refs/heads/temper/live-1/", true),
+    ] {
+        assert_eq!(guard.allows("api", method, target, None, None), allowed, "{method} {target}");
     }
 }

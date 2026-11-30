@@ -63,6 +63,21 @@ pub struct ForgeRepository {
     pub identity: u32,
 }
 
+/// A work's separate documents directory, hosted in the project's home
+/// (temper/docs/design/domain/documents/README.md, 2 and 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsItem {
+    pub tag: u64,
+    pub name: Box<[u8]>,
+    pub provider: skein_forge::api::Repository,
+    pub owner: Box<[u8]>,
+    pub repository: Box<[u8]>,
+    pub identity: u32,
+    pub reference: Box<[u8]>,
+    pub start: Option<skein_forge::api::Commit>,
+    pub writable: bool,
+}
+
 /// Concrete checkout roots for one assignment; the workstream that owns
 /// their cache is the hub's (jig's `domain/hosts/README.md`, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -72,6 +87,7 @@ pub struct ForgeWorkspace {
     /// The project's hook ceiling, from the settings built at restore.
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[ForgeRepository]>,
+    pub documents: Option<Box<DocumentsItem>>,
 }
 
 impl Default for ForgeWorkspace {
@@ -80,6 +96,29 @@ impl Default for ForgeWorkspace {
             rerun: None,
             hook_timeout_max_seconds: crate::settings::ProjectLanding::default().hook_timeout_max_seconds,
             repositories: Box::new([]),
+            documents: None,
         }
     }
+}
+
+/// The edits and bounded unified diff of a documents push
+/// (temper/docs/design/domain/documents/README.md, 4, *Admitted*).
+#[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsChange {
+    pub files: Box<[EditedDocument]>,
+    pub patch: Box<[u8]>,
+    pub cut: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct EditedDocument {
+    pub name: Box<[u8]>,
+    pub edit: DocumentEdit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentEdit {
+    Added,
+    Changed,
+    Removed,
 }

@@ -52,6 +52,8 @@ mod delegates;
 #[cfg(test)]
 mod design_delivery;
 #[cfg(test)]
+mod documents;
+#[cfg(test)]
 mod goals;
 mod inspection;
 mod job_io;
@@ -1440,6 +1442,12 @@ impl World {
         {
             self.close_hook_plan_comparison(*before, *after);
         }
+        if self.is_close_hook_story()
+            && let Op::Write(skein_forge::api::Write::CreateBranch { branch, .. }) = op
+            && branch.as_ref() == b"temper/1/g1"
+        {
+            self.close_hook_restore_plan_hold();
+        }
         if self.hold_workload_close(call, repository, op) {
             return;
         }
@@ -1562,7 +1570,8 @@ impl World {
             self.bind_review_script();
         }
         self.absence_assignment(&assignment);
-        if at == 0 && !self.workload_assignment(&assignment) && !self.account_assignment(&assignment) {
+        let followed = self.lanes.len() > 1 && self.follow_parked(at, assignment.task);
+        if !followed && at == 0 && !self.workload_assignment(&assignment) && !self.account_assignment(&assignment) {
             self.select_process(assignment.task);
         }
         if self.account_generation.is_some() && assignment.task == 2 {
@@ -1588,6 +1597,37 @@ impl World {
             assignment.workspace.repositories.iter().all(|repository| repository.push.is_none()),
         );
         self.lanes[at].assignment = Some(assignment);
+    }
+
+    /// Where several lanes serve one world, a parked task continues its script in the lane the engine now
+    /// places it, its process moving there; the lane's earlier process is kept for its own task.
+    fn follow_parked(&mut self, at: usize, task: u64) -> bool {
+        let empty = || Script { cue: Box::default(), turns: Box::default() };
+        let held = self.lanes.iter().position(|lane| {
+            lane.assignment.as_ref().is_some_and(|previous| previous.task == task) && lane.process.answered.is_some()
+        });
+        let moving = match held {
+            Some(from) if from == at => {
+                self.lanes[at].process.resume(empty());
+                return true;
+            }
+            Some(from) => core::mem::replace(&mut self.lanes[from].process, Process::new(self.seed, empty())),
+            None => match self.parked.remove(&task) {
+                Some(process) => process,
+                None => return false,
+            },
+        };
+        let previous = core::mem::replace(&mut self.lanes[at].process, moving);
+        if let Some(assignment) = &self.lanes[at].assignment {
+            assert!(
+                previous.answered.is_some() || previous.prepared(),
+                "the lane taking a parked task is idle: previous {}, next {task}",
+                assignment.task
+            );
+            self.parked.insert(assignment.task, previous);
+        }
+        self.lanes[at].process.resume(empty());
+        true
     }
 
     fn delivery(&mut self, delivery: Delivery) {
@@ -2381,6 +2421,16 @@ fn signed_in_forge_party(words: &[u8], key: people::IdentityKey) -> parties::Par
 fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker::checkout::git::Op {
     use worker::checkout::git::Op;
     let remote = match &mut op {
+        Op::Documents { operation, .. } => {
+            use worker::checkout::documents::Operation;
+            match operation.as_mut() {
+                Operation::Prepare { remote, .. } | Operation::Push { remote, .. } | Operation::Tip { remote, .. } => {
+                    remote
+                }
+                Operation::Empty | Operation::Scan | Operation::Commit { .. } => return op,
+            }
+        }
+
         Op::Store { remote, .. }
         | Op::Clone { remote, .. }
         | Op::Fetch { remote, .. }

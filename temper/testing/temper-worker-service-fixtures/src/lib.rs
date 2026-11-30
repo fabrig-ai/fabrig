@@ -131,6 +131,7 @@ use temper_worker_domain::wire;
 #[must_use]
 pub fn one_repository() -> wire::Workspace {
     wire::Workspace {
+        documents: None,
         rerun: None,
         hook_timeout_max_seconds: 3600,
         repositories: Box::new([wire::Repository {

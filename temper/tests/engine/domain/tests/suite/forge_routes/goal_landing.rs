@@ -287,7 +287,7 @@ fn a_goals_landing_lands_its_branch_into_main_whole_leaving_it_held_by_the_goal(
         },
     })));
     await_new_forge_news(&mut world, goal.task, before);
-    assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::GoalPlan { .. }))));
+    assert!(!world.store.rows.keys().any(|key| matches!(key, Key::Forge(forge_top::Key::KeptDocuments { .. }))));
     world.close();
 }
 

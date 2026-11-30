@@ -30,6 +30,7 @@ impl Plan {
             Read::Checks { commit } => Ok(commit),
             Read::Locate { .. }
             | Read::Settings
+            | Read::Ref { .. }
             | Read::Branch { .. }
             | Read::Branches { .. }
             | Read::Items { .. }
@@ -44,6 +45,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => Err(api::Error::InvalidAnswer),

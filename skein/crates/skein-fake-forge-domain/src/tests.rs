@@ -2372,3 +2372,56 @@ fn a_path_under_no_key_is_missing() {
 }
 
 mod contents;
+
+#[test]
+fn documents_ref_leases_and_uploads_without_branch_effects() {
+    const REF: &[u8] = b"refs/temper/temper/1/d2";
+    const PATH: &[u8] = b"plan.md";
+    const BODY: &[u8] = b"version two\n";
+    let mut h = Harness::new(Config { limits: Limits { name_bytes: 32, ..LIMITS }, ..calm() });
+    h.env.wall = Wall::from_nanos(12_000_000_000);
+    let clone = h.ok(PERSON, Op::Git(Git::Clone));
+    let first = h.commit(FIRST, &[(PATH, b"version one\n")]);
+    let second = h.commit(first, &[(PATH, BODY)]);
+    let push = |commit, expected| Op::Git(Git::PushRef { reference: copy_of(REF), commit, expected });
+    let fetch = Op::Git(Git::Fetch { want: Want::Ref(copy_of(REF)) });
+    assert_eq!(h.call(ENGINE, push(first, None)), Ok(Answer::Pushed(Pushed::Pushed)));
+    for stale in [None, Some(FIRST)] {
+        assert_eq!(h.call(ENGINE, push(second, stale)), Err(Error::Stale));
+        assert_eq!(h.ok(PERSON, fetch.clone()), Answer::Commit(first));
+        assert!(!h.domain.has(REPOSITORY).contains(&second), "a stale lease transfers no objects");
+    }
+    assert_eq!(h.call(ENGINE, push(second, Some(first))), Ok(Answer::Pushed(Pushed::Pushed)));
+    assert_eq!(h.ok(PERSON, fetch.clone()), Answer::Commit(second));
+    assert_eq!(h.ok(PERSON, Op::Git(Git::Clone)), clone);
+    assert_eq!(h.branch(REF), None);
+    for (name, answer) in [
+        (REF, Ok(Answer::Commit(second))),
+        (b"refs/heads/main", Ok(Answer::Commit(FIRST))),
+        (b"refs/temper/temper/1/d", Err(Error::Missing(What::Commit))),
+    ] {
+        assert_eq!(h.inspect(&Read::Ref { name: copy_of(name) }), answer, "{name:?}");
+    }
+    assert_eq!(h.inspect(&Read::File { commit: second, path: copy_of(PATH) }), Ok(Answer::File(copy_of(BODY))));
+    let Ok(Answer::Tree(tree)) = h.inspect(&Read::Tree { commit: second }) else { panic!("commit tree") };
+    assert!(tree.contains(&File { path: copy_of(PATH), content: copy_of(BODY) }));
+    let _comparison = h.inspect(&Read::Compare { base: FIRST, head: second, page: 1, limit: 2 }).unwrap();
+    let Ok(Answer::Commits { commits }) = h.inspect(&Read::Commits { before: FIRST, after: second }) else {
+        panic!("compare commits")
+    };
+    assert_eq!(commits.len(), 2);
+    for (row, id) in commits.iter().zip([first, second]) {
+        assert_eq!((row.id, row.time), (id, 12));
+    }
+    h.settle();
+    assert!(h.hooks.is_empty(), "a full ref sends no push event");
+    let runs = |commit| Read::Runs { workflow: None, commit: Some(commit), number: None, page: 1, limit: 1 };
+    assert_eq!(h.inspect(&runs(second)), Ok(Answer::Runs(Box::new([]))));
+    let image = h.domain.image().unwrap();
+    h.domain = Domain::from_image(&h.env.limits, &image).unwrap();
+    assert_eq!(h.ok(PERSON, fetch), Answer::Commit(second));
+    h.push(ENGINE, b"control", second).unwrap();
+    h.settle();
+    assert!(!h.hooks.is_empty(), "a branch push still sends events");
+    assert_ne!(h.inspect(&runs(second)), Ok(Answer::Runs(Box::new([]))));
+}

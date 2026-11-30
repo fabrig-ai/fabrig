@@ -609,6 +609,9 @@ pub fn to_root(
                         }
                     }
                     read @ (w::Read::Copy(_)
+                    | w::Read::TaskDetails(_)
+                    | w::Read::DocumentsShow(_)
+                    | w::Read::DocumentsVersions(_)
                     | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
@@ -1640,6 +1643,31 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             record.encode(limits).ok()
         }
         root::ForgeReadAnswer::Copy(value) => copy_answer(value?.as_ref(), limits),
+        root::ForgeReadAnswer::TaskDetails(value) => {
+            let copy = match value.copy {
+                Some(copy) => Some(maps::copy_answer_to_record(copy.as_ref()).ok()?),
+                None => None,
+            };
+            let documents = match value.documents {
+                Some(documents) => Some(maps::documents_summary_to_record(&documents)),
+                None => None,
+            };
+            w::TaskDetailsAnswer { copy, documents }.encode(limits).ok()
+        }
+        root::ForgeReadAnswer::DocumentsShow(value) => {
+            let result = match value {
+                Ok(version) => w::DocumentsShown::Version(maps::documents_version_to_record(&version).ok()?),
+                Err(words) => w::DocumentsShown::Refused(w::DocumentsRefusal { words }),
+            };
+            w::DocumentsShowAnswer { result }.encode(limits).ok()
+        }
+        root::ForgeReadAnswer::DocumentsVersions(value) => {
+            let result = match value {
+                Ok(page) => w::DocumentsListed::Page(maps::documents_versions_page_to_record(&page).ok()?),
+                Err(words) => w::DocumentsListed::Refused(w::DocumentsRefusal { words }),
+            };
+            w::DocumentsVersionsAnswer { result }.encode(limits).ok()
+        }
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
@@ -1678,6 +1706,16 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
         w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
+        w::Read::TaskDetails(value) => {
+            Some(root::ForgeRead::Documents { task: value.task, query: root::DocumentsRead::TaskDetails })
+        }
+        w::Read::DocumentsShow(value) => {
+            Some(root::ForgeRead::Documents { task: value.task, query: root::DocumentsRead::Show { at: value.at } })
+        }
+        w::Read::DocumentsVersions(value) => Some(root::ForgeRead::Documents {
+            task: value.task,
+            query: root::DocumentsRead::Versions { page: value.page },
+        }),
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),

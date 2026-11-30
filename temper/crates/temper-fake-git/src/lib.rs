@@ -3,6 +3,7 @@
 mod answer;
 mod check;
 pub mod counts;
+pub mod documents;
 pub use answer::{Answer, answer};
 pub mod id;
 mod program;

@@ -82,7 +82,10 @@ pub fn fetched(stdout: &[u8], reference: &[u8]) -> Option<git::Commit> {
 /// The requested branch's unique status line; other refs do not decide it.
 #[must_use]
 pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
-    let target = invocation::joined(&[b"refs/heads/", branch]);
+    reference_status(stdout, &invocation::joined(&[b"refs/heads/", branch]))
+}
+
+pub(crate) fn reference_status(stdout: &[u8], target: &[u8]) -> Option<Status> {
     let mut found = None;
     let mut start = 0_usize;
     if !stdout.ends_with(b"\n") {
@@ -102,7 +105,7 @@ pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
         }
         let (spec, summary) = split(rest, b'\t')?;
         let (from, to) = split(spec, b':')?;
-        if to != &*target {
+        if to != target {
             continue;
         }
         if found.is_some() {
@@ -112,7 +115,7 @@ pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
         found = Some(match flag {
             b" " if !summary.is_empty() => Status::FastForward,
             b"+" if !summary.is_empty() => Status::ForcedUpdate,
-            b"*" if summary == b"[new branch]" => Status::NewBranch,
+            b"*" if summary == b"[new branch]" || summary == b"[new reference]" => Status::NewBranch,
             b"=" if summary == b"[up to date]" => Status::UpToDate,
             b"!" => match summary {
                 b"[rejected] (non-fast-forward)" => Status::NonFastForward,

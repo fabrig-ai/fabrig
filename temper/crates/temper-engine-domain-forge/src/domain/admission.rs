@@ -132,7 +132,7 @@ pub(super) fn subscription_problem(
 ) -> Option<SubscriptionProblem> {
     use crate::Topic;
     let (repository, resource) = match &subscription.topic {
-        Topic::Findings { .. } | Topic::Copy { .. } => (None, None),
+        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => (None, None),
         Topic::Landings { repository, branch } => {
             let resource = Resource { repository: *repository, what: skein_forge_client::What::Branch(branch.clone()) };
             let name = super::from_client(&resource, limits);
@@ -234,7 +234,8 @@ pub(super) fn subscription_problem(
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => None,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => None,
     }
 }
 

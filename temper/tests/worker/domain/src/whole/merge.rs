@@ -145,6 +145,7 @@ fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            documents: None,
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {

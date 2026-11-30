@@ -211,7 +211,7 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
                 client::UnlinkedRequest::Down {
                     down: client::Down::Read { read, what: client::Readable::Family { scope, record, .. } },
                 },
-        } => client::Event::Up { up: client::Up::ReadDone { read, result: copy_details(world, scope, &record) } },
+        } => client::Event::Up { up: client::Up::ReadDone { read, result: forge_details(world, scope, &record) } },
 
         root::Request::Client { .. }
         | root::Request::Unlinked { .. }
@@ -225,13 +225,16 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
     })
 }
 
-fn copy_details(world: &mut World, scope: c::Scope, record: &client::Family) -> client::Readout {
+fn forge_details(world: &mut World, scope: c::Scope, record: &client::Family) -> client::Readout {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
     let c::Scope::Project(project) = scope else { panic!("task details project") };
     let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("task details read");
-    let w::Read::Copy(details) = reading.read else { panic!("copy details") };
-    let answer = temper_engine_domain::ForgeReadAnswer::Copy(world.party_copy(project, details.task));
+    let answer = match reading.read {
+        w::Read::Copy(details) => temper_engine_domain::ForgeReadAnswer::Copy(world.party_copy(project, details.task)),
+        w::Read::TaskDetails(details) => world.party_task_details(project, details.task),
+        read => panic!("unexpected forge details read: {read:?}"),
+    };
     client::Readout::Family {
         family: wire::FORGE,
         record: temper_engine_service_vocabulary::family::forge_read(answer, b"", &w::CEILINGS),

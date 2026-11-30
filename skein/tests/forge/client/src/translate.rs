@@ -84,6 +84,7 @@ fn read_op(read: &client::Read, l: &Limits) -> forge::Read {
             limit: l.rows,
         },
         client::Read::Artifact { run, name, .. } => forge::Read::Artifact { run: *run, name: name.clone() },
+        client::Read::History { head, .. } => forge::Read::History { head: number(*head) },
         client::Read::Commits { before, after, .. } => {
             forge::Read::Commits { before: number(*before), after: number(*after) }
         }
@@ -122,6 +123,7 @@ fn read_op(read: &client::Read, l: &Limits) -> forge::Read {
         | client::Read::Remarks { number, .. } => forge::Read::Pull { number: *number },
         client::Read::PullFor { head, base } => forge::Read::PullFor { head: head.clone(), base: base.clone() },
         client::Read::Statuses { commit, .. } => forge::Read::Statuses { commit: number(*commit) },
+        client::Read::Ref { name } => forge::Read::Ref { name: name.clone() },
         client::Read::Branch { branch } => forge::Read::Branch { branch: branch.clone() },
         client::Read::Branches { .. } => unreachable!("branch enumeration uses clone"),
         client::Read::PullFiles { number, page, .. } => {
@@ -251,7 +253,8 @@ pub fn answer(asked: &client::Op, answer: forge::Answer, l: &Limits) -> client::
             }
         }
         forge::Answer::Commits { commits } => {
-            let client::Op::Read(client::Read::Commits { page, .. }) = asked else {
+            let client::Op::Read(client::Read::Commits { page, .. } | client::Read::History { page, .. }) = asked
+            else {
                 panic!("commits read");
             };
             let size = usize::try_from(l.rows).expect("page size fits");
@@ -262,6 +265,7 @@ pub fn answer(asked: &client::Op, answer: forge::Answer, l: &Limits) -> client::
                 .skip(skip)
                 .take(size)
                 .map(|value| client::CommitMessage {
+                    time: value.time,
                     id: commit(value.id),
                     parents: value.parents.into_iter().map(commit).collect(),
                     message: value.message,
@@ -523,6 +527,7 @@ fn pull_answer(asked: &client::Op, pull: forge::Pull, l: &Limits) -> client::Ans
             client::Read::Items { .. }
             | client::Read::Item { .. }
             | client::Read::Statuses { .. }
+            | client::Read::Ref { .. }
             | client::Read::Branch { .. }
             | client::Read::Branches { .. }
             | client::Read::PullFiles { .. }
@@ -533,6 +538,7 @@ fn pull_answer(asked: &client::Op, pull: forge::Pull, l: &Limits) -> client::Ans
             | client::Read::Tree { .. }
             | client::Read::Artifact { .. }
             | client::Read::Commits { .. }
+            | client::Read::History { .. }
             | client::Read::JobState { .. }
             | client::Read::Job { .. }
             | client::Read::Protection { .. }

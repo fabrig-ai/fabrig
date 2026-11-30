@@ -13,7 +13,8 @@ Under `## Open questions`, keep the unsettled points and your recommendation
 for each; remove a point when it is settled. When returning to a draft,
 read it and its open questions before taking up the next one. Save the
 draft as a file in your copy where the project's guide keeps drafts. If
-the guide gives no place, put the draft in your replies.
+the guide gives no place, keep the draft in your documents, in the
+directory your brief names.
 
 When the work's shape is clear, suggest the exit that fits from your brief's
 `Exits` section. Deliver for it with a title and description when your

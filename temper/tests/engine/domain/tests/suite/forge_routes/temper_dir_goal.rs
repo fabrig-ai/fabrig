@@ -79,12 +79,13 @@ fn short(at: u64) -> String {
 #[test]
 fn a_goal_owned_plan_ends_a_whole_landing_but_a_project_plan_lands() {
     for project_plan in [false, true] {
-        let (mut world, goal, branch) = goal_after(false, false, |world| {
-            if project_plan {
-                push_main(world, SHARED, b"project plan");
-            }
-        });
-        let ownership = if project_plan { forge_top::DotGoal::Project } else { forge_top::DotGoal::Goal };
+        let (mut world, goal, branch) =
+            goal_after(false, false, (!project_plan).then_some(forge_top::DotGoal::Goal), |world| {
+                if project_plan {
+                    push_main(world, SHARED, b"project plan");
+                }
+            });
+        let ownership = if project_plan { forge_top::DotGoal::Documents } else { forge_top::DotGoal::Goal };
         assert_eq!(forge_hold(&world, &branch).expect("goal branch hold").dot_goal, ownership);
         let base = branch_tip(&mut world, b"main");
         let tip = world.run_push_edit(&goal, &branch, PRIVATE, b"proposed plan", 1);
@@ -209,10 +210,10 @@ fn a_prepared_goal_base_hold_and_its_release_survive_restart_and_a_later_tip() {
     contents(&mut world, main, SHARED, b"current base plan");
     without_private_plan(&mut world, main);
     // The landed result can precede the plan readback. Take the world's restart cut after both settle.
-    let key = Key::Forge(forge_top::Key::GoalPlan { goal: goal.task });
+    let key = Key::Forge(forge_top::Key::KeptDocuments { work: goal.task });
     let plan_kept = |world: &World| {
         matches!(world.store.rows.get(&key), Some(Record::Forge { row })
-            if matches!(row.as_ref(), forge_top::Stored::GoalPlan(forge_top::GoalPlan { state: forge_top::GoalPlanState::Kept { .. }, .. })))
+            if matches!(row.as_ref(), forge_top::Stored::KeptDocuments(forge_top::KeptDocuments { state: forge_top::KeptState::Kept { .. }, .. })))
     };
     for _ in 0..STEPS {
         if plan_kept(&world) {
