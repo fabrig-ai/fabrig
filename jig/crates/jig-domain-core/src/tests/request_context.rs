@@ -5,7 +5,8 @@ use contract::requests::{self, ApplicationScope};
 const ROOT: u64 = 1;
 const CHILD: u64 = 2;
 const GRANDCHILD: u64 = 3;
-const PERSON: tasks::Party = tasks::Party::Person(2);
+const REQUESTER: u64 = 2;
+const PERSON: tasks::Party = tasks::Party::Person(REQUESTER);
 const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
 const PROCEDURE: tasks::Executor = tasks::Executor::Procedure { connector: 2, code: 1 };
 const TO: Token = Token::new(40);
@@ -223,14 +224,19 @@ fn end(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End) {
     );
 }
 
+fn closable_goal(core: &mut Core) -> tasks::New {
+    const PRIORITY: u32 = 3;
+    const CLOSER: tasks::Closer = tasks::Closer { connector: 2, code: 1 };
+    core.tasks.set_kept_starts(Box::new([tasks::KeptStart { connector: CLOSER.connector, code: CLOSER.code }]));
+    let mut goal = new_row(core, ROOT, PERIOD, Some(PRIORITY));
+    goal.flags.ended_by = tasks::EndedBy::Closer(CLOSER);
+    goal
+}
+
 #[test]
 fn the_closer_sees_the_goals_claim_then_its_parked_report() {
     let (mut core, limits) = tree_core();
-    core.tasks.set_kept_starts(Box::new([tasks::KeptStart { connector: 2, code: 1 }]));
-    let mut goal = new_row(&core, ROOT, PERIOD, Some(3));
-    goal.flags.ended_by = tasks::EndedBy::Closer(tasks::Closer { connector: 2, code: 1 });
-    goal.authority.delegation.kinds =
-        Box::new([tasks::AuthorityExecutor::Charter(1), tasks::AuthorityExecutor::Procedure(1)]);
+    let goal = closable_goal(&mut core);
     make_member(&mut core, &limits, PERSON, goal);
     claim(&mut core, &limits, 1);
     end(&mut core, &limits, 1, tasks::End::Parked);
@@ -264,6 +270,112 @@ fn the_closer_sees_the_goals_claim_then_its_parked_report() {
         (goal.task, goal.phase, goal.parked_result),
         (ROOT, tasks::Phase::Active(tasks::Active::Idle), Some(result))
     );
+}
+
+fn cancel_delegate(core: &mut Core, limits: &Limits, number: u64) {
+    send_task(
+        core,
+        limits,
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(TO),
+            by: tasks::Party::Task(ROOT),
+            operation: tasks::Cancel { task: number, reason: Box::new([]), grace: None, message: None },
+        },
+    );
+}
+
+fn settle_delegate(core: &mut Core, limits: &Limits, number: u64) {
+    send_task(core, limits, tasks::Event::EffectsSettled { task: number });
+    send_task(core, limits, tasks::Event::Settled { task: number });
+}
+
+#[test]
+fn the_closer_sees_its_goals_remaining_delegation_room() {
+    const CLOSER: u64 = 4;
+    const ALLOTMENT: u32 = 8;
+    const MADE: u32 = 3; // Two delegates and the closer itself.
+    const ATTEMPT: u64 = 1;
+    let (mut core, limits) = tree_core();
+    let mut goal = closable_goal(&mut core);
+    goal.authority.delegation.tasks = ALLOTMENT;
+    make_member(&mut core, &limits, PERSON, goal);
+    for number in [CHILD, GRANDCHILD] {
+        let mut member = new_row(&core, number, tasks::Funder::Task(ROOT), None);
+        member.authority.delegation.tasks = ALLOTMENT;
+        make_member(&mut core, &limits, tasks::Party::Task(ROOT), member);
+        cancel_delegate(&mut core, &limits, number);
+        settle_delegate(&mut core, &limits, number);
+    }
+    claim(&mut core, &limits, ATTEMPT);
+    end(&mut core, &limits, ATTEMPT, tasks::End::Parked);
+    send_task(&mut core, &limits, tasks::Event::CloserBatch { task: ROOT, number: CLOSER });
+
+    let context = core.tasks.run_context(CLOSER).expect("live closer");
+    let goal = context.goal.expect("closer's tracked goal");
+    let room = ALLOTMENT.checked_sub(MADE).expect("fixture allotment covers two delegates and a closer");
+    assert_eq!((goal.task, goal.tasks_left, context.tasks_left), (ROOT, room, ALLOTMENT));
+    assert_eq!(core.tasks.delegation(ROOT).expect("goal's delegation").tasks_left, room);
+}
+
+#[test]
+fn a_gatherings_closer_sees_all_three_delegate_endings() {
+    const DONE: u64 = 2;
+    const FAILED: u64 = 3;
+    const CANCELLED: u64 = 4;
+    const CLOSER: u64 = 5;
+    const STEP: u64 = 1;
+    const COUNTS: tasks::Endings = tasks::Endings { done: 1, failed: 1, cancelled: 1 };
+    let (mut core, limits) = tree_core();
+    let mut gathering = closable_goal(&mut core);
+    gathering.executor = tasks::Executor::Procedure { connector: RECURRING, code: GATHERING };
+    make_member(&mut core, &limits, PERSON, gathering);
+    let mut done = new_row(&core, DONE, tasks::Funder::Task(ROOT), None);
+    done.executor = PROCEDURE;
+    let failed = new_row(&core, FAILED, tasks::Funder::Task(ROOT), None);
+    let cancelled = new_row(&core, CANCELLED, tasks::Funder::Task(ROOT), None);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Make {
+            reads_project: true,
+            maker: Some(REQUESTER),
+            places: Box::new([]),
+            reply_to: ReplyTo::new(TO),
+            creator: tasks::Party::Task(ROOT),
+            batch: Box::new([done, failed, cancelled]),
+        },
+    );
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Procedure {
+            reads_project: false,
+            reply_to: ReplyTo::new(TO),
+            task: DONE,
+            step: STEP,
+            read: None,
+            decision: tasks::ProcedureDecision::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })),
+        },
+    );
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Fail {
+            reply_to: ReplyTo::new(TO),
+            by: tasks::Party::Task(ROOT),
+            operation: tasks::Fail { task: FAILED, reason: b"delegate failed".as_slice().into() },
+        },
+    );
+    cancel_delegate(&mut core, &limits, CANCELLED);
+    for number in [DONE, FAILED, CANCELLED] {
+        settle_delegate(&mut core, &limits, number);
+    }
+    send_task(&mut core, &limits, tasks::Event::Conclude { reply_to: ReplyTo::new(TO), by: REQUESTER, task: ROOT });
+    send_task(&mut core, &limits, tasks::Event::CloserBatch { task: ROOT, number: CLOSER });
+
+    let context = core.tasks.run_context(CLOSER).expect("live closer");
+    let goal = context.goal.expect("the gathering is its own closer's goal");
+    assert_eq!((goal.task, goal.ended_delegates), (ROOT, COUNTS));
 }
 
 #[test]

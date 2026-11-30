@@ -233,7 +233,7 @@ pub struct RunContext {
     pub last_message: u64,
     /// Whole unread words carried into a newly prepared run brief.
     pub inbox: Box<[Word]>,
-    /// Current direct children and their lifecycle at preparation time.
+    /// Current direct delegates and their task facts.
     pub delegates: Box<[DelegateState]>,
     pub ended_delegates: Endings,
     pub references: Box<[u64]>,
@@ -302,7 +302,7 @@ pub struct ChatContext {
     pub requester: Party,
 }
 
-/// The nearest tracked ancestor in the task's requester lineage.
+/// The nearest tracked goal in the task's requester lineage, including a gathering for its own closer.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GoalContext {
     pub task: u64,
@@ -313,6 +313,9 @@ pub struct GoalContext {
     pub parked_result: Option<TaskResult>,
     /// The task currently serving as the goal's closer, if made.
     pub closer: Option<u64>,
+    /// Remaining delegation allotment of the goal, not of the task reading this context.
+    pub tasks_left: u32,
+    pub ended_delegates: Endings,
 }
 
 /// Parties and identity of an open question's answer credit.
@@ -351,10 +354,11 @@ pub struct Added {
     pub by: Party,
 }
 
-/// One direct child's current lifecycle in its requester's next brief.
+/// One direct delegate's current task facts in its requester's context.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegateState {
     pub task: u64,
+    pub spec: Spec,
     pub executor: Executor,
     pub contract: Contract,
     pub phase: Phase,

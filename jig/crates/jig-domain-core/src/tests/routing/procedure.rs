@@ -214,12 +214,14 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     const CHANGE: u64 = 3;
     const AGENT: u64 = 4;
     const JOB: u64 = 5;
+    const GOAL_DESCENDANTS: u32 = 4; // The dependency, the change, and the change's two delegates.
     const MESSAGE: u64 = 99;
     let (mut core, mut env) = world();
     core.tasks.set_kept_starts(Box::new([tasks::KeptStart { connector: OWNER.0, code: CODE }]));
     let mut goal = new_row(&core, GOAL, PERIOD, Some(4));
     goal.flags.ended_by = GOAL_END;
     let goal_words = goal.spec.words.clone();
+    let goal_allotment = goal.authority.delegation.tasks;
     drop(make(&mut core, &env, PERSON, Box::new([goal])));
     let mut change = new_row(&core, CHANGE, tasks::Funder::Task(GOAL), None);
     change.authority.budget.spend = 80;
@@ -279,6 +281,8 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
             phase: core.tasks.task(GOAL).unwrap().phase.clone(),
             parked_result: None,
             closer: None,
+            tasks_left: goal_allotment.checked_sub(GOAL_DESCENDANTS).unwrap(),
+            ended_delegates: tasks::Endings::ZERO,
         })
     );
     assert_eq!((context.revisions.hold, context.placed, context.due_reason), (1, None, tasks::Why::Released));
@@ -306,4 +310,59 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     assert_eq!(context.pending.as_ref(), &[DEPENDENCY]);
     assert_eq!(context.tasks_left, allotment.checked_sub(2).unwrap());
     assert_eq!(context.subscriptions.as_ref(), &[subscription]);
+}
+
+#[test]
+fn the_next_procedure_offer_carries_its_delegates_amended_spec() {
+    const TASK: u64 = 1;
+    const CHILD: u64 = 2;
+    const AMENDMENT: u64 = 98;
+    const WAKE: u64 = 99;
+    const PARAMETER: tasks::Parameter = tasks::Parameter::Number { name: 7, value: 42 };
+    const WORDS: &[u8] = b"Initial work";
+    const AMENDED_WORDS: &[u8] = b"Revised work";
+    let (mut core, env) = world();
+    let mut procedure = new_row(&core, TASK, PERIOD, None);
+    procedure.executor = EXECUTOR;
+    drop(make(&mut core, &env, PERSON, Box::new([procedure])));
+    drop(start(&mut core, &env));
+
+    let mut child = new_row(&core, CHILD, tasks::Funder::Task(TASK), None);
+    child.spec.words = WORDS.into();
+    child.spec.parameters = Box::new([PARAMETER]);
+    let mut amended = child.spec.clone();
+    amended.words = AMENDED_WORDS.into();
+    let mut first = tasks::ProcedureDecision::new(StepEnd::Wait);
+    first.batch = Box::new([child]);
+    drop(decide(&mut core, &env, TASK, 1, first));
+    drop(task(
+        &mut core,
+        &env,
+        tasks::Event::Amend {
+            reads_project: false,
+            reply_to: ReplyTo::new(REPLY),
+            by: tasks::Party::Task(TASK),
+            places: Box::new([]),
+            operation: tasks::Amend {
+                funder: None,
+                task: CHILD,
+                message: AMENDMENT,
+                stop_run: false,
+                amendment: Box::new(tasks::Amendment {
+                    spec: Some(amended),
+                    ..fixtures::unchanged(b"revise the delegate's work")
+                }),
+            },
+        },
+    ));
+    drop(send(&mut core, &env, TASK, message(WAKE, PERSON, tasks::MessageKind::Words, env.wall)));
+    let offered = start(&mut core, &env);
+    let [procedures::Ask::Start { context, step: 2, .. }] = offered.as_slice() else {
+        panic!("procedure's second offer: {offered:?}")
+    };
+    let [delegate] = context.delegates.as_ref() else { panic!("the procedure's only delegate") };
+    assert_eq!(
+        (delegate.task, delegate.spec.words.as_ref(), delegate.spec.parameters.as_ref(), delegate.revisions.spec),
+        (CHILD, AMENDED_WORDS, &[PARAMETER][..], 1)
+    );
 }
