@@ -1,10 +1,13 @@
 //! People and effects facts are taken in the decision that hands them off.
+mod caller;
+
 use super::*;
 use crate::{CallKey, CoreEvent, Family, Record, RunProof, fresh};
-use jig_domain_contract::settings::{Member, PartyKind, Roster};
+use jig_domain_contract::settings::{Member, PartyKind, Roster, Task};
 use requests::{ApplicationScope, ProjectRole};
 
 const LOCAL_PROJECT: u32 = 3;
+const LOCAL_NAME: &str = "Local project";
 const OTHER_PROJECT: u32 = 5;
 const UNKNOWN_PROJECT: u32 = 6;
 const PROJECT_OWNER: u64 = 2;
@@ -115,7 +118,7 @@ fn a_party_request_carries_roles_outside_its_scope_and_the_scoped_offer() {
     let seed = cfg.seed_projects[0].clone();
     cfg.seed_projects = Box::new([
         seed.clone(),
-        crate::SeedProject { number: LOCAL_PROJECT, name: "Local project".into(), policy: seed.policy.clone() },
+        crate::SeedProject { number: LOCAL_PROJECT, name: LOCAL_NAME.into(), policy: seed.policy.clone() },
         crate::SeedProject { number: OTHER_PROJECT, name: "Other project".into(), policy: seed.policy },
     ]);
     let mut core = Core::new(cfg, &declarations(), &env.limits).unwrap();
@@ -179,7 +182,7 @@ fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
     (engine, env, members)
 }
 
-fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Roster {
+fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Option<effects::ProjectRoster> {
     let mut out = Queue::uncapped();
     engine::step(
         engine,
@@ -187,31 +190,134 @@ fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Roster {
         Event::Connector(DECLARER, Up::Effects(effects::Up::ProjectRoster { request: OWNER, project })),
         &mut out,
     );
-    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::ProjectRoster { request: OWNER, roster }))) =
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::ProjectRoster { request: OWNER, facts }))) =
         out.pop()
     else {
         panic!("a roster is returned to the caller in this step: {out:?}");
     };
     assert!(out.is_empty(), "the consultation has no other outputs");
-    roster
+    facts
 }
 
 #[test]
 fn the_roster_exchange_answers_in_the_step_with_current_members() {
     let (mut engine, env, members) = with_roster();
     assert_eq!(
-        ask_roster(&mut engine, &env, LOCAL_PROJECT),
+        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap().roster,
         Roster { scope: LOCAL_PROJECT, members: members.clone().into() }
     );
     save_local(&mut engine, &env, &members[..1]);
     assert_eq!(
-        ask_roster(&mut engine, &env, LOCAL_PROJECT),
+        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap().roster,
         Roster { scope: LOCAL_PROJECT, members: members[..1].into() }
     );
-    assert_eq!(
-        ask_roster(&mut engine, &env, UNKNOWN_PROJECT),
-        Roster { scope: UNKNOWN_PROJECT, members: Box::new([]) }
+}
+
+#[test]
+fn the_roster_exchange_has_no_facts_for_unknown_projects() {
+    let (mut engine, env, _) = with_roster();
+    assert!(ask_roster(&mut engine, &env, UNKNOWN_PROJECT).is_none());
+}
+
+const STANDING_CHARTER: u32 = 7;
+const STANDING: u32 = 3;
+const STANDING_EXECUTOR: tasks::Executor = tasks::Executor::Agent { charter: STANDING_CHARTER };
+const EARLIEST: u64 = 2;
+const LATEST: u64 = 3;
+const IN_OTHER_PROJECT: u64 = 4;
+const ALREADY_ENDED: u64 = 5;
+
+fn task_facts_engine() -> (Engine, Env<Limits>) {
+    const PROJECTS: u32 = 2; // The default project and the local one.
+    const TASKS: u32 = 4; // Two standing, one elsewhere, and one to end.
+    let mut env = environment();
+    env.limits.authority.projects = PROJECTS;
+    env.limits.people.projects = PROJECTS + 1; // Plus the deployment's roster.
+    env.limits.people.people = 2; // The deployment owner and the local project's owner.
+    env.limits.tasks.tasks = TASKS;
+    env.limits.tasks.project_tasks = TASKS;
+    env.limits.tasks.charters = 2;
+    let mut config = config(SEED);
+    let seed = &config.seed_projects[0];
+    config.seed_projects = Box::new([
+        seed.clone(),
+        crate::SeedProject { number: LOCAL_PROJECT, name: LOCAL_NAME.into(), policy: seed.policy.clone() },
+    ]);
+    let charter = &config.defaults.charters[0];
+    let mut standing = charter.clone();
+    standing.number = STANDING_CHARTER;
+    config.defaults.charters = Box::new([charter.clone(), standing]);
+    let declarations = crate::tests::empty_declarations(&config);
+    let mut engine = Engine::new(config, &declarations, &env.limits).unwrap();
+    fixtures::open_core(&mut engine.core, &env);
+    let identity = sign_in(&mut engine.core, &env, PROJECT_OWNER, OWNER_SESSION, 1);
+    save_local(
+        &mut engine,
+        &env,
+        &[Member { number: PROJECT_OWNER, kind: PartyKind::Person, role: people::Role::Owner, identity }],
     );
+    (engine, env)
+}
+
+fn make_standing(core: &mut Core, env: &Env<Limits>, project: u32, funder: tasks::Funder, number: u64) {
+    let mut row = crate::tests::new_row(core, number, funder, None);
+    row.project = project;
+    row.label = STANDING;
+    row.executor = STANDING_EXECUTOR;
+    fixtures::make_batch(core, &env.limits, tasks::Party::Deployment { project }, Box::new([row]));
+}
+
+fn end_standing(core: &mut Core, env: &Env<Limits>, task: u64) {
+    let cancel = tasks::Cancel { task, reason: Box::new([]), grace: None, message: None };
+    for event in [
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(OWNER),
+            by: tasks::Party::Deployment { project: LOCAL_PROJECT },
+            operation: cancel,
+        },
+        tasks::Event::EffectsSettled { task },
+        tasks::Event::Settled { task },
+    ] {
+        crate::tests::send_task(core, &env.limits, event);
+    }
+}
+
+#[test]
+fn the_roster_exchange_carries_only_current_live_project_tasks() {
+    let (mut engine, env) = task_facts_engine();
+    let funder = open_period(&mut engine.core, &env, LOCAL_PROJECT);
+    for number in [LATEST, EARLIEST, ALREADY_ENDED] {
+        make_standing(&mut engine.core, &env, LOCAL_PROJECT, funder, number);
+    }
+    let elsewhere = open_period(&mut engine.core, &env, PROJECT);
+    make_standing(&mut engine.core, &env, PROJECT, elsewhere, IN_OTHER_PROJECT);
+    end_standing(&mut engine.core, &env, ALREADY_ENDED);
+    crate::tests::send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::Hold { task: LATEST, why: tasks::Hold::Budget },
+    );
+    let earliest = Task {
+        number: EARLIEST,
+        project: LOCAL_PROJECT,
+        label: STANDING,
+        executor: STANDING_EXECUTOR,
+        phase: tasks::Phase::Active(tasks::Active::Due),
+    };
+    let latest = Task {
+        number: LATEST,
+        phase: tasks::Phase::Held {
+            was: tasks::Was::Active(tasks::Active::Due),
+            why: tasks::Hold::Budget,
+            source: None,
+        },
+        ..earliest.clone()
+    };
+    let first = ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap();
+    assert_eq!(first.tasks.as_ref(), &[earliest, latest.clone()]);
+    end_standing(&mut engine.core, &env, EARLIEST);
+    let next = ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap();
+    assert_eq!(next.tasks.as_ref(), &[latest]);
 }
 
 fn start_effect(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {

@@ -185,7 +185,7 @@ pub(super) fn ask(core: &mut Core, limits: &Limits, channel: Channel, ask: super
             Asked::Staged { connector, owner, named_tasks } => {
                 if core.current_proof(run.raw(), attempt.raw())
                     && crate::request_context::fits(limits, &named_tasks)
-                    && let Some(caller) = calls::caller(core, run.raw())
+                    && let Some(caller) = calls::caller(core, limits, run.raw())
                 {
                     let named_tasks = crate::request_context::read(core, &named_tasks);
                     out.push(Request::Ask(

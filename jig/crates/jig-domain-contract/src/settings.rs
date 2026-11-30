@@ -12,6 +12,68 @@ pub use catalogue::{CatalogueModel, Model, ModelSource, Speed};
 pub use charters::{Charter, CharterPart, HostKinds, Overlay, RunPolicy, parts_owned_bytes};
 pub use projects::{ComposedCharter, ProjectCharter, ProjectCharters, Template};
 
+/// Jig's authority bits for the engine's tool families.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ToolFamilies {
+    pub delegate: rules::Tools,
+    pub message: rules::Tools,
+    pub control: rules::Tools,
+    pub decide: rules::Tools,
+    pub propose: rules::Tools,
+    pub subscribe: rules::Tools,
+    pub effect: rules::Tools,
+    pub note: rules::Tools,
+    pub recall: rules::Tools,
+    pub read: rules::Tools,
+    pub settings: u64,
+    /// An application's tools for a run that explains to its person (authority.md, 3).
+    pub ask: rules::Tools,
+}
+
+impl ToolFamilies {
+    /// Every offered family has one distinct authority bit.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        let mut seen = 0_u64;
+        for family in [
+            self.delegate,
+            self.message,
+            self.control,
+            self.decide,
+            self.propose,
+            self.subscribe,
+            self.effect,
+            self.note,
+            self.recall,
+            self.read,
+            rules::Tools(self.settings),
+            self.ask,
+        ] {
+            if family.0.count_ones() != 1 || seen & family.0 != 0 {
+                return false;
+            }
+            seen |= family.0;
+        }
+        true
+    }
+
+    /// The twelve engine tool families, numbered alike in every deployment.
+    pub const JIG: Self = Self {
+        delegate: rules::Tools(1),
+        message: rules::Tools(2),
+        control: rules::Tools(4),
+        decide: rules::Tools(8),
+        propose: rules::Tools(16),
+        subscribe: rules::Tools(32),
+        effect: rules::Tools(64),
+        note: rules::Tools(128),
+        recall: rules::Tools(256),
+        read: rules::Tools(512),
+        settings: 1024,
+        ask: rules::Tools(2048),
+    };
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Follows {
     Default,

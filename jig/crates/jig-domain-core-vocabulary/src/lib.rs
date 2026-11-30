@@ -34,7 +34,7 @@ pub mod views;
 pub mod vocabulary;
 pub mod waits;
 
-pub use jig_domain_contract::ops::Actor;
+pub use jig_domain_contract::{ops::Actor, settings::ToolFamilies};
 pub use jig_domain_tasks::{Guide, RunSources};
 
 pub use crate::{
@@ -204,73 +204,11 @@ impl Settings {
     }
 }
 
-/// Jig's authority bits for the engine's tool families.
-#[derive(Clone, Copy, Hash, Debug)]
-pub struct ToolFamilies {
-    pub delegate: authority::Tools,
-    pub message: authority::Tools,
-    pub control: authority::Tools,
-    pub decide: authority::Tools,
-    pub propose: authority::Tools,
-    pub subscribe: authority::Tools,
-    pub effect: authority::Tools,
-    pub note: authority::Tools,
-    pub recall: authority::Tools,
-    pub read: authority::Tools,
-    pub settings: u64,
-    /// An application's tools for a run that explains to its person (authority.md, 3).
-    pub ask: authority::Tools,
-}
-
 /// Connector number reserved for the core's recurring and gathering procedures (domain/tasks/README.md, 5).
 pub const RECURRING: u16 = u16::MAX;
 
 /// Gathering procedure code (jig/docs/design/domain/tasks/gatherings.md, section 2).
 pub const GATHERING: u32 = 2;
-
-impl ToolFamilies {
-    /// Every offered family has one distinct authority bit.
-    #[must_use]
-    pub fn valid(&self) -> bool {
-        let mut seen = 0_u64;
-        for family in [
-            self.delegate,
-            self.message,
-            self.control,
-            self.decide,
-            self.propose,
-            self.subscribe,
-            self.effect,
-            self.note,
-            self.recall,
-            self.read,
-            authority::Tools(self.settings),
-            self.ask,
-        ] {
-            if family.0.count_ones() != 1 || seen & family.0 != 0 {
-                return false;
-            }
-            seen |= family.0;
-        }
-        true
-    }
-
-    /// The twelve engine tool families, numbered alike in every deployment.
-    pub const JIG: Self = Self {
-        delegate: authority::Tools(1),
-        message: authority::Tools(2),
-        control: authority::Tools(4),
-        decide: authority::Tools(8),
-        propose: authority::Tools(16),
-        subscribe: authority::Tools(32),
-        effect: authority::Tools(64),
-        note: authority::Tools(128),
-        recall: authority::Tools(256),
-        read: authority::Tools(512),
-        settings: 1024,
-        ask: authority::Tools(2048),
-    };
-}
 
 /// Endpoint identity used to check model settings (domain/engine/settings-catalogue.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

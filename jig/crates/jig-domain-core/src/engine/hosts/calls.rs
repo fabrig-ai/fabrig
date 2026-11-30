@@ -104,7 +104,7 @@ pub(in crate::engine) fn call(
                 answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             }
-            let Some(caller) = caller(core, key.task) else {
+            let Some(caller) = caller(core, &env.limits, key.task) else {
                 drop_owner(connector, owner, out);
                 let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
                 answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
@@ -147,13 +147,35 @@ pub(in crate::engine) fn call(
     }
 }
 
-pub(super) fn caller(core: &Core, task: u64) -> Option<Box<requests::Caller>> {
+pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requests::Caller>> {
+    use jig_domain_contract::ops::Party;
+
     let delegation = core.tasks.delegation(task)?;
     let context = core.tasks.run_context(task)?;
+    let project = delegation.project;
     let tools = core.call_tools(context.executor);
-    let roster = crate::settings::facts::roster(core, delegation.project);
-    let tail_priority = core.tasks.tail_priority(delegation.project);
-    Some(Box::new(requests::Caller { context, delegation, tools, roster, tail_priority }))
+    let tool_families = core.settings.tools;
+    #[expect(clippy::manual_map, reason = "step code copies the project name without a closure")]
+    let project_name = match core.project_name(project) {
+        Some(name) => Some(Box::from(name)),
+        None => None,
+    };
+    let creating_offer = match delegation.requester {
+        Party::Person(person) => Some(Box::new(core.creating_offer(project, person, limits.tasks.tree_tasks))),
+        Party::Task(_) | Party::Deployment { .. } => None,
+    };
+    let roster = crate::settings::facts::roster(core, project);
+    let tail_priority = core.tasks.tail_priority(project);
+    Some(Box::new(requests::Caller {
+        context,
+        delegation,
+        tools,
+        tool_families,
+        project_name,
+        creating_offer,
+        roster,
+        tail_priority,
+    }))
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

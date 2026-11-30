@@ -396,6 +396,14 @@ pub enum EntryNumbers {
     Held { last: u64 },
 }
 
+/// A project's roster and live task facts when the connector asks for them.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProjectRoster {
+    pub roster: crate::settings::Roster,
+    /// Waiting, active or held from either, in task-number order.
+    pub tasks: Box<[crate::settings::Task]>,
+}
+
 /// What the engine asks of an effect connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -435,8 +443,8 @@ pub enum Ask {
         why: EffectRefusal,
         roster: Option<crate::settings::Roster>,
     },
-    /// The answer to `Up::ProjectRoster` in the same step.
-    ProjectRoster { request: Token, roster: crate::settings::Roster },
+    /// The answer to `Up::ProjectRoster` in the same step; `None` for an unknown project.
+    ProjectRoster { request: Token, facts: Option<ProjectRoster> },
     /// Notification: drop a terminal proposal's effect; no answer.
     DropProposal { proposal: u64 },
     /// Operation that ends later: resolve an uncertain entry, answered by `Up::Outbox`.
@@ -450,7 +458,7 @@ pub enum Ask {
 /// An effect connector's answers, outbox outcomes and effect starts.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
-    /// Consult the project's current members; answered by `Ask::ProjectRoster`.
+    /// Consult the project's current members and live tasks; answered by `Ask::ProjectRoster`.
     ProjectRoster { request: Token, project: u32 },
     /// Number or report the connector's own outbox entries.
     EntryNumbers(EntryNumbers),
