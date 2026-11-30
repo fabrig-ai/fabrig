@@ -364,6 +364,144 @@ fn judge_facts(output: &[Output]) -> &contract::settings::Facts {
 }
 
 #[test]
+fn project_judge_carries_the_live_standing_task_not_the_ended_one() {
+    const PROJECT: u32 = 1;
+    const LIVE: u64 = 1;
+    const ENDED: u64 = 2;
+    const STANDING: u32 = 3;
+    let mut configured = application_config();
+    configured.kinds[0].scope = KindScope::Project;
+    let (mut core, limits) = configured_core(
+        configured,
+        limits(),
+        Box::new([people::Stored::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        }]),
+    );
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(Token::new(1)), project: PROJECT, period: 1, budget: 1000 },
+    );
+    for number in [LIVE, ENDED] {
+        let row = tasks::New {
+            label: STANDING,
+            ..new_row(&core, number, tasks::Funder::Period { project: PROJECT, period: 1 }, None)
+        };
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([row]));
+    }
+    assert_eq!(core.tasks.task(ENDED).unwrap().label, STANDING);
+    for event in [
+        tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(2)),
+            by: tasks::Party::Person(1),
+            operation: tasks::Cancel { task: ENDED, reason: Box::new([]), grace: None, message: None },
+        },
+        tasks::Event::EffectsSettled { task: ENDED },
+        tasks::Event::Settled { task: ENDED },
+    ] {
+        send_task(&mut core, &limits, event);
+    }
+    assert!(core.tasks.task(ENDED).is_none());
+
+    let mut edit = set(1, 1);
+    edit.setting = s::Setting::Application { kind: 1, scope: PROJECT, number: 1 };
+    let output = super::application::change(
+        &mut core,
+        &limits,
+        Box::new([edit]),
+        Box::new([Box::new([connector::Judged::Accept { size: 5, charters: Box::default() }])]),
+    );
+    assert_eq!(
+        judge_facts(&output).tasks.as_ref(),
+        &[contract::settings::Task {
+            number: LIVE,
+            project: PROJECT,
+            label: STANDING,
+            phase: tasks::Phase::Active(tasks::Active::Due),
+            executor: tasks::Executor::Agent { charter: 1 },
+        }]
+    );
+}
+
+#[test]
+fn deployment_judge_carries_every_project_roster_and_member_identity() {
+    use contract::settings::{Member, PartyKind, Roster};
+    let mut configured = application_config();
+    let first = configured.seed_projects[0].clone();
+    let second = SeedProject { number: 2, name: Box::from("Second project"), ..first.clone() };
+    configured.seed_projects = Box::new([first, second]);
+    let service = contract::lifecycle::IdentityKey {
+        provider: configured.settings.deployment_provider,
+        subject: Box::from(b"project service".as_slice()),
+    };
+    let mut limits = limits();
+    limits.authority.projects = 2;
+    let (mut core, limits) = configured_core(
+        configured,
+        limits,
+        Box::new([
+            people::Stored::Person {
+                number: 2,
+                identity: people::Identity {
+                    key: service.clone(),
+                    login: Box::from(b"helper".as_slice()),
+                    name: Box::new([]),
+                },
+            },
+            people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([people::Holding { person: 1, role: people::Role::Observer }]),
+            },
+            people::Stored::Roles {
+                project: 2,
+                holdings: Box::new([people::Holding { person: 2, role: people::Role::Maintainer }]),
+            },
+        ]),
+    );
+    let identity = core.people.identity(1).unwrap().key.clone();
+    let output = super::application::change(
+        &mut core,
+        &limits,
+        Box::new([set(1, 1)]),
+        Box::new([Box::new([connector::Judged::Accept { size: 5, charters: Box::default() }])]),
+    );
+    assert_eq!(
+        judge_facts(&output).rosters.as_ref(),
+        &[
+            Roster {
+                scope: 0,
+                members: Box::new([Member {
+                    number: 1,
+                    kind: PartyKind::Person,
+                    role: people::Role::Owner,
+                    identity: identity.clone()
+                }]),
+            },
+            Roster {
+                scope: 1,
+                members: Box::new([Member {
+                    number: 1,
+                    kind: PartyKind::Person,
+                    role: people::Role::Observer,
+                    identity
+                }]),
+            },
+            Roster {
+                scope: 2,
+                members: Box::new([Member {
+                    number: 2,
+                    kind: PartyKind::Service,
+                    role: people::Role::Maintainer,
+                    identity: service
+                }]),
+            },
+        ]
+    );
+}
+
+#[test]
 fn proposal_judge_carries_staged_templates_and_scoped_members() {
     use contract::settings::{Member, PartyKind, Roster};
     const MEMBER: u64 = 1;
@@ -431,7 +569,12 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
         &[
             Roster {
                 scope: MEMBER_PROJECT,
-                members: Box::new([Member { number: MEMBER, kind: PartyKind::Person, role: people::Role::Owner }])
+                members: Box::new([Member {
+                    number: MEMBER,
+                    kind: PartyKind::Person,
+                    role: people::Role::Owner,
+                    identity: core.people.identity(MEMBER).unwrap().key.clone(),
+                }])
             },
             Roster { scope: OTHER_PROJECT, members: Box::default() },
         ]

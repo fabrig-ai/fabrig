@@ -492,7 +492,10 @@ pub(super) fn connector_ask(
             }
         }
         Ask::Settings(
-            ask @ (settings::Ask::Keep { .. } | settings::Ask::KeepProposal { .. } | settings::Ask::Restore { .. }),
+            ask @ (settings::Ask::Keep { .. }
+            | settings::Ask::KeepProposal { .. }
+            | settings::Ask::Restore { .. }
+            | settings::Ask::Revision { .. }),
         ) => {
             if connector == domain.config.forge_connector {
                 super::kinds::ask(domain, env, decision, ask);

@@ -168,6 +168,11 @@ fn first_start_sizes_the_default_in_revision_one_and_saves_it_once() {
         }]
     );
     assert_eq!(saved(&out).as_ref(), &[(2, Some(1))]);
+    let facts = super::application::committed_facts(&out, 2, 1);
+    assert_eq!(
+        facts.applications.as_ref(),
+        &[contract::settings::Application { kind: 1, scope: 0, number: 1, follows: app::Follows::Default }]
+    );
 }
 
 #[test]
@@ -204,6 +209,7 @@ fn a_changed_default_makes_a_release_revision_with_its_size_and_save() {
         }]
     );
     assert_eq!(saved(&out).as_ref(), &[(2, Some(2))]);
+    assert_eq!(super::application::committed_facts(&out, 2, 2).applications.len(), 1);
 }
 
 #[test]

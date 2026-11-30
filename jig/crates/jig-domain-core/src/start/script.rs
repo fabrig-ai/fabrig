@@ -148,6 +148,7 @@ impl Core {
                     self.tell_funding_period_change(project, self.period(project), None, out);
                 }
                 self.start.phase = None;
+                crate::settings::facts::revision(self, &env.limits, out);
                 for &connector in &self.connectors {
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),

@@ -56,6 +56,7 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let judged = restore(domain, &bounds(&env.limits), env.limits.authority.roles, proposal, &items, &mut out);
             super::forge_up(domain, Up::Settings(application::Up::Restored { owner, judged }));
         }
+        application::Ask::Revision { .. } => {}
         application::Ask::ForgetReplaced { .. }
         | application::Ask::DropProposal { .. }
         | application::Ask::SaveDefaults { .. } => unreachable!("the forge owns these settings asks"),
