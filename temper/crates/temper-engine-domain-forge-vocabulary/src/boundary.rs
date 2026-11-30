@@ -3874,6 +3874,7 @@ pub enum Request {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,

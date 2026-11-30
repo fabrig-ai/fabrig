@@ -4003,10 +4003,28 @@ fn outputs_judging(
             forge::Request::ConversionAskDropped { change, landing, kind } => {
                 super::diagnostics::emit(domain, crate::Fact::ConversionAskDropped { change, landing, kind });
             }
-            forge::Request::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
+            forge::Request::LandingUnmade {
+                task,
+                repository,
+                branch,
+                changes,
+                settled_entries,
+                readback,
+                landed,
+                unrecorded,
+            } => {
                 super::diagnostics::emit(
                     domain,
-                    crate::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded },
+                    crate::Fact::LandingUnmade {
+                        task,
+                        repository,
+                        branch,
+                        changes,
+                        settled_entries,
+                        readback,
+                        landed,
+                        unrecorded,
+                    },
                 );
             }
             forge::Request::HoldDropped { name, task } => {

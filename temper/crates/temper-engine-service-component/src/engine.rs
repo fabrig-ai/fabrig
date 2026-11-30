@@ -452,12 +452,22 @@ impl Engine {
                 root::Fact::ConversionAskDropped { change, landing, kind } => {
                     self.notes.push(crate::Note::ConversionAskDropped { change, landing, kind });
                 }
-                root::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
+                root::Fact::LandingUnmade {
+                    task,
+                    repository,
+                    branch,
+                    changes,
+                    settled_entries,
+                    readback,
+                    landed,
+                    unrecorded,
+                } => {
                     self.notes.push(crate::Note::LandingUnmade {
                         task,
                         repository,
                         branch,
                         changes,
+                        settled_entries,
                         readback,
                         landed,
                         unrecorded,

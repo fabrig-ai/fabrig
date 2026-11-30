@@ -58,7 +58,7 @@ type ProjectLanding = (
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, LandingRow>,
-    pub(crate) unmade: Map<u64, crate::unmade::Readback>,
+    pub(crate) unmade: Map<u64, crate::unmade::Recovery>,
     memberships: Map<u64, u64>,
     memberships_unbuilt: bool,
     claims: Map<u64, u64>,
@@ -5294,8 +5294,8 @@ fn remove_entry(row: &mut LandingRow, entry: u64, limits: &Limits) -> bool {
     removed
 }
 
-/// A held write leaves on explicit settlement rather than on its hold.
-pub(crate) fn not_made(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
+/// Explicit settlement retires a write without running the landing’s outcome policy.
+pub(crate) fn forget_entry(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u64, out: &mut Queue<Request>) {
     if let Some(mut row) = d.landing.rows.get(&task).cloned()
         && remove_entry(&mut row, entry, &d.landing.limits)
     {

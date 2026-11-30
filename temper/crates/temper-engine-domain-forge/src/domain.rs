@@ -2983,6 +2983,9 @@ pub fn resume(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let before = out.len();
     drive(d, env, out);
     read_afresh_complete(d, env, out);
+    if d.restore_phase == RestorePhase::Active {
+        crate::unmade::advance(d, env, out);
+    }
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
     crate::goal_plan::save_requested(d, out);
@@ -3281,6 +3284,10 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 ) = outcome
                 {
                     outage::away(d, env, kept.entry.repository.forge);
+                }
+                if crate::unmade::settling_entry(d, task, entry) {
+                    settle_unmade_entry(d, env, task, entry, outcome, out);
+                    continue;
                 }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
@@ -10498,14 +10505,40 @@ fn erase_flight(d: &mut Domain, task: u64, entry: u64, out: &mut Queue<Request>)
     }
 }
 
+/// Retire a taskless landing's write without stepping its gone owner.
+fn settle_unmade_entry(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    outcome: skein_forge_client::Outcome,
+    out: &mut Queue<Request>,
+) {
+    use skein_forge_client::Outcome;
+    writes::outbox::outcome(d, task, entry, outcome, out);
+    writes::kept::rejudge_effect(d, env, out);
+    match outcome {
+        Outcome::Uncertain | Outcome::Queued => {}
+        Outcome::Made { .. } | Outcome::Failed(_) | Outcome::Raced { .. } | Outcome::Held | Outcome::Withdrawn => {
+            d.entry_looks.remove(&entry);
+            erase_entry(d, env, task, entry, out);
+            full::update(d, env, out);
+        }
+    }
+}
+
 /// Settle one entry as not made, freeing its room.
 fn not_made(d: &mut Domain, env: &Env<Limits>, task: u64, number: u64, out: &mut Queue<Request>) {
+    erase_entry(d, env, task, number, out);
+    emit(out, port::not_made(number, task));
+}
+
+fn erase_entry(d: &mut Domain, env: &Env<Limits>, task: u64, number: u64, out: &mut Queue<Request>) {
     take_entry(d, number, task);
     outage::forget_entry(d, number);
-    crate::landing::not_made(d, env, task, number, out);
+    crate::landing::forget_entry(d, env, task, number, out);
     emit(out, Request::Erase { key: Key::Entry(number) });
     erase_flight(d, task, number, out);
-    emit(out, port::not_made(number, task));
 }
 
 /// A closing task's held entries are settled not made, as many as the
@@ -11851,20 +11884,30 @@ fn held_landing(d: &Domain, entry: &skein_forge_client::Entry) -> bool {
 }
 
 fn settle_outbox(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    // A held entry waits for a person, out of the client's outbox.
     let mut entries = List::with_capacity(env.limits.entries);
-    for (_, row) in &d.entries {
-        if held_landing(d, &row.entry) {
-            continue;
-        }
-        if !row.held && row.handoff == Handoff::Restored {
-            entries.push(row.entry.clone()).expect("entry list capacity");
+    for (number, row) in &d.entries {
+        let taskless = crate::unmade::settling_entry(d, row.entry.task, *number);
+        if taskless || (!held_landing(d, &row.entry) && !row.held && row.handoff == Handoff::Restored) {
+            entries.push((*number, taskless)).expect("entry list capacity");
         }
     }
-    for entry in &entries {
-        // The restored set precedes entries kept by startup reconciliation.
-        d.entries.get_mut(&entry.number).expect("restored entry remains").handoff = Handoff::Handed;
-        child(d, env, skein_forge_client::Event::Make { entry: entry.clone() }, out);
+    for (number, taskless) in entries.into_boxed() {
+        let row = d.entries.get_mut(&number).expect("restored entry remains");
+        if taskless && row.held {
+            let task = row.entry.task;
+            erase_entry(d, env, task, number, out);
+        } else if taskless && row.entry.attempt.is_none() {
+            withdraw(d, env, number, out);
+        } else {
+            // The restored set precedes entries kept by startup reconciliation.
+            row.handoff = Handoff::Handed;
+            let entry = row.entry.clone();
+            child(d, env, skein_forge_client::Event::Make { entry }, out);
+            if taskless {
+                // Install withdrawal before the client can resume the entry.
+                withdraw(d, env, number, out);
+            }
+        }
     }
     child(d, env, skein_forge_client::Event::SettleOutbox, out);
 }
@@ -11979,6 +12022,11 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         }
         for number in entries.into_boxed() {
             let task = d.entries.get(&number).expect("collected entry").entry.task;
+            if crate::unmade::settling_entry(d, task, number) {
+                settle_unmade_entry(d, env, task, number, skein_forge_client::Outcome::Withdrawn, out);
+                child(d, env, skein_forge_client::Event::Withdraw { entry: number }, out);
+                continue;
+            }
             d.named_outcome(number, skein_forge_client::Outcome::Withdrawn);
             writes::outbox::outcome(d, task, number, skein_forge_client::Outcome::Withdrawn, out);
             outcome_facts(d, env, number, task, skein_forge_client::Outcome::Withdrawn, out);
