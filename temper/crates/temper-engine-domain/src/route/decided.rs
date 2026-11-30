@@ -63,8 +63,9 @@ pub(crate) fn person(forge: u16, row: &tasks::RunContext) -> Option<u64> {
             if tasks::gathering::executor(parent.executor) {
                 return requesting_person(parent.requester);
             }
-            if let Some(person) = change_person(forge, row, parent) {
-                return Some(person);
+            let change = tasks::Executor::Procedure { connector: forge, code: super::forge_route::CHANGE_CODE };
+            if parent.executor == change {
+                return change_person(row, parent);
             }
             requesting_person(row.served_chat?.requester)
         }
@@ -79,19 +80,19 @@ fn requesting_person(requester: tasks::Party) -> Option<u64> {
 }
 
 /// Producers, repairs and resolutions deliver a change; reviews deliver a verdict.
-fn change_person(
-    forge: u16,
-    builder: &tasks::RunContext,
-    parent: &jig_domain_contract::ops::AncestorContext,
-) -> Option<u64> {
+fn change_person(builder: &tasks::RunContext, parent: &jig_domain_contract::ops::AncestorContext) -> Option<u64> {
     let tasks::Contract::Change { connector, kind: 2, .. } = builder.contract else { return None };
-    let procedure = tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE };
-    if connector == forge && parent.executor == procedure && parent.work.as_ref()?.revision != 0 {
+    if parent.executor == (tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE })
+        && parent.work.as_ref()?.revision != 0
+    {
         requesting_person(parent.requester)
     } else {
         None
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 fn always(words: &[u8]) -> bool {
     words == b"Asks: always"

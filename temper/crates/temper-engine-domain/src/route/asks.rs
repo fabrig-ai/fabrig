@@ -92,15 +92,25 @@ pub(super) fn connector_ask(
             step_made(domain, env, decision, (task, step), first, &tasks, &questions);
         }
         Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context }) => {
-            let offer = domain.forge.offered_step(task);
             if connector == domain.config.forge_connector {
-                domain.forge.answer_procedure_step(task, step);
+                // A refusal can leave the step offered for an in-decision fallback.
+                let pending = match &context {
+                    Some(context) => context.procedure_pending,
+                    None => false,
+                };
+                if !pending {
+                    domain.forge.answer_procedure_step(task, step);
+                }
                 if let Some(context) = context {
                     domain.forge.keep_procedure_context(context);
                     forge_route::procedure_changed(domain, env, decision, task);
                 }
             }
+            let offer = domain.forge.offered_step(task);
             step_refused(domain, env, connector, (task, step), offer, why);
+            if connector == domain.config.forge_connector {
+                domain.forge.answer_procedure_step(task, step);
+            }
         }
         Ask::Procedures(procedures::Ask::Start { context, step, .. }) => {
             if connector == domain.config.forge_connector

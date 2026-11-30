@@ -5,6 +5,55 @@ use alloc::boxed::Box;
 use jig_domain_core::test_access;
 use skein_lib::{List, Queue, Wall};
 
+#[test]
+fn a_refusal_can_hold_on_its_still_offered_step() {
+    use super::super::{CHANGE_CODE, Decision, Work, tasks};
+    use jig_domain_contract::{
+        Ask, Connector, Up,
+        ops::{Refused, Why},
+        procedures,
+    };
+
+    for pending in [true, false] {
+        let (mut domain, env, mut context) = super::change_start_fixture();
+        let connector = domain.config.forge_connector;
+        let task = context.task;
+        let step = 9;
+        context.phase = tasks::Phase::Active(tasks::Active::Due);
+        context.procedure_pending = true;
+        domain.forge.offer_procedure_step(connector, CHANGE_CODE, step, context.clone());
+        context.procedure_pending = pending;
+        let why = Refused {
+            at: None,
+            why: Why::Denied { answer: jig_domain_authority::Answer::Refuse, findings: Box::new([]) },
+        };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        crate::route::asks::connector_ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            Connector(connector),
+            Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context: Some(context) }),
+        );
+        let mut held = false;
+        while let Some(work) = domain.work.pop() {
+            if let Work::Connector(
+                _,
+                Up::Procedures(procedures::Up::Step { task: target, step: offered, decision, .. }),
+            ) = work
+            {
+                assert_eq!((target, offered), (task, step));
+                let procedures::StepEnd::HoldFrom { .. } = decision.end else {
+                    panic!("the refused step is retried with a hold");
+                };
+                held = true;
+            }
+        }
+        assert_eq!(held, pending, "only the still offered step can hold from the refusal");
+        assert_eq!(domain.forge.offered_step(task), None, "the refused offer is retired after routing");
+    }
+}
+
 fn advance_window(env: &mut Env<Limits>) {
     let span = env.limits.forge.queue_window;
     env.now = env.now.saturating_add(span);

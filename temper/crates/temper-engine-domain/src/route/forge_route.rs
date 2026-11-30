@@ -4794,9 +4794,7 @@ fn cancel_change_gates(domain: &Domain, task: u64, head: [u8; 32]) -> ProcedureS
 fn cancel_change_repair(domain: &Domain, task: u64, head: [u8; 32]) -> ProcedureStep {
     let child = match domain.forge.change(task) {
         Some(row) => match row.delegate {
-            Some((child, forge_change::Delegate::Repair(_))) if domain.forge.task_context(child).is_some() => {
-                Some(child)
-            }
+            Some((child, forge_change::Delegate::Repair(_))) if change_has_delegate(domain, task, child) => Some(child),
             Some((
                 _,
                 forge_change::Delegate::Produce
@@ -4828,7 +4826,7 @@ fn cancel_moved_change_delegate(domain: &Domain, task: u64, head: [u8; 32]) -> P
     let child = match domain.forge.change(task) {
         Some(row) => match row.delegate {
             Some((child, forge_change::Delegate::Resolve { .. } | forge_change::Delegate::Repair(_)))
-                if domain.forge.task_context(child).is_some() =>
+                if change_has_delegate(domain, task, child) =>
             {
                 Some(child)
             }
@@ -4915,6 +4913,15 @@ fn delegate_context(context: &tasks::RunContext, task: u64) -> Option<&tasks::De
         }
     }
     None
+}
+
+fn change_has_delegate(domain: &Domain, task: u64, child: u64) -> bool {
+    let Some(context) = domain.forge.procedure_context(task) else { return false };
+    let Some(delegate) = delegate_context(context, child) else { return false };
+    match &delegate.phase {
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Closing(_) => true,
+        tasks::Phase::Ended(_) => false,
+    }
 }
 
 fn change_has_live_delegates(domain: &Domain, task: u64) -> bool {

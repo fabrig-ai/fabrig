@@ -1,12 +1,16 @@
 //! The root holds a closing task with the forge's release account (domain/forge/releases.md, 2).
 
+use super::super::{
+    CHANGE_CODE,
+    delegate_record::{is_release, release, start},
+};
 use super::{adopted, change_start_fixture, connector_event, restore_forge, task_change_row, task_event};
 use crate::{
     Decision, Work,
     route::forge_route::{forge, tasks},
 };
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, resources};
+use jig_domain_contract::{Up, ops::DueReason, resources};
 use jig_domain_core::test_access;
 use skein_lib::{Decimal, Queue, bytes};
 
@@ -74,4 +78,37 @@ fn release_failure_holds_with_the_forge_words_and_optional_entry() {
             assert!(tail.starts_with(&prefix), "{tail:?}");
         }
     }
+}
+
+#[test]
+fn a_release_told_before_start_still_reaches_the_offered_step() {
+    let (mut domain, env, mut context) = change_start_fixture();
+    let task = context.task;
+    let step = 9;
+    let connector = domain.config.forge_connector;
+    context.phase = tasks::Phase::Active(tasks::Active::Due);
+    context.due_reason = DueReason::Released;
+    context.revisions.hold = 3;
+    context.phase_since = env.wall;
+    let row = task_change_row(task, Some(1));
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    if let Some((_, _, offered)) = domain.forge.offered_step(task) {
+        domain.forge.answer_procedure_step(task, offered);
+    }
+    domain.forge.keep_procedure_context(context.clone());
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    assert!(release(&mut domain, &env, &mut decision, task));
+    assert!(!is_release(&domain, task), "the release is already durable");
+    assert!(domain.forge_delegating.is_empty(), "the notice precedes the offer");
+
+    domain.forge.offer_procedure_step(connector, CHANGE_CODE, step, context.clone());
+    assert!(!start(&mut domain, &env, &mut decision, &context), "there is no terminal to load");
+    let pending = domain.forge_delegating.remove(&(task, step)).expect("the offer carries the release");
+    assert!(pending.released);
+
+    context.due_reason = DueReason::Changed;
+    let later = step + 1;
+    domain.forge.offer_procedure_step(connector, CHANGE_CODE, later, context.clone());
+    assert!(!start(&mut domain, &env, &mut decision, &context));
+    assert!(!domain.forge_delegating.contains_key(&(task, later)), "a wake cannot replay the release");
 }

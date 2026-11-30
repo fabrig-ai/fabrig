@@ -11,6 +11,7 @@ use jig_domain_core::test_access;
 
 mod ask_dropped;
 mod call_room;
+mod cancel_stale;
 mod close_delegate;
 mod due_ready;
 mod flake;
