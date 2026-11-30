@@ -322,8 +322,8 @@
   | `forge_component.delivery_bytes` | a delivery read from the log (default 1 MiB) |
   | `setup.deadline_ms` | a setup plan's run, its wait for the forge among it |
   | `setup.backoff_ms`, `setup.backoff_max_ms` | a setup plan's first request made again, doubling |
-  | `setup.states` | the setup host's states, held in memory, for the manifest's and the installation's returns |
-  | `setup.state_life_ms` | a state's life; at most an hour, the life of the manifest's conversion code |
+  | `setup.states` | the setup host's states, held in memory, for the manifest's and the installation's returns; and, apart from them, as many people's link starts and as many finishing codes (`../../domain/forge/adoption-person.md`, 4) |
+  | `setup.state_life_ms` | a state's life; at most an hour, the life of the manifest's conversion code; a link's start's and its finishing code's too |
   | `setup.runs` | the setup host's runs at once, a forge's one writing run and its one `Reachable` beside it both counted; a request past them, or a second of either kind on one forge, is refused busy |
   | `setup.fetch_bytes` | a fetched binary's body and, for a packed one, its unpacked bytes, each written to its staging file as it streams, never held; one past it removes the staging files and is refused, naming the URL (../setup/owned.md, 6) |
   | `routes.query_bytes` | a forge route's query |

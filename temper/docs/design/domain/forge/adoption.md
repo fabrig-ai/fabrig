@@ -100,33 +100,48 @@
   gives the human collaborators to the core as parties known by their forge
   account: provider 0, with the subject of the repository's forge and the
   collaborator's user (`../../protocol/store.md`, section 2). temper's own writer
-  is excluded, and so is the user the forge's link names (`adoption-person.md`, 1): the link's
+  is excluded, and so is every user a link names, the box's or a person's
+  own (`adoption-person.md`, 1 and 2): the link's
   person is known there already. The
   project's configuration maps each permission to a role, given to those
   with no role in the project yet (jig's `domain/people/README.md`, section 4):
   temper's usual mapping is admin to maintainer, write to member, read to
-  observer (roles 1, 2 and 3 respectively, owner 0 reserved for the project
-  owner). Re-adoption seeds people still without a role; it does not replace
+  observer (roles 1, 2 and 3 respectively; owner, 0, is never seeded: an
+  owner gives it, below). Re-adoption seeds people still without a role; it does not replace
   existing project roles. After that, roles are the core's: a permission that changes
   on the forge changes no role. Gathering more than `forge.collaborators`
   collaborators refuses the adoption `TooLarge`; nothing is adopted.
 - **Who a forge's user is: one lookup, by forge and user.** A user's number
   means nothing without its forge: GitHub's user 3 isn't Forgejo's, and anyone
   may post a review on a public repository's pull request. The root's
-  `forge_person` answers the link's person when the forge's link names that
-  user (`adoption-person.md`, 1), else the party whose key is provider 0's subject for that
+  `forge_person` answers the party the forge's links answer for that
+  user, the box's link first, then a person's own (`adoption-person.md`,
+  3), else the party whose key is provider 0's subject for that
   pair, with their role in the project, else unknown. A party seeded for
-  the link's user before the link was made stays, role and all, but is
+  a linked user before the link was made stays, role and all, but is
   never answered on that forge: nothing merges. Every reader of a
   person's forge account goes through it: the reviews counted (`change/gates.md`, 2), the people
-  eligible (`change/gates.md`, 3) and the inventory's people (`../agent/agents.md`, 1). Going the other
+  eligible (`change/gates.md`, 3), the owners' sign-off (`temper-dir.md`, 5) and the inventory's people (`../agent/agents.md`, 1). Going the other
   way, `person_forge_user` answers the user a party is on a forge only where
-  `forge_person` answers that party for that user: the link's user for the
-  link's person, else the user their key names. So a seeded party shadowed
-  by the link is known on no forge it's shadowed on. A party counts as a
+  `forge_person` answers that party for that user: the user a link gives
+  them, in the same order, else the user their key names. So a seeded party shadowed
+  by a link is known on no forge it's shadowed on. A party counts as a
   person on a forge, `forge_human`, when `person_forge_user` answers them a
   user there who isn't that forge's retained writer. The subject's form is
   known to the forge's `user_key` and `key_user` alone.
+- **An owner gives a role** to a person a forge knows, owner included:
+  `temper ctl project role` (`../../client/ctl/tools-acts.md`, 1) sends
+  jig's `SetRoles` (jig's `domain/people/acts.md`, 2), the project's
+  roster with that one holding set, and no other act. temper's root
+  judges it before the core does, as only its own state can (jig's
+  `domain/engine/peers.md`, 5): a holding that gives a party a role it
+  didn't hold there, or another one, is refused `NotAPerson { party }`
+  (jig's `client/domain/contract/answers.md`, 1) where that party is a
+  service, or one whose key names a forge's retained writer. A holding
+  kept as it was, a service's among them, and a party left out pass,
+  and nothing of a refused roster is set. So a seeded person given the
+  owner role counts for an owner's approval and the sign-off, as a
+  linked one does.
 - **Access is given per repository, at adoption.** On a managed or
   owned Forgejo, the adoption asks for it first: temper's user made a
   collaborator with write, and the repository's hook made when the

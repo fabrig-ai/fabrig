@@ -288,6 +288,15 @@ setting: it has no default, follows no revision and is never pinned;
 the revision that set it records it whole and the policy it replaced,
 so that restoring a version can set it back (../engine/settings.md, 10).
 
+Its owners set its roles as one roster, whole (`SetRoles`). An
+application's root may judge one before the core decides it, as only
+its own state can (../engine/peers.md, 5): where a holding gives a
+party a role it didn't hold in the project, or another one, and the
+root holds that party no person there, the roster is refused *not a
+person*, naming the party (`../../client/domain/contract/answers.md`,
+1), and nothing of it is set. A holding kept as it was, and a party
+left out, are never refused so.
+
 A project made after the first start (`MakeProject`, 1) is made in
 the decision that admits the request, in one commit with its answer:
 
