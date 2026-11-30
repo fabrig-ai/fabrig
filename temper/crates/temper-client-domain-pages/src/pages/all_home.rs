@@ -1,4 +1,4 @@
-//! Home on All projects (temper/docs/design/client/pages/README.md, Home on All projects).
+//! Home on All projects (temper/docs/design/client/pages/home-across-projects.md, 1).
 use super::{
     Request,
     decided::DecisionLine,
@@ -482,12 +482,10 @@ pub fn intro(facts: &Facts) -> Intro {
                 if let Some(at) = &document.previous {
                     last_looked = last_looked.max(Some(Wall::from_nanos(*at)));
                 }
-                if document.landed > 0
-                    && let Some(at) = &document.last_landed
-                {
-                    last_landed = last_landed.max(Some(Wall::from_nanos(*at)));
+                if let Some(at) = document.last_main {
+                    last_landed = last_landed.max(Some(Wall::from_nanos(at)));
                 }
-                let since = document.landed.saturating_sub(document.seen);
+                let since = home::landed_since(document);
                 if since > 0 {
                     count = count.saturating_add(since);
                     projects = projects.checked_add(1).expect("project rows fit");
@@ -514,13 +512,7 @@ pub fn brief(facts: &Facts) -> Option<Brief> {
         match &row.status {
             Status::Unknown => {}
             Status::Shown(document) => {
-                if let Some(brief) = &document.brief
-                    && (brief.landed > document.seen
-                        || match &document.previous {
-                            Some(previous) => brief.at > *previous,
-                            None => false,
-                        })
-                {
+                if let Some(brief) = home::fresh_brief(document) {
                     let line = BriefLine {
                         project: row.project,
                         name: row.name.clone(),

@@ -274,6 +274,9 @@ What the forge keeps of a milestone, since jig keeps no landing:
 
 ## 9. The status agent's input
 
+The root assembles the live goal and milestone sections in
+`temper-engine-domain-views/src/status.rs` before reading the roles' Nows.
+
 - **Its live goals** (`forge/attention.md`, section 3, *Its words*): a
   goal in a milestone is named by its milestone first, `NAME › TITLE`;
   a milestone is never one of its live goals.

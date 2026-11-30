@@ -769,7 +769,7 @@ pub enum ChangeWord {
     ResolveLine,
     RepairCi,
     RepairGate,
-    RepairSemantic,
+    RepairUpdatedHead,
     LandingLine,
     LandedLine,
     Held,
@@ -917,7 +917,7 @@ pub const CHANGES: [ChangeRow; 144] = [
     (ChangeWord::ResolveLine, &[b"Resolving its conflicts with ", b"."], &[Name]),
     (ChangeWord::RepairCi, &[b"Repairing: CI failed at its head."], &[]),
     (ChangeWord::RepairGate, &[b"Repairing: gate ", b" asked for changes."], &[Number]),
-    (ChangeWord::RepairSemantic, &[b"Repairing: CI failed at its updated head."], &[]),
+    (ChangeWord::RepairUpdatedHead, &[b"Repairing: CI failed at its updated head."], &[]),
     (ChangeWord::LandingLine, &[b"Merging at its head."], &[]),
     (ChangeWord::LandedLine, &[b"Landed \xc2\xb7 merge commit ", b""], &[Name]),
     (ChangeWord::Held, &[b"Held while ", b": ", b"."], &[Name, Name]),
@@ -1149,7 +1149,7 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
         | ChangeWord::RepairCi
         | ChangeWord::RepairGate
         | ChangeWord::RepairLanding
-        | ChangeWord::RepairSemantic
+        | ChangeWord::RepairUpdatedHead
         | ChangeWord::RepairReview
         | ChangeWord::LandingLine
         | ChangeWord::HeldProducing

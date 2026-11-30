@@ -1,0 +1,22 @@
+[package]
+name = "temper-engine-domain-views"
+description = "Read-side assembly of the engine root’s forge rows and row parts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+jig-domain-core.workspace = true
+jig-domain-notes.workspace = true
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
+skein-lib.workspace = true
+temper-client-protocol-wire.workspace = true
+temper-engine-domain-forge.workspace = true
+temper-engine-domain-forge-change.workspace = true
+temper-engine-domain-store.workspace = true
+
+[lints]
+workspace = true

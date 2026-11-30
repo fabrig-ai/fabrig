@@ -4,6 +4,21 @@ use crate::v1::Record;
 use alloc::boxed::Box;
 use skein_lib::{List, Reader, Writer};
 
+const HEADLINE_BYTES: u32 = 512;
+const HOLD_CATEGORY_BYTES: u32 = 256;
+const PANEL_AUTHORITY_BYTES: u32 = 512;
+// The longest emitted cause is the released task-count authority hold. Its
+// fixed words (212 bytes) carry seven numbers of at most 20 digits each
+// (temper-engine-domain-forge-change's authority_words).
+const ROW_AUTHORITY_BYTES: u32 = 352;
+
+fn authority_hold(reason_bytes: u32) -> v1::Attention {
+    v1::Attention::ForgeHeld(v1::AttentionForgeHeld {
+        since: u64::MAX,
+        hold: v1::Hold::Authority(v1::AuthorityHold { reason: bytes(reason_bytes) }),
+    })
+}
+
 fn bytes(count: u32) -> Box<[u8]> {
     let mut bytes = List::with_capacity(count);
     for _ in 0..count {
@@ -19,17 +34,25 @@ fn bound(path: v1::Path) -> v1::Problem {
 #[test]
 fn goal_part_keeps_a_report_at_its_headline_bound() {
     let limits = fixtures::limits();
-    let report = v1::GoalReport { headline: bytes(512), at: 37 };
-    let part = v1::GoalPart { report: Some(report), milestone: Some(12), own_branch: false };
+    let report = v1::GoalReport { headline: bytes(HEADLINE_BYTES), at: 37 };
+    let part = v1::GoalPart {
+        report: Some(report),
+        milestone: Some(12),
+        own_branch: true,
+        attention: Some(authority_hold(ROW_AUTHORITY_BYTES)),
+    };
     let mut writer =
         Writer::new(usize::try_from(part.measure(&v1::CEILINGS).expect("within ceilings")).expect("size fits"));
     part.write(&v1::CEILINGS, &mut writer).expect("encode goal");
     let encoded = writer.finish();
+    assert!(encoded.len() <= usize::try_from(crate::GOAL_PART_BYTES).expect("goal kind bound"));
     let mut reader = Reader::new(&encoded);
     assert_eq!(v1::GoalPart::decode(&limits, &mut reader).expect("decode goal"), part);
     assert!(reader.is_empty());
     assert_eq!(
-        (v1::GoalReport { headline: bytes(513), at: 37 }).encode(&limits).expect_err("headline past bound"),
+        (v1::GoalReport { headline: bytes(HEADLINE_BYTES + 1), at: 37 })
+            .encode(&limits)
+            .expect_err("headline past bound"),
         bound(v1::paths::GOAL_REPORT_HEADLINE)
     );
 }
@@ -37,7 +60,7 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
 #[test]
 fn goal_part_round_trips_its_branch_fact() {
     for own_branch in [false, true] {
-        let part = v1::GoalPart { report: None, milestone: None, own_branch };
+        let part = v1::GoalPart { report: None, milestone: None, own_branch, attention: None };
         let bytes = part.encode(&v1::CEILINGS).expect("encode goal part");
         assert_eq!(crate::decode_goal_part(&bytes, &v1::CEILINGS), Some(part));
     }
@@ -50,9 +73,11 @@ fn goal_part_without_the_branch_field_takes_its_default() {
         report: Some(v1::GoalReport { headline: Box::from(b"Build it".as_slice()), at: 37 }),
         milestone: Some(12),
         own_branch: false,
+        attention: None,
     };
     let bytes = part.encode(limits).expect("encode goal part");
-    let (branch, prior) = bytes.split_last().expect("goal part ends with its boolean");
+    let before_attention = without_attention(&bytes);
+    let (branch, prior) = before_attention.split_last().expect("goal part previously ended with its boolean");
     assert_eq!(*branch, 0);
     assert_eq!(crate::decode_goal_part(prior, limits), Some(part));
     assert!(crate::decode_goal_part(&prior[..prior.len() - 1], limits).is_none());
@@ -93,7 +118,7 @@ fn milestone(goals: List<v1::MilestoneGoal>) -> v1::MilestonePart {
         spent: 700,
         reds: 3,
     };
-    v1::MilestonePart { whole: Some(29), totals, goals, more: 6 }
+    v1::MilestonePart { whole: Some(29), totals, goals, more: 6, attention: None }
 }
 
 #[test]
@@ -104,7 +129,8 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
     for _ in 0_u32..16 {
         goals.push(goal.clone()).expect("sixteen slots");
     }
-    let part = milestone(goals);
+    let mut part = milestone(goals);
+    part.attention = Some(authority_hold(PANEL_AUTHORITY_BYTES));
     let answer = v1::MilestoneAnswer { result: v1::MilestoneResult::Totals(part.totals.clone()) };
     assert_eq!(crate::decode_milestone_answer(&crate::milestone_answer(&answer), &limits), Some(answer));
     let mut writer = Writer::new(usize::try_from(part.measure(&limits).expect("bounded part")).expect("size fits"));
@@ -131,6 +157,40 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
             .expect_err("headline past bound"),
         bound(v1::paths::MILESTONE_GOAL_HEADLINE)
     );
+}
+
+#[test]
+fn parts_without_attention_default_at_the_field_boundary() {
+    let limits = &v1::CEILINGS;
+    let goal = v1::GoalPart { report: None, milestone: Some(12), own_branch: true, attention: None };
+    let milestone = milestone(List::with_capacity(0));
+    let goal_bytes = goal.encode(limits).expect("goal part");
+    let milestone_bytes = milestone.encode(limits).expect("milestone part");
+    assert_eq!(crate::decode_goal_part(without_attention(&goal_bytes), limits), Some(goal));
+    assert_eq!(crate::decode_milestone_part(without_attention(&milestone_bytes), limits), Some(milestone));
+}
+
+fn without_attention(bytes: &[u8]) -> &[u8] {
+    let (marker, prior) = bytes.split_last().expect("encoded optional marker");
+    assert_eq!(*marker, 0);
+    prior
+}
+
+#[test]
+fn change_parts_round_trip_each_attention_variant() {
+    let limits = &v1::CEILINGS;
+    for attention in [
+        v1::Attention::Held(v1::AttentionHeld { task: 23, since: 31, hold: bytes(HOLD_CATEGORY_BYTES) }),
+        authority_hold(PANEL_AUTHORITY_BYTES),
+        v1::Attention::Failed(v1::AttentionFailed { at: Some(31) }),
+        v1::Attention::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci }),
+        v1::Attention::Reds(v1::AttentionReds { owed: 2 }),
+    ] {
+        let part = v1::ChangePart { attention: Some(attention) };
+        let bytes = part.encode(limits).expect("encode change part");
+        assert!(bytes.len() <= usize::try_from(crate::CHANGE_PART_BYTES).expect("change kind bound"));
+        assert_eq!(v1::ChangePart::decode(limits, &mut Reader::new(&bytes)), Ok(part));
+    }
 }
 
 #[test]

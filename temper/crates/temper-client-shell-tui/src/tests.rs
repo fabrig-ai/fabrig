@@ -3576,9 +3576,12 @@ fn brief_document() -> w::Owned {
     let status = f::ProjectStatus {
         project: 3,
         landed: 1,
+        main: 1,
         last_landed: Some(1),
+        last_main: Some(1),
         previous: Some(0),
         seen: 0,
+        seen_main: 0,
         queued: 0,
         red: false,
         branch: b"main".as_slice().into(),
@@ -3588,6 +3591,7 @@ fn brief_document() -> w::Owned {
             lede: b"The CSV export landed.".as_slice().into(),
             at: 1,
             landed: 1,
+            main: 1,
         }),
     };
     w::Owned {

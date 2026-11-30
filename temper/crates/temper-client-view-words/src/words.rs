@@ -46,6 +46,11 @@ pub fn shown(name: &[u8], w: &Words) -> Box<[u8]> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Word {
+    AttentionHeld,
+    AttentionFailedAt,
+    AttentionFailed,
+    AttentionOneRed,
+    AttentionReds,
     WorkMilestoneLede,
     MsGoals,
     MsWhole,
@@ -2390,7 +2395,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Repository making rows use eight phrases and eighteen segments (client/pages/README.md).
 // Landing searches show the probe, both bounds and blamed prefixes (domain/landing-search.md, 8).
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
-const PHRASES: u32 = 2966;
+// Five attention phrases (temper/docs/design/client/forge/parts.md, 5).
+const PHRASES: u32 = 2971;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2418,10 +2424,16 @@ const PHRASES: u32 = 2966;
 // The command’s Copy adds three literal segments (client/pages/README.md).
 // The composer picker removes the bar and explicit-apply phrase segments (3.5).
 // Landing waits add 17 literal segments (client/web/public.md, 3).
-const SEGMENTS: u32 = 5529;
+// Attention adds thirteen literal and hole segments.
+const SEGMENTS: u32 = 5542;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 68972;
-const ALL: [Word; 2212] = [
+const ENGLISH_BYTES: u32 = 69141;
+const ALL: [Word; 2217] = [
+    Word::AttentionHeld,
+    Word::AttentionFailedAt,
+    Word::AttentionFailed,
+    Word::AttentionOneRed,
+    Word::AttentionReds,
     Word::WorkMilestoneLede,
     Word::MsGoals,
     Word::MsWhole,
@@ -5495,6 +5507,11 @@ impl Word {
             Self::GoalsEmpty => 3283,
             Self::GoalsMore => 3284,
             Self::Goals => 3252,
+            Self::AttentionHeld => 9767,
+            Self::AttentionFailedAt => 9768,
+            Self::AttentionFailed => 9769,
+            Self::AttentionOneRed => 9770,
+            Self::AttentionReds => 9771,
             Self::WorkMilestoneLede => 9754,
             Self::MsGoals => 9755,
             Self::MsWhole => 9756,
@@ -6956,6 +6973,14 @@ const FOLLOW_WORDS: [Word; 12] = [
 ];
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    // A forge hold's cause can carry the panel's full authority reason.
+    if word == Word::AttentionHeld && kind == HoleKind::Name && last {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
+    }
+    // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
+    if word == Word::HomeLandedMany && kind == HoleKind::Name {
+        return Ok(20);
+    }
     // A goal's reds retain wire-bounded titles, tiers and drop reasons (client/pages/goal.md, 2).
     if kind == HoleKind::Name {
         let bounds = temper_client_protocol_wire::v1::CEILINGS;
@@ -7988,6 +8013,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitYouHear => (&[b"then you hear"], &[]),
         Word::WaitInDescendant => (&[b"T", b": "], &[Number]),
         Word::MsBandGoal => (&[b"", b": "], &[Name]),
+        Word::AttentionHeld => (&[b"Held ", b": ", b"."], &[Name, Name]),
+        Word::AttentionFailedAt => (&[b"A goal failed at ", b"."], &[Name]),
+        Word::AttentionFailed => (&[b"A goal failed."], &[]),
+        Word::AttentionOneRed => (&[b"One red after landing owed."], &[]),
+        Word::AttentionReds => (&[b"", b" reds after landing owed."], &[Name]),
         Word::WorkMilestoneLede => (&[b"Everything on ", b", in the words of the agent doing it. A milestone opens to its goals, and a goal to its tasks and changes; a chat that started work sits with what it started; a draft waits for its goal."], &[Name]),
         Word::MsGoals => (&[b"", b" ", b""], &[Number, Name]),
         Word::MsWhole => (&[b"whole"], &[]),
@@ -8247,11 +8277,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
             &[b"Each project's brief, its first line \xc2\xb7 the newest, ", b"'s, by the status agent at ", b""],
             &[Name, Name],
         ),
-        Word::AllHomePhoneLanded => (&[b"", b" changes landed."], &[Number]),
-        Word::AllHomePhoneOne => (&[b"One change landed."], &[]),
-        Word::AllHomeAcross => (&[b"", b" changes landed across ", b" projects."], &[Number, Name]),
-        Word::AllHomeIn => (&[b"", b" changes landed in ", b"."], &[Number, Name]),
-        Word::AllHomeOne => (&[b"One change landed in ", b"."], &[Name]),
+        Word::AllHomePhoneLanded => (&[b"", b" pieces of work landed."], &[Number]),
+        Word::AllHomePhoneOne => (&[b"One piece of work landed."], &[]),
+        Word::AllHomeAcross => (&[b"", b" pieces of work landed across ", b" projects."], &[Number, Name]),
+        Word::AllHomeIn => (&[b"", b" pieces of work landed in ", b"."], &[Number, Name]),
+        Word::AllHomeOne => (&[b"One piece of work landed in ", b"."], &[Name]),
         Word::AllHomeAway => (&[b"", b" \xc2\xb7 away ", b" to ", b""], &[Name, Name, Name]),
         Word::AllHomePhoneLooked => (&[b"", b" \xc2\xb7 last looked ", b" ago"], &[Name, Name]),
         Word::AllHomePhoneByline => (&[b"The status agent, ", b""], &[Name]),
@@ -8359,10 +8389,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeNone => (&[b"Until one is in, temper talks and plans but changes no code."], &[]),
         Word::HomeAdoptLink => (&[b"Adopt"], &[]),
         Word::HomeLooked => (&[b"", b" \xc2\xb7 you last looked ", b" ago"], &[Name, Name]),
-        Word::HomeLandedLast => (&[b"The last change landed ", b" ago."], &[Name]),
-        Word::HomeLandedNow => (&[b"The last change landed just now."], &[]),
-        Word::HomeLandedOne => (&[b"One change landed since you last looked."], &[]),
-        Word::HomeLandedMany => (&[b"", b" changes landed since you last looked."], &[Number]),
+        Word::HomeLandedLast => (&[b"The last piece of work landed ", b" ago."], &[Name]),
+        Word::HomeLandedNow => (&[b"The last piece of work landed just now."], &[]),
+        Word::HomeLandedOne => (&[b"One piece of work landed since you last looked."], &[]),
+        Word::HomeLandedMany => (&[b"", b" pieces of work landed since you last looked."], &[Name]),
         Word::HomeTryStopped => (&[b"", b" didn\xe2\x80\x99t answer when tried"], &[Name]),
         Word::HomeByline => (&[b"Written by the status agent at ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
@@ -9053,8 +9083,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeDecidedCount => (&[b"Decided for you \xc2\xb7 ", b""], &[Number]),
         Word::HomeDecidedMany => (&[b"", b" things were decided for you."], &[Name]),
         Word::HomeDecidedOne => (&[b"One thing was decided for you."], &[]),
-        Word::HomeAwayLandedMany => (&[b"", b" changes landed."], &[Number]),
-        Word::HomeAwayLandedOne => (&[b"One change landed."], &[]),
+        Word::HomeAwayLandedMany => (&[b"", b" pieces of work landed."], &[Number]),
+        Word::HomeAwayLandedOne => (&[b"One piece of work landed."], &[]),
         Word::HomeAwayNow => (&[b"now"], &[]),
         Word::HomeAwaySpan => (&[b"While you were away \xc2\xb7 ", b" to ", b""], &[Name, Name]),
         Word::HomeAway => (&[b"While you were away"], &[]),

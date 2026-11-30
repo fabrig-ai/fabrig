@@ -1,5 +1,6 @@
 //! Words and data shared by the browser and TUI (temper/docs/design/client/tui/pages/README.md, Its words).
 use alloc::boxed::Box;
+pub mod attention;
 mod cards;
 mod findings;
 mod people;
