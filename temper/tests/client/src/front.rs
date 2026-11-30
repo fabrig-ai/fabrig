@@ -2482,7 +2482,8 @@ impl Joint {
             None => {
                 if self.answer_runs {
                     let words = self.reply_runs.then(|| format!("Answered, run {}", self.runs_answered + 1));
-                    self.finish_reply(assignment.task, assignment.attempt, read, words.as_deref().map(str::as_bytes));
+                    let words = words.as_deref().map_or(b"Answered by the run".as_slice(), str::as_bytes);
+                    self.finish_reply(assignment.task, assignment.attempt, read, Some(words));
                 } else {
                     self.hosting.insert(assignment.task, assignment.attempt);
                 }

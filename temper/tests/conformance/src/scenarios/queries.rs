@@ -3,6 +3,7 @@ use super::{World, ask, check};
 use crate::{Peers, observations::Store};
 use jig_conformance::{referee::Violation, scenarios::Action};
 use jig_domain_core::{self as core, documents, reads};
+use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as root;
@@ -46,15 +47,15 @@ fn read(world: &mut World, from: Option<reads::Cursor>) {
         }),
     );
 }
+fn query_task(world: &World) -> people::Ask {
+    temper_engine_domain_world::walking::as_report(crate::chat(&world.peers, &world.store, 1, b"query task"))
+}
+
 pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Result<bool, Violation> {
     match action {
         Action::WatchQuery => {
             if *phase < READY && world.peers.children.is_empty() {
-                ask(
-                    world,
-                    if *phase == INITIAL { FIRST_QUERY_CHAT } else { SECOND_QUERY_CHAT },
-                    crate::chat(&world.peers, &world.store, 1, b"query task"),
-                );
+                ask(world, if *phase == INITIAL { FIRST_QUERY_CHAT } else { SECOND_QUERY_CHAT }, query_task(world));
                 *phase += 1;
                 return Ok(true);
             }

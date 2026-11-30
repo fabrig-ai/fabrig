@@ -10,7 +10,7 @@ use temper_engine_domain_world::{budget as b, direct::Driver, fixtures};
 use temper_system_world::{composed::call, world};
 
 fn fixture() -> (Driver, engine::Assignment) {
-    b::configured([world::config(965), world::config(965)])
+    b::configured([world::config(965), world::config(965)], true)
 }
 
 fn tool(name: &[u8], args: &serde_json::Value) -> Turn {
@@ -125,6 +125,15 @@ fn budget_questions_and_answers_reach_each_owners_queries_once() {
     let agent = run(&mut root, &director, finish());
     // The chat is notified; it never relays the person's answer with a model tool.
     each_query(&agent, b::ANSWER, 1);
+    // Finishing a chat leaves it alive to hear the rest of the investigation's results.
+    let follow_up = b::latest(&root, director.task);
+    assert!(follow_up.attempt > director.attempt, "remaining results wake the parked chat");
+    b::ask_person(
+        &mut root,
+        33,
+        people::Ask::Cancel { project: 1, task: director.task, reason: Box::new([]), grace: None },
+    );
+    b::end(&mut root, &follow_up, tasks::End::Parked);
     b::healthy(&root);
 }
 

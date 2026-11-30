@@ -308,8 +308,24 @@ impl Referee {
         Ok(())
     }
 }
-pub(crate) fn terminals(store: &Store) -> u32 {
-    u32::try_from(store.rows.values().filter(|row| matches!(row, root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal))) if matches!(terminal.end, jig_domain_tasks::End::Finished { .. }))).count()).expect("fixture terminals")
+pub(crate) fn answered_chats(store: &Store) -> u32 {
+    use jig_domain_tasks::{Active, End, Phase, Stored};
+    let count = store
+        .rows
+        .values()
+        .filter(|record| {
+            let root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal))) = record else {
+                return false;
+            };
+            terminal.end == End::Parked
+                && matches!(
+                    store.rows.get(&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(terminal.task)))),
+                    Some(root::Record::Core(core::Record::Tasks(Stored::Live(chat))))
+                        if chat.flags.conversation && chat.phase == Phase::Active(Active::Idle)
+                )
+        })
+        .count();
+    u32::try_from(count).expect("fixture chats")
 }
 pub(crate) fn chat_waited(store: &Store) -> bool {
     store.rows.values().any(|row| {
@@ -441,7 +457,7 @@ impl Referee {
                     crate::world::Story::NoWelcome | crate::world::Story::ModelsList => other
                         .iter()
                         .any(|proc| matches!(proc, Proc::Other(HarnessProcess::Client(person)) if person.finished)),
-                    crate::world::Story::Chat { .. } => terminals(&self.store.borrow()) > 0,
+                    crate::world::Story::Chat { .. } => answered_chats(&self.store.borrow()) > 0,
                     crate::world::Story::ChatReadThenWait { .. } => chat_waited(&self.store.borrow()),
                     crate::world::Story::Adoption => self.adopted > 0,
                     crate::world::Story::Adopt => {
@@ -756,10 +772,10 @@ impl skein_world::Referee<Proc> for Referee {
     fn overdue(&self, now: Time) -> Option<String> {
         (self.done.is_none() && now >= self.story_deadline()).then(|| {
             format!(
-                "story not complete: link {}, signed in {}, terminals {}, tasks {:?}, agents {:?}, forge {:?}",
+                "story not complete: link {}, signed in {}, answered chats {}, tasks {:?}, agents {:?}, forge {:?}",
                 self.handed,
                 self.signed_in,
-                terminals(&self.store.borrow()),
+                answered_chats(&self.store.borrow()),
                 self.store
                     .borrow()
                     .rows
@@ -886,6 +902,22 @@ fn client_receipts(event: &client::Received, store: &Store, party: Option<u64>) 
                     run.attempt.ok_or_else(|| String::from("committed attempt"))?,
                     run.committed_turn,
                 )]
+            }
+            client::Received::Delivery(c::Delivery::Task(task)) | client::Received::Read(c::ReadValue::Task(task))
+                if task.chip.phase == c::Phase::Idle =>
+            {
+                store
+                    .rows
+                    .values()
+                    .filter_map(|row| match row {
+                        root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))
+                            if terminal.task == task.chip.task && terminal.end == jig_domain_tasks::End::Parked =>
+                        {
+                            Some(rules::Receipt::Terminal(terminal.task, terminal.attempt))
+                        }
+                        _ => None,
+                    })
+                    .collect()
             }
             client::Received::Read(c::ReadValue::Ended(value)) => {
                 let c::EndedValue::Task { document, result } = &value.value else { return Ok(Vec::new()) };

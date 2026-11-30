@@ -164,7 +164,7 @@ fn chat_refuses_missing_or_misplaced_members_at_their_lines() {
             CONVERSATION,
             "offers = 'land'\n",
             6,
-            "`offers`: the chat's exits are the ways `offer` names that have `takes`",
+            "`offers`: a chat's exits are the ways `offer` names that have `takes`",
         ),
         (HOLDS, CONVERSATION, "start = 'chat'\n", 6, "unknown key `start`"),
     ];

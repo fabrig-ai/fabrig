@@ -26,10 +26,10 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("landing = {}", "`landing`: only a change or an agent holding a branch has this member; `build` is an agent"),
         ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
         ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
-        ("holds = true", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
+        ("holds = true", "`holds`: `[]` or `[\"branch\"]`"),
         ("budget = '1.25'", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
         ("wakes = 'words'", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
-        ("holds = ['branch', 'branch']", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
+        ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
         (
             "lens = 'diff'",
             "`lens`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",

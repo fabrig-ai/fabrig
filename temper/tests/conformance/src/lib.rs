@@ -849,9 +849,11 @@ fn bootstrap_caller(peers: &Peers, store: &Store) -> people::Ask {
     use jig_conformance::scenarios::Scenario;
 
     let mut ask = chat(peers, store, 1, b"work");
-    // Neither the budgeted run nor the caller that sets up standing work is a conversation.
-    if matches!(peers.scenario, Some(Scenario::RunBudget | Scenario::StandingTask))
-        && let people::Ask::Create { batch, .. } = &mut ask
+    // Budget and standing work use a finite caller, as does the query over durable ends.
+    if matches!(
+        peers.scenario,
+        Some(Scenario::RunBudget | Scenario::StandingTask | Scenario::QueryWatchedWhileTasksEnd)
+    ) && let people::Ask::Create { batch, .. } = &mut ask
     {
         batch[0].flags.conversation = false;
     }

@@ -727,7 +727,13 @@ fn plain_task(reading: &crate::jig::runner::reads::Reading) -> bool {
 
 /// Print ctl's amount: a hundred spend units, with two decimals.
 pub fn amount(value: u64, out: &mut Text) {
-    for part in jig_domain_core_vocabulary::spend::SpendAmount::of(value).parts() {
-        out.put(part);
-    }
+    out.number(value.checked_div(100).expect("nonzero divisor"));
+    let tail = value.checked_rem(100).expect("nonzero divisor");
+    let tens = tail.checked_div(10).expect("nonzero divisor");
+    let ones = tail.checked_rem(10).expect("nonzero divisor");
+    out.put(&[b'.', digit(tens), digit(ones)]);
+}
+
+fn digit(value: u64) -> u8 {
+    b'0'.checked_add(u8::try_from(value).expect("one digit")).expect("ASCII digit")
 }

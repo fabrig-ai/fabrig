@@ -8,11 +8,29 @@ use super::{
 };
 use alloc::boxed::Box;
 
-mod change;
-pub(super) use change::{
-    account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
-    questions_account, replay as replay_judgement,
+pub(super) use change_holds::{
+    fallback_reason as change_fallback_reason, questions_account, replay as replay_judgement,
 };
+use temper_engine_domain_translate::change_holds;
+
+pub(super) fn change_account(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    why: super::forge_change::Cause,
+    evidence: Option<&forge::ChangeEvidence>,
+) -> Option<Box<[u8]>> {
+    change_holds::account(&domain.forge, &env.limits.forge, task, why, evidence)
+}
+
+pub(super) fn change_fallback(
+    domain: &Domain,
+    env: &Env<Limits>,
+    task: u64,
+    why: super::forge_change::Cause,
+) -> Box<[u8]> {
+    change_holds::fallback(&domain.forge, &env.limits.forge, task, why)
+}
 
 pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> tasks::HoldSource {
     tasks::HoldSource::Account { connector: domain.config.forge_connector, entry, words }
@@ -161,7 +179,7 @@ fn drift_words(domain: &Domain, resource: &forge::Name, recorded: Option<&forge:
         if let forge::DriftChange::Branch { .. } = drift.change
             && let Some(entry) = domain.forge.nearest_write(resource)
         {
-            change::last_write(&mut words, entry);
+            change_holds::last_write(&mut words, entry);
         }
     }
     append(&mut words, b"; ");

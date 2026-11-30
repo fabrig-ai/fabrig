@@ -12,8 +12,7 @@ Run a whole deployment on one machine, on loopback, from its configuration to a 
   as `node` for JavaScript `uses:` actions: `actions/checkout@v4`,
   `actions/upload-artifact@v3`. Put it on
   `--runner-path` at forge preparation (default
-  `/usr/local/bin:/usr/bin:/bin`); restart after edits.
-  A shell's PATH alone is insufficient.
+  `/usr/local/bin:/usr/bin:/bin`); restart after edits. Shell PATH alone won't do.
 - **Host delivery checks:** `.temper/hooks/` and `.temper/pre-pr` tools
   inherit the box's startup `PATH` (its unit's `PATH` in a service).
   Install there before step 2.

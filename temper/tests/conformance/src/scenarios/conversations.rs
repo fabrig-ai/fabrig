@@ -132,6 +132,17 @@ pub(super) fn finish(world: &mut World, index: usize) {
     world.peers.worker.message(task, attempt, HOST_MESSAGE, b"continue conversation".as_slice().into());
 }
 
+pub(super) fn close(world: &mut World, index: usize) -> Result<(), Violation> {
+    let task = world.peers.children[index];
+    check(super::chat_parked(world, task), "the chat did not park before closing")?;
+    ask(
+        world,
+        if index == 0 { 105 } else { 106 },
+        people::Ask::Cancel { project: PROJECT, task, reason: Box::new([]), grace: None },
+    );
+    Ok(())
+}
+
 pub(super) fn check_ending(world: &World) -> Result<(), Violation> {
     let kept = world.peers.children[0];
     let forgotten = world.peers.children[1];

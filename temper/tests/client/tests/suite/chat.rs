@@ -7,9 +7,8 @@ use temper_client_world::fixtures;
 #[test]
 fn a_message_in_a_chat_is_answered_in_its_conversation() {
     let mut world = fixtures::world(fixtures::SEED);
-    // This result-ended chat stays running until the person sends the message;
-    // its initial task watch need not beat an already offered completion.
-    world.front().reply_in_pieces(&[b"Working"]);
+    // Hold the reply's suffix and commit until the person sends the message.
+    world.front().reply_in_pieces(&[b"Working", b"\nAnswered by the run"]);
     let task = fixtures::chat(world.front(), b"Hello");
     let person = world.client(fixtures::PARTY, fixtures::chat_page(task));
     world.person(
@@ -22,6 +21,7 @@ fn a_message_in_a_chat_is_answered_in_its_conversation() {
         ],
     );
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
+    assert!(world.front().release_reply(), "release the suffix after the person's message");
     assert!(world.front().release_reply(), "finish the held run after the person's message");
     world.person(person, vec![Step::See { find: Find::text(b"Answered by the run"), within: fixtures::WITHIN }]);
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
@@ -67,11 +67,12 @@ fn prepared_chat_answer_reaches_the_pages_task_watch() {
         }
     }
     let chat = root.person().pages().chat().expect("chat page");
-    assert!(front.engine.task(task).is_none(), "the answer ends the real run");
-    assert_eq!(
-        chat.task(root.person().client()).expect("task document").chip.phase,
-        jig_client::contract::Phase::Ended
+    let row = front.engine.task(task).expect("finishing the run leaves the chat live");
+    assert!(
+        row.phase == jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle) && front.runs_answered == 1,
+        "the answer parks the real run"
     );
+    assert_eq!(chat.task(root.person().client()).expect("task document").chip.phase, jig_client::contract::Phase::Idle);
 }
 type ChatWorld = jig_client_kit::harness::World<temper_client_world::app::Temper, temper_client_world::front::Joint>;
 const CHANGE_BRANCH: &[u8] = b"temper/chat-story";
@@ -652,7 +653,7 @@ fn a_chat_pauses_resumes_and_a_message_resumes_it() {
     let result = world.run(Until::Done);
     assert_eq!(result.verdict, Verdict::Passed, "{result:?}");
     // The message starts a new attempt; Pause has cancelled both earlier runs.
-    world.front().reply_in_pieces(&[b"Working"]);
+    world.front().reply_in_pieces(&[b"Working", b"\nAnswered by the run"]);
     world.person(
         person,
         vec![
@@ -667,7 +668,8 @@ fn a_chat_pauses_resumes_and_a_message_resumes_it() {
     let chat = world.front().engine.task(task).expect("live chat");
     assert!(!matches!(chat.phase, jig_domain_tasks::Phase::Held { .. }));
     assert_eq!(chat.inbox.iter().filter(|message| message.words.as_ref() == b"And then?").count(), 1);
-    assert!(world.front().release_reply());
+    assert!(world.front().release_reply(), "release the resumed reply's suffix");
+    assert!(world.front().release_reply(), "commit the resumed reply");
     world.person(person, vec![see(Find::text(b"Answered by the run"))]);
     let result = world.run(Until::Done);
     assert_eq!(result.verdict, Verdict::Passed, "{result:?}");

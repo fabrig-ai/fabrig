@@ -18,7 +18,7 @@ const ENDING_CHILD_WRITES: u32 = 3_738;
 const WORKER: Token = Token::new(7);
 const DELEGATE: u64 = 90;
 
-fn chat(seed: u64, child: bool) -> (Driver, engine::Assignment) {
+fn root_run(seed: u64, child: bool, finite: bool) -> (Driver, engine::Assignment) {
     let [(bootstrap, bounds), (configuration, _)] = std::array::from_fn(|_| {
         let mut bounds = limits();
         let mut configuration = config(seed);
@@ -57,12 +57,14 @@ fn chat(seed: u64, child: bool) -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
+    let ask = driver.chat_ask(1, b"root sweep");
+    let ask = if finite { temper_engine_domain_world::walking::as_report(ask) } else { ask };
     driver.send(engine::Event::Party(engine::PartyInput::Ask {
         models: Box::new([]),
         reply_to: ReplyTo::new(Token::new(401)),
         sign_in: driver.session(),
         key: [5; 16],
-        ask: driver.chat_ask(1, b"root sweep"),
+        ask,
     }));
     driver.settle();
     let assignment = driver
@@ -115,7 +117,7 @@ fn delegate_child(driver: &mut Driver, assignment: &engine::Assignment) {
 #[test]
 fn a_chat_in_the_ending_sweep_can_delegate_a_child() {
     let mut rng = Rng::new(8332);
-    let (mut driver, assignment) = chat(8332, true);
+    let (mut driver, assignment) = root_run(8332, true, false);
     if rng.below(2) == 0 {
         driver.advance(true);
     }
@@ -133,7 +135,7 @@ fn drawn_root_stories_reach_every_durable_ending_and_held_route() {
     for seed in 0..16_u64 {
         let mut rng = Rng::new(seed + 8330);
         let route = seed % 4;
-        let (mut driver, assignment) = chat(seed + 8330, route == 2);
+        let (mut driver, assignment) = root_run(seed + 8330, route == 2, route < 2);
         if rng.below(2) == 0 {
             driver.advance(true);
         }
@@ -150,7 +152,7 @@ fn drawn_root_stories_reach_every_durable_ending_and_held_route() {
                 let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
                     driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(assignment.task))))
                 else {
-                    panic!("durable chat ending, seed {seed}")
+                    panic!("durable report ending, seed {seed}")
                 };
                 match &row.phase {
                     tasks::Phase::Ended(tasks::Ending::Done(_)) if route == 0 => {
@@ -159,7 +161,7 @@ fn drawn_root_stories_reach_every_durable_ending_and_held_route() {
                     tasks::Phase::Ended(tasks::Ending::Failed { .. }) if route == 1 => {
                         seen.insert("failed");
                     }
-                    other => panic!("unexpected chat ending {other:?}, seed {seed}"),
+                    other => panic!("unexpected report ending {other:?}, seed {seed}"),
                 }
             }
             2 => {

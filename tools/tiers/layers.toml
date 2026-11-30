@@ -230,6 +230,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-process-guard::step" = "step" # observe() over scripted read and exit results.
 "temper-protocol-reaches::suite" = "step" # Seeded judgement functions on generated tables.
 "temper-protocol-temper-dir::judgement" = "step" # Reading and judging one commit from scripted forge answers.
+"temper-protocol-ways::chat_exits" = "step" # Chat recipe and exit validation on supplied way files.
 "temper-protocol-ways::way_records" = "step" # Work record codecs and their round trips.
 "temper-protocol-ways::ways" = "step" # Way file parsing and stock defaults.
 "temper-qa-tool::domain" = "domain" # The QA runner's world over scripted files, sockets, clock, git and children.

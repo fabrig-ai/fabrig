@@ -132,6 +132,12 @@ pub(crate) fn wake(world: &mut World, task: u64) -> Result<(), Violation> {
     world.peers.worker.message(task, attempt, 100, b"complete work".as_slice().into());
     Ok(())
 }
+pub(crate) fn chat_parked(world: &World, task: u64) -> bool {
+    world.store.rows.values().any(|record| {
+        matches!(record, root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))
+            if terminal.task == task && terminal.end == tasks::End::Parked)
+    })
+}
 fn ended(world: &World, task: u64) -> bool {
     world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task))))
 }
@@ -164,6 +170,8 @@ impl ScenarioApplication for Temper {
             Action::EndConversations => {
                 for index in 0..2 {
                     conversations::finish(world, index);
+                    world.drain()?;
+                    conversations::close(world, index)?;
                     world.drain()?;
                 }
             }
