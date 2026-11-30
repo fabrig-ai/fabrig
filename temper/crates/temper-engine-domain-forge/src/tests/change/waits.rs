@@ -682,23 +682,13 @@ fn a_ready_change_reports_the_first_four_settling_changes_of_its_free_train() {
 }
 
 #[test]
-fn landed_verification_gives_up_but_red_has_no_deadline() {
+fn landed_verification_gives_up_but_a_red_verdict_has_a_hold_bound() {
     const VERIFICATION: Duration = Duration::from_secs(7200); // Stock default (temper/docs/design/domain/after-landing.md, 6).
     let since = earlier();
     let pull = [wait_thing(code::THING_PULL, PULL)];
-    for (state, code, bound, things) in [
-        (
-            State::Landed { merge: HEAD, since },
-            code::CHANGE_LANDED,
-            at(since, VERIFICATION, AtBound::GiveUp),
-            pull.as_slice(),
-        ),
-        (
-            State::Red { merge: HEAD, since },
-            code::CHANGE_RED,
-            ReportedBound::None(Unbounded::NoDeadline),
-            [].as_slice(),
-        ),
+    for (red, bound, things) in [
+        (false, at(since, VERIFICATION, AtBound::GiveUp), pull.as_slice()),
+        (true, at(since, LIMITS.waits.step, AtBound::Hold), [].as_slice()),
     ] {
         let mut d = started();
         d.verifications
@@ -710,13 +700,113 @@ fn landed_verification_gives_up_but_red_has_no_deadline() {
                     changes: Box::new([CHANGE]),
                     tiers: Box::new([TierVerification {
                         tier: b"tests".as_slice().into(),
-                        verdict: None,
+                        verdict: red.then_some(TierVerdict {
+                            run: RUN,
+                            blame: temper_engine_domain_forge_tiers::Blame::Owns(
+                                temper_engine_domain_forge_tiers::Failures::Many,
+                            ),
+                        }),
                         repaired: None,
                     }]),
                 },
             )
-            .expect("the verification's tier has no verdict");
-        let report = outputs(&mut d, Event::Change { row: opened(state) });
-        assert_eq!(wait_report(&report, CHANGE), Some([step_wait(code, since, bound, things)].as_slice()));
+            .expect("the change's verification");
+        let mut row = opened(State::Landed { merge: HEAD, since });
+        row.change.since = since;
+        let report = outputs(&mut d, Event::Change { row });
+        assert_eq!(
+            wait_report(&report, CHANGE),
+            Some([step_wait(code::CHANGE_LANDED, since, bound, things)].as_slice())
+        );
+        if red {
+            let now = env().wall;
+            let stepped = outputs(&mut d, fixtures::change_step());
+            let wait = step_wait(code::CHANGE_RED, now, at(now, LIMITS.waits.step, AtBound::Hold), &[]);
+            assert_eq!(wait_report(&stepped, CHANGE), Some([wait].as_slice()));
+            assert_eq!(d.change(CHANGE).unwrap().change.since, now);
+        }
     }
+}
+
+#[test]
+fn a_restored_red_change_counts_from_the_start_but_reports_its_stored_since() {
+    let since = earlier();
+    let start = advanced_wall(env().wall, LIMITS.waits.step);
+    let clock = at_wall(&env(), start);
+    let mut d = fixtures::connected_domain();
+    d.restore_begin_at(&clock);
+    outputs_at(&mut d, &clock, Event::Restore { record: Stored::Repository(adopted()) });
+    let mut row = opened(State::Red { merge: HEAD, since });
+    row.change.since = since;
+    outputs_at(&mut d, &clock, Event::Restore { record: Stored::Change(Box::new(row)) });
+    outputs_at(&mut d, &clock, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let caught_up = outputs_at(&mut d, &clock, Event::CatchUp);
+    let bound = advanced_wall(start, LIMITS.waits.step);
+    let expected = step_wait(code::CHANGE_RED, since, ReportedBound::At { at: bound, then: AtBound::Hold }, &[]);
+    assert_eq!(wait_report(&caught_up, CHANGE), Some([expected].as_slice()));
+    let first = outputs_at(&mut d, &clock, fixtures::change_step());
+    assert_red_wait(&first, bound);
+    let before = at_wall(&clock, Wall::from_nanos(bound.as_nanos() - 1));
+    assert_red_wait(&outputs_at(&mut d, &before, fixtures::change_step()), bound);
+    let held = outputs_at(&mut d, &at_wall(&clock, bound), fixtures::change_step());
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+    let State::Held { hold, was } = &d.change(CHANGE).unwrap().change.state else { panic!("red change holds") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, bound));
+    assert_eq!(was.as_ref(), &State::Red { merge: HEAD, since });
+    assert_eq!(hold.words.as_ref(), b"no progress at red for 30 minutes: waiting for a run that passes the failures blamed on its merge 030303030303");
+}
+
+fn assert_red_wait(out: &[Request], bound: Wall) {
+    assert!(
+        out.contains(&Request::ChangeDecision {
+            task: CHANGE,
+            decision: Decision::Wait { until: Some(bound) },
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        }),
+        "red waits until {bound:?}: {out:?}"
+    );
+}
+
+#[test]
+fn a_red_changes_outage_pauses_its_hold_timer_without_advancing_its_since() {
+    let mut d = started();
+    let mut clock = env();
+    let since = clock.wall;
+    let figure = clock.limits.waits.step;
+    let original_bound = advanced_wall(since, figure);
+    outputs_at(&mut d, &clock, Event::Change { row: opened(State::Red { merge: HEAD, since }) });
+    let waiting = outputs_at(&mut d, &clock, fixtures::change_step());
+    assert_red_wait(&waiting, original_bound);
+    d.wait_change(&clock, CHANGE, Some(original_bound));
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    let forge = REPO.forge;
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_RED, clock.wall)].as_slice()));
+    let gap = figure.saturating_add(figure);
+    let away = fixtures::advance(&mut d, &mut clock, gap);
+    assert!(!take(away).contains(&Request::WakeProcedure { task: CHANGE }));
+    assert_eq!(d.change(CHANGE).unwrap().change.state, State::Red { merge: HEAD, since });
+    let found = outputs_at(
+        &mut d,
+        &clock,
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    let moved = advanced_wall(original_bound, gap);
+    assert_eq!(
+        wait_report(&found, CHANGE),
+        Some(
+            [step_wait(code::CHANGE_RED, since, ReportedBound::At { at: moved, then: AtBound::Hold }, &[])].as_slice()
+        ),
+    );
+    let early = fire_at(&mut d, &clock, Wall::from_nanos(moved.as_nanos() - 1));
+    assert!(!early.contains(&Request::WakeProcedure { task: CHANGE }));
+    let due = fire_at(&mut d, &clock, moved);
+    assert!(due.contains(&Request::WakeProcedure { task: CHANGE }));
+    outputs_at(&mut d, &at_wall(&clock, moved), fixtures::change_step());
+    assert!(
+        matches!(&d.change(CHANGE).unwrap().change.state, State::Held { hold, .. } if hold.cause == Cause::Stalled)
+    );
 }

@@ -1511,6 +1511,7 @@ impl Domain {
         let mut next = read_session::deadline(self);
         for at in &[
             fresh_change::deadline(self),
+            crate::waits::forming_deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
             self.room.deadline,
@@ -3114,6 +3115,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         }
     }
     fresh_change::fire(d, env, out);
+    crate::waits::fire_forming(d, env, out);
     let mut changes = List::with_capacity(env.limits.changes);
     for (task, when) in &d.change_due {
         if *when <= env.wall && changes.room() > 0 && d.change_due_active(*task) {
@@ -5467,7 +5469,9 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         return;
     }
     if let Some(merge) = landed_commit(&row.change.state) {
-        step_verified(d, env, task, merge, heard, out);
+        if heard.cancelled || !matches_held(&row.change.state) {
+            step_verified(d, env, task, merge, heard, out);
+        }
         return;
     }
     if row.frozen() {
@@ -5678,6 +5682,13 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Red { merge, .. }
         | change::State::Cleared { merge }
         | change::State::Uncleared { merge } => Some(*merge),
+        change::State::Held { was, .. } => {
+            if let change::State::Red { merge, .. } = was.as_ref() {
+                Some(*merge)
+            } else {
+                None
+            }
+        }
         change::State::Taking { .. }
         | change::State::Producing { .. }
         | change::State::Opening { .. }
@@ -5698,8 +5709,7 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
-        | change::State::Ended
-        | change::State::Held { .. } => None,
+        | change::State::Ended => None,
     }
 }
 
@@ -5765,6 +5775,13 @@ fn step_verified(
     let stepped = change::step(&row.change, &facts, &heard, env.wall, &env.limits.change_policy);
     let prior = row.change.clone();
     row.change = stepped.change;
+    if stepped.decision == change::Decision::Hold(change::Cause::Stalled)
+        && let change::State::Red { merge, .. } = prior.state
+        && let change::State::Held { hold, .. } = &mut row.change.state
+    {
+        hold.words = crate::hold_account::red_stall_words(env.limits.waits.step, &merge);
+        d.change_due.remove(&task);
+    }
     if let Some(took) = stepped.took {
         crate::landing::members::take(&mut row, took, out);
     }
@@ -5786,6 +5803,25 @@ fn step_verified(
             close_refusal: None,
         },
     );
+}
+
+fn red_step_bound(
+    d: &Domain,
+    env: &Env<Limits>,
+    row: &ChangeRow,
+    verdict: change::Verification,
+) -> Option<skein_lib::Wall> {
+    if connection_wait::contains(d, row.task) {
+        return None;
+    }
+    let since = if let change::State::Red { .. } = row.change.state {
+        row.change.since
+    } else if verdict == change::Verification::Red {
+        env.wall
+    } else {
+        return None;
+    };
+    crate::waits::figure_bound(d, row, since, env.limits.waits.step)
 }
 
 fn status(ci: skein_forge::api::Ci) -> change::Status {
@@ -6784,6 +6820,12 @@ fn resume_change_after_outage(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = d.changes.get(&task) else { return };
+    if let change::State::Red { .. } = row.change.state
+        && let Some(bound) = crate::waits::figure_bound(d, row, row.change.since, env.limits.waits.step)
+        && let Some(until) = d.change_due.get_mut(&task)
+    {
+        *until = bound;
+    }
     let timed = crate::waits::timed_change(d, env, row);
     let prior = row.change.since;
     let prior_behind = row.behind_wait;
@@ -6965,6 +7007,20 @@ fn hold_change_wait(
             close_refusal: None,
         },
     );
+}
+
+pub(crate) fn hold_refused_train(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    let row = d.changes.get(&task).expect("a change waiting on a refused train");
+    let Some((refusal, _)) = d.forming_refusal(row.repository, &row.base) else { return };
+    let crate::FormingRefusal::Jig { number, why, .. } = &refusal.cause else { return };
+    let words = crate::hold_account::refused_train_stall_words(env.limits.waits.step, *number, why);
+    d.change_due.remove(&task);
+    d.procedure_wakes.remove(&task);
+    if let Some(owner) = step_owner(d, task) {
+        d.steps.remove(&owner);
+        outage::forget_read(d, owner);
+    }
+    hold_change_wait(d, env, task, None, Some(words), out);
 }
 
 pub(crate) fn hold_candidate_member(
@@ -8003,6 +8059,7 @@ fn change_facts(
     base_tip: skein_forge::api::Commit,
 ) -> change::Facts {
     let (verification_bound, wait) = d.change_verification_settings(row);
+    let verification = d.change_verification(row.task);
     let pull = match &pending.pull {
         Some(pull) if pull.merged.is_some() => change::Pull::Merged { commit: pull.merged.expect("checked merged") },
         Some(pull) if pull.state == skein_forge::api::State::Closed => change::Pull::Closed,
@@ -8048,8 +8105,9 @@ fn change_facts(
         repair_head: row.delegate_head,
         source_head: pending.source_tip,
         pending: pending.pending.clone(),
-        verification: d.change_verification(row.task),
+        verification,
         verification_bound,
+        red_until: red_step_bound(d, env, row, verification),
         wait,
         ask: crate::landing::members::head(row).cloned(),
         landing: d.landing_of(row.task),
@@ -9725,10 +9783,13 @@ fn ended_change_state(
     cancelled: bool,
     now: skein_lib::Wall,
 ) -> change::State {
+    if cancelled
+        && let change::State::Landed { .. } | change::State::Red { .. } | change::State::Held { .. } = state
+        && let Some(merge) = landed_commit(state)
+    {
+        return change::State::Uncleared { merge };
+    }
     match state {
-        change::State::Landed { merge, .. } | change::State::Red { merge, .. } if cancelled => {
-            change::State::Uncleared { merge: *merge }
-        }
         change::State::NoChange { words } => change::State::NoChange { words: words.clone() },
         change::State::Landed { merge, since } => change::State::Landed { merge: *merge, since: *since },
         change::State::Red { merge, since } => change::State::Red { merge: *merge, since: *since },

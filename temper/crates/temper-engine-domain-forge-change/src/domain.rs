@@ -254,9 +254,13 @@ fn record_landed(change: &Change, merge: [u8; 32], facts: &Facts, standing: &Hea
 fn after_landing(change: &Change, facts: &Facts, standing: &Heard, now: Wall) -> Option<Stepped> {
     let decision = match &change.state {
         State::Landed { merge, .. } | State::Red { merge, .. } if standing.cancelled => {
-            let mut next = change.clone();
-            next.state = State::Uncleared { merge: *merge };
-            return Some(Stepped { took: None, change: next, decision: Decision::Finish { merge: *merge } });
+            return Some(uncleared(change, *merge));
+        }
+        State::Held { was, .. } if standing.cancelled => {
+            if let State::Red { merge, .. } = was.as_ref() {
+                return Some(uncleared(change, *merge));
+            }
+            return None;
         }
         State::Landed { merge, since } => {
             return Some(verifying(change.clone(), *merge, *since, facts, standing.cancelled, now));
@@ -270,11 +274,15 @@ fn after_landing(change: &Change, facts: &Facts, standing: &Heard, now: Wall) ->
                 }
                 Verification::Unfollowed | Verification::Verifying | Verification::Red => {
                     if facts.wait == Wait::Landed {
-                        next.state = State::Uncleared { merge: *merge };
-                        Decision::Finish { merge: *merge }
-                    } else {
-                        Decision::Wait { until: None }
+                        return Some(uncleared(change, *merge));
                     }
+                    if let Some(until) = facts.red_until
+                        && now >= until
+                    {
+                        next.released = None;
+                        return Some(hold(next, Cause::Stalled, now));
+                    }
+                    Decision::Wait { until: facts.red_until }
                 }
             };
             return Some(Stepped { took: None, change: next, decision });
@@ -306,6 +314,13 @@ fn after_landing(change: &Change, facts: &Facts, standing: &Heard, now: Wall) ->
     Some(Stepped { took: None, change: change.clone(), decision })
 }
 
+fn uncleared(change: &Change, merge: [u8; 32]) -> Stepped {
+    let mut next = change.clone();
+    next.state = State::Uncleared { merge };
+    next.released = None;
+    Stepped { took: None, change: next, decision: Decision::Finish { merge } }
+}
+
 fn clear_old_gate_failures(change: &mut Change, facts: &Facts) {
     if let Some(head) = facts.branch
         && change.last_head != Some(head)
@@ -332,8 +347,9 @@ fn verifying(mut change: Change, merge: [u8; 32], since: Wall, facts: &Facts, ca
             Decision::Finish { merge }
         }
         Verification::Red => {
-            change.state = State::Red { merge, since };
-            Decision::Wait { until: None }
+            change.state = State::Red { merge, since: now };
+            change.since = now;
+            Decision::Wait { until: facts.red_until }
         }
         Verification::Verifying => {
             let until = Wall::from_nanos(since.as_nanos().saturating_add(facts.verification_bound.as_nanos()));
