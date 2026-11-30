@@ -14,6 +14,7 @@ use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
 use jig_domain_tasks as domain;
+pub use jig_protocol_store_tasks::admitted_limits;
 use skein_lib::Reader;
 
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).

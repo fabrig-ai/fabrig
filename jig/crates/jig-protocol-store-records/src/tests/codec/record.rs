@@ -72,9 +72,9 @@ fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
         let [answer] = interests.unrecorded_answers.as_slice() else { panic!("one kept answer") };
         assert_eq!(answer.number, 9);
         if let wire::Value::EndedTalk(ended) = row.value {
-            // The older ended tag holds BeforeTalk directly.
-            let legacy = wire::Row { value: wire::Value::Ended(ended.record), models: row.models };
-            let bytes = legacy.encode(&limits).expect("legacy ended task fits");
+            // The Ended tag holds BeforeTalk directly.
+            let ended_row = wire::Row { value: wire::Value::Ended(ended.record), models: row.models };
+            let bytes = ended_row.encode(&limits).expect("ended task without talk fits");
             assert_eq!(tasks::decode(&bytes, &limits, &names), Ok(stored.clone()));
         }
         assert_eq!(saved_tasks(&stored), Ok(stored));
