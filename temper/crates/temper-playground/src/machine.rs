@@ -103,36 +103,39 @@ pub fn agent_roots<H: crate::programs::Harness>(_spawn: &skein_io::kernel::Spawn
             path: b"agent".as_slice().into(),
         }];
     }
-    let name = ROOTS.with(|roots| {
+    ROOTS.with(|roots| {
         let mut roots = roots.borrow_mut();
-        let number = roots.next;
-        roots.next += 1;
-        format!("agent/{number}").into_bytes().into_boxed_slice()
-    });
-    vec![skein_sim_world::StartupRoot { name: name.clone(), path: name }]
+        (0..H::agent_workspace_roots())
+            .map(|_| {
+                let number = roots.next;
+                roots.next += 1;
+                let name = format!("agent/{number}").into_bytes().into_boxed_slice();
+                skein_sim_world::StartupRoot { name: name.clone(), path: name }
+            })
+            .collect()
+    })
 }
-/// The supplied root is resolved from the same Start the hosted agent reads.
+/// The supplied roots are resolved in workspace order from the same Start the hosted agent reads.
 pub struct Rooted<H> {
     host: H,
-    binding: Option<u64>,
+    bindings: Vec<(u64, Fd)>,
     input: Option<Fd>,
     frame: Vec<u8>,
     hosted_workspace_program: Option<&'static [u8]>,
 }
 impl<H> Rooted<H> {
     pub fn new(host: H, inherited: &skein_sim_world::Inherited) -> Self {
-        let binding = inherited
+        let bindings: Vec<_> = inherited
             .roots
             .iter()
-            .find_map(|(name, _)| name.strip_prefix(b"agent/"))
-            .map(|number| std::str::from_utf8(number).expect("root number").parse().expect("root number"));
-        Self {
-            host,
-            binding,
-            input: binding.map(|_| inherited.pipes.iter().find(|(child, _)| *child == 0).expect("agent input").1),
-            frame: Vec::new(),
-            hosted_workspace_program: None,
-        }
+            .filter_map(|(name, fd)| {
+                let number = name.strip_prefix(b"agent/")?;
+                Some((std::str::from_utf8(number).expect("root number").parse().expect("root number"), *fd))
+            })
+            .collect();
+        let input = (!bindings.is_empty())
+            .then(|| inherited.pipes.iter().find(|(child, _)| *child == 0).expect("agent input").1);
+        Self { host, bindings, input, frame: Vec::new(), hosted_workspace_program: None }
     }
     /// Give a hosted program the path for a descriptor-relative workspace cwd.
     /// The path is absolute within the worker's fake disk, not on the host.
@@ -164,17 +167,21 @@ impl<H> Rooted<H> {
                     &mut skein_lib::Reader::new(&self.frame[8..8 + length]),
                 )
                 .expect("agent Start");
-                let path = if let Some(workspace) = &start.workspace {
-                    assert_eq!(workspace.directories.len(), 1, "one supplied workspace root");
-                    workspace.directories.as_slice()[0].path.strip_prefix(b"/worker/").expect("worker workspace").into()
-                } else {
-                    b".".as_slice().into()
-                };
-                let number = self.binding.expect("pending root binding");
-                self.input = None;
                 ROOTS.with(|roots| {
-                    roots.borrow_mut().bindings.get_mut(&number).expect("supplied root").path = Some(path);
+                    let mut roots = roots.borrow_mut();
+                    if let Some(workspace) = &start.workspace {
+                        let directories = workspace.directories.as_slice();
+                        assert!(directories.len() <= self.bindings.len(), "one supplied root per workspace directory");
+                        for (directory, (number, _)) in directories.iter().zip(&self.bindings) {
+                            let path = directory.path.strip_prefix(b"/worker/").expect("worker workspace");
+                            roots.bindings.get_mut(number).expect("supplied root").path = Some(path.into());
+                        }
+                    } else {
+                        let (number, _) = self.bindings.first().expect("pending root binding");
+                        roots.bindings.get_mut(number).expect("supplied root").path = Some(b".".as_slice().into());
+                    }
                 });
+                self.input = None;
                 self.frame.clear();
                 break;
             }
@@ -195,7 +202,7 @@ impl<H: Host> Host for Rooted<H> {
     }
     fn drain(&mut self) {
         self.host.drain();
-        if let Some(number) = self.binding {
+        if !self.bindings.is_empty() {
             for _ in 0..self.host.submissions().len() {
                 let mut submit = self.host.submissions().pop().expect("submission count");
                 if let Op::Spawn { spawn } = &mut submit.kind {
@@ -203,10 +210,12 @@ impl<H: Host> Host for Rooted<H> {
                     let hosted_workspace = self.hosted_workspace_program == Some(spawn.program.as_ref())
                         && spawn.dir.is_empty()
                         && spawn.args.first().is_some_and(|argument| argument.as_ref() == b"-p");
-                    if shell || hosted_workspace {
+                    if (shell || hosted_workspace)
+                        && let Some((number, _)) = self.bindings.iter().find(|(_, fd)| *fd == spawn.root)
+                    {
                         ROOTS.with(|roots| {
                             let roots = roots.borrow();
-                            let path = roots.bindings[&number].path.as_ref().expect("bound workspace");
+                            let path = roots.bindings[number].path.as_ref().expect("bound workspace");
                             spawn.dir = if hosted_workspace {
                                 assert_ne!(path.as_ref(), b".", "print's root comes from Start's workspace");
                                 [b"/", path.as_ref()].concat().into()
