@@ -1,9 +1,10 @@
 # lib-bytes: status
 
-2026-11-23. Where the tree's code lags or departs from [lib-bytes.md](lib-bytes.md).
+2026-11-30. Where the tree's code lags or departs from [lib-bytes.md](lib-bytes.md).
 
 - **Not yet:** 1: `bytes::utf8_replaced`.
 - **Not yet:** 1.3: `lib::sha1`.
+- **Not yet:** 1.4: `lib::diff`.
 - **Not yet:** 1: a carrier's lengths, beyond
   skein-http's heads, skein-channel's frames and the oauth crates' bodies
   and URLs (http.md, 2; ../net/channel.md, 3; ../oauth/README.md, 4). These still derive `Debug` over what they carry, as the request of
