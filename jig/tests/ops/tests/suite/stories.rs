@@ -112,7 +112,7 @@ pub(super) fn assert_alert(world: &jig_conformance::Harness<jig_ops_world::confo
 }
 
 fn protocol_chat() -> jig_ops_world::direct::Driver {
-    let mut driver = jig_ops_world::direct::Driver::started(176);
+    let mut driver = jig_ops_world::direct::Driver::started_with_store(176);
     driver.chat();
     driver
 }
@@ -145,6 +145,7 @@ fn a_run_whose_result_does_not_decode_fails_its_attempt_as_invalid() {
         })
         .expect("durable failed attempt");
     assert_eq!(terminal.end, tasks::End::Failed(tasks::Class::Invalid));
+    driver.check_store();
 }
 
 #[test]
@@ -154,8 +155,7 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
     use jig_domain_tasks as tasks;
     use jig_ops_domain as root;
     use skein_lib::Token;
-    let mut driver = jig_ops_world::direct::Driver::started(176);
-    driver.chat();
+    let mut driver = protocol_chat();
     let (task, live) = driver.assignment.expect("released assignment on the worker link");
     let attempt = live.raw().checked_sub(1).expect("earlier attempt");
     let answer = driver.host_up(host::LinkUp::Answer {
@@ -180,6 +180,7 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
     driver.send(answer);
     driver.settle();
     assert_eq!(driver.transactions.len(), before, "no live task change or terminal for either attempt");
+    driver.check_store();
 }
 
 fn connector_call(

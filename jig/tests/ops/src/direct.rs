@@ -1,6 +1,7 @@
 //! The real ops root with withheld store commit answers (skein's programming-model.md, 7.2).
-use crate::conformance::store;
+use crate::conformance::{self, store};
 use crate::worker::{self, AgentEvent, Worker};
+use jig_conformance::Durable;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::application;
@@ -21,6 +22,7 @@ const PRESSURE_TASK: u64 = 900;
 
 pub struct Driver {
     start_rows: std::collections::BTreeMap<root::Key, root::Record>,
+    committed_store: Option<(u64, store::Store)>,
     pub domain: root::Domain,
     pub env: Env<root::Limits>,
     /// Inputs not yet offered; a handed-back input waits at the head.
@@ -44,17 +46,23 @@ pub struct Driver {
 impl Driver {
     #[must_use]
     pub fn started(seed: u64) -> Self {
-        Self::start(seed, None)
+        Self::start(seed, None, false)
+    }
+
+    /// Keep a durable mirror from the first commit for an independent cold start.
+    #[must_use]
+    pub fn started_with_store(seed: u64) -> Self {
+        Self::start(seed, None, true)
     }
 
     /// Configure the read lane before the core allocates its table.
     #[must_use]
     pub fn started_with_read_slots(seed: u64, slots: u32) -> Self {
-        Self::start(seed, Some(slots))
+        Self::start(seed, Some(slots), false)
     }
 
-    fn start(seed: u64, read_slots: Option<u32>) -> Self {
-        let (configuration, mut limits) = crate::conformance::config::root(seed);
+    fn start(seed: u64, read_slots: Option<u32>, check_store: bool) -> Self {
+        let (configuration, mut limits) = conformance::config::root(seed);
         if let Some(slots) = read_slots {
             limits.core.load_slots = slots;
             // The order story signs in each reader and a separate commit writer.
@@ -62,8 +70,15 @@ impl Driver {
             limits.core.people.people = parties;
             limits.core.people.sign_ins = parties;
         }
+        let start_rows = store::account_rows(&configuration.core.settings.llm_providers);
+        let committed_store = check_store.then(|| {
+            let mut store = store::Store::default();
+            store.rows.clone_from(&start_rows);
+            (seed, store)
+        });
         let mut world = Self {
-            start_rows: store::account_rows(&configuration.core.settings.llm_providers),
+            start_rows,
+            committed_store,
             worker: Worker::new(&configuration, &limits),
             protocol: crate::protocol::Stand::new(&limits),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
@@ -129,6 +144,18 @@ impl Driver {
         world.released.clear();
         world.transactions.clear();
         world
+    }
+
+    /// Cold-start independently on this story's final committed rows.
+    pub fn check_store(mut self) {
+        assert!(self.pending.is_empty(), "rehearsal needs a settled store");
+        let (seed, store) = self.committed_store.take().expect("driver started with store");
+        assert!(store.applied > 0, "rehearsal needs a committed snapshot");
+        let config = conformance::Config::new(seed, conformance::Story::Alert);
+        let mut fixture = conformance::fixture::<conformance::Ops>(&config);
+        fixture.store = store;
+        let world = jig_conformance::Harness::new(config, fixture, seed);
+        world.check_store().expect("cold start on the direct story's store");
     }
 
     /// Start a chat with the configured project and account.
@@ -245,6 +272,9 @@ impl Driver {
                     while let Some(write) = writes.pop() {
                         transaction.push(write);
                     }
+                    if let Some((_, store)) = &mut self.committed_store {
+                        Durable::submit(store, number, transaction.clone().into_boxed_slice(), 0);
+                    }
                     self.transactions.push((number, transaction));
                     self.pending.push_back(number);
                 }
@@ -308,6 +338,9 @@ impl Driver {
 
     pub fn commit_one(&mut self) {
         let number = self.pending.pop_front().expect("oldest withheld commit");
+        if let Some((_, store)) = &mut self.committed_store {
+            assert_eq!(Durable::tick(store, false), Ok(Some(number)), "apply before acknowledging the commit");
+        }
         self.send(root::Event::Store(root::Store::Committed { number, fill: 0 }));
     }
 

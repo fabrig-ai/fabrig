@@ -36,6 +36,10 @@ pub fn world(config: Config, seed: u64) -> Harness<Ops> {
     Harness::new(config, fixture, seed)
 }
 
+fn worker_free_night(config: &Config) -> bool {
+    config.story == super::Story::Night && config.scenario.is_none()
+}
+
 pub fn fixture<A: Application<Config = Config, Store = Store>>(config: &Config) -> Fixture<A> {
     let mut store = Store::default();
     store.rows = store::account_rows(&config.configuration.core.settings.llm_providers);
@@ -48,7 +52,7 @@ pub fn fixture<A: Application<Config = Config, Store = Store>>(config: &Config) 
     Fixture {
         store,
         observer,
-        workers: if config.story == super::Story::Night && config.scenario.is_none() {
+        workers: if worker_free_night(config) {
             Box::new([])
         } else {
             Box::new([jig_conformance::peers::Worker {
@@ -106,7 +110,11 @@ impl Application for Ops {
             configuration.environment_close_grace = grace;
         }
         let mut domain = root::Domain::new(configuration, &config.limits).expect("fixture core configuration");
-        domain.conformance();
+        // The worker-free night exercises ops's release-driven activation:
+        // a service fact can arrive while a procedure step is already offered.
+        if !worker_free_night(config) {
+            domain.conformance();
+        }
         domain
     }
 
@@ -121,7 +129,12 @@ impl Application for Ops {
 
     fn release(domain: &mut root::Domain, config: &Config, clock: Clock) -> Vec<Output<root::Write, Self::Output>> {
         let mut queue = Queue::with_capacity(256);
-        root::release(domain, &env(config, clock), &mut queue);
+        let env = env(config, clock);
+        root::release(domain, &env, &mut queue);
+        if queue.is_empty() && worker_free_night(config) && !domain.quiescent() {
+            // A release-driven decision may leave its new batch for the next release.
+            root::release(domain, &env, &mut queue);
+        }
         let mut outputs = Vec::new();
         while let Some(output) = queue.pop() {
             outputs.push(match output {
