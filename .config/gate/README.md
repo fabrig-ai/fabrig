@@ -136,7 +136,7 @@ Each list has one entry per line; `#` starts a comment line.
 
 - **No list of packages read by path:** a package reads only its own files and
   what the packages it depends on export
-  (`temper/docs/design/draft/own-files.md`, 2), so the packages a change reaches
+  (`temper/docs/design/draft/archive/own-files.md`, 2), so the packages a change reaches
   are the ones it can break. The repository step, which reads the whole
   repository, runs on every gate (item 4), and a read across packages that
   remains is its guard's to count and bring down
