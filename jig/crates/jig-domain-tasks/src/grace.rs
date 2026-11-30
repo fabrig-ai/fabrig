@@ -112,7 +112,7 @@ pub(crate) fn apply_finish(domain: &mut Domain, env: &Env<Limits>, plan: FinishP
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
     crate::control::history(domain, number, env.wall, by, Change::Amended, &reason, out);
     publish(domain, env, number, out);
-    crate::wake::after_message(domain, env, number, prepared.previous, prepared.word, out);
+    crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
 }
 
 pub(crate) fn cancel_selected(

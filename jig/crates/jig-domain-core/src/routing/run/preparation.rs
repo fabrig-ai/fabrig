@@ -636,7 +636,7 @@ pub(crate) fn route_activate(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    context: Box<tasks::RunContext>,
+    mut context: Box<tasks::RunContext>,
 ) -> Queue<Output> {
     let number = context.task;
     let mut out = Queue::uncapped();
@@ -658,6 +658,8 @@ pub(crate) fn route_activate(
         tasks::Executor::Procedure { connector, .. } => {
             if let Some(step) = context.previous_attempt.checked_add(1) {
                 core.tasks.offer_procedure(&context);
+                context.procedure_offered = core.tasks.procedure_offered(number);
+                context.procedure_pending = true;
                 let chat = core.tasks.served_chat(number);
                 out.push(Output::Port(Request::Ask(
                     contract::Connector(connector),

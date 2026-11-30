@@ -1307,6 +1307,15 @@ pub enum Request {
         at: u32,
         problem: Problem,
     },
+    /// A connector-owned procedure task changed; its snapshot belongs to this transition.
+    ProcedureNotice {
+        connector: u16,
+        ask: jig_domain_contract::procedures::Ask,
+    },
+    /// Question credits committed by a procedure step, returned to its outcome route.
+    ProcedureQuestions {
+        questions: Box<[jig_domain_contract::ops::QuestionContext]>,
+    },
     /// No part of this procedure step changed task state.
     ProcedureRefused {
         task: u64,

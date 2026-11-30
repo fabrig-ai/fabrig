@@ -509,6 +509,15 @@ pub(super) fn connector_ask(
             | parts::Ask::Drop { .. }
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
+        )
+        | Ask::Procedures(
+            procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. },
         ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {

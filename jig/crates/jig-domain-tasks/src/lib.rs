@@ -74,6 +74,7 @@ mod closer;
 mod closing;
 pub use closer::CLOSER_WORDS;
 mod compound;
+mod context;
 mod control;
 pub use compound::{CompoundAdmission, CompoundContext, CompoundTask, Operation};
 mod domain;

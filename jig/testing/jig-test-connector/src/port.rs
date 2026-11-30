@@ -379,6 +379,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Out>) {
     reported(domain, &mut raw, out);
 }
 
+#[expect(clippy::too_many_lines, reason = "one exhaustive adapter translates the connector port into fixture events")]
 fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<Request>, out: &mut Queue<Out>) {
     let event = match ask {
         jig::Ask::Lifecycle(ask) => match ask {
@@ -436,13 +437,20 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 start_procedure(domain, context, step, out);
                 return;
             }
-            procedures::Ask::StepMade { task, step, first, revisions } => {
+            procedures::Ask::StepMade { task, step, first, revisions, .. } => {
                 domain.port.steps.remove(&task);
                 Event::StepMade { task, step, first, revisions }
             }
             procedures::Ask::StepRefused { task, step, why } => {
                 Event::StepRefused { task, step, why: crate::steps::refused(why) }
             }
+            procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. } => return,
             procedures::Ask::WaitsRefused { task, why } => Event::WaitsRefused { task, why: wait_refusal(why) },
         },
         jig::Ask::Projections(ask) => {

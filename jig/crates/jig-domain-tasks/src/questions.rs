@@ -319,7 +319,7 @@ pub(crate) fn pass(
     if let EscalationHolder::Task(task) = holder
         && let Some(word) = word
     {
-        crate::wake::after_message(domain, env, task, None, word, out);
+        crate::wake::received(domain, env, task, None, word, out);
     }
 }
 
@@ -560,7 +560,7 @@ pub(crate) fn settle(
     if crate::positions::settle(&mut row.record, answer.question, heard, resolution) {
         changed(domain, ticket.asked);
         if let Some(word) = arrival {
-            crate::wake::after_message(domain, env, ticket.asked, None, word, out);
+            crate::wake::received(domain, env, ticket.asked, None, word, out);
         }
     }
 }
@@ -686,6 +686,7 @@ fn append_notice(
     row.record.last_message = message;
     row.record.inbox = prepared.inbox;
     crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
+    crate::context::messaged(domain, task, &prepared.word, out);
     Some((prepared.previous, prepared.word))
 }
 

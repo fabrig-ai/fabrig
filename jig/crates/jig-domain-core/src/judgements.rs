@@ -147,6 +147,13 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             procedures::Ask::Seeded { .. }
             | procedures::Ask::PersonSeeded { .. }
             | procedures::Ask::Start { .. }
+            | procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
             | procedures::Ask::WaitsRefused { .. },

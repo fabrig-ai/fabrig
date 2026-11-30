@@ -1,0 +1,307 @@
+//! The procedure owner hears task facts and step outcomes in decision order.
+use crate::engine::Request;
+use crate::tests::*;
+use jig_domain_contract::{Ask, Connector, parts::ExecutorKind, procedures};
+
+const OWNER: Connector = Connector(2);
+const CODE: u32 = 1;
+const GOAL_END: tasks::EndedBy = tasks::EndedBy::Closer(tasks::Closer { connector: OWNER.0, code: CODE });
+const EXECUTOR: tasks::Executor = tasks::Executor::Procedure { connector: OWNER.0, code: CODE };
+const PERSON: tasks::Party = tasks::Party::Person(1);
+const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
+const REPLY: Token = Token::new(u64::MAX);
+
+fn world() -> (Core, Env<Limits>) {
+    let (mut core, limits) = tree_core();
+    core.opened = true;
+    (core, Env { now: Time::ZERO, wall: Wall::from_nanos(12), limits })
+}
+
+fn task(core: &mut Core, env: &Env<Limits>, event: tasks::Event) -> Queue<Output> {
+    step(core, env, CoreEvent::Tasks(event))
+}
+
+fn make(core: &mut Core, env: &Env<Limits>, creator: tasks::Party, batch: Box<[tasks::New]>) -> Queue<Output> {
+    task(
+        core,
+        env,
+        tasks::Event::Make {
+            creator,
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply_to: ReplyTo::new(REPLY),
+            batch,
+        },
+    )
+}
+
+fn asks(mut out: Queue<Output>) -> List<procedures::Ask> {
+    let mut asks = List::uncapped();
+    while let Some(output) = out.pop() {
+        if let Output::Port(Request::Ask(connector, Ask::Procedures(ask))) = output {
+            assert_eq!(connector, OWNER, "no other connector hears the procedure's asks");
+            asks.push(ask).expect("procedure fixture asks");
+        }
+    }
+    asks
+}
+
+fn append(notices: &mut List<procedures::Ask>, more: List<procedures::Ask>) {
+    for ask in more.into_boxed() {
+        notices.push(ask).expect("procedure fixture asks");
+    }
+}
+
+fn start(core: &mut Core, env: &Env<Limits>) -> List<procedures::Ask> {
+    assert_eq!(core.due(env.now, env.wall), Some(Timer::Activate));
+    asks(fire(core, env, Timer::Activate))
+}
+
+fn decide(
+    core: &mut Core,
+    env: &Env<Limits>,
+    number: u64,
+    step: u64,
+    decision: tasks::ProcedureDecision,
+) -> List<procedures::Ask> {
+    let read = core.tasks.procedure_offered(number);
+    asks(crate::routing::effect::procedure::apply(core, env, ReplyTo::new(REPLY), number, step, read, decision))
+}
+
+fn message(number: u64, from: tasks::Party, kind: tasks::MessageKind, at: Wall) -> tasks::Word {
+    tasks::Word { number, from, kind, words: b"about the work".as_slice().into(), at, hits: 1, eligible: true }
+}
+
+fn send(core: &mut Core, env: &Env<Limits>, number: u64, word: tasks::Word) -> List<procedures::Ask> {
+    asks(task(
+        core,
+        env,
+        tasks::Event::Message {
+            reply_to: ReplyTo::new(REPLY),
+            project: 1,
+            operation: tasks::Message { task: number, word },
+        },
+    ))
+}
+
+fn release(core: &mut Core, env: &Env<Limits>, number: u64) -> List<procedures::Ask> {
+    asks(task(
+        core,
+        env,
+        tasks::Event::Release {
+            reply_to: ReplyTo::new(REPLY),
+            by: PERSON,
+            operation: tasks::Release { task: number, again: None, message: None },
+        },
+    ))
+}
+
+#[test]
+fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() {
+    use procedures::Ask::*;
+    use tasks::{Active, Closing as ClosingPhase, Ending, Hold, Phase, Stage, Was};
+    const TASK: u64 = 1;
+    let (mut core, env) = world();
+    let mut new = new_row(&core, TASK, PERIOD, None);
+    new.executor = EXECUTOR;
+    let mut notices = asks(make(&mut core, &env, PERSON, Box::new([new])));
+    append(&mut notices, start(&mut core, &env));
+    append(&mut notices, decide(&mut core, &env, TASK, 1, tasks::ProcedureDecision::new(StepEnd::Wait)));
+    let word = message(91, PERSON, tasks::MessageKind::Words, env.wall);
+    append(&mut notices, send(&mut core, &env, TASK, word.clone()));
+    assert!(send(&mut core, &env, TASK, word.clone()).is_empty(), "a refused duplicate is not a message");
+    append(&mut notices, asks(task(&mut core, &env, tasks::Event::Hold { task: TASK, why: Hold::Budget })));
+    append(&mut notices, release(&mut core, &env, TASK));
+    let reason = Box::<[u8]>::from(b"stop this work".as_slice());
+    append(
+        &mut notices,
+        asks(task(
+            &mut core,
+            &env,
+            tasks::Event::Cancel {
+                reply_to: ReplyTo::new(REPLY),
+                by: PERSON,
+                operation: tasks::Cancel { task: TASK, reason: reason.clone(), grace: None, message: None },
+            },
+        )),
+    );
+    let [
+        Made { context: made },
+        Start { context: started, step: 1, .. },
+        StepMade { task: TASK, step: 1, .. },
+        Messaged { context: messaged, word: heard },
+        Held { context: held },
+        Released { context: released },
+        Closing { context: closing },
+        Ended { context: ended },
+    ] = notices.as_slice()
+    else {
+        panic!("one ask per transition, in order: {notices:?}")
+    };
+    assert_eq!(heard.as_ref(), &word);
+    let ending = Ending::Cancelled { by: PERSON, at: env.wall, reason, result: None };
+    let expected = [
+        (made, Phase::Waiting, 0),
+        (started, Phase::Active(Active::Due), 0),
+        (messaged, Phase::Active(Active::Idle), 0),
+        (held, Phase::Held { was: Was::Active(Active::Due), why: Hold::Budget, source: None }, 1),
+        (released, Phase::Active(Active::Due), 1),
+        (closing, Phase::Closing(ClosingPhase { stage: Stage::Delegates, ending: ending.clone() }), 1),
+        (ended, Phase::Ended(ending), 1),
+    ];
+    for (context, phase, hold) in expected {
+        assert_eq!((context.task, &context.phase, context.revisions.hold), (TASK, &phase, hold));
+    }
+}
+
+#[test]
+fn a_procedure_step_names_two_children_and_its_question_before_their_notices() {
+    const TASK: u64 = 2;
+    const PARENT: u64 = 1;
+    const CHILDREN: [u64; 2] = [3, 4];
+    const QUESTION: u64 = 101;
+    let (mut core, env) = world();
+    let parent = new_row(&core, PARENT, PERIOD, None);
+    drop(make(&mut core, &env, PERSON, Box::new([parent])));
+    let mut procedure = new_row(&core, TASK, tasks::Funder::Task(PARENT), None);
+    procedure.executor = EXECUTOR;
+    procedure.authority.budget.spend = 50;
+    procedure.numbers.budget = 50;
+    drop(make(&mut core, &env, tasks::Party::Task(PARENT), Box::new([procedure])));
+    let first = start(&mut core, &env);
+    let [procedures::Ask::Start { step: 1, .. }] = first.as_slice() else { panic!("first procedure offer: {first:?}") };
+    let [first_child, second_child] = CHILDREN;
+    let mut first_child = new_row(&core, first_child, tasks::Funder::Task(TASK), None);
+    first_child.executor = EXECUTOR;
+    let mut second_child = new_row(&core, second_child, tasks::Funder::Task(TASK), None);
+    second_child.executor = EXECUTOR;
+    let batch = [first_child, second_child];
+    let decision = tasks::ProcedureDecision {
+        batch: Box::new(batch),
+        messages: Box::new([tasks::ProcedureMessage::ordinary(tasks::Message {
+            task: PARENT,
+            word: message(QUESTION, tasks::Party::Task(TASK), tasks::MessageKind::Question, env.wall),
+        })]),
+        ..tasks::ProcedureDecision::new(StepEnd::Wait)
+    };
+    let notices = decide(&mut core, &env, TASK, 1, decision);
+    let [
+        procedures::Ask::StepMade { task: TASK, step: 1, first: Some(3), tasks, questions, revisions },
+        procedures::Ask::Made { context: first },
+        procedures::Ask::Made { context: second },
+    ] = notices.as_slice()
+    else {
+        panic!("the step outcome precedes both made notices: {notices:?}")
+    };
+    assert_eq!(tasks.as_ref(), &CHILDREN);
+    assert_eq!([first.task, second.task], CHILDREN);
+    assert_eq!(revisions.as_ref(), &[(3, 0), (4, 0)]);
+    assert_eq!(
+        questions.as_ref(),
+        &[ops::QuestionContext {
+            number: QUESTION,
+            asked: tasks::Party::Task(PARENT),
+            answerer: tasks::Party::Task(PARENT),
+        }]
+    );
+}
+
+#[test]
+fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
+    const GOAL: u64 = 1;
+    const DEPENDENCY: u64 = 2;
+    const CHANGE: u64 = 3;
+    const AGENT: u64 = 4;
+    const JOB: u64 = 5;
+    const MESSAGE: u64 = 99;
+    let (mut core, mut env) = world();
+    core.tasks.set_kept_starts(Box::new([tasks::KeptStart { connector: OWNER.0, code: CODE }]));
+    let mut goal = new_row(&core, GOAL, PERIOD, Some(4));
+    goal.flags.ended_by = GOAL_END;
+    let goal_words = goal.spec.words.clone();
+    drop(make(&mut core, &env, PERSON, Box::new([goal])));
+    let mut change = new_row(&core, CHANGE, tasks::Funder::Task(GOAL), None);
+    change.authority.budget.spend = 80;
+    change.numbers.budget = 80;
+    change.dependencies = Box::new([DEPENDENCY]);
+    change.executor = EXECUTOR;
+    change.contract = tasks::Contract::Change { connector: OWNER.0, kind: 1, words: 64, choices: Box::new([]) };
+    let allotment = change.authority.delegation.tasks;
+    let dependency = new_row(&core, DEPENDENCY, tasks::Funder::Task(GOAL), None);
+    drop(make(&mut core, &env, tasks::Party::Task(GOAL), Box::new([dependency, change])));
+    let first = start(&mut core, &env);
+    let [procedures::Ask::Start { step: 1, .. }] = first.as_slice() else { panic!("first procedure offer: {first:?}") };
+
+    let agent = new_row(&core, AGENT, tasks::Funder::Task(CHANGE), None);
+    let mut job = new_row(&core, JOB, tasks::Funder::Task(CHANGE), None);
+    job.executor = tasks::Executor::Job { kind: 7 };
+    job.spec.words = Box::new([]);
+    job.spec.job = Some(Box::new(tasks::JobSpec { bytes: Box::new([1]), deadline: Duration::from_secs(60) }));
+    job.contract = tasks::Contract::Job { bytes: 32 };
+    let decision = tasks::ProcedureDecision {
+        started_from: Box::new([DEPENDENCY]),
+        batch: Box::new([agent, job]),
+        ..tasks::ProcedureDecision::new(StepEnd::Wait)
+    };
+    let made = decide(&mut core, &env, CHANGE, 1, decision);
+    let [procedures::Ask::StepMade { .. }] = made.as_slice() else { panic!("admitted delegate batch: {made:?}") };
+    drop(task(&mut core, &env, tasks::Event::Hold { task: AGENT, why: tasks::Hold::Budget }));
+    drop(task(&mut core, &env, tasks::Event::Hold { task: CHANGE, why: tasks::Hold::Budget }));
+    let subscription =
+        tasks::Subscription { number: 6, kind: tasks::SubscriptionKind::Topic { connector: OWNER.0, topic: 8 } };
+    drop(task(
+        &mut core,
+        &env,
+        tasks::Event::SubscribeTopic { reply_to: ReplyTo::new(REPLY), task: CHANGE, subscription },
+    ));
+    env.wall = Wall::from_nanos(29);
+    drop(send(
+        &mut core,
+        &env,
+        CHANGE,
+        message(MESSAGE, tasks::Party::Task(GOAL), tasks::MessageKind::Words, env.wall),
+    ));
+    drop(release(&mut core, &env, CHANGE));
+    let offered = start(&mut core, &env);
+    let [procedures::Ask::Start { context, step: 2, .. }] = offered.as_slice() else {
+        panic!("change's next offer: {offered:?}")
+    };
+
+    assert_eq!((context.task, context.root, context.depth), (CHANGE, GOAL, 1));
+    assert_eq!(
+        context.goal,
+        Some(ops::GoalContext {
+            task: GOAL,
+            words: goal_words,
+            executor: ExecutorKind::Agent,
+            ended_by: GOAL_END,
+            closer: None,
+        })
+    );
+    assert_eq!((context.revisions.hold, context.placed, context.due_reason), (1, None, tasks::Why::Released));
+    assert_eq!(context.procedure_offered, Some(MESSAGE));
+    assert!(context.procedure_pending);
+    assert_eq!((context.phase_since, context.last_activity), (env.wall, env.wall));
+    let [agent, job] = context.delegates.as_ref() else { panic!("the two delegates") };
+    assert_eq!(
+        (agent.task, agent.executor, &agent.contract),
+        (AGENT, tasks::Executor::Agent { charter: 1 }, &tasks::Contract::Report { words: 64 })
+    );
+    let tasks::Phase::Held { why: tasks::Hold::Budget, .. } = agent.phase else { panic!("held agent: {agent:?}") };
+    assert_eq!(
+        (job.task, job.executor, &job.contract, &job.phase),
+        (
+            JOB,
+            tasks::Executor::Job { kind: 7 },
+            &tasks::Contract::Job { bytes: 32 },
+            &tasks::Phase::Active(tasks::Active::Due)
+        )
+    );
+    assert_eq!(context.ended_delegates, tasks::Endings::ZERO);
+    assert_eq!(context.dependencies.as_ref(), &[DEPENDENCY]);
+    assert_eq!(context.started_from.as_ref(), &[DEPENDENCY]);
+    assert_eq!(context.pending.as_ref(), &[DEPENDENCY]);
+    assert_eq!(context.tasks_left, allotment.checked_sub(2).unwrap());
+    assert_eq!(context.subscriptions.as_ref(), &[subscription]);
+}

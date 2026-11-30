@@ -325,6 +325,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let endings = crate::index::with_ending(task.ended_below, status);
     let subscriptions = task.subscriptions.clone();
     let placed = task.placed;
+    let recipes = crate::context::ending_recipes(domain, task);
     let mut ended = task.clone();
     let application_delegate = ended.application_delegate;
     ended.placed = None;
@@ -355,6 +356,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     ended.questions = Box::new([]);
     ended.notice_credits = Box::new([]);
     ended.unrecorded = Box::new([]);
+    crate::context::ended(domain, &ended, recipes, out);
     crate::questions::unindex(domain, number);
     crate::stuck::ended(domain, number);
     let id = domain.names.remove(&number).expect("ending name exists");

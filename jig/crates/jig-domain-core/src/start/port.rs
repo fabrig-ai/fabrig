@@ -96,6 +96,12 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
         }
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
+                for context in core.tasks.restored_procedures(number.0) {
+                    out.push(Output::Port(Request::Ask(
+                        number,
+                        Ask::Procedures(jig_domain_contract::procedures::Ask::Restored { context }),
+                    )));
+                }
                 finish(core, env, Phase::RestoreConnector { connector: number.0 }, out);
             }
         }

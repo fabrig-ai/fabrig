@@ -565,6 +565,8 @@ impl World {
             | Request::ProposalStalled { .. }
             | Request::EscalationStalled { .. }
             | Request::Made { .. }
+            | Request::ProcedureNotice { .. }
+            | Request::ProcedureQuestions { .. }
             | Request::ProcedureRefused { .. }
             | Request::CompoundRefused { .. }
             | Request::Refused { .. }
@@ -977,6 +979,8 @@ impl World {
                 | Request::Waiting { .. }
                 | Request::Made { .. }
                 | Request::RecurringDue { .. }
+                | Request::ProcedureNotice { .. }
+                | Request::ProcedureQuestions { .. }
                 | Request::ProcedureRefused { .. }
                 | Request::CompoundRefused { .. }
                 | Request::Refused { .. }
@@ -1125,6 +1129,8 @@ impl World {
                 | Request::MovedToNewest { .. }
                 | Request::Released { .. }
                 | Request::ReleasedProjectCharters { .. }
+                | Request::ProcedureNotice { .. }
+                | Request::ProcedureQuestions { .. }
                 | Request::Release { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {
                     self.ended_topics.push((task, subscription, connector));

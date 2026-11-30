@@ -60,6 +60,8 @@ fn the_root_keeps_the_close_tips_through_admission() {
             task: parent,
             step,
             first: Some(CHILD),
+            tasks: Box::new([CHILD]),
+            questions: Box::new([]),
             revisions: Box::new([]),
         }),
     );

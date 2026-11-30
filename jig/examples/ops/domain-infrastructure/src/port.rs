@@ -370,7 +370,14 @@ fn procedure(
         procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
             unreachable!("this connector does not ask for seeds")
         }
-        procedures::Ask::StepMade { .. }
+        procedures::Ask::Made { .. }
+        | procedures::Ask::Messaged { .. }
+        | procedures::Ask::Held { .. }
+        | procedures::Ask::Released { .. }
+        | procedures::Ask::Closing { .. }
+        | procedures::Ask::Ended { .. }
+        | procedures::Ask::Restored { .. }
+        | procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
     }

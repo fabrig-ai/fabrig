@@ -541,6 +541,11 @@ fn tag_tasks(
     turn: &mut Option<TurnAdmission>,
 ) {
     match next {
+        tasks::Request::ProcedureNotice { connector, ask } => out.push(Output::Port(crate::engine::Request::Ask(
+            jig_domain_contract::Connector(connector),
+            jig_domain_contract::Ask::Procedures(ask),
+        ))),
+        tasks::Request::ProcedureQuestions { .. } => unreachable!("the procedure step route takes its credits"),
         tasks::Request::ProcedureRefused { task, step, problem } => {
             refused::procedure_refused(core, task, step, problem, out);
         }

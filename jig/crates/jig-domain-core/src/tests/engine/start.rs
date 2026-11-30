@@ -9,9 +9,9 @@ use crate::{
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
     start::{ApplicationWhy, Failure, Linked, Phase, RestoreRange},
-    tests::{empty_declarations, finish_start, fixtures, make_task, people, tasks},
+    tests::{empty_declarations, finish_start, fixtures, make_task, new_row, people, tasks},
 };
-use jig_domain_contract::{Ask, Connector, Up, lifecycle, resources, settings};
+use jig_domain_contract::{Ask, Connector, Up, lifecycle, procedures, resources, settings};
 use skein_lib::{Env, List, Map, Queue, Token, Wall};
 
 const FIRST: Connector = Connector(1);
@@ -78,7 +78,10 @@ struct World {
 
 impl World {
     fn new(rows: Box<[Record]>, bound: u32) -> Self {
-        let mut env = environment();
+        Self::with_env(environment(), rows, bound)
+    }
+
+    fn with_env(mut env: Env<Limits>, rows: Box<[Record]>, bound: u32) -> Self {
         env.wall = STARTED_AT;
         Self { engine: fresh_engine(&env.limits), env, out: Queue::uncapped(), store: Store::new(rows, bound) }
     }
@@ -203,6 +206,10 @@ impl World {
         self.step(restored(FIRST));
         self.restore(SECOND);
         self.step(restored(SECOND));
+        self.linked();
+    }
+
+    fn linked(&mut self) {
         self.phase(Phase::Link);
         let mut held = false;
         for output in &self.out {
@@ -274,11 +281,14 @@ fn header() -> Record {
 }
 
 fn live_rows() -> Box<[Record]> {
-    let env = environment();
+    live_rows_with_procedures(&environment(), &[])
+}
+
+fn live_rows_with_procedures(env: &Env<Limits>, procedures: &[(u64, Connector)]) -> Box<[Record]> {
     let fixture = config(SEED);
     let declarations = empty_declarations(&fixture);
     let mut core = Core::new(fixture, &declarations, &env.limits).expect("fixture configuration");
-    let mut first = finish_start(&mut core, &env);
+    let mut first = finish_start(&mut core, env);
     let mut policy = None;
     for _ in 0..first.len() {
         if let Some(Output::Port(Request::Write(store::Write::Save(
@@ -290,14 +300,74 @@ fn live_rows() -> Box<[Record]> {
     }
     make_task(&mut core, &env.limits, 1);
     let task = core.tasks.task(1).expect("saved task").clone();
-    let ledger = *core.tasks.funding(task.funder).expect("saved funding");
-    Box::new([
-        Record::Tasks(tasks::Stored::Live(Box::new(task))),
+    let mut deployment = header();
+    let count = 5_u32.checked_add(u32::try_from(procedures.len()).unwrap()).unwrap();
+    let mut rows = List::with_capacity(count);
+    for row in [
+        Record::Tasks(tasks::Stored::Live(Box::new(task.clone()))),
         policy.expect("first start saves the seeded project"),
         Record::People(people::Stored::Person { number: 1, identity: fixtures::newcomer() }),
-        header(),
-        Record::Tasks(tasks::Stored::Ledger(ledger)),
-    ])
+    ] {
+        rows.push(row).expect("fixture row room");
+    }
+    for &(number, connector) in procedures {
+        let mut new = new_row(&core, number, task.funder, None);
+        new.executor = tasks::Executor::Procedure { connector: connector.0, code: 1 };
+        fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([new]));
+        let row = core.tasks.task(number).expect("made procedure");
+        rows.push(Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))).expect("fixture row room");
+    }
+    if let Some(&(number, _)) = procedures.last() {
+        let Record::Core(CoreRecord::Deployment(header)) = &mut deployment else { panic!("deployment header") };
+        header.tasks = number;
+    }
+    rows.push(deployment).expect("fixture row room");
+    rows.push(Record::Tasks(tasks::Stored::Ledger(*core.tasks.funding(task.funder).expect("saved funding"))))
+        .expect("fixture row room");
+    rows.into_boxed()
+}
+
+#[test]
+fn each_connector_is_told_its_live_procedures_after_restore_and_before_catch_up() {
+    let mut env = environment();
+    env.limits.tasks.tasks = 4;
+    env.limits.tasks.project_tasks = 4;
+    let members = [(2, FIRST), (3, FIRST), (4, SECOND)];
+    let rows = live_rows_with_procedures(&env, &members);
+    let mut world = World::with_env(env, rows, 8);
+    world.open();
+    world.phase(Phase::LoadCore);
+    world.page();
+    let Some(Request::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
+        panic!("numbering before the inbox")
+    };
+    world.phase(Phase::LoadInbox);
+    world.page();
+    world.restore(FIRST);
+    world.step(restored(SECOND));
+    assert!(world.out.is_empty(), "an unsolicited Done sends no contexts");
+    world.step(restored(FIRST));
+    restored_contexts(&mut world, FIRST, &[2, 3]);
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    restored_contexts(&mut world, SECOND, &[4]);
+    world.linked();
+    world.page();
+    world.switch();
+    world.release();
+    world.opened(); // CatchUp for each; no further restored contexts.
+}
+
+fn restored_contexts(world: &mut World, owner: Connector, tasks: &[u64]) {
+    for &task in tasks {
+        let Some(Request::Ask(connector, Ask::Procedures(procedures::Ask::Restored { context }))) = world.out.pop()
+        else {
+            panic!("restored context for {task}, before another ask")
+        };
+        assert_eq!((connector, context.task, context.root), (owner, task, task));
+        assert_eq!(context.executor, tasks::Executor::Procedure { connector: owner.0, code: 1 });
+        assert_eq!(context.phase, tasks::Phase::Active(tasks::Active::Due));
+    }
 }
 
 fn census(commit: u64) -> Event {
