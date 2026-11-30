@@ -9,6 +9,7 @@ mod analysis;
 mod bounds_text;
 mod check;
 mod constructs;
+mod drift;
 mod emit_limits;
 mod emit_types;
 mod fixed_values;
@@ -20,6 +21,7 @@ mod values;
 
 pub use bounds_text::bounds_text;
 pub use constructs::{CONSTRUCTS, Construct, Kind, constructs, missing};
+pub use drift::{check_drift, check_translation};
 pub use emit_limits::{pascal, snake};
 pub use largest::{largest, largest_variants, roots};
 pub use maps::translate;

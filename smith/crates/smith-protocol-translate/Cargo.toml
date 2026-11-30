@@ -22,4 +22,5 @@ smith-domain-tools.workspace = true
 workspace = true
 
 [dev-dependencies]
+skein-scratch.workspace = true
 skein-codegen.workspace = true
