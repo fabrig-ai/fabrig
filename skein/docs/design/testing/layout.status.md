@@ -17,7 +17,3 @@
   forge-connection's crate tests, with the `fixtures.rs` they share, 8,140 below
   it, its machine world with the forge kit 8,692 above, and `tests/boundary`
   273 above; no reason is recorded.
-- **Not yet:** 1: the TLS certificates are still in `tests/tls/fixtures`, read by path, with no `testing/skein-tls-fixtures`. [in flight: change 25103]
-- **Not yet:** 1: the recorded Forgejo corpus is still `tests/forge/conformance`'s, read by path, not served by `testing/skein-forge-conformance`. [in flight: change 25104]
-- **Not yet:** 1: the Anthropic captures are still `skein-llm`'s, which `tests/llm` reads by path. [in flight: change 25129]
-- **Not yet:** 1: there is no `testing/skein-ui-fixtures`: the UI's Markdown and flow cases are read by path from `skein-ui` and the diagrams draft. [in flight: change 25137]
