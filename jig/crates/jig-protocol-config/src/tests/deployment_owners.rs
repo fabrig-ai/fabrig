@@ -97,6 +97,7 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
             }
             other @ (engine::Request::Write(_)
             | engine::Request::Ask(..)
+            | engine::Request::AskDecided(..)
             | engine::Request::Held(_)
             | engine::Request::Now(_)) => {
                 panic!("unexpected first-owner start output: {other:?}")
