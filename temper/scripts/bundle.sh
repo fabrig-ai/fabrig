@@ -43,6 +43,7 @@ if [ "$playground" = false ]; then
         --out "$out" >&2
 else
     page=crates/temper-playground-page
+    headers=crates/temper-engine-service-component/src/clients/playground-headers
     cargo build --target wasm32-unknown-unknown --profile web -p temper-playground-page
     cargo build --target wasm32-unknown-unknown --profile playground -p temper-playground
     cargo build -p skein-ui-bundle
@@ -57,6 +58,6 @@ else
         --files "$shell/files" \
         --out "$out")
     echo "$directory" >&2
-    sed "s|{bundle}|/bundle/${directory##*/}|g" "$page/playground/headers" > "$out/headers"
+    sed "s|{bundle}|/bundle/${directory##*/}|g" "$headers" > "$out/headers"
 fi
 echo "$(cd "$out" && pwd)"

@@ -136,7 +136,8 @@ fn escaped(byte: &u8) -> &[u8] {
     }
 }
 const HEAD: &[u8] = b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><title>temper</title><style>";
-const STYLE: &[u8] = r"*, ::before, ::after { box-sizing: border-box; }
+/// The setup page's inline stylesheet, kept in step with the web shell's page rules.
+pub const INLINE_STYLE: &[u8] = r"*, ::before, ::after { box-sizing: border-box; }
 :root { color-scheme: light; --paper: #f7f7f5; --surface: #ffffff; --ink: #18181b; --muted: #5b5b63; --line-2: #d4d4cf; --hover: #ececea; --signal: #c2410c; --sans: 'IBM Plex Sans', 'Noto Sans', system-ui, sans-serif; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
 header { display: flex; align-items: center; padding: 22px 32px; }
@@ -168,7 +169,7 @@ pub(crate) const MANIFEST_SCRIPT_HASH: &[u8] = b"JrFcwlKHdmmuH1N1ZfBSAzAIt5hrhzB
 pub(super) fn form(target: &[u8], manifest: &[u8], max: u32) -> Option<Box<[u8]>> {
     let parts = [
         HEAD,
-        STYLE,
+        INLINE_STYLE,
         MANIFEST_HIDDEN,
         b"</style><script>",
         MANIFEST_SCRIPT,
@@ -206,7 +207,7 @@ pub(super) fn connected(clients: &mut crate::clients::Clients, call: Token) {
 fn shell(clients: &mut crate::clients::Clients, call: Token, status: u16, heading: &[u8], why: &[u8], end: &[u8]) {
     let parts = [
         HEAD,
-        STYLE,
+        INLINE_STYLE,
         b"</style></head><body><header><a href=\"/\">temper</a></header><main><h1>",
         heading,
         b"</h1><p>",
@@ -631,25 +632,11 @@ mod tests {
         assert!(form(target, manifest, fits - 1).is_none());
     }
     #[test]
-    #[expect(
-        clippy::disallowed_macros,
-        clippy::disallowed_types,
-        reason = "the test includes and normalizes stylesheet text to compare the inline rules"
-    )]
-    fn the_setup_style_holds_the_pages_sheets_rules() {
-        let sheet = include_str!("../../../temper-client-shell-web/files/pages.css");
-        let sheet = sheet.split_once("*/").unwrap().1;
-        let style: String = core::str::from_utf8(STYLE).unwrap().split_whitespace().collect();
+    #[expect(clippy::disallowed_types, reason = "the test strips whitespace before checking for font and URL rules")]
+    fn the_setup_style_has_no_fonts_or_urls() {
+        let style: String = core::str::from_utf8(INLINE_STYLE).unwrap().split_whitespace().collect();
         assert!(!style.contains("@font-face"));
         assert!(!style.contains("url("));
-        for rule in sheet.split_inclusive('}') {
-            let rule = rule.trim();
-            if rule.is_empty() || rule.starts_with("@font-face") {
-                continue;
-            }
-            let normalized: String = rule.split_whitespace().collect();
-            assert!(style.contains(&normalized), "missing stylesheet rule: {rule}");
-        }
     }
     #[test]
     fn the_manifest_script_hash_matches_the_form_page() {

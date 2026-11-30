@@ -4,6 +4,7 @@ pub mod lifecycle;
 pub(crate) mod making;
 pub(crate) mod public;
 mod routes;
+pub use routes::INLINE_STYLE;
 pub(crate) use routes::{MANIFEST_SCRIPT_HASH, MANIFEST_STYLE_HASH, PAGE_STYLE_HASH, busy};
 mod runtime;
 mod settings;

@@ -155,6 +155,7 @@ dependencies = [
  "skein-shell",
  "syn 2.0.119",
  "temper-client-journeys-tool",
+ "temper-engine-service-component",
  "toml",
 ]
 
@@ -6409,6 +6410,7 @@ dependencies = [
  "skein-shell",
  "skein-sim",
  "skein-tls",
+ "skein-tls-world",
  "skein-ui",
  "skein-ui-screen",
  "skein-ui-screen-terminal",
@@ -7456,6 +7458,7 @@ dependencies = [
  "temper-github-app",
  "temper-init",
  "temper-limits-fixtures",
+ "temper-playground-serve-tool",
  "temper-protocol-records",
  "temper-protocol-records-forge",
  "temper-protocol-store",
@@ -8249,7 +8252,6 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-shell-web",
  "temper-client-view",
- "temper-playground-serve-tool",
  "wasm-bindgen",
  "web-sys",
 ]

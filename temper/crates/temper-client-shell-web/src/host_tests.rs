@@ -513,8 +513,8 @@ fn the_patch_queue_is_reserved_once_at_start() {
 #[test]
 fn a_flow_or_path_draws_on_temper_page_and_keeps_its_fallback() {
     use temper_client_view::paths::{self, Mark, Stop};
-    const CASE: &[u8] = include_bytes!("../../../../skein/docs/design/draft/diagrams/how-hello-works.md");
-    const SVG: &str = include_str!("../../../../skein/docs/design/draft/diagrams/how-hello-works.640.svg");
+    const CASE: &[u8] = include_bytes!("../tests/fixtures/how-hello-works.flow.txt");
+    const SVG: &str = include_str!("../tests/fixtures/how-hello-works.640.svg");
     const FALLBACK: &str = "Design draft, you write it; then Goal, you start it; then Checked changes, CI and a review; then main, the merge queue.";
     let stops = [
         Stop { mark: Mark::Person, words: b"you ask", needed: false, over: b"" },
