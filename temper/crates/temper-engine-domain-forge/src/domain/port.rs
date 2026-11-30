@@ -181,7 +181,12 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
 }
 
 pub(super) fn not_made(entry: u64, task: u64) -> Request {
-    Request::Up(Up::Effects(effects::Up::Outbox { entry, task, outcome: effects::OutboxOutcome::NotMade }))
+    Request::Up(Up::Effects(effects::Up::Outbox {
+        entry,
+        task,
+        outcome: effects::OutboxOutcome::NotMade,
+        account: None,
+    }))
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, released: Released, out: &mut Queue<Request>) {

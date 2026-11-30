@@ -421,9 +421,18 @@ pub(crate) fn up(
             }
             complete(core, env, work, &mut out, owner);
         }
-        contract::effects::Up::Outbox { entry, task, outcome } => {
-            let connector = source;
-            settled(core, work, &mut out, connector, entry, task, outcome);
+        contract::effects::Up::Outbox { entry, task, outcome, account } => {
+            settled(core, work, &mut out, source, entry, task, outcome);
+            let procedure = match core.tasks.task(task) {
+                Some(row) => match row.executor {
+                    tasks::Executor::Procedure { .. } => true,
+                    tasks::Executor::Agent { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
+                },
+                None => false,
+            };
+            if let Some(up) = core.outbox_outcome(task, source, entry, outcome, procedure, account) {
+                work.push(Work::Connector(source, up));
+            }
         }
         contract::effects::Up::Closed { task } => {
             closed(core, &env.limits, work, task, source);
@@ -1534,16 +1543,6 @@ fn settled(
         }
     }
     settle_writers(core, work, entry, Some(task), outcome);
-    let procedure = match core.tasks.task(task) {
-        Some(row) => match row.executor {
-            tasks::Executor::Procedure { .. } => true,
-            tasks::Executor::Agent { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
-        },
-        None => false,
-    };
-    if let Some(up) = core.connector_outbox(task, connector_number, entry, outcome, procedure) {
-        work.push(Work::Connector(connector_number, up));
-    }
 }
 
 fn settle_writers(

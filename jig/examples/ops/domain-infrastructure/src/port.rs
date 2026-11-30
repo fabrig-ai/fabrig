@@ -502,7 +502,12 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
             Request::Outcome { entry, key, outcome } => {
                 say_effect(
                     out,
-                    effects::Up::Outbox { entry, task: key.task, outcome: infrastructure_outcome(outcome) },
+                    effects::Up::Outbox {
+                        entry,
+                        task: key.task,
+                        outcome: infrastructure_outcome(outcome),
+                        account: None,
+                    },
                 );
                 if let Some(event) = crate::procedure_outcome(key, outcome) {
                     out.push(Out::Continue(Box::new(event)));

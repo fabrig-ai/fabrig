@@ -430,6 +430,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
                 entry,
                 task: second_key.task,
                 outcome: core::effects::connector::OutboxOutcome::Made,
+                account: None,
             }),
         ),
     );

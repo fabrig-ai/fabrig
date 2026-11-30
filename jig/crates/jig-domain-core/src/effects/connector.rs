@@ -295,6 +295,7 @@ impl Core {
     }
 
     /// Decide whether a connector's settled write holds or wakes its task.
+    /// The application's `route/forge_route.rs` still calls this until change 27209.
     #[must_use]
     pub fn connector_outbox(
         &self,
@@ -304,7 +305,20 @@ impl Core {
         outcome: OutboxOutcome,
         procedure: bool,
     ) -> Option<Up> {
-        let cancelling = match self.tasks.task(task) {
+        self.outbox_outcome(task, connector, entry, outcome, procedure, None)
+    }
+
+    pub(super) fn outbox_outcome(
+        &self,
+        task: u64,
+        connector: u16,
+        entry: u64,
+        outcome: OutboxOutcome,
+        procedure: bool,
+        account: Option<Box<[u8]>>,
+    ) -> Option<Up> {
+        let row = self.tasks.task(task);
+        let cancelling = match row {
             Some(row) => match &row.phase {
                 tasks::Phase::Closing(closing) | tasks::Phase::Held { was: tasks::Was::Closing(closing), .. } => {
                     match &closing.ending {
@@ -319,51 +333,52 @@ impl Core {
             },
             None => false,
         };
-        if let Some(row) = self.tasks.task(task)
+        if let Some(row) = row
             && let tasks::Phase::Held { why, source: Some(source), .. } = &row.phase
-            && let tasks::HoldSource::Account { connector: owner, entry: Some(number), .. } = &**source
-            && *owner == connector
-            && *number == entry
         {
-            let retained = match outcome {
+            let same_entry = match source.as_ref() {
+                tasks::HoldSource::Account { connector: owner, entry: Some(number), .. } => {
+                    *owner == connector && *number == entry
+                }
+                // The compatibility query still lets its caller supply account words separately.
+                tasks::HoldSource::Effect { connector: owner, entry: number } => {
+                    account.is_some() && *owner == connector && *number == entry
+                }
+                tasks::HoldSource::Account { entry: None, .. }
+                | tasks::HoldSource::Preparation { .. }
+                | tasks::HoldSource::Resource(_)
+                | tasks::HoldSource::Circle(_)
+                | tasks::HoldSource::Wait { .. } => false,
+            };
+            let same_why = match outcome {
                 OutboxOutcome::Failed | OutboxOutcome::Withdrawn => *why == tasks::Hold::EffectFailed,
                 OutboxOutcome::Held { entry } => *why == (tasks::Hold::Uncertain { entry }),
                 OutboxOutcome::Made | OutboxOutcome::NotMade | OutboxOutcome::Uncertain => false,
             };
-            if retained {
+            if same_entry && same_why {
                 return None;
             }
         }
-        match outcome {
-            OutboxOutcome::Held { entry } => Some(Up::Resources(resources::Up::Hold {
-                fence: None,
-                task,
-                why: tasks::Hold::Uncertain { entry },
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
-            OutboxOutcome::Failed if !procedure => Some(Up::Resources(resources::Up::Hold {
-                fence: None,
-                task,
-                why: tasks::Hold::EffectFailed,
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
-            OutboxOutcome::Withdrawn if !cancelling && !procedure => Some(Up::Resources(resources::Up::Hold {
-                fence: None,
-                task,
-                why: tasks::Hold::EffectFailed,
-                source: Some(Box::new(tasks::HoldSource::Effect { connector, entry })),
-            })),
+        let (why, hold_entry) = match outcome {
+            OutboxOutcome::Held { entry } => (tasks::Hold::Uncertain { entry }, entry),
+            OutboxOutcome::Failed if !procedure => (tasks::Hold::EffectFailed, entry),
+            OutboxOutcome::Withdrawn if !cancelling && !procedure => (tasks::Hold::EffectFailed, entry),
             OutboxOutcome::Made | OutboxOutcome::Failed | OutboxOutcome::Withdrawn | OutboxOutcome::NotMade
                 if procedure =>
             {
-                Some(Up::Procedures(procedures::Up::Wake { task }))
+                return Some(Up::Procedures(procedures::Up::Wake { task }));
             }
             OutboxOutcome::Made
             | OutboxOutcome::Failed
             | OutboxOutcome::Withdrawn
             | OutboxOutcome::NotMade
-            | OutboxOutcome::Uncertain => None,
-        }
+            | OutboxOutcome::Uncertain => return None,
+        };
+        let source = match account {
+            Some(words) => tasks::HoldSource::Account { connector, entry: Some(hold_entry), words },
+            None => tasks::HoldSource::Effect { connector, entry: hold_entry },
+        };
+        Some(Up::Resources(resources::Up::Hold { fence: None, task, why, source: Some(Box::new(source)) }))
     }
 
     /// Decide a whole child batch from an agent or connector procedure.
