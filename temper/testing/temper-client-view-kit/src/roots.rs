@@ -649,8 +649,13 @@ fn root_at_with_classes_from(
                             },
                             _ => None,
                         };
-                        let answer =
-                            w::SettingAnswer { files: skein_lib::List::with_capacity(0), revision: None, value };
+                        let answer = w::SettingAnswer {
+                            areas_from: None,
+                            combine_from: None,
+                            files: skein_lib::List::with_capacity(0),
+                            revision: None,
+                            value,
+                        };
                         temper_client_domain::step(
                             &mut root,
                             &env,

@@ -1483,6 +1483,25 @@ pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryF
 }
 
 #[must_use]
+pub fn settings_combine_to_record(value: &temper_engine_domain_forge::LandingCombine) -> temper_client_protocol_wire::v1::SettingsCombine {
+    match value {
+        temper_engine_domain_forge::LandingCombine::Merge => temper_client_protocol_wire::v1::SettingsCombine::Merge,
+        temper_engine_domain_forge::LandingCombine::Squash => temper_client_protocol_wire::v1::SettingsCombine::Squash,
+    }
+}
+
+#[must_use]
+pub fn held_combine_to_record(value: &temper_engine_domain::ways::HeldCombine) -> temper_client_protocol_wire::v1::HeldCombine {
+    let temper_engine_domain::ways::HeldCombine { home: field_000000, revision: field_000001, main: field_000002, other: field_000003 } = value;
+    temper_client_protocol_wire::v1::HeldCombine {
+        home: field_000000.clone(),
+        revision: crate::family::file_revision_to_record(field_000001),
+        main: settings_combine_to_record(field_000002),
+        other: settings_combine_to_record(field_000003)
+    }
+}
+
+#[must_use]
 pub fn actor_to_record(value: &temper_engine_domain::ways::Actor) -> temper_client_protocol_wire::v1::Actor {
     match value {
         temper_engine_domain::ways::Actor::Person => temper_client_protocol_wire::v1::Actor::Person,

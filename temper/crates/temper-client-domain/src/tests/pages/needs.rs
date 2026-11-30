@@ -1724,6 +1724,8 @@ fn stop_fixture(
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
         let bytes = wire::setting_answer(&w::SettingAnswer {
+            areas_from: None,
+            combine_from: None,
             files: List::with_capacity(0),
             revision: None,
             value: Some(writer.finish()),
@@ -1852,6 +1854,8 @@ fn stop_show_elsewhere(root: &mut crate::Domain) {
     );
     classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
     let record = wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
         files: List::with_capacity(0),
         revision: None,
         value: Some(writer.finish()),

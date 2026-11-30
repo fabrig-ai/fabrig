@@ -288,8 +288,13 @@ fn populate_page(
             } => {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 if let w::Read::Setting(_) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read {
-                    let value =
-                        w::SettingAnswer { files: skein_lib::List::with_capacity(0), revision: None, value: None };
+                    let value = w::SettingAnswer {
+                        areas_from: None,
+                        combine_from: None,
+                        files: skein_lib::List::with_capacity(0),
+                        revision: None,
+                        value: None,
+                    };
                     client::step(
                         root,
                         env,

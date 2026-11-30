@@ -475,28 +475,7 @@ pub(super) fn read(
                 }
                 crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, sign_in, scope, after),
                 crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
-                crate::ForgeRead::Setting { kind, scope, number } => {
-                    let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
-                    let mut revision = None;
-                    for line in &inventory.settings {
-                        if line.setting == (jig_domain_core::settings::Setting::Application { kind, scope, number }) {
-                            revision = line.last;
-                            break;
-                        }
-                    }
-                    crate::ForgeReadAnswer::Setting {
-                        value: match domain.forge.setting(kind, scope, number) {
-                            Some(value) => Some(Box::new(value.clone())),
-                            None => None,
-                        },
-                        revision,
-                        files: if scope != 0 && (kind == 4 || kind == 5) {
-                            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
-                        } else {
-                            Box::default()
-                        },
-                    }
-                }
+                crate::ForgeRead::Setting { kind, scope, number } => current_setting(domain, kind, scope, number),
                 crate::ForgeRead::RevisionSetting { .. } => unreachable!("revision reads load their metadata"),
                 crate::ForgeRead::ProposalItems { key } => {
                     let items = domain.forge.proposal_settings(key);
@@ -510,6 +489,34 @@ pub(super) fn read(
         }
     };
     super::emit(decision, &env.limits, delivery);
+}
+
+fn current_setting(domain: &Domain, kind: u32, scope: u32, number: u32) -> crate::ForgeReadAnswer {
+    let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
+    let mut revision = None;
+    for line in &inventory.settings {
+        if line.setting == (jig_domain_core::settings::Setting::Application { kind, scope, number }) {
+            revision = line.last;
+            break;
+        }
+    }
+    crate::ForgeReadAnswer::Setting {
+        value: match domain.forge.setting(kind, scope, number) {
+            Some(value) => Some(Box::new(value.clone())),
+            None => None,
+        },
+        revision,
+        files: if scope != 0 && (kind == 4 || kind == 5) {
+            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
+        } else {
+            Box::default()
+        },
+        combine_from: if kind == 4 && scope != 0 && number == 1 {
+            temper_engine_domain_translate::project_ways::held_combine(&domain.forge, scope)
+        } else {
+            None
+        },
+    }
 }
 
 pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
@@ -712,9 +719,12 @@ pub(super) fn revision_answer(
                 jig_domain_core::reads::settings::oldest(domain.engine.core(), &super::environment_core(env).limits),
             ),
             jig_domain_core::reads::RevisionAnswer::Unknown
-            | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() }
-            }
+            | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
+                value: None,
+                revision: None,
+                files: Box::default(),
+                combine_from: None,
+            },
         },
         _ => {
             super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer });
@@ -732,7 +742,12 @@ fn revision_value(
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
     if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() };
+        return crate::ForgeReadAnswer::Setting {
+            value: None,
+            revision: None,
+            files: Box::default(),
+            combine_from: None,
+        };
     }
     let mut value = None;
     for item in &record.applications {
@@ -745,7 +760,12 @@ fn revision_value(
             break;
         }
     }
-    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number), files: Box::default() }
+    crate::ForgeReadAnswer::Setting {
+        value,
+        revision: Some(record.head.number),
+        files: Box::default(),
+        combine_from: None,
+    }
 }
 
 fn history_begin(

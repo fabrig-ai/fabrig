@@ -2568,11 +2568,48 @@ fn forge_settings_reads_reach_the_root_with_their_authorization_envelope() {
     }
 }
 #[test]
+fn the_setting_wire_carries_file_combine_beside_an_empty_value() {
+    const HOME: &[u8] = b"org/repo";
+    const COMMIT: [u8; 32] = [0xab; 32];
+    const COMMIT_HEX: &[u8] = b"abababababababababababababababababababababababababababababababab";
+    const REVISION: u64 = 3;
+    let record = family::forge_read(
+        root::ForgeReadAnswer::Setting {
+            files: Box::default(),
+            value: None,
+            revision: None,
+            combine_from: Some(Box::new(ways::HeldCombine {
+                home: HOME.into(),
+                revision: forge::ChecksRevision { number: REVISION, commit: COMMIT },
+                main: forge::LandingCombine::Squash,
+                other: forge::LandingCombine::Merge,
+            })),
+        },
+        &[],
+        &w::CEILINGS,
+    )
+    .expect("setting answer");
+    let answer = wire::decode_setting_answer(&record, &w::CEILINGS).expect("setting answer decodes");
+    assert_eq!(answer.value, None);
+    assert_eq!(answer.areas_from, None);
+    assert_eq!(
+        answer.combine_from,
+        Some(w::HeldCombine {
+            home: HOME.into(),
+            revision: w::FileRevision { number: REVISION, commit: COMMIT_HEX.into() },
+            main: w::SettingsCombine::Squash,
+            other: w::SettingsCombine::Merge,
+        })
+    );
+}
+
+#[test]
 fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     use forge::settings::{Edit, SettingKey, SettingSlot, SizedValue, Value};
     let value = SizedValue { size: 4, value: Value::Charter(6) };
     let record = family::forge_read(
         root::ForgeReadAnswer::Setting {
+            combine_from: None,
             files: Box::default(),
             value: Some(Box::new(value.clone())),
             revision: Some(4),
@@ -2588,7 +2625,7 @@ fn forge_settings_answers_use_the_kinds_codec_and_preserve_proposal_edits() {
     assert_eq!(&wire::decode_setting_answer(&record, &w::CEILINGS).unwrap().revision, &Some(4));
     for revision in [Some(5), None] {
         let empty = family::forge_read(
-            root::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision },
+            root::ForgeReadAnswer::Setting { combine_from: None, files: Box::default(), value: None, revision },
             &[],
             &w::CEILINGS,
         )

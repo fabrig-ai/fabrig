@@ -1625,6 +1625,7 @@ fn playground_answer(row: &forge::Playground, demo: &crate::settings::Demo, limi
 
 /// Encode a typed forge read answer (temper/docs/design/client/forge/records.md).
 #[must_use]
+#[expect(clippy::manual_map, reason = "use an explicit match in step code")]
 pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], limits: &w::Limits) -> Option<Box<[u8]>> {
     use forge::settings::Edit;
     match answer {
@@ -1680,7 +1681,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::ProgramEnvironmentAnswer { environment: program_environment.into() };
             record.encode(limits).ok()
         }
-        root::ForgeReadAnswer::Setting { value, revision, files } => {
+        root::ForgeReadAnswer::Setting { value, revision, files, combine_from } => {
             let value = match value {
                 Some(value) => Some(temper_engine_smith::kinds::encode(&value.value)),
                 None => None,
@@ -1689,7 +1690,11 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             for file in &files {
                 rows.push(maps::repository_file_to_record(file)).ok()?;
             }
-            let record = w::SettingAnswer { value, revision, files: rows };
+            let combine_from = match combine_from.as_deref() {
+                Some(held) => Some(maps::held_combine_to_record(held)),
+                None => None,
+            };
+            let record = w::SettingAnswer { value, revision, files: rows, areas_from: None, combine_from };
             record.encode(limits).ok()
         }
         root::ForgeReadAnswer::ProposalItems { items: values, owned_approval } => {

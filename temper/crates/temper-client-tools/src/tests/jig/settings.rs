@@ -2349,7 +2349,13 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     jig_client::Readout::Family {
         family: wire::FORGE,
-        record: Some(wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), revision: None, value })),
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            areas_from: None,
+            combine_from: None,
+            files: List::with_capacity(0),
+            revision: None,
+            value,
+        })),
     }
 }
 fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
@@ -2398,6 +2404,8 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
         let page = jig_client::Readout::Family {
             family: wire::FORGE,
             record: Some(wire::setting_answer(&w::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
                 value: Some(bytes.clone()),
                 revision: Some(5),
                 files: file_rows(),
@@ -2434,6 +2442,64 @@ fn project_settings_show_repository_files_without_changing_the_apply_value() {
             } else {
                 golden(golden_stem, &answer.stdout);
             }
+        }
+    }
+}
+
+#[test]
+fn project_landing_shows_the_home_combine_beside_the_stored_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    const KIND: u32 = 4;
+    const PROJECT: u32 = 1;
+    const NUMBER: u32 = 1;
+    const SETTINGS_REVISION: u32 = 5; // The inventory fixture's current revision.
+    const COMMIT: &str = "1a2b3c4d5e6f0000111122223333444455556666";
+    const HOME: &[u8] = b"team/home";
+    const FILE_REVISION: u64 = 9;
+    const PROVENANCE_LINE: usize = 2; // The heading and stored value precede the source line.
+    let held = w::HeldCombine {
+        home: HOME.into(),
+        revision: w::FileRevision { number: FILE_REVISION, commit: COMMIT.as_bytes().into() },
+        main: w::SettingsCombine::Squash,
+        other: w::SettingsCombine::Merge,
+    };
+    let value = forge_value(KIND);
+    let page = jig_client::Readout::Family {
+        family: wire::FORGE,
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            value: Some(value.clone()),
+            revision: Some(SETTINGS_REVISION),
+            files: list([]),
+            areas_from: None,
+            combine_from: Some(held),
+        })),
+    };
+    for json in [false, true] {
+        let mut root = fixtures::signed_in(fixtures::PARTY);
+        let call = root.submit_prepared(fixtures::call(&["settings", "show", "project-landing", "1"]), json, None);
+        let setting = c::Setting::Application { kind: KIND, scope: PROJECT, number: NUMBER };
+        root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: SETTINGS_REVISION }));
+        root.serve_readout(call, page.clone());
+        let answer = root.answer(call).expect("setting answer");
+        if json {
+            let shown: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("setting JSON");
+            assert_eq!(
+                shown["combine_from"],
+                serde_json::json!({
+                    "home": "team/home", "revision": { "number": FILE_REVISION, "commit": COMMIT },
+                    "main": "squash", "other": "merge",
+                })
+            );
+            assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
+        } else {
+            let stdout = core::str::from_utf8(&answer.stdout).expect("setting text");
+            assert_eq!(
+                stdout.lines().nth(PROVENANCE_LINE),
+                Some(
+                    "combine: team/home's .temper/ways.toml at 1a2b3c4d5e6f, revision 9, sets it, main squash and other merge; its value here is ignored"
+                )
+            );
         }
     }
 }

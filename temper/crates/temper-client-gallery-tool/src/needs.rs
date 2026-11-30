@@ -629,6 +629,8 @@ fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queu
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
     let document = w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
         files: List::with_capacity(0),
         revision: root.forge().settings_newest(),
         value: Some(writer.finish()),

@@ -610,6 +610,7 @@ pub enum ForgeReadAnswer {
         value: Option<Box<forge::settings::SizedValue>>,
         revision: Option<u32>,
         files: Box<[temper_engine_domain_ways::RepositoryFile]>,
+        combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {

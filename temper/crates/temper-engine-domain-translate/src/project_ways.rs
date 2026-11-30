@@ -345,6 +345,39 @@ pub fn document(
     }
 }
 
+/// The pair set by the home's last good revision, if that file holds it.
+pub(crate) fn file_combine(
+    forge: &forge::Domain,
+    project: u32,
+) -> Option<(&forge::Repository, forge::ChecksRevision, temper_protocol_ways::ProjectCombine)> {
+    use ways::work::offers::{Catalog, catalog};
+
+    let home = forge.home(project)?;
+    let Catalog::Own { ways, row, .. } = catalog(Some(home), forge.temper_revision(project)).ok()? else {
+        return None;
+    };
+    Some((home, forge::ChecksRevision { number: row.number, commit: row.commit? }, ways.defaults.combine?))
+}
+
+pub(crate) fn landing_combine(method: temper_protocol_ways::Combine) -> forge::LandingCombine {
+    match method {
+        temper_protocol_ways::Combine::Merge => forge::LandingCombine::Merge,
+        temper_protocol_ways::Combine::Squash => forge::LandingCombine::Squash,
+    }
+}
+
+/// Report the same methods that a new prepare request would take from the file.
+#[must_use]
+pub fn held_combine(forge: &forge::Domain, project: u32) -> Option<Box<ways::HeldCombine>> {
+    let (home, revision, combine) = file_combine(forge, project)?;
+    Some(Box::new(ways::HeldCombine {
+        home: text(&forge::routing::repository_name(home), 256),
+        revision,
+        main: landing_combine(combine.main),
+        other: landing_combine(combine.other),
+    }))
+}
+
 /// File sources shared by the ways panel and current landing and gates reads
 /// (temper/docs/design/domain/landing-settings.md, 1.4).
 #[must_use]

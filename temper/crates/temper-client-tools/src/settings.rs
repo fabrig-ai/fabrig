@@ -155,6 +155,26 @@ pub(crate) fn details_text(kind: u32, page: &Readout, out: &mut Text) {
             out.put(b"'s .temper/ci.toml sets them for its own gates and tiers where it names them\n");
         }
     }
+    if kind == 4
+        && let Some(held) = &answer.combine_from
+    {
+        out.put(b"combine: ");
+        out.put(&held.home);
+        out.put(b"'s .temper/ways.toml at ");
+        revision_text(&held.revision, out);
+        out.put(b", sets it, main ");
+        out.put(combine_word(&held.main));
+        out.put(b" and other ");
+        out.put(combine_word(&held.other));
+        out.put(b"; its value here is ignored\n");
+    }
+}
+
+fn combine_word(method: &w::SettingsCombine) -> &'static [u8] {
+    match method {
+        w::SettingsCombine::Merge => b"merge",
+        w::SettingsCombine::Squash => b"squash",
+    }
 }
 
 fn short_commit(commit: &[u8]) -> &[u8] {
@@ -222,6 +242,23 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
         out.object_end();
     }
     out.array_end();
+    if kind == 4
+        && let Some(held) = &answer.combine_from
+    {
+        out.key(b"combine_from");
+        out.object_start();
+        out.key(b"home");
+        out.string(&held.home);
+        out.key(b"revision");
+        out.object_start();
+        revision_json(&held.revision, out);
+        out.object_end();
+        out.key(b"main");
+        out.string(combine_word(&held.main));
+        out.key(b"other");
+        out.string(combine_word(&held.other));
+        out.object_end();
+    }
 }
 
 fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {

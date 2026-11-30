@@ -908,7 +908,12 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                 read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone()),
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
-                    answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: expected, revision: None }
+                    answer: crate::ForgeReadAnswer::Setting {
+                        combine_from: None,
+                        files: Box::default(),
+                        value: expected,
+                        revision: None
+                    }
                 }
             );
         }
@@ -922,7 +927,12 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
             ),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision: None }
+                answer: crate::ForgeReadAnswer::Setting {
+                    combine_from: None,
+                    files: Box::default(),
+                    value: None,
+                    revision: None
+                }
             }
         );
     }
@@ -969,6 +979,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             Delivery::ForgeRead {
                 reply: READ_REPLY,
                 answer: crate::ForgeReadAnswer::Setting {
+                    combine_from: None,
                     files: Box::default(),
                     value: if has_value { Some(Box::new(ways(0))) } else { None },
                     revision: Some(revision),
@@ -1025,7 +1036,12 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             read_forge(domain, &env, sign_in, ApplicationScope::Project(PROJECT), query.clone()),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: expected, revision }
+                answer: crate::ForgeReadAnswer::Setting {
+                    combine_from: None,
+                    files: Box::default(),
+                    value: expected,
+                    revision
+                }
             }
         );
         domain.reclaim();
@@ -1265,6 +1281,7 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
         Some(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
             reply: READ_REPLY,
             answer: crate::ForgeReadAnswer::Setting {
+                combine_from: None,
                 files: Box::default(),
                 value: Some(Box::new(rule(false))),
                 revision: None
@@ -1404,7 +1421,12 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                 let expected = if good {
                     Delivery::ForgeRead {
                         reply: READ_REPLY,
-                        answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: read_value, revision },
+                        answer: crate::ForgeReadAnswer::Setting {
+                            combine_from: None,
+                            files: Box::default(),
+                            value: read_value,
+                            revision,
+                        },
                     }
                 } else {
                     Delivery::Read { reply: READ_REPLY, answer: Answer::None(Why::Unknown) }
@@ -1850,6 +1872,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
                     answer: crate::ForgeReadAnswer::Setting {
+                        combine_from: None,
                         files: Box::default(),
                         value: Some(Box::new(settings::SizedValue {
                             value: settings::Value::Follow(expected.clone()),
@@ -2312,6 +2335,82 @@ fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
             panic!("project setting read: {answer:?}")
         };
         assert_eq!(files.as_ref(), if kind == 7 { &[] } else { expected.as_ref() }, "kind {kind}");
+    }
+}
+
+fn combine_read_revision(domain: &mut Domain, env: &Env<RootLimits>, file: &[u8]) {
+    let row = forge::DotTemperRevision {
+        project: PROJECT,
+        home: CI_REPOSITORY,
+        number: COMBINE_REVISION.number,
+        commit: Some(COMBINE_REVISION.commit),
+        method: true,
+        files: Box::new([forge::DotTemperFile { path: b".temper/ways.toml".as_slice().into(), bytes: file.into() }]),
+        observed: COMBINE_REVISION.number,
+        refused: None,
+    };
+    forge::step(
+        &mut domain.forge,
+        &env.with(env.limits.forge),
+        forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
+        &mut Queue::uncapped(),
+    );
+}
+
+const COMBINE_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 3, commit: [0xab; 32] };
+const WAYS_WITH_COMBINE: &[u8] = b"offer = ['fast']\n[defaults]\ncombine = { other = 'merge' }\n";
+const KIND_LANDING: u32 = 4;
+
+#[test]
+fn only_current_landing_settings_show_the_held_combine() {
+    use jig_domain_people::{ApplicationScope, Role};
+    let (mut domain, env) = ready_reader(
+        gates_root(None, None),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    let latest = crate::ForgeRead::Setting { kind: KIND_LANDING, scope: PROJECT, number: 1 };
+    let newest = domain.engine.core().current.newest_head().clone();
+    let record = jig_domain_core::settings::Revision {
+        head: newest.clone(),
+        items: Box::default(),
+        applications: Box::default(),
+    };
+    let held = temper_engine_domain_ways::HeldCombine {
+        home: b"org/repo".as_slice().into(),
+        revision: COMBINE_REVISION,
+        main: forge::LandingCombine::Merge,
+        other: forge::LandingCombine::Merge,
+    };
+    for (file, query, expected) in [
+        (WAYS_WITH_COMBINE, latest.clone(), Some(&held)),
+        (WAYS_WITH_COMBINE, crate::ForgeRead::Setting { kind: GATES_KIND, scope: PROJECT, number: 1 }, None),
+        (
+            WAYS_WITH_COMBINE,
+            crate::ForgeRead::RevisionSetting {
+                kind: KIND_LANDING,
+                scope: PROJECT,
+                number: 1,
+                revision: newest.number,
+            },
+            None,
+        ),
+        (b"offer = ['fast']\n", latest, None),
+    ] {
+        combine_read_revision(&mut domain, &env, file);
+        let answer = read_forge_with_revision(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            query.clone(),
+            Some(&record),
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { combine_from, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}");
+        };
+        assert_eq!(combine_from.as_deref(), expected, "{query:?}");
     }
 }
 

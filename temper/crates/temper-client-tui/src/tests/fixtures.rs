@@ -279,6 +279,8 @@ fn ways_setting(drafts: bool, way: u32) -> Box<[u8]> {
     );
     value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
     wire::setting_answer(&w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
         files: List::with_capacity(0),
         revision: None,
         value: Some(writer.finish()),
