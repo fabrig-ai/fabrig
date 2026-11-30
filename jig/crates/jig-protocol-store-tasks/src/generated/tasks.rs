@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc5, 0x5a, 0x2f, 0x79, 0xf2, 0x76, 0x05, 0x06, 0x51, 0xea, 0x39, 0xca, 0x7a, 0xf0, 0x8c, 0x88, 0x28, 0x11, 0x01,
-    0x63, 0x8a, 0x84, 0x48, 0x8a, 0x65, 0xec, 0x30, 0xfc, 0xf0, 0x3f, 0xac, 0xe4,
+    0x89, 0xa6, 0x23, 0x58, 0xef, 0xbe, 0x72, 0x9b, 0x9e, 0xe0, 0x2e, 0x08, 0x1f, 0x61, 0x28, 0x8a, 0x91, 0x3f, 0x5f,
+    0xd3, 0x8a, 0x4c, 0xd2, 0xfe, 0xd8, 0xa6, 0x1d, 0x25, 0xe9, 0xbc, 0xfe, 0x4f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -130,6 +130,7 @@ pub struct Limits {
     pub task_interests_inbox: u32,
     pub task_interests_saved: u32,
     pub task_interests_notice_credits: u32,
+    pub task_interests_unrecorded_answers: u32,
     pub before_talk_started_from: u32,
     pub hot_history_question_lines: u32,
     pub hot_history_proposal_rows: u32,
@@ -268,6 +269,7 @@ pub const CEILINGS: Limits = Limits {
     task_interests_inbox: 130,
     task_interests_saved: 64,
     task_interests_notice_credits: 128,
+    task_interests_unrecorded_answers: 130,
     before_talk_started_from: 64,
     hot_history_question_lines: 128,
     hot_history_proposal_rows: 128,
@@ -406,6 +408,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_interests_inbox",
     "task_interests_saved",
     "task_interests_notice_credits",
+    "task_interests_unrecorded_answers",
     "before_talk_started_from",
     "hot_history_question_lines",
     "hot_history_proposal_rows",
@@ -548,6 +551,7 @@ impl Limits {
             self.task_interests_inbox,
             self.task_interests_saved,
             self.task_interests_notice_credits,
+            self.task_interests_unrecorded_answers,
             self.before_talk_started_from,
             self.hot_history_question_lines,
             self.hot_history_proposal_rows,
@@ -691,6 +695,7 @@ impl Limits {
             task_interests_inbox: self.task_interests_inbox.min(most),
             task_interests_saved: self.task_interests_saved.min(most),
             task_interests_notice_credits: self.task_interests_notice_credits.min(most),
+            task_interests_unrecorded_answers: self.task_interests_unrecorded_answers.min(most),
             before_talk_started_from: self.before_talk_started_from.min(most),
             hot_history_question_lines: self.hot_history_question_lines.min(most),
             hot_history_proposal_rows: self.hot_history_proposal_rows.min(most),
@@ -831,6 +836,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_INTERESTS_INBOX,
     paths::TASK_INTERESTS_SAVED,
     paths::TASK_INTERESTS_NOTICE_CREDITS,
+    paths::TASK_INTERESTS_UNRECORDED_ANSWERS,
     paths::BEFORE_TALK_STARTED_FROM,
     paths::HOT_HISTORY_QUESTION_LINES,
     paths::HOT_HISTORY_PROPOSAL_ROWS,
@@ -1808,6 +1814,7 @@ pub mod paths {
     pub const TASK_INTERESTS_EVER_TURNED: Path = Path::new("TaskInterests.ever_turned");
     pub const TASK_INTERESTS_MADE: Path = Path::new("TaskInterests.made");
     pub const TASK_INTERESTS_NOTICE_CREDITS: Path = Path::new("TaskInterests.notice_credits");
+    pub const TASK_INTERESTS_UNRECORDED_ANSWERS: Path = Path::new("TaskInterests.unrecorded_answers");
     pub const TASK_INTERESTS_TAIL: Path = Path::new("TaskInterests (tail)");
     pub const ROOM_PROJECT_PROJECT: Path = Path::new("RoomProject.project");
     pub const ROOM_PROJECT_TAIL: Path = Path::new("RoomProject (tail)");
@@ -19339,6 +19346,7 @@ pub struct TaskInterests {
     pub ever_turned: TranscriptState,
     pub made: u32,
     pub notice_credits: List<NoticeCredit>,
+    pub unrecorded_answers: List<Word>,
 }
 
 // Record: TaskInterests.
@@ -19370,11 +19378,13 @@ impl TaskInterests {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("NoticeCredit"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_interests_notice_credits), item: 24, size: size_of::<NoticeCredit>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 25] },
+        skein_codec::bounds::Node::Named("Word"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_interests_unrecorded_answers), item: 26, size: size_of::<Word>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 25, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 111;
+    pub const ENCODED_AT_ZERO: u64 = 115;
 }
 
 impl Record for TaskInterests {
@@ -19415,6 +19425,7 @@ impl Record for TaskInterests {
         field::write(field::Nested, &self.ever_turned, limits, out, paths::TASK_INTERESTS_EVER_TURNED)?;
         field::write(field::U32, &self.made, limits, out, paths::TASK_INTERESTS_MADE)?;
         field::write(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, &self.notice_credits, limits, out, paths::TASK_INTERESTS_NOTICE_CREDITS)?;
+        field::write(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 31, item: field::Nested }, &self.unrecorded_answers, limits, out, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
         Ok(())
     }
 
@@ -19436,6 +19447,7 @@ impl Record for TaskInterests {
             ever_turned: field::read(field::Nested, limits, reader, paths::TASK_INTERESTS_EVER_TURNED)?,
             made: field::read(field::U32, limits, reader, paths::TASK_INTERESTS_MADE)?,
             notice_credits: field::read(field::Sequence { limit: limits.task_interests_notice_credits.min(CEILINGS.task_interests_notice_credits), minimum: 16, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_NOTICE_CREDITS)?,
+            unrecorded_answers: field::read(field::Sequence { limit: limits.task_interests_unrecorded_answers.min(CEILINGS.task_interests_unrecorded_answers), minimum: 31, item: field::Nested }, limits, reader, paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?,
         })
     }
 }
@@ -19834,7 +19846,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1421;
+    pub const ENCODED_AT_ZERO: u64 = 1425;
 }
 
 impl Record for BeforeTalk {
@@ -19971,7 +19983,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1482;
+    pub const ENCODED_AT_ZERO: u64 = 1486;
 }
 
 impl Record for TaskRecord {
@@ -20333,7 +20345,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1401;
+    pub const ENCODED_AT_ZERO: u64 = 1405;
 }
 
 impl Record for LiveHot {
@@ -21649,7 +21661,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1483;
+    pub const ENCODED_AT_ZERO: u64 = 1487;
 }
 
 impl Record for Value {
@@ -21803,7 +21815,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1489;
+    pub const ENCODED_AT_ZERO: u64 = 1493;
 }
 
 impl Record for Row {
@@ -26037,6 +26049,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_interests_inbox,
     CEILINGS.task_interests_saved,
     CEILINGS.task_interests_notice_credits,
+    CEILINGS.task_interests_unrecorded_answers,
     CEILINGS.before_talk_started_from,
     CEILINGS.hot_history_question_lines,
     CEILINGS.hot_history_proposal_rows,
