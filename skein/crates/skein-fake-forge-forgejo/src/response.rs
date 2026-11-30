@@ -162,6 +162,7 @@ pub fn follow(request: &Request, answer: &Answer) -> Result<Option<(a::Read, Sel
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::DeleteBranch { .. } => return Ok(None),
     };
     Ok(Some(next))
@@ -233,6 +234,7 @@ pub fn select(config: &Config, request: &Request, range: Option<Range>) -> Resul
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Tree { .. }
         | Request::WorkflowRuns { .. }
         | Request::Dispatch { .. }
@@ -319,6 +321,7 @@ fn status(request: &Request) -> u16 {
         | crate::Route::Artifacts
         | crate::Route::ArtifactZip
         | crate::Route::Commits
+        | crate::Route::History
         | crate::Route::Compare
         | crate::Route::Contents
         | crate::Route::Raw
@@ -464,7 +467,7 @@ pub fn answer(
     select: &Select,
     answer: &Answer,
 ) -> Result<Reply, a::Error> {
-    bounded::answer(config, limits, answer).ok_or(a::Error::TooLarge)?;
+    bounded::answer(config, limits, request, answer).ok_or(a::Error::TooLarge)?;
     match answer {
         Answer::Artifact { artifact, .. } => {
             let Request::ArtifactZip { .. } = request else {
@@ -843,7 +846,7 @@ mod bounded {
     }
     /// The temporary document's arrays, text and user objects fit one encoded-answer budget.
     #[expect(clippy::too_many_lines, reason = "each domain answer explicitly prices its temporary document")]
-    pub fn answer(config: &Config, limits: &Limits, answer: &a::Answer) -> Option<()> {
+    pub fn answer(config: &Config, limits: &Limits, request: &super::Request, answer: &a::Answer) -> Option<()> {
         let mut user = 21usize;
         for (_, login) in &config.users {
             user = user.max(login.len());
@@ -926,7 +929,12 @@ mod bounded {
                 }
             }
             a::Answer::Commits { commits } => {
-                for commit in commits {
+                let priced = if let super::Request::History { page, .. } = request {
+                    super::answers::history_page(config, *page, commits)
+                } else {
+                    commits
+                };
+                for commit in priced {
                     let parents = commit.parents.len().checked_mul(size_of::<skein_forge::forgejo::id::ObjectId>())?;
                     budget.row(commit.message.len().checked_add(parents)?)?;
                 }

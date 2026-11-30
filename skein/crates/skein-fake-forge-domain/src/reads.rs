@@ -70,6 +70,7 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
                 Some(_) | None => Err(Error::Missing(What::File)),
             }
         }
+        Read::History { head } => crate::reports::history(domain, repository, *head),
         Read::Commits { before, after } => crate::reports::commits(domain, repository, limits, *before, *after),
         Read::ListingPermission => Err(Error::Refused),
         Read::Locate => Ok(Answer::Located { id: repository.id }),

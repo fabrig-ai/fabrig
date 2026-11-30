@@ -55,6 +55,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => {
@@ -178,6 +179,7 @@ impl Plan {
                 | Read::File { .. }
                 | Read::Compare { .. }
                 | Read::Commits { .. }
+                | Read::History { .. }
                 | Read::PullFiles { .. }
                 | Read::Protection { .. }
                 | Read::Job { .. },
@@ -228,6 +230,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => return Err(api::Error::InvalidAnswer),
@@ -269,6 +272,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => return Err(api::Error::InvalidAnswer),
@@ -323,6 +327,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => Err(api::Error::InvalidAnswer),

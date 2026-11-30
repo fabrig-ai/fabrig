@@ -248,7 +248,8 @@ fn shared_resource(op: &Op) -> Option<crate::What> {
         | Read::Run { .. }
         | Read::Tree { .. }
         | Read::Artifact { .. }
-        | Read::Commits { .. } => None,
+        | Read::Commits { .. }
+        | Read::History { .. } => None,
     }
 }
 /// Each admitted asker occupies a slot, even when its request is shared (client.md, 5).

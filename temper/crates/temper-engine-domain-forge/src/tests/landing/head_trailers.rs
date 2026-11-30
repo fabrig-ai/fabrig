@@ -41,6 +41,7 @@ fn page(d: &mut Domain, commits: Box<[CommitMessage]>, more: bool) -> Box<[Reque
 
 fn head() -> CommitMessage {
     CommitMessage {
+        time: 0,
         id: fixtures::HEAD,
         parents: Box::new([OTHER]),
         message: b"Keep the look request\n\nLook-request: usage-model-week\nLook-landed: usage-model-week"
@@ -51,6 +52,7 @@ fn head() -> CommitMessage {
 
 fn earlier() -> CommitMessage {
     CommitMessage {
+        time: 0,
         id: OTHER,
         parents: Box::new([fixtures::BASE]),
         message: b"An earlier commit\n\nLook-request: not-the-head".as_slice().into(),

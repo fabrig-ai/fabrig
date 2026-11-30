@@ -275,7 +275,12 @@ fn a_head_contained_in_its_base_ends_without_rereading_the_pair() {
                 &env,
                 call,
                 Ok(Answer::Commits {
-                    commits: Box::new([CommitMessage { id: tip, parents: Box::new([]), message: Box::new([]) }]),
+                    commits: Box::new([CommitMessage {
+                        time: 0,
+                        id: tip,
+                        parents: Box::new([]),
+                        message: Box::new([]),
+                    }]),
                     more: false,
                 }),
             );
@@ -2082,6 +2087,7 @@ fn a_catch_up_without_a_merge_job_holds_on_the_reason() {
             &clock,
             Ok(skein_forge::api::Answer::Commits {
                 commits: Box::new([skein_forge::api::CommitMessage {
+                    time: 0,
                     id: fixtures::HEAD,
                     parents: Box::new([]),
                     message: Box::new([]),
@@ -2558,6 +2564,7 @@ fn decide_update_again(d: &mut Domain, preparing: bool, updates: u32) {
         call,
         Ok(Answer::Commits {
             commits: Box::new([CommitMessage {
+                time: 0,
                 id: fixtures::BASE,
                 parents: Box::new([fixtures::HEAD]),
                 message: b"base ahead".as_slice().into(),
@@ -3100,7 +3107,12 @@ fn failed_head_jobs_are_read_once_and_only_runner_faults_run_again() {
                     commits: if before == fixtures::HEAD {
                         Box::new([])
                     } else {
-                        Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
+                        Box::new([CommitMessage {
+                            time: 0,
+                            id: fixtures::HEAD,
+                            parents: Box::new([]),
+                            message: Box::new([]),
+                        }])
                     },
                     more: false,
                 },
@@ -3318,6 +3330,7 @@ fn a_containment_landing_withdraws_its_pending_merge() {
         fixtures::checks(skein_forge::api::Check::Passed),
         Answer::Commits {
             commits: Box::new([CommitMessage {
+                time: 0,
                 id: fixtures::BASE,
                 parents: Box::new([fixtures::HEAD]),
                 message: Box::new([]),
@@ -4141,6 +4154,7 @@ fn a_stale_preparation_reads_the_new_base_beside_its_pin_and_replans() {
         call,
         Ok(Answer::Commits {
             commits: Box::new([CommitMessage {
+                time: 0,
                 id: fixtures::BASE,
                 parents: Box::new([]),
                 message: b"pin ahead".as_slice().into(),

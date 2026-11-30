@@ -112,6 +112,7 @@ pub fn run() {
         repository: REPOSITORY.into(),
         installation: inputs.installation,
         prefix: inputs.prefix.clone(),
+        document_ref: None,
     });
     let result = story(&inputs, &relay);
     relay.quiesce();
@@ -130,6 +131,57 @@ pub fn run() {
         panic!("{failed}");
     }
     assert!(relay.refused().is_empty(), "relay refusals: {:?}", relay.refused());
+}
+
+/// Runs only the full-ref proof on the same owner, App and guarded repository.
+pub fn documents_proof() {
+    let scratch =
+        PathBuf::from(temper_test_env::value(&temper_test_env::TMPDIR).expect("run through proof-live-github.sh"));
+    let inputs = Inputs::read(&scratch);
+    inputs.manifest(false).unwrap_or_else(|why| panic!("{why}"));
+    let reference = format!("refs/temper/temper/live-{}/d2", inputs.run);
+    let mut relay = Relay::start(Guard {
+        owner: inputs.owner.clone(),
+        repository: REPOSITORY.into(),
+        installation: inputs.installation,
+        prefix: inputs.prefix.clone(),
+        document_ref: Some(reference.clone()),
+    });
+    let result = verify_documents(&inputs, &relay, &reference);
+    relay.quiesce();
+    let cleanup = teardown(&inputs, &relay);
+    result.and(cleanup).unwrap_or_else(|why| panic!("{why}"));
+    assert!(relay.refused().is_empty(), "relay refusals: {:?}", relay.refused());
+}
+
+fn verify_documents(inputs: &Inputs, relay: &Relay, reference: &str) -> Result<(), String> {
+    use crate::documents_refs::{NAME, Probe, Read};
+    let (auth, _) = mint_verifier(inputs, relay)?;
+    let token = std::str::from_utf8(auth.strip_prefix(b"Bearer ").ok_or("installation bearer")?)
+        .map_err(|_| "installation bearer")?;
+    let api = inputs.base();
+    if ask(relay, &auth, &api)?["private"] != false {
+        return Err("the GitHub documents proof needs a public probe for its web permalink".into());
+    }
+    let web = format!("/{}/{REPOSITORY}", inputs.owner);
+    Probe {
+        git: &inputs.git,
+        scratch: &inputs.scratch,
+        remote: &format!("http://{}{web}.git", relay.git),
+        reference,
+        branch: &format!("{}documents-control", inputs.prefix),
+        run: &inputs.run,
+    }
+    .prove("x-access-token", token, |read| {
+        match read {
+            Read::File(head) => relay.ask("GET", &format!("{api}/contents/{NAME}?ref={head}"), &auth, b""),
+            Read::Web(head) => relay.file_permalink(&format!("{web}/blob/{head}/{NAME}")),
+            Read::Runs(head) => {
+                relay.ask("GET", &format!("{api}/actions/runs?head_sha={head}&per_page=50"), &auth, b"")
+            }
+        }
+        .map_err(|_| "GitHub proof request through relay failed".into())
+    })
 }
 
 #[expect(clippy::must_use_candidate, reason = "the fixture callers assert on the returned observations")]

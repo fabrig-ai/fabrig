@@ -230,7 +230,15 @@ fn range_fields(node: super::commits::Node) -> &'static [Field] {
                 ]
             }
         }
-        C::Message => const { &[field(b"message", Read::Body)] },
+        C::Message => {
+            const {
+                &[
+                    field(b"message", Read::Body),
+                    field(b"committer", Read::Container(Role::Document(Node::Range(C::Committer)))),
+                ]
+            }
+        }
+        C::Committer => const { &[field(b"date", Read::Text)] },
         C::Parent => const { &[field(b"sha", Read::Text)] },
         C::Rows | C::Parents => &[],
     }
@@ -240,7 +248,7 @@ fn range_element(node: super::commits::Node) -> Option<Role> {
     match node {
         C::Rows => Some(Role::Document(Node::Range(C::Commit))),
         C::Parents => Some(Role::Document(Node::Range(C::Parent))),
-        C::Comparison | C::Commit | C::Message | C::Parent => None,
+        C::Comparison | C::Commit | C::Message | C::Committer | C::Parent => None,
     }
 }
 fn issue_fields() -> &'static [Field] {
@@ -743,6 +751,7 @@ impl Walk {
             document::Kind::EntryRows => Node::EntryRows,
             document::Kind::FileRows => Node::FileRows,
             document::Kind::Compare => Node::Compare,
+            document::Kind::CommitRows => Node::Range(super::commits::Node::Rows),
             document::Kind::ReviewRows => Node::ReviewRows,
             document::Kind::RemarkRows => Node::RemarkRows,
             document::Kind::CollaboratorRows => Node::CollaboratorRows,

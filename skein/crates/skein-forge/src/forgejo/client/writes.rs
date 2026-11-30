@@ -157,6 +157,7 @@ fn target(request: &Request, out: &mut Target) -> (Method, bool) {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -342,6 +343,7 @@ fn write(json: &mut Encoder, request: &Request) {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }

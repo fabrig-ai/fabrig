@@ -329,7 +329,7 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
         (
             Read::Commits { before: BASE, after: HEAD, page: 1 },
             Answer::Commits {
-                commits: Box::new([CommitMessage { id: HEAD, parents: Box::new([]), message: Box::new([]) }]),
+                commits: Box::new([CommitMessage { time: 0, id: HEAD, parents: Box::new([]), message: Box::new([]) }]),
                 more: false,
             },
         ),

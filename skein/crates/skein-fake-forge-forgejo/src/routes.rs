@@ -122,6 +122,7 @@ pub fn repository(config: &Config, request: &Request) -> Option<Box<[u8]>> {
         | Request::Artifacts { at, .. }
         | Request::ArtifactZip { at, .. }
         | Request::Commits { at, .. }
+        | Request::History { at, .. }
         | Request::JobLog { at, .. }
         | Request::CreateIssue { at, .. }
         | Request::OpenPull { at, .. }
@@ -285,6 +286,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let (page, limit) = page(config, *p);
             Read::PullFiles { number: *number, page, limit }
         }
+        Request::History { head, .. } => Read::History { head: commit(head).ok_or(missing)? },
         Request::Commits { before, after, .. } | Request::Compare { before, after, files: false, .. } => {
             Read::Commits { before: commit(before).ok_or(missing)?, after: commit(after).ok_or(missing)? }
         }
@@ -470,6 +472,7 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::JobLog { .. } => Err(a::Error::Refused),
     }
 }

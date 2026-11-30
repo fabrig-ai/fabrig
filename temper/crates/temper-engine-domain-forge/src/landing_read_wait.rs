@@ -195,6 +195,7 @@ fn name(read: Option<&Read>) -> &'static [u8] {
         Some(Read::Tree { .. }) => b"tree",
         Some(Read::Artifact { .. }) => b"artifact",
         Some(Read::Commits { .. }) => b"commits",
+        Some(Read::History { .. }) => b"history",
     }
 }
 

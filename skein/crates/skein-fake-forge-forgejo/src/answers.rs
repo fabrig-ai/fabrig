@@ -231,6 +231,7 @@ fn pull_answer(config: &Config, setup: &Store, request: &Request, value: &a::Pul
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -315,6 +316,7 @@ fn checks(config: &Config, setup: &Store, request: &Request, values: &[a::CheckS
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -421,20 +423,20 @@ pub fn read(config: &Config, setup: &Store, request: &Request, answer: &a::Answe
             Ok(Answer::Artifacts(out.into_boxed()))
         }
         a::Answer::Commits { commits } => {
-            let mut out = List::with_capacity(u32::try_from(commits.len()).expect("domain bound"));
-            for value in commits.iter().rev() {
-                let mut parents = List::with_capacity(u32::try_from(value.parents.len()).expect("bounded parents"));
-                for id in &value.parents {
-                    parents.push(routes::object(*id)).expect("one id per parent");
+            if let Request::History { page, .. } = request {
+                let rows = history_page(config, *page, commits);
+                let mut out = List::with_capacity(u32::try_from(rows.len()).expect("bounded history page"));
+                for value in rows {
+                    out.push(commit_message(value)).expect("page capacity");
                 }
-                out.push(d::CommitMessage {
-                    id: routes::object(value.id),
-                    parents: parents.into_boxed(),
-                    message: value.message.clone(),
-                })
-                .expect("one row per commit");
+                Ok(Answer::History(out.into_boxed()))
+            } else {
+                let mut out = List::with_capacity(u32::try_from(commits.len()).expect("domain bound"));
+                for value in commits.iter().rev() {
+                    out.push(commit_message(value)).expect("one row per commit");
+                }
+                Ok(Answer::Commits { commits: out.into_boxed() })
             }
-            Ok(Answer::Commits { commits: out.into_boxed() })
         }
         a::Answer::Settings(settings) => repository(config, request, settings),
         a::Answer::Items { items, .. } => {
@@ -604,6 +606,7 @@ fn collaborators(
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -752,4 +755,29 @@ fn job_status(job: &a::Job) -> d::StepStatus {
         Some(a::JobWait::Needs) => d::StepStatus::Blocked,
         None => action_status(job.state, job.conclusion),
     }
+}
+
+fn commit_message(value: &a::CommitMessage) -> d::CommitMessage {
+    let mut parents = List::with_capacity(u32::try_from(value.parents.len()).expect("bounded parents"));
+    for id in &value.parents {
+        parents.push(routes::object(*id)).expect("one id per parent");
+    }
+    d::CommitMessage {
+        id: routes::object(value.id),
+        time: value.time,
+        parents: parents.into_boxed(),
+        message: value.message.clone(),
+    }
+}
+
+/// A history answer's page, shared by the bound check and the document projection.
+pub(crate) fn history_page<'a>(
+    config: &Config,
+    page: skein_forge::forgejo::request::Page,
+    commits: &'a [a::CommitMessage],
+) -> &'a [a::CommitMessage] {
+    let (page, size) = routes::page(config, page);
+    let start = usize_of(page.saturating_sub(1).saturating_mul(size)).min(commits.len());
+    let end = start.saturating_add(usize_of(size)).min(commits.len());
+    commits.get(start..end).expect("page clipped to the commit list")
 }

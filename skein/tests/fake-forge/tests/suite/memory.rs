@@ -465,8 +465,8 @@ fn fill(forge: &mut Measured, index: u64, first: u64) {
     }
 }
 
-// Bounds the filled domain's held heap and step peaks, including calls and hooks.
-const FILLED_FORGE_PEAK_CEILING: u64 = 87_000;
+// Peak 87,274 bytes with commit times and retained range answers, plus a quarter, rounded up.
+const FILLED_FORGE_PEAK_CEILING: u64 = 110_000;
 
 #[test]
 #[expect(

@@ -78,7 +78,7 @@ pub fn decoder(kind: Kind, limits: &Limits) -> Decoder {
         collaborator: people::collaborator(),
         reviews: reviews::State::new(),
         files: files::State::new(limits.inner),
-        commits: commits::State::new(0),
+        commits: commits::State::new(if kind == Kind::CommitRows { limits.inner } else { 0 }),
         commit_range: false,
         protection: protection::State::new(limits.inner),
         repository: document::Repository {
@@ -158,6 +158,7 @@ pub fn kind(request: &Request) -> Option<Kind> {
         Request::Job { .. } => Kind::Job,
         Request::PullFiles { .. } => Kind::FileRows,
         Request::Compare { .. } | Request::Commits { .. } => Kind::Compare,
+        Request::History { .. } => Kind::CommitRows,
         Request::Reviews { .. } => Kind::ReviewRows,
         Request::ReviewComments { .. } => Kind::RemarkRows,
         Request::Collaborators { .. } => Kind::CollaboratorRows,
@@ -445,6 +446,7 @@ impl Decoder {
                     | Kind::CheckRuns
                     | Kind::BranchRows
                     | Kind::IssueRows
+                    | Kind::CommitRows
                     | Kind::CommentRows => Document::Rows,
                     Kind::Issue => Document::Issue(self.issues.document()),
                     Kind::Error => Document::Error(document::Refusal {

@@ -237,6 +237,7 @@ impl State {
             | Kind::PullGraphql
             | Kind::User
             | Kind::Compare
+            | Kind::CommitRows
             | Kind::EntryRows
             | Kind::FileRows
             | Kind::ReviewRows

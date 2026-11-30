@@ -554,6 +554,7 @@ impl BodyDecoder {
                 | Request::Artifacts { .. }
                 | Request::ArtifactZip { .. }
                 | Request::Commits { .. }
+                | Request::History { .. }
                 | Request::Raw { .. }
                 | Request::Tree { .. }
                 | Request::WorkflowRuns { .. }
@@ -774,6 +775,7 @@ impl BodyDecoder {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }
@@ -846,6 +848,7 @@ impl BodyDecoder {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }

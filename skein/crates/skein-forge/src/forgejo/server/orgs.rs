@@ -140,6 +140,7 @@ pub(super) fn write(json: &mut Encoder, answer: &super::Answer) {
         | super::Answer::Permission(_)
         | super::Answer::Tree { .. }
         | super::Answer::Commits { .. }
+        | super::Answer::History(_)
         | super::Answer::CombinedStatus { .. } => unreachable!("organization answer selection"),
     }
 }

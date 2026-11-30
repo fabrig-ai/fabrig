@@ -275,6 +275,10 @@ fn put_git(out: &mut Sink, git: &Git) {
                     out.u64(*commit);
                 }
                 Want::Default => out.u8(2),
+                Want::Ref(reference) => {
+                    out.u8(3);
+                    out.bytes(reference);
+                }
             }
         }
         Git::Push { branch, commit, expected } => {
@@ -287,6 +291,12 @@ fn put_git(out: &mut Sink, git: &Git) {
             out.u8(3);
             out.bytes(branch);
             out.u64(*commit);
+        }
+        Git::PushRef { reference, commit, expected } => {
+            out.u8(5);
+            out.bytes(reference);
+            out.u64(*commit);
+            out.optional_u64(*expected);
         }
         Git::PushNew { branch, commit } => {
             out.u8(4);
@@ -303,6 +313,7 @@ fn get_git(input: &mut Reader<'_>, limits: &Limits) -> Result<Git, Refusal> {
                 0 => Want::Branch(bytes(input, limits.name_bytes, "fetch branch")?),
                 1 => Want::Commit(u64(input)?),
                 2 => Want::Default,
+                3 => Want::Ref(bytes(input, limits.name_bytes, "fetch ref")?),
                 _tag => return Err(Refusal::Malformed("fetch target")),
             };
             Ok(Git::Fetch { want })
@@ -314,6 +325,11 @@ fn get_git(input: &mut Reader<'_>, limits: &Limits) -> Result<Git, Refusal> {
         }),
         3 => Ok(Git::Create { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
         4 => Ok(Git::PushNew { branch: bytes(input, limits.name_bytes, "create branch")?, commit: u64(input)? }),
+        5 => Ok(Git::PushRef {
+            reference: bytes(input, limits.name_bytes, "push ref")?,
+            commit: u64(input)?,
+            expected: optional_u64(input)?,
+        }),
         _tag => Err(Refusal::Malformed("landing git")),
     }
 }

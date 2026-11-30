@@ -63,6 +63,7 @@ pub enum Kind {
     ReviewRows,
     /// A comparison envelope with streamed commits and filenames.
     Compare,
+    CommitRows,
     EntryRows,
     FileRows,
     Error,

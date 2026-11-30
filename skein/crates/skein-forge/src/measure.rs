@@ -81,6 +81,7 @@ fn read(value: &Read) -> Option<u64> {
         Read::PullFor { head, base } => bytes(head)?.checked_add(bytes(base)?),
         Read::Branch { branch } | Read::Protection { branch } => bytes(branch),
         Read::Commits { .. }
+        | Read::History { .. }
         | Read::Run { .. }
         | Read::Tree { .. }
         | Read::Items { .. }

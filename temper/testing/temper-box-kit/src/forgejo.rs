@@ -106,6 +106,38 @@ impl Throwaway {
         Self::start_bare(scratch).with_repository(scratch, sleep_seconds, &workflow("'temper/**'"))
     }
 
+    /// A public local fixture with a workflow on every push (documents/README.md, 9).
+    pub fn documents_proof(scratch: &Scratch) -> Result<(), String> {
+        use crate::documents_refs::{NAME, Probe, Read};
+        let workflow = format!("on: [push]\n{CHECK_JOB}");
+        let forge = Self::start_bare(scratch).with_repository(scratch, 0, &workflow);
+        let person = forge.person.as_ref().expect("fixture person");
+        request(&forge.instance, person, "PATCH", "/api/v1/orgs/acme", &json!({"visibility":"public"}), 200);
+        request(&forge.instance, person, "PATCH", "/api/v1/repos/acme/widget", &json!({"private":false}), 200);
+        let result = Probe {
+            git: std::path::Path::new("git"),
+            scratch: scratch.path(),
+            remote: &format!("{}/acme/widget.git", forge.instance.base()),
+            reference: "refs/temper/temper/1/d2",
+            branch: "temper/documents-control",
+            run: "owned-forgejo",
+        }
+        .prove("ada", person.value(), |read| {
+            let (path, token) = match read {
+                Read::File(head) => (format!("/api/v1/repos/acme/widget/contents/{NAME}?ref={head}"), Some(person)),
+                Read::Web(head) => (format!("/acme/widget/src/commit/{head}/{NAME}"), None),
+                Read::Runs(head) => {
+                    (format!("/api/v1/repos/acme/widget/actions/runs?head_sha={head}&page=1&limit=50"), Some(person))
+                }
+            };
+            let answer =
+                forge.instance.exchange(&Outgoing::get(&path, token)).map_err(|_| "Forgejo proof request failed")?;
+            Ok((answer.status, answer.body))
+        });
+        forge.stop();
+        result
+    }
+
     /// Keep the test's delivery receiver bound before configuring Forgejo's hook.
     #[must_use]
     pub fn start_receiving(scratch: &Scratch) -> (Self, TcpListener) {

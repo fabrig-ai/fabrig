@@ -331,7 +331,7 @@ fn recorded_merge_recovery_matches_the_merge_commit_not_just_the_head() {
 
 #[test]
 fn update_recovery_proves_the_requested_base_is_an_ancestor() {
-    let listed = api::CommitMessage { id: [2; 32], parents: Box::new([]), message: Box::new([]) };
+    let listed = api::CommitMessage { time: 0, id: [2; 32], parents: Box::new([]), message: Box::new([]) };
     for (answer, proved) in [
         (Ok(Answer::Commits { commits: Box::new([]), more: false }), Some(true)),
         (Ok(Answer::Commits { commits: Box::new([listed.clone()]), more: false }), Some(false)),

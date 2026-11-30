@@ -65,6 +65,12 @@ struct Body {
     ended: bool,
 }
 #[derive(Debug)]
+struct IgnoredPush {
+    forge: u16,
+    repository: u64,
+}
+
+#[derive(Debug)]
 pub struct Hooked {
     socket: Token,
     pub(super) deadline: Time,
@@ -74,6 +80,7 @@ pub struct Hooked {
     json: Tokenizer,
     json_events: Queue<json::Event>,
     json_down: Queue<Down>,
+    ignored_push: Option<IgnoredPush>,
     state: State,
 }
 impl Hooked {
@@ -91,6 +98,7 @@ impl Hooked {
             json: Tokenizer::new(&limits::hook_documents(&env.limits).json),
             json_events: Queue::uncapped(),
             json_down: Queue::uncapped(),
+            ignored_push: None,
             state: State::Head {
                 until: accepted.saturating_add(env.limits.hook_deadline),
                 held: Hint { value: None, offer: HintState::Awaited },
@@ -246,11 +254,14 @@ impl Hooked {
         } else {
             204
         };
-        if status == 204 {
-            body.held.value = match body.decoded {
-                Some(delivery) => hint::hint(body.forge, word, &delivery),
-                None => None,
-            };
+        if status == 204
+            && let Some(delivery) = body.decoded
+        {
+            if let Some(repository) = delivery.ignored_push() {
+                self.ignored_push = Some(IgnoredPush { forge: body.forge, repository });
+            } else {
+                body.held.value = hint::hint(body.forge, word, &delivery);
+            }
         }
         self.respond(env, status);
         State::Answering { until: body.until, held: body.held, next: None }
@@ -284,6 +295,7 @@ impl Hooked {
             State::Closing(_) => return !self.sent(),
         };
         work || !self.below.is_empty()
+            || self.ignored_push.is_some()
             || !self.json_events.is_empty()
             || !self.json_down.is_empty()
             || hint.offer == HintState::Ready && hint.value.is_some()
@@ -304,6 +316,13 @@ impl Hooked {
         for _ in 0_u32..64 {
             if let Some(down) = self.below.pop() {
                 io.push(skein_io::Request::Stream { stream: self.socket, down });
+                continue;
+            }
+            if let Some(push) = self.ignored_push.take() {
+                up.push(Event::Fact {
+                    forge: push.forge,
+                    fact: crate::Fact::IgnoredPush { repository: push.repository },
+                });
                 continue;
             }
             if let Some(held) = self.held()

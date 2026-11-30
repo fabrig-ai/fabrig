@@ -710,6 +710,7 @@ fn missing_scope(request: &Request, scopes: &Scopes) -> Option<&'static [u8]> {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::ChangeFiles { .. }
@@ -838,6 +839,7 @@ fn table(service: &Service, request: &Request, user: u64) -> Option<documents::A
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }

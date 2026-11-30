@@ -78,6 +78,7 @@ impl Plan {
     pub fn begin(&mut self, bounds: Bounds, _word: &[u8], tables: &mut Tables) -> Result<Step, api::Error> {
         let state = core::mem::replace(&mut self.state, State::Ended);
         let (state, step) = match state {
+            State::New { read: api::Read::History { page: 0, .. } } => return Err(api::Error::Empty),
             State::New { read: api::Read::Branches { ref prefix } } if prefix.is_empty() => {
                 return Err(api::Error::Empty);
             }
@@ -170,6 +171,11 @@ impl Plan {
                     return Err(api::Error::Empty);
                 }
                 let plan = super::commits::Plan::new(before, after, page, row, bounds)?;
+                let step = plan.begin();
+                return Ok((State::Delegated(Box::new(Delegate::Commits(plan))), step));
+            }
+            api::Read::History { head, page } => {
+                let plan = super::commits::Plan::history(head, page, row, bounds)?;
                 let step = plan.begin();
                 return Ok((State::Delegated(Box::new(Delegate::Commits(plan))), step));
             }

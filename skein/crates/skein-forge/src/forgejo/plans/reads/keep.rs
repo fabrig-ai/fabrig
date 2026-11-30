@@ -84,6 +84,7 @@ pub(super) fn page_bound(request: &Request) -> Option<u32> {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::Run { .. }
         | Request::Job { .. }

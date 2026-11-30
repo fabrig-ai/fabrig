@@ -87,6 +87,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::Compare { .. }
         | Request::Contents { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
         | Request::WorkflowRuns { .. }
@@ -145,6 +146,7 @@ pub fn decoder(request: &Request, limits: &Limits) -> Option<Decoder> {
     let kind = match request {
         Request::Artifacts { .. } => Kind::Action(ActionKind::Artifacts),
         Request::Commits { .. } => Kind::File(FileKind::Range),
+        Request::History { .. } => Kind::File(FileKind::Messages),
         Request::CreateFile { .. } | Request::ChangeFiles { .. } => Kind::Setup(setup::SetupKind::CreatedFile),
         Request::CreateRepository { .. } | Request::Migrate { .. } => Kind::Setup(setup::SetupKind::CreatedRepository),
         Request::Org { .. } | Request::CreateOrg { .. } => Kind::Setup(setup::SetupKind::Org),

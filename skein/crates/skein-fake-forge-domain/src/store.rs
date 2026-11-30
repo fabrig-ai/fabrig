@@ -41,6 +41,7 @@ pub(crate) struct Repository {
     /// The last number given to an item.
     pub(crate) numbered: u64,
     pub(crate) branches: Map<Box<[u8]>, u64>,
+    pub(crate) refs: Map<Box<[u8]>, u64>,
     /// The commits it has: what its branches reach, and what was pushed or
     /// merged.
     pub(crate) has: Set<u64>,
@@ -196,6 +197,7 @@ impl Repository {
             comments: Map::with_capacity(limits::comments(limits).unwrap_or(u32::MAX)),
             numbered: 0,
             branches: Map::with_capacity(limits.branches),
+            refs: Map::with_capacity(limits.branches),
             has: Set::with_capacity(limits.commits),
             runs: Map::with_capacity(limits.statuses),
             run_number: 0,

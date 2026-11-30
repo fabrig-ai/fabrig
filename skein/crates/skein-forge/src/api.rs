@@ -227,6 +227,11 @@ pub enum Read {
         name: Box<[u8]>,
         max_bytes: u32,
     },
+    /// `head` and its ancestors, newest first, in pages from 1.
+    History {
+        head: Commit,
+        page: u32,
+    },
     /// The commits after `before` up to `after`, oldest first, pages from 1.
     Commits {
         before: Commit,
@@ -823,10 +828,12 @@ pub enum TreeEntryKind {
     Commit,
 }
 
-/// One commit of a range, with its parents and its whole message.
+/// One commit with its parents and its whole message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CommitMessage {
     pub id: Commit,
+    /// Committer time in seconds since the Unix epoch.
+    pub time: u64,
     pub parents: Box<[Commit]>,
     pub message: Box<[u8]>,
 }

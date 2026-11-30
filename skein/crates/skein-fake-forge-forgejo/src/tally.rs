@@ -65,6 +65,7 @@ pub enum Route {
     Artifacts,
     ArtifactZip,
     Commits,
+    History,
     Contents,
     Raw,
     Tree,
@@ -145,6 +146,7 @@ impl Route {
             | Self::Artifacts
             | Self::ArtifactZip
             | Self::Commits
+            | Self::History
             | Self::Compare
             | Self::Contents
             | Self::Raw
@@ -227,6 +229,7 @@ pub fn route(request: &Request) -> Route {
         Request::PullFiles { .. } => Route::PullFiles,
         Request::Artifacts { .. } => Route::Artifacts,
         Request::ArtifactZip { .. } => Route::ArtifactZip,
+        Request::History { .. } => Route::History,
         Request::Commits { .. } | Request::Compare { files: false, .. } => Route::Commits,
         Request::Compare { files: true, .. } => Route::Compare,
         Request::Contents { .. } => Route::Contents,

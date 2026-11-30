@@ -152,6 +152,7 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
             json.array_end();
         }
         Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Tree { .. }
         | Answer::Error(_)
         | Answer::Comment(_)

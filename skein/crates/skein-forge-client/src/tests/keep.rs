@@ -1232,7 +1232,8 @@ fn drain_kept_reads(h: &mut Harness) -> Box<[Read]> {
             | Read::Run { .. }
             | Read::Tree { .. }
             | Read::Artifact { .. }
-            | Read::Commits { .. } => panic!("unexpected keeping phase"),
+            | Read::Commits { .. }
+            | Read::History { .. } => panic!("unexpected keeping phase"),
         };
         h.answer(sent, answer);
     }
@@ -1307,7 +1308,8 @@ fn is_listing(read: &Read) -> bool {
         | Read::Run { .. }
         | Read::Tree { .. }
         | Read::Artifact { .. }
-        | Read::Commits { .. } => false,
+        | Read::Commits { .. }
+        | Read::History { .. } => false,
     }
 }
 

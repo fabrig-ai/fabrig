@@ -158,6 +158,7 @@ pub fn expected(answer: Answer) -> Document {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Permission(_)
         | Answer::Org(_)
         | Answer::CreatedRepository(_)

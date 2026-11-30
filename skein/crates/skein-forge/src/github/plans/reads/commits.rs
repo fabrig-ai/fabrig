@@ -6,7 +6,7 @@ use skein_lib::{List, len_u64, usize_of};
 
 impl Plan {
     pub(super) fn commits_admission(&mut self, bounds: Bounds) -> Result<(), api::Error> {
-        let Read::Commits { page, .. } = self.read else {
+        let (Read::Commits { page, .. } | Read::History { page, .. }) = self.read else {
             return Err(api::Error::InvalidAnswer);
         };
         if page == 0 {
@@ -18,25 +18,55 @@ impl Plan {
         Ok(())
     }
     pub(super) fn commits_initial(&mut self) -> Result<Step, api::Error> {
-        let Read::Commits { before, after, page } = self.read else {
-            return Err(api::Error::InvalidAnswer);
-        };
         let row = self.row.as_ref().ok_or(api::Error::InvalidAnswer)?;
+        let (request, comparison) = match self.read {
+            Read::Commits { before, after, page } => (
+                Request::Commits {
+                    owner: row.owner.clone(),
+                    name: row.name.clone(),
+                    before,
+                    after,
+                    page,
+                    per_page: self.limit,
+                },
+                Comparison::Commits,
+            ),
+            Read::History { head, page } => (
+                Request::History { owner: row.owner.clone(), name: row.name.clone(), head, page, per_page: self.limit },
+                Comparison::Full,
+            ),
+            Read::Locate { .. }
+            | Read::Settings
+            | Read::Branch { .. }
+            | Read::Branches { .. }
+            | Read::Items { .. }
+            | Read::Item { .. }
+            | Read::Pull { .. }
+            | Read::PullFor { .. }
+            | Read::Checks { .. }
+            | Read::Statuses { .. }
+            | Read::Permission { .. }
+            | Read::Collaborators { .. }
+            | Read::Remarks { .. }
+            | Read::Reviews { .. }
+            | Read::File { .. }
+            | Read::Compare { .. }
+            | Read::PullFiles { .. }
+            | Read::Protection { .. }
+            | Read::Job { .. } => return Err(api::Error::InvalidAnswer),
+        };
         self.stage = Stage::Compare;
         self.response = Response::Head;
-        Ok(Step::Send(Exchange {
-            request: Request::Commits {
-                owner: row.owner.clone(),
-                name: row.name.clone(),
-                before,
-                after,
-                page,
-                per_page: self.limit,
-            },
-            retention: None,
-            comparison: Comparison::Commits,
-        }))
+        Ok(Step::Send(Exchange { request, retention: None, comparison }))
     }
+    pub(super) fn history_done(&mut self, bounds: Bounds) -> Result<Option<Step>, api::Error> {
+        if self.stage != Stage::Compare {
+            return Err(api::Error::InvalidAnswer);
+        }
+        let Response::Body { next } = self.response else { return Err(api::Error::InvalidAnswer) };
+        self.finish_commits(next, bounds)
+    }
+
     pub(super) fn commit_row(&mut self, row: document::Row, bounds: Bounds) -> Result<(), api::Error> {
         if self.stage != Stage::Compare {
             return Err(api::Error::InvalidAnswer);
@@ -85,6 +115,9 @@ impl Plan {
         if (!next && comparison.total_commits != end) || (next && comparison.total_commits <= end) {
             return Err(api::Error::InvalidAnswer);
         }
+        self.finish_commits(next, bounds)
+    }
+    fn finish_commits(&mut self, next: bool, bounds: Bounds) -> Result<Option<Step>, api::Error> {
         let commits = core::mem::replace(&mut self.commits, List::with_capacity(0)).into_boxed();
         self.terminal(api::Answer::Commits { commits, more: next }, bounds)
     }

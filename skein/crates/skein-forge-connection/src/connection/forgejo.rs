@@ -270,6 +270,7 @@ fn raw_request(request: &request::Request) -> bool {
         | request::Request::PullFiles { .. }
         | request::Request::Compare { .. }
         | request::Request::Commits { .. }
+        | request::Request::History { .. }
         | request::Request::Tree { .. }
         | request::Request::WorkflowRuns { .. }
         | request::Request::Dispatch { .. }

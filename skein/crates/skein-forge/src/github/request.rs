@@ -189,6 +189,13 @@ pub enum Request {
         page: u32,
         per_page: u32,
     },
+    History {
+        owner: Box<[u8]>,
+        name: Box<[u8]>,
+        head: api::Commit,
+        page: u32,
+        per_page: u32,
+    },
     Compare {
         owner: Box<[u8]>,
         name: Box<[u8]>,
@@ -385,6 +392,7 @@ pub fn encode(request: &Request, limits: &Limits) -> Result<Encoded, Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
         | Request::ClassicProtection { .. }
@@ -620,6 +628,15 @@ fn target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
             out.put(b"&per_page=");
             out.number(u64::from(*per_page));
         }
+        Request::History { owner, name, head, page, per_page } => {
+            out.repo(owner, name)?;
+            out.put(b"/commits?sha=");
+            out.commit(head)?;
+            out.put(b"&page=");
+            out.number(u64::from(*page));
+            out.put(b"&per_page=");
+            out.number(u64::from(*per_page));
+        }
         Request::Compare { owner, name, before, after, per_page } => {
             out.repo(owner, name)?;
             out.put(b"/compare/");
@@ -774,6 +791,7 @@ fn items_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::Branch { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -863,6 +881,7 @@ fn selection(request: &Request) -> (Method, Auth) {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -921,6 +940,7 @@ fn body(request: &Request, limits: &Limits) -> Result<Option<Box<[u8]>>, Refusal
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1107,6 +1127,7 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1192,6 +1213,7 @@ fn app_target(request: &Request, out: &mut Target) -> Result<(), Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Raw { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
@@ -1306,6 +1328,7 @@ fn bounded_fields(request: &Request, limits: &Limits) -> Result<(), Refusal> {
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Ruleset { .. }
         | Request::ClassicProtection { .. }

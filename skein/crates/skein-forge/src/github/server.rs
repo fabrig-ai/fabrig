@@ -116,6 +116,15 @@ fn repo_route(owner: Box<[u8]>, name: Box<[u8]>, tail: &[u8], query: &Query) -> 
             None => Some(Request::Branch { owner, name, branch: request::unescape(branch)? }),
         };
     }
+    if tail == b"commits" {
+        return Some(Request::History {
+            owner,
+            name,
+            head: id::commit(query.get(b"sha")?)?,
+            page: query.page()?,
+            per_page: query.size()?,
+        });
+    }
     if let Some(tail) = tail.strip_prefix(b"compare/") {
         let at = bytes::find(tail, b"...")?;
         if query.get(b"page").is_some() {
@@ -476,7 +485,7 @@ mod reviews;
 pub use reviews::{remarks, reviews};
 
 mod files;
-pub use files::{commits, compare, file_rows};
+pub use files::{commits, compare, file_rows, history};
 
 /// Writes a directory contents response in forge order.
 pub fn entries(entries: &[crate::api::Entry], out: &mut Writer) -> Result<(), Overflow> {

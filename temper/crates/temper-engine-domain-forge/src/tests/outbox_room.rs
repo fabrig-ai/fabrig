@@ -513,6 +513,7 @@ fn pull_step_at(d: &mut Domain, task: u64, entry: u64, kind: &str, green: bool, 
             Op::Read(Read::Commits { .. }) => {
                 let commits: Box<[skein_forge::api::CommitMessage]> = if kind == "update" {
                     Box::new([skein_forge::api::CommitMessage {
+                        time: 0,
                         id: fixtures::BASE,
                         parents: Box::new([]),
                         message: Box::new([]),

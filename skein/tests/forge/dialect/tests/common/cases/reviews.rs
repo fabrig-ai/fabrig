@@ -166,6 +166,7 @@ pub fn expected(answer: Answer) -> (Document, Vec<Row>) {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Pulls(_) => panic!("review family answer"),
     }
 }

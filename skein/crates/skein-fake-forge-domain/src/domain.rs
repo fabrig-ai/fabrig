@@ -15,7 +15,7 @@ use alloc::boxed::Box;
 use core::mem;
 
 use skein_lib::bytes::copy_of;
-use skein_lib::{Deadlines, Duration, Env, Id, Map, Queue, ReplyTo, Rng, Set, Slab, Time};
+use skein_lib::{Deadlines, Duration, Env, Id, Map, Queue, ReplyTo, Rng, Set, Slab, Time, Wall};
 
 use crate::boundary::{Event, Request};
 
@@ -241,6 +241,7 @@ pub struct Domain {
     /// The forge's time at the last step or timer: what [`Domain::inspect`]
     /// shows a listing was made at.
     pub(crate) clock: Time,
+    pub(crate) wall: Wall,
     /// The last world time, used only to measure remaining work in an image.
     pub(crate) now: Time,
     /// A restored clock never reads below this retained reading.
@@ -348,6 +349,7 @@ impl Domain {
             runs: 0,
             jobs: 0,
             clock: Time::ZERO,
+            wall: Wall::EPOCH,
             now: Time::ZERO,
             floor: Time::ZERO,
             calls: Slab::with_capacity(limits.calls),
@@ -545,6 +547,7 @@ impl Domain {
 /// Handles one event; a call refused at admission is answered at once.
 pub fn step(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
     domain.clock = clock(env).max(domain.floor);
+    domain.wall = env.wall;
     domain.now = env.now;
     match event {
         Event::Call { reply_to, user, repository, op } => {
@@ -557,6 +560,7 @@ pub fn step(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queu
 /// Fault draws, latency, permissions and observations match `step`.
 pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
     domain.clock = clock(env).max(domain.floor);
+    domain.wall = env.wall;
     domain.now = env.now;
     match event {
         Event::Call { reply_to, user, repository, op } => {
@@ -568,6 +572,7 @@ pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: 
 /// Fires the earliest timer due at `env.now`, emitting its call answer or webhook.
 pub fn fire(domain: &mut Domain, env: &Env<Config>, out: &mut Queue<Request>) {
     domain.clock = clock(env).max(domain.floor);
+    domain.wall = env.wall;
     domain.now = env.now;
     let Some(alarm) = domain.timers.expire(env.now) else {
         return;
@@ -880,6 +885,7 @@ fn authorized_read(
         | Read::Artifacts { .. }
         | Read::ArtifactById { .. }
         | Read::Commits { .. }
+        | Read::History { .. }
         | Read::File { .. }
         | Read::Pages { .. }
         | Read::Page { .. }

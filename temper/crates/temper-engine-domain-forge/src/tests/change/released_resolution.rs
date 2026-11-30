@@ -206,6 +206,7 @@ fn gather(d: &mut Domain, head: [u8; 32]) -> bool {
                 | Read::Runs { .. }
                 | Read::Run { .. }
                 | Read::Tree { .. }
+                | Read::History { .. }
                 | Read::Artifact { .. }) => panic!("release gather: {other:?}"),
             };
             for request in fixtures::answer(d, call, Ok(answer)) {

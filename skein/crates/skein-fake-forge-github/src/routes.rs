@@ -110,6 +110,9 @@ pub(crate) fn decode(method: Method, target: &[u8], limits: &Limits) -> Option<R
         Request::PullFiles { owner, name, number, page, per_page } if page > 0 && per_page > 0 => {
             Route::Token(Token::Read(reads::Read::PullFiles { owner, name, number, page, per_page }))
         }
+        Request::History { owner, name, head, page, per_page } if page > 0 && per_page > 0 => {
+            Route::Token(Token::Read(reads::Read::History { owner, name, head, page, per_page }))
+        }
         Request::Commits { owner, name, before, after, page, per_page } if page > 0 && per_page > 0 => {
             Route::Token(Token::Read(reads::Read::Commits { owner, name, before, after, page, per_page }))
         }
@@ -210,6 +213,7 @@ pub(crate) fn decode(method: Method, target: &[u8], limits: &Limits) -> Option<R
         | Request::PullFiles { .. }
         | Request::Compare { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RulesForBranch { .. }
         | Request::Collaborators { .. }
         | Request::Enqueue { .. }

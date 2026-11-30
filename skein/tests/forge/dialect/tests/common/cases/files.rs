@@ -267,6 +267,7 @@ pub fn expected(answer: Answer) -> (Document, Vec<Row>) {
         | Answer::Collaborators(_)
         | Answer::Tree { .. }
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Permission(_) => panic!("file family answer"),
     }
 }

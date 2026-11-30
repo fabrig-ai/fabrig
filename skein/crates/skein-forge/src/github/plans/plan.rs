@@ -66,6 +66,7 @@ impl Plan {
                 | api::Read::PullFiles { .. }
                 | api::Read::Compare { .. }
                 | api::Read::Commits { .. }
+                | api::Read::History { .. }
                 | api::Read::Checks { .. }
                 | api::Read::JobState { .. }
                 | api::Read::Job { .. }

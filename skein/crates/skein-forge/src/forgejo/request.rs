@@ -67,6 +67,12 @@ pub enum Request {
         before: super::id::ObjectId,
         after: super::id::ObjectId,
     },
+    /// One page of a commit and its ancestors, newest first.
+    History {
+        at: Repo,
+        head: super::id::ObjectId,
+        page: Page,
+    },
     /// Lists repositories in id order for an admin picker.
     RepoSearch {
         page: Page,

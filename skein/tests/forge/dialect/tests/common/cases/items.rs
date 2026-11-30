@@ -204,6 +204,7 @@ pub fn expected(answer: Answer) -> (Document, Vec<Row>) {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Permission(_)
         | Answer::Pulls(_)
         | Answer::Token(_)

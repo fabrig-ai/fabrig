@@ -230,6 +230,7 @@ fn parts(request: &Request) -> Option<(&skein_forge::forgejo::request::Repo, Opt
         Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::RepoSearch { .. }
         | Request::AddCollaborator { .. }
         | Request::RepoHooks { .. }

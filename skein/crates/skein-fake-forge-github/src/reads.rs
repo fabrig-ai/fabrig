@@ -42,6 +42,7 @@ pub(crate) enum Read {
     Pull { owner: Box<[u8]>, name: Box<[u8]>, number: u64 },
     PullsFor { owner: Box<[u8]>, name: Box<[u8]>, head: Box<[u8]>, base: Box<[u8]>, open: bool },
     PullFiles { owner: Box<[u8]>, name: Box<[u8]>, number: u64, page: u32, per_page: u32 },
+    History { owner: Box<[u8]>, name: Box<[u8]>, head: api::Commit, page: u32, per_page: u32 },
     Commits { owner: Box<[u8]>, name: Box<[u8]>, before: api::Commit, after: api::Commit, page: u32, per_page: u32 },
     Compare { owner: Box<[u8]>, name: Box<[u8]>, before: api::Commit, after: api::Commit, per_page: u32 },
     Raw { owner: Box<[u8]>, name: Box<[u8]>, commit: api::Commit, path: Box<[u8]> },
@@ -69,6 +70,7 @@ pub(crate) enum Pending {
     PullsFor { open: bool },
     PullFiles { target: Box<[u8]>, page: u32, size: u32 },
     Compare { size: u32 },
+    History { target: Box<[u8]>, page: u32, size: u32 },
     Commits { target: Box<[u8]>, page: u32, size: u32 },
     Raw,
     Issues { target: Box<[u8]>, page: u32, size: u32 },
@@ -95,6 +97,7 @@ fn row<'a>(service: &'a Service, read: &Read) -> Option<&'a Row> {
         | Read::PullFiles { owner, name, .. }
         | Read::Compare { owner, name, .. }
         | Read::Commits { owner, name, .. }
+        | Read::History { owner, name, .. }
         | Read::Raw { owner, name, .. }
         | Read::Issues { owner, name, .. }
         | Read::Issue { owner, name, .. }
@@ -119,6 +122,7 @@ fn contents(read: &Read) -> bool {
         | Read::Branches { .. }
         | Read::Compare { .. }
         | Read::Commits { .. }
+        | Read::History { .. }
         | Read::Raw { .. } => true,
         Read::Enqueue { .. }
         | Read::Checks { .. }
@@ -235,6 +239,13 @@ pub(crate) fn call(
             Pending::PullFiles { target: bytes::copy_of(target), page, size: per_page.min(service.limits.page) },
             Op::Read(a::Read::PullFiles { number, page, limit: per_page.min(service.limits.page) }),
         ),
+        Read::History { head, page, per_page, .. } => {
+            let Some(head) = count(&head) else { return Outcome::Reply(answers::missing(&service.limits)) };
+            (
+                Pending::History { target: bytes::copy_of(target), page, size: per_page.min(service.limits.page) },
+                Op::Read(a::Read::History { head }),
+            )
+        }
         Read::Commits { before, after, page, per_page, .. } => {
             let (Some(before), Some(after)) = (count(&before), count(&after)) else {
                 return Outcome::Reply(answers::missing(&service.limits));
@@ -351,6 +362,7 @@ pub(crate) fn finish(
         | Pending::PullFiles { .. }
         | Pending::Compare { .. }
         | Pending::Commits { .. }
+        | Pending::History { .. }
         | Pending::Raw => result,
     };
     let answer = match result {
@@ -384,7 +396,8 @@ pub(crate) fn finish(
         Pending::PullsFor { open } => pulls::pulls_for(answer, open, limits),
         Pending::PullFiles { target, page, size } => pulls::files(answer, &target, page, size, limits),
         Pending::Compare { size } => pulls::compare(answer, size, limits),
-        Pending::Commits { target, page, size } => pulls::commits(answer, &target, page, size, limits),
+        Pending::Commits { target, page, size } => pulls::commits(answer, &target, page, size, false, limits),
+        Pending::History { target, page, size } => pulls::commits(answer, &target, page, size, true, limits),
         Pending::Raw => contents_answer(answer, limits),
         Pending::Issues { target, page, size } => issues::items(answer, &target, page, size, limits),
         Pending::Issue => issues::item(answer, limits),

@@ -125,6 +125,7 @@ pub fn documents(seed: u64) -> Vec<Reply> {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Permission(_)
         | Answer::CombinedStatus { .. } => false,
     });
@@ -340,6 +341,7 @@ fn vary(answer: &mut Answer, seed: u64) {
         }
         Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Entries(_)
         | Answer::Tree { .. }
         | Answer::Reachable(_)
@@ -534,6 +536,7 @@ fn shorten(answer: &mut Answer) {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Error(_) => {}
     }
 }

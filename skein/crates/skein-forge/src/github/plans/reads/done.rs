@@ -53,12 +53,19 @@ impl Plan {
                 | Read::File { .. }
                 | Read::Compare { .. }
                 | Read::Commits { .. }
+                | Read::History { .. }
                 | Read::PullFiles { .. }
                 | Read::Protection { .. }
                 | Read::Job { .. } => self.combined_done(combined, bounds),
             },
             document::Document::Issue(issue) => self.issue_done(issue, bounds, word),
-            document::Document::Rows => self.rows_document(bounds),
+            document::Document::Rows => {
+                if let Read::History { .. } = self.read {
+                    self.history_done(bounds)
+                } else {
+                    self.rows_document(bounds)
+                }
+            }
             document::Document::Error(_)
             | document::Document::Delivery(_)
             | document::Document::Installation(_)
@@ -98,6 +105,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => Err(api::Error::InvalidAnswer),
@@ -121,6 +129,7 @@ impl Plan {
             | Read::Permission { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::Job { .. } => self.branches_done(bounds),
         }
     }
@@ -159,6 +168,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. }
@@ -181,6 +191,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Protection { .. }
             | Read::Job { .. } => {

@@ -430,6 +430,10 @@ pub enum Note {
         number: u16,
         origin: skein_forge::github::redirect::Origin,
     },
+    ForgeIgnoredPush {
+        number: u16,
+        repository: u64,
+    },
     ForgeUnkept {
         number: u16,
         installation: u64,

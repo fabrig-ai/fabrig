@@ -125,12 +125,13 @@ impl Fell {
             }
             Op::Git(git) => {
                 fell.commit = match git {
-                    Git::Push { commit, .. } | Git::PushNew { commit, .. } | Git::Create { commit, .. } => {
-                        Some(*commit)
-                    }
+                    Git::Push { commit, .. }
+                    | Git::PushNew { commit, .. }
+                    | Git::PushRef { commit, .. }
+                    | Git::Create { commit, .. } => Some(*commit),
                     Git::Fetch { want } => match want {
                         Want::Commit(commit) => Some(*commit),
-                        Want::Branch(_) | Want::Default => None,
+                        Want::Branch(_) | Want::Ref(_) | Want::Default => None,
                     },
                     Git::Clone => None,
                 };
@@ -202,6 +203,7 @@ impl Fell {
             }
             Read::ArtifactById { id } => self.run = Some(*id),
             Read::Commits { .. }
+            | Read::History { .. }
             | Read::Locate
             | Read::Items { .. }
             | Read::Item { .. }

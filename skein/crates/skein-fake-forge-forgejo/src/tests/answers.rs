@@ -376,18 +376,20 @@ fn commit_ranges_mirror_forgejos_order_and_keep_merge_parents() {
     let request = Request::Compare { at: at(), before: routes::object(1), after: routes::object(3), files: false };
     let input = a::Answer::Commits {
         commits: Box::new([
-            a::CommitMessage { id: 2, parents: Box::new([1]), message: boxed(b"second\n") },
-            a::CommitMessage { id: 3, parents: Box::new([2, 1]), message: boxed(b"merge\n\nTrailer: kept\n") },
+            a::CommitMessage { time: 0, id: 2, parents: Box::new([1]), message: boxed(b"second\n") },
+            a::CommitMessage { time: 0, id: 3, parents: Box::new([2, 1]), message: boxed(b"merge\n\nTrailer: kept\n") },
         ]),
     };
     let expected = Answer::Commits {
         commits: Box::new([
             d::CommitMessage {
+                time: 0,
                 id: routes::object(3),
                 parents: Box::new([routes::object(2), routes::object(1)]),
                 message: boxed(b"merge\n\nTrailer: kept\n"),
             },
             d::CommitMessage {
+                time: 0,
                 id: routes::object(2),
                 parents: Box::new([routes::object(1)]),
                 message: boxed(b"second\n"),
@@ -404,6 +406,7 @@ fn full_messages_are_priced_before_the_protocol_clones_a_range() {
     let limits = limits();
     let input = a::Answer::Commits {
         commits: Box::new([a::CommitMessage {
+            time: 0,
             id: 3,
             parents: Box::new([1, 2]),
             message: bytes::zeroed(usize::try_from(limits.documents.writer.length).expect("fixture bound")),

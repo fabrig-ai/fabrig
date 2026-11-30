@@ -91,6 +91,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
             | Read::Protection { .. }
@@ -202,6 +203,7 @@ impl Plan {
             | Read::File { .. }
             | Read::Compare { .. }
             | Read::Commits { .. }
+            | Read::History { .. }
             | Read::PullFiles { .. }
             | Read::Checks { .. }
             | Read::Protection { .. }
@@ -354,6 +356,7 @@ fn is_statuses(read: &Read) -> bool {
         | Read::File { .. }
         | Read::Compare { .. }
         | Read::Commits { .. }
+        | Read::History { .. }
         | Read::PullFiles { .. }
         | Read::Checks { .. }
         | Read::Protection { .. }

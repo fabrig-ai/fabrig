@@ -171,6 +171,7 @@ impl Heap for api::Read {
             | Self::Artifacts { .. }
             | Self::ArtifactById { .. }
             | Self::Commits { .. }
+            | Self::History { .. }
             | Self::Checks { .. }
             | Self::Job { .. }
             | Self::Log { .. }
@@ -232,6 +233,7 @@ impl Heap for api::Git {
             | Self::Push { branch, .. }
             | Self::PushNew { branch, .. }
             | Self::Create { branch, .. } => branch.heap(),
+            Self::Fetch { want: api::Want::Ref(reference) } | Self::PushRef { reference, .. } => reference.heap(),
         }
     }
 }

@@ -423,7 +423,8 @@ fn read_name(read: Read) -> Box<[u8]> {
         | Read::Permission { .. }
         | Read::Runs { .. }
         | Read::Run { .. }
-        | Read::Commits { .. } => bytes::copy_of(b"the listing"),
+        | Read::Commits { .. }
+        | Read::History { .. } => bytes::copy_of(b"the listing"),
     }
 }
 #[cfg(test)]

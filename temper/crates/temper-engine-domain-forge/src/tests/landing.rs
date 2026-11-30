@@ -469,6 +469,7 @@ fn landing_candidate_uses_reverse_ancestry_and_waits_on_unknown() {
             call,
             Ok(Answer::Commits {
                 commits: Box::new([skein_forge::api::CommitMessage {
+                    time: 0,
                     id: CANDIDATE,
                     parents: Box::new([fixtures::BASE, fixtures::HEAD]),
                     message: Box::new([]),
@@ -485,6 +486,7 @@ fn landing_candidate_uses_reverse_ancestry_and_waits_on_unknown() {
                 &mut d,
                 Ok(Answer::Commits {
                     commits: Box::new([skein_forge::api::CommitMessage {
+                        time: 0,
                         id: fixtures::HEAD,
                         parents: Box::new([]),
                         message: Box::new([]),
@@ -3312,6 +3314,7 @@ fn read_absent_prefix(d: &mut Domain) -> Box<[Request]> {
         d,
         Ok(Answer::Commits {
             commits: Box::new([skein_forge::api::CommitMessage {
+                time: 0,
                 id: fixtures::HEAD,
                 parents: Box::new([]),
                 message: Box::new([]),
