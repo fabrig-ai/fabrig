@@ -329,6 +329,7 @@ fn an_admitted_landed_ask_answers_from_the_domain_without_a_commit() {
             root::wire::answer(
                 &service.engine.as_ref().unwrap().domain,
                 &service.engine.as_ref().unwrap().domain.core().tasks.run_context(run.task).unwrap(),
+                run.attempt,
                 root::wire::Ask::Landed { head }
             ),
             expected

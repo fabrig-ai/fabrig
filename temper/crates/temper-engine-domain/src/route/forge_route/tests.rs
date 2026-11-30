@@ -5745,6 +5745,63 @@ fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits
     );
 }
 #[test]
+fn a_follow_entry_keeps_the_account_from_its_changes_held_notice() {
+    use super::{forge, tasks};
+    use forge::settings::{self, Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    use jig_domain_contract::{Ask, Connector, procedures};
+    let (mut domain, env, mut context) = change_start_fixture();
+    context.requester = tasks::Party::Task(33);
+    context.phase = tasks::Phase::Active(tasks::Active::Idle);
+    domain.forge.keep_procedure_context(context.clone());
+    follow_fixture(&mut domain, &env, context.project, &[SHA1]);
+    let mut follow = domain.forge.follow_task(33).unwrap().clone();
+    follow.queue[0].change = Some(context.task);
+    follow.queue[0].state = forge::FollowState::Producing;
+    restore_forge(&mut domain, &env, forge::Stored::Follow(follow));
+    let repository = skein_forge::api::Repository { forge: 1, repository: 1 };
+    let setting = settings::Follow {
+        source: settings::FollowSource { repository, branch: b"upstream".as_slice().into(), paths: Box::new([]) },
+        target: settings::FollowTarget { repository, branch: b"main".as_slice().into() },
+        owner: settings::FollowOwner::Person(1),
+        start: settings::FollowStart::Code,
+        producer: None,
+        check: settings::FollowCheck {
+            workflow: b"checks".as_slice().into(),
+            artifact: b"results".as_slice().into(),
+            format: temper_engine_domain_forge_tiers::Format::Junit,
+        },
+    };
+    restore_forge(
+        &mut domain,
+        &env,
+        forge::Stored::Setting(SettingRow {
+            key: SettingKey { kind: 12, scope: context.project, number: 3, slot: SettingSlot::Change },
+            edit: Edit::Set(SizedValue { size: 128, value: Value::Follow(setting) }),
+        }),
+    );
+    let words: Box<[u8]> = b"its repairs are spent".as_slice().into();
+    let connector = domain.config.forge_connector;
+    context.phase = tasks::Phase::Held {
+        was: tasks::Was::Active(tasks::Active::Idle),
+        why: tasks::Hold::Procedure,
+        source: Some(Box::new(tasks::HoldSource::Account { connector, entry: None, words: words.clone() })),
+    };
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::asks::connector_ask(
+        &mut domain,
+        &env,
+        &mut decision,
+        Connector(connector),
+        Ask::Procedures(procedures::Ask::Held { context }),
+    );
+    let Some(super::Work::Forge(forge::Event::Follow { row })) = domain.work.pop() else {
+        unreachable!("the held notice refreshes the follow row");
+    };
+    let [entry] = row.queue.as_ref() else { unreachable!("one queued change") };
+    assert_eq!(entry.state, forge::FollowState::Held(words));
+}
+
+#[test]
 fn follow_parameter_admission_names_missing_wrong_requester_and_live_commits() {
     use super::{follow_route, forge, tasks};
     let (mut domain, env, context) = change_start_fixture();

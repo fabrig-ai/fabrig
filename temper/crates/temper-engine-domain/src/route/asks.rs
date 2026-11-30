@@ -154,9 +154,17 @@ pub(super) fn connector_ask(
                 }
             }
         }
+        Ask::Procedures(procedures::Ask::Held { context }) => {
+            if connector == domain.config.forge_connector {
+                let (task, requester) = (context.task, context.requester);
+                forge_route::follow_route::spec_changed(domain, &context);
+                domain.forge.keep_procedure_context(context);
+                forge_route::procedure_changed(domain, env, decision, task);
+                forge_route::follow_route::member_changed(domain, requester);
+            }
+        }
         Ask::Procedures(
-            procedures::Ask::Held { context }
-            | procedures::Ask::Closing { context }
+            procedures::Ask::Closing { context }
             | procedures::Ask::Ended { context }
             | procedures::Ask::Restored { context },
         ) => {
@@ -174,10 +182,11 @@ pub(super) fn connector_ask(
         }
         Ask::Procedures(procedures::Ask::Released { context }) => {
             if connector == domain.config.forge_connector {
-                let task = context.task;
+                let (task, requester) = (context.task, context.requester);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);
                 let _released = forge_route::delegate_record::release(domain, env, decision, task);
+                forge_route::follow_route::member_changed(domain, requester);
             }
         }
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {

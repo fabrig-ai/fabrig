@@ -868,15 +868,17 @@ fn flake_words_cut_at_character_boundaries_and_name_unnamed_repositories_by_numb
 fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
     use crate::wire::{Answer, Ask, answer};
     use temper_engine_domain_forge_change as change;
-    let (mut domain, env, context) = change_start_fixture();
+    let (mut domain, env, mut context) = change_start_fixture();
+    let attempt = 2;
+    context.phase = tasks::Phase::Active(tasks::Active::Running { attempt });
     let task = context.task;
     let head = [37; 32];
-    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded);
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded);
     let dependency = 78;
     let mut asking = task_change_row(task, None);
     asking.change.early = change::Early::Spent(Box::new([change::StartedFrom { task: dependency, head }]));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded, "missing dependency row");
     for (state, expected) in [
         (change::State::Producing { requested: true }, Answer::Unlanded),
         (
@@ -895,9 +897,30 @@ fn landed_reads_require_a_recorded_head_and_keep_landed_verification_states() {
         let mut row = task_change_row(dependency, None);
         row.change.state = state;
         restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-        assert_eq!(answer(&domain, &context, Ask::Landed { head }), expected);
+        assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), expected);
     }
     let asking = task_change_row(task, None);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(asking)));
-    assert_eq!(answer(&domain, &context, Ask::Landed { head }), Answer::Unlanded, "no early start");
+    assert_eq!(answer(&domain, &context, attempt, Ask::Landed { head }), Answer::Unlanded, "no early start");
+}
+
+#[test]
+fn a_landed_ask_cannot_use_the_context_of_a_newer_attempt() {
+    use crate::wire::{Answer, Ask, answer};
+    use temper_engine_domain_forge_change as change;
+    let (mut domain, env, mut context) = change_start_fixture();
+    let head = [37; 32];
+    let dependency = 78;
+    let mut asking = task_change_row(context.task, None);
+    asking.change.early = change::Early::Started(Box::new([change::StartedFrom { task: dependency, head }]));
+    let mut upstream = task_change_row(dependency, None);
+    upstream.change.state = change::State::Landed { merge: [38; 32], since: skein_lib::Wall::EPOCH };
+    for row in [asking, upstream] {
+        restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    }
+    context.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 2 });
+    assert_eq!(answer(&domain, &context, 2, Ask::Landed { head }), Answer::Landed);
+    assert_eq!(answer(&domain, &context, 1, Ask::Landed { head }), Answer::Unlanded);
+    context.phase = tasks::Phase::Active(tasks::Active::Idle);
+    assert_eq!(answer(&domain, &context, 2, Ask::Landed { head }), Answer::Unlanded);
 }

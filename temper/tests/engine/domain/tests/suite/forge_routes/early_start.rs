@@ -748,6 +748,7 @@ fn a_failed_early_producer_waits_and_the_next_merges_the_landing_tip() {
         engine::wire::answer(
             &world.root,
             &world.root.core().tasks.run_context(next.task).unwrap(),
+            next.attempt,
             engine::wire::Ask::Landed { head: translate::commit(head) }
         ),
         engine::wire::Answer::Landed
@@ -779,6 +780,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
         answer(
             &world.root,
             &world.root.core().tasks.run_context(producer.task).unwrap(),
+            producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
         Answer::Unlanded
@@ -797,13 +799,19 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
         answer(
             &world.root,
             &world.root.core().tasks.run_context(producer.task).unwrap(),
+            producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
         Answer::Landed
     );
-    for (task, asked_head) in [(producer.task, translate::commit(w)), (goal.task, dependency_head)] {
+    for (run, asked_head) in [(&producer, translate::commit(w)), (&goal, dependency_head)] {
         assert_eq!(
-            answer(&world.root, &world.root.core().tasks.run_context(task).unwrap(), Ask::Landed { head: asked_head }),
+            answer(
+                &world.root,
+                &world.root.core().tasks.run_context(run.task).unwrap(),
+                run.attempt,
+                Ask::Landed { head: asked_head }
+            ),
             Answer::Unlanded
         );
     }
@@ -828,6 +836,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
         answer(
             &world.root,
             &world.root.core().tasks.run_context(producer.task).unwrap(),
+            producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
         Answer::Unlanded
@@ -837,6 +846,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
         answer(
             &world.root,
             &world.root.core().tasks.run_context(resumed.task).unwrap(),
+            resumed.attempt,
             Ask::Landed { head: dependency_head }
         ),
         Answer::Landed

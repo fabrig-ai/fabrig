@@ -4912,6 +4912,8 @@ impl World {
         self.oracle_watcher = self.oracle_watcher.checked_add(1).expect("fixture watch identities");
         self.oracle_documents.clear();
         self.panels.retain(|(watcher, _)| *watcher != watch);
+        let tapped = self.watch_ends.is_some();
+        self.watch_ends.get_or_insert_with(Vec::new);
         self.send(engine::Event::Party(engine::PartyInput::Watch {
             watcher: watch,
             sign_in,
@@ -4923,6 +4925,22 @@ impl World {
             window: documents::Window { rows: self.env.limits.documents.rows, after: None },
         }));
         self.oracle_settle();
+        // A quiet root can still have a watch due on the next document pass.
+        // A story can advance that timer; the restart oracle freezes its clock.
+        if !self.oracle_running {
+            for _ in 0..STEPS {
+                if self.oracle_documents.iter().any(|(watcher, _)| *watcher == watch)
+                    || self.panels.iter().any(|(watcher, _)| *watcher == watch)
+                    || self.watch_ends.as_ref().is_some_and(|ends| ends.iter().any(|(watcher, _)| *watcher == watch))
+                {
+                    break;
+                }
+                self.tick();
+            }
+        }
+        if !tapped {
+            self.watch_ends = None;
+        }
         let mut answer = self
             .oracle_documents
             .iter()

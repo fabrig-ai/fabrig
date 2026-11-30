@@ -690,6 +690,34 @@ pub(in crate::route) fn spec_changed(domain: &mut Domain, context: &tasks::RunCo
     }
 }
 
+/// A member's hold or release is told after the task write; refresh from the new context.
+pub(in crate::route) fn member_changed(domain: &mut Domain, requester: tasks::Party) {
+    let tasks::Party::Task(parent) = requester else { return };
+    let Some(mut row) = updating(domain, parent) else { return };
+    refresh(domain, &mut row);
+    keep_refresh(domain, parent, row);
+}
+
+fn updating(domain: &Domain, parent: u64) -> Option<forge::FollowRow> {
+    let row = domain.forge.follow_task(parent)?;
+    if row.stopped.is_some() {
+        return None;
+    }
+    for ((task, _), _) in &domain.follow_steps {
+        if *task == parent {
+            // Its admitted outcome refreshes the row before keeping it.
+            return None;
+        }
+    }
+    Some(row.clone())
+}
+
+fn keep_refresh(domain: &mut Domain, parent: u64, row: forge::FollowRow) {
+    if domain.forge.follow_task(parent) != Some(&row) {
+        domain.work.push(Work::Forge(forge::Event::Follow { row }));
+    }
+}
+
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     let jig_domain_core::Record::Tasks(stored) = record else { return };
     let (tasks::Stored::Live(task) | tasks::Stored::Ended(task)) = stored else { return };
@@ -703,16 +731,8 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
         forge::follows::remaking(&mut row);
         domain.work.push(Work::Forge(forge::Event::Follow { row }));
     } else if let tasks::Party::Task(parent) = task.requester
-        && let Some(mut row) = domain.forge.follow_task(parent).cloned()
+        && let Some(mut row) = updating(domain, parent)
     {
-        if row.stopped.is_some() {
-            return;
-        }
-        for ((task, _), _) in &domain.follow_steps {
-            if *task == parent {
-                return;
-            }
-        }
         refresh(domain, &mut row);
         if let tasks::Phase::Ended(end) = &task.phase {
             for entry in &mut row.queue {
@@ -731,9 +751,7 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
                 }
             }
         }
-        if domain.forge.follow_task(parent) != Some(&row) {
-            domain.work.push(Work::Forge(forge::Event::Follow { row }));
-        }
+        keep_refresh(domain, parent, row);
     }
 }
 fn unstarted(domain: &Domain, task: u64) -> bool {
