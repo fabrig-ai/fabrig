@@ -227,7 +227,7 @@ fn effect_outputs(
         In::Connector(Connector(connector), up) => answer_connector(domain, &env, connector, up),
         In::Store(_) => unreachable!("effect fixtures take no store inputs"),
         In::Account(_) => unreachable!("effect fixtures take no account inputs"),
-        In::Resume(_) | In::Host(..) | In::Hosting(_) => {
+        In::Application(_) | In::Resume(_) | In::Host(..) | In::Hosting(_) => {
             unreachable!("the effect world does not drive the start or host ports")
         }
     };
@@ -317,10 +317,7 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
                     }
                 }
 
-                core::Request::ProjectMade { .. }
-                | core::Request::Write(_)
-                | core::Request::Ask { .. }
-                | core::Request::Now(_) => {
+                core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }

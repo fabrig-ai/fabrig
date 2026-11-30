@@ -7,6 +7,7 @@ use crate::{
     world::{Setup, World},
 };
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -190,7 +191,7 @@ pub fn untrack(world: &mut World, task: u64) {
     assert!(matches!(answer, people::Reply::Outcome(people::Outcome::Amended { .. })), "{answer:?}");
 }
 
-fn delete_event() -> core::Event {
+fn delete_event() -> application::In {
     crate::fixtures::deployment_event(
         1,
         [63; 16],
@@ -201,14 +202,16 @@ fn delete_event() -> core::Event {
 }
 
 pub fn delete(world: &mut World) {
-    world.send(root::Event::Core(delete_event()));
+    world.send(root::Event::Engine(core::engine::In::Application(delete_event())));
     let answer = if world.manual {
         let index = world
             .released
             .iter()
-            .rposition(|out| matches!(out, root::Request::Deliver(root::Delivery::Core(core::Held::Acted { .. }))))
+            .rposition(|out| {
+                matches!(out, root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Acted { .. })))
+            })
             .expect("manual act terminal");
-        let root::Request::Deliver(root::Delivery::Core(core::Held::Acted { outcome, .. })) =
+        let root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Acted { outcome, .. })) =
             world.released.remove(index)
         else {
             unreachable!()

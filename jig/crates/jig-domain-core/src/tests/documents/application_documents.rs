@@ -210,7 +210,7 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
                 assert!(delivery.is_none());
                 delivery = Some(*held);
             }
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+            Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
         }
     }
     let delivery = delivery.unwrap();

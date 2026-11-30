@@ -3,6 +3,7 @@ use crate::{End, PartyOutput, route, stop, system::System};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit};
+use jig_domain_core::engine::{In, application};
 use jig_test_domain as root;
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 
@@ -20,7 +21,7 @@ pub struct Engine {
     aborted: Option<()>,
     pub(crate) env: Env<root::Limits>,
     pub(crate) store: crate::store::Store,
-    pub(crate) parties: Queue<core::Event>,
+    pub(crate) parties: Queue<root::Event>,
     workspace_plans: Queue<root::Event>,
     pub(crate) outputs: Queue<PartyOutput>,
     pub(crate) events: Queue<root::Event>,
@@ -86,12 +87,17 @@ impl Engine {
             root_steps: 0,
         }
     }
-    pub const fn parties_in(&mut self) -> &mut Queue<core::Event> {
-        &mut self.parties
+    /// Offer a party fixture input to the ready engine.
+    pub fn party_in(&mut self, event: core::Event) {
+        self.parties.push(root::Event::Core(event));
+    }
+    /// Offer an application input to the ready engine on the same admission lane.
+    pub fn application_in(&mut self, input: application::In) {
+        self.parties.push(root::Event::Engine(In::Application(input)));
     }
     /// Announce an account event from the world at the component entrance.
     pub fn account(&mut self, event: jig_domain_accounts::Event) {
-        self.events.push(root::Event::Engine(engine::In::Account(event)));
+        self.events.push(root::Event::Engine(In::Account(event)));
     }
 
     pub const fn parties_out(&mut self) -> &mut Queue<PartyOutput> {
@@ -372,7 +378,12 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         let last = engine.first_periods.len().checked_sub(1).expect("configured first period");
         let (project, budget) = *engine.first_periods.get(last).expect("configured first period");
         engine.first_periods.truncate(last);
-        engine.step(root::Event::Core(core::Event::Period { project, period: 1, budget, next: None }));
+        engine.step(root::Event::Engine(In::Application(application::In::Period {
+            project,
+            period: 1,
+            budget,
+            next: None,
+        })));
     } else if engine.held.is_empty() && !engine.blocked && engine.event_pending() {
         let event = engine.events.pop().expect("pending runtime input");
         engine.step(event);
@@ -380,7 +391,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         && let Some(event) = engine.parties.pop()
     {
         engine.root_steps = engine.root_steps.wrapping_add(1);
-        if let Some(event) = engine.checked_settings(root::Event::Core(event))
+        if let Some(event) = engine.checked_settings(event)
             && let Err(event) = root::try_step(&mut engine.domain, &engine.env, event)
         {
             engine.outputs.push(PartyOutput::Busy(Box::new(event)));

@@ -7,6 +7,7 @@ use jig_core_world::reads;
 use jig_core_world::world::Cut;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -807,7 +808,12 @@ fn acceptance_moves_work_created_after_a_real_first_start() {
         boot: jig_core_world::world::Boot::Empty,
         ..Setup::default()
     });
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 1000,
+        next: None,
+    })));
     world.send(signin(Token::new(800), 0, &7_u64.to_be_bytes(), b"owner", b"Owner"));
     let owner = world.sign_in.expect("owner sign-in");
     world.reads = Some(reads::Parties::new(world.store.applied));

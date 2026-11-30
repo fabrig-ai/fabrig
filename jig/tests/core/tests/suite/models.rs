@@ -5,7 +5,8 @@ use jig_core_world::{
     fixtures, peers,
     world::{Boot, Setup, World},
 };
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::{self, In, Out, Peer};
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
@@ -53,7 +54,12 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "catalogue start refused: {:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     (world, signed)
 }
 fn setup(count: u32) -> (World, u64) {
@@ -542,7 +548,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let mut committed = false;
     while let Some(next) = out.pop() {
         match next {
-            Out::Core(core::Request::Ask { ask: core::Ask::Catalogue { models }, .. }) => {
+            Out::Now(Peer::Application(application::Out::Catalogue { models })) => {
                 assert!(!committed, "catalogue precedes the revision's commit writes");
                 assert!(models.contains(&value));
                 told += 1;
@@ -581,7 +587,9 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     let _action = fixtures::link(&mut restored, &env, &mut out);
     let mut told = 0;
     while let Some(request) = out.pop() {
-        if let core::Request::Ask { ask: core::Ask::Catalogue { models }, .. } = request {
+        if let core::Request::Now(now) = request
+            && let core::Now::Application(application::Out::Catalogue { models }) = *now
+        {
             assert!(models.contains(&value));
             told += 1;
         }

@@ -18,7 +18,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, Connector, Declaration, resources::ResourceKind};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{self, Channel, Hosting};
-use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
+use jig_domain_core::engine::{self, Admit, Engine, In, application, store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use skein_lib::{Decision, Env, Journal, List, Map, Queue, ReplyTo, Token, Wall};
@@ -101,6 +101,8 @@ pub enum Delivery {
     Resume(engine::Resume),
     /// Core-held party, task or view output.
     Core(core::Held),
+    /// A report for the application released by the decision.
+    EngineApplication(application::Out),
     /// A connector continuation released back to its owner after the commit.
     Connector(Connector, jig::Released),
     /// A held engine load, released after preceding commits.
@@ -158,6 +160,8 @@ pub enum Request {
     Staged(jig_domain_contract::requests::Ask),
     /// An immediate observation with no durability dependency.
     Now(core::Now),
+    /// An immediate application response.
+    ApplicationNow(application::Out),
     Account(jig_domain_accounts::Request),
     /// A failed store commit stopped this root.
     Stop,
@@ -692,7 +696,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Link { channel, link } => decide(domain, env, Work::Engine(In::Host(Channel(channel), link))),
-        Event::Stop => decide(domain, env, Work::Core(core::Event::Stopping)),
+        Event::Stop => decide(domain, env, Work::Engine(In::Application(application::In::Stopping))),
         Event::Application { reply_to, sign_in, key, scope, number, digest, value, carried } => {
             decide(domain, env, Work::Application { reply_to, sign_in, key, scope, number, digest, value, carried });
         }
@@ -1013,6 +1017,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
             | Delivery::ApplicationRead { .. }
             | Delivery::Application { .. }
             | Delivery::ProjectMade { .. }
+            | Delivery::EngineApplication(_)
             | Delivery::Projection { .. }
             | Delivery::Message { .. }
             | Delivery::CallBusy { .. }

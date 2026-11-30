@@ -3,6 +3,7 @@ use crate::{Engine, PartyOutput, clients, stop};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_core::engine::application::Out as ApplicationOut;
 use jig_domain_host as host;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -38,6 +39,26 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
         root::Request::Now(now) => immediate(engine, now),
+        root::Request::ApplicationNow(out) => match out {
+            ApplicationOut::Indexed { .. } | ApplicationOut::Recalled { .. } | ApplicationOut::NotesRefused { .. } => {
+                stop::unavailable(engine, b"accounts");
+            }
+            ApplicationOut::RecipesMoved { .. } | ApplicationOut::ChartersRefused { .. } => {}
+            ApplicationOut::ProjectMade { .. }
+            | ApplicationOut::Drained
+            | ApplicationOut::Restarting { .. }
+            | ApplicationOut::Acted { .. }
+            | ApplicationOut::Numbered { .. }
+            | ApplicationOut::Start { .. }
+            | ApplicationOut::Refused { .. }
+            | ApplicationOut::BriefFailed { .. }
+            | ApplicationOut::RestoreRefused
+            | ApplicationOut::Workers(_)
+            | ApplicationOut::Providers(_)
+            | ApplicationOut::Catalogue { .. } => {
+                unreachable!("the test root routes these outputs itself")
+            }
+        },
         root::Request::Account(request) => {
             // Configuration is parsed whole; inactive account components receive no requests.
             if let Some(accounts) = &mut engine.accounts {
@@ -62,6 +83,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             unreachable!("the root resumes its own start continuation")
         }
         root::Delivery::ProjectMade { .. } => {}
+        root::Delivery::EngineApplication(out) => application_held(engine, out),
 
         root::Delivery::System { connector: number, call } => {
             let event = system(engine, number).answer(call);
@@ -185,6 +207,32 @@ pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::Sy
     engine.systems.get_mut(index).expect("the test application owns two connectors")
 }
 
+fn application_held(engine: &mut Engine, out: ApplicationOut) {
+    match out {
+        ApplicationOut::Drained => stop::drained(engine),
+        ApplicationOut::Restarting { .. } => {}
+        acted @ ApplicationOut::Acted { .. } => {
+            engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
+        }
+        ApplicationOut::ProjectMade { .. }
+        | ApplicationOut::Numbered { .. }
+        | ApplicationOut::Start { .. }
+        | ApplicationOut::Refused { .. }
+        | ApplicationOut::BriefFailed { .. }
+        | ApplicationOut::RestoreRefused
+        | ApplicationOut::Workers(_)
+        | ApplicationOut::Providers(_)
+        | ApplicationOut::Catalogue { .. }
+        | ApplicationOut::Indexed { .. }
+        | ApplicationOut::Recalled { .. }
+        | ApplicationOut::NotesRefused { .. }
+        | ApplicationOut::RecipesMoved { .. }
+        | ApplicationOut::ChartersRefused { .. } => {
+            unreachable!("the test root routes these outputs itself")
+        }
+    }
+}
+
 fn immediate(engine: &mut Engine, now: core::Now) {
     match now {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
@@ -221,16 +269,11 @@ fn immediate(engine: &mut Engine, now: core::Now) {
             }
         }
         core::Now::NoteBusy { key, .. } | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
-        core::Now::NotesIndexed { .. } | core::Now::NotesRecalled { .. } | core::Now::NotesRefused { .. } => {
-            stop::unavailable(engine, b"accounts");
-        }
+        core::Now::Application(_) => unreachable!("application reports cross the port"),
         core::Now::RequestRefused { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::BriefFailed { .. }
         | core::Now::Host(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RestoreRefused => stop::invalid_restore(engine),
-        core::Now::RecipesMoved { .. } | core::Now::ProjectChartersRefused { .. } => {}
+        | core::Now::PartBusy { .. } => stop::invalid_restore(engine),
     }
 }
 
@@ -254,8 +297,6 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
 fn core_held(engine: &mut Engine, held: core::Held) {
     if let core::Held::PublicWait { .. } = held {
         unreachable!("the root consumes its durability callbacks");
-    } else if let core::Held::Drained = held {
-        stop::drained(engine);
     } else if let core::Held::Store(_) = held {
         unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
     } else if let held @ (core::Held::PublicRead { .. }
@@ -270,17 +311,13 @@ fn core_held(engine: &mut Engine, held: core::Held) {
         } else {
             engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
         }
-    } else if let core::Held::NeedArrived { .. } | core::Held::Restarting { .. } = held {
-    } else if let held @ (core::Held::Acted { .. } | core::Held::Result { .. } | core::Held::SourceSignedOut { .. }) =
-        held
-    {
+    } else if let core::Held::NeedArrived { .. } = held {
+    } else if let held @ (core::Held::Result { .. } | core::Held::SourceSignedOut { .. }) = held {
         engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
     } else if let core::Held::CallAnswer { to, key, part } = held {
         if let Some(event) = engine.tools.render(to, key, &part, true) {
             engine.events.push(event);
         }
-    } else if let core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } = held {
-        stop::unavailable(engine, b"accounts");
     } else if let core::Held::Applied { .. }
     | core::Held::ApplicationDelivery { .. }
     | core::Held::ApplicationWatchEnded { .. } = held

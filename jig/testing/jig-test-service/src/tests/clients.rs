@@ -1,6 +1,7 @@
 use crate::{PartyOutput, engine, route, tests::fixtures as f};
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, application};
 use jig_domain_people as people;
 use jig_test_domain as root;
 use skein_io as io;
@@ -334,7 +335,12 @@ fn sign_in_endings_follow_their_own_commits_under_load() {
     }
     engine.env.limits.watermark = WATERMARK;
     for number in [1, 2] {
-        engine.step(root::Event::Core(core::Event::Period { project: 1, period: number, budget: 100, next: None }));
+        engine.step(root::Event::Engine(In::Application(application::In::Period {
+            project: 1,
+            period: number,
+            budget: 100,
+            next: None,
+        })));
     }
     assert!(engine.blocked, "the unacknowledged writing period holds the next period at the watermark");
     let clients = engine.clients.as_mut().expect("clients");

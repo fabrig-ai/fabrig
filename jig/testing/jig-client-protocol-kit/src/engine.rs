@@ -373,6 +373,7 @@ impl Engine {
                 }
                 root::Delivery::Link { .. }
                 | root::Delivery::ProjectMade { .. }
+                | root::Delivery::EngineApplication(_)
                 | root::Delivery::Host { .. }
                 | root::Delivery::CallBusy { .. }
                 | root::Delivery::Projection { .. }
@@ -437,11 +438,8 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
     match event {
         core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } => Some(*watcher),
         core::Event::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Event::MoveRecipes { .. }
-        | core::Event::ProjectCharters(_)
+        core::Event::Application(_)
         | core::Event::SettingsCommit { .. }
-        | core::Event::Settling
-        | core::Event::Stopping
         | core::Event::Read { .. }
         | core::Event::PublicRead { .. }
         | core::Event::PublicDurable { .. }
@@ -457,10 +455,7 @@ pub fn watcher(event: &core::Event) -> Option<Token> {
         | core::Event::RunText { .. }
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(_)
-        | core::Event::StartRecurring { .. }
         | core::Event::ConnectorRepair { .. }
-        | core::Event::PersonTask { .. }
-        | core::Event::Period { .. }
         | core::Event::People(_)
         | core::Event::Fleet(_)
         | core::Event::NamedAnswer { .. }

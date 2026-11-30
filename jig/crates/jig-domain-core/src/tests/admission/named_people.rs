@@ -125,7 +125,7 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
                         }
                     }
                     Request::Write(write) => writes.push(write),
-                    Request::Held(_) | Request::Ask { .. } | Request::ProjectMade { .. } => {}
+                    Request::Held(_) | Request::Ask { .. } => {}
                 }
             }
             if named == PERSON {

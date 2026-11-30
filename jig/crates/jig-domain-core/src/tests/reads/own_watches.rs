@@ -1,4 +1,5 @@
 //! The core names own watch subjects from live and restored sign-ins (protocol/client/README.md, 5).
+use crate::engine::application;
 use crate::tests::new_core;
 use crate::tests::*;
 use jig_domain_contract as contract;
@@ -36,8 +37,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
                 | Write::DropTranscript { .. },
             )
             | Request::Ask { .. }
-            | Request::Now(_)
-            | Request::ProjectMade { .. } => {}
+            | Request::Now(_) => {}
         }
     }
     (sign_in.expect("live sign-in reply"), records.into_boxed())
@@ -359,11 +359,11 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Request::Write(_) => panic!("Whose writes nothing"),
-            Request::Ask { .. } | Request::Now(_) | Request::ProjectMade { .. } => {}
+            Request::Ask { .. } | Request::Now(_) => {}
         }
     }
     assert_eq!(replies, 1);
-    drop(watch_outputs(&mut core, &limits, Event::Stopping));
+    drop(watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping)));
     let out =
         watch_outputs(&mut core, &limits, Event::People(people::Event::Whose { reply_to: ReplyTo::new(to), sign_in }));
     let mut answered = false;
@@ -377,7 +377,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Request::Write(_) => panic!("Whose writes nothing while stopping"),
-            Request::Ask { .. } | Request::Now(_) | Request::ProjectMade { .. } => {}
+            Request::Ask { .. } | Request::Now(_) => {}
         }
     }
     assert!(answered);

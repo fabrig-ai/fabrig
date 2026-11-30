@@ -2,6 +2,7 @@
 use jig_core_world::watches;
 use jig_core_world::world::{Setup, World};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
@@ -50,7 +51,7 @@ fn world() -> World {
 fn make(world: &mut World) -> u64 {
     let seed = world.domain.core_mut().person_seed(PERSON).expect("signed in person's pool");
     let task = seed.number();
-    world.send(root::Event::Core(core::Event::PersonTask {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::PersonTask {
         seed: Box::new(seed),
         executor: tasks::Executor::Agent { charter: 1 },
         llm: None,
@@ -62,7 +63,7 @@ fn make(world: &mut World) -> u64 {
             inputs: Box::new([]),
         },
         contract: tasks::Contract::Report { words: 64 },
-    }));
+    })));
     task
 }
 

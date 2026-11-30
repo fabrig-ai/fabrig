@@ -1,6 +1,7 @@
 //! Creation checks and preparation use the held project charter (jig/docs/design/domain/engine/project-charters.md, 4–6).
 use super::*;
 use crate::documents::task_from_row;
+use crate::engine::application;
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
@@ -74,7 +75,11 @@ fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<
     let mut core = core_with_roles(cfg, &limits, &declarations, roles);
     let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
     fill::signed_in(&mut core, &env);
-    drop(step(&mut core, &env, Event::Period { project: PROJECT, period: 1, budget: 1000, next: None }));
+    drop(step(
+        &mut core,
+        &env,
+        Event::Application(application::In::Period { project: PROJECT, period: 1, budget: 1000, next: None }),
+    ));
     core.counters.deployment.tasks = PARENT;
     (core, env)
 }
@@ -85,7 +90,7 @@ pub(in crate::tests) fn take(core: &mut Core, env: &Env<Limits>, revision: u64, 
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = instructions.into();
     input.charters[0].parts[0].instructions = FIRST_PART.into();
-    assert!(saved(&step(core, env, Event::ProjectCharters(input.clone())), &input));
+    assert!(saved(&step(core, env, Event::Application(application::In::Charters(input.clone()))), &input));
 }
 
 fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Request> {
@@ -339,7 +344,7 @@ fn named_sets(core: &mut Core, env: &Env<Limits>, revision: u64, settings: &[u8]
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = words.into();
     input.composed = Box::new([composed(settings, words)]);
-    assert!(saved(&step(core, env, Event::ProjectCharters(input.clone())), &input));
+    assert!(saved(&step(core, env, Event::Application(application::In::Charters(input.clone()))), &input));
 }
 
 #[test]
@@ -854,11 +859,15 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     assert_eq!((row.work, row.charters, row.executor), (0, NEXT_SET, REQUESTED));
 
     recipes.revision = 2;
-    let mut out = step(&mut core, &env, Event::MoveRecipes { root: PARENT, recipes: Box::new(recipes) });
+    let mut out = step(
+        &mut core,
+        &env,
+        Event::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(recipes) }),
+    );
     let mut moved = false;
     while let Some(request) = out.pop() {
         if let Request::Now(now) = request
-            && let Now::RecipesMoved { root, result } = *now
+            && let Now::Application(application::Out::RecipesMoved { root, result }) = *now
         {
             assert_eq!((root, result), (PARENT, Ok(2)));
             moved = true;
@@ -976,7 +985,11 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
     assert_eq!(core.check_proposal_recipes(&env.limits, tasks::Party::Task(PARENT), &proposed), Ok(()));
     set.revision = 2;
     set.recipes[0].delegates = Box::new([]);
-    drop(step(&mut core, &env, Event::MoveRecipes { root: PARENT, recipes: Box::new(set) }));
+    drop(step(
+        &mut core,
+        &env,
+        Event::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(set) }),
+    ));
     let problem = core.check_proposal_recipes(&env.limits, tasks::Party::Task(PARENT), &proposed).unwrap_err();
     assert_eq!(&*problem.words(), b"Work sample, creator recipe start, requested recipe child: no such edge");
     assert!(core.tasks.task(CHILD).is_none());

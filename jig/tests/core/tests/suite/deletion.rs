@@ -12,6 +12,7 @@ use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -137,7 +138,12 @@ fn deleted_world(seed: u64) -> World {
         ),
     );
     fixtures::finish_chat(&mut world, 7, b"retained result");
-    world.send(root::Event::Core(core::Event::Period { project: PROJECT, period: 2, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: PROJECT,
+        period: 2,
+        budget: 1000,
+        next: None,
+    })));
     let next = fixtures::chat(&world, PROJECT, b"live conversation".as_slice().into());
     world.assignments.clear();
     request(&mut world, 61, next);
@@ -200,12 +206,8 @@ fn deleted_world(seed: u64) -> World {
 }
 
 fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
-    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
-        1,
-        [key; 16],
-        ReplyTo::new(Token::new(u64::from(key))),
-        scope,
-        op,
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        jig_core_world::fixtures::deployment_event(1, [key; 16], ReplyTo::new(Token::new(u64::from(key))), scope, op),
     )));
 }
 

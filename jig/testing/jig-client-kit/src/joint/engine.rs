@@ -187,10 +187,8 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         core::Held::Delivery { watcher, document } => Event::Delivery { watcher, document },
         core::Held::WatchEnded { watcher, why } => Event::WatchEnded { watcher, why },
         core::Held::CarriedUnused { number } => Event::Application(clients::FromApplication::Unused { number }),
-        core::Held::Acted { .. }
+        core::Held::Application(_)
         | core::Held::Connector(_, _)
-        | core::Held::Drained
-        | core::Held::Restarting { .. }
         | core::Held::ApplicationDelivery { .. }
         | core::Held::ApplicationWatchEnded { .. }
         | core::Held::Store(_)
@@ -222,9 +220,7 @@ pub fn held_event(held: core::Held) -> Option<Event> {
         | core::Held::SourceSignedOut { .. }
         | core::Held::Refuse { .. }
         | core::Held::TurnBusy { .. }
-        | core::Held::StopRun { .. }
-        | core::Held::NotesWritten { .. }
-        | core::Held::NotesDeleted { .. } => return None,
+        | core::Held::StopRun { .. } => return None,
     })
 }
 #[must_use]
@@ -239,18 +235,12 @@ pub fn now_event(now: core::Now) -> Option<Event> {
         core::Now::EffectAnswer { .. }
         | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. }
+        | core::Now::Application(_)
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::BriefFailed { .. }
         | core::Now::Host(_)
         | core::Now::PartBusy { .. }
-        | core::Now::RequestRefused { .. }
-        | core::Now::RecipesMoved { .. }
-        | core::Now::ProjectChartersRefused { .. }
-        | core::Now::RestoreRefused => return None,
+        | core::Now::RequestRefused { .. } => return None,
     })
 }
 

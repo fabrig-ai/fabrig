@@ -1,5 +1,6 @@
 //! Hosts send records and receive held decisions through the engine's port.
 use super::{environment, fixtures};
+use crate::engine::application;
 use crate::{
     CoreRecord, Event, Held, Limits, Now, Record, Request, SettledAnswer, SettledCall,
     engine::{
@@ -124,7 +125,7 @@ fn committed_claim() -> (Engine, Env<Limits>, Assembled) {
                     decision.push_held(claimed);
                 }
             }
-            Out::Core(Request::Ask { .. } | Request::ProjectMade { .. } | Request::Now(_) | Request::Write(_))
+            Out::Core(Request::Ask { .. } | Request::Now(_) | Request::Write(_))
             | Out::Ask(..)
             | Out::Held(_)
             | Out::Now(_) => {}
@@ -412,7 +413,7 @@ fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
     for (number, read, stopping) in [(1, Some(Token::new(99)), false), (2, None, false), (1, None, true)] {
         let (mut engine, env, attempt) = assigned();
         if stopping {
-            step(&mut engine, &env, In::Core(Event::Stopping));
+            step(&mut engine, &env, In::Application(application::In::Stopping));
         }
         let before = engine.core().transcript_bytes();
         let out = host(&mut engine, &env, FIRST, numbered_turn(attempt, number, read));
@@ -841,7 +842,7 @@ fn a_staged_call_beyond_the_call_room_is_busy_and_dropped() {
 #[test]
 fn a_staged_call_while_stopping_is_busy_and_dropped() {
     let (mut engine, env, attempt) = assigned();
-    step(&mut engine, &env, In::Core(Event::Stopping));
+    step(&mut engine, &env, In::Application(application::In::Stopping));
     assert_refused(&mut engine, &env, attempt, b"n1", None);
 }
 

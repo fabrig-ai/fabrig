@@ -189,6 +189,8 @@ pub enum Output {
     Store(core::engine::store::Out),
     /// Core output with no durable dependency, such as a view fact.
     Now(core::Now),
+    /// A report for the application, released at the engine's mark.
+    EngineApplication(core::engine::application::Out),
     /// An immediate request to the accounts component.
     Account(jig_domain_accounts::Request),
     /// One request to the shared production's observability API.

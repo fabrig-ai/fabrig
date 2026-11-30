@@ -58,12 +58,9 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         core::Event::Delivered { watcher } => root::PartyInput::Delivered { watcher },
         core::Event::StreamDelivered { watcher } => root::PartyInput::StreamDelivered { watcher },
         core::Event::Account(..) => unreachable!("accounts use the accounts port"),
-        core::Event::MoveRecipes { .. }
-        | core::Event::ProjectCharters(_)
+        core::Event::Application(_)
         | core::Event::SettingsCommit { .. }
         | core::Event::SubscribeTopic { .. }
-        | core::Event::Settling
-        | core::Event::Stopping
         | core::Event::PublicDurable { .. }
         | core::Event::EffectStart { .. }
         | core::Event::EffectDeadline
@@ -72,10 +69,7 @@ pub fn to_root(event: core::Event) -> Result<root::PartyInput, Box<kit::Event>> 
         | core::Event::RunText { .. }
         | core::Event::RunGuides { .. }
         | core::Event::Tasks(..)
-        | core::Event::StartRecurring { .. }
         | core::Event::ConnectorRepair { .. }
-        | core::Event::PersonTask { .. }
-        | core::Event::Period { .. }
         | core::Event::People(..)
         | core::Event::Fleet(..)
         | core::Event::NamedAnswer { .. }

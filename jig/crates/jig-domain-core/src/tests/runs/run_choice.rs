@@ -5,6 +5,7 @@
     clippy::disallowed_methods,
     reason = "unit tests build fixtures and inspect selected child events"
 )]
+use crate::engine::application;
 use crate::tests::*;
 use jig_domain_link::{
     Bounds, CountKind, EndpointBound, Form, GrantTable, Hello, Hosting, Login, LoginMethod, LoginState, Phase, Scheme,
@@ -3209,7 +3210,7 @@ fn a_settling_core_leaves_a_waiting_attempt_unplaced_after_a_slot_frees() {
             .any(|request| { if let fleet::Request::Assign { run, .. } = request { run.raw() == 1 } else { false } })
     );
     while out.pop().is_some() {}
-    drop(step(&mut core, &env, Event::Settling));
+    drop(step(&mut core, &env, Event::Application(application::In::Settling)));
     for event in [
         fleet::Event::Answer {
             channel: placement.channel,

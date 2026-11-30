@@ -3,6 +3,7 @@ use jig_core_world::fixtures::{live_row, sign_in};
 use jig_core_world::world::{Boot, Setup, World};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
 use jig_domain_link::{Form, Hello, Scheme};
@@ -66,7 +67,12 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             clock: Some((Time::ZERO, Wall::EPOCH)),
             ..Setup::default()
         });
-        world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget, next: None }));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget,
+            next: None,
+        })));
         world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),

@@ -6,6 +6,7 @@ use jig_core_world::{
     world::{Boot, Setup, World},
 };
 use jig_domain_core::documents;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -42,7 +43,12 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     (world, signed)
 }
 fn setup(count: u32) -> (World, u64) {

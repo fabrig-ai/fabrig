@@ -1,4 +1,5 @@
 //! Notes readers keep their preparations while waiting for the shared work lane.
+use crate::engine::application;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -146,7 +147,7 @@ fn four_ready() -> (Core, Limits) {
 fn no_brief_failure(out: &[Request]) {
     for request in out {
         if let Request::Now(now) = request
-            && let Now::BriefFailed { task, failure } = now.as_ref()
+            && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
         {
             panic!("task {task} failed: {failure:?}");
         }
@@ -395,7 +396,7 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
     let mut failures = 0_u32;
     for request in out {
         if let Request::Now(now) = request
-            && let Now::BriefFailed { task: failed, failure } = now.as_ref()
+            && let Now::Application(application::Out::BriefFailed { task: failed, failure }) = now.as_ref()
         {
             assert_eq!(*failed, task);
             assert_eq!(failure.fate, jig_domain_brief::GatherFate::Capacity);
@@ -863,7 +864,7 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
 #[test]
 fn stopping_releases_a_notes_reader_waiting_for_room() {
     let (mut core, limits, window, _, _) = behind_window();
-    watch_outputs(&mut core, &limits, Event::Stopping);
+    watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping));
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_none(), "stopping does not issue the queued page");
     assert!(!core.notes.busy(), "the child received a terminal for its unsent page");

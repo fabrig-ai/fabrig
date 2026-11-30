@@ -309,6 +309,7 @@ impl Application for OpsApplication {
             | root::Output::Read { .. }
             | root::Output::Host { .. }
             | root::Output::ToChild(_)
+            | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => {}
         }
@@ -357,8 +358,7 @@ impl Application for OpsApplication {
                 | core::Held::PartBusy { .. }
                 | core::Held::TaskTurnKept { .. }
                 | core::Held::AcknowledgeTurn { .. }
-                | core::Held::Drained
-                | core::Held::Restarting { .. }
+                | core::Held::Application(_)
                 | core::Held::Cancel { .. }
                 | core::Held::ReadUsage { .. }
                 | core::Held::ReadList { .. }
@@ -370,27 +370,18 @@ impl Application for OpsApplication {
                 | core::Held::Refuse { .. }
                 | core::Held::TurnBusy { .. }
                 | core::Held::StopRun { .. }
-                | core::Held::NotesWritten { .. }
-                | core::Held::Acted { .. }
-                | core::Held::Connector(_, _)
-                | core::Held::NotesDeleted { .. },
+                | core::Held::Connector(_, _),
             )
             | root::Output::Now(
                 core::Now::Host(_)
                 | core::Now::EffectAnswer { .. }
                 | core::Now::Read { .. }
                 | core::Now::SettledCallRefused { .. }
-                | core::Now::NotesIndexed { .. }
-                | core::Now::NotesRecalled { .. }
-                | core::Now::NotesRefused { .. }
+                | core::Now::Application(_)
                 | core::Now::NoteBusy { .. }
                 | core::Now::DropAssignment { .. }
-                | core::Now::BriefFailed { .. }
                 | core::Now::PartBusy { .. }
-                | core::Now::RequestRefused { .. }
-                | core::Now::RecipesMoved { .. }
-                | core::Now::ProjectChartersRefused { .. }
-                | core::Now::RestoreRefused,
+                | core::Now::RequestRefused { .. },
             )
             | root::Output::IncidentAssociationRefused { .. }
             | root::Output::Account(_)
@@ -403,6 +394,7 @@ impl Application for OpsApplication {
             | root::Output::Read { .. }
             | root::Output::Host { .. }
             | root::Output::ToChild(_)
+            | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Stop => false,
         };

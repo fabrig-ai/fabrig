@@ -4,6 +4,7 @@ use jig_core_world::fixtures;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::{self, In, Out};
 use jig_domain_core::{self as core, reads};
 use jig_domain_people as people;
@@ -179,7 +180,12 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
         holdings: Box::new([people::Holding { person: PERSON, role: people::Role::Owner }]),
     })));
     for project in [PROJECT, OTHER_PROJECT] {
-        world.send(root::Event::Core(core::Event::Period { project, period: 1, budget: 100, next: None }));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+            project,
+            period: 1,
+            budget: 100,
+            next: None,
+        })));
     }
     world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,

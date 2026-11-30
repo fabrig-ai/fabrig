@@ -4,6 +4,7 @@
 //! current escalation revisions before ended records. Other families select
 //! disjoint variants.
 
+use crate::engine::application;
 use crate::loads::point::{self, Point};
 use crate::{
     Core, Event, Held, Key, Limits, Now, Record, Request, Write,
@@ -180,7 +181,7 @@ pub(crate) fn tag_people_part(
                 if outcome == people::Outcome::Again(people::Again::Busy) {
                     core.touch_deployment();
                 }
-                Request::Held(Box::new(Held::Acted { to, outcome }))
+                Request::Held(Box::new(Held::Application(application::Out::Acted { to, outcome })))
             }
             people::Request::ServiceMade { request, outcome } => {
                 routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));

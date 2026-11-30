@@ -22,6 +22,7 @@ pub(crate) mod task;
 pub(crate) mod timers;
 pub(crate) mod view;
 
+use crate::engine::application;
 pub use crate::vocabulary::{Event, Held, HoldingsNeed, Limits, Request, Timer, ToolKind};
 use crate::{
     CallHolder, CallKey, CallPart, Core, RoutedCall,
@@ -501,8 +502,7 @@ pub fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
             let request = out.pop().expect("bounded restored accounts output");
             match request {
                 Request::Write(_) => writes.push(request),
-
-                Request::ProjectMade { .. } | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => {
+                Request::Ask { .. } | Request::Held(_) | Request::Now(_) => {
                     core.start.held.push(request);
                 }
             }
@@ -611,47 +611,19 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "exhaustive event dispatch delegates each concern")]
 fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<Work>) -> Queue<Request> {
     let event = match stopping::gate(core, event) {
         Ok(event) => event,
         Err(answer) => return answer,
     };
     match event {
-        Event::MoveRecipes { root, recipes } => {
-            let mut child = Queue::uncapped();
-            let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
-            let mut out = tag_task_outputs(core, env, child);
-            out.push(Request::Now(Box::new(crate::Now::RecipesMoved { root, result })));
-            out
-        }
-        Event::ProjectCharters(set) => core.take_project_charters(&env.limits, set),
+        Event::Application(input) => route_application(core, env, work, input),
         Event::SettingsCommit { room } => core.commit_restored_settings(env, room.saturating_sub(1)),
-        Event::Settling => {
-            core.settling = true;
-            stopping::empty()
-        }
-        Event::StartRecurring { .. } | Event::Period { .. } if core.settling => stopping::empty(),
-        Event::Stopping => stopping::start(core, env, work),
         Event::Act { act, carrying, models } => match act.by {
             Actor::Party { .. } => party::acts::start(core, env, work, act, carrying, models),
             Actor::Run { .. } => run::calls::act(core, env, work, *act, carrying, &models),
             Actor::Deployment { .. } => party::deployment_acts::start(core, env, work, None, act, carrying, models),
-            Actor::Procedure { task, step } => {
-                let out = effect::procedure::refused(
-                    core,
-                    task,
-                    step,
-                    jig_domain_contract::ops::Why::Refusal(people::Refusal::NotOffered),
-                );
-                let carried = match carrying {
-                    Some(crate::Carrying::Key(value)) => Some(value),
-                    Some(crate::Carrying::Application { carried, .. }) => carried,
-                    Some(crate::Carrying::Settings(_) | crate::Carrying::Proposed(_) | crate::Carrying::Model(_))
-                    | None => None,
-                };
-                application_routes::first(application_routes::number(carried), out)
-            }
+            Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
         },
         Event::EffectStart { owner, connector, origin } => crate::effects::start(core, env, owner, connector, origin),
         Event::SubscribeTopic { to, key, connector, topic, resources } => {
@@ -710,16 +682,9 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
             crate::admission::deletion::advance(core, env, &mut out);
             out
         }
-        Event::StartRecurring { project, authority, template } => {
-            route_start_recurring(core, work, project, authority, template)
-        }
-        Event::PersonTask { seed, executor, llm, spec, contract } => {
-            route_person_task(core, work, seed, executor, llm, spec, contract)
-        }
         Event::ConnectorRepair { seed, executor, spec, contract, holdings } => {
             route_connector_repair(core, work, seed, executor, spec, contract, holdings)
         }
-        Event::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
         Event::People(people::Event::Act { .. }) => unreachable!("outside acts enter through Event::Act or Up::Act"),
         Event::People(event) => route_people(core, env, work, event),
         Event::Fleet(event) => {
@@ -732,6 +697,68 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         Event::View(event) => route_view(core, env, event),
         Event::Notes(event) => route_notes(core, env, work, event),
     }
+}
+
+fn route_application(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    input: application::In,
+) -> Queue<Request> {
+    use application::In;
+    match input {
+        In::MoveRecipes { root, recipes } => {
+            let mut child = Queue::uncapped();
+            let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
+            let mut out = tag_task_outputs(core, env, child);
+            out.push(Request::Now(Box::new(crate::Now::Application(application::Out::RecipesMoved { root, result }))));
+            out
+        }
+        In::Charters(set) => core.take_project_charters(&env.limits, set),
+        In::Settling => {
+            core.settling = true;
+            stopping::empty()
+        }
+        In::StartRecurring { .. } | In::Period { .. } if core.settling => stopping::empty(),
+        In::Stopping => stopping::start(core, env, work),
+        In::Act { act, carrying, models } => match act.by {
+            Actor::Deployment { reply: Some(_), .. } => {
+                party::deployment_acts::start(core, env, work, None, act, carrying, models)
+            }
+            Actor::Procedure { task, step } => refuse_procedure_act(core, task, step, carrying),
+            Actor::Deployment { reply: None, .. } | Actor::Party { .. } | Actor::Run { .. } => {
+                unused_act_carrying(carrying, Queue::uncapped())
+            }
+        },
+        In::StartRecurring { project, authority, template } => {
+            route_start_recurring(core, work, project, authority, template)
+        }
+        In::PersonTask { seed, executor, llm, spec, contract } => {
+            route_person_task(core, work, seed, executor, llm, spec, contract)
+        }
+        In::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
+        In::Index { owner, scopes, most } => route_notes(core, env, work, notes::Event::Index { owner, scopes, most }),
+        In::Recall { owner, by, page } => route_notes(core, env, work, notes::Event::Recall { owner, by, page }),
+    }
+}
+
+fn refuse_procedure_act(core: &Core, task: u64, step: u64, carrying: Option<crate::Carrying>) -> Queue<Request> {
+    let out = effect::procedure::refused(
+        core,
+        task,
+        step,
+        jig_domain_contract::ops::Why::Refusal(people::Refusal::NotOffered),
+    );
+    unused_act_carrying(carrying, out)
+}
+
+fn unused_act_carrying(carrying: Option<crate::Carrying>, out: Queue<Request>) -> Queue<Request> {
+    let carried = match carrying {
+        Some(crate::Carrying::Key(value)) => Some(value),
+        Some(crate::Carrying::Application { carried, .. }) => carried,
+        Some(crate::Carrying::Settings(_) | crate::Carrying::Proposed(_) | crate::Carrying::Model(_)) | None => None,
+    };
+    application_routes::first(application_routes::number(carried), out)
 }
 
 /// Fire one due child timer, returning its whole bounded request batch.
@@ -862,11 +889,9 @@ pub(crate) fn deletion_event(core: &mut Core, env: &Env<Limits>, event: Event, o
         for _ in 0..batch.len() {
             let request = batch.pop().expect("deletion child output count");
             match request {
-                request @ (Request::ProjectMade { .. }
-                | Request::Write(_)
-                | Request::Ask { .. }
-                | Request::Held(_)
-                | Request::Now(_)) => out.push(request),
+                request @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+                    out.push(request);
+                }
             }
         }
     }

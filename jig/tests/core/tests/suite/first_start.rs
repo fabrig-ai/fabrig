@@ -6,6 +6,7 @@ use jig_core_world::store_peer::with_start_mark;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -499,7 +500,12 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
         ..Setup::default()
     });
     world.client_peer = Some(ClientPeer::default());
-    world.send(root::Event::Core(core::Event::Period { project: REMOVED_PROJECT, period: 1, budget: 700, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: REMOVED_PROJECT,
+        period: 1,
+        budget: 700,
+        next: None,
+    })));
     let (mut changed, _) = named_projects();
     changed.core.seed_projects =
         changed.core.seed_projects.into_vec().into_iter().filter(|project| project.number == 1).collect();

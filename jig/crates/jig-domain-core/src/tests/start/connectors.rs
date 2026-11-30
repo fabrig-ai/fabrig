@@ -172,7 +172,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
                 let crate::Now::Account(_) = *now else { panic!("account startup output") };
             }
 
-            Request::Ask { .. } | Request::Held(_) | Request::Write(_) | Request::ProjectMade { .. } => {
+            Request::Ask { .. } | Request::Held(_) | Request::Write(_) => {
                 panic!("only the held connector ask and account startup leave")
             }
         }

@@ -583,31 +583,6 @@ pub(super) fn connector_released(
     }
 }
 
-/// Application routes that are not connector capabilities.
-pub(super) fn application(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: core::Ask) {
-    if let core::Ask::Workers(workers) = ask {
-        assert!(
-            super::now(domain, crate::Request::Worker(crate::WorkerRequest::Settings(workers))),
-            "worker table door reserved"
-        );
-    } else if let core::Ask::Catalogue { models } = ask {
-        domain.catalogue_pending = true;
-        let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
-        assert!(
-            super::now(domain, crate::Request::Store(crate::StoreRequest::Catalogue { names })),
-            "catalogue store door reserved"
-        );
-        assert!(
-            super::now(domain, crate::Request::Party(crate::PartyRequest::Catalogue { models })),
-            "catalogue clients door reserved"
-        );
-    } else if let core::Ask::Providers(providers) = ask {
-        emit(decision, &env.limits, Delivery::Providers(providers));
-    } else {
-        unreachable!("the engine separates connector asks from application asks: {ask:?}")
-    }
-}
-
 #[cfg(test)]
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, connector: u16, ask: Ask) {
     let mut requests = skein_lib::Queue::with_capacity(1);
@@ -668,8 +643,3 @@ fn release_reason(domain: &Domain, task: u64, ending: &tasks::Ending) -> Option<
         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } => None,
     }
 }
-
-#[cfg(test)]
-// The private routing seam is tested beside the root's world.
-#[path = "../../../../tests/engine/domain/src/catalogue.rs"]
-mod catalogue_tests;

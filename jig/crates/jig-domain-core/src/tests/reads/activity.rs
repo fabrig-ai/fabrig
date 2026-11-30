@@ -69,8 +69,7 @@ fn records(mut out: Queue<Request>) -> Vec<Record> {
             )
             | Request::Now(_)
             | Request::Ask { .. }
-            | Request::Held(_)
-            | Request::ProjectMade { .. } => {}
+            | Request::Held(_) => {}
         }
     }
     records

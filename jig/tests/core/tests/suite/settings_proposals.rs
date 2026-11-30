@@ -7,6 +7,7 @@ use jig_core_world::fixtures::accepted;
 use jig_core_world::peers;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
@@ -181,7 +182,12 @@ fn a_deployments_proposal_shows_in_each_project_its_reader_owns() {
 fn a_runs_proposal_belongs_as_a_partys_does() {
     for case in 0..5 {
         let (mut world, mut signed) = project_proposals_world();
-        world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 100,
+            next: None,
+        })));
         world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
             worker: 0,
             channel: skein_lib::Token::new(7),
@@ -410,7 +416,12 @@ fn an_acceptance_refused_as_full_keeps_the_proposal_and_set_pending() {
         });
         world.client_peer = Some(ClientPeer::default());
         let owner = sign_in(&mut world);
-        world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 100,
+            next: None,
+        })));
         let chat = fixtures::chat(&world, 1, b"live task".as_slice().into());
         let people::Reply::Outcome(people::Outcome::Created { first, .. }) = ask(&mut world, owner, 1, chat) else {
             panic!("live agent")
@@ -1686,7 +1697,12 @@ fn seed_release_accounts(world: &mut World) {
 
 fn resume_release_host(world: &mut World) {
     release_host(world, Box::new([]));
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 100,
+        next: None,
+    })));
 }
 
 fn release_host(world: &mut World, hosting: Box<[Hosting]>) {

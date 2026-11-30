@@ -461,15 +461,15 @@ pub(crate) fn answer_parties(
                 {
                     return Err(String::from("committed turns have no writing"));
                 }
-                engine.parties_in().push(core::Event::Delivered { watcher });
+                engine.party_in(core::Event::Delivered { watcher });
             }
             PartyOutput::Now(core::Now::RunText { watcher, text, .. }) => {
                 views.text_bytes += text.len();
-                engine.parties_in().push(core::Event::StreamDelivered { watcher });
+                engine.party_in(core::Event::StreamDelivered { watcher });
             }
             PartyOutput::Busy(event) => {
                 let root::Event::Core(event) = *event else { return Err(format!("party port busy with {event:?}")) };
-                engine.parties_in().push(event);
+                engine.party_in(event);
             }
             PartyOutput::Held(_) | PartyOutput::Now(_) => {}
         }

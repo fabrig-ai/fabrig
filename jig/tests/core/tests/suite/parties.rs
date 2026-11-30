@@ -722,12 +722,14 @@ fn deleting_a_project_cleans_accepted_party_batches_and_amendments() {
         configuration.core.grants =
             Box::new([people::ActGrant { connector: CONNECTOR, may: Box::new([people::ActKind::RemoveProject]) }]);
         world.restart_with(configuration);
-        world.send(jig_test_domain::Event::Core(jig_core_world::fixtures::deployment_event(
-            CONNECTOR,
-            [71; 16],
-            skein_lib::ReplyTo::new(skein_lib::Token::new(71)),
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(
+            jig_core_world::fixtures::deployment_event(
+                CONNECTOR,
+                [71; 16],
+                skein_lib::ReplyTo::new(skein_lib::Token::new(71)),
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::RemoveProject { grace: None },
+            ),
         )));
         super::deletion::finish(&mut world);
         assert!(!world.store.rows.values().any(|row| matches!(row,

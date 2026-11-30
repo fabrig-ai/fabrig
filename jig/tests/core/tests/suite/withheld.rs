@@ -6,6 +6,7 @@ use jig_core_world::{
     world::{Boot, Setup, World},
 };
 use jig_domain_contract::ops;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -27,12 +28,12 @@ fn chat() -> (World, u64, u64, u64) {
     world.client_peer = Some(ClientPeer::default());
     let p = support::sign_in(&mut world);
     let (_, q) = support::party(&mut world, b"reader-q", Some((fixtures::PROJECT, people::Role::Member)));
-    world.send(root::Event::Core(core::Event::Period {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
         project: fixtures::PROJECT,
         period: 1,
         budget: 100,
         next: None,
-    }));
+    })));
     world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),

@@ -4,6 +4,7 @@ pub use crate::engine::store::Write;
 pub use jig_domain_contract::ops::Carried;
 pub use jig_domain_contract::resources::{HoldingsNeed, HoldingsRefusal};
 
+use crate::engine::application;
 use crate::waits::Figures;
 use crate::{CallKey, CallPart, RunCharter};
 use alloc::boxed::Box;
@@ -17,7 +18,7 @@ use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{List, ReplyTo, Token, Wall};
+use skein_lib::{ReplyTo, Token, Wall};
 
 /// The root's assembled, worker assignment.
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -46,8 +47,6 @@ pub struct Assignment {
 /// commit relationship before the root translates or wraps it.
 #[derive(Hash, Debug)]
 pub enum Request {
-    /// A new project; the root holds this notification until the decision commits.
-    ProjectMade { project: u32 },
     /// Store mutation in the current decision.
     Write(Write),
     /// Synchronous connector handoff within this decision.
@@ -63,13 +62,6 @@ pub enum Request {
 pub enum Ask {
     /// Connector port output; the engine forwards it without translation.
     Connector(jig_domain_contract::Ask),
-    /// Replace the admission table whole (domain/engine/workers.md, 4).
-    Workers(Box<[crate::settings::WorkerSetting]>),
-    /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
-    Providers(Box<[crate::settings::ProviderSetting]>),
-    Catalogue {
-        models: Box<[crate::settings::CatalogueModel]>,
-    },
 }
 
 /// A run claimed with all its workspace parts, before the root takes them
@@ -104,20 +96,10 @@ pub enum ClaimedRun {
 /// Core output that must follow the decision's commit.
 #[derive(Hash, Debug)]
 pub enum Held {
+    Application(application::Out),
     Claimed(Box<Claimed>),
     /// A contract release held until this decision is durable.
     Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
-    /// Terminal deployment act answer, released once its decision is durable.
-    Acted {
-        to: ReplyTo,
-        outcome: people::Outcome,
-    },
-    /// Every earlier commit is durable when the journal releases this terminal.
-    Drained,
-    /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).
-    Restarting {
-        wait: skein_lib::Duration,
-    },
     /// Assemble the connector-owned document prepared for this delivery in the same decision.
     ApplicationDelivery {
         watcher: Token,
@@ -308,17 +290,6 @@ pub enum Held {
         task: u64,
         attempt: u64,
     },
-    /// A note write's accepted revision.
-    NotesWritten {
-        owner: Token,
-        name: u64,
-        revision: u32,
-    },
-    /// A note deletion's accepted name.
-    NotesDeleted {
-        owner: Token,
-        name: u64,
-    },
     /// A public read's answer after durability (jig/docs/design/domain/people/public-reading.md, 10).
     PublicRead {
         reply: ReplyTo,
@@ -354,18 +325,9 @@ pub enum WatchRefusal {
 /// Core output that follows no mutation.
 #[derive(Hash, Debug)]
 pub enum Now {
+    Application(application::Out),
     /// Immediate work consumed within the engine, never by a root.
     Host(crate::host_work::HostWork),
-    RecipesMoved {
-        root: u64,
-        result: Result<u64, jig_domain_tasks::MoveRefusal>,
-    },
-    /// The application's charter set was refused whole.
-    ProjectChartersRefused {
-        project: u32,
-        revision: u64,
-        fault: crate::ProjectChartersFault,
-    },
     PartBusy {
         key: crate::PartKey,
     },
@@ -416,23 +378,6 @@ pub enum Now {
         call: Option<views::Call>,
         writing: Option<views::WritingCall>,
     },
-    /// One page of scope index lines.
-    NotesIndexed {
-        owner: Token,
-        lines: List<notes::Line>,
-        more: u32,
-    },
-    /// One page of recalled entries.
-    NotesRecalled {
-        owner: Token,
-        entries: List<notes::Entry>,
-        more: bool,
-    },
-    /// A note request refused before changing state.
-    NotesRefused {
-        owner: Token,
-        why: notes::Refusal,
-    },
     /// The notes child could not serve this named call yet; the host retries its name.
     NoteBusy {
         to: ReplyTo,
@@ -442,14 +387,6 @@ pub enum Now {
     DropAssignment {
         task: u64,
     },
-    /// A brief failed, for the application's log (`domain/engine/briefs.md`, 1.1).
-    BriefFailed {
-        task: u64,
-        failure: brief::GatherFailure,
-    },
-    /// The first child admitted from a connector procedure's batch, if any.
-    /// A restored task row was refused; the root must fail startup.
-    RestoreRefused,
 }
 
 /// Limits of the core's child routes.
@@ -558,12 +495,7 @@ pub enum Carrying {
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
 pub enum Event {
-    /// Install the application's new project charter set.
-    ProjectCharters(crate::ProjectCharters),
-    MoveRecipes {
-        root: u64,
-        recipes: Box<jig_domain_tasks::Recipes>,
-    },
+    Application(application::In),
     /// Commit a restored release before opening; `room` is the settings restore's write budget.
     SettingsCommit {
         room: u32,
@@ -574,10 +506,6 @@ pub enum Event {
         carrying: Option<Carrying>,
         models: Box<[Box<[u8]>]>,
     },
-    /// Refuse new decisions while the service drains (domain/engine/restart.md, 5).
-    Stopping,
-    /// Place nothing while taking every commit (domain/engine/restart.md, 5).
-    Settling,
     /// An unkeyed one-shot read on the supplied live sign-in.
     Read {
         reader: crate::reads::Reader,
@@ -668,12 +596,6 @@ pub enum Event {
     },
     /// Task lifecycle or hub work.
     Tasks(tasks::Event),
-    /// An application asks for one admitted recurring core procedure.
-    StartRecurring {
-        project: u32,
-        authority: tasks::Authority,
-        template: tasks::RecurringTemplate,
-    },
     /// The root translated the holdings for a core-authorized connector repair.
     ConnectorRepair {
         seed: Box<crate::effects::connector::RepairSeed>,
@@ -681,22 +603,6 @@ pub enum Event {
         spec: tasks::Spec,
         contract: tasks::Contract,
         holdings: Box<[tasks::Holding]>,
-    },
-    /// A person's task in no project (jig/docs/design/domain/authority.md, 6.1).
-    PersonTask {
-        seed: Box<crate::PersonSeed>,
-        executor: tasks::Executor,
-        /// None takes what a chat of theirs takes; admission holds it to one account.
-        llm: Option<tasks::LlmChoice>,
-        spec: tasks::Spec,
-        contract: tasks::Contract,
-    },
-    /// A new deployment funding period, checked against core policy.
-    Period {
-        project: u32,
-        period: u64,
-        budget: u64,
-        next: Option<Wall>,
     },
     /// Party identity or request.
     People(people::Event),
@@ -801,15 +707,14 @@ impl Event {
             Self::Account(event) => account_new_work(event),
             Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
+            Self::Application(event) => event.new_work(),
             Self::Read { .. }
             | Self::PublicRead { .. }
             | Self::EffectStart { .. }
             | Self::SubscribeTopic { .. }
             | Self::SignIn { .. }
             | Self::Watch { .. }
-            | Self::WatchRun { .. }
-            | Self::StartRecurring { .. }
-            | Self::Period { .. } => true,
+            | Self::WatchRun { .. } => true,
             Self::Act { act, .. } => {
                 // Delegation can continue a batch whose input words were loaded by a connector.
                 if let ops::Actor::Run { .. } = act.by
@@ -819,11 +724,7 @@ impl Event {
                 }
                 true
             }
-            Self::MoveRecipes { .. }
-            | Self::ProjectCharters(_)
-            | Self::SettingsCommit { .. }
-            | Self::Settling
-            | Self::Stopping
+            Self::SettingsCommit { .. }
             | Self::PublicDurable { .. }
             | Self::EffectDeadline
             | Self::Unwatch { .. }
@@ -834,7 +735,6 @@ impl Event {
             | Self::RunText { .. }
             | Self::RunGuides { .. }
             | Self::ConnectorRepair { .. }
-            | Self::PersonTask { .. }
             | Self::NamedAnswer { .. } => false,
         }
     }
@@ -1182,7 +1082,7 @@ mod admission_tests {
     fn completions_and_requests_have_distinct_admission() {
         let reply_to = ReplyTo::new(Token::new(1));
         for (event, new) in [
-            (Event::Stopping, false),
+            (Event::Application(crate::engine::application::In::Stopping), false),
             (Event::Unwatch { watcher: Token::new(1) }, false),
             (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
@@ -1197,7 +1097,15 @@ mod admission_tests {
                 },
                 true,
             ),
-            (Event::Period { project: 1, period: 1, budget: 0, next: None }, true),
+            (
+                Event::Application(crate::engine::application::In::Period {
+                    project: 1,
+                    period: 1,
+                    budget: 0,
+                    next: None,
+                }),
+                true,
+            ),
         ] {
             assert_eq!(event.new_work(), new, "the variant fixes its admission");
         }

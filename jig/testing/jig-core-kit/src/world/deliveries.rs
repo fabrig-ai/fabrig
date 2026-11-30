@@ -1,6 +1,7 @@
 //! Scripted peers consume each root delivery in order.
 use super::{Fault, ReplyTo, StoreOut, Token, World, connector, core, people, root};
 use jig_domain_contract as jig;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::{Login, LoginState};
 impl World {
@@ -66,7 +67,7 @@ impl World {
                 unreachable!("the root resumes its held start continuation")
             }
             root::Delivery::ProjectMade { project } => self.project_made.push((self.store.applied, project)),
-            root::Delivery::Core(core::Held::Acted { to, outcome }) => {
+            root::Delivery::EngineApplication(application::Out::Acted { to, outcome }) => {
                 self.act_answers.push((to.into_token(), outcome));
             }
             root::Delivery::Link { down: jig_domain_link::LinkDown::Sources { .. }, .. } if self.hold_logins => {}
@@ -147,15 +148,17 @@ impl World {
             root::Delivery::Host { down: core::engine::host::Down::TurnBusy { run, attempt, turn }, .. } => {
                 self.busy_turns.push((run.raw(), attempt.raw(), turn));
             }
-            notice @ (root::Delivery::Core(
-                core::Held::Drained | core::Held::Restarting { .. } | core::Held::WatchEnded { .. },
+            notice @ (root::Delivery::EngineApplication(
+                application::Out::Drained | application::Out::Restarting { .. },
             )
+            | root::Delivery::Core(core::Held::WatchEnded { .. })
             | root::Delivery::Link {
                 down: jig_domain_link::LinkDown::Acknowledge { .. } | jig_domain_link::LinkDown::TurnKept { .. },
                 ..
             }) => {
                 self.stop_deliveries.push(notice);
             }
+            root::Delivery::EngineApplication(_) => unreachable!("only held application reports are released"),
             root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => {
                 self.protocol.forget_relay(channel, task, attempt, &name);
                 self.host_answers.push((name, call));

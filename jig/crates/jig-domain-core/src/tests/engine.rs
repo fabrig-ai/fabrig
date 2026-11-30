@@ -1,8 +1,10 @@
 //! Pass-through decisions and timer admission (`jig/docs/design/domain/engine/vocabulary.md`, 2).
 
+mod application_port;
 mod connectors;
 mod hosts;
 mod start;
+use crate::engine::application;
 use crate::{
     Config, Core, Event, Limits, Request, Timer,
     engine::{self, Admit, Engine, In, Out},
@@ -91,9 +93,11 @@ fn step_keeps_the_existing_output_at_the_front() {
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(engine.core_mut(), &env);
     let mut out = Queue::uncapped();
-    out.push(Out::Core(Request::ProjectMade { project: PROJECT }));
+    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: PROJECT })));
     engine::step(&mut engine, &env, In::Core(unwatch()), &mut out);
-    let Some(Out::Core(Request::ProjectMade { project })) = out.pop() else { panic!("existing output first") };
+    let Some(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project }))) = out.pop() else {
+        panic!("existing output first")
+    };
     assert_eq!(project, PROJECT);
 }
 
@@ -102,22 +106,27 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
     use engine::{Peer, store};
 
     let mut requests = Queue::uncapped();
-    requests.push(Request::ProjectMade { project: 1 });
+    requests.push(Request::Held(Box::new(crate::Held::Application(application::Out::ProjectMade { project: 1 }))));
     requests.push(Request::Held(Box::new(crate::Held::Store(store::Out::Load {
         load: Token::new(17),
         range: store::Range::Window { task: 2, from: (3, 4) },
     }))));
-    requests.push(Request::Held(Box::new(crate::Held::Drained)));
+    requests.push(Request::Held(Box::new(crate::Held::Application(application::Out::Drained))));
 
     let mut out = Queue::uncapped();
-    out.push(Out::Core(Request::ProjectMade { project: 9 }));
+    out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 })));
     engine::append_core(requests, &mut out);
-    let Some(Out::Core(Request::ProjectMade { project: 9 })) = out.pop() else { panic!("existing output first") };
-    let Some(Out::Core(Request::ProjectMade { project: 1 })) = out.pop() else { panic!("plain request next") };
+    let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 }))) = out.pop() else {
+        panic!("existing output first")
+    };
+    let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+        panic!("held notification next")
+    };
     let Some(Out::Held(Peer::Store(load))) = out.pop() else { panic!("load crosses the store port at its place") };
     assert_eq!(load, store::Out::Load { load: Token::new(17), range: store::Range::Window { task: 2, from: (3, 4) } });
-    let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("the next request stays held") };
-    let crate::Held::Drained = *held else { panic!("the next held request is unchanged") };
+    let Some(Out::Held(Peer::Application(application::Out::Drained))) = out.pop() else {
+        panic!("the next request stays held")
+    };
     assert!(out.is_empty());
 }
 
@@ -280,9 +289,11 @@ fn the_store_port_round_trips_a_retained_task_read() {
     use jig_domain_tasks as tasks;
     let (mut engine, env) = retained_fixture();
     let mut out = Queue::uncapped();
-    out.push(Out::Core(Request::ProjectMade { project: 1 }));
+    out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
     engine::step(&mut engine, &env, read_input(), &mut out);
-    let Some(Out::Core(Request::ProjectMade { project: 1 })) = out.pop() else { panic!("previous output stays first") };
+    let Some(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+        panic!("previous output stays first")
+    };
     let load = read_load(&mut out);
 
     let mut task = engine.core().tasks.task(1).expect("task fixture").clone();
@@ -360,7 +371,17 @@ fn a_failed_or_wrong_shaped_store_answer_ends_a_read_as_busy() {
 
 fn notes_request(engine: &mut Engine, env: &Env<Limits>, event: notes::Event) -> Queue<Out> {
     let mut out = Queue::uncapped();
-    engine::step(engine, env, In::Core(Event::Notes(event)), &mut out);
+    let input = match event {
+        notes::Event::Index { owner, scopes, most } => In::Application(application::In::Index { owner, scopes, most }),
+        notes::Event::Recall { owner, by, page } => In::Application(application::In::Recall { owner, by, page }),
+        event @ (notes::Event::Write { .. }
+        | notes::Event::WriteLines { .. }
+        | notes::Event::Edit { .. }
+        | notes::Event::LoadFailed { .. }
+        | notes::Event::Loaded { .. }
+        | notes::Event::DropProject { .. }) => In::Core(Event::Notes(event)),
+    };
+    engine::step(engine, env, input, &mut out);
     out
 }
 
@@ -456,9 +477,7 @@ fn a_scope_recall_loads_and_returns_two_notes_in_order_through_the_port() {
     );
     let mut recalled = false;
     for output in &out {
-        if let Out::Core(Request::Now(now)) = output
-            && let crate::Now::NotesRecalled { owner: to, entries, more } = now.as_ref()
-        {
+        if let Out::Now(engine::Peer::Application(application::Out::Recalled { owner: to, entries, more })) = output {
             assert_eq!(*to, owner);
             assert_eq!(entries.as_slice(), wanted);
             assert!(!more);
@@ -480,9 +499,7 @@ fn assert_notes_busy(out: &Queue<Out>, owner: Token) {
     let mut refused = false;
     for output in out {
         no_store_request(output);
-        if let Out::Core(Request::Now(now)) = output
-            && let crate::Now::NotesRefused { owner: to, why } = now.as_ref()
-        {
+        if let Out::Now(engine::Peer::Application(application::Out::NotesRefused { owner: to, why })) = output {
             assert_eq!((*to, *why), (owner, notes::Refusal::Busy));
             assert!(!refused, "one refusal");
             refused = true;

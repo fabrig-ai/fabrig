@@ -2,6 +2,7 @@
 use super::admission_support;
 use jig_core_world::world::World;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -277,7 +278,7 @@ fn a_fleet_route_finishes_its_follow_ups_within_its_decision() {
     driver.collect();
     driver.fill_to_watermark();
     reconnect_with_stale_attempt(&mut driver, task, attempt);
-    driver.offer(root::Event::Core(core::Event::Stopping));
+    driver.offer(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Stopping)));
     let returned = driver.returned;
     driver.offer(root::Event::Turn {
         opens_window: true,

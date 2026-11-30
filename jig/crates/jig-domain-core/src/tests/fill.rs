@@ -1,5 +1,6 @@
 //! Store fill and admission at the high-water mark (protocol/store/growth.md, 1.2).
 use super::*;
+use crate::engine::application;
 use jig_domain_contract as contract;
 
 pub(super) fn filled_core(bytes: u64) -> (Core, Env<Limits>) {
@@ -29,7 +30,11 @@ pub(super) fn signed_in(core: &mut Core, env: &Env<Limits>) {
     ));
     drop(step(core, env, Event::Tasks(tasks::Event::Check)));
     drop(step(core, env, Event::Tasks(tasks::Event::Restored)));
-    drop(step(core, env, Event::Period { project: 1, period: 1, budget: 1000, next: None }));
+    drop(step(
+        core,
+        env,
+        Event::Application(application::In::Period { project: 1, period: 1, budget: 1000, next: None }),
+    ));
 }
 
 pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: jig_domain_people::PartyIntent) -> Queue<Request> {

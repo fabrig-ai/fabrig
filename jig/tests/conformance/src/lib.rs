@@ -15,6 +15,7 @@ use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_fake_parties::{Act, Ask, Party, Role};
@@ -532,7 +533,8 @@ impl Application for Testing {
             outputs.push(match request {
                 root::Request::Workers(_)
                 | root::Request::StoreCatalogue { .. }
-                | root::Request::ClientsCatalogue { .. } => continue,
+                | root::Request::ClientsCatalogue { .. }
+                | root::Request::ApplicationNow(_) => continue,
                 root::Request::Commit { number, mut writes } => {
                     let mut rows = Vec::new();
                     while let Some(write) = writes.pop() {
@@ -654,7 +656,7 @@ impl Application for Testing {
                 }
             }
 
-            root::Delivery::Core(core::Held::Drained) => {
+            root::Delivery::EngineApplication(application::Out::Drained) => {
                 peers.drained.push(store.applied);
                 peers.routes.push(jig_conformance::referee::Observed::Drained { at: store.applied });
                 Vec::new()
@@ -663,7 +665,7 @@ impl Application for Testing {
                 peers.assignments.push((assignment.task, assignment.attempt));
                 Vec::new()
             }
-            root::Delivery::Core(core::Held::Acted { outcome, .. }) => {
+            root::Delivery::EngineApplication(application::Out::Acted { outcome, .. }) => {
                 peers.acts.push(outcome);
                 Vec::new()
             }
@@ -723,6 +725,7 @@ impl Application for Testing {
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
             | root::Delivery::Core(_)
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
@@ -758,12 +761,9 @@ impl Application for Testing {
             }
             if !peers.account_ready {
                 peers.account_ready = true;
-                events.push(Input::Event(root::Event::Core(core::Event::Period {
-                    project: 1,
-                    period: 1,
-                    budget: 1000,
-                    next: None,
-                })));
+                events.push(Input::Event(root::Event::Engine(jig_domain_core::engine::In::Application(
+                    application::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                ))));
                 events.extend(
                     peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(60))
                         .into_iter()

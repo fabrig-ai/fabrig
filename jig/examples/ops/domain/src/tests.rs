@@ -6,6 +6,7 @@ use crate::{Config, Domain, Event, Limits, Output, Released, Store, release, ste
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::{host as port, store as engine_store};
 use jig_domain_link as host;
 use jig_domain_link::{Form, Scheme};
@@ -179,12 +180,12 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::ProjectMade { project: 2 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
     let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
     for request in resumed.into_boxed() {
         requests.push(request);
     }
-    requests.push(core::Request::ProjectMade { project: 3 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
     crate::route::core_out(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
@@ -332,6 +333,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
             | Output::Stop => panic!("one initial commit"),
         }
@@ -398,6 +400,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
                 | Output::Host { .. }
+                | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
                 | Output::Stop) => panic!("empty restart has no other work: {other:?}"),
             }
@@ -486,6 +489,7 @@ fn settle_with_core_rows(
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Read { .. }
                 | Output::Host { .. }
+                | Output::EngineApplication(_)
                 | Output::ProjectMade { .. }
                 | Output::Stop) => seen.push(other).unwrap(),
             }
@@ -559,8 +563,18 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     settle_with_core_rows(&mut domain, &env, items.into_boxed());
     step(&mut domain, &env, worker_hello());
     settle(&mut domain, &env);
+    step(
+        &mut domain,
+        &env,
+        Event::Engine(core::engine::In::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        })),
+    );
+    settle(&mut domain, &env);
     for event in [
-        Event::Core(core::Event::Period { project: 1, period: 1, budget: 1000, next: None }),
         Event::Engine(core::engine::In::Account(accounts::Event::Want)),
         Event::Engine(core::engine::In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
@@ -609,6 +623,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
         }
@@ -790,6 +805,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
         }
@@ -885,7 +901,7 @@ fn stopping_ignores_the_starts_mark_continuations() {
     step(&mut domain, &env, Event::Restart { pending: false });
     let continuation =
         start::drive(&mut domain, &env, &mut skein_lib::Map::uncapped(), true).expect("the durable Wires continuation");
-    step(&mut domain, &env, Event::Core(core::Event::Stopping));
+    step(&mut domain, &env, Event::Engine(core::engine::In::Application(application::In::Stopping)));
     settle(&mut domain, &env);
     for event in [start::switched(), Event::Released(Released::Resume(continuation))] {
         step(&mut domain, &env, event);

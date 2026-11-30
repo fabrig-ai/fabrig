@@ -1,4 +1,5 @@
 //! Supplied Frame facts carry names, unopened pools and actual current ledgers.
+use crate::engine::application;
 use crate::tests::*;
 const CREATING_PROJECT: u32 = 1;
 const CREATING_PARTY: u64 = 1;
@@ -128,7 +129,11 @@ fn frame_watch_receives_pool_ledger_changes_after_their_decision() {
     let Document::Frame(value) = document.as_ref() else { panic!("frame") };
     assert_eq!(value.projects.get(0).expect("project 1").pool.expect("actual pool").numbers.budget, 177);
     watch_outputs(&mut core, &limits, Event::Delivered { watcher });
-    watch_outputs(&mut core, &limits, Event::Period { project: 1, period: 2, budget: 1000, next: None });
+    watch_outputs(
+        &mut core,
+        &limits,
+        Event::Application(application::In::Period { project: 1, period: 2, budget: 1000, next: None }),
+    );
     let next = finish_watch_outputs(&mut core, &limits);
     let Request::Held(value) = &next[0] else { panic!("changed frame") };
     let Held::Delivery { document, .. } = value.as_ref() else { panic!("frame delivery") };

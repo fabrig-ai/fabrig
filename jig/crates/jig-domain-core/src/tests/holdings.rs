@@ -74,7 +74,7 @@ fn person_refusal(mut out: Queue<Request>, which: people::LimitKind) {
             }
             Request::Ask { .. } => panic!("a refusal asks no connector"),
             Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(_)))) => panic!("a refusal makes no task"),
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) => {}
+            Request::Write(_) | Request::Now(_) => {}
         }
     }
     assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which }))));
@@ -274,7 +274,7 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
                 Request::Write(Write::Save(Record::Tasks(
                     tasks::Stored::Live(_) | tasks::Stored::Ledger(_) | tasks::Stored::PersonProposal(_),
                 ))) => panic!("a refused creation makes no task, funding or proposal"),
-                Request::ProjectMade { .. } | Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
+                Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
             }
         }
         assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))));

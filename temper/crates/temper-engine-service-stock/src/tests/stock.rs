@@ -1541,7 +1541,17 @@ fn a_stock_landing_can_start_its_prepare_job() {
         };
     }
     let mut out = Queue::uncapped();
-    step(&mut jig, &env, In::Core(Event::Period { project: 1, period: 1, budget: 1000, next: None }), &mut out);
+    step(
+        &mut jig,
+        &env,
+        In::Application(jig_domain_core::engine::application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        }),
+        &mut out,
+    );
     drop(out);
     let seed = jig.core_mut().procedure_seed(1).expect("landing seed");
     let task = seed.number();

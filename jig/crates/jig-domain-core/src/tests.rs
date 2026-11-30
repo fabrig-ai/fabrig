@@ -26,6 +26,7 @@ mod settings;
 mod start;
 mod translate;
 
+use crate::engine::application;
 use crate::engine::store as engine_store;
 use crate::{
     Settings,
@@ -3057,7 +3058,7 @@ fn finish_watch_outputs(core: &mut Core, limits: &Limits) -> Box<[Request]> {
         let mut handoff = false;
         while let Some(request) = out.pop() {
             match request {
-                Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } => handoff = true,
+                Request::Write(_) | Request::Ask { .. } => handoff = true,
                 request @ (Request::Held(_) | Request::Now(_)) => requests.push(request).unwrap(),
             }
         }
@@ -3408,7 +3409,7 @@ fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads
                 held = Some(*answer);
             }
 
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {
+            Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {
                 panic!("read changes nothing")
             }
         }
@@ -3431,7 +3432,7 @@ fn loaded_answer(
                 answer = Some(value);
             }
 
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {
+            Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {
                 panic!("read decides nothing")
             }
         }
@@ -4341,7 +4342,7 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     let out = finish_watch_outputs(&mut core, &limits);
     let [Request::Held(_)] = out.as_ref() else { panic!("one changed delivery") };
     assert!(!core.finish_owed(), "an inflight delivery is a child-held wait");
-    watch_outputs(&mut core, &limits, Event::Stopping);
+    watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping));
     assert!(core.finish_owed());
     assert!(finish_watch_outputs(&mut core, &limits).is_empty(), "ending awaits the delivery terminal");
     assert!(core.views.is_closing(core.watch_token(watcher).unwrap()));
@@ -4351,7 +4352,7 @@ fn finishing_owes_header_changed_marks_and_first_drain_but_not_future_alarms() {
     assert!(core.finish_owed(), "empty bindings still owe the first drain");
     let drained = finish_watch_outputs(&mut core, &limits);
     let [Request::Held(held)] = drained.as_ref() else { panic!("one held drain") };
-    let Held::Drained = held.as_ref() else { panic!("drained terminal") };
+    let Held::Application(application::Out::Drained) = held.as_ref() else { panic!("drained terminal") };
     assert!(!core.finish_owed());
     assert_empty(finish_watch_outputs(&mut core, &limits).as_ref());
 }

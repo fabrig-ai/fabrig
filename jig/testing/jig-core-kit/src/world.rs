@@ -8,6 +8,7 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_link::JobBound;
 use jig_domain_link::{Grant, Hello};
@@ -610,10 +611,7 @@ impl World {
                     self.trace.push(format!("output {request:?}"));
                 }
                 match request {
-                    root::Request::Workers(_)
-                    | root::Request::StoreCatalogue { .. }
-                    | root::Request::ClientsCatalogue { .. }
-                    | root::Request::Account(accounts::Request::Closed) => {}
+                    root::Request::Account(accounts::Request::Closed) => {}
 
                     root::Request::Commit { number, mut writes } => {
                         let mut rows = Vec::new();
@@ -727,6 +725,11 @@ impl World {
                             watches.now(&now);
                         }
                     }
+                    notice @ root::Request::ApplicationNow(_) if self.manual => self.released.push(notice),
+                    root::Request::Workers(_)
+                    | root::Request::StoreCatalogue { .. }
+                    | root::Request::ClientsCatalogue { .. }
+                    | root::Request::ApplicationNow(_) => {}
                     root::Request::Busy { event } => self.busy_events.push(*event),
                     root::Request::Stop => {
                         self.stopped = true;
@@ -780,12 +783,9 @@ impl World {
                         self.events.extend(peers.tick(&self.store, env.now));
                     } else {
                         self.period_started = true;
-                        self.events.push_front(root::Event::Core(core::Event::Period {
-                            project: 1,
-                            period: 1,
-                            budget: 1000,
-                            next: None,
-                        }));
+                        self.events.push_front(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            application::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                        )));
                     }
                 }
             }

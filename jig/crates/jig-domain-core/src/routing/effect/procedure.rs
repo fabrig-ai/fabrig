@@ -226,7 +226,7 @@ fn defer_immediate(out: &mut Queue<Request>) -> Queue<Request> {
             let request = out.pop().expect("routed step count");
             match request {
                 Request::Now(now) => later.push(Request::Now(now)),
-                Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::ProjectMade { .. } => {
+                Request::Write(_) | Request::Ask { .. } | Request::Held(_) => {
                     out.push(request);
                 }
             }

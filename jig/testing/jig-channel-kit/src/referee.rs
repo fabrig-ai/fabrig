@@ -4,6 +4,7 @@ use crate::{
     world::{Store, answer_parties, answer_store, check_diagnostics, terminal, worker_wire},
 };
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_fake_parties as parties;
 use jig_protocol_worker_wire::Record;
 use skein_lib::Time;
@@ -1425,7 +1426,7 @@ impl Referee {
                     self.views.borrow_mut().refusals_kept = !self.rules.refused_messages.is_empty();
                     answer_parties(engine, &mut self.party, &mut self.views.borrow_mut())?;
                     if !self.period && self.party.sign_in.is_some() {
-                        engine.parties_in().push(core::Event::Period {
+                        engine.application_in(application::In::Period {
                             project: 1,
                             period: 1,
                             budget: 100,

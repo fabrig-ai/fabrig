@@ -27,19 +27,13 @@ fn current_stream(out: &[Request]) -> &Request {
                 | Now::SignInRefused { .. }
                 | Now::WatchRefused { .. }
                 | Now::Account(..)
-                | Now::NotesIndexed { .. }
-                | Now::NotesRecalled { .. }
-                | Now::NotesRefused { .. }
                 | Now::NoteBusy { .. }
                 | Now::DropAssignment { .. }
-                | Now::BriefFailed { .. }
                 | Now::PartBusy { .. }
                 | Now::RequestRefused { .. }
-                | Now::RecipesMoved { .. }
-                | Now::ProjectChartersRefused { .. }
-                | Now::RestoreRefused => {}
+                | Now::Application(_) => {}
             },
-            Request::Write(..) | Request::Ask { .. } | Request::Held(..) | Request::ProjectMade { .. } => {}
+            Request::Write(..) | Request::Ask { .. } | Request::Held(..) => {}
         }
     }
     panic!("current supplied retry reaches the public stream boundary")
@@ -51,7 +45,7 @@ fn has_write(out: &[Request]) -> bool {
     for request in out {
         match request {
             Request::Write(..) => return true,
-            Request::ProjectMade { .. } | Request::Ask { .. } | Request::Held(..) | Request::Now(..) => {}
+            Request::Ask { .. } | Request::Held(..) | Request::Now(..) => {}
         }
     }
     false
@@ -76,7 +70,6 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::Grant { .. }
                 | Held::Inbound { .. }
                 | Held::Relay { .. }
-                | Held::Acted { .. }
                 | Held::PeopleReply { .. }
                 | Held::CallAnswer { .. }
                 | Held::NeedArrived { .. }
@@ -88,8 +81,6 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::PartBusy { .. }
                 | Held::TaskTurnKept { .. }
                 | Held::AcknowledgeTurn { .. }
-                | Held::Drained
-                | Held::Restarting { .. }
                 | Held::Cancel { .. }
                 | Held::ReadUsage { .. }
                 | Held::ReadList { .. }
@@ -101,10 +92,9 @@ fn has_watch_end(out: &[Request]) -> bool {
                 | Held::Refuse { .. }
                 | Held::TurnBusy { .. }
                 | Held::StopRun { .. }
-                | Held::NotesWritten { .. }
-                | Held::NotesDeleted { .. } => {}
+                | Held::Application(_) => {}
             },
-            Request::Write(..) | Request::Ask { .. } | Request::Now(..) | Request::ProjectMade { .. } => {}
+            Request::Write(..) | Request::Ask { .. } | Request::Now(..) => {}
         }
     }
     false
@@ -211,7 +201,7 @@ fn delivered_run(out: &[Request]) -> Option<&Run> {
                     return Some(run);
                 }
             }
-            Request::Write(..) | Request::Ask { .. } | Request::Now(..) | Request::ProjectMade { .. } => {}
+            Request::Write(..) | Request::Ask { .. } | Request::Now(..) => {}
         }
     }
     None

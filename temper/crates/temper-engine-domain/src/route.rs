@@ -1,5 +1,6 @@
 //! Exhaustive child routing and synchronous handoffs (jig's domain/root.md, 5).
 //! Party words to a change route before admission (temper/docs/design/domain/forge/change/questions.md, 1).
+mod application;
 mod applications;
 pub(crate) mod approvals;
 mod asks;
@@ -15,7 +16,6 @@ mod making;
 mod opened;
 pub(crate) mod playground;
 pub(crate) mod standing;
-mod start_report;
 mod worker_asks;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
 mod decided;
@@ -57,7 +57,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
 use jig_domain_contract::{Up, procedures};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out, Peer, store};
+use jig_domain_core::engine::{In, Out, Peer, application as application_port, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -177,7 +177,11 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             return;
         }
         Event::Party(crate::PartyInput::StartRecurring { project, authority, template }) => {
-            domain.work.push(Work::Core(core::Event::StartRecurring { project, authority, template }));
+            domain.work.push(Work::Engine(In::Application(application_port::In::StartRecurring {
+                project,
+                authority,
+                template,
+            })));
         }
         Event::Party(crate::PartyInput::Period { project, period, budget, next }) => match next {
             None if project != 0 && period >= domain.engine.core().period(project) => {
@@ -188,7 +192,12 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 match times {
                     Some(times) if times.next.is_some() => {
                         // Replaying the first source cannot move a durable boundary.
-                        domain.work.push(Work::Core(core::Event::Period { project, period, budget, next: times.next }));
+                        domain.work.push(Work::Engine(In::Application(application_port::In::Period {
+                            project,
+                            period,
+                            budget,
+                            next: times.next,
+                        })));
                     }
                     Some(times) => calendar::route(
                         domain,
@@ -209,7 +218,12 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                     ),
                 }
             }
-            None | Some(_) => domain.work.push(Work::Core(core::Event::Period { project, period, budget, next })),
+            None | Some(_) => domain.work.push(Work::Engine(In::Application(application_port::In::Period {
+                project,
+                period,
+                budget,
+                next,
+            }))),
         },
         Event::Party(crate::PartyInput::ProcedureStep { task, step, connector, code, decision }) => {
             domain.work.push(procedure_step(connector, task, step, code, decision));
@@ -501,9 +515,9 @@ pub(crate) fn route_engine_requests(
                 let replaced = save(decision, &env.limits, Write::Erase(Key::Core(key)));
                 domain.release_bytes(replaced, "erased write's turn body was held");
             }
-            core::Request::Ask { connector: _, ask } => asks::application(domain, env, decision, ask),
+            core::Request::Ask { .. } => unreachable!("connector asks use the engine port"),
             core::Request::Held(output) => {
-                let Some(output) = making::held(domain, *output) else { continue };
+                let output = *output;
                 if let core::Held::PublicRead { reply, answer } = output {
                     emit(decision, &env.limits, Delivery::Public { reply, answer, admitted: true });
                 } else {
@@ -511,7 +525,6 @@ pub(crate) fn route_engine_requests(
                 }
             }
             core::Request::Now(output) => now::now(domain, env, decision, *output),
-            core::Request::ProjectMade { project } => emit(decision, &env.limits, Delivery::ProjectMade { project }),
         }
     }
     crate::assemble::retire_document_titles(domain);
@@ -528,7 +541,8 @@ fn engine_output(
     match output {
         Out::Core(request) => return Some(request),
         Out::Write(write) => return Some(core::Request::Write(write)),
-        Out::Now(Peer::Application(report)) => start_report::record(domain, env, report),
+        Out::Now(Peer::Application(report)) => application::now(domain, env, decision, report),
+        Out::Held(Peer::Application(report)) => application::held(domain, env, decision, report),
         Out::Held(Peer::Resume(resume)) => {
             emit(decision, &env.limits, Delivery::Resume(crate::StartResume::Core(resume)));
         }
@@ -540,8 +554,7 @@ fn engine_output(
             let delivery = crate::link::delivery(domain, channel, down);
             emit(decision, &env.limits, delivery);
         }
-        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
-        | Out::Held(Peer::Application(_) | Peer::Account(_)) => {
+        Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
             unreachable!("engine port marks determine their delivery")
         }
         Out::Ask(
@@ -597,6 +610,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, In::Resume(resume));
                 route_engine_requests(domain, env, decision, routed);
             }
+            Work::Engine(In::Application(input)) => application::step(domain, env, decision, input),
             Work::Engine(input) => {
                 let routed = forge_route::step_engine(domain, env, input);
                 route_engine_requests(domain, env, decision, routed);
@@ -608,12 +622,8 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Core(event) => {
-                let period = if let core::Event::Period { project, .. } = &event { Some(*project) } else { None };
                 let routed = forge_route::step_core(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
-                if let Some(project) = period {
-                    standing::move_roles(domain, project, None);
-                }
             }
             Work::Connector(connector, up) => {
                 // Connector records can outlive their tasks (including during reconciliation).

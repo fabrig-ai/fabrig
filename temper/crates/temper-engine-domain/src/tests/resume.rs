@@ -1,5 +1,6 @@
 use super::resume_fixture::root;
 use crate::{Domain, Event, Limits, Request, StoreInput};
+use jig_domain_core::engine::application;
 use skein_lib::{Env, List, Queue, Time, Wall};
 
 // More than the service's two empty release passes, at one injected instant.
@@ -73,12 +74,12 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = decision::Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::ProjectMade { project: 2 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
     let resumed = core::resume_fleet(domain.engine.core_mut(), &core_env);
     for request in resumed.into_boxed() {
         requests.push(request);
     }
-    requests.push(core::Request::ProjectMade { project: 3 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
     crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
     decision::accept_routed(
         &mut domain.journal,
@@ -535,7 +536,7 @@ fn stopping_continues_projection_deferred_finishing_without_new_commits() {
         crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "real goal before Stop");
-    let requests = core::step(domain.engine.core_mut(), &core_env, core::Event::Stopping);
+    let requests = core::step(domain.engine.core_mut(), &core_env, core::Event::Application(application::In::Stopping));
     crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
     crate::route::route_into(&mut domain, &env, &mut decision);
     let mut out = Queue::uncapped();

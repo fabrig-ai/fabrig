@@ -8,6 +8,7 @@ use jig_core_world::{
 };
 use jig_domain_brief::{Core as Section, GatherPlaced};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::Hello;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -78,7 +79,12 @@ fn start(kept: &[Kept], charter_tools: jig_domain_tasks::Tools) -> (World, [u64;
     else {
         panic!("Q signs in")
     };
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),

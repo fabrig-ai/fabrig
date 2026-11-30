@@ -523,7 +523,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     let (request, _) = admit_application(&mut core, &env, requests::ApplicationScope::Own);
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Core(Event::Stopping), &mut out);
+    engine::step(&mut engine, &env, In::Application(application::In::Stopping), &mut out);
     assert!(engine.core().stopping());
     out.clear();
 

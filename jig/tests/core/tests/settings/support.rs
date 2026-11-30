@@ -6,6 +6,7 @@ use jig_core_world::fixtures::sign_in as signin;
 use jig_core_world::peers;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings};
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -462,7 +463,12 @@ pub(super) fn settings_run_with_limits(
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
@@ -604,7 +610,8 @@ impl RequestWorld {
                     | root::Request::ClientsCatalogue { .. }
                     | root::Request::Deliver(_)
                     | root::Request::Account(_)
-                    | root::Request::Now(_) => {}
+                    | root::Request::Now(_)
+                    | root::Request::ApplicationNow(_) => {}
                     other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::Staged(_)) => {
                         panic!("unexpected request: {other:?}");
                     }

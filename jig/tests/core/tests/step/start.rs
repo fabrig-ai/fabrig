@@ -2,6 +2,7 @@
 //! the durable readback oracle belong to the reference-root integration.
 use jig_core_world::fixtures::{link, phase};
 use jig_domain_accounts as accounts;
+use jig_domain_core::engine::application;
 use jig_domain_core::{
     self as core,
     engine::{self, Engine, In},
@@ -179,10 +180,18 @@ fn an_empty_start_store_seeds_before_opening() {
     for _ in 0..h.out.len() {
         let record = match h.out.pop().expect("seed output") {
             core::Request::Write(core::Write::Save(record)) => record,
-            core::Request::Ask {
-                ask: core::Ask::Catalogue { .. } | core::Ask::Workers(_) | core::Ask::Providers(_),
-                ..
-            } => continue,
+            core::Request::Now(now)
+                if matches!(
+                    *now,
+                    core::Now::Application(
+                        application::Out::Catalogue { .. }
+                            | application::Out::Workers(_)
+                            | application::Out::Providers(_)
+                    )
+                ) =>
+            {
+                continue;
+            }
             other => panic!("unexpected seed output: {other:?}"),
         };
         match record {

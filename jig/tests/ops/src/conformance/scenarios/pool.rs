@@ -1,5 +1,6 @@
 //! Ops' pooled provisioning procedures retain slots through a quota shrink.
 use super::{Violation, World, check, core, ended, infra, production, root, state, state_mut, tasks};
+use jig_domain_core::engine::application;
 const NAMES: [&str; 3] = ["first", "second", "waiter"];
 fn environment(index: usize) -> infra::Environment {
     infra::Environment::new(b"staging".as_slice().into(), NAMES[index].as_bytes().into())
@@ -148,7 +149,7 @@ fn start(world: &mut World, index: usize) {
     let mut child = standing.clone();
     child.budget.spend = 40;
     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {
@@ -206,5 +207,5 @@ fn start(world: &mut World, index: usize) {
                 tracked: None,
             }]),
         },
-    }));
+    })));
 }

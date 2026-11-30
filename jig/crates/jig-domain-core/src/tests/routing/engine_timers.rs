@@ -60,7 +60,6 @@ fn accept(journal: &mut Journal<Write, Box<Held>>, requests: Queue<Request>) -> 
                 writes = writes.checked_add(1).unwrap();
             }
             Request::Held(held) => decision.push_held(held),
-            Request::ProjectMade { .. } => {}
             Request::Ask { .. } | Request::Now(_) => panic!("timer/reply must not escape the journal"),
         }
     }

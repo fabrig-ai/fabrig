@@ -206,7 +206,7 @@ impl Judge {
                             },
                             self.expires,
                         );
-                        engine.parties_in().push(core::Event::Fleet(fleet::Event::ReadList {
+                        engine.party_in(core::Event::Fleet(fleet::Event::ReadList {
                             read: READ,
                             endpoint: self.endpoint,
                             grant: Grant {

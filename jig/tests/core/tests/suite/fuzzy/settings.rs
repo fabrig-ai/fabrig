@@ -2,6 +2,7 @@
 
 use crate::settings_support as support;
 use jig_core_world::fixtures;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -128,7 +129,12 @@ fn restart_default(world: &mut jig_core_world::world::World, prepared: &root::Co
 
 fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
     // Two non-conversation goals retain their settings: one parked, one running.
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 100, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 1,
+        budget: 100,
+        next: None,
+    })));
     world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: skein_lib::Token::new(7),

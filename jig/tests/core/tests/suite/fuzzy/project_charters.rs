@@ -3,6 +3,7 @@ use jig_core_world::{
     fixtures,
     world::{Setup, World},
 };
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings};
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -139,7 +140,9 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
                 match rng.below(4) {
                     0 => {
                         newest += 1;
-                        world.send(root::Event::Core(core::Event::ProjectCharters(set(newest))));
+                        world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+                            application::In::Charters(set(newest)),
+                        )));
                     }
                     1 => {
                         let number = make(&mut world, &template);

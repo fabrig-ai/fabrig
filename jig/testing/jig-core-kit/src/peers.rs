@@ -280,6 +280,7 @@ impl Peers {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::Host { .. }
             | root::Delivery::System { .. }
             | root::Delivery::Store(_)

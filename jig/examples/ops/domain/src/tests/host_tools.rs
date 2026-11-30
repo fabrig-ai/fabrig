@@ -93,6 +93,7 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             | Output::Read { .. }
             | Output::Host { .. }
             | Output::ToChild(_)
+            | Output::EngineApplication(_)
             | Output::ProjectMade { .. }
             | Output::Stop => {}
         }

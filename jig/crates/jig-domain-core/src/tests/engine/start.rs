@@ -3,7 +3,7 @@
 
 use super::{Engine, In, Out, SEED, config, engine, environment, fresh_engine};
 use crate::{
-    Core, CoreRecord, Counters, Event, Key, Limits, Record, Request,
+    Core, CoreRecord, Counters, Key, Limits, Record, Request,
     documents::StoreCensus,
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
@@ -93,10 +93,9 @@ impl World {
 
     fn phase(&mut self, expected: Phase) {
         for _ in 0..self.out.len() {
-            let Some(Out::Core(Request::Ask {
-                ask: crate::Ask::Workers(_) | crate::Ask::Providers(_) | crate::Ask::Catalogue { .. },
-                ..
-            })) = self.out.iter().next()
+            let Some(Out::Now(Peer::Application(
+                application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
+            ))) = self.out.iter().next()
             else {
                 break;
             };
@@ -139,9 +138,7 @@ impl World {
                     assert!(resume.replace(value).is_none());
                     assert!(self.out.is_empty(), "continuation closes the decision");
                 }
-                other @ (Out::Core(
-                    Request::Held(_) | Request::Now(_) | Request::ProjectMade { .. } | Request::Write(_),
-                )
+                other @ (Out::Core(Request::Held(_) | Request::Now(_) | Request::Write(_))
                 | Out::Now(_)
                 | Out::Ask(..)
                 | Out::Held(
@@ -519,9 +516,10 @@ fn stopping_drops_an_outstanding_start_page() {
     world.open();
     world.phase(Phase::LoadCore);
     let (load, range) = world.load();
-    world.step(In::Core(Event::Stopping));
-    let Some(Out::Core(Request::Held(held))) = world.out.pop() else { panic!("unexpected start output") };
-    let crate::Held::Drained = *held else { panic!("stopping drains") };
+    world.step(In::Application(application::In::Stopping));
+    let Some(Out::Held(Peer::Application(application::Out::Drained))) = world.out.pop() else {
+        panic!("stopping drains")
+    };
     world.step(world.store.load(load, range));
     assert!(world.out.is_empty(), "a page delivered after stopping cannot number or load again");
     assert_eq!(world.engine.core().start_phase(), Some(Phase::LoadCore));

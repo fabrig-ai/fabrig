@@ -295,6 +295,7 @@ impl Observer {
                 )?;
             }
             root::Delivery::Core(held) => return self.inner.delivered(now, held),
+            root::Delivery::EngineApplication(report) => return self.inner.application_delivered(now, report),
             root::Delivery::Link { down, .. } => return self.inner.link_delivered(now, down),
             root::Delivery::CallAnswer { task, attempt, call: settled, writes, .. } => {
                 self.inner.call_answer(*task, *attempt, settled.serial, *writes)?;

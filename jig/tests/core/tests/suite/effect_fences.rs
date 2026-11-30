@@ -783,11 +783,9 @@ fn a_dependency_added_while_judges_answer_refuses_a_waiting_effect() {
                 ask: core::Ask::Connector(jig::Ask::Effects(jig::effects::Ask::Judge { owner, judge, .. })),
                 ..
             } => Some((owner, judge)),
-            core::Request::Write(_)
-            | core::Request::Ask { .. }
-            | core::Request::Held(_)
-            | core::Request::Now(_)
-            | core::Request::ProjectMade { .. } => None,
+            core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Held(_) | core::Request::Now(_) => {
+                None
+            }
         })
         .expect("judge outstanding");
     let _requests = core::step(core.core_mut(), &env, dependency_edit(parent, task, dependency));

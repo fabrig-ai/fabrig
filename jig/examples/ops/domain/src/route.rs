@@ -253,15 +253,33 @@ fn engine_out(
                     domain.start_failure = Some((phase, failure));
                     domain.journal.stop();
                 }
+                application::Out::RestoreRefused => {
+                    assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
+                }
+                application::Out::BriefFailed { .. }
+                | application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::Catalogue { .. } => {}
+                other @ (application::Out::Indexed { .. }
+                | application::Out::Recalled { .. }
+                | application::Out::NotesRefused { .. }
+                | application::Out::RecipesMoved { .. }
+                | application::Out::ChartersRefused { .. }) => now(domain, Output::EngineApplication(other)),
+                application::Out::ProjectMade { .. }
+                | application::Out::Acted { .. }
+                | application::Out::Drained
+                | application::Out::Restarting { .. } => {
+                    unreachable!("application output is held")
+                }
             },
+            Out::Held(Peer::Application(value)) => application_held(decision, value),
             Out::Now(Peer::Account(request)) => now(domain, Output::Account(request)),
             Out::Now(Peer::Host(channel, down)) => {
                 let output = crate::link::delivery(domain, env, channel, down);
                 now(domain, output);
             }
             Out::Held(Peer::Host(channel, down)) => held(decision, crate::link::delivery(domain, env, channel, down)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
-            | Out::Held(Peer::Application(_) | Peer::Account(_)) => {
+            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
                 unreachable!("engine port output mark")
             }
             Out::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
@@ -292,6 +310,28 @@ fn engine_out(
             }
             Out::Held(Peer::Store(load)) => held(decision, Output::Store(load)),
         }
+    }
+}
+
+fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
+    match value {
+        application::Out::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
+        other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
+            held(decision, Output::EngineApplication(other))
+        }
+        application::Out::Numbered { .. }
+        | application::Out::Start { .. }
+        | application::Out::Refused { .. }
+        | application::Out::RestoreRefused
+        | application::Out::BriefFailed { .. }
+        | application::Out::Workers(_)
+        | application::Out::Providers(_)
+        | application::Out::Catalogue { .. }
+        | application::Out::Indexed { .. }
+        | application::Out::Recalled { .. }
+        | application::Out::NotesRefused { .. }
+        | application::Out::RecipesMoved { .. }
+        | application::Out::ChartersRefused { .. } => unreachable!("application output is now"),
     }
 }
 
@@ -330,8 +370,7 @@ fn core_request(
         core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
         core::Request::Held(value) => core_held(domain, decision, *value, work),
         core::Request::Now(value) => core_now(domain, *value),
-        core::Request::Ask { connector: _, ask } => core_ask(ask),
-        core::Request::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
+        core::Request::Ask { .. } => unreachable!("connector asks cross the engine port"),
     }
 }
 fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value: core::Held, work: &mut Queue<Work>) {
@@ -377,25 +416,12 @@ fn core_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value:
     | core::Held::CarriedUnused { .. }
     | core::Held::NeedArrived { .. }
     | core::Held::Result { .. }
-    | core::Held::Drained
-    | core::Held::Restarting { .. }
-    | core::Held::SourceSignedOut { .. }
-    | core::Held::NotesWritten { .. }
-    | core::Held::NotesDeleted { .. }
-    | core::Held::Acted { .. } = value
+    | core::Held::SourceSignedOut { .. } = value
     {
         held(decision, Output::Core(value));
         return;
     }
     unreachable!("connector releases cross the engine port: {value:?}");
-}
-
-// The remaining core asks are outside the connectors' port.
-fn core_ask(ask: core::Ask) {
-    if let core::Ask::Providers(_) | core::Ask::Workers(_) | core::Ask::Catalogue { .. } = ask {
-        return;
-    }
-    unreachable!("connector asks cross the engine port: {ask:?}");
 }
 
 fn infrastructure_out(
@@ -487,22 +513,15 @@ fn observability_out(
 fn core_now(domain: &mut Domain, value: core::Now) {
     match value {
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::RequestRefused { .. } | core::Now::BriefFailed { .. } | core::Now::DropAssignment { .. } => {}
+        core::Now::RequestRefused { .. } | core::Now::DropAssignment { .. } => {}
         core::Now::Host(_) | core::Now::PartBusy { .. } => unreachable!("host work crosses the engine port"),
-        core::Now::RestoreRefused => {
-            assert!(domain.engine.core().start_failure().is_some(), "a refused row records its start failure");
-        }
+        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
         other @ (core::Now::EffectAnswer { .. }
         | core::Now::Read { .. }
         | core::Now::NoteBusy { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::SignInRefused { .. }
         | core::Now::WatchRefused { .. }
-        | core::Now::RunText { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. }
-        | core::Now::RecipesMoved { .. }
-        | core::Now::ProjectChartersRefused { .. }) => now(domain, Output::Now(other)),
+        | core::Now::RunText { .. }) => now(domain, Output::Now(other)),
     }
 }

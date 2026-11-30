@@ -119,6 +119,7 @@ impl World {
                 });
             }
             other @ (root::Delivery::ProjectMade { .. }
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }

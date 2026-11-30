@@ -96,9 +96,7 @@ fn public_write(row: &Request, public: bool) -> bool {
     match row {
         Request::Write(Write::Save(Record::People(people::Stored::Public { project }))) => public && *project == 1,
         Request::Write(Write::Erase(Key::People(people::Key::Public(project)))) => !public && *project == 1,
-        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) | Request::ProjectMade { .. } => {
-            false
-        }
+        Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_) => false,
     }
 }
 

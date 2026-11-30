@@ -1,7 +1,8 @@
 //! Give jig the project's charter set (temper/docs/design/domain/agent/project-charters.md, 3–4).
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
-use jig_domain_core::{CharterPart, ComposedCharter, Event, ProjectCharter, ProjectCharters};
+use jig_domain_core::engine::{In, application};
+use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Env, List, bytes};
 use temper_engine_domain_ways::work::offers::source;
@@ -100,7 +101,7 @@ fn give(
 ) {
     match set {
         Ok(Some(set)) => {
-            let out = super::step_core(domain, env, Event::ProjectCharters(set));
+            let out = super::step_engine(domain, env, In::Application(application::In::Charters(set)));
             crate::route::route_engine_requests(domain, env, decision, out);
         }
         Ok(None) => {}

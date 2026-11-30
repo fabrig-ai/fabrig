@@ -183,7 +183,7 @@ fn a_goal_writes_only_its_own() {
                 Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))) => assert_eq!(record.part, part),
                 Request::Write(write) => panic!("store changed by refused deletion: {write:?}"),
                 Request::Now(now) => panic!("unexpected immediate answer: {now:?}"),
-                other @ (Request::ProjectMade { .. } | Request::Ask { .. }) => {
+                other @ Request::Ask { .. } => {
                     panic!("unexpected deletion request: {other:?}");
                 }
             }

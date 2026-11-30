@@ -3,6 +3,7 @@ use crate::conformance::store;
 use crate::worker::{self, AgentEvent, Worker};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_host as host;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
@@ -80,7 +81,12 @@ impl Driver {
         world.send(root::Event::Restart { pending: false });
         world.settle();
         for event in [
-            root::Event::Core(core::Event::Period { project: 1, period: 1, budget: 1000, next: None }),
+            root::Event::Engine(core::engine::In::Application(application::In::Period {
+                project: 1,
+                period: 1,
+                budget: 1000,
+                next: None,
+            })),
             root::Event::Engine(core::engine::In::Account(accounts::Event::Want)),
             root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
                 accounts::FromComponent::Granted {
@@ -283,6 +289,7 @@ impl Driver {
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
                 | root::Output::Read { .. }
+                | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }
                 | root::Output::Stop) => self.released.push(other),
             }

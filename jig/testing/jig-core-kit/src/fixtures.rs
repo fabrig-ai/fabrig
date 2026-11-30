@@ -3,6 +3,7 @@ use crate::world::Setup;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -18,12 +19,12 @@ pub fn deployment_event(
     reply: ReplyTo,
     scope: jig_domain_contract::requests::ApplicationScope,
     op: jig_domain_contract::ops::Op,
-) -> core::Event {
+) -> application::In {
     use jig_domain_contract::{
         Connector,
         ops::{Act, Actor},
     };
-    core::Event::Act {
+    application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment { connector: Connector(connector), key, reply: Some(reply) },
             scope,
@@ -109,7 +110,8 @@ pub fn link(core: &mut core::Core, env: &Env<core::Limits>, out: &mut Queue<core
 pub fn take_workers(out: &mut Queue<core::Request>) {
     for _ in 0..out.len() {
         let request = out.pop().expect("bounded startup outputs");
-        if !matches!(&request, core::Request::Ask { ask: core::Ask::Workers(_) | core::Ask::Providers(_), .. }) {
+        if !matches!(&request, core::Request::Now(now) if matches!(**now, core::Now::Application(application::Out::Workers(_) | application::Out::Providers(_))))
+        {
             out.push(request);
         }
     }

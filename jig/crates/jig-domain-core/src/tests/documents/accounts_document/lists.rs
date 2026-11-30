@@ -175,7 +175,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
-                    Request::Write(_) | Request::Now(_) | Request::Ask { .. } | Request::ProjectMade { .. } => {}
+                    Request::Write(_) | Request::Now(_) | Request::Ask { .. } => {}
                 }
             }
             assert_eq!(answered, 1);

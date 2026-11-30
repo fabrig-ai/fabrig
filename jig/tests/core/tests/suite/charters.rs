@@ -172,11 +172,7 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
                 assert_eq!((refused_task, refused_step), (task, step));
                 refusal = Some(why);
             }
-            core::Request::ProjectMade { .. }
-            | core::Request::Write(_)
-            | core::Request::Ask { .. }
-            | core::Request::Held(_)
-            | core::Request::Now(_) => {}
+            core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Held(_) | core::Request::Now(_) => {}
         }
     }
     assert!(

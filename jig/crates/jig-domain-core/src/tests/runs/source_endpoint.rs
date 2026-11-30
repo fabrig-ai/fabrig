@@ -1,6 +1,7 @@
 //! One model, either source, with the same check at every observation and claim seam.
 #![expect(clippy::disallowed_methods, reason = "stories build fixtures and inspect prepared charters")]
 use super::run_choice::{account, inventory, login, placement_fixture, placement_fleet};
+use crate::engine::application;
 use crate::tests::*;
 use jig_domain_link::{EndpointBound, Form, Grant, Hello, LoginState, Scheme, SourceName};
 
@@ -251,7 +252,7 @@ fn prepare_for(
                 }
             }
             write @ Request::Write(_) => writes.push(write).unwrap(),
-            Request::ProjectMade { .. } | Request::Ask { .. } | Request::Now(_) => {}
+            Request::Ask { .. } | Request::Now(_) => {}
         }
     }
     assert!(core.claim_bindings_usable(task, attempt));
@@ -451,7 +452,7 @@ fn claims_record_the_prepared_revision_and_the_tasks_set() {
     let (mut core, limits) = fixture(false, true);
     let set = project_charters::set(CHARTER_REVISION);
     let source = set.source.clone();
-    watch_outputs(&mut core, &limits, Event::ProjectCharters(set));
+    watch_outputs(&mut core, &limits, Event::Application(application::In::Charters(set)));
     make_task(&mut core, &limits, WITH_SET);
     for (task, charters, source) in [(TASK, 0, Box::from([])), (WITH_SET, CHARTER_REVISION, source)] {
         let (attempt, revision, out) = claim_run(&mut core, &limits, task, WORKSPACE_DIRS);

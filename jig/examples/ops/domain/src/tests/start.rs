@@ -403,6 +403,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 Output::ToChild(child) => step(domain, env, Event::Released(child)),
                 Output::Account(_) => {}
                 other @ (Output::ProjectMade { .. }
+                | Output::EngineApplication(_)
                 | Output::ApplicationDocument { .. }
                 | Output::ApplicationRead { .. }
                 | Output::IncidentAssociationRefused { .. }

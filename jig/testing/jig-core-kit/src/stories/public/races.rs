@@ -71,7 +71,7 @@ fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u
         ),
         Change::Moved => (61, move_ask(child)),
         Change::Untracked => (62, untrack_ask(world, goal)),
-        Change::Deleting => return step(world, In::Core(delete_event())),
+        Change::Deleting => return step(world, In::Application(delete_event())),
     };
     let jig_test_domain::Event::Core(event) = crate::fixtures::party_ask(8200, world.session(), key, ask) else {
         unreachable!()

@@ -3,6 +3,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Grant, Hello, Hosting, Phase, Scheme, SourceName};
 use jig_domain_people as people;
@@ -680,7 +681,7 @@ fn a_carried_llm_key_of_another_holders_shape_is_not_offered() {
 #[test]
 fn a_carried_llm_key_is_returned_unused_while_stopping() {
     let mut world = signing(174);
-    world.send(root::Event::Core(core::Event::Stopping));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Stopping)));
     let before = world.people_answers.len();
     carry(&mut world, 40, llm_key(7), 1_u64 << 63, 7);
     unused_before_answer(&world, before, 1_u64 << 63);

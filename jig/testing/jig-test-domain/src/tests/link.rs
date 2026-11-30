@@ -2,6 +2,7 @@ use super::fixtures;
 use crate::{Delivery, Domain, Event, Limits, Request, Work, link};
 use ::core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_core::engine::{
     self, In, Out, Peer,
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
@@ -203,12 +204,12 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::ProjectMade { project: 2 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
     let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
     for request in resumed.into_boxed() {
         requests.push(request);
     }
-    requests.push(core::Request::ProjectMade { project: 3 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
     crate::routes::route_core(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
     let header =
         domain.engine.core_mut().decision_header(domain.decision_wrote).expect("the writing decision's header");
@@ -636,7 +637,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
     let mut engine_out = Queue::uncapped();
-    engine::step(&mut domain.engine, &core_env, In::Core(core::Event::Stopping), &mut engine_out);
+    engine::step(&mut domain.engine, &core_env, In::Application(application::In::Stopping), &mut engine_out);
     crate::routes::route_engine(&mut domain, &mut decision, engine_out, &mut work);
     for _ in 0..env.limits.routes {
         let Some(next) = work.pop() else { break };
@@ -659,7 +660,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
             feeds = feeds.checked_add(1).expect("bounded connectors");
         }
         if let Out::Core(core::Request::Held(held)) = output
-            && let core::Held::WatchEnded { .. } | core::Held::Drained = held.as_ref()
+            && let core::Held::WatchEnded { .. } | core::Held::Application(application::Out::Drained) = held.as_ref()
         {
             panic!("projection output must defer watch and drain terminals");
         }
@@ -688,7 +689,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                     assert_eq!((got, why), (watcher, jig_domain_views::End::Stopping));
                     endings = endings.checked_add(1).expect("bounded endings");
                 }
-                Request::Deliver(Delivery::Core(core::Held::Drained)) => {
+                Request::Deliver(Delivery::EngineApplication(application::Out::Drained)) => {
                     drained = drained.checked_add(1).expect("one drain");
                 }
                 Request::Deliver(Delivery::Projection { .. }) => {}
@@ -700,6 +701,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Deliver(_)
                 | Request::Account(_)
                 | Request::Now(_)
+                | Request::ApplicationNow(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
             }
         }

@@ -10,6 +10,7 @@ use skein_lib::Token;
 #[expect(clippy::large_enum_variant, reason = "the root moves a complete input by value")]
 pub enum In {
     Core(Event),
+    Application(application::In),
     Store(store::In),
     Connector(Connector, Up),
     Host(host::Channel, host::In),
@@ -29,6 +30,7 @@ impl In {
         };
         match self {
             Self::Core(event) => event.new_work(),
+            Self::Application(event) => event.new_work(),
             Self::Account(event) => crate::vocabulary::account_new_work(event),
             Self::Host(_, host::In::Call(_) | host::In::Ask(_)) => true,
             Self::Host(_, host::In::Up(up)) => up.new_work(),
@@ -127,7 +129,7 @@ pub enum Peer {
     Store(store::Out),
     Connector(Connector, Released),
     Host(host::Channel, host::Down),
-    /// The application's reports of the start.
+    /// The application itself.
     Application(application::Out),
     /// The engine itself, once the journal releases the continuation.
     Resume(Resume),

@@ -7,6 +7,7 @@ use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine;
+use jig_domain_core::engine::application;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::{Duration, Queue, ReplyTo, Time, Token, Wall};
@@ -176,7 +177,7 @@ fn a_settling_backoff_waits_for_the_next_start() {
     let mut world = World::new(jig_core_world::world::Setup { seed, ..Default::default() });
     world.end(tasks::End::Failed(tasks::Class::Transient), 0);
     let task = world.task();
-    world.send(root::Event::Core(core::Event::Settling));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Settling)));
     let account = record(&world, task, core::WaitKind::Account);
     assert_eq!(account.task, task);
     let core::Bound::At { at, then: core::AtBound::Hold } = account.bound else { panic!("bounded account wait") };

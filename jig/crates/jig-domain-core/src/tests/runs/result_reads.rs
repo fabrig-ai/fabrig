@@ -1,3 +1,4 @@
+use crate::engine::application;
 use crate::engine::{self, Engine, In, Out, Peer};
 use crate::tests::*;
 
@@ -101,7 +102,7 @@ fn warm_shared_notes(core: &mut Core, limits: &Limits) {
         out = watch_store_outputs(core, limits, point_answer(*load, None, false));
     }
     let [Request::Now(now)] = out.as_ref() else { panic!("notes index complete") };
-    let Now::NotesIndexed { .. } = now.as_ref() else { panic!("notes indexed") };
+    let Now::Application(application::Out::Indexed { .. }) = now.as_ref() else { panic!("notes indexed") };
 }
 
 fn activate(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Out> {
@@ -173,7 +174,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
             }
             Out::Core(Request::Now(now)) => assert_no_failure(&now),
             Out::Write(_)
-            | Out::Core(Request::Held(_) | Request::Ask { .. } | Request::ProjectMade { .. })
+            | Out::Core(Request::Held(_) | Request::Ask { .. })
             | Out::Ask(..)
             | Out::Held(Peer::Connector(..)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
@@ -216,7 +217,7 @@ fn assert_both_preparing(engine: &Engine) {
 }
 
 fn assert_no_failure(now: &Now) {
-    if let Now::BriefFailed { task, failure } = now {
+    if let Now::Application(application::Out::BriefFailed { task, failure }) = now {
         panic!("task {task}: {failure:?}");
     }
 }
@@ -321,7 +322,7 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
         let mut failures = 0_u32;
         for request in &out {
             if let Request::Now(now) = request
-                && let Now::BriefFailed { task, failure } = now.as_ref()
+                && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
             {
                 assert_eq!(*task, PREPARING);
                 assert_eq!(

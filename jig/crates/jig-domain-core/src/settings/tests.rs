@@ -1,3 +1,4 @@
+use crate::engine::application;
 use crate::tests::new_core;
 use crate::{
     Core, CoreRecord, Limits, Restored,
@@ -1650,12 +1651,48 @@ fn decide_worker(
 }
 fn workers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[WorkerSetting]> {
     for request in out {
-        if let crate::Request::Ask { ask: crate::Ask::Workers(workers), .. } = request {
+        if let crate::Request::Now(now) = request
+            && let crate::Now::Application(application::Out::Workers(workers)) = now.as_ref()
+        {
             return Some(workers);
         }
     }
     None
 }
+#[test]
+fn worker_replacement_reports_now_after_the_revision_write() {
+    use crate::engine::{Out, Peer, append_core};
+    let limits = limits();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut core = new_core(config(1), &limits).expect("default workers");
+    let mut new = worker_value(1, b"alpha");
+    new.places = 1;
+    new.digest = Some([8; 32]);
+    let (result, requests) = decide_worker(&mut core, &env, Box::new([worker_item(new.clone())]));
+    let number = result.expect("worker replacement accepted");
+    let mut out = skein_lib::Queue::uncapped();
+    append_core(requests, &mut out);
+    let mut written = false;
+    let mut told = false;
+    for output in &out {
+        if let Out::Write(crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Revision {
+            revision,
+            history: false,
+        })))) = output
+            && revision.head.number == number
+        {
+            written = true;
+        }
+        if let Out::Now(Peer::Application(application::Out::Workers(table))) = output {
+            assert!(written, "the table stays after the revision write: {out:?}");
+            assert!(!told, "one replacement table is given now: {out:?}");
+            assert_eq!(table.first(), Some(&new));
+            told = true;
+        }
+    }
+    assert!(told, "the replacement table is given now: {out:?}");
+}
+
 #[test]
 fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
     let limits = limits();
@@ -1757,7 +1794,9 @@ fn provider_item(value: ProviderSetting) -> Item {
 }
 fn providers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[ProviderSetting]> {
     for request in out {
-        if let crate::Request::Ask { ask: crate::Ask::Providers(values), .. } = request {
+        if let crate::Request::Now(now) = request
+            && let crate::Now::Application(application::Out::Providers(values)) = now.as_ref()
+        {
             return Some(values);
         }
     }

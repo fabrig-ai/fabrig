@@ -52,6 +52,7 @@ impl Engine {
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
         In::Core(event) => core_event(engine, env, event, out),
+        In::Application(input) => core_event(engine, env, Event::Application(input), out),
         In::Account(event) => core_event(engine, env, Event::Account(event), out),
         In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
             if let Some((connector, part)) = ended.part {
@@ -103,7 +104,7 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
         In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
         In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
         In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
-        In::Core(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
+        In::Core(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
             unreachable!("not a start, store or connector port input")
         }
     }
@@ -180,7 +181,7 @@ fn route(core: &mut Core, output: Out, events: &mut Queue<Event>, out: &mut Queu
                 hosts::now(&mut core.hosting.port, now, events, out);
             }
         }
-        other @ (Out::Core(Request::Ask { .. } | Request::ProjectMade { .. } | Request::Write(_))
+        other @ (Out::Core(Request::Ask { .. } | Request::Write(_))
         | Out::Write(_)
         | Out::Ask(..)
         | Out::Held(_)
@@ -211,10 +212,8 @@ fn output(request: Request) -> Out {
         Request::Held(held) => match *held {
             Held::Store(load) => Out::Held(Peer::Store(load)),
             Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
-            Held::Acted { .. }
-            | Held::Drained
-            | Held::Restarting { .. }
-            | Held::ApplicationDelivery { .. }
+            Held::Application(value) => Out::Held(Peer::Application(value)),
+            Held::ApplicationDelivery { .. }
             | Held::ApplicationWatchEnded { .. }
             | Held::Read { .. }
             | Held::Applied { .. }
@@ -247,34 +246,25 @@ fn output(request: Request) -> Out {
             | Held::Refuse { .. }
             | Held::TurnBusy { .. }
             | Held::StopRun { .. }
-            | Held::NotesWritten { .. }
-            | Held::NotesDeleted { .. }
             | Held::PublicRead { .. }
             | Held::PublicWait { .. }
             | Held::NeedArrived { .. } => Out::Core(Request::Held(held)),
         },
         Request::Write(write) => Out::Write(write),
         Request::Now(now) => match *now {
+            Now::Application(value) => Out::Now(Peer::Application(value)),
             Now::Account(request) => Out::Now(Peer::Account(request)),
             Now::Host(_)
             | Now::PartBusy { .. }
             | Now::DropAssignment { .. }
             | Now::RequestRefused { .. }
-            | Now::RecipesMoved { .. }
-            | Now::ProjectChartersRefused { .. }
             | Now::Read { .. }
             | Now::EffectAnswer { .. }
             | Now::SettledCallRefused { .. }
             | Now::SignInRefused { .. }
             | Now::WatchRefused { .. }
             | Now::NoteBusy { .. }
-            | Now::RunText { .. }
-            | Now::NotesIndexed { .. }
-            | Now::NotesRecalled { .. }
-            | Now::NotesRefused { .. }
-            | Now::BriefFailed { .. }
-            | Now::RestoreRefused => Out::Core(Request::Now(now)),
+            | Now::RunText { .. } => Out::Core(Request::Now(now)),
         },
-        other @ (Request::ProjectMade { .. } | Request::Ask { .. }) => Out::Core(other),
     }
 }

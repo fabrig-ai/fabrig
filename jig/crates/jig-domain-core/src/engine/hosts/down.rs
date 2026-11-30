@@ -15,7 +15,6 @@ use jig_domain_link as wire;
 use skein_lib::{Queue, Token};
 
 /// Translate host outputs and hold each fleet callback until release.
-#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes held host notices and callbacks")]
 pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue<Out>) {
     // Held notices can outlive their link; the protocol drops them for a closed link.
     let (channel, down) = match *value {
@@ -96,10 +95,8 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
             link.disconnect(channel);
             (channel, Down::Refuse { hello })
         }
-        Held::Acted { .. }
-        | Held::Connector(..)
-        | Held::Drained
-        | Held::Restarting { .. }
+        Held::Application(_) => unreachable!("classified by the application port"),
+        Held::Connector(..)
         | Held::ApplicationDelivery { .. }
         | Held::ApplicationWatchEnded { .. }
         | Held::Store(_)
@@ -115,9 +112,7 @@ pub(in crate::engine) fn held(link: &mut Link, value: Box<Held>, out: &mut Queue
         | Held::PeopleReply { .. }
         | Held::CallAnswer { .. }
         | Held::NeedArrived { .. }
-        | Held::Result { .. }
-        | Held::NotesWritten { .. }
-        | Held::NotesDeleted { .. } => {
+        | Held::Result { .. } => {
             out.push(Out::Core(Request::Held(value)));
             return;
         }
@@ -140,20 +135,14 @@ pub(in crate::engine) fn now(link: &mut Link, value: Box<Now>, pending: &mut Que
             out.push(Out::Core(Request::Now(value)));
         }
         Now::RequestRefused { .. }
-        | Now::RecipesMoved { .. }
-        | Now::ProjectChartersRefused { .. }
         | Now::Read { .. }
         | Now::EffectAnswer { .. }
         | Now::SettledCallRefused { .. }
         | Now::SignInRefused { .. }
         | Now::WatchRefused { .. }
         | Now::NoteBusy { .. }
-        | Now::RunText { .. }
-        | Now::NotesIndexed { .. }
-        | Now::NotesRecalled { .. }
-        | Now::NotesRefused { .. }
-        | Now::BriefFailed { .. }
-        | Now::RestoreRefused => out.push(Out::Core(Request::Now(value))),
+        | Now::RunText { .. } => out.push(Out::Core(Request::Now(value))),
+        Now::Application(_) => unreachable!("classified by the application port"),
     }
 }
 

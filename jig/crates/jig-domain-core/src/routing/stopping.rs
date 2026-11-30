@@ -1,4 +1,5 @@
 //! Admission while the engine drains (domain/engine/restart.md, 5).
+use crate::engine::application;
 use crate::host_work::HostWork;
 use crate::{CallHolder, CallKey, Core, Event, Held, Limits, Now, Request, effects::projections, routing};
 use alloc::boxed::Box;
@@ -74,7 +75,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<super::
         core.counters.deployment.restart_wait_ms = Some(kept.max(wait.as_millis()));
         core.counters.header = crate::numbers::Header::Dirty;
         core.restart_said = true;
-        out.push(Request::Held(Box::new(Held::Restarting { wait })));
+        out.push(Request::Held(Box::new(Held::Application(application::Out::Restarting { wait }))));
     }
     core.stopping = true;
     crate::start::port::stop(core);
@@ -142,19 +143,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
     }
     match event {
         Event::SignIn { reply_to, .. } => Err(party(reply_to)),
-        Event::MoveRecipes { root, .. } => {
-            let mut out = Queue::uncapped();
-            out.push(Request::Now(Box::new(Now::RecipesMoved {
-                root,
-                result: Err(jig_domain_tasks::MoveRefusal::Unknown),
-            })));
-            Err(out)
-        }
-        Event::ProjectCharters(set) => Err(crate::settings::project_sets::refused(
-            set.project,
-            set.revision,
-            crate::ProjectChartersFault::Stopping,
-        )),
+        Event::Application(input) => application_gate(input),
         Event::People(event) => people_gate(event),
         Event::Watch { watcher, .. } | Event::WatchRun { watcher, .. } => Err(watch(watcher)),
         Event::NamedAnswer { to, key, .. } => Err(continued_call(core, to, key)),
@@ -163,9 +152,7 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             Err(answer(Some(Request::Held(Box::new(Held::Refuse { channel, hello: None })))))
         }
         Event::Fleet(event) => Ok(Event::Fleet(event)),
-        Event::Stopping | Event::StartRecurring { .. } | Event::Period { .. } => Err(empty()),
-        event @ (Event::Settling
-        | Event::Act { .. }
+        event @ (Event::Act { .. }
         | Event::Read { reader: crate::reads::Reader::Party { .. }, .. }
         | Event::PublicRead { .. }
         | Event::PublicDurable { .. }
@@ -181,13 +168,34 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
         | Event::RunGuides { .. }
         | Event::Tasks(_)
         | Event::ConnectorRepair { .. }
-        | Event::PersonTask { .. }
         | Event::Account(_)
         | Event::View(_)
         | Event::Notes(_)
         | Event::SettingsCommit { .. }) => Ok(event),
     }
 }
+
+fn application_gate(input: application::In) -> Result<Event, Queue<Request>> {
+    use application::In;
+    match input {
+        In::MoveRecipes { root, .. } => {
+            Err(answer(Some(Request::Now(Box::new(Now::Application(application::Out::RecipesMoved {
+                root,
+                result: Err(tasks::MoveRefusal::Unknown),
+            }))))))
+        }
+        In::Charters(set) => Err(crate::settings::project_sets::refused(
+            set.project,
+            set.revision,
+            crate::ProjectChartersFault::Stopping,
+        )),
+        In::Stopping | In::StartRecurring { .. } | In::Period { .. } => Err(empty()),
+        input @ (In::Settling | In::Act { .. } | In::PersonTask { .. } | In::Index { .. } | In::Recall { .. }) => {
+            Ok(Event::Application(input))
+        }
+    }
+}
+
 fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
     match event {
         people::Event::Whose { reply_to, .. } | people::Event::SignOut { reply_to, .. } => Err(party(reply_to)),
@@ -214,7 +222,7 @@ fn people_gate(event: people::Event) -> Result<Event, Queue<Request>> {
 pub(crate) fn drained(core: &mut Core, out: &mut Queue<Request>) {
     if core.draining == Some(true) && (core.watch_flights() == 0) {
         core.draining = Some(false);
-        out.push(Request::Held(Box::new(Held::Drained)));
+        out.push(Request::Held(Box::new(Held::Application(application::Out::Drained))));
     }
 }
 

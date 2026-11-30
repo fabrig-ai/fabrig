@@ -374,7 +374,7 @@ fn an_observers_core_role_refusals_match_their_offers() {
                         saved += 1;
                     }
                     Request::Write(Write::Save(Record::Tasks(_))) => panic!("refused act wrote a task"),
-                    Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+                    Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
                 }
             }
             assert!(replied, "index {index}, replay {replay}: {out:?}");
@@ -1601,9 +1601,7 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Out>, expected: people::Rep
                     replies.push(reply).unwrap();
                 }
             }
-            Out::Write(_)
-            | Out::Core(Request::Now(_) | Request::Ask { .. } | Request::ProjectMade { .. })
-            | Out::Ask(..) => {}
+            Out::Write(_) | Out::Core(Request::Now(_) | Request::Ask { .. }) | Out::Ask(..) => {}
             Out::Now(_) | Out::Core(Request::Write(_)) => panic!("only port writes and no start are driven"),
         }
     }

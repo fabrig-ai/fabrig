@@ -44,18 +44,12 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
         core::Now::EffectAnswer { .. }
         | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
-        | core::Now::NotesIndexed { .. }
-        | core::Now::NotesRecalled { .. }
-        | core::Now::NotesRefused { .. }
+        | core::Now::Application(_)
         | core::Now::NoteBusy { .. }
         | core::Now::DropAssignment { .. }
-        | core::Now::BriefFailed { .. }
         | core::Now::Host(_)
         | core::Now::PartBusy { .. }
-        | core::Now::RequestRefused { .. }
-        | core::Now::RecipesMoved { .. }
-        | core::Now::ProjectChartersRefused { .. }
-        | core::Now::RestoreRefused => None,
+        | core::Now::RequestRefused { .. } => None,
     }
 }
 
@@ -72,6 +66,7 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         }
         root::Delivery::Link { .. }
         | root::Delivery::ProjectMade { .. }
+        | root::Delivery::EngineApplication(_)
         | root::Delivery::Host { .. }
         | root::Delivery::CallBusy { .. }
         | root::Delivery::Projection { .. }

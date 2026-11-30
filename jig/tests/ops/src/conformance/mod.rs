@@ -20,6 +20,7 @@ use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::engine::application as application_port;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -377,6 +378,7 @@ impl Application for Ops {
                 | root::Output::Read { .. }
                 | root::Output::Host { .. }
                 | root::Output::ToChild(_)
+                | root::Output::EngineApplication(_)
                 | root::Output::ProjectMade { .. }) => outputs.push(Output::Deliver(Delivery::Root(Box::new(other)))),
             }
         }
@@ -420,6 +422,13 @@ impl Application for Ops {
             Delivery::Root(mut root) => {
                 if let root::Output::Core(held) = root.as_mut() {
                     peers.observer.delivered(clock.now, held).map_err(finding)?;
+                } else if let root::Output::EngineApplication(
+                    report @ (jig_domain_core::engine::application::Out::Acted { .. }
+                    | jig_domain_core::engine::application::Out::Drained
+                    | jig_domain_core::engine::application::Out::Restarting { .. }),
+                ) = root.as_ref()
+                {
+                    peers.observer.application_delivered(clock.now, report).map_err(finding)?;
                 }
                 *root
             }
@@ -769,6 +778,7 @@ impl Application for Ops {
             | root::Output::Account(_)
             | root::Output::CoreLoad(_)
             | root::Output::Store(_)
+            | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. } => Vec::new(),
             root::Output::Commit { .. } | root::Output::Stop => unreachable!("harness consumed commit/stop"),
         })
@@ -792,12 +802,9 @@ impl Application for Ops {
                 project: 1,
                 period: 1,
             })))) {
-                events.push(Input::Event(root::Event::Core(core::Event::Period {
-                    project: 1,
-                    period: 1,
-                    budget: 1000,
-                    next: None,
-                })));
+                events.push(Input::Event(root::Event::Engine(core::engine::In::Application(
+                    application_port::In::Period { project: 1, period: 1, budget: 1000, next: None },
+                ))));
             }
             events.extend(
                 peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(7200))
@@ -1015,7 +1022,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
     let mut standing = config::task_authority(30);
     standing.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Procedure(1)]), tasks: 1, depth: 1 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application_port::In::StartRecurring {
         project: 1,
         authority: standing,
         template: tasks::RecurringTemplate {
@@ -1067,7 +1074,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<O
                 tracked: None,
             }]),
         },
-    }));
+    })));
     world.drain().unwrap_or_else(|error| panic!("night: {error:?}\n{}", world.trace.join("\n")));
     // A crash after the sent entry may leave a conditional write uncertain.
     // Advance its configured retry bound so lookup and settlement can finish.

@@ -3,7 +3,6 @@
 use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge, forge_route, relay_call};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
-use jig_domain_brief as brief;
 use jig_domain_contract::parts;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
@@ -27,15 +26,6 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let request =
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);
-        }
-        core::Now::BriefFailed { task, failure } => {
-            let counts = match failure.fate {
-                brief::GatherFate::Capacity => "capacity",
-                brief::GatherFate::Transient => "transient",
-                brief::GatherFate::Infrastructure => "infrastructure",
-                brief::GatherFate::Permanent => "permanent",
-            };
-            super::diagnostics::emit(domain, crate::Fact::BriefFailed { task, counts, reason: failure.reason() });
         }
         core::Now::DropAssignment { task } => {
             drop(domain.job_workspaces.remove(&task));
@@ -74,30 +64,8 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
-        core::Now::RecipesMoved { root, result } => super::work::moved(domain, env, decision, root, result),
-        core::Now::ProjectChartersRefused { project, revision, fault } => {
-            super::diagnostics::emit(
-                domain,
-                crate::Fact::ProjectCharters(crate::ProjectChartersDiagnostic {
-                    project,
-                    revision,
-                    fault: crate::ProjectChartersFault::Refused(fault),
-                }),
-            );
-        }
-        core::Now::RestoreRefused => {
-            unreachable!("the engine port reports start refusals with their failure");
-        }
+        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
         core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::NotesIndexed { owner, lines, more } => {
-            forge_route::status_route::notes_indexed(domain, env, owner, lines, more);
-        }
-        core::Now::NotesRecalled { owner, entries, more: _ } => {
-            forge_route::status_route::notes_recalled(domain, env, owner, entries);
-        }
-        core::Now::NotesRefused { owner, why: _ } => {
-            forge_route::status_route::notes_refused(domain, env, owner);
-        }
     }
 }
 

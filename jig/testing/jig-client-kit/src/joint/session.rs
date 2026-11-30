@@ -680,7 +680,7 @@ impl Session {
                     record: jig_client_test_protocol_wire::codec::document(&document),
                 }));
             }
-            root::Delivery::ProjectMade { .. } => {}
+            root::Delivery::ProjectMade { .. } | root::Delivery::EngineApplication(_) => {}
             other @ (root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }

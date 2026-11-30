@@ -7,6 +7,7 @@ use jig_conformance::{
     referee::{Promise, Violation},
 };
 use jig_domain_contract::ops;
+use jig_domain_core::engine::application;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -684,7 +685,12 @@ impl ScenarioApplication for Ops {
                     .expect("standing batch");
                 finish(world, task)?;
                 for _ in 0..2 {
-                    world.send(root::Event::Core(core::Event::Period { project: 1, period, budget: 1000, next: None }));
+                    world.send(root::Event::Engine(core::engine::In::Application(application::In::Period {
+                        project: 1,
+                        period,
+                        budget: 1000,
+                        next: None,
+                    })));
                     world.drain()?;
                 }
             }
@@ -848,7 +854,8 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
                 state.next.clone_from(next);
             }
         }
-        root::Output::ProjectMade { .. }
+        root::Output::EngineApplication(_)
+        | root::Output::ProjectMade { .. }
         | root::Output::ApplicationDocument { .. }
         | root::Output::ApplicationRead { .. }
         | root::Output::IncidentAssociationRefused { .. }
@@ -895,7 +902,7 @@ pub(super) fn infrastructure(peers: &mut Peers, call: &infra::SystemRequest) -> 
 fn standing(world: &mut World) {
     let mut authority = super::config::task_authority(10);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
         project: 1,
         authority: super::config::task_authority(100),
         template: tasks::RecurringTemplate {
@@ -932,5 +939,5 @@ fn standing(world: &mut World) {
                 tracked: None,
             }]),
         },
-    }));
+    })));
 }

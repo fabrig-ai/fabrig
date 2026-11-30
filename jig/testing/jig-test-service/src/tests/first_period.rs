@@ -108,7 +108,7 @@ fn commits(service: &mut Service) -> u64 {
 fn a_first_start_opens_each_seeded_projects_period() {
     let mut service = started();
     settle(&mut service);
-    f::engine(&mut service).parties_in().push(core::Event::SignIn {
+    f::engine(&mut service).party_in(core::Event::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(Token::new(10)),
@@ -127,7 +127,7 @@ fn a_first_start_opens_each_seeded_projects_period() {
             Some(tasks::PeriodTimes { began: skein_lib::Wall::from_nanos(1), next: None }),
             "{label}"
         );
-        f::engine(&mut service).parties_in().push(core::Event::Act {
+        f::engine(&mut service).party_in(core::Event::Act {
             act: Box::new({
                 let intent = f::chat(project, b"first chat");
                 jig_domain_contract::ops::Act {

@@ -139,7 +139,8 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
             load: *load,
             result: point(store, range),
         }))),
-        root::Output::ProjectMade { .. }
+        root::Output::EngineApplication(_)
+        | root::Output::ProjectMade { .. }
         | root::Output::ApplicationDocument { .. }
         | root::Output::ApplicationRead { .. }
         | root::Output::IncidentAssociationRefused { .. }

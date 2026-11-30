@@ -5,6 +5,7 @@ use jig_domain_accounts::{Holder, State as AccountState};
 use jig_domain_contract::{Up, requests};
 use jig_domain_core as core;
 use jig_domain_core::documents::{TaskRunWait, TaskSourceState, TaskWaitWhy};
+use jig_domain_core::engine::{In as EngineIn, application};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -77,7 +78,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                     continue;
                 };
                 let task = seed.number();
-                domain.work.push(Work::Core(core::Event::PersonTask {
+                domain.work.push(Work::Engine(EngineIn::Application(application::In::PersonTask {
                     seed: Box::new(seed),
                     executor: tasks::Executor::Agent { charter: TRIAL_CHARTER },
                     llm,
@@ -89,7 +90,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                         inputs: Box::new([]),
                     },
                     contract: tasks::Contract::Report { words: 64 },
-                }));
+                })));
                 trials::step(
                     &mut domain.trials,
                     &env.with(crate::limits::trial_limits(&env.limits)),

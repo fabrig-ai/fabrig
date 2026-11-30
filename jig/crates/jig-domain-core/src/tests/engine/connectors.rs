@@ -3,7 +3,8 @@
 mod task_operations;
 
 use super::*;
-use crate::{Ask, Held, engine::Peer};
+use crate::engine::application;
+use crate::{Held, engine::Peer};
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_contract::{
@@ -360,12 +361,16 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     let old = crate::step(
         &mut core,
         &env,
-        Event::Act { act: act(Some(ReplyTo::new(OWNER))), carrying: None, models: Box::new([]) },
+        Event::Application(application::In::Act {
+            act: act(Some(ReplyTo::new(OWNER))),
+            carrying: None,
+            models: Box::new([]),
+        }),
     );
     let mut expected = None;
     for request in &old {
         if let Request::Held(held) = request
-            && let Held::Acted { outcome, .. } = held.as_ref()
+            && let Held::Application(application::Out::Acted { outcome, .. }) = held.as_ref()
         {
             assert!(expected.replace(outcome.clone()).is_none(), "one act answer");
         }
@@ -385,13 +390,11 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             Out::Write(write) => decision.push_write(write),
             Out::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
             Out::Core(Request::Held(held)) => {
-                if let Held::Acted { .. } = *held {
+                if let Held::Application(application::Out::Acted { .. }) = *held {
                     panic!("reply must go by the connector port");
                 }
             }
-            Out::Core(Request::Ask { .. } | Request::Now(_) | Request::ProjectMade { .. })
-            | Out::Ask(..)
-            | Out::Held(Peer::Store(_)) => {}
+            Out::Core(Request::Ask { .. } | Request::Now(_)) | Out::Ask(..) | Out::Held(Peer::Store(_)) => {}
             Out::Core(Request::Write(_)) => panic!("writes use the store port"),
             Out::Now(_) | Out::Held(Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..)) => {
                 panic!("no start is driven")
@@ -409,21 +412,26 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 }
 
 #[test]
-fn uncased_asks_keep_their_core_request_mark() {
+fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_port() {
+    use crate::Now;
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
-    for ask in [Ask::Workers(Box::new([])), Ask::Providers(Box::new([])), Ask::Catalogue { models: Box::new([]) }] {
-        requests.push(Request::Ask { connector: EMPTY.0, ask });
-    }
     let mut expected = Queue::uncapped();
-    for request in &requests {
-        expected.push(hash.hash_one(request));
+    for value in [
+        application::Out::Workers(Box::new([])),
+        application::Out::Providers(Box::new([])),
+        application::Out::Catalogue { models: Box::new([]) },
+    ] {
+        expected.push(hash.hash_one(&value));
+        requests.push(Request::Now(Box::new(Now::Application(value))));
     }
     let mut out = Queue::uncapped();
     engine::append_core(requests, &mut out);
-    while let Some(request) = expected.pop() {
-        let Some(Out::Core(wrapped)) = out.pop() else { panic!("uncased ask stays on the core port") };
-        assert_eq!(hash.hash_one(wrapped), request);
+    while let Some(expected) = expected.pop() {
+        let Some(Out::Now(Peer::Application(value))) = out.pop() else {
+            panic!("settings report takes the application port now")
+        };
+        assert_eq!(hash.hash_one(value), expected);
     }
     assert!(out.is_empty());
 

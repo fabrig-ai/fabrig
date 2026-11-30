@@ -106,6 +106,7 @@ impl ClientPeer {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
@@ -131,17 +132,11 @@ impl ClientPeer {
             | core::Now::EffectAnswer { .. }
             | core::Now::Read { .. }
             | core::Now::SettledCallRefused { .. }
-            | core::Now::NotesIndexed { .. }
-            | core::Now::NotesRecalled { .. }
-            | core::Now::NotesRefused { .. }
+            | core::Now::Application(_)
             | core::Now::NoteBusy { .. }
             | core::Now::DropAssignment { .. }
-            | core::Now::BriefFailed { .. }
             | core::Now::PartBusy { .. }
-            | core::Now::RequestRefused { .. }
-            | core::Now::RecipesMoved { .. }
-            | core::Now::ProjectChartersRefused { .. }
-            | core::Now::RestoreRefused => false,
+            | core::Now::RequestRefused { .. } => false,
         }
     }
 }

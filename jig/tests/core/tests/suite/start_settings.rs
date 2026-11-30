@@ -2,6 +2,7 @@
 //! (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
 use crate::settings_support as support;
 use jig_core_world::fixtures::{link, phase};
+use jig_domain_core::engine::application;
 use jig_domain_core::{
     self as core, settings,
     start::{Action, Failure, Phase, SweepInput},
@@ -131,7 +132,14 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
         for _ in 0..h.out.len() {
             let write = match h.out.pop().expect("release output") {
                 core::Request::Write(write) => write,
-                core::Request::Ask { ask: core::Ask::Catalogue { .. } | core::Ask::Workers(_), .. } => continue,
+                core::Request::Now(now)
+                    if matches!(
+                        *now,
+                        core::Now::Application(application::Out::Catalogue { .. } | application::Out::Workers(_))
+                    ) =>
+                {
+                    continue;
+                }
                 other => panic!("unexpected release output: {other:?}"),
             };
             match write {
@@ -198,7 +206,9 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
 fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
     let mut h = Harness::stored(false, false);
     phase(&link(&mut h.core, &h.env, &mut h.out), Phase::Sweep);
-    assert!(matches!(h.out.pop(), Some(core::Request::Ask { ask: core::Ask::Catalogue { .. }, .. })));
+    assert!(
+        matches!(h.out.pop(), Some(core::Request::Now(report)) if matches!(*report, core::Now::Application(application::Out::Catalogue { .. })))
+    );
     assert!(h.out.is_empty());
     assert_eq!(h.core.current.newest(), 1);
     phase(&h.core.start_sweep(&h.env, SweepInput::Finished, &mut h.out), Phase::Switch);

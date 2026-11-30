@@ -3,6 +3,7 @@ use super::{
     Boot, Duration, ReplyTo, Setup, Store, System, Token, VecDeque, Wall, World, accounts, connector, core, people,
     root,
 };
+use jig_domain_core::engine::application;
 use jig_domain_link::{Form, Hello, Scheme};
 pub use jig_test_profile::effect_fixture as fixture;
 use std::rc::Rc;
@@ -123,7 +124,12 @@ impl World {
                 .collect();
             world.hello_engine();
             for (project, budget) in projects {
-                world.send(root::Event::Core(core::Event::Period { project, period: 1, budget, next: None }));
+                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+                    project,
+                    period: 1,
+                    budget,
+                    next: None,
+                })));
             }
             world.events.extend([
                 root::Event::Engine(core::engine::In::Account(accounts::Event::Component(

@@ -378,12 +378,14 @@ fn a_restore_leaves_out_and_names_a_deleted_projects_items() {
     let (mut world, owner) = application(HISTORY);
     let items = Box::new([app(b"on"), project_policy_item(&world, PROJECT, 120), run_charter(&world, b"after")]);
     changed(&change(&mut world, owner, 1, 1, items), 2);
-    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
-        1,
-        [2; 16],
-        ReplyTo::new(Token::new(SEED)),
-        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        jig_core_world::fixtures::deployment_event(
+            1,
+            [2; 16],
+            ReplyTo::new(Token::new(SEED)),
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
     )));
     world.advance(skein_lib::Duration::from_secs(6));
     let (proposal, left_out) = restored(&restore(&mut world, owner, 3, 1, REASON));

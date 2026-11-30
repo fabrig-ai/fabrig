@@ -1,6 +1,7 @@
 pub(crate) mod family;
 use crate::{End, Files, PartyOutput, Seeds, Service, iterate};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_link::{Bounds, EndpointBound};
 use jig_domain_people as people;
 use skein_lib::{List, ReplyTo, Secret, Time, Token, Wall};
@@ -209,7 +210,7 @@ impl Driven {
             }
         }
         assert!(engine(&mut driven.service).domain.ready(), "restart completed before sign-in");
-        driven.party(core::Event::Period { project: 1, period: 1, budget: 100, next: None });
+        driven.application(application::In::Period { project: 1, period: 1, budget: 100, next: None });
         driven.commit_all();
         driven.party(core::Event::SignIn {
             until: None,
@@ -229,7 +230,11 @@ impl Driven {
         driven
     }
     pub fn party(&mut self, event: core::Event) {
-        engine(&mut self.service).parties_in().push(event);
+        engine(&mut self.service).party_in(event);
+        self.turn(false);
+    }
+    pub fn application(&mut self, input: application::In) {
+        engine(&mut self.service).application_in(input);
         self.turn(false);
     }
     pub fn turn(&mut self, commit: bool) {

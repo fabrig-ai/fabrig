@@ -14,7 +14,6 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             }
         }
         core::Held::PublicRead { .. } => {}
-        core::Held::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         core::Held::PublicWait { read } => emit(decision, &env.limits, Delivery::PublicWait { read }),
         core::Held::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });
@@ -72,7 +71,6 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         core::Held::WatchEnded { watcher, why } | core::Held::ApplicationWatchEnded { watcher, why, .. } => {
             emit(decision, &env.limits, Delivery::WatchEnded { watcher, why });
         }
-        core::Held::Drained => emit(decision, &env.limits, Delivery::Drained),
         core::Held::Applied { to, token, .. } => {
             let right = to.into_token();
             let to = skein_lib::ReplyTo::new(right);
@@ -90,17 +88,7 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         core::Held::ApplicationDelivery { .. } => {
             unreachable!("application delivery is taken where it is made (panels.rs)")
         }
-        core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } => {
-            unreachable!("the current application has no note caller")
-        }
+        core::Held::Application(_) => unreachable!("application reports cross the engine port"),
         core::Held::Connector(_, _) => unreachable!("connector releases use the engine port"),
-        core::Held::Acted { to, outcome } => {
-            let token = to.into_token();
-            if domain.playground_replies.contains_key(&token) {
-                super::playground::acted(domain, env, decision, token, outcome);
-            } else {
-                unreachable!("act reply belongs to the playground");
-            }
-        }
     }
 }

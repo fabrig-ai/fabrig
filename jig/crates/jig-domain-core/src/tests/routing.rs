@@ -9,6 +9,7 @@ pub(in crate::tests) mod sign_ins;
 mod erase;
 mod room;
 
+use crate::engine::application;
 use crate::tests::{routing::engine_timers::timer_core, *};
 
 #[test]
@@ -28,9 +29,9 @@ fn settling_latches_even_after_stopping() {
     let (mut core, limits) = core();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     assert!(!core.settling());
-    drop(step(&mut core, &env, Event::Stopping));
+    drop(step(&mut core, &env, Event::Application(application::In::Stopping)));
     for _ in 0_u32..2 {
-        let out = step(&mut core, &env, Event::Settling);
+        let out = step(&mut core, &env, Event::Application(application::In::Settling));
         assert!(out.is_empty(), "settling after stopping adds no effect");
         assert!(core.settling(), "Settling latches even after Stopping");
         assert!(core.stopping());

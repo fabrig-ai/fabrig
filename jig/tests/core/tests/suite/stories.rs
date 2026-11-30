@@ -8,6 +8,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -142,7 +143,7 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
     let mut member_authority = authority.clone();
     member_authority.budget.spend = 10;
     member_authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::StartRecurring {
         project: 1,
         authority,
         template: tasks::RecurringTemplate {
@@ -179,18 +180,28 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
                 tracked: None,
             }]),
         },
-    }));
+    })));
     let first = *world.assignments.last().expect("first period run");
     assert_ne!(first.0, world.assignments[0].0);
     finish(&mut world, first, b"first period done");
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 1000,
+        next: None,
+    })));
     let second = *world.assignments.last().expect("second period run");
     assert_ne!(second.0, first.0);
     assert!(
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(second.0)))), Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.funder, tasks::Funder::Recurring { period: 2, .. }))
     );
     let count = world.assignments.len();
-    world.send(root::Event::Core(core::Event::Period { project: 1, period: 2, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: 1,
+        period: 2,
+        budget: 1000,
+        next: None,
+    })));
     assert_eq!(world.assignments.len(), count);
 }
 

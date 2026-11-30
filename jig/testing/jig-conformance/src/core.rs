@@ -10,6 +10,7 @@ mod snapshot;
 pub use projection::Projection;
 pub use snapshot::{proposal_decisions, snapshot};
 
+use core::engine::application;
 use jig_domain_contract::ops;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -982,14 +983,20 @@ impl Observer {
             if let people::Reply::Outcome(people::Outcome::ProjectRemoved { project }) = reply {
                 self.observe(now, r::Observed::ProjectRemoved { project: *project })?;
             }
-        } else if let core::Held::Acted { outcome: people::Outcome::ProjectRemoved { project }, .. } = delivery {
-            self.observe(now, r::Observed::ProjectRemoved { project: *project })?;
         } else if let core::Held::Result { person, task, .. } = delivery {
             requires.push(r::Receipt::Ended(*task));
             self.observe(now, r::Observed::Result { task: *task, to: r::Source::Person(*person) })?;
         }
         self.observe(now, r::Observed::Released { requires })
     }
+    /// Observe an application report released after the decision.
+    pub fn application_delivered(&mut self, now: u64, report: &application::Out) -> Result<(), String> {
+        if let application::Out::Acted { outcome: people::Outcome::ProjectRemoved { project }, .. } = report {
+            self.observe(now, r::Observed::ProjectRemoved { project: *project })?;
+        }
+        self.observe(now, r::Observed::Released { requires: Vec::new() })
+    }
+
     /// Observe a host link record released by the root.
     pub fn link_delivered(&mut self, now: u64, down: &jig_domain_link::LinkDown) -> Result<(), String> {
         use jig_domain_link::LinkDown;

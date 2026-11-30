@@ -1,7 +1,8 @@
 //! Settings restore precedes live work; stored defaults survive until its holders are known (domain/engine/settings-store.md, 1, and domain/engine/settings.md, 8).
+use crate::engine::application;
 use crate::vocabulary::connector_ask;
 use crate::{
-    Core, CoreKey, CoreRecord, HeldLimit, Limits, Request, Write,
+    Core, CoreKey, CoreRecord, HeldLimit, Limits, Now, Request, Write,
     settings::{
         CharterVersion, Decider, Default, Edit, Failure, Fault, Head, Item, Key, Record, Revision, Setting, VersionKey,
     },
@@ -416,10 +417,9 @@ impl Core {
     }
 
     pub(crate) fn tell_catalogue(&self, out: &mut Queue<Request>) {
-        out.push(Request::Ask {
-            connector: 0,
-            ask: crate::Ask::Catalogue { models: super::catalogue::entries(&self.current) },
-        });
+        out.push(Request::Now(Box::new(Now::Application(application::Out::Catalogue {
+            models: super::catalogue::entries(&self.current),
+        }))));
     }
     fn tell_start_catalogue(&mut self, out: &mut Queue<Request>) {
         if !self.settings_restore.catalogue_told && self.restore_failure.is_none() {
@@ -438,7 +438,7 @@ impl Core {
                 providers.push(value.clone()).expect("provider number bound");
             }
         }
-        out.push(Request::Ask { connector: 0, ask: crate::Ask::Providers(providers.into_boxed()) });
+        out.push(Request::Now(Box::new(Now::Application(application::Out::Providers(providers.into_boxed())))));
     }
     pub(crate) fn tell_workers(&mut self, limits: &Limits, out: &mut Queue<Request>) {
         let mut workers = List::with_capacity(limits.fleet.configured_workers);
@@ -453,7 +453,7 @@ impl Core {
         }
         self.fleet
             .configure_workers(crate::limits::problems(workers.as_slice(), limits).expect("checked worker settings"));
-        out.push(Request::Ask { connector: 0, ask: crate::Ask::Workers(admitted.into_boxed()) });
+        out.push(Request::Now(Box::new(Now::Application(application::Out::Workers(admitted.into_boxed())))));
     }
 
     pub(crate) fn tell_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) {

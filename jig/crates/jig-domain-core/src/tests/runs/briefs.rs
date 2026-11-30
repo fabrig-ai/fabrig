@@ -1,5 +1,6 @@
 //! A preparation's connector port (jig/docs/design/domain/engine/briefs.md, 1.4).
 
+use crate::engine::application;
 use crate::engine::{self, Engine, In, Out};
 use crate::routing::run::{briefs::Sections, preparation};
 use crate::tests::*;
@@ -132,11 +133,11 @@ fn parts_asks(out: &[Out]) -> List<(u16, &parts::Ask)> {
     asks
 }
 
-fn now(out: &[Out]) -> List<&Now> {
+fn now(out: &[Out]) -> List<&Out> {
     let mut outputs = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Core(Request::Now(now)) = request {
-            outputs.push(now.as_ref()).unwrap();
+        if let Out::Core(Request::Now(_)) | Out::Now(engine::Peer::Application(_)) = request {
+            outputs.push(request).unwrap();
         }
     }
     outputs
@@ -562,7 +563,11 @@ fn a_required_plan_with_too_few_slots_fails_permanently_and_drops_all_sections()
     finish_index(&mut engine, &env, TASK);
     let out = planned(&mut engine, &env, TASK, pair());
     assert_eq!(drops(&out, TASK).as_slice(), [HOME, PULL]);
-    let [Now::BriefFailed { task: TASK, failure }] = now(&out).as_slice() else { panic!("permanent failure: {out:?}") };
+    let [Out::Now(engine::Peer::Application(application::Out::BriefFailed { task: TASK, failure }))] =
+        now(&out).as_slice()
+    else {
+        panic!("permanent failure: {out:?}")
+    };
     assert_eq!(failure.fate, parts::Fate::Permanent);
     assert_eq!(failure.reason().as_ref(), b"brief: no room for its required sections");
     assert_eq!(engine.core().tasks.task(TASK).unwrap().tries.permanent, 1);
@@ -589,7 +594,10 @@ fn a_child_refusal_drops_sections_not_admitted_to_gathering() {
     let out = planned(&mut engine, &env, 4, pair());
     assert_eq!(drops(&out, 4).as_slice(), [HOME, PULL]);
     let notes = now(&out);
-    let [Now::BriefFailed { task: 4, failure }] = notes.as_slice() else { panic!("capacity failure: {out:?}") };
+    let [Out::Now(engine::Peer::Application(application::Out::BriefFailed { task: 4, failure }))] = notes.as_slice()
+    else {
+        panic!("capacity failure: {out:?}")
+    };
     assert_eq!(failure.fate, parts::Fate::Capacity);
     assert_eq!(failure.reason().as_ref(), b"brief: no brief slot is free");
     sized(&mut engine, &env, TASK, HOME, 8);
@@ -731,7 +739,7 @@ fn unawaited_plans_are_dropped_and_unawaited_sizes_are_ignored() {
 
 #[test]
 fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
-    for event in [Event::Stopping, Event::Settling] {
+    for event in [Event::Application(application::In::Stopping), Event::Application(application::In::Settling)] {
         let (mut engine, env) = agent(&[SERVING], 6);
         finish_index(&mut engine, &env, TASK);
         planned(&mut engine, &env, TASK, pair());

@@ -5,6 +5,7 @@ use jig_domain_contract::{
     ops::{Amending, Batch, Op},
     procedures, resources as resource_port,
 };
+use jig_domain_core::engine::application;
 
 mod ask_dropped;
 mod call_room;
@@ -2200,7 +2201,12 @@ fn procedure_root_with_grants(
     let (mut domain, env) = crate::tests::resume_fixture::root_with_records(config, limits, records);
     for event in [
         jig_domain_core::Event::Tasks(super::tasks::Event::Restored),
-        jig_domain_core::Event::Period { project: 1, period: 1, budget: 1000, next: None },
+        jig_domain_core::Event::Application(application::In::Period {
+            project: 1,
+            period: 1,
+            budget: 1000,
+            next: None,
+        }),
     ] {
         drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
     }

@@ -175,11 +175,10 @@ impl Harness {
     fn engine_output(&mut self, output: Out) {
         match output {
             Out::Write(_)
-            | Out::Core(core::Request::Ask {
-                ask: core::Ask::Catalogue { .. } | core::Ask::Workers(_) | core::Ask::Providers(_),
-                ..
-            }) => {}
-            Out::Now(Peer::Account(_)) => {
+            | Out::Now(Peer::Application(
+                application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
+            )) => {}
+            Out::Now(Peer::Account(_)) | Out::Core(core::Request::Now(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
             Out::Core(core::Request::Held(held)) => {
