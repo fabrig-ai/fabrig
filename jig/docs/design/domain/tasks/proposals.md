@@ -83,10 +83,10 @@ proposed, what an action needs, and what an acceptance funds.
   policy names for that kind of decision (../people/README.md, section 4). A
   party's own proposal waits there from the start. Where one waits is
   decided again when that holder ends, is held or kept, or no longer
-  covers it, and when it stalls. An escalation waiting for the parties
-  the policy names stays with them, across a restart too, even where a
-  holder before them would cover it now: only a new hold or a new
-  pass-up takes the route afresh.
+  covers it, and when it stalls. An escalation or a proposal waiting for
+  the parties the policy names stays with them, across a restart too,
+  even where a holder before them would cover it now: only a new hold,
+  a new proposal or a new pass-up takes the route afresh.
 - **A proposal nobody may accept is refused.** A proposal is never
   committed to wait for nobody. When the first holder it would wait for
   is the parties the project's policy names (a party's own proposal; a
