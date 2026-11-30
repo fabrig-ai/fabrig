@@ -699,8 +699,8 @@ impl Application for Ops {
                 vec![Input::Event(peers.protocol.answer(to, key, &part, false))]
             }
             root::Output::Assemble(Assemble::NoteBusy { to, key }) => vec![Input::Event(peers.protocol.busy(to, key))],
-            root::Output::Assemble(Assemble::Refused { to, key, name: _, tool }) => {
-                vec![Input::Event(peers.protocol.refused(to, key, tool))]
+            root::Output::Assemble(Assemble::Refused { to, key, name: _, tool, admission }) => {
+                vec![Input::Event(peers.protocol.refused(to, key, tool, admission.is_some()))]
             }
             root::Output::Account(accounts::Request::Component(request)) => {
                 peers::account(request, Duration::from_secs(7200))

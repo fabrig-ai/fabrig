@@ -1,16 +1,20 @@
 //! Decoded calls and answers (jig/docs/design/domain/engine/decoding.md, 2–3).
 
+mod admission;
+
 use crate::engine::host::Assemble;
 use crate::engine::{
     Engine, Peer, Request, core_event,
     host::{Call, Channel, Decoded, Down, RelaySource},
 };
 use crate::reads::Reader;
-use crate::{CallKey, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
-use jig_domain_contract::{Ask, requests};
+use crate::{CallKey, CallPart, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
+use alloc::boxed::Box;
+use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
 
+#[expect(clippy::too_many_lines, reason = "each decoded route shares one fleet, proof and record fence")]
 pub(in crate::engine) fn call(
     engine: &mut Engine,
     env: &Env<Limits>,
@@ -42,54 +46,133 @@ pub(in crate::engine) fn call(
             };
             let source = relay_source(&engine.core, channel, run, attempt);
             out.push(Request::Now(Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source })));
-            match decoded {
-                Decoded::Staged { connector, owner, .. } => {
-                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
-                }
-                Decoded::Act { .. } | Decoded::Read { .. } | Decoded::Answered(_) => {}
-            }
+            drop_staged(decoded, out);
             return;
         }
     };
+    let core = &mut engine.core;
+    let decoded = if let Decoded::Answered(answer) = decoded {
+        answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+        return;
+    } else {
+        decoded
+    };
+    let (key, recorded) = match &decoded {
+        Decoded::Act { completion, position, .. } => (key(run, attempt, *completion, *position), true),
+        Decoded::Read { completion, position, read, .. } => {
+            (key(run, attempt, *completion, *position), recorded_read(read))
+        }
+        Decoded::Staged { completion, position, recorded, .. } => {
+            (key(run, attempt, *completion, *position), *recorded)
+        }
+        Decoded::Answered(_) => unreachable!("answered at decode"),
+    };
+    if key.completion == 0 || !core.current_proof(key.task, key.attempt) {
+        let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
+        answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+        drop_staged(decoded, out);
+        return;
+    }
+    if recorded {
+        if let Some(call) = core.call_settled.get(&key).cloned() {
+            // A concurrent arrival can see the record before its write is durable.
+            core.hosting.port.hold_answer(to, call, out);
+            drop_staged(decoded, out);
+            return;
+        }
+        if !core.call_room(key) {
+            answered(core, to, None, out);
+            drop_staged(decoded, out);
+            return;
+        }
+    }
     match decoded {
-        Decoded::Act { completion, position, op, carrying } => {
-            let key = key(run, attempt, completion, position);
-            if let Some(act) = engine.core.run_act(key, to, *op, carrying) {
-                core_event(&mut engine.core, env, CoreEvent::Hosting(act), out);
+        Decoded::Act { op, carrying, .. } => {
+            if let Some(act) = core.run_act(key, to, *op, carrying) {
+                core_event(core, env, CoreEvent::Hosting(act), out);
             }
         }
-        Decoded::Read { completion, position, standing, read } => {
-            let reader = Reader::Run { to, key: key(run, attempt, completion, position), standing };
-            core_event(&mut engine.core, env, CoreEvent::Read { reader, read }, out);
+        Decoded::Read { standing, read, .. } => {
+            let reader = Reader::Run { to, key, standing };
+            core_event(core, env, CoreEvent::Read { reader, read }, out);
         }
-        Decoded::Staged { completion, position, connector, owner, read } => {
-            if let Some(read) = read {
-                if engine.core.settling {
-                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
-                    answered(&mut engine.core, to, None, out);
+        Decoded::Staged { connector, owner, checks, .. } => {
+            let Some(caller) = caller(core, key.task) else {
+                drop_owner(connector, owner, out);
+                let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
+                answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+                return;
+            };
+            let disposition = disposition(core, key, recorded);
+            if disposition == requests::Disposition::Fresh {
+                if core.settling && !recorded {
+                    drop_owner(connector, owner, out);
+                    answered(core, to, None, out);
                     return;
                 }
-                if engine.core.connector_read_admit(run.raw(), read, &mut Queue::uncapped())
-                    != jig_domain_authority::Answer::Allow
-                {
-                    let answer = SettledCall {
-                        serial: 0,
+                if let Some(admission) = admission::judge(core, env, key, &caller, checks) {
+                    drop_owner(connector, owner, out);
+                    out.push(Request::Now(Peer::Hosting(Assemble::Refused {
+                        to,
+                        key,
+                        name,
                         tool,
-                        answer: SettledAnswer::Host { error: true, body: copy_of(b"refused") },
-                    };
-                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
-                    answered(&mut engine.core, to, Some(answer), out);
+                        admission: Some(admission),
+                    })));
                     return;
                 }
             }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
-            let key = key(run, attempt, completion, position);
-            out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Call { owner, to, key, deadline })));
+            out.push(Request::Ask(
+                connector,
+                Ask::Requests(requests::Ask::Call { owner, to, key, deadline, caller, disposition }),
+            ));
         }
-        Decoded::Answered(answer) => {
-            answered(&mut engine.core, to, Some(SettledCall { serial: 0, tool, answer }), out);
-        }
+        Decoded::Answered(_) => unreachable!("an answer given at decode returned at the fleet fence"),
     }
+}
+
+pub(super) fn caller(core: &Core, task: u64) -> Option<Box<requests::Caller>> {
+    let delegation = core.tasks.delegation(task)?;
+    let context = core.tasks.run_context(task)?;
+    Some(Box::new(requests::Caller { context, delegation }))
+}
+
+fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {
+    match decoded {
+        Decoded::Staged { connector, owner, .. } => drop_owner(connector, owner, out),
+        Decoded::Act { .. } | Decoded::Read { .. } | Decoded::Answered(_) => {}
+    }
+}
+
+fn drop_owner(connector: Connector, owner: Token, out: &mut Queue<Request>) {
+    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+}
+
+fn disposition(core: &Core, key: CallKey, recorded: bool) -> requests::Disposition {
+    if !recorded {
+        return requests::Disposition::Fresh;
+    }
+    if let Some(part) = core.call_parts.get(&key) {
+        if let CallPart::Effect { connector, entry, deadline, outcome } = part {
+            return requests::Disposition::Effect {
+                connector: *connector,
+                entry: *entry,
+                deadline: *deadline,
+                outcome: *outcome,
+            };
+        }
+        requests::Disposition::Decided
+    } else {
+        requests::Disposition::Fresh
+    }
+}
+
+fn recorded_read(read: &crate::reads::Read) -> bool {
+    if let crate::reads::Read::Recall { .. } = read {
+        return true;
+    }
+    false
 }
 
 fn key(run: Token, attempt: Token, completion: u32, position: u32) -> CallKey {
@@ -123,7 +206,13 @@ pub(in crate::engine) fn rendered(
         Err(tool) => {
             let token = to.into_token();
             let name = copy_of(fleet::pending_call_name(&core.fleet, token).expect("rendered call is pending"));
-            out.push(Request::Now(Peer::Hosting(Assemble::Refused { to: ReplyTo::new(token), key, name, tool })));
+            out.push(Request::Now(Peer::Hosting(Assemble::Refused {
+                to: ReplyTo::new(token),
+                key,
+                name,
+                tool,
+                admission: None,
+            })));
         }
     }
 }

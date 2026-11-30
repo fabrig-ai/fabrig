@@ -395,7 +395,7 @@ pub(crate) fn projection_outbox(
     outcome: connector::OutboxOutcome,
 ) {
     if core.connectors.contains(&connector) && entry != 0 && entry <= core.counters.deployment().connector_rows {
-        settle_writers(core, work, entry, outcome);
+        settle_writers(core, work, entry, None, outcome);
     }
 }
 
@@ -1418,7 +1418,7 @@ fn settled(
             connector::OutboxOutcome::Uncertain | connector::OutboxOutcome::Held { .. } => {}
         }
     }
-    settle_writers(core, work, entry, outcome);
+    settle_writers(core, work, entry, Some(task), outcome);
     let procedure = match core.tasks.task(task) {
         Some(row) => match row.executor {
             tasks::Executor::Procedure { .. } => true,
@@ -1431,14 +1431,20 @@ fn settled(
     }
 }
 
-fn settle_writers(core: &Core, work: &mut Queue<Work>, entry: u64, outcome: connector::OutboxOutcome) {
+fn settle_writers(
+    core: &Core,
+    work: &mut Queue<Work>,
+    entry: u64,
+    task: Option<u64>,
+    outcome: connector::OutboxOutcome,
+) {
     match outcome {
         connector::OutboxOutcome::Made
         | connector::OutboxOutcome::Failed
         | connector::OutboxOutcome::Withdrawn
         | connector::OutboxOutcome::NotMade => {
             for resource in core.tasks.effect_writers(entry) {
-                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectSettled { resource, entry })));
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::EffectSettled { resource, entry, task })));
             }
         }
         connector::OutboxOutcome::Uncertain | connector::OutboxOutcome::Held { .. } => {}

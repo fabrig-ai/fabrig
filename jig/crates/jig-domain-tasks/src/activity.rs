@@ -105,23 +105,7 @@ pub struct DecidedProposal {
     pub made: bool,
 }
 
-/// The durable cause carried through preparation to the committed claim.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Why {
-    Made,
-    Ready,
-    Message {
-        message: u64,
-    },
-    Released,
-    Measured,
-    Retry {
-        tries: crate::Tries,
-    },
-    Narrowed,
-    /// A procedure's connector or writer inputs changed.
-    Changed,
-}
+pub use jig_domain_contract::ops::DueReason as Why;
 
 /// The accepted terminal outcome; result bytes remain in their existing rows.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

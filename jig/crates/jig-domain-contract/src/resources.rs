@@ -91,6 +91,8 @@ pub struct HoldingsNeed {
     pub executor: Executor,
     pub spec: Spec,
     pub tracked: bool,
+    /// The parent followed by its task requesters up to and including the root; empty for a root member.
+    pub parent_lineage: Box<[u64]>,
     /// This connector's symbols of the member, in the member's order.
     pub symbols: Box<[u16]>,
 }
@@ -119,6 +121,14 @@ pub enum Ask {
     Unname { task: u64 },
     /// Notification: a task took a write hold under this outbox entry; no answer.
     Hold { task: u64, resource: Name, entry: u64 },
+    /// Notification: a task took a hold without an outbox entry; no answer.
+    HoldTaken { task: u64, resource: Name },
+    /// Notification: a task released a hold; no answer.
+    HoldReleased { task: u64, resource: Name },
+    /// Notification: a writer took the slot. A restored effect is identified by its entry alone.
+    WriterTaken { task: Option<u64>, resource: Name, writer: Writer },
+    /// Notification: a writer freed the slot. A restored effect may be identified by its entry alone.
+    WriterFreed { task: Option<u64>, resource: Name, writer: Writer },
     /// Notification: the fleet handed on this answer; keep what its part says the run left.
     Left { task: u64, attempt: u64, part: Token },
     /// Notification: the fleet dropped this answer; forget its part.
@@ -134,6 +144,8 @@ pub enum Ask {
         executor: Executor,
         spec: Spec,
         tracked: bool,
+        /// The parent followed by its task requesters up to and including the root; empty for a root member.
+        parent_lineage: Box<[u64]>,
         /// This connector's symbols of the member, in the member's order.
         symbols: Box<[u16]>,
     },

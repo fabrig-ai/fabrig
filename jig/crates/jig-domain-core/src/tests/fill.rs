@@ -303,7 +303,7 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
 }
 
 #[test]
-fn an_exhausted_taking_holds_the_task_without_telling_any_connector() {
+fn an_exhausted_taking_holds_the_task_without_starting_take_effects() {
     for remaining in [0, 1] {
         let (mut core, limits) = tree_core_with_write_hold();
         core.counters.deployment.connector_rows = u64::MAX - remaining;
@@ -313,7 +313,7 @@ fn an_exhausted_taking_holds_the_task_without_telling_any_connector() {
             if let Output::Port(Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::Hold { .. }))) =
                 request
             {
-                panic!("an exhausted taking sends no hold asks");
+                panic!("an exhausted taking sends no numbered hold asks");
             }
         }
         let tasks::Phase::Held { why, .. } = core.tasks.task(1).unwrap().phase else { panic!("budget hold") };

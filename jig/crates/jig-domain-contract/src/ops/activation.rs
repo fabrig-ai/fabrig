@@ -4,7 +4,10 @@ use super::{
     Authority, Class, Contract, EndedBy, Executor, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase, Spec,
     Word,
 };
+use crate::parts::ExecutorKind;
+use crate::recipes::{Name, Recipes};
 use crate::resources::SavedResource;
+use crate::topics::Subscription;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
@@ -188,9 +191,8 @@ pub enum Payer {
     Project(u32),
 }
 
-/// Owned semantic preparation snapshot emitted to root, bounded by task limits; not a
-/// second mutable `TaskRecord` or `funding` ledger. (domain/tasks/README.md, section 3).
-/// (domain/engine/executors.md, section 1, and domain/engine/briefs.md, section 1).
+/// Owned task facts as read by the decision that makes the snapshot. Not stored or sent
+/// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RunContext {
     /// A standing task's wake, rather than a retry or continuation (standing.md, 5.1).
@@ -204,12 +206,32 @@ pub struct RunContext {
     /// Current financial payer; preparations must recheck it before admission.
     pub payer: Payer,
     pub task: u64,
+    pub root: u64,
+    pub depth: u32,
+    pub goal: Option<GoalContext>,
+    pub label: u32,
+    pub closer: Option<u64>,
+    pub phase: Phase,
+    pub revisions: Revisions,
+    pub placed: Option<u64>,
+    pub due_reason: DueReason,
+    pub phase_since: Wall,
+    pub held_since: Option<Wall>,
+    pub last_activity: Wall,
+    /// Raw inbox position handed off for the current procedure step.
+    pub procedure_offered: Option<u64>,
+    /// The current due step has been handed off, even if the offered inbox is empty.
+    pub procedure_pending: bool,
+    pub questions: Box<[QuestionContext]>,
     /// Newest admitted inbox identity, including words already taken.
     pub last_message: u64,
     /// Whole unread words carried into a newly prepared run brief.
     pub inbox: Box<[Word]>,
     /// Current direct children and their lifecycle at preparation time.
     pub delegates: Box<[DelegateState]>,
+    pub ended_delegates: Endings,
+    pub references: Box<[u64]>,
+    pub started_from: Box<[u64]>,
     /// Dependency identities whose ended results the root loads; those still pending are in
     /// `pending`.
     pub dependencies: Box<[u64]>,
@@ -234,6 +256,9 @@ pub struct RunContext {
     pub executor: Executor,
     /// Bounded owned semantic description; not rendered brief bytes.
     pub spec: Spec,
+    /// This task's recipe and the current recipes of the work it belongs to.
+    pub recipe: Option<Name>,
+    pub recipes: Option<Box<Recipes>>,
     /// Bounded result contract root includes in the brief.
     pub contract: Contract,
     /// Requester included in preparation semantics.
@@ -243,6 +268,45 @@ pub struct RunContext {
     /// Borrowed-then-copied authentic financial snapshot for this preparation; root does not mutate
     /// or persist it as a shadow ledger.
     pub numbers: Numbers,
+    pub tasks_left: u32,
+    pub subscriptions: Box<[Subscription]>,
+}
+
+/// The nearest tracked ancestor in the task's requester lineage.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalContext {
+    pub task: u64,
+    pub words: Box<[u8]>,
+    pub executor: ExecutorKind,
+    pub ended_by: EndedBy,
+    /// The task currently serving as the goal's closer, if made.
+    pub closer: Option<u64>,
+}
+
+/// Parties and identity of an open question's answer credit.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionContext {
+    pub number: u64,
+    pub asked: Party,
+    pub answerer: Party,
+}
+
+/// The durable cause carried through preparation to the committed claim.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DueReason {
+    Made,
+    Ready,
+    Message {
+        message: u64,
+    },
+    Released,
+    Measured,
+    Retry {
+        tries: Tries,
+    },
+    Narrowed,
+    /// A procedure's connector or writer inputs changed.
+    Changed,
 }
 
 /// A dependency an amendment added to a live task (domain/tasks/changes.md).
@@ -259,6 +323,8 @@ pub struct Added {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegateState {
     pub task: u64,
+    pub executor: Executor,
+    pub contract: Contract,
     pub phase: Phase,
     pub revisions: Revisions,
 }

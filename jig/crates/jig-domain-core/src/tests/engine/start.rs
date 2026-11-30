@@ -9,15 +9,17 @@ use crate::{
     effects::resources::Key as ResourceKey,
     engine::{Peer, Resume, application, store},
     start::{ApplicationWhy, Failure, Linked, Phase, RestoreRange},
-    tests::{empty_declarations, finish_start, fixtures, make_task, people, tasks},
+    tests::{empty_declarations, finish_start, fixtures, make_task, new_row, people, tasks},
 };
-use jig_domain_contract::{Ask, Connector, Up, lifecycle, resources, settings};
+use jig_domain_contract::{Ask, Connector, Up, lifecycle, procedures, resources, settings};
 use skein_lib::{Env, List, Map, Queue, Token, Wall};
 
 const FIRST: Connector = Connector(1);
 const SECOND: Connector = Connector(2);
 const COMMITS: u64 = 18;
 const STARTED_AT: Wall = Wall::from_nanos(12);
+// The fixture rules' period spend, independent of either project's policy.
+const DEPLOYMENT_SPEND: u64 = 1_000;
 
 struct Store {
     rows: Map<Key, Record>,
@@ -69,6 +71,11 @@ impl Store {
     }
 }
 
+struct OpenedFunding {
+    policies: List<(u32, Option<u64>)>,
+    periods: List<(u32, application::FundingPeriod)>,
+}
+
 struct World {
     engine: Engine,
     env: Env<Limits>,
@@ -78,7 +85,10 @@ struct World {
 
 impl World {
     fn new(rows: Box<[Record]>, bound: u32) -> Self {
-        let mut env = environment();
+        Self::with_env(environment(), rows, bound)
+    }
+
+    fn with_env(mut env: Env<Limits>, rows: Box<[Record]>, bound: u32) -> Self {
         env.wall = STARTED_AT;
         Self { engine: fresh_engine(&env.limits), env, out: Queue::uncapped(), store: Store::new(rows, bound) }
     }
@@ -203,6 +213,10 @@ impl World {
         self.step(restored(FIRST));
         self.restore(SECOND);
         self.step(restored(SECOND));
+        self.linked();
+    }
+
+    fn linked(&mut self) {
         self.phase(Phase::Link);
         let mut held = false;
         for output in &self.out {
@@ -228,17 +242,35 @@ impl World {
         assert!(!self.engine.core().start_opened());
     }
 
-    fn opened(&mut self) -> Box<[(u32, application::FundingPeriod)]> {
+    fn reach_loaded_open(&mut self) -> OpenedFunding {
+        self.reach_loaded_restore();
+        self.reach_sweep();
+        self.page();
+        self.switch();
+        self.release();
+        self.opened()
+    }
+
+    fn opened(&mut self) -> OpenedFunding {
         self.phase(Phase::AdoptRuns);
         while let Some(Request::Write(_) | Request::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
-        let mut periods = List::with_capacity(self.env.limits.authority.projects);
-        while let Some(Request::Now(Peer::Application(application::Out::FundingPeriod { project, period }))) =
-            self.out.iter().next()
-        {
-            periods.push((*project, *period)).expect("one period per project");
+        let mut funding = OpenedFunding {
+            policies: List::with_capacity(self.env.limits.people.projects),
+            periods: List::with_capacity(self.env.limits.authority.projects),
+        };
+        while let Some(output) = self.out.iter().next() {
+            match output {
+                Request::Now(Peer::Application(application::Out::FundingPolicy { project, period_spend })) => {
+                    funding.policies.push((*project, *period_spend)).expect("one spend per project");
+                }
+                Request::Now(Peer::Application(application::Out::FundingPeriod { project, period })) => {
+                    funding.periods.push((*project, *period)).expect("one period per project");
+                }
+                Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_) => break,
+            }
             drop(self.out.pop());
         }
         for expected in [FIRST, SECOND] {
@@ -251,7 +283,7 @@ impl World {
             panic!("unexpected start output")
         };
         assert!(self.out.is_empty() && self.engine.core().start_opened());
-        periods.into_boxed()
+        funding
     }
 }
 
@@ -274,11 +306,14 @@ fn header() -> Record {
 }
 
 fn live_rows() -> Box<[Record]> {
-    let env = environment();
+    live_rows_with_procedures(&environment(), &[])
+}
+
+fn live_rows_with_procedures(env: &Env<Limits>, procedures: &[(u64, Connector)]) -> Box<[Record]> {
     let fixture = config(SEED);
     let declarations = empty_declarations(&fixture);
     let mut core = Core::new(fixture, &declarations, &env.limits).expect("fixture configuration");
-    let mut first = finish_start(&mut core, &env);
+    let mut first = finish_start(&mut core, env);
     let mut policy = None;
     for _ in 0..first.len() {
         if let Some(Output::Port(Request::Write(store::Write::Save(
@@ -290,14 +325,74 @@ fn live_rows() -> Box<[Record]> {
     }
     make_task(&mut core, &env.limits, 1);
     let task = core.tasks.task(1).expect("saved task").clone();
-    let ledger = *core.tasks.funding(task.funder).expect("saved funding");
-    Box::new([
-        Record::Tasks(tasks::Stored::Live(Box::new(task))),
+    let mut deployment = header();
+    let count = 5_u32.checked_add(u32::try_from(procedures.len()).unwrap()).unwrap();
+    let mut rows = List::with_capacity(count);
+    for row in [
+        Record::Tasks(tasks::Stored::Live(Box::new(task.clone()))),
         policy.expect("first start saves the seeded project"),
         Record::People(people::Stored::Person { number: 1, identity: fixtures::newcomer() }),
-        header(),
-        Record::Tasks(tasks::Stored::Ledger(ledger)),
-    ])
+    ] {
+        rows.push(row).expect("fixture row room");
+    }
+    for &(number, connector) in procedures {
+        let mut new = new_row(&core, number, task.funder, None);
+        new.executor = tasks::Executor::Procedure { connector: connector.0, code: 1 };
+        fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([new]));
+        let row = core.tasks.task(number).expect("made procedure");
+        rows.push(Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))).expect("fixture row room");
+    }
+    if let Some(&(number, _)) = procedures.last() {
+        let Record::Core(CoreRecord::Deployment(header)) = &mut deployment else { panic!("deployment header") };
+        header.tasks = number;
+    }
+    rows.push(deployment).expect("fixture row room");
+    rows.push(Record::Tasks(tasks::Stored::Ledger(*core.tasks.funding(task.funder).expect("saved funding"))))
+        .expect("fixture row room");
+    rows.into_boxed()
+}
+
+#[test]
+fn each_connector_is_told_its_live_procedures_after_restore_and_before_catch_up() {
+    let mut env = environment();
+    env.limits.tasks.tasks = 4;
+    env.limits.tasks.project_tasks = 4;
+    let members = [(2, FIRST), (3, FIRST), (4, SECOND)];
+    let rows = live_rows_with_procedures(&env, &members);
+    let mut world = World::with_env(env, rows, 8);
+    world.open();
+    world.phase(Phase::LoadCore);
+    world.page();
+    let Some(Request::Now(Peer::Application(application::Out::Numbered { .. }))) = world.out.pop() else {
+        panic!("numbering before the inbox")
+    };
+    world.phase(Phase::LoadInbox);
+    world.page();
+    world.restore(FIRST);
+    world.step(restored(SECOND));
+    assert!(world.out.is_empty(), "an unsolicited Done sends no contexts");
+    world.step(restored(FIRST));
+    restored_contexts(&mut world, FIRST, &[2, 3]);
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    restored_contexts(&mut world, SECOND, &[4]);
+    world.linked();
+    world.page();
+    world.switch();
+    world.release();
+    world.opened(); // CatchUp for each; no further restored contexts.
+}
+
+fn restored_contexts(world: &mut World, owner: Connector, tasks: &[u64]) {
+    for &task in tasks {
+        let Some(Request::Ask(connector, Ask::Procedures(procedures::Ask::Restored { context }))) = world.out.pop()
+        else {
+            panic!("restored context for {task}, before another ask")
+        };
+        assert_eq!((connector, context.task, context.root), (owner, task, task));
+        assert_eq!(context.executor, tasks::Executor::Procedure { connector: owner.0, code: 1 });
+        assert_eq!(context.phase, tasks::Phase::Active(tasks::Active::Due));
+    }
 }
 
 fn census(commit: u64) -> Event {
@@ -380,59 +475,77 @@ fn missing_charter_refuses_on_the_application_port_at_link() {
     assert!(world.out.is_empty(), "the refused start asks for no next phase");
 }
 
-#[test]
-fn opening_reports_each_restored_project_period() {
-    use application::FundingPeriod;
-    const PROJECTS: [(u32, FundingPeriod); 2] = [
-        (
-            1,
-            FundingPeriod {
-                number: 4,
-                began: Wall::from_nanos(2),
-                next: Some(Wall::from_nanos(17)),
-                period_spend: 800,
-            },
-        ),
-        (2, FundingPeriod { number: 7, began: Wall::from_nanos(5), next: None, period_spend: 900 }),
-    ];
+const FIRST_PROJECT: u32 = 1;
+const SECOND_PROJECT: u32 = 2;
+const FIRST_PERIOD: application::FundingPeriod = application::FundingPeriod {
+    number: 4,
+    began: Wall::from_nanos(2),
+    next: Some(Wall::from_nanos(17)),
+    period_spend: 800,
+};
+const SECOND_PERIOD: application::FundingPeriod =
+    application::FundingPeriod { number: 7, began: Wall::from_nanos(5), next: None, period_spend: 900 };
+
+fn funding_world(second: Option<application::FundingPeriod>) -> World {
     let Record::Core(CoreRecord::Deployment(mut deployment)) = header() else { panic!("deployment fixture") };
     deployment.projects = 2;
     let mut rows = List::with_capacity(5);
     rows.push(Record::Core(CoreRecord::Deployment(deployment))).expect("header");
     let configured = config(SEED);
-    for ((project, period), name) in PROJECTS.into_iter().zip(["First", "Second"]) {
+    for (project, name, spend, period) in [
+        (FIRST_PROJECT, "First", FIRST_PERIOD.period_spend, Some(FIRST_PERIOD)),
+        (SECOND_PROJECT, "Second", SECOND_PERIOD.period_spend, second),
+    ] {
         let mut given = configured.seed_projects.first().expect("seed project").policy.clone();
-        given.policy.period_spend = period.period_spend;
+        given.policy.period_spend = spend;
         let value = crate::admission::policy::snapshot(&given.policy, &given.permissions, &given.templates)
             .expect("recorded project policy");
         rows.push(Record::People(people::Stored::Policy { project, name: name.into(), value }))
             .expect("project policy");
-        rows.push(Record::Tasks(tasks::Stored::Ledger(tasks::FundingRecord {
-            funder: tasks::Funder::Period { project, period: period.number },
-            parent: None,
-            period: Some(tasks::PeriodTimes { began: period.began, next: period.next }),
-            numbers: tasks::Numbers { budget: 600, spent: 0, spent_below: 0, reserved: 0 },
-            made: 0,
-            closed: false,
-        })))
-        .expect("project period");
+        if let Some(period) = period {
+            rows.push(Record::Tasks(tasks::Stored::Ledger(tasks::FundingRecord {
+                funder: tasks::Funder::Period { project, period: period.number },
+                parent: None,
+                period: Some(tasks::PeriodTimes { began: period.began, next: period.next }),
+                numbers: tasks::Numbers { budget: 600, spent: 0, spent_below: 0, reserved: 0 },
+                made: 0,
+                closed: false,
+            })))
+            .expect("project period");
+        }
     }
     let mut env = environment();
     env.wall = STARTED_AT;
     env.limits.authority.projects = 2;
     env.limits.people.projects = 3;
-    let mut world = World {
-        engine: fresh_engine(&env.limits),
-        env,
-        out: Queue::uncapped(),
-        store: Store::new(rows.into_boxed(), 2),
-    };
-    world.reach_loaded_restore();
-    world.reach_sweep();
-    world.page();
-    world.switch();
-    world.release();
-    assert_eq!(world.opened().as_ref(), &PROJECTS);
+    World { engine: fresh_engine(&env.limits), env, out: Queue::uncapped(), store: Store::new(rows.into_boxed(), 2) }
+}
+
+#[test]
+fn opening_reports_each_restored_project_period() {
+    let funding = funding_world(Some(SECOND_PERIOD)).reach_loaded_open();
+    assert_eq!(funding.periods.as_slice(), &[(FIRST_PROJECT, FIRST_PERIOD), (SECOND_PROJECT, SECOND_PERIOD)]);
+}
+
+#[test]
+fn opening_reports_policy_without_an_open_funding_period() {
+    let funding = funding_world(None).reach_loaded_open();
+    assert_eq!(funding.periods.as_slice(), &[(FIRST_PROJECT, FIRST_PERIOD)]);
+    assert_eq!(
+        funding.policies.as_slice(),
+        &[
+            (people::DEPLOYMENT, Some(DEPLOYMENT_SPEND)),
+            (FIRST_PROJECT, Some(FIRST_PERIOD.period_spend)),
+            (SECOND_PROJECT, Some(SECOND_PERIOD.period_spend)),
+        ]
+    );
+}
+
+#[test]
+fn a_loaded_clean_header_is_not_pending() {
+    let mut world = World::new(live_rows(), 2);
+    world.reach_loaded_open();
+    super::application_port::assert_header_pending(&mut world.engine, &world.env, false);
 }
 
 #[test]
@@ -559,6 +672,63 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
     world.restore(SECOND);
     world.step(restored(FIRST));
     assert!(world.out.is_empty(), "a stale report cannot complete the next connector");
+}
+
+#[test]
+fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore() {
+    let run_resource = resources::Name { connector: FIRST.0, path: Box::new([b"a run".as_slice().into()]) };
+    let effect_resource = resources::Name { connector: FIRST.0, path: Box::new([b"an effect".as_slice().into()]) };
+    let run = resources::Writer::Run { task: 1, attempt: 1 };
+    let effect = resources::Writer::Effect { entry: 1 };
+    let mut rows = List::with_capacity(7);
+    for mut row in live_rows() {
+        if let Record::Tasks(tasks::Stored::Live(task)) = &mut row {
+            task.holds_taken = true;
+            task.holdings = Box::new([
+                resources::Holding::Write { resource: run_resource.clone(), kind: 1 },
+                resources::Holding::Write { resource: effect_resource.clone(), kind: 1 },
+            ]);
+        }
+        rows.push(row).unwrap();
+    }
+    for (number, resource, writer) in [(1, &run_resource, run), (2, &effect_resource, effect)] {
+        rows.push(Record::Tasks(tasks::Stored::Writer(tasks::WriterSlot {
+            number,
+            resource: resource.clone(),
+            writer,
+            lost: writer == run,
+        })))
+        .unwrap();
+    }
+    let mut world = World::new(rows.into_boxed(), 7);
+    world.reach_loaded_restore();
+    for name in [&run_resource, &effect_resource] {
+        world.step(Event::Connector(
+            FIRST,
+            Up::Resources(resources::Up::Resource {
+                project: 1,
+                name: name.clone(),
+                role: resources::ResourceRole::Owned,
+                hold: resources::HoldKind::Exclusive { wait: true },
+            }),
+        ));
+        assert!(world.out.is_empty());
+    }
+    world.step(restored(FIRST));
+    for expected in [
+        resources::Ask::HoldTaken { task: 1, resource: run_resource.clone() },
+        resources::Ask::HoldTaken { task: 1, resource: effect_resource.clone() },
+        resources::Ask::WriterTaken { task: Some(1), resource: run_resource, writer: run },
+        resources::Ask::WriterTaken { task: None, resource: effect_resource, writer: effect },
+    ] {
+        let Some(Request::Ask(connector, Ask::Resources(ask))) = world.out.pop() else {
+            panic!("expected standing resource notification {expected:?}");
+        };
+        assert_eq!((connector, ask), (FIRST, expected));
+    }
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.phase(Phase::Link); // No standing resources were told to the second connector.
 }
 
 #[test]

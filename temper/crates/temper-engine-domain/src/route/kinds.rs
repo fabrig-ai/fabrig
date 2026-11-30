@@ -13,7 +13,7 @@ use temper_engine_domain_translate::project_settings::{self, dependency_words, f
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
     match ask {
-        application::Ask::Judge { owner, revision: _, proposal, items } => {
+        application::Ask::Judge { owner, revision: _, proposal, items, .. } => {
             let bounds = bounds(&env.limits);
             let mut judged = List::uncapped();
             for item in &items {
@@ -22,7 +22,7 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             }
             super::forge_up(domain, Up::Settings(application::Up::Judged { owner, judged: judged.into_boxed() }));
         }
-        application::Ask::Keep { revision, proposal, items } => {
+        application::Ask::Keep { revision, proposal, items, .. } => {
             let asked = typed_items(domain, proposal, &items);
             let holders = super::findings::settings_holders(domain, &asked);
             domain.forge.keep_settings(&super::environment_forge(env), revision, proposal, &asked, &mut out);
@@ -52,7 +52,7 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let asked = typed_items(domain, None, &items);
             domain.forge.keep_proposal_settings(proposal, &asked, &mut out);
         }
-        application::Ask::Restore { owner, proposal, items } => {
+        application::Ask::Restore { owner, proposal, items, .. } => {
             let judged = restore(domain, &bounds(&env.limits), env.limits.authority.roles, proposal, &items, &mut out);
             super::forge_up(domain, Up::Settings(application::Up::Restored { owner, judged }));
         }

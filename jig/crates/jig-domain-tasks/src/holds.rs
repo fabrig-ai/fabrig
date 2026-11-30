@@ -702,8 +702,35 @@ pub(crate) fn expire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
 }
 
 /// Forget a settled task's whole hold set before the next readiness pass.
-pub(crate) fn release(domain: &mut Domain, number: u64) {
-    domain.hold_alarms.cancel(number);
+pub(crate) fn release(domain: &mut Domain, row: &TaskRecord, out: &mut Queue<Request>) {
+    domain.hold_alarms.cancel(row.number);
+    if row.holds_taken {
+        for holding in &row.holdings {
+            released(domain, row.number, holding, out);
+        }
+    }
+}
+
+pub(crate) fn released(domain: &Domain, task: u64, holding: &Holding, out: &mut Queue<Request>) {
+    if rule(domain, holding) != Some(HoldKind::Shared) {
+        out.push(Request::HoldReleased { task, resource: name(holding).clone() });
+    }
+}
+
+pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
+    let mut holds = List::with_capacity(domain.waits.holders.capacity());
+    for (number, _) in &domain.names {
+        let row = record(domain, *number).expect("live task");
+        if row.holds_taken {
+            for holding in &row.holdings {
+                let name = name(holding);
+                if name.connector == connector && rule(domain, holding) != Some(HoldKind::Shared) {
+                    holds.push((*number, name.clone())).expect("subset of bounded live holds");
+                }
+            }
+        }
+    }
+    holds.into_boxed()
 }
 
 /// A connector's failed-resource cleanup can leave its resource for the tree root.
@@ -768,7 +795,10 @@ pub(crate) fn retained(
     task_mut(domain, root).expect("retaining root live").record.holdings = owned.into_boxed();
     publish(domain, env, task, out);
     publish(domain, env, root, out);
-    out.push(Request::Taken { task: root, holdings: Box::new([holding.clone()]) });
+    if rule(domain, holding) != Some(HoldKind::Shared) {
+        released(domain, task, holding, out);
+        out.push(Request::Taken { task: root, holdings: Box::new([holding.clone()]) });
+    }
     check_waiters(domain, env, name(holding), out);
 }
 
@@ -839,7 +869,7 @@ pub(crate) fn access(
         if access != crate::ResourceAccess::Writable
             && let Some(slot) = domain.writers.get(&name)
         {
-            match slot.writer {
+            match slot.saved.writer {
                 crate::Writer::Run { task, .. } => forbidden = task == *number,
                 crate::Writer::Effect { .. } => {}
             }

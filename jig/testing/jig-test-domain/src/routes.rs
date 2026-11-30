@@ -62,6 +62,7 @@ fn route_engine_outputs(
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
+                application::Out::FundingPolicy { .. } => {}
                 application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
@@ -152,6 +153,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::SettingsRestored { .. }
         | application::Out::SettingsHead { .. }
         | application::Out::CaughtUp { .. }
+        | application::Out::FundingPolicy { .. }
         | application::Out::FundingPeriod { .. }
         | application::Out::Status { .. } => {}
         application::Out::Catalogue { models } => {
@@ -365,7 +367,15 @@ mod tests {
                 .expect("four items");
         }
         let mut out = Queue::uncapped();
-        let ask = jig::Ask::Settings(jig::settings::Ask::Restore { owner, proposal: 12, items: items.into_boxed() });
+        let ask = jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner,
+            proposal: 12,
+            items: items.into_boxed(),
+            facts: Box::new(jig::settings::Facts::rules_only(
+                domain.settings().newest(),
+                domain.settings().rules().clone(),
+            )),
+        });
         out.push(core::Request::Ask(jig::Connector(1), ask));
         let mut decision = domain.journal.decide();
         let mut work = fixtures::work();
@@ -374,8 +384,12 @@ mod tests {
             panic!("restore routes to connector");
         };
         assert_eq!(number, 1);
-        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore { owner: asked, proposal, items })) =
-            &event
+        let connector::Event::Ask(jig::Ask::Settings(jig::settings::Ask::Restore {
+            owner: asked,
+            proposal,
+            items,
+            ..
+        })) = &event
         else {
             panic!("restore keeps its owner, proposal and edits");
         };

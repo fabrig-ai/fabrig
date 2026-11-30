@@ -134,26 +134,7 @@ fn listed_figures(model: &mut CatalogueModel, row: &link::ListedModel) {
     model.model.efforts = efforts.into_boxed();
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ModelSource {
-    Stock,
-    List,
-    Person,
-}
-
-/// One whole model setting (jig/docs/design/domain/engine/settings.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct CatalogueModel {
-    pub number: u32,
-    pub model: Model,
-    pub shown: Option<Box<[u8]>>,
-    pub description: Option<Box<[u8]>>,
-    pub picker: bool,
-    pub withdrawn: bool,
-    pub source: ModelSource,
-    pub estimated: bool,
-    pub first_read: Option<Wall>,
-}
+pub use jig_domain_contract::settings::{CatalogueModel, ModelSource};
 
 #[must_use]
 pub fn valid_name(name: &[u8]) -> bool {

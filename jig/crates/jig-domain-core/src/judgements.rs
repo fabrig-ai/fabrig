@@ -61,6 +61,7 @@ impl Pending {
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive classification of connector judgements and notifications")]
 fn subject(ask: &contract::Ask) -> Option<Subject> {
     match ask {
         contract::Ask::Resources(ask) => match ask {
@@ -71,6 +72,10 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             }
             resources::Ask::Unname { .. }
             | resources::Ask::Hold { .. }
+            | resources::Ask::HoldTaken { .. }
+            | resources::Ask::HoldReleased { .. }
+            | resources::Ask::WriterTaken { .. }
+            | resources::Ask::WriterFreed { .. }
             | resources::Ask::Left { .. }
             | resources::Ask::Forget { .. }
             | resources::Ask::Lost { .. }
@@ -147,6 +152,13 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             procedures::Ask::Seeded { .. }
             | procedures::Ask::PersonSeeded { .. }
             | procedures::Ask::Start { .. }
+            | procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
             | procedures::Ask::WaitsRefused { .. },

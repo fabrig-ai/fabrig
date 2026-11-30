@@ -1,16 +1,11 @@
 //! Shape alone of limit overrides (domain/engine/settings.md, 1).
-use alloc::boxed::Box;
 
 pub const OVERRIDE_NAME_BYTES: u32 = 64;
 pub const OVERRIDE_REASON_BYTES: u32 = 120;
 pub const OVERRIDES: u32 = 256;
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Override {
-    pub name: Box<[u8]>,
-    pub value: u64,
-    pub reason: Box<[u8]>,
-}
+pub use jig_domain_contract::settings::Override;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum OverrideFault {
     Count,

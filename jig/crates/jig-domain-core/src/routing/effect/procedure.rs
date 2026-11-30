@@ -4,7 +4,8 @@ use crate::{Core, Limits, Output, ProcedureStep};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
-    ops::{Amending, Op, Proposed, Refused, Why},
+    ops::{Amending, Op, Proposed, QuestionContext, Refused, Why},
+    procedures::Ask,
 };
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue};
@@ -33,11 +34,7 @@ pub(crate) fn refused(core: &Core, task: u64, step: u64, why: Why) -> Queue<Outp
     {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Procedures(contract::procedures::Ask::StepRefused {
-                task,
-                step,
-                why: Refused { at: None, why },
-            }),
+            contract::Ask::Procedures(Ask::StepRefused { task, step, why: Refused { at: None, why } }),
         )));
     }
     out
@@ -129,13 +126,12 @@ pub(crate) fn apply(
         }
     };
     let mut revised = List::with_capacity(env.limits.tasks.batch.checked_mul(2).expect("step revision room"));
-    let mut first = None;
+    let mut made = List::with_capacity(env.limits.tasks.batch);
     for member in &decision.batch {
-        if first.is_none() {
-            first = Some(member.number);
-        }
+        made.push(member.number).expect("batch bounded");
         revised.push(member.number).expect("batch bounded");
     }
+    let owner = core.tasks.executor(task);
     for part in &decision.amendments {
         if !revised.as_slice().contains(&part.task) {
             revised.push(part.task).expect("amendments bounded");
@@ -156,86 +152,105 @@ pub(crate) fn apply(
         &bindings,
         &mut child,
     );
-    let refusal = take_refusal(&mut child);
+    let (refusal, questions) = take_outcome(&mut child);
+    let mut revisions = List::with_capacity(revised.len());
+    if refusal.is_none() {
+        for number in revised.into_boxed() {
+            revisions
+                .push((number, core.tasks.task(number).expect("made or amended task").revisions.spec))
+                .expect("revision room");
+        }
+    }
     let mut out = crate::routing::task::tag_task_outputs(core, env, child);
+    let mut later = defer_step_followups(&mut out);
     if let Some(why) = refusal {
         drop(core.land(token));
         let mut refused = refused(core, task, step, why);
         for _ in 0..refused.len() {
-            let request = refused.pop().expect("procedure refusal output");
-            out.push(request);
+            out.push(refused.pop().expect("procedure refusal output"));
         }
-        return out;
-    }
-    let mut later = defer_immediate(&mut out);
-    let mut revisions = List::with_capacity(revised.capacity());
-    for number in revised.into_boxed() {
-        revisions
-            .push((number, core.tasks.task(number).expect("made or amended task").revisions.spec))
-            .expect("revision room");
-    }
-    if let Some(row) = core.tasks.task(task)
-        && let tasks::Executor::Procedure { connector, .. } = row.executor
-    {
+    } else if let Some(tasks::Executor::Procedure { connector, .. }) = owner {
+        let tasks = made.into_boxed();
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Procedures(contract::procedures::Ask::StepMade {
+            contract::Ask::Procedures(Ask::StepMade {
                 task,
                 step,
-                first,
+                first: tasks.first().copied(),
+                tasks,
+                questions,
                 revisions: revisions.into_boxed(),
             }),
         )));
     }
-    // The connector records the admitted batch before a retained wake can
-    // activate its next step against that connector's state.
     for _ in 0..later.len() {
-        out.push(later.pop().expect("deferred immediate output count"));
+        out.push(later.pop().expect("deferred step output count"));
     }
     out
 }
 
-fn take_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {
-    // Accepted steps need no second queue of task writes.
+fn take_outcome(child: &mut Queue<tasks::Request>) -> (Option<Why>, Box<[QuestionContext]>) {
     for request in child.iter() {
-        if let tasks::Request::ProcedureRefused { .. } = request {
-            return drain_refusal(child);
+        if let tasks::Request::ProcedureRefused { .. } | tasks::Request::ProcedureQuestions { .. } = request {
+            return drain_outcome(child);
         }
     }
-    None
+    (None, Box::new([]))
 }
 
-fn drain_refusal(child: &mut Queue<tasks::Request>) -> Option<Why> {
+fn drain_outcome(child: &mut Queue<tasks::Request>) -> (Option<Why>, Box<[QuestionContext]>) {
     let mut refusal = None;
+    let mut credits: Box<[QuestionContext]> = Box::new([]);
     for _ in 0..child.len() {
         let request = child.pop().expect("task output count");
         if let tasks::Request::ProcedureRefused { problem, .. } = request {
             refusal = Some(Why::Problem(problem));
+        } else if let tasks::Request::ProcedureQuestions { questions } = request {
+            credits = questions;
         } else {
             child.push(request);
         }
     }
-    refusal
+    (refusal, credits)
 }
 
-fn defer_immediate(out: &mut Queue<Output>) -> Queue<Output> {
-    let mut later = Queue::uncapped();
-    // Keep the routed output in place when no event has to follow StepMade.
-    let mut defer = false;
+fn after_outcome(output: &Output) -> bool {
+    if let Output::Port(Request::Ask(
+        _,
+        contract::Ask::Procedures(
+            Ask::Made { .. }
+            | Ask::Messaged { .. }
+            | Ask::Held { .. }
+            | Ask::Released { .. }
+            | Ask::Closing { .. }
+            | Ask::Ended { .. }
+            | Ask::Restored { .. },
+        ),
+    )) = output
+    {
+        return true;
+    }
+    output.is_now()
+}
+
+fn defer_step_followups(out: &mut Queue<Output>) -> Queue<Output> {
+    // The step outcome follows its writes, but precedes lifecycle notices and retained wakes.
     for request in out.iter() {
-        if request.is_now() {
-            defer = true;
-            break;
+        if after_outcome(request) {
+            return partition_followups(out);
         }
     }
-    if defer {
-        for _ in 0..out.len() {
-            let request = out.pop().expect("routed step count");
-            if request.is_now() {
-                later.push(request);
-            } else {
-                out.push(request);
-            }
+    Queue::uncapped()
+}
+
+fn partition_followups(out: &mut Queue<Output>) -> Queue<Output> {
+    let mut later = Queue::uncapped();
+    for _ in 0..out.len() {
+        let request = out.pop().expect("routed step count");
+        if after_outcome(&request) {
+            later.push(request);
+        } else {
+            out.push(request);
         }
     }
     later

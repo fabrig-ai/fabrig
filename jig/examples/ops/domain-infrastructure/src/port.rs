@@ -292,7 +292,11 @@ fn resources(
             step_system(domain, env, Event::Unnamed { task }, system);
             return;
         }
-        resources::Ask::Hold { .. }
+        resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::Hold { .. }
         | resources::Ask::Left { .. }
         | resources::Ask::Forget { .. }
         | resources::Ask::Lost { .. }
@@ -370,7 +374,14 @@ fn procedure(
         procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
             unreachable!("this connector does not ask for seeds")
         }
-        procedures::Ask::StepMade { .. }
+        procedures::Ask::Made { .. }
+        | procedures::Ask::Messaged { .. }
+        | procedures::Ask::Held { .. }
+        | procedures::Ask::Released { .. }
+        | procedures::Ask::Closing { .. }
+        | procedures::Ask::Ended { .. }
+        | procedures::Ask::Restored { .. }
+        | procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
     }

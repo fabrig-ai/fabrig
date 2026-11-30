@@ -4,6 +4,7 @@
 //! A procedure keeps the transient inbox prefix offered to its current step;
 //! restoring reoffers its durable unread inbox. Tasks never performs IO or keeps
 //! full retained results or root shadows.
+use crate::context::{Notice, notice};
 use crate::{
     Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
 };
@@ -109,7 +110,7 @@ pub struct Domain {
     pub(crate) report_pins: Map<skein_lib::Token, skein_lib::Set<crate::Name>>,
     pub(crate) pools: Map<crate::Name, crate::PoolSlots>,
     pub(crate) next_pool: u64,
-    pub(crate) writers: Map<crate::Name, crate::WriterSlot>,
+    pub(crate) writers: Map<crate::Name, crate::writers::LiveWriter>,
     pub(crate) next_writer: u64,
     pub(crate) funding: Map<crate::Funder, crate::FundingRecord>,
     pub(crate) placed: Map<u64, crate::PlacedHold>,
@@ -480,16 +481,51 @@ impl Domain {
         Some(self.resources.get(name)?.hold)
     }
 
+    /// Task requesters from the given parent to its root, inclusive.
+    #[must_use]
+    pub fn parent_lineage(&self, parent: Option<u64>) -> Box<[u64]> {
+        let Some(parent) = parent else { return Box::new([]) };
+        let Some(mut row) = record(self, parent) else { return Box::new([]) };
+        let count = row.depth.checked_add(1).expect("bounded tree depth");
+        let mut lineage = List::with_capacity(count);
+        for _ in 0..count {
+            lineage.push(row.number).expect("one name per ancestor");
+            match row.requester {
+                Party::Task(parent) => row = record(self, parent).expect("ancestor of live task"),
+                Party::Person(_) | Party::Deployment { .. } => break,
+            }
+        }
+        lineage.into_boxed()
+    }
+
     /// Current authentic holder of an opaque exclusive resource.
     #[must_use]
     pub fn holder(&self, resource: &crate::Name) -> Option<u64> {
         crate::holds::writer_holder(self, resource)
     }
 
+    /// Held resources to tell their connector at restoration. Shared names are not held.
+    #[must_use]
+    pub fn standing_holds(&self, connector: u16) -> Box<[(u64, crate::Name)]> {
+        crate::holds::standing(self, connector)
+    }
+
+    /// The connector's restored slots, including lost attempts awaiting fresh reads.
+    #[must_use]
+    pub fn standing_writers(&self, connector: u16) -> Box<[crate::WriterSlot]> {
+        let mut slots = List::with_capacity(self.writers.len());
+        for (resource, slot) in &self.writers {
+            if resource.connector == connector {
+                slots.push(slot.saved.clone()).expect("subset of the writer slots");
+            }
+        }
+        slots.into_boxed()
+    }
+
     /// Current authentic writer slot, including a lost attempt awaiting a fresh read.
     #[must_use]
     pub fn writer(&self, resource: &crate::Name) -> Option<&crate::WriterSlot> {
-        self.writers.get(resource)
+        Some(&self.writers.get(resource)?.saved)
     }
 
     /// Whether one held resource may admit this effect, without taking its slot.
@@ -504,7 +540,7 @@ impl Domain {
     pub fn lost_writes(&self, task: u64, attempt: u64) -> Box<[crate::Name]> {
         let mut names = List::with_capacity(self.writers.capacity());
         for (name, slot) in &self.writers {
-            if slot.lost && slot.writer == (crate::Writer::Run { task, attempt }) {
+            if slot.saved.lost && slot.saved.writer == (crate::Writer::Run { task, attempt }) {
                 names.push(name.clone()).expect("bounded lost writer names");
             }
         }
@@ -516,7 +552,7 @@ impl Domain {
     pub fn effect_writers(&self, entry: u64) -> Box<[crate::Name]> {
         let mut names = List::with_capacity(self.writers.capacity());
         for (name, slot) in &self.writers {
-            if slot.writer == (crate::Writer::Effect { entry }) {
+            if slot.saved.writer == (crate::Writer::Effect { entry }) {
                 names.push(name.clone()).expect("bounded writer names");
             }
         }
@@ -631,8 +667,7 @@ impl Domain {
     #[must_use]
     pub fn delegation_row(&self, task: u64) -> Option<(&TaskRecord, bool, u32)> {
         let record = record(self, task)?;
-        let made_below = record.made.checked_sub(1)?;
-        let tasks_left = record.authority.delegation.tasks.checked_sub(made_below)?;
+        let tasks_left = crate::context::tasks_left(record)?;
         let deciding = !crate::run::ends::pending(&[], record.flags).open()
             && !crate::run::ends::kept(self, task).blocks_claims()
             && match record.phase {
@@ -1074,7 +1109,9 @@ pub fn step_with_charters(
         Event::EffectInFlight { reply_to, task, resource, entry } => {
             crate::writers::effect_in_flight(domain, env, reply_to, task, resource, entry, out);
         }
-        Event::EffectSettled { resource, entry } => crate::writers::effect_settled(domain, env, &resource, entry, out),
+        Event::EffectSettled { resource, entry, task } => {
+            crate::writers::effect_settled(domain, env, &resource, entry, task, out);
+        }
         Event::RecordWords { reply_to, task, messages } => {
             crate::words::record(domain, env, reply_to, task, &messages, out);
         }
@@ -1407,100 +1444,6 @@ impl Domain {
     pub fn claim_numbers(&self, number: u64) -> Option<crate::Numbers> {
         crate::closer::claim_numbers(self, number)
     }
-
-    /// Fresh read-only preparation facts; admission must not trust an older async snapshot.
-    #[must_use]
-    pub fn run_context(&self, number: u64) -> Option<Box<crate::RunContext>> {
-        let domain = self;
-        record(domain, number)?;
-        let task = record(domain, number).expect("activation names live task");
-        match task.executor {
-            crate::Executor::Person(_) => return None,
-            crate::Executor::Agent { .. } | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => {}
-        }
-        let waiting = crate::proposals::waiting_for(domain, number);
-        let escalations = crate::escalation::waiting_for(domain, number);
-        let questions = crate::questions::waiting_for(domain, number);
-        let capacity = task.inbox.len().checked_add(waiting.len()).expect("bounded inbox and proposals");
-        let capacity = capacity.checked_add(escalations.len()).expect("bounded inbox and decisions");
-        let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
-        let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
-        for word in &task.inbox {
-            unordered.push(word.clone()).expect("inbox counted");
-        }
-        for word in waiting {
-            unordered.push(word).expect("virtual proposal counted");
-        }
-        for word in escalations {
-            unordered.push(word).expect("virtual escalation counted");
-        }
-        for word in questions {
-            unordered.push(word).expect("virtual question counted");
-        }
-        let mut inbox = List::with_capacity(unordered.len());
-        let mut previous = 0_u64;
-        for _ in 0..unordered.len() {
-            let mut next: Option<&crate::Word> = None;
-            for candidate in &unordered {
-                if candidate.number > previous {
-                    next = match next {
-                        Some(current) if current.number < candidate.number => Some(current),
-                        Some(_) | None => Some(candidate),
-                    };
-                }
-            }
-            let next = next.expect("distinct globally numbered inbox entries");
-            previous = next.number;
-            inbox.push(next.clone()).expect("ordered inbox room");
-        }
-        let mut delegates = List::with_capacity(u32::try_from(task.delegates.len()).expect("bounded delegates"));
-        for child in &task.delegates {
-            let child_record = record(domain, *child).expect("live delegate named by requester");
-            delegates
-                .push(crate::DelegateState {
-                    task: *child,
-                    phase: child_record.phase.clone(),
-                    revisions: child_record.revisions,
-                })
-                .expect("bounded delegate snapshot");
-        }
-        Some(Box::new(crate::RunContext {
-            session_wake: task.flags.ended_by == crate::EndedBy::Standing && !task.activation_open,
-            session_kinds: crate::wake::session_kinds(domain, number, inbox.as_slice()),
-            reasons: {
-                let mut reasons = crate::wake::reasons(domain, number, inbox.as_slice());
-                if crate::questions::holdings::gives_reason(domain, task) {
-                    reasons = reasons.union(crate::Reasons::QUESTION);
-                }
-                if !task.unrecorded.is_empty() {
-                    reasons = reasons.union(crate::Reasons::WORDS);
-                }
-                reasons
-            },
-            ended_by: task.flags.ended_by,
-            llm: task.llm.clone(),
-            payer: domain.payer(number).expect("admitted financial chain has a payer"),
-            task: number,
-            last_message: domain.run_message(number).expect("activation names live task"),
-            inbox: inbox.into_boxed(),
-            delegates: delegates.into_boxed(),
-            dependencies: task.dependencies.clone(),
-            added: task.added.clone(),
-            pending: task.waiting_on.clone(),
-            saved: task.saved.clone(),
-            previous_attempt: task.attempt,
-            ever_turned: task.ever_turned,
-            tries: task.tries,
-            invalid_result: task.invalid_result,
-            project: task.project,
-            executor: task.executor,
-            spec: task.spec.clone(),
-            contract: task.contract.clone(),
-            requester: task.requester,
-            authority: task.authority.clone(),
-            numbers: task.numbers,
-        }))
-    }
 }
 
 fn milestone(
@@ -1601,6 +1544,14 @@ pub(crate) fn publish_claim(
     crate::proposals::withdraw_on_close(domain, env, number, out);
     crate::inbox::keep_refusals(domain, number, &[]);
     let task = task_mut(domain, number).expect("published task is live");
+    let phase = &task.record.phase;
+    let (released, closing) = match &task.observed_phase {
+        Some(before) => (
+            crate::context::released(before, phase),
+            crate::context::closing(before).is_none() && crate::context::closing(phase).is_some(),
+        ),
+        None => (false, false),
+    };
     let source_changed = match &task.record.phase {
         Phase::Held { source, .. } => match &task.observed_phase {
             Some(Phase::Held { source: previous, .. }) => source != previous,
@@ -1629,6 +1580,15 @@ pub(crate) fn publish_claim(
     let escalation = crate::escalation::begin(&mut task.record);
     schedule_alarm(domain, env, number);
     save_live(domain, env, number, out);
+    if released {
+        notice(domain, number, Notice::Released, out);
+    }
+    if closing {
+        notice(domain, number, Notice::Closing, out);
+    }
+    if became_held {
+        notice(domain, number, Notice::Held, out);
+    }
     crate::grace::schedule(domain, env, number);
     crate::escalation::schedule(domain, env, number);
     if escalation {
@@ -1875,6 +1835,7 @@ pub(crate) fn make_admitted(
             }
             match to {
                 Some(child) => {
+                    crate::holds::released(domain, number, holding, out);
                     let mut known = false;
                     for existing in &handed {
                         if *existing == child {
@@ -2103,6 +2064,7 @@ pub(crate) fn make_admitted(
         if let Some(hold) = held {
             fact(domain, Fact::Held { task: number, why: crate::Hold::Placed { hold } });
         }
+        notice(domain, number, Notice::Made, out);
         publish(domain, env, number, out);
         if let Some(requester) = parent {
             out.push(Request::Save { record: Stored::Delegate(crate::Edge { requester, task: number }) });

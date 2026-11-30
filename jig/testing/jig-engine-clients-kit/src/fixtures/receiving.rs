@@ -192,6 +192,7 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
                     | application::Out::Catalogue { .. }
+                    | application::Out::FundingPolicy { .. }
                     | application::Out::FundingPeriod { .. }
                     | application::Out::SettingsRestored { .. },
                 )

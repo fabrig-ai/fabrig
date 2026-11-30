@@ -41,7 +41,17 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         ) => unreachable!("the forge route keeps brief bindings and reads the root's workspace"),
-        Ask::Lifecycle(lifecycle::Ask::Restore { .. }) | Ask::Parts(parts::Ask::DropDocument { .. }) => {}
+        Ask::Lifecycle(lifecycle::Ask::Restore { .. })
+        | Ask::Parts(parts::Ask::DropDocument { .. })
+        | Ask::Procedures(
+            procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. },
+        ) => {}
         Ask::Parts(
             parts::Ask::Document { .. } | parts::Ask::Read { .. } | parts::Ask::Lines(_) | parts::Ask::Public { .. },
         ) => {
@@ -88,7 +98,12 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
                 take(d, env, entry, task, name, None, out);
             }
         }
-        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => {}
+        resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. } => {}
         resources::Ask::Lost { task, attempt, .. } => super::lost(d, env, task, attempt, out),
         resources::Ask::Holdings { .. }
         | resources::Ask::DelegateHoldings { .. }

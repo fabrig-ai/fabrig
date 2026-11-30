@@ -1,4 +1,6 @@
 //! Hosts send records and receive held decisions through the engine's port.
+
+mod admission;
 use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::{host::Assemble, hosts::HostWork};
@@ -712,7 +714,14 @@ fn staged(attempt: Token, name: &[u8]) -> host::In {
         attempt,
         name,
         false,
-        host::Decoded::Staged { completion: 1, position: 0, connector: CONNECTOR, owner: OWNER, read: None },
+        host::Decoded::Staged {
+            completion: 1,
+            position: 0,
+            connector: CONNECTOR,
+            owner: OWNER,
+            recorded: true,
+            checks: Box::new([]),
+        },
     )
 }
 
@@ -1117,8 +1126,13 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
             &env,
             Event::Hosting(Hosting::Rendered { to: ReplyTo::new(right), key, call: call.clone() }),
         );
-        let Some(Request::Now(Peer::Hosting(Assemble::Refused { to, key: refused_key, name: refused_name, tool }))) =
-            out.pop()
+        let Some(Request::Now(Peer::Hosting(Assemble::Refused {
+            to,
+            key: refused_key,
+            name: refused_name,
+            tool,
+            admission: None,
+        }))) = out.pop()
         else {
             panic!("settlement refusal address")
         };
@@ -1163,6 +1177,8 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
                 owner: OWNER,
                 key,
                 deadline,
+                caller,
+                disposition: jig_domain_contract::requests::Disposition::Fresh,
                 ..
             }),
         ),
@@ -1171,6 +1187,9 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
         panic!("one take-up, no drop: {out:?}")
     };
     assert_eq!((*key, deadline.as_nanos()), (call_key(attempt), env.wall.as_nanos() + DEADLINE.as_nanos()));
+    assert_eq!(caller.context.task, key.task);
+    assert_eq!(caller.context, engine.core().tasks.run_context(key.task).unwrap());
+    assert_eq!(caller.delegation, engine.core().tasks.delegation(key.task).unwrap());
 }
 
 fn assert_refused(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8], expected: Option<SettledCall>) {
@@ -1492,13 +1511,15 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     let [
         Request::Ask(
             CONNECTOR,
-            Ask::Requests(requests::Ask::Asked { owner: OWNER, channel, run: RUN, attempt: from, number: 1 }),
+            Ask::Requests(requests::Ask::Asked { owner: OWNER, channel, run: RUN, attempt: from, number: 1, caller }),
         ),
     ] = out.as_ref()
     else {
         panic!("one take-up and nothing yet to the host: {out:?}");
     };
     assert_eq!((*channel, *from), (FIRST.0, attempt));
+    assert_eq!(caller.context.task, RUN.raw());
+    assert_eq!(caller.delegation, engine.core().tasks.delegation(RUN.raw()).unwrap());
     let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
     let input = Event::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
     assert_eq!(engine::class(&input), Class::Taken);

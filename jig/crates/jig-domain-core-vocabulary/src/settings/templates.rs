@@ -1,29 +1,8 @@
 //! Templates are data served to clients, never used by decisions (domain/engine/views.md, 1).
 use alloc::boxed::Box;
-use jig_domain_people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
-use jig_domain_tasks::{Contract, Flags};
-use skein_lib::Duration;
-/// The application's numbered defaults for one shape of work (protocol/configuration-templates.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Template {
-    pub name: Option<Box<[u8]>>,
-    pub number: u32,
-    pub shown: Box<[u8]>,
-    pub executor: TemplateExecutor,
-    pub contract: Contract,
-    pub shallower: u32,
-    pub budget: TemplateBudget,
-    pub deadline: TemplateDeadline,
-    pub tracked: Option<u32>,
-    pub flags: Flags,
-    pub label: u32,
-    pub grace: Option<Duration>,
-    /// The LLM choice a task filled from it carries, with each model's effort and optional speed;
-    /// none for its charter's default (protocol/configuration-templates.md, 1; domain/tasks/README.md, 3).
-    pub llm: Option<jig_domain_tasks::LlmChoice>,
-    /// Connectors' symbols a task filled from this template holds (protocol/configuration-templates.md, 3).
-    pub resources: Box<[jig_domain_people::Symbol]>,
-}
+pub use jig_domain_contract::settings::Template;
+use jig_domain_people::TemplateExecutor;
+use jig_domain_tasks::Flags;
 
 /// Apply the project's named overrides in configuration order (protocol/configuration-templates.md, 1).
 ///

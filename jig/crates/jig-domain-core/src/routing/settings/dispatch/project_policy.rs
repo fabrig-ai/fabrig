@@ -92,12 +92,14 @@ pub(super) fn commit(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, it
         let (snapshot, resize) = core
             .check_policy_replacement(&env.limits, project, value, core.authority.rules())
             .expect("policy replacement preflighted before settings mutate");
+        let before = core.funding_policy(project);
         core.commit_policy(project, value.policy.clone(), value.permissions.clone(), value.templates.clone());
         core.touch_project_parties(project);
         let name = core.names.get(&project).expect("live project name").clone();
         routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::People(
             people::Stored::Policy { project, name, value: snapshot },
         )))));
+        core.tell_funding_policy_change(project, before, &mut routed.out);
         let period = core.period(project);
         let period_before = core.period_budget(project);
         if let Some(budget) = resize.period

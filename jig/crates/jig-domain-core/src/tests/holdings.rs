@@ -99,6 +99,7 @@ fn a_members_symbols_reach_only_their_connector_with_whether_it_is_tracked() {
 
 #[test]
 fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_root() {
+    const PARENT: u64 = 3;
     let (_, mut limits) = tree_core();
     limits.authority.batch = 2;
     let config = config(41);
@@ -112,8 +113,13 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
     let mut child = new_row(&core, CHILD, tasks::Funder::Task(OWNER), None);
     child.authority.delegation.tasks = 4;
     fixtures::make_batch(&mut core, &env.limits, tasks::Party::Task(OWNER), Box::new([child]));
-    assert_eq!(core.tasks.root(CHILD), Some(OWNER));
-    core.counters.deployment.tasks = CHILD;
+    let mut parent = new_row(&core, PARENT, tasks::Funder::Task(CHILD), None);
+    parent.numbers.budget = 5;
+    parent.authority.budget.spend = 5;
+    parent.authority.delegation.tasks = 2;
+    fixtures::make_batch(&mut core, &env.limits, tasks::Party::Task(CHILD), Box::new([parent]));
+    assert_eq!(core.tasks.root(PARENT), Some(OWNER));
+    core.counters.deployment.tasks = PARENT;
     let mut member = fixtures::member(b"nested goal", 1);
     member.tracked = Some(1);
     member.symbols = Box::new([people::Symbol { connector: SYMBOL_CONNECTOR, symbol: OWN_RESOURCE }]);
@@ -122,21 +128,26 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
         &env,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Delegate { task: CHILD, batch: Box::new([member.clone(), member]) },
+            jig_domain_contract::ops::Op::Delegate { task: PARENT, batch: Box::new([member.clone(), member]) },
         ),
     );
-    for number in [3, 4] {
+    for number in [4, 5] {
         let mut request = None;
         let mut connectors = List::with_capacity(u32::try_from(CONNECTORS).unwrap());
         while let Some(next) = out.pop() {
             if let Output::Port(Request::Ask(
                 contract::Connector(connector),
                 contract::Ask::Resources(contract::resources::Ask::Holdings {
-                    request: token, root, number: new, ..
+                    request: token,
+                    root,
+                    number: new,
+                    parent_lineage,
+                    ..
                 }),
             )) = next
             {
                 assert_eq!(root, OWNER);
+                assert_eq!(parent_lineage.as_ref(), [PARENT, CHILD, OWNER]);
                 assert_eq!(new, number);
                 connectors.push(connector).unwrap();
                 request = Some(token);
@@ -162,7 +173,7 @@ fn a_persons_batch_beneath_a_child_asks_each_members_holdings_under_the_tree_roo
             }
         }
     }
-    for number in [3, 4] {
+    for number in [4, 5] {
         assert_eq!(core.tasks.root(number), Some(OWNER), "final delegate batch: {out:?}");
     }
     assert!(core.judgements.outstanding().is_none(), "both declarers answered each member");
@@ -337,9 +348,10 @@ fn refused_delegate(refused: Option<HoldingsRefusal>, expected: tasks::Problem) 
     while let Some(next) = out.pop() {
         if let Output::Port(Request::Ask(
             _,
-            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, .. }),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, members, .. }),
         )) = next
         {
+            assert_eq!(members[0].parent_lineage.as_ref(), [OWNER]);
             token = Some(request);
             asks = asks.checked_add(1).unwrap();
         }
@@ -435,10 +447,11 @@ fn refused_procedure(refused: Option<HoldingsRefusal>, expected: tasks::Problem)
     while let Some(next) = out.pop() {
         if let Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings { .. }),
+            contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings { members, .. }),
         )) = next
         {
             assert_eq!(connector, SYMBOL_CONNECTOR);
+            assert_eq!(members[0].parent_lineage.as_ref(), [OWNER]);
             asks = asks.checked_add(1).unwrap();
         }
     }

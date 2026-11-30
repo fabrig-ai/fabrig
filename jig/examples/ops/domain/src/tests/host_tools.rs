@@ -78,7 +78,10 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
             position: 0,
             connector,
             owner,
-            read: Some(read.description(connector.0, &env.limits.observability.vocabulary)),
+            recorded: false,
+            checks: Box::new([port::CallCheck::Read(Box::new(
+                read.description(connector.0, &env.limits.observability.vocabulary),
+            ))]),
         },
     };
     let mut out = Queue::uncapped();
@@ -88,33 +91,50 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
         core::Event::Host(CHANNEL, port::In::Call(Box::new(call))),
         &mut out,
     );
-    let out = out.into_boxed();
-    let [
-        core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
-        core::Request::Now(Peer::Host(
-            CHANNEL,
-            port::Down::Relayed {
-                run: task,
-                attempt,
-                call,
-                answer,
-                source: port::RelaySource::Owned { revision: None },
-            },
-        )),
-    ] = out.as_ref()
-    else {
-        panic!("the engine forgets the staged read and answers without taking it up: {out:?}");
+    let Some(core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped }))) = out.pop() else {
+        panic!("drop the staged read");
     };
-    assert_eq!((*source, *dropped), (connector, owner));
-    assert_eq!((*task, *attempt, call), (run.run, run.attempt, &name));
-    assert_eq!(
-        answer.as_ref(),
-        Some(&core::SettledCall {
-            serial: 0,
-            tool,
-            answer: core::SettledAnswer::Host { error: true, body: Box::from(b"refused".as_slice()) },
-        })
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Refused {
+        to,
+        key,
+        name: call,
+        tool: named,
+        admission: Some(refusal),
+    }))) = out.pop()
+    else {
+        panic!("the engine asks to render the refusal, not take up the call: {out:?}");
+    };
+    assert!(out.is_empty());
+    assert_eq!((source, dropped), (connector, owner));
+    assert_eq!((key.task, key.attempt, &call, &named), (run.run.raw(), run.attempt.raw(), &name, &tool));
+    assert_eq!(refusal.detail, port::AdmissionDetail::Read);
+    let mut out = Queue::uncapped();
+    let call = core::SettledCall {
+        serial: 0,
+        tool,
+        answer: core::SettledAnswer::Host { error: true, body: Box::from(b"refused".as_slice()) },
+    };
+    engine::step(
+        &mut domain.engine,
+        &env.with(env.limits.engine),
+        core::Event::Hosting(port::Hosting::Answered { to, answer: Some(call.clone()) }),
+        &mut out,
     );
+    let Some(core::Request::Now(Peer::Host(
+        CHANNEL,
+        port::Down::Relayed {
+            run: task,
+            attempt,
+            call: named,
+            answer,
+            source: port::RelaySource::Owned { revision: None },
+        },
+    ))) = out.pop()
+    else {
+        panic!("the refusal is relayed to its caller");
+    };
+    assert!(out.is_empty());
+    assert_eq!((task, attempt, named, answer), (run.run, run.attempt, name, Some(call)));
     engine::reclaim(&mut domain.engine);
     assert_eq!(domain.engine.core().fleet.calls(), 0, "a refusal frees the pending call");
 }

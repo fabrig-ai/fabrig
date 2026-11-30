@@ -616,7 +616,10 @@ pub(crate) fn apply_message(
         task.record.questions = credits.into_boxed();
         let heard = crate::AnswerLine { task: number, position: task.record.activity };
         let selected = selected.expect("admitted answer has its credit");
+        crate::context::messaged(domain, number, &prepared.word, out);
         crate::questions::settle(domain, env, &selected, answer, heard, &prepared.word, out);
+    } else {
+        crate::context::messaged(domain, number, &prepared.word, out);
     }
     publish(domain, env, number, out);
     if let Some(source) = asked_by {
@@ -695,6 +698,7 @@ pub(crate) fn delegate_result(
         return;
     }
     publish(domain, env, number, out);
+    crate::context::messaged(domain, number, &prepared.word, out);
     if wake {
         crate::wake::after_message(domain, env, number, prepared.previous, prepared.word, out);
     } else {
@@ -722,7 +726,7 @@ pub(crate) fn proposal_decision(
     task.record.inbox = prepared.inbox;
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
     publish(domain, env, number, out);
-    crate::wake::after_message(domain, env, number, prepared.previous, prepared.word, out);
+    crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
 }
 
 /// Physical words and virtual decisions offered to this task share entry names.

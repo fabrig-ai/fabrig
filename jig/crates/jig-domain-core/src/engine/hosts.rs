@@ -183,10 +183,17 @@ pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out:
     if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
         match decoded {
             Asked::Staged { connector, owner } => {
-                out.push(Request::Ask(
-                    connector,
-                    Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number }),
-                ));
+                if core.current_proof(run.raw(), attempt.raw())
+                    && let Some(caller) = calls::caller(core, run.raw())
+                {
+                    out.push(Request::Ask(
+                        connector,
+                        Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number, caller }),
+                    ));
+                } else {
+                    send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
+                    out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                }
             }
             Asked::Answered(answer) => send_asked(channel, run, attempt, number, answer, out),
         }

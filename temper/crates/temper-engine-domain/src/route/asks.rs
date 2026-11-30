@@ -325,6 +325,7 @@ pub(super) fn connector_ask(
             spec,
             tracked,
             symbols,
+            ..
         }) => {
             let (holdings, refused) = if connector == domain.config.forge_connector {
                 match forge_route::task_holdings(
@@ -433,11 +434,11 @@ pub(super) fn connector_ask(
         | Ask::Lifecycle(lifecycle::Ask::Adopted { .. }) => {
             unreachable!("the connector takes these notifications in the step that asked for them")
         }
-        Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
+        Ask::Requests(requests::Ask::Call { owner, to, key, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
             super::host_route::take_up(domain, env, decision, owner, to, key);
         }
-        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number }) => {
+        Ask::Requests(requests::Ask::Asked { owner, channel, run, attempt, number, .. }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged asks name temper's forge connector");
             super::worker_asks::take_up(
                 domain,
@@ -476,13 +477,13 @@ pub(super) fn connector_ask(
             forge_route::effect_ask(domain, env, decision, connector, ask);
         }
         Ask::Parts(ask @ parts::Ask::Public { .. }) => super::public::ask(domain, env, connector, ask),
-        Ask::Settings(settings::Ask::Judge { owner, revision, proposal, items }) => {
+        Ask::Settings(settings::Ask::Judge { owner, revision, proposal, items, facts }) => {
             if connector == domain.config.forge_connector {
                 let mut local = true;
                 for item in &items {
                     local &= item.edit == settings::Edit::Remove && item.kind != 12 && item.kind != 13;
                 }
-                let asked = settings::Ask::Judge { owner, revision, proposal, items };
+                let asked = settings::Ask::Judge { owner, revision, proposal, items, facts };
                 if local {
                     forward(domain, Ask::Settings(asked));
                 } else {
@@ -509,6 +510,21 @@ pub(super) fn connector_ask(
             | parts::Ask::Drop { .. }
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
+        )
+        | Ask::Resources(
+            resources::Ask::HoldTaken { .. }
+            | resources::Ask::HoldReleased { .. }
+            | resources::Ask::WriterTaken { .. }
+            | resources::Ask::WriterFreed { .. },
+        )
+        | Ask::Procedures(
+            procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::Restored { .. },
         ) => {}
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => {
             if connector == domain.config.forge_connector {

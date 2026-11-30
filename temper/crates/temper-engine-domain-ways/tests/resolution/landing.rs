@@ -47,9 +47,27 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         llm: None,
         payer: tasks::Payer::Party(1),
         task: 1,
+        root: 1,
+        depth: 0,
+        goal: None,
+        label: 0,
+        closer: None,
+        phase: tasks::Phase::Active(tasks::Active::Due),
+        revisions: tasks::Revisions { hold: 0, spec: 0, person: 0 },
+        placed: None,
+        due_reason: tasks::Why::Made,
+        phase_since: skein_lib::Wall::EPOCH,
+        held_since: None,
+        last_activity: skein_lib::Wall::EPOCH,
+        procedure_offered: None,
+        procedure_pending: false,
+        questions: Box::new([]),
         last_message: 0,
         inbox: Box::new([]),
         delegates: Box::new([]),
+        ended_delegates: tasks::Endings::ZERO,
+        references: Box::new([]),
+        started_from: Box::new([]),
         dependencies: Box::new([]),
         added: Box::new([]),
         pending: Box::new([]),
@@ -67,10 +85,14 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
+        recipe: None,
+        recipes: None,
         contract: Contract::Report { words: RESULT_BYTES },
         requester: tasks::Party::Person(1),
         authority,
         numbers: tasks::Numbers { budget: 20, spent: 0, spent_below: 0, reserved: 0 },
+        tasks_left: 0,
+        subscriptions: Box::new([]),
     }
 }
 
@@ -89,7 +111,7 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
     reviewer.policy.instructions = b"Judge the change.\nJudge its tests.".as_slice().into();
     reviewer.parts = Box::new([CharterPart { on: Reasons::FIRST, instructions: b"Read the brief.".as_slice().into() }]);
     let context = change_context(&config);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_test_profile::limits().core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_test_profile::limits().engine };
     let cases = [
         ("identical", "", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
         ("outer LFs", "\n", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
@@ -166,7 +188,7 @@ fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
     use temper_engine_domain_forge_change::Freshness;
     use temper_engine_domain_ways::work::change;
 
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(1).core;
     let context = change_context(&config);
     let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");

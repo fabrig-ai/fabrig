@@ -417,13 +417,40 @@ impl Core {
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
         let Some(current) = self.tasks.run_context(context.task) else { return authority::Answer::Wait };
+        let Ok(choice) = self.run_choice(context.task) else { return authority::Answer::Wait };
+        self.run_write_with_bindings(&current, effect, now, &choice.accounts, findings)
+    }
+
+    /// An admitted call uses the bindings of its running attempt, not a new placement probe.
+    pub(crate) fn connector_call_write_admit(
+        &self,
+        key: crate::CallKey,
+        context: &tasks::RunContext,
+        effect: authority::Effect,
+        now: Wall,
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
+        let Some(proof) = self.proofs.get(&key.task) else { return authority::Answer::Wait };
+        if proof.attempt != key.attempt {
+            return authority::Answer::Wait;
+        }
+        self.run_write_with_bindings(context, effect, now, &proof.accounts, findings)
+    }
+
+    fn run_write_with_bindings(
+        &self,
+        current: &tasks::RunContext,
+        effect: authority::Effect,
+        now: Wall,
+        bindings: &[authority::AccountBinding],
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
         let numbers = translate::authority_numbers(current.numbers);
         let mut authority = translate::tasks_authority(&current.authority);
         authority.budget.deadline = self.tasks.deadline(current.task, now);
         let budget = authority::run_spend(self.authority.rules(), &authority, numbers);
-        let Ok(choice) = self.run_choice(context.task) else { return authority::Answer::Wait };
         let mut accounts = List::with_capacity(tasks::MODELS);
-        for binding in &choice.accounts {
+        for binding in bindings {
             accounts
                 .push(authority::AccountCheck { binding: *binding, usable: true, host_eligible: true })
                 .expect("checked providers");
@@ -435,11 +462,14 @@ impl Core {
                 authority,
                 numbers,
                 budget,
-                reserve: self.run_reserve(context.task),
+                reserve: self.run_reserve(current.task),
                 wall: now,
-                main_provider: choice.accounts.first().expect("choice includes main provider").provider,
+                main_provider: match bindings.first() {
+                    Some(binding) => binding.provider,
+                    None => 0,
+                },
                 accounts: accounts.into_boxed(),
-                credentials: self.run_credentials_check(context.task, self.run_now),
+                credentials: self.run_credentials_check(current.task, self.run_now),
                 writes: Box::new([authority::Write {
                     effect: super::resources::effect(self, current.project, effect),
                     held: authority::Writer::Task,

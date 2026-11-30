@@ -1,5 +1,5 @@
 //! Connector loading and the durable output gate (jig/docs/design/domain/engine/restart.md).
-use crate::engine::{Peer, Request};
+use crate::engine::{Peer, Request, application};
 use crate::tests::new_core;
 use crate::{
     CoreEvent, CoreRecord, Restored,
@@ -219,6 +219,11 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let Action::Idle = core.start_done(&env, Phase::Open, &mut out) else { panic!("Open ends the script") };
     assert!(core.start_opened() && core.ready());
     assert_eq!(core.start_phase(), None);
+    while let Some(Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy { .. })))) =
+        out.iter().next()
+    {
+        drop(out.pop());
+    }
     for expected in [1, 2] {
         assert!(!core.caught_up(expected));
         let Some(Output::Port(Request::Ask(

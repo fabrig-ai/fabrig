@@ -86,17 +86,7 @@ pub fn overlay_owned_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
     Some(bytes)
 }
 
-/// The bytes a charter's parts add to its stored policy: each part's own size, its
-/// instructions and the two bytes of the blank line that joins them
-/// (jig/docs/design/protocol/limits.md).
-#[must_use]
-pub fn parts_owned_bytes(parts: &[crate::CharterPart]) -> Option<u64> {
-    let mut bytes = sizeof(parts.len())?.checked_mul(sizeof(size_of::<crate::CharterPart>())?)?;
-    for part in parts {
-        bytes = bytes.checked_add(sizeof(part.instructions.len())?)?.checked_add(2)?;
-    }
-    Some(bytes)
-}
+pub use jig_domain_contract::settings::parts_owned_bytes;
 
 // A held authority policy is priced by its people snapshot's `policy_bytes`, which counts the
 // people mirrors' sizes; each mirror is at least as large as the authority type it copies.

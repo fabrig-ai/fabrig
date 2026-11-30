@@ -194,7 +194,7 @@ fn kept(output: &[Output]) -> Box<[app::Item]> {
     for request in output {
         if let Output::Port(Request::Ask(
             _,
-            contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal, items: group }),
+            contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal, items: group, .. }),
         )) = request
         {
             assert!(*revision > 1);

@@ -1131,6 +1131,8 @@ pub(crate) fn nothing_awaited_notice(
     task.record.last_message = message;
     task.record.inbox = prepared.inbox;
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
+    crate::context::messaged(domain, number, &prepared.word, out);
+    let task = task_mut(domain, number).expect("idle notice task remains live");
     let allowance = env.limits.retries.run.retries;
     // The notice is recorded even on the park past the allowance, but does not wake a held task.
     if task.record.tries.of(Class::Run) >= allowance {

@@ -48,18 +48,8 @@ pub struct Kind {
     pub charters: u8,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum Follows {
-    Default,
-    Changed { revision: u32 },
-    Removed { revision: u32 },
-}
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct State {
-    pub follows: Follows,
-    pub size: u32,
-    pub charters: Box<[u32]>,
-}
+pub use jig_domain_contract::settings::{Follows, State};
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Recorded {
     pub kind: u32,

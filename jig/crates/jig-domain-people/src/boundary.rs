@@ -50,14 +50,7 @@ pub struct Identity {
     pub name: Box<[u8]>,
 }
 
-/// Whether the authenticated party is a person or a deployment service.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Kind {
-    /// A person authenticated by an application provider.
-    Person,
-    /// A service made by a project owner and authenticated by the deployment.
-    Service,
-}
+pub use jig_domain_contract::settings::PartyKind as Kind;
 
 /// Root-configured first-owner grant used only when this identity's party record is first made;
 /// bootstrap matches are bounded. (domain/people/README.md, section 3).

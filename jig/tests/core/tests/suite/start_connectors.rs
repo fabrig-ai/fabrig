@@ -182,6 +182,7 @@ impl Harness {
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
                 | application::Out::SettingsRestored { .. }
+                | application::Out::FundingPolicy { .. }
                 | application::Out::FundingPeriod { .. }
                 | application::Out::CaughtUp { .. },
             )) => {}

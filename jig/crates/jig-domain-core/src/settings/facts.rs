@@ -1,0 +1,173 @@
+//! Facts taken at the settings decision (jig/docs/design/domain/engine/peers.md, 5.2).
+use super::application::{self, Kept};
+use super::{Edit, Item, Setting, Value, catalogue, charters, check};
+use crate::{Core, Limits};
+use alloc::boxed::Box;
+use jig_domain_contract::settings::{Application, CharterFacts, Facts, Follows, Member, Project, Roster, Values};
+use skein_lib::{List, Map, Set};
+
+/// The jig-owned settings an edit is judged against, and what its jig items would leave.
+/// A project charter set is independent of settings revisions and is the same in both views.
+pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
+    let mut projects = List::with_capacity(core.projects.len());
+    for &number in &core.projects {
+        let staged_template_overrides = match check::edit(items, Setting::ProjectPolicy { project: number }) {
+            Some(Edit::Set(Value::Policy(policy))) => Some(policy.templates.clone()),
+            Some(
+                Edit::Set(
+                    Value::Overlay(_)
+                    | Value::Charter(_)
+                    | Value::Template(_)
+                    | Value::Provider(_)
+                    | Value::Worker(_)
+                    | Value::Model(_)
+                    | Value::Rules(_)
+                    | Value::Limits(_)
+                    | Value::Application(_),
+                )
+                | Edit::Removed
+                | Edit::Reset,
+            ) => unreachable!("checked project policy"),
+            None => None,
+        };
+        #[expect(clippy::manual_map, reason = "step code copies the optional project charter set without a closure")]
+        let charter_set = match core.project_charter_set(number, core.project_charters(number)) {
+            Some(set) => Some(Box::new(set.clone())),
+            None => None,
+        };
+        projects
+            .push(Project {
+                number,
+                open: core.open_project(number),
+                template_overrides: core.template_overrides.get(&number).cloned().unwrap_or_default(),
+                staged_template_overrides,
+                charter_set,
+            })
+            .expect("one entry per project");
+    }
+    Facts {
+        against: core.current.newest(),
+        projects: projects.into_boxed(),
+        rosters: Box::default(),
+        current: values(core, &[], limits),
+        staged: if staged_values(items) { Some(Box::new(values(core, items, limits))) } else { None },
+        applications: Box::default(),
+    }
+}
+
+fn staged_values(items: &[Item]) -> bool {
+    for item in items {
+        match item.setting {
+            Setting::Template(_) | Setting::Charter(_) | Setting::Model(_) | Setting::Rules | Setting::Limits => {
+                return true;
+            }
+            Setting::Policy(_)
+            | Setting::ProjectPolicy { .. }
+            | Setting::Application { .. }
+            | Setting::Worker(_)
+            | Setting::Provider(_) => {}
+        }
+    }
+    false
+}
+
+fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
+    let current = &core.current;
+    let catalogue = catalogue::overlay(current, false, items);
+    let mut charters = List::with_capacity(limits.tasks.charters);
+    for setting in check::offered(current, false, items).into_boxed() {
+        let Setting::Charter(number) = setting else { continue };
+        let made = current.made_charter(number, false, items).expect("an offered charter can be assembled");
+        let overlay = match check::overlay_value(current, false, items, setting) {
+            Some(Value::Overlay(overlay)) => Some(overlay.clone()),
+            Some(Value::Charter(_)) => None,
+            Some(
+                Value::Application(_)
+                | Value::Limits(_)
+                | Value::Model(_)
+                | Value::Rules(_)
+                | Value::Policy(_)
+                | Value::Provider(_)
+                | Value::Template(_)
+                | Value::Worker(_),
+            )
+            | None => {
+                unreachable!("checked offered charter value")
+            }
+        };
+        let offered = if items.is_empty() {
+            core.charter(number).cloned()
+        } else {
+            match charters::resolved(&made, &catalogue, limits) {
+                None if overlay.is_none() && !current.inherits_capabilities(number) => Some(made.clone()),
+                resolved => resolved,
+            }
+        };
+        #[expect(clippy::manual_map, reason = "step code boxes the optional offered charter without a closure")]
+        let offered = match offered {
+            Some(charter) => Some(Box::new(charter)),
+            None => None,
+        };
+        charters.push(CharterFacts { made, offered, overlay }).expect("checked charter count");
+    }
+    let Some(Value::Rules(rules)) = check::overlay_value(current, false, items, Setting::Rules) else {
+        unreachable!("checked settings always offer rules");
+    };
+    let overrides = match check::overlay_value(current, false, items, Setting::Limits) {
+        Some(value) => Box::from(value.as_limits().expect("checked limit overrides")),
+        None => Box::default(),
+    };
+    Values {
+        templates: check::templates(current, items),
+        charters: charters.into_boxed(),
+        catalogue,
+        rules: rules.as_ref().clone(),
+        limits: overrides,
+    }
+}
+
+pub(crate) fn scoped(core: &Core, connector: u16, scopes: &Set<u32>, kept: &[Kept], facts: &mut Facts) {
+    let mut rosters = List::with_capacity(scopes.len());
+    for &scope in scopes {
+        rosters.push(roster(core, scope)).expect("one roster per scope");
+    }
+    facts.rosters = rosters.into_boxed();
+    facts.applications = follows(core, connector, kept);
+}
+
+fn roster(core: &Core, scope: u32) -> Roster {
+    let holders = core.people.project_members(scope).unwrap_or_default();
+    let mut members = List::with_capacity(u32::try_from(holders.len()).expect("bounded roster"));
+    for holder in holders {
+        let kind = core.people.kind(holder.person).expect("each kept role belongs to a party");
+        members.push(Member { number: holder.person, kind, role: holder.role }).expect("one entry per member");
+    }
+    Roster { scope, members: members.into_boxed() }
+}
+
+fn follows(core: &Core, connector: u16, kept: &[Kept]) -> Box<[Application]> {
+    let room = core
+        .current
+        .applications
+        .len()
+        .checked_add(u32::try_from(kept.len()).expect("bounded edits"))
+        .expect("retained and kept entries");
+    let mut entries = Map::<(u32, u32, u32), Follows>::with_capacity(room);
+    for (&setting, state) in &core.current.applications {
+        let Setting::Application { kind, scope, number } = setting else { unreachable!("application state") };
+        if application::kind_of(&core.kinds, kind).expect("declared kind").connector == connector {
+            entries.insert((kind, scope, number), state.follows.clone()).expect("retained entries");
+        }
+    }
+    for accepted in kept {
+        let item = &accepted.item;
+        if application::kind_of(&core.kinds, item.kind).expect("declared kind").connector == connector {
+            entries.insert((item.kind, item.scope, item.number), accepted.state.follows.clone()).expect("kept entries");
+        }
+    }
+    let mut rows = List::with_capacity(entries.len());
+    for (&(kind, scope, number), follows) in &entries {
+        rows.push(Application { kind, scope, number, follows: follows.clone() }).expect("one row per entry");
+    }
+    rows.into_boxed()
+}

@@ -76,7 +76,7 @@ fn wake_holder(domain: &mut Domain, env: &Env<Limits>, proposal: &Proposal, out:
         });
         return;
     }
-    crate::wake::after_message(domain, env, task, None, word(proposal, since), out);
+    crate::wake::received(domain, env, task, None, word(proposal, since), out);
 }
 
 /// A party's explicit action request, kept separately from task-origin proposals.

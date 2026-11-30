@@ -168,9 +168,10 @@ impl Stand {
         answered(to, tool, true, b"busy".as_slice().into())
     }
 
-    pub fn refused(&mut self, to: ReplyTo, key: core::CallKey, tool: Box<[u8]>) -> root::Event {
+    pub fn refused(&mut self, to: ReplyTo, key: core::CallKey, tool: Box<[u8]>, admission: bool) -> root::Event {
         self.calls.remove(&key);
-        answered(to, tool, true, b"unavailable".as_slice().into())
+        let words = if admission { b"refused".as_slice() } else { b"unavailable".as_slice() };
+        answered(to, tool, true, words.into())
     }
 }
 

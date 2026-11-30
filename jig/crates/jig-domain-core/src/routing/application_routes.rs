@@ -11,7 +11,10 @@ use crate::{
     },
 };
 use alloc::boxed::Box;
-use contract::ops::{Act, Actor};
+use contract::{
+    ops::{Act, Actor},
+    requests::{PartyFacts, PartyKind},
+};
 use jig_domain_contract as contract;
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, Token};
@@ -149,6 +152,16 @@ pub(crate) fn admitted(
         return;
     };
     let token = Token::new(number);
+    let identity = core.people.identity(person).expect("admitted party has an identity");
+    let kind = match core.people.kind(person).expect("admitted party has a kind") {
+        people::Kind::Person => PartyKind::Person,
+        people::Kind::Service => PartyKind::Service,
+    };
+    let facts = PartyFacts {
+        login: identity.login.clone(),
+        kind,
+        deployment_role: core.people.role(person, people::DEPLOYMENT),
+    };
     let request = core
         .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
     routed.out.push(Output::Port(Request::Ask(
@@ -160,6 +173,7 @@ pub(crate) fn admitted(
             person,
             scope,
             role,
+            facts,
             retention: env.limits.people.request_retention,
         }),
     )));

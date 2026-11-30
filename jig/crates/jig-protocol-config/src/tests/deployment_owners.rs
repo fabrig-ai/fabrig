@@ -85,6 +85,7 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
                     | application::Out::Catalogue { .. }
+                    | application::Out::FundingPolicy { .. }
                     | application::Out::FundingPeriod { .. }
                     | application::Out::SettingsRestored { .. },
                 )

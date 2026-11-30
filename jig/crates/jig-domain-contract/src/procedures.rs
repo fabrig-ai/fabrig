@@ -10,7 +10,8 @@ mod waits;
 pub use waits::{ReportRefusal, Reported, ReportedBound};
 
 use crate::ops::{
-    CharterScope, Funder, Models, Numbers, Party, Refusal as TaskRefusal, RunContext, SeededGoal, Status,
+    CharterScope, Funder, Models, Numbers, Party, QuestionContext, Refusal as TaskRefusal, RunContext, SeededGoal,
+    Status, Word,
 };
 use crate::resources::Holding;
 use skein_lib::{List, ReplyTo, Token};
@@ -159,8 +160,29 @@ pub enum Ask {
     PersonSeeded { request: Token, seed: Option<Box<PersonSeed>> },
     /// Notification: start a procedure task with this context; no answer.
     Start { context: Box<RunContext>, step: u64, chat: Option<u64> },
-    /// Notification: the step committed with these spec revisions; no answer.
-    StepMade { task: u64, step: u64, first: Option<u64>, revisions: Box<[(u64, u64)]> },
+    /// Notification: the task was made; no answer.
+    Made { context: Box<RunContext> },
+    /// Notification: a message was admitted to the task; no answer.
+    Messaged { context: Box<RunContext>, word: Box<Word> },
+    /// Notification: the task took a hold or its hold revision moved; `context.phase` names why.
+    Held { context: Box<RunContext> },
+    /// Notification: the task was released from its hold; no answer.
+    Released { context: Box<RunContext> },
+    /// Notification: the task began closing; `context.phase` carries the pending ending.
+    Closing { context: Box<RunContext> },
+    /// Notification: the task ended; `context.phase` carries the ending and any result.
+    Ended { context: Box<RunContext> },
+    /// Notification: a live task after this connector's restore; no answer.
+    Restored { context: Box<RunContext> },
+    /// Notification: the step committed with these new tasks, question credits and spec revisions.
+    StepMade {
+        task: u64,
+        step: u64,
+        first: Option<u64>,
+        tasks: Box<[u64]>,
+        questions: Box<[QuestionContext]>,
+        revisions: Box<[(u64, u64)]>,
+    },
     /// Notification: no part of the step committed; no answer.
     StepRefused { task: u64, step: u64, why: Refused },
     /// Notification: the waits report was refused independently of the step; no answer.
@@ -268,7 +290,7 @@ pub struct Move {
 }
 
 /// Authority and accounting view for a run's delegation call.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegationContext {
     pub project: u32,
     pub requester: Party,

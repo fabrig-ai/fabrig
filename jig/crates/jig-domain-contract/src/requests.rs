@@ -1,9 +1,12 @@
 //! Values carried by an application request (jig/docs/design/domain/connectors.md, 2).
 
+use crate::effects::OutboxOutcome;
 use crate::ops::{
-    CallKey, Op, Outcome, Role,
+    CallKey, Op, Outcome, Role, RunContext,
     party::{Again, Holding},
 };
+use crate::procedures::DelegationContext;
+use alloc::boxed::Box;
 use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
 /// Role scope named by an application's client (`client/domain/contract/watches.md`, 1.1).
@@ -80,6 +83,43 @@ impl PartyIntent {
     }
 }
 
+/// A run's facts at the decision that takes up its request.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Caller {
+    pub context: Box<RunContext>,
+    pub delegation: DelegationContext,
+}
+
+/// What remains for a connector to do with a call. A settled answer goes
+/// straight back to its host, so it never reaches the connector here.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Disposition {
+    Fresh,
+    /// A core decision exists, but no rendered answer has been kept yet.
+    Decided,
+    /// The kept effect's part; resume or render it without making a new effect.
+    Effect {
+        connector: u16,
+        entry: u64,
+        deadline: Wall,
+        outcome: Option<OutboxOutcome>,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PartyKind {
+    Person,
+    Service,
+}
+
+/// Authenticated facts not included in the scope's admitted role.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct PartyFacts {
+    pub login: Box<[u8]>,
+    pub kind: PartyKind,
+    pub deployment_role: Option<Role>,
+}
+
 /// What the engine asks of an application request connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -92,14 +132,15 @@ pub enum Ask {
         person: u64,
         scope: ApplicationScope,
         role: Option<Role>,
+        facts: PartyFacts,
         retention: Duration,
     },
     /// Operation that ends later: take up the admitted call under `owner`.
     /// Answer through the hosts' port or through the work it makes.
-    Call { owner: Token, to: ReplyTo, key: CallKey, deadline: Wall },
+    Call { owner: Token, to: ReplyTo, key: CallKey, deadline: Wall, caller: Box<Caller>, disposition: Disposition },
     /// Operation that ends later: take up the admitted ask under `owner`.
     /// Answer through `Hosting::Asked`.
-    Asked { owner: Token, channel: Token, run: Token, attempt: Token, number: u64 },
+    Asked { owner: Token, channel: Token, run: Token, attempt: Token, number: u64, caller: Box<Caller> },
     /// Notification: drop the prepared request; no answer.
     Drop { owner: Token },
     /// Notification: the request's core part completed; no answer to the notification.

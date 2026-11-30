@@ -289,7 +289,15 @@ fn procedure(
         procedures::Ask::StepRefused { task, step, .. } => {
             step_system(domain, env, Event::ProcedureDelegateOutcome { task, step, child: None }, system);
         }
-        procedures::Ask::StepMade { first: None, .. } | procedures::Ask::WaitsRefused { .. } => {}
+        procedures::Ask::Made { .. }
+        | procedures::Ask::Messaged { .. }
+        | procedures::Ask::Held { .. }
+        | procedures::Ask::Released { .. }
+        | procedures::Ask::Closing { .. }
+        | procedures::Ask::Ended { .. }
+        | procedures::Ask::Restored { .. }
+        | procedures::Ask::StepMade { first: None, .. }
+        | procedures::Ask::WaitsRefused { .. } => {}
     }
 }
 

@@ -129,7 +129,12 @@ pub enum Out {
     CaughtUp {
         connector: u16,
     },
-    /// A project's latest timed period at the opening.
+    /// A project's spend per period; `None` removes it. Held with `ProjectMade`, now otherwise.
+    FundingPolicy {
+        project: u32,
+        period_spend: Option<u64>,
+    },
+    /// A project's latest timed period at startup or when the application opens or updates it.
     FundingPeriod {
         project: u32,
         period: FundingPeriod,
@@ -139,6 +144,8 @@ pub enum Out {
         request: Token,
         deployment: Box<Deployment>,
         transcript_bytes: u64,
+        /// Whether the deployment header still needs to be sealed.
+        header_pending: bool,
     },
     /// A task request was refused and has no retained host payload.
     RequestRefused {

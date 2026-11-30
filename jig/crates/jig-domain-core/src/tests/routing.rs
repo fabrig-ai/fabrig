@@ -7,6 +7,7 @@ pub(in crate::tests) mod route_orders;
 pub(in crate::tests) mod sign_ins;
 
 mod erase;
+mod procedure;
 mod room;
 
 use crate::engine::application;

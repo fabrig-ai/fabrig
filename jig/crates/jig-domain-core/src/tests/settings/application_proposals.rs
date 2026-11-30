@@ -13,13 +13,21 @@ use jig_domain_contract as contract;
 // A proposal, its extent, and an acceptance's revision and application state.
 const SNAPSHOT_ROWS: u32 = 4;
 
-fn application_core() -> (Core, Limits) {
-    let (owner, mut limits) = core();
-    limits.people.projects = 2;
-    limits.people.requests = 16;
+fn application_config() -> Config {
     let mut configured = config(41);
     configured.kinds = Box::new([kind(1, 2), kind(2, 2), kind(3, 3)]);
     configured.connectors = Box::new([2, 3]);
+    configured
+}
+
+fn application_core() -> (Core, Limits) {
+    configured_core(application_config(), limits(), Box::default())
+}
+
+fn configured_core(configured: Config, mut limits: Limits, project_roles: Box<[people::Stored]>) -> (Core, Limits) {
+    let (owner, _) = core();
+    limits.people.projects = u32::try_from(configured.seed_projects.len()).unwrap().checked_add(1).unwrap();
+    limits.people.requests = 16;
     let mut core = seeded_core(configured, &limits).unwrap();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
     for record in [
@@ -29,7 +37,10 @@ fn application_core() -> (Core, Limits) {
             project: 0,
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
         },
-    ] {
+    ]
+    .into_iter()
+    .chain(project_roles)
+    {
         people::step(&mut core.people, &env, people::Event::Restore { record }, &mut Queue::uncapped());
     }
     finish_people(&mut core.people, &env);
@@ -341,6 +352,132 @@ fn application_proposal_rejected_or_withdrawn_drops_each_connector_once() {
     }
 }
 
+fn judge_facts(output: &[Output]) -> &contract::settings::Facts {
+    for request in output {
+        if let Output::Port(Request::Ask(_, contract::Ask::Settings(contract::settings::Ask::Judge { facts, .. }))) =
+            request
+        {
+            return facts;
+        }
+    }
+    panic!("accepted proposal reaches its application judge: {output:?}");
+}
+
+#[test]
+fn proposal_judge_carries_staged_templates_and_scoped_members() {
+    use contract::settings::{Member, PartyKind, Roster};
+    const MEMBER: u64 = 1;
+    const MEMBER_PROJECT: u32 = 1;
+    const OTHER_PROJECT: u32 = 2;
+    const APP_KIND: u32 = 1;
+    const APP_NUMBER: u32 = 1;
+    const PERSON_BYTES: u32 = 8; // One big-endian party number in the connector's opaque value.
+    let mut configured = application_config();
+    configured.kinds[0].scope = KindScope::Project;
+    let first = configured.seed_projects[0].clone();
+    let second = SeedProject { number: OTHER_PROJECT, name: Box::from("Second project"), ..first.clone() };
+    configured.seed_projects = Box::new([first, second]);
+    let template = Template { resources: Box::default(), ..super::templates::template() };
+    configured.defaults.templates = Box::new([template.clone()]);
+    let staged = Template { shown: Box::from(b"staged work".as_slice()), ..template.clone() };
+    let mut limits = limits();
+    limits.authority.projects = OTHER_PROJECT;
+    let (mut core, limits) = configured_core(
+        configured,
+        limits,
+        Box::new([people::Stored::Roles {
+            project: MEMBER_PROJECT,
+            holdings: Box::new([people::Holding { person: MEMBER, role: people::Role::Owner }]),
+        }]),
+    );
+    let mut items = List::with_capacity(3); // One template and the same member named in two application edits.
+    items
+        .push(s::Item {
+            setting: s::Setting::Template(staged.number),
+            edit: s::Edit::Set(s::Value::Template(Box::new(staged.clone()))),
+        })
+        .unwrap();
+    for scope in [MEMBER_PROJECT, OTHER_PROJECT] {
+        items
+            .push(s::Item {
+                setting: s::Setting::Application { kind: APP_KIND, scope, number: APP_NUMBER },
+                edit: s::Edit::Set(s::Value::Application(Box::from(MEMBER.to_be_bytes()))),
+            })
+            .unwrap();
+    }
+    let proposal = proposed(&propose(&mut core, &limits, items.into_boxed()));
+    let accepted = connector::Judged::Accept { size: PERSON_BYTES, charters: Box::default() };
+    let output = ask(
+        &mut core,
+        &limits,
+        decision(proposal, people::ProposalDecision::Accept),
+        Box::new([Box::new([accepted.clone(), accepted])]),
+    );
+    let facts = judge_facts(&output);
+    assert_eq!(facts.current.templates.as_ref(), &[template]);
+    assert_eq!(facts.staged.as_ref().unwrap().templates.as_ref(), &[staged]);
+    assert_eq!(
+        facts.projects.as_ref(),
+        &[MEMBER_PROJECT, OTHER_PROJECT].map(|number| contract::settings::Project {
+            number,
+            open: true,
+            template_overrides: Box::default(),
+            staged_template_overrides: None,
+            charter_set: None,
+        }),
+    );
+    assert_eq!(
+        facts.rosters.as_ref(),
+        &[
+            Roster {
+                scope: MEMBER_PROJECT,
+                members: Box::new([Member { number: MEMBER, kind: PartyKind::Person, role: people::Role::Owner }])
+            },
+            Roster { scope: OTHER_PROJECT, members: Box::default() },
+        ]
+    );
+}
+
+#[test]
+fn proposal_judge_carries_a_made_charter_and_its_overlay() {
+    const CHARTER: u32 = 1;
+    const APP_KIND: u32 = 1;
+    const APP_NUMBER: u32 = 1;
+    const VALUE_BYTES: u32 = 5; // The fixture's opaque `value`.
+    let mut configured = application_config();
+    let base = &mut configured.defaults.charters[0];
+    base.policy.resume = false;
+    base.policy.instructions = Box::from(b"base".as_slice());
+    let part = CharterPart { on: tasks::Reasons::FIRST, instructions: Box::from(b"a part".as_slice()) };
+    let overlay = s::Overlay {
+        instructions: Box::from(b"overlay".as_slice()),
+        parts: Box::new([part.clone()]),
+        ..s::Overlay::empty()
+    };
+    let (mut core, limits) = configured_core(configured, limits(), Box::default());
+    let items = Box::new([
+        s::Item {
+            setting: s::Setting::Charter(CHARTER),
+            edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay.clone()))),
+        },
+        set(APP_KIND, APP_NUMBER),
+    ]);
+    let proposal = proposed(&propose(&mut core, &limits, items));
+    let output = ask(
+        &mut core,
+        &limits,
+        decision(proposal, people::ProposalDecision::Accept),
+        Box::new([Box::new([connector::Judged::Accept { size: VALUE_BYTES, charters: Box::default() }])]),
+    );
+    let staged = judge_facts(&output).staged.as_ref().unwrap();
+    let [charter] = staged.charters.as_ref() else { panic!("one staged charter") };
+    assert_eq!(charter.made.number, CHARTER);
+    assert_eq!(charter.made.policy.instructions.as_ref(), b"base\n\noverlay");
+    assert_eq!(charter.made.parts.as_ref(), &[part]);
+    assert_eq!(charter.offered.as_deref().unwrap().policy.instructions.as_ref(), b"base\n\noverlay");
+    assert_eq!(charter.overlay.as_deref(), Some(&overlay));
+}
+
 #[test]
 fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
     let (mut core, limits) = application_core();
@@ -373,12 +510,22 @@ fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
             }
             Output::Port(Request::Ask(
                 contract::Connector(2),
-                contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal: number, items }),
+                contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal: number, items, facts }),
             )) => {
                 keeps += 1;
                 assert_eq!((*revision, *number), (2, Some(key)));
                 assert_eq!(items.as_ref(), &expected);
                 assert_eq!(judges, 1);
+                assert_eq!(facts.against, 1);
+                assert_eq!(
+                    facts.applications.as_ref(),
+                    &[contract::settings::Application {
+                        kind: 1,
+                        scope: 0,
+                        number: 1,
+                        follows: contract::settings::Follows::Changed { revision: 2 },
+                    }]
+                );
             }
             _ => {}
         }

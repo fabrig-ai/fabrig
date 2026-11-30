@@ -1125,6 +1125,8 @@ pub enum Event {
     EffectSettled {
         resource: Name,
         entry: u64,
+        /// The settling outbox's task, when it reports one.
+        task: Option<u64>,
     },
     /// Notification changing only the matching `Claimed` attempt to `Running`; absent/stale inputs
     /// are ignored and no reply is owed.
@@ -1307,6 +1309,15 @@ pub enum Request {
         at: u32,
         problem: Problem,
     },
+    /// A connector-owned procedure task changed; its snapshot belongs to this transition.
+    ProcedureNotice {
+        connector: u16,
+        ask: jig_domain_contract::procedures::Ask,
+    },
+    /// Question credits committed by a procedure step, returned to its outcome route.
+    ProcedureQuestions {
+        questions: Box<[jig_domain_contract::ops::QuestionContext]>,
+    },
     /// No part of this procedure step changed task state.
     ProcedureRefused {
         task: u64,
@@ -1317,6 +1328,23 @@ pub enum Request {
     Taken {
         task: u64,
         holdings: Box<[Holding]>,
+    },
+    /// A task no longer owns this resource's hold.
+    HoldReleased {
+        task: u64,
+        resource: Name,
+    },
+    /// This writer took a resource's slot.
+    WriterTaken {
+        task: u64,
+        resource: Name,
+        writer: Writer,
+    },
+    /// This writer freed a resource's slot; restored effects may be known by entry alone.
+    WriterFreed {
+        task: Option<u64>,
+        resource: Name,
+        writer: Writer,
     },
     /// One task entered or changed position in a resource's waiting queue.
     Waiting {

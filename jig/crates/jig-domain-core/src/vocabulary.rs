@@ -31,6 +31,13 @@ pub(crate) enum Work {
         terminal: Box<jig_domain_fleet::Terminal>,
     },
     Event(CoreEvent),
+    /// Give the ledger the next boundary, then report its changed period.
+    ObserveFundingPeriod {
+        project: u32,
+        period: u64,
+        next: Option<skein_lib::Wall>,
+        before: Option<tasks::PeriodTimes>,
+    },
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),

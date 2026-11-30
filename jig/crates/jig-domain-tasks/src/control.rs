@@ -805,7 +805,7 @@ pub(crate) fn apply_amend(
     if let Some(attempt) = attempt {
         out.push(Request::Stop { task: number, attempt });
     } else if let Some((previous, word)) = wake {
-        crate::wake::after_message(domain, env, number, previous, word, out);
+        crate::wake::received(domain, env, number, previous, word, out);
     }
     if was_kept && let Some(dependency) = met {
         out.push(Request::MetDue { task: number, dependency, removed: true, by });
@@ -1174,7 +1174,9 @@ pub(crate) fn apply_release(
         task.record.last_message = notice.word.number;
         task.record.inbox = notice.inbox;
         crate::activity::message(&mut task.record, &notice.activity_word, env.limits.inbox_messages, out);
+        crate::context::messaged(domain, number, &notice.word, out);
     }
+    let task = task_mut(domain, number).expect("released task still live");
     let circle = match task.record.phase {
         Phase::Held { why: crate::Hold::Circle, .. } => true,
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => false,

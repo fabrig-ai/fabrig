@@ -96,6 +96,13 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
         }
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
+                standing_resources(core, number, out);
+                for context in core.tasks.restored_procedures(number.0) {
+                    out.push(Output::Port(Request::Ask(
+                        number,
+                        Ask::Procedures(jig_domain_contract::procedures::Ask::Restored { context }),
+                    )));
+                }
                 finish(core, env, Phase::RestoreConnector { connector: number.0 }, out);
             }
         }
@@ -152,6 +159,24 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
             let requests = crate::routing::step_connector(core, env, number, up);
             append_requests(requests, out);
         }
+    }
+}
+
+fn standing_resources(core: &Core, connector: Connector, out: &mut Queue<Output>) {
+    use crate::routing::task::terminals::resource_notice;
+    for (task, resource) in core.tasks.standing_holds(connector.0) {
+        resource_notice(out, connector.0, resources::Ask::HoldTaken { task, resource });
+    }
+    for slot in core.tasks.standing_writers(connector.0) {
+        let task = match slot.writer {
+            resources::Writer::Run { task, .. } => Some(task),
+            resources::Writer::Effect { .. } => None,
+        };
+        resource_notice(
+            out,
+            connector.0,
+            resources::Ask::WriterTaken { task, resource: slot.resource, writer: slot.writer },
+        );
     }
 }
 

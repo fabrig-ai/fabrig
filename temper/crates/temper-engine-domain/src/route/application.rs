@@ -47,6 +47,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::SettingsRestored { .. }
         | Out::SettingsHead { .. }
         | Out::CaughtUp { .. }
+        | Out::FundingPolicy { .. }
         | Out::FundingPeriod { .. }
         | Out::Status { .. } => {}
         Out::Start { phase } => {
@@ -128,6 +129,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
+        Out::FundingPolicy { .. } => {}
         Out::ProjectMade { project, .. } => emit(decision, &env.limits, Delivery::ProjectMade { project }),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
