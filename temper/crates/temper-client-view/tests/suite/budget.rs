@@ -40,13 +40,9 @@ mod tests {
         sent
     }
     fn contains(haystack: &[u8], needle: impl AsRef<[u8]>) {
-        let needle = needle.as_ref();
-        assert!(
-            skein_lib::bytes::find(haystack, needle).is_some(),
-            "missing {:?} in {:?}",
-            String::from_utf8_lossy(needle),
-            String::from_utf8_lossy(haystack)
-        );
+        let haystack = core::str::from_utf8(haystack).expect("visible text is UTF-8");
+        let needle = core::str::from_utf8(needle.as_ref()).expect("fixture text is UTF-8");
+        assert!(haystack.contains(needle), "missing {needle:?} in {haystack:?}");
     }
     fn page_members(batch: &w::Batch) -> Vec<String> {
         let mut order = Vec::new();

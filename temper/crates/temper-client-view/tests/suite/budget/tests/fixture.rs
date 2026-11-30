@@ -24,7 +24,7 @@ pub fn pieces(records: impl IntoIterator<Item = Box<[u8]>>) -> Box<[u8]> {
 }
 fn question(number: u64) -> w::Question {
     let line = line(need_task(number), &format!("Need source {number}"), GOALS, false);
-    let task = w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(&wire_line(&line))).expect("need chip").chip;
+    let task = temper_fixtures::milestones::line_record(&line).chip;
     w::Question {
         task,
         from: None,
@@ -201,9 +201,7 @@ fn line(task: u64, title: &str, label: u32, ended: bool) -> c::TaskLine {
     line
 }
 fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
-    let mut record =
-        w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(&temper_fixtures::milestones::line_bytes(line)))
-            .expect("wire line");
+    let mut record = temper_fixtures::milestones::line_record(line);
     record.budget = w::Budget {
         numbers: w::Numbers {
             budget: line.budget.numbers.budget,
