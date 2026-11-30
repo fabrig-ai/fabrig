@@ -2390,6 +2390,7 @@ dependencies = [
  "skein-codec",
  "skein-heap",
  "skein-lib",
+ "skein-world",
  "smith-channel",
  "smith-charter",
  "smith-transcript",
@@ -2804,7 +2805,6 @@ name = "jig-worker-wire-world"
 version = "0.0.0"
 dependencies = [
  "jig-protocol-worker-wire",
- "skein-codec",
  "skein-codec-memory",
  "skein-codegen",
  "skein-heap",

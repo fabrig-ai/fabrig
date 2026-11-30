@@ -142,6 +142,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "jig-people-world::suite" = "domain" # step + domain: referee controls and people stories.
 "jig-protocol-accounts-world::suite" = "simulated" # step + simulated: codec drift and account driver/store against a fake issuer over simulated io.
 "jig-protocol-config::base" = "step" # Engine and worker document readers over an application's base.
+"jig-protocol-worker-wire::layouts" = "step" # Worker record layout conversion.
 "jig-store-codecs-world::drift" = "step" # Generated records, pinned schema constructs and layout fingerprints.
 "jig-store-codecs-world::suite" = "step" # Codec bounds, round trips and fuzzy decodes.
 "jig-store-world::frame_limits" = "step" # Read-room/size arithmetic, refusal words and frame decoders over fixed replies; no store world.

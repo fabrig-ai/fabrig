@@ -17,6 +17,7 @@ smith-transcript.workspace = true
 
 [dev-dependencies]
 skein-heap.workspace = true
+skein-world.workspace = true
 
 [lints]
 workspace = true
