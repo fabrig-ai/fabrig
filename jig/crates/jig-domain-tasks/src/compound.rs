@@ -154,12 +154,9 @@ impl Staged {
 
 pub(crate) struct Compound {
     pub reply_to: ReplyTo,
-    pub by: Party,
-    pub project: u32,
     pub operations: List<Operation>,
-    pub period: u64,
-    pub pool_budget: u64,
-    pub period_budget: u64,
+    pub context: CompoundContext,
+    pub conversation: Option<u64>,
 }
 
 pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound, out: &mut Queue<Request>) {
@@ -170,16 +167,32 @@ pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound
             problem: Problem::new(None, Refusal::Batch),
         });
     }
-    let context = CompoundContext {
-        by: request.by,
-        project: request.project,
-        period: request.period,
-        pool_budget: request.pool_budget,
-        period_budget: request.period_budget,
-    };
+    let context = request.context;
     let mut admission = CompoundAdmission::new(domain, env.limits.tasks);
     for (at, operation) in request.operations.into_boxed().into_iter().enumerate() {
-        if let Err(problem) = admission.check(env, context, operation) {
+        let fallback = match &operation {
+            Operation::Move(crate::Move { task, reason }) if request.conversation.is_some() => {
+                Some(Operation::Cancel(crate::Cancel {
+                    task: *task,
+                    grace: None,
+                    message: None,
+                    reason: reason.clone(),
+                }))
+            }
+            Operation::Move(_)
+            | Operation::Cancel(_)
+            | Operation::Amend(_)
+            | Operation::Release(_)
+            | Operation::Message(_)
+            | Operation::Stop { .. } => None,
+        };
+        let mut checked = admission.check_for(env, context, operation, request.conversation);
+        if checked.is_err()
+            && let Some(cancel) = fallback
+        {
+            checked = admission.check_for(env, context, cancel, request.conversation);
+        }
+        if let Err(problem) = checked {
             return out.push(Request::CompoundRefused {
                 reply_to: request.reply_to,
                 at: u32::try_from(at).expect("bounded operations"),
@@ -190,7 +203,7 @@ pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound
     let staged = admission.staged;
     let reroute = !staged.moved.is_empty();
     for plan in staged.plans.into_boxed() {
-        apply(domain, env, request.by, plan, out);
+        apply(domain, env, context.by, plan, out);
     }
     if reroute {
         crate::moving::reroute(domain, env, out);
@@ -199,7 +212,7 @@ pub(crate) fn compound(domain: &mut Domain, env: &Env<Limits>, request: Compound
 }
 
 /// Authenticated project and funding context shared by all compound operations.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CompoundContext {
     pub by: Party,
     pub project: u32,
@@ -318,11 +331,33 @@ impl<'a> CompoundAdmission<'a> {
         context: CompoundContext,
         operation: Operation,
     ) -> Result<(), Box<Problem>> {
+        self.check_for(env, context, operation, None)
+    }
+
+    fn check_for(
+        &mut self,
+        env: &Env<Limits>,
+        context: CompoundContext,
+        operation: Operation,
+        conversation: Option<u64>,
+    ) -> Result<(), Box<Problem>> {
         let number = operation.task();
+        let mut moving_as = context.by;
+        let allowed = if let Some(chat) = conversation {
+            match close_actor(self.domain, chat, context, &operation) {
+                Some(actor) => {
+                    moving_as = actor;
+                    true
+                }
+                None => false,
+            }
+        } else {
+            maker_allowed(context.by, context.project, &operation, self.domain)
+        };
         if self.staged.plans.len() >= self.bound {
             return Err(Box::new(Problem::new(None, Refusal::Batch)));
         }
-        let problem = if !maker_allowed(context.by, context.project, &operation, self.domain) {
+        let problem = if !allowed {
             Some(Refusal::Reference)
         } else if !self.domain.ready() {
             Some(Refusal::NotReady)
@@ -338,11 +373,41 @@ impl<'a> CompoundAdmission<'a> {
         if let Some(why) = problem {
             return Err(Box::new(Problem::new(Some(number), why)));
         }
-        let plan = check(self.domain, &self.staged, env, context, operation)?;
+        let plan = check(self.domain, &self.staged, env, CompoundContext { by: moving_as, ..context }, operation)?;
         self.staged.check_placed_change(&plan)?;
         self.staged.after(self.domain, &env.limits, &plan);
         assert!(self.staged.plans.push(plan).is_ok(), "operation bound");
         Ok(())
+    }
+}
+
+// A deployment's close can move only a direct delegate its conversation's person funds.
+fn close_actor(domain: &Domain, task: u64, context: CompoundContext, operation: &Operation) -> Option<Party> {
+    let chat = domain.task(task)?;
+    let Party::Person(person) = chat.requester else { return None };
+    if !chat.flags.conversation
+        || chat.project != context.project
+        || !crate::moving::mutable(&chat.phase)
+        || context.by != (Party::Deployment { project: chat.project })
+    {
+        return None;
+    }
+    let subject = domain.task(operation.task())?;
+    let delegate = subject.requester == Party::Task(task) && chat.delegates.contains(&subject.number);
+    match operation {
+        Operation::Cancel(_) if subject.number == task || delegate => Some(context.by),
+        Operation::Move(_) if delegate => match subject.funder {
+            Funder::Pool { project, person: funds, .. } if project == chat.project && person == funds => {
+                Some(Party::Person(person))
+            }
+            Funder::Pool { .. } | Funder::Task(_) | Funder::Period { .. } | Funder::Recurring { .. } => None,
+        },
+        Operation::Cancel(_)
+        | Operation::Move(_)
+        | Operation::Amend(_)
+        | Operation::Release(_)
+        | Operation::Message(_)
+        | Operation::Stop { .. } => None,
     }
 }
 

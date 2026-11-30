@@ -464,6 +464,7 @@ pub(crate) fn decide(
         EscalationOutcome::Stale | EscalationOutcome::NoFurther | EscalationOutcome::Limit => false,
     };
     if changed {
+        let question = crate::run::ends::question_at(domain, number);
         let task = task_mut(domain, number).expect("decision validated live task");
         match decision {
             EscalationDecision::Release => {
@@ -487,8 +488,8 @@ pub(crate) fn decide(
                     Was::Active(active) => Phase::Active(active),
                     Was::Closing(closing) => Phase::Closing(closing),
                 };
-                task.record.phase =
-                    crate::run::ends::for_record(&task.record).amended(task.record.executor, task.record.phase.clone());
+                task.record.phase = crate::run::ends::for_question(&task.record, question)
+                    .amended(task.record.executor, task.record.phase.clone());
             }
             EscalationDecision::Reject { reason } => {
                 task.record.escalation = Escalation::Rejected { revision, by, reason }

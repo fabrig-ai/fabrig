@@ -48,6 +48,15 @@ pub(crate) fn question_entry(
     })
 }
 
+fn person_question(row: &tasks::TaskRecord, message: u64, person: u64) -> bool {
+    for credit in &row.questions {
+        if credit.number == message && credit.asked == tasks::Party::Person(person) {
+            return true;
+        }
+    }
+    false
+}
+
 fn matches_person(party: tasks::Party) -> bool {
     match party {
         tasks::Party::Person(_) => true,
@@ -254,7 +263,11 @@ impl Core {
         match row.requester {
             tasks::Party::Person(person) => {
                 for line in &row.question_lines {
-                    if line.answer.is_some() || (self.person_answers && self.question_requester(row).is_none()) {
+                    if line.answer.is_some()
+                        || (self.person_answers
+                            && self.question_requester(row).is_none()
+                            && !person_question(row, line.message, person))
+                    {
                         continue;
                     }
                     let mut at = None;

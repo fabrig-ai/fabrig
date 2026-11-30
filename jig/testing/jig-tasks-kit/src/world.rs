@@ -663,6 +663,7 @@ impl World {
             | Event::DecideSettingsProposal { .. }
             | Event::WithdrawProposal { .. }
             | Event::StalledProposal { .. }
+            | Event::CloseConversation { .. }
             | Event::CarvePool { .. }
             | Event::ResizePool { .. }
             | Event::ResizePeriod { .. }
@@ -779,6 +780,7 @@ impl World {
             | Event::MoveToNewest { .. }
             | Event::Move { .. }
             | Event::Compound { .. }
+            | Event::CloseConversation { .. }
             | Event::Propose { .. }
             | Event::ProposePerson { .. }
             | Event::WithdrawPersonProposal { .. }

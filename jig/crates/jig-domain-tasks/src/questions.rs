@@ -347,7 +347,10 @@ pub(crate) fn person_question(
     word: Word,
     out: &mut Queue<Request>,
 ) {
-    let Some(recipient) = record(domain, task) else { return refused(reply_to, Some(task), Refusal::Unknown, out) };
+    let destination = domain.question_destination(task, word.from);
+    let Some(recipient) = record(domain, destination) else {
+        return refused(reply_to, Some(task), Refusal::Unknown, out);
+    };
     if recipient.requester != Party::Person(person) || word.kind != MessageKind::Question {
         return refused(reply_to, Some(task), Refusal::Reference, out);
     }
@@ -519,7 +522,7 @@ fn party_answer(
     word.eligible = if ticket.asked == asker {
         ticket.first.party() == row.requester
     } else {
-        Party::Task(ticket.asked) == row.requester
+        domain.question_is_for(row.requester, Party::Task(ticket.asked))
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, asker, word, crate::inbox::Admission::RoomKept)
         .ok_or(Refusal::Read)?;

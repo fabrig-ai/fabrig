@@ -440,7 +440,12 @@ fn defer_creation(
 // Direct-answer authority stays inside the core's question admission.
 fn question_event(core: &Core, event: tasks::Event) -> tasks::Event {
     if let tasks::Event::Message { reply_to, project, operation: tasks::Message { task, word } } = event {
-        let person = match core.tasks.task(task) {
+        let destination = if word.kind == tasks::MessageKind::Question {
+            core.tasks.question_destination(task, word.from)
+        } else {
+            task
+        };
+        let person = match core.tasks.task(destination) {
             Some(row) => core.question_requester(row),
             None => None,
         };

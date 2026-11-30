@@ -358,6 +358,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Lift { .. }
         | tasks::Event::MoveToNewest { .. }
         | tasks::Event::Compound { .. }
+        | tasks::Event::CloseConversation { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }
         | tasks::Event::Kinds { .. }

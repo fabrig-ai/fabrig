@@ -21,6 +21,17 @@ pub(crate) struct Creation {
     pub beneath: Option<u64>,
     pub batch: Box<[people::Member]>,
 }
+impl Creation {
+    fn task_funder(&self) -> Option<u64> {
+        for member in &self.batch {
+            if member.recipes.is_some() {
+                return None;
+            }
+        }
+        self.beneath
+    }
+}
+
 pub(crate) fn create_request(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, mut creation: Creation) {
     let request = creation.request;
     if core.fill >= env.limits.fill_mark {
@@ -120,7 +131,7 @@ pub(crate) fn checked(
             }
         }
         let mut new = new_task(core, env, creation, member, first, members.len(), proposing, effective)?;
-        if let Some(task) = creation.beneath
+        if let Some(task) = creation.task_funder()
             && new.deadline == tasks::Deadline::Named
             && new.authority.budget.deadline.is_none()
         {
@@ -178,7 +189,7 @@ pub(crate) fn checked(
     if proposing {
         super::propose::allowed(core, *project, delegates.into_boxed())?;
     } else {
-        let (pool, tasks_left, creator) = match creation.beneath {
+        let (pool, tasks_left, creator) = match creation.task_funder() {
             Some(task) => {
                 let context = core.tasks.delegation(task).ok_or(people::Refusal::Unknown)?;
                 (context.numbers, context.tasks_left, Some(crate::translate::tasks_authority(&context.authority)))
@@ -212,7 +223,7 @@ pub(crate) fn checked(
             return Err(refusal);
         }
         let policy = core.authority.policy(*project).expect("checked project");
-        if creation.beneath.is_none() && core.period_budget(*project) > policy.period_spend {
+        if creation.task_funder().is_none() && core.period_budget(*project) > policy.period_spend {
             return Err(people::Refusal::Authority {
                 lacking: people::Lack::Budget { needs: core.period_budget(*project), left: policy.period_spend },
                 proposable: None,
@@ -586,7 +597,7 @@ fn budget(core: &Core, creation: &mut Creation) -> Result<Option<(u32, u64)>, pe
                 .ok_or(people::Refusal::Limit { which: people::LimitKind::Arithmetic })?;
         }
     }
-    let pool = match creation.beneath {
+    let pool = match creation.task_funder() {
         Some(task) => core.tasks.task(task).ok_or(people::Refusal::Unknown)?.numbers,
         None => core.person_pool(creation.project, creation.person).1,
     };
@@ -618,7 +629,7 @@ pub(crate) fn symbols(batch: &[people::Member]) -> Box<[Box<[people::Symbol]>]> 
 }
 
 fn funder(core: &Core, creation: &Creation) -> tasks::Funder {
-    match creation.beneath {
+    match creation.task_funder() {
         Some(task) => tasks::Funder::Task(task),
         None => tasks::Funder::Pool {
             project: creation.project,

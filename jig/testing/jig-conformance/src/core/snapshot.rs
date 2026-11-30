@@ -61,6 +61,12 @@ pub(super) fn project(records: &BTreeMap<core::Key, &core::Record>) -> r::Snapsh
             }
             core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) => {
                 snapshot.tasks.insert(row.number, super::task(row, records));
+                if row.work == row.number
+                    && let tasks::Party::Task(_) = row.requester
+                    && let tasks::Funder::Pool { person, .. } = row.funder
+                {
+                    snapshot.party_work.insert(row.number, person);
+                }
                 if let tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), entry, .. } =
                     row.escalation
                 {

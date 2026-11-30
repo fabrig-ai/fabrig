@@ -85,7 +85,7 @@ fn a_gathering_is_active_but_never_due_for_a_step() {
 
 #[test]
 fn a_gathering_refuses_departures_from_its_shape_without_making_anything() {
-    for case in 0..9 {
+    for case in 0..10 {
         let mut world = World::new(931, t::Limits { result_bytes: 64, ..LIMITS });
         let mut new = gathering();
         let mut creator = PERSON_PARTY;
@@ -102,7 +102,7 @@ fn a_gathering_refuses_departures_from_its_shape_without_making_anything() {
                 assert_eq!(world.make(PERSON_PARTY, vec![task(2, &[])]), Reply::Made(vec![2]));
                 new.dependencies = Box::new([2]);
             }
-            5 => {
+            5 | 9 => {
                 assert_eq!(world.make(PERSON_PARTY, vec![task(2, &[])]), Reply::Made(vec![2]));
                 creator = Party::Task(2);
                 new.funder = Funder::Task(2);
@@ -114,7 +114,8 @@ fn a_gathering_refuses_departures_from_its_shape_without_making_anything() {
             8 => new.spec.parameters = Box::new([t::Parameter::Number { name: 1, value: 1 }]),
             _ => unreachable!(),
         }
-        assert!(matches!(world.make(creator, vec![new]), Reply::Refused(_)), "case {case}");
+        let maker = if case == 5 { Some(PERSON) } else { None };
+        assert!(matches!(world.make_with_maker(creator, maker, vec![new]), Reply::Refused(_)), "case {case}");
         assert!(!world.records.contains_key(&t::Key::Live(1)), "case {case}");
     }
 }
@@ -445,4 +446,120 @@ fn a_cancelled_closer_holds_its_gathering_until_the_requester_cancels() {
     cancel(&mut world, GATHERING);
     world.settle(GATHERING);
     assert!(matches!(world.results[&GATHERING], t::Ending::Cancelled { .. }));
+}
+
+fn recipe(name: &[u8], member: &t::New) -> t::Recipe {
+    let executor = match member.executor {
+        Executor::Agent { charter } => t::RecipeExecutor::Agent(t::RecipeCharter::Deployment(charter)),
+        Executor::Procedure { connector, code } => t::RecipeExecutor::Procedure { connector, code },
+        other => panic!("not an executor in these recipes: {other:?}"),
+    };
+    t::Recipe {
+        name: name.into(),
+        template: t::RecipeTemplate {
+            executor,
+            contract: member.contract.clone(),
+            flags: member.flags,
+            label: member.label,
+            shallower: 1,
+            budget: t::TemplateBudget::Given,
+            deadline: t::TemplateDeadline::Given,
+            tracked: None,
+            grace: None,
+            llm: None,
+            resources: Box::new([]),
+            wake: None,
+        },
+        delegates: Box::new([]),
+        gathers: None,
+        parameters: Box::new([]),
+    }
+}
+
+fn work(member: &mut t::New, set: &[u8], recipes: Box<[t::Recipe]>) {
+    member.recipe = Some(recipes[0].name.clone());
+    member.recipes = Some(Box::new(t::Recipes {
+        name: set.into(),
+        source: Box::new([]),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes,
+    }));
+}
+
+#[test]
+fn an_independent_work_uses_its_own_edges_without_spending_its_parents_edge() {
+    const EXIT: &[u8] = b"exit";
+    const JOIN: &[u8] = b"join";
+    for in_work in [false, true] {
+        let mut world = World::new(940, t::Limits { result_bytes: 64, ..LIMITS });
+        world.carve_pool(0, 1_000);
+        let mut parent = task(1, &[]);
+        let mut ordinary = child(4);
+        ordinary.authority.delegation.depth = 1;
+        if in_work {
+            let mut start = recipe(b"chat", &parent);
+            start.delegates = Box::new([t::recipes::Edge { recipe: EXIT.into(), at_most: Some(1) }]);
+            ordinary.recipe = Some(EXIT.into());
+            work(&mut parent, b"chat", Box::new([start, recipe(EXIT, &ordinary)]));
+        }
+        let mut independent = gathering();
+        independent.number = 2;
+        independent.authority.delegation.depth = 2;
+        independent.funder = Funder::Pool { project: 1, person: PERSON, period: 0 };
+        let mut start = recipe(EXIT, &independent);
+        start.gathers = Some(JOIN.into());
+        let mut joined = child(3);
+        joined.funder = Funder::Task(2);
+        joined.authority.delegation.depth = 1;
+        joined.recipe = Some(JOIN.into());
+        work(&mut independent, b"hand-it-over", Box::new([start, recipe(JOIN, &joined)]));
+
+        assert_eq!(world.make(PERSON_PARTY, vec![parent]), Reply::Made(vec![1]));
+        assert_eq!(world.make_with_maker(Party::Task(1), Some(PERSON), vec![independent]), Reply::Made(vec![2]));
+        let root = world.record(2);
+        assert_eq!(
+            (root.work, root.recipe.as_deref(), root.requester, root.root, root.depth),
+            (2, Some(EXIT), Party::Task(1), 1, 1)
+        );
+        assert_eq!(world.record(1).made, 2);
+        assert!(world.record(1).recipe_counts.is_empty());
+        assert_eq!(world.make(Party::Task(2), vec![joined]), Reply::Made(vec![3]));
+        assert_eq!(world.record(3).work, 2);
+        assert_eq!(world.make(Party::Task(1), vec![ordinary]), Reply::Made(vec![4]));
+        assert_eq!(world.record(4).work, u64::from(in_work));
+    }
+}
+
+#[test]
+fn a_run_and_a_procedure_step_cannot_start_their_own_work() {
+    for procedure in [false, true] {
+        let mut world = World::new(941, LIMITS);
+        let mut parent = task(1, &[]);
+        if procedure {
+            parent.executor = Executor::Procedure { connector: 1, code: 1 };
+        }
+        let mut nested = child(2);
+        let start = recipe(b"start", &nested);
+        work(&mut nested, b"nested", Box::new([start]));
+        assert_eq!(world.make(PERSON_PARTY, vec![parent]), Reply::Made(vec![1]));
+        let reply = if procedure {
+            response(&mut world, |reply_to| Event::Procedure {
+                reply_to,
+                task: 1,
+                step: 1,
+                read: None,
+                reads_project: false,
+                decision: t::ProcedureDecision {
+                    batch: Box::new([nested]),
+                    ..t::ProcedureDecision::new(t::StepEnd::Wait)
+                },
+            })
+        } else {
+            world.make_with_maker(Party::Task(1), None, vec![nested])
+        };
+        assert!(matches!(&reply, Reply::Refused(problem) if problem.recipe.is_some()), "{procedure}: {reply:?}");
+        assert!(!world.records.contains_key(&t::Key::Live(2)));
+        assert!(!world.records.contains_key(&t::Key::Work(2)));
+    }
 }

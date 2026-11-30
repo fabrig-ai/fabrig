@@ -27,6 +27,7 @@ struct Row {
 enum Fact {
     Newest(u32),
     Task(u64, Box<r::Task>),
+    PartyWork(u64, u64),
     PlacedHold(u64, r::PlacedHold),
     ReadPosition((u64, u64), u64),
     Writer(r::Name, u64, u64),
@@ -44,6 +45,9 @@ impl Fact {
             Self::Newest(value) => snapshot.newest = snapshot.newest.max(*value),
             Self::Task(key, value) => {
                 snapshot.tasks.insert(*key, (**value).clone());
+            }
+            Self::PartyWork(task, person) => {
+                snapshot.party_work.insert(*task, *person);
             }
             Self::PlacedHold(key, value) => {
                 snapshot.placed_holds.insert(*key, *value);
@@ -76,6 +80,7 @@ impl Row {
             facts.push(Fact::Newest(snapshot.newest));
         }
         facts.extend(snapshot.tasks.into_iter().map(|(key, value)| Fact::Task(key, Box::new(value))));
+        facts.extend(snapshot.party_work.into_iter().map(|(task, person)| Fact::PartyWork(task, person)));
         facts.extend(snapshot.placed_holds.into_iter().map(|(key, value)| Fact::PlacedHold(key, value)));
         facts.extend(snapshot.read_positions.into_iter().map(|(key, value)| Fact::ReadPosition(key, value)));
         facts.extend(snapshot.writers.into_iter().map(|(name, task, attempt)| Fact::Writer(name, task, attempt)));

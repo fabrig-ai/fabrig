@@ -206,7 +206,7 @@ fn oldest(domain: &Domain, row: &TaskRecord) -> Option<OpenQuestion> {
         || !row.wake.questions
         || row.question_lines.is_empty()
         || !crate::words::keeping(domain, row)
-        || !crate::run::ends::for_record(row).finishes_alone()
+        || !crate::run::ends::for_record(domain, row).finishes_alone()
     {
         return None;
     }

@@ -721,6 +721,7 @@ pub(crate) fn apply_amend(
     }
     let was_kept = crate::run::ends::kept(domain, number).blocks_claims();
     let was_queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
+    let question = crate::run::ends::question_at(domain, number);
     let task = task_mut(domain, number).expect("amendment task live");
     if let Some(tracked) = amendment.tracked {
         task.record.tracked = match tracked {
@@ -776,7 +777,7 @@ pub(crate) fn apply_amend(
         task.record.due_reason = crate::Why::Narrowed;
     }
     task.record.phase =
-        crate::run::ends::for_record(&task.record).amended(task.record.executor, task.record.phase.clone());
+        crate::run::ends::for_question(&task.record, question).amended(task.record.executor, task.record.phase.clone());
     let queued = crate::holds::queued(domain, record(domain, number).expect("amendment task live"));
     if was_queued && !queued {
         crate::holds::leave(domain, number);
@@ -1167,6 +1168,7 @@ pub(crate) fn apply_release(
             again: again.expect("uncertain choice preflighted"),
         });
     }
+    let question = crate::run::ends::question_at(domain, number);
     let task = task_mut(domain, number).expect("entrance found live task");
     task.record.news_wait = None;
     task.quiet_wake = None;
@@ -1181,7 +1183,7 @@ pub(crate) fn apply_release(
     };
     let keeps_place = crate::holds::kept_place(&task.record);
     task.record.narrowing |= crate::run::run_attempt(&next).is_some();
-    task.record.phase = crate::run::ends::for_record(&task.record).amended(task.record.executor, next);
+    task.record.phase = crate::run::ends::for_question(&task.record, question).amended(task.record.executor, next);
     task.record.due_reason = why;
     if task.record.phase == Phase::Waiting && !circle && !keeps_place {
         task.record.hold_wait_since = None;

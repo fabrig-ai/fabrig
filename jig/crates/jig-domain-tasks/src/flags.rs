@@ -29,7 +29,7 @@ pub fn shaped(flags: Flags, executor: crate::Executor) -> bool {
 }
 
 /// Requester authority uses the existing requester, never a new cancel right.
-pub(crate) fn valid(flags: Flags, executor: crate::Executor, requester: crate::Party) -> bool {
+pub(crate) fn valid(flags: Flags, executor: crate::Executor, requester: crate::Party, work_root: bool) -> bool {
     if !shaped(flags, executor) {
         return false;
     }
@@ -40,6 +40,7 @@ pub(crate) fn valid(flags: Flags, executor: crate::Executor, requester: crate::P
     }
     match requester {
         crate::Party::Person(number) => number != 0,
-        crate::Party::Task(_) | crate::Party::Deployment { .. } => false,
+        crate::Party::Task(_) => work_root && crate::gathering::executor(executor),
+        crate::Party::Deployment { .. } => false,
     }
 }

@@ -575,6 +575,13 @@ pub enum Event {
         pool_budget: u64,
         period_budget: u64,
     },
+    /// The deployment closes one person's conversation. Candidate moves that cannot be made become cancellations.
+    CloseConversation {
+        reply_to: ReplyTo,
+        task: u64,
+        operations: List<crate::Operation>,
+        context: crate::CompoundContext,
+    },
     /// Latest connector admission rule for this individual resource.
     Resource {
         name: Name,

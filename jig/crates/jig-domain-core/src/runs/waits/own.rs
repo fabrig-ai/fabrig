@@ -190,7 +190,7 @@ impl Own {
         for credit in &row.questions {
             let Some((holder, at)) = question_place(core, row, credit) else { continue };
             let Holder::Task(answerer) = holder else { continue };
-            if credit.offer.is_none() && credit.asked != row.requester {
+            if credit.offer.is_none() && !core.tasks.question_is_for(row.requester, credit.asked) {
                 continue;
             }
             let since = core.wait_since(WaitKind::Question, at);

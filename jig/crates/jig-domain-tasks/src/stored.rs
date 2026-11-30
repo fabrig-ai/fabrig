@@ -358,8 +358,8 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
         let phase = row.phase.clone();
         match phase {
             Phase::Active(Active::Due | Active::Preparing) => {
+                let next = crate::run::ends::for_record(domain, row).amended(row.executor, Phase::Active(Active::Due));
                 let row = &mut task_mut(domain, number).expect("restored name exists").record;
-                let next = crate::run::ends::for_record(row).amended(row.executor, Phase::Active(Active::Due));
                 let changed = row.phase != next;
                 row.phase = next;
                 let due = row.phase == Phase::Active(Active::Due);

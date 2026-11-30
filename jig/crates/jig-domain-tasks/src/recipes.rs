@@ -273,11 +273,23 @@ impl Domain {
             Party::Task(number) => record(self, number),
             Party::Person(_) | Party::Deployment { .. } => None,
         };
-        let (recipes, depth) = match parent {
-            Some(parent) => (self.work(parent.number), Some(parent.authority.delegation.depth)),
-            None => (None, role_depth),
-        };
         for (at, new) in batch.iter().enumerate() {
+            let own = new.recipes.as_deref();
+            if parent.is_some() && own.is_some() && (origin != RecipeOrigin::Party || batch.len() != 1) {
+                let why = if origin == RecipeOrigin::Party {
+                    b"a work started beneath a task has one member".as_slice()
+                } else {
+                    b"only a work's root can carry recipes".as_slice()
+                };
+                return Err(crate::Problem::recipe(Some(new.number), denied(own, None, new.recipe.as_deref(), why)));
+            }
+            let (parent, recipes, depth) = if own.is_none()
+                && let Some(parent) = parent
+            {
+                (Some(parent), self.work(parent.number), Some(parent.authority.delegation.depth))
+            } else {
+                (None, None, role_depth)
+            };
             if let Err(words) =
                 check(limits, parent, recipes, origin, batch.get(..at).expect("prior batch members"), new, depth)
             {
@@ -304,7 +316,7 @@ fn check(
         Some(parent) => parent.recipe.as_deref(),
         None => None,
     };
-    if own.is_some() && (inherited.is_some() || origin == RecipeOrigin::Procedure) {
+    if own.is_some() && origin == RecipeOrigin::Procedure {
         return Err(denied(recipes, from, asked, b"only a work's root can carry recipes"));
     }
     let Some(recipes) = recipes else {
@@ -552,6 +564,9 @@ pub(crate) fn record_made(limits: &Limits, parent: &mut TaskRecord, batch: &[New
         counts.push(entry.clone()).expect("kept recipe counts fit");
     }
     for member in batch {
+        if member.recipes.is_some() {
+            continue;
+        }
         let Some(recipe) = member.recipe.as_deref() else { continue };
         let mut found = false;
         for at in 0..counts.len() {

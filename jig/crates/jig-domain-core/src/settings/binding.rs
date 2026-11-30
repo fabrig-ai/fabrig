@@ -48,9 +48,12 @@ impl Core {
         recipe: Option<&[u8]>,
         recipes: Option<&tasks::Recipes>,
     ) -> Result<Option<tasks::CharterBinding>, BindingFault> {
-        let (work, revision) = match creator {
-            Some(creator) => (self.tasks.work(creator), self.tasks.work_charters(creator)),
-            None => (None, None),
+        let (work, revision) = if let Some(creator) = creator
+            && recipes.is_none()
+        {
+            (self.tasks.work(creator), self.tasks.work_charters(creator))
+        } else {
+            (None, None)
         };
         let revision = revision.unwrap_or(self.project_charters(project));
         if let (Some(recipes), Some(recipe)) = (work.or(recipes), recipe)
