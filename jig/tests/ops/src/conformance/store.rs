@@ -177,7 +177,7 @@ impl Durable for Store {
         conformance::Store {
             applied: self.applied,
             pending,
-            rows: if rows { self.core_rows() } else { BTreeMap::new() },
+            rows: if rows { self.core_rows().into() } else { conformance::Rows::default() },
             effects: if rows { super::observations::effects(self) } else { conformance::Effects::default() },
         }
     }

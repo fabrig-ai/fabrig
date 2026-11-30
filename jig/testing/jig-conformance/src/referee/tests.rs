@@ -79,12 +79,12 @@ fn a_projectless_task_has_only_stripped_deployment_authority() {
         inbox: vec![],
         proposal: None,
     };
-    let observe = |task| {
+    let observe = |task: Task| {
         Referee::new(policy.clone()).observe(
             0,
             Observed::Durable {
                 number: 1,
-                snapshot: Snapshot { tasks: BTreeMap::from([(1, task)]), ..Snapshot::default() },
+                snapshot: Snapshot { tasks: BTreeMap::from([(1, task.into())]), ..Snapshot::default() },
             },
         )
     };
@@ -196,7 +196,7 @@ fn procedure_and_projection_keys_are_judged_as_distinct_effects() {
             0,
             Observed::Durable {
                 number: 1,
-                snapshot: Snapshot { tasks: BTreeMap::from([(1, task)]), decisions, ..Snapshot::default() },
+                snapshot: Snapshot { tasks: BTreeMap::from([(1, task.into())]), decisions, ..Snapshot::default() },
             },
         )
         .expect("both named decisions are authorized");

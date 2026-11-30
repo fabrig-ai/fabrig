@@ -143,6 +143,10 @@ fn phase(value: &tasks::Phase) -> r::Phase {
 /// Translate a durable task row, resolving a named executor from stored project roles.
 #[must_use]
 pub fn task(value: &tasks::TaskRecord, records: &BTreeMap<core::Key, &core::Record>) -> r::Task {
+    task_with_roles(value, || records.get(&core::Key::People(people::Key::Roles(value.project))).copied())
+}
+
+fn task_with_roles<'a>(value: &tasks::TaskRecord, roles: impl FnOnce() -> Option<&'a core::Record>) -> r::Task {
     r::Task {
         settings: r::SettingsRevision { task: value.settings.task, run: value.settings.run },
         tracked: value.tracked.is_some(),
@@ -155,9 +159,7 @@ pub fn task(value: &tasks::TaskRecord, records: &BTreeMap<core::Key, &core::Reco
             tasks::Executor::Agent { charter } => (0, charter),
             tasks::Executor::Procedure { code, .. } => (1, code),
             tasks::Executor::Person(tasks::PersonAddress::Role(role)) => (2, role),
-            tasks::Executor::Person(tasks::PersonAddress::Person(person)) => {
-                named_executor(person, records.get(&core::Key::People(people::Key::Roles(value.project))).copied())
-            }
+            tasks::Executor::Person(tasks::PersonAddress::Person(person)) => named_executor(person, roles()),
         },
         budget: value.numbers.budget,
         spent: value.numbers.spent,
@@ -228,7 +230,7 @@ impl SeenFence {
     fn new(store: &Store<'_>, person: u64, seen: people::Seen) -> Self {
         let mut current = 0;
         let mut ended = false;
-        let records = store.rows.values().copied().chain(store.pending.iter().flat_map(|pending| {
+        let records = store.rows.values().chain(store.pending.iter().flat_map(|pending| {
             pending.writes.iter().filter_map(|write| match write {
                 Write::Save(record) => Some(*record),
                 Write::Other
@@ -477,7 +479,7 @@ impl Observer {
         if carrying.is_none()
             && let ops::Actor::Party { reply: reply_to, sign_in, key } = &mut act.by
         {
-            let person = store.rows.values().copied().find_map(|row| match row {
+            let person = store.rows.values().find_map(|row| match row {
                 core::Record::People(people::Stored::SignIn { number, person, .. }) if number == sign_in => {
                     Some(*person)
                 }
@@ -603,6 +605,40 @@ impl Observer {
         }
     }
 
+    /// Resolve the durable holdings against independent roles. Avoid detaching
+    /// a shared policy when the complete effective scopes and accepters agree.
+    fn project_holdings(&mut self, project: u32, holdings: &[people::Holding]) {
+        let members = || {
+            holdings.iter().filter_map(|holding| {
+                let role = (project, holding.role.number());
+                self.roles.get(&role).map(|scope| {
+                    let accepts = self.decisions_by_role.get(&role).is_some_and(|bits| bits & 2 != 0);
+                    ((project, holding.person), scope, accepts)
+                })
+            })
+        };
+        let range = (project, 0)..=(project, u64::MAX);
+        let current = &self.referee.policy;
+        if members().map(|(key, scope, _)| (key, scope)).eq(current.people.range(range.clone()).map(|(k, v)| (*k, v)))
+            && members()
+                .filter_map(|(key, _, accepts)| accepts.then_some(key))
+                .eq(current.effect_accepters.range(range).copied())
+        {
+            return;
+        }
+        let policy = &mut *self.referee.policy;
+        policy.people.retain(|(number, _), _| *number != project);
+        policy.effect_accepters.retain(|(number, _)| *number != project);
+        // In particular, unordered or repeated holdings fall back to the same
+        // ordered writes: the last scope wins, and accepting roles accumulate.
+        for (key, scope, accepts) in members() {
+            policy.people.insert(key, scope.clone());
+            if accepts {
+                policy.effect_accepters.insert(key);
+            }
+        }
+    }
+
     /// Compare the cold store with the receipts that outside observers saw.
     pub fn cold(&mut self, now: u64, store: &Store<'_>) -> Result<(), String> {
         self.cold_receipts(now, store, false)
@@ -625,7 +661,6 @@ impl Observer {
         let mut receipts: BTreeSet<_> = store
             .rows
             .values()
-            .copied()
             .filter_map(|row| match row {
                 core::Record::Tasks(tasks::Stored::Live(value) | tasks::Stored::Ended(value)) => {
                     Some(r::Receipt::Task(value.number))
@@ -650,7 +685,7 @@ impl Observer {
                 | core::Record::Notes(_)
                 | core::Record::Accounts(_) => None,
             })
-            .chain(store.rows.values().copied().filter_map(|row| match row {
+            .chain(store.rows.values().filter_map(|row| match row {
                 core::Record::Tasks(tasks::Stored::Ended(value)) => Some(r::Receipt::Ended(value.number)),
                 core::Record::Core(_)
                 | core::Record::Tasks(_)
@@ -661,7 +696,7 @@ impl Observer {
             .collect();
         if all {
             receipts.extend(store.effects.receipts.iter().cloned());
-            for row in store.rows.values().copied() {
+            for row in store.rows.values() {
                 match row {
                     core::Record::People(people::Stored::SignIn { number, .. }) => {
                         receipts.insert(r::Receipt::SignIn(*number));
@@ -820,7 +855,7 @@ impl Observer {
         }
         // Apply only an externally requested policy edit whose durable answer
         // says it succeeded. Saved policy carriers are never an authority oracle.
-        for row in store.rows.values().copied() {
+        for row in store.rows.values() {
             if let core::Record::People(people::Stored::Answer {
                 key,
                 outcome: people::Outcome::PolicyChanged { .. },
@@ -833,7 +868,10 @@ impl Observer {
             }
         }
         self.discarded.clear();
-        let mut snapshot = self.projection.snapshot(store.applied, &store.rows);
+        let mut snapshot =
+            self.projection.snapshot_by(store.applied, store.rows.iter().map(|(key, row)| (key.clone(), row)), |key| {
+                store.rows.get(key)
+            });
         snapshot.naming.extend(store.effects.naming.iter().cloned());
         snapshot.receipts.extend(store.effects.receipts.iter().cloned());
         snapshot.attempts.extend(store.effects.attempts.iter().map(|(key, value)| (*key, *value)));
@@ -848,7 +886,7 @@ impl Observer {
         let mut task_acceptances = Vec::new();
         let mut words = Vec::new();
         let mut reached = Vec::new();
-        for row in store.rows.values().copied() {
+        for row in store.rows.values() {
             match row {
                 core::Record::Tasks(tasks::Stored::Live(value) | tasks::Stored::Ended(value)) => {
                     if matches!(
@@ -895,20 +933,7 @@ impl Observer {
                     }
                 }
                 core::Record::People(people::Stored::Roles { project, holdings }) => {
-                    self.referee.policy.people.retain(|(number, _), _| number != project);
-                    self.referee.policy.effect_accepters.retain(|(number, _)| number != project);
-                    for holding in holdings {
-                        if let Some(scope) = self.roles.get(&(*project, holding.role.number())) {
-                            self.referee.policy.people.insert((*project, holding.person), scope.clone());
-                            if self
-                                .decisions_by_role
-                                .get(&(*project, holding.role.number()))
-                                .is_some_and(|bits| bits & 2 != 0)
-                            {
-                                self.referee.policy.effect_accepters.insert((*project, holding.person));
-                            }
-                        }
-                    }
+                    self.project_holdings(*project, holdings);
                 }
                 core::Record::People(people::Stored::Answer { intent, outcome, .. }) => {
                     if let Some(jig_domain_contract::ops::Op::Message {

@@ -147,7 +147,15 @@ pub(crate) fn verify_projection(store: &Store, observer: &jig_conformance::core:
         return;
     };
     let view = store.view(true);
-    let mut expected = core::snapshot(&view.rows);
+    let whole = store
+        .rows
+        .iter()
+        .filter_map(|(key, row)| match (key, row) {
+            (temper_engine_domain::Key::Core(key), temper_engine_domain::Record::Core(row)) => Some((key.clone(), row)),
+            _ => None,
+        })
+        .collect();
+    let mut expected = core::snapshot(&whole);
     // The observer adds connector facts and live receipt/acceptance fences
     // to its raw projection; those are tested separately from the row feed.
     expected.naming.extend(view.effects.naming);

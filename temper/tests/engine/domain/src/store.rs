@@ -237,17 +237,14 @@ impl jig_conformance::Durable for Store {
             })
             .collect();
         let (rows, effects) = if rows {
-            let rows = self
-                .rows
-                .iter()
-                .filter_map(|(key, value)| match (key, value) {
-                    (Key::Core(key), Record::Core(row)) => Some((key.clone(), row)),
-                    _ => None,
-                })
-                .collect();
+            let rows = core::Rows::ordered(self.rows.iter().filter_map(|(key, value)| match (key, value) {
+                // Key::Core preserves its inner key's order.
+                (Key::Core(key), Record::Core(row)) => Some((key, row)),
+                _ => None,
+            }));
             (rows, self.evidence.borrow_mut().at(self))
         } else {
-            (BTreeMap::new(), core::Effects::default())
+            (core::Rows::default(), core::Effects::default())
         };
         core::Store { applied: self.applied, rows, pending, effects }
     }

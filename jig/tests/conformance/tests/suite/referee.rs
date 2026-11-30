@@ -98,6 +98,94 @@ fn an_observer_finding_reaches_the_harness_with_seed_and_trace() {
 }
 
 #[test]
+fn an_ordered_commit_view_refuses_an_overdrawn_funding_row() {
+    use jig_conformance::{Durable, core as evidence};
+    use jig_domain_core as core;
+    use jig_domain_tasks as tasks;
+    use jig_test_domain as root;
+
+    let mut world = actions::world(31, false);
+    world.drain().expect("faithful startup");
+    let (key, ledger) = world
+        .store
+        .rows
+        .iter()
+        .find_map(|(key, row)| match row {
+            root::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(ledger))) => Some((key.clone(), *ledger)),
+            _ => None,
+        })
+        .expect("funding ledger");
+    let mut overdrawn = ledger;
+    overdrawn.numbers.spent = ledger.numbers.budget + 1;
+    let row = core::Record::Tasks(tasks::Stored::Ledger(overdrawn));
+    let applied = world.store.applied + 1;
+    world
+        .peers
+        .observer
+        .submitted(
+            Some(evidence::Commit { number: applied, writes: vec![evidence::Write::Save(&row)] }),
+            Vec::new(),
+            || world.store.view(true),
+        )
+        .expect("submit funding row");
+    world.store.rows.insert(key, root::Record::Core(row));
+    world.store.applied = applied;
+    let mut view = world.store.view(false);
+    view.rows = evidence::Rows::ordered(world.store.rows.iter().filter_map(|(key, row)| match (key, row) {
+        (root::Key::Core(key), root::Record::Core(row)) => Some((key, row)),
+        _ => None,
+    }));
+    let now = world.clock().now;
+    world.peers.observer.durable(now, &view).expect("translate the written ledger");
+    let failure = world
+        .peers
+        .observer
+        .take()
+        .into_iter()
+        .try_for_each(|observed| world.referee.observe(now, observed))
+        .expect_err("the commit overdrew a funding period");
+    assert_eq!(failure.promise, Promise::Spend);
+    assert_eq!(failure.why, "a funding period or person pool overdraws its allotment");
+}
+
+#[test]
+fn a_removed_holder_cannot_authorize_a_new_task() {
+    use jig_domain_core as core;
+    use jig_domain_people as people;
+    use jig_domain_tasks as tasks;
+    use jig_test_domain as root;
+
+    let mut world = actions::world(31, false);
+    world.drain().expect("faithful startup");
+    let mut task = world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) => Some(task.clone()),
+            _ => None,
+        })
+        .expect("live caller");
+    let roles = root::Key::Core(core::Key::People(people::Key::Roles(task.project)));
+    let Some(root::Record::Core(core::Record::People(people::Stored::Roles { holdings, .. }))) =
+        world.store.rows.get_mut(&roles)
+    else {
+        panic!("the caller's project roles")
+    };
+    task.requester = tasks::Party::Person(holdings.first().expect("project holder").person);
+    *holdings = Box::new([]);
+    // The broken root writes a new admission using its view of the old role.
+    let number = task.number + 1;
+    task.number = number;
+    let row = root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)));
+    world.store.rows.insert(row.key(), row);
+    world.store.applied += 1;
+    let failure = world.iterate().expect_err("a removed role cannot grant new authority");
+    assert_eq!(failure.promise, Promise::Authority);
+    assert_eq!(failure.why, format!("task {number} exceeds policy or its authority source"));
+}
+
+#[test]
 fn every_broken_root_is_caught_from_durable_rows_and_outside_deliveries() {
     for (fault, promise) in [
         (Fault::EarlyOutput, Promise::Commit),
