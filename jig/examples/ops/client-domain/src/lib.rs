@@ -18,6 +18,7 @@ pub mod observability;
 mod parts;
 mod route;
 pub mod store;
+pub mod testing;
 pub mod wire;
 pub use address::{Address, Place};
 pub use boundary::{Action, Answered, Ask, Event, Fact, Request};

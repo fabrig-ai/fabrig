@@ -6,10 +6,7 @@
 )]
 use crate::{Limits, View, build, words};
 use jig_client::contract::*;
-use jig_ops_client_domain as support_domain;
-use jig_ops_client_domain::{self as root, Address, Event, infrastructure, observability};
-#[path = "../../client-domain/src/tests_support.rs"]
-mod support;
+use jig_ops_client_domain::{self as root, Address, Event, infrastructure, observability, testing as support};
 use skein_lib::{Duration, Env, List, Queue, Time, Wall};
 use support::{Domain, JigOut, Request};
 const JIG: jig_client_view::Config = jig_client_view::Config {

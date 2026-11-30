@@ -1,5 +1,8 @@
-//! Root fixtures decode the public transport without replacing the client.
-use super::support_domain as d;
+//! Test fixtures decode the root's public transport without replacing the client.
+#![expect(clippy::disallowed_types, reason = "fixtures collect observed root outputs and scripted callbacks")]
+
+use crate as d;
+use alloc::{boxed::Box, vec::Vec};
 use d::{infrastructure as infra, observability as obs};
 use jig_client::{Down, Up};
 use skein_lib::{Env, Queue, Token};
@@ -42,6 +45,7 @@ impl core::ops::DerefMut for Domain {
         &mut self.root
     }
 }
+#[must_use]
 pub fn new(limits: &d::Limits, seed: u64) -> Domain {
     Domain {
         root: d::unlinked(limits, seed),
@@ -72,6 +76,7 @@ pub fn step(root: &mut Domain, env: &Env<d::Limits>, event: d::Event, out: &mut 
         collect(root, &mut raw, out);
     }
 }
+#[expect(clippy::disallowed_methods, reason = "fixtures drain deferred observations and keep collecting")]
 pub fn take(root: &mut Domain, env: &Env<d::Limits>, out: &mut Queue<Request>) {
     let mut raw = Queue::uncapped();
     d::fire(&mut root.root, env, &mut raw);
@@ -81,6 +86,7 @@ pub fn take(root: &mut Domain, env: &Env<d::Limits>, out: &mut Queue<Request>) {
         out.push(row);
     }
 }
+#[expect(clippy::wildcard_enum_match_arm, reason = "fixtures defer only sends and their journal records")]
 fn collect(root: &mut Domain, raw: &mut Queue<d::Request>, out: &mut Queue<Request>) {
     while let Some(row) = raw.pop() {
         let row = observed(row, &mut root.watches);
@@ -92,6 +98,7 @@ fn collect(root: &mut Domain, raw: &mut Queue<d::Request>, out: &mut Queue<Reque
         }
     }
 }
+#[expect(clippy::panic, reason = "fixtures reject outputs outside the unlinked client contract")]
 fn observed(row: d::Request, watches: &mut alloc::collections::BTreeMap<Token, u16>) -> Request {
     match row {
         d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } => match down {
@@ -156,6 +163,8 @@ fn observed(row: d::Request, watches: &mut alloc::collections::BTreeMap<Token, u
         d::Request::Client { .. } | d::Request::Unlinked { .. } => panic!("unlinked fixture"),
     }
 }
+#[expect(clippy::disallowed_methods, reason = "fixtures translate the optional answer before delivery")]
+#[must_use]
 pub fn answer(attempt: Token, envelope: skein_lib::RequestEnvelope, answer: Option<d::Answered>) -> d::Event {
     let answer = answer.map(|value| match value {
         d::Answered::Jig(value) => jig_client::Answered::Jig(value),
@@ -170,6 +179,7 @@ pub fn answer(attempt: Token, envelope: skein_lib::RequestEnvelope, answer: Opti
     });
     up(Up::Answer { attempt, envelope, answer, why: None })
 }
+#[must_use]
 pub fn final_answer(attempt: Token, answer: d::Answered) -> d::Event {
     self::answer(attempt, skein_lib::RequestEnvelope::Final, Some(answer))
 }
@@ -177,6 +187,7 @@ pub fn final_answer(attempt: Token, answer: d::Answered) -> d::Event {
 fn up(up: Up) -> d::Event {
     d::Event::Client { event: jig_client::Event::Up { up } }
 }
+#[expect(clippy::wildcard_enum_match_arm, reason = "fixtures pass unadapted inputs through to the root")]
 fn callbacks(event: d::Event) -> Vec<d::Event> {
     match event {
         d::Event::Client { event: jig_client::Event::Up { up: Up::Served { served } } } => Vec::from([
@@ -243,6 +254,7 @@ use d::infrastructure;
 use d::observability;
 read!(infra_read, infrastructure, 2);
 read!(obs_read, observability, 1);
+#[must_use]
 pub fn client_limits() -> jig_client::Limits {
     const OWNERS: [jig_client::Spoken; 2] = [
         jig_client::Spoken {
@@ -297,6 +309,7 @@ pub fn client_limits() -> jig_client::Limits {
     }
 }
 
+#[must_use]
 pub fn offline(root: &Domain) -> d::Event {
     up(Up::WatchEnded { watch: root.me, end: jig_client::contract::WatchEnd::Dropped })
 }
