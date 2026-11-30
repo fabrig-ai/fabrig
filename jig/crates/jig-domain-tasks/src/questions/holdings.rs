@@ -1,4 +1,6 @@
 //! Current holders, fence-taken entries and reminders (jig/docs/design/domain/tasks/deferrals.md, 2, 4 and 5).
+pub(crate) mod conditions;
+
 use super::{OpenQuestion, changed};
 use crate::domain::{Domain, record, snapshot, task_mut};
 use crate::{
@@ -343,6 +345,7 @@ pub(crate) fn numbered(
             Some(_) | None => continue,
         };
         let Some(Some(holding)) = slot(domain, owner, entry.question, location) else { continue };
+        let mut condition = None;
         match entry.kind {
             HoldingEntryKind::Reminder if idle && remindable_value(holding) => holding.reminder = Some(number),
             HoldingEntryKind::Met => {
@@ -351,10 +354,14 @@ pub(crate) fn numbered(
                     continue;
                 }
                 deferral.met = Some(number);
+                condition = deferral.condition;
             }
             HoldingEntryKind::Reminder => continue,
         }
         words.push(entry_word(asker, entry.question, number, entry.kind, holding)).expect("numbered entries fit");
+        if let Some(condition) = condition {
+            crate::deferrals::disarm(domain, &env.limits, holder, condition);
+        }
         changed(domain, owner);
     }
     // All entries are already present before the first wake builds the context.

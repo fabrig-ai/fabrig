@@ -367,7 +367,12 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
 }
 
 /// The same clock used by the asker's wait records and alarms.
-fn task_question(core: &Core, limits: &Limits, row: &TaskRecord, credit: &tasks::QuestionCredit) -> Option<Wait> {
+pub(super) fn task_question(
+    core: &Core,
+    limits: &Limits,
+    row: &TaskRecord,
+    credit: &tasks::QuestionCredit,
+) -> Option<Wait> {
     if credit.offer.is_none() && credit.asked != row.requester {
         return None;
     }

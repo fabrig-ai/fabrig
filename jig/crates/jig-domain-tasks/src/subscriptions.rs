@@ -236,7 +236,9 @@ pub(crate) fn unsubscribe(
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
-    if !disarm(domain, &env.limits, number, subscription) {
+    if !crate::questions::holdings::conditions::subscription_ended(domain, &env.limits, number, subscription)
+        && !disarm(domain, &env.limits, number, subscription)
+    {
         return refused(to, Some(number), Refusal::Subscription, out);
     }
     publish(domain, env, number, out);
@@ -357,6 +359,9 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     {
         return;
     }
+    if deferral_notice(domain, env, number, subscription_number, &word.kind, out) {
+        return;
+    }
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("subscribed hint has a merged inbox slot");
     let row = task_mut(domain, number).expect("subscriber live");
@@ -421,6 +426,32 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
         SubscriptionKind::Task { .. } | SubscriptionKind::Topic { .. } => {}
     }
     crate::closer::ask(domain, number, out);
+}
+
+fn deferral_notice(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    subscription: u64,
+    kind: &MessageKind,
+    out: &mut Queue<Request>,
+) -> bool {
+    use crate::questions::holdings::conditions;
+    match crate::message_family(kind) {
+        MessageFamily::Hint(Hint::Notice { state: NoticeState::Unreadable, .. }) => {
+            conditions::subscription_ended(domain, &env.limits, task, subscription)
+        }
+        MessageFamily::Hint(
+            Hint::Timer { .. }
+            | Hint::Notice { state: NoticeState::Done | NoticeState::Failed | NoticeState::Cancelled, .. },
+        ) => conditions::subscription_met(domain, task, subscription, out),
+        MessageFamily::Hint(Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. })
+        | MessageFamily::Spoken(_)
+        | MessageFamily::Slot(_)
+        | MessageFamily::Separate(_)
+        | MessageFamily::Result
+        | MessageFamily::Virtual => false,
+    }
 }
 
 pub(crate) fn notify_state(

@@ -211,7 +211,7 @@ fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCred
     None
 }
 
-fn disarm(domain: &mut Domain, limits: &Limits, task: u64, condition: u64) {
+pub(crate) fn disarm(domain: &mut Domain, limits: &Limits, task: u64, condition: u64) {
     if crate::subscriptions::disarm(domain, limits, task, condition) {
         crate::questions::changed(domain, task);
     }

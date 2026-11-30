@@ -539,6 +539,7 @@ pub(crate) fn settle(
     out: &mut Queue<Request>,
 ) {
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
+    holdings::conditions::answer_met(domain, heard.task, answer.question, out);
     let ticket = credit.ticket(heard.task);
     let Some(row) = task_mut(domain, ticket.asked) else { return };
     let notice = if answer.notice
@@ -586,6 +587,7 @@ pub(crate) fn cancel(
     };
     crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
+    holdings::conditions::answer_ended(domain, &env.limits, task, question);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);

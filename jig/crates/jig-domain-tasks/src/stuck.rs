@@ -143,6 +143,20 @@ pub(crate) fn ended(domain: &mut Domain, task: u64) {
     domain.stuck.changed(task, false);
 }
 
+/// A dead deferral can make an idle holder eligible without any retained walk.
+pub(crate) fn deferral_ended(domain: &mut Domain, task: u64) {
+    let Some(row) = record(domain, task) else { return };
+    if !candidate(domain, row) {
+        return;
+    }
+    if !domain.stuck.left.contains_key(&task) {
+        let order = domain.stuck.next_order();
+        domain.stuck.left.insert(task, LeftAlone { order, visited: Box::new([]) }).expect("one walk per live task");
+    }
+    let order = domain.stuck.left.get(&task).expect("holder remembered").order;
+    domain.stuck.dirty.insert((order, task)).expect("one review per left-alone task");
+}
+
 /// Wait until the change's own notices and result have been routed, so an
 /// ordinary wake wins over a stuck wake.
 pub(crate) fn request_review(domain: &mut Domain, out: &mut Queue<Request>) {

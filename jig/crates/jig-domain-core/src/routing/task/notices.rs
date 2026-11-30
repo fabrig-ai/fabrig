@@ -46,17 +46,25 @@ pub(crate) fn holding_entries_due(
     pending: &mut Queue<tasks::Request>,
 ) {
     let mut numbered = List::with_capacity(u32::try_from(entries.len()).expect("bounded holding entries"));
+    let mut follow = Queue::uncapped();
     for entry in entries {
+        if entry.kind == tasks::HoldingEntryKind::Met
+            && let Some(pass) = crate::runs::waits::alarm::pass_before_meeting(core, env.wall, task, entry.question)
+        {
+            crate::routing::step::step_tasks(core, env, pass, &mut follow);
+            continue;
+        }
         let number = crate::fresh(&mut core.counters, crate::Family::Message).expect("holding entry number admitted");
         numbered.push(tasks::NumberedEntry { entry, number }).expect("holding entry batch fits");
     }
-    let mut follow = Queue::uncapped();
-    crate::routing::step::step_tasks(
-        core,
-        env,
-        tasks::Event::HoldingEntries { task, entries: numbered.into_boxed() },
-        &mut follow,
-    );
+    if !numbered.is_empty() {
+        crate::routing::step::step_tasks(
+            core,
+            env,
+            tasks::Event::HoldingEntries { task, entries: numbered.into_boxed() },
+            &mut follow,
+        );
+    }
     for _ in 0..follow.len() {
         pending.push(follow.pop().expect("holding entry output count"));
     }

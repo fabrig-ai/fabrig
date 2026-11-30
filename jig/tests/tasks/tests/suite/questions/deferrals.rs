@@ -3,6 +3,8 @@
 use super::*;
 use skein_lib::Duration;
 
+mod conditions;
+
 const ROOT: u64 = 10;
 const PEER: u64 = 11;
 const UNRELATED: u64 = 12;
@@ -24,6 +26,18 @@ fn defer_to(
     bound: Option<Wall>,
     words: &[u8],
 ) -> Reply {
+    defer_with_reading(world, (task, asker, question), until, subscription, bound, words, false)
+}
+
+fn defer_with_reading(
+    world: &mut World,
+    (task, asker, question): (u64, u64, u64),
+    until: DeferUntil,
+    subscription: Option<u64>,
+    bound: Option<Wall>,
+    words: &[u8],
+    reads_project: bool,
+) -> Reply {
     let attempt = u32::try_from(world.runs[&task]).expect("test attempt number");
     let at = world.env.wall;
     response(world, |reply_to| Event::Defer {
@@ -38,7 +52,7 @@ fn defer_to(
         at,
         bound,
         subscription,
-        reads_project: false,
+        reads_project,
     })
 }
 
@@ -59,12 +73,17 @@ fn coordinator() -> World {
 }
 
 fn coordinator_with(limits: &Limits) -> World {
+    coordinator_with_wake(limits, WakePolicy::DEFAULT)
+}
+
+fn coordinator_with_wake(limits: &Limits, wake: WakePolicy) -> World {
     let mut world = World::new(981, Limits { subscriptions: 1, ..*limits });
     let mut root = task(ROOT, &[]);
     root.numbers.budget = 5_000;
     root.authority.budget.spend = 5_000;
     let mut holder = task(REQUESTER, &[]);
     holder.funder = Funder::Task(ROOT);
+    holder.wake = wake;
     holder.numbers.budget = 1_000;
     holder.authority.budget.spend = 1_000;
     let mut asker = task(ASKER, &[]);
