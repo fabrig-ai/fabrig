@@ -310,7 +310,12 @@ deployment's rules       the most any project may have; requirements on effects
     included: a grant beyond the new ceiling is unusable, not removed,
     and a check that meets it answers refuse;
   - *a widening* never widens an existing task: its authority is what it
-    was given;
+    was given. The one exception is the executors a release brings: at a
+    start, a live task that delegates to any executor gains each one it
+    lacks that everything it fits under holds, its creator first, and
+    nothing else of its authority changes (`engine/settings-store.md`,
+    1). That way a goal started before a release can still delegate the
+    jobs its landing needs;
   - *effects already committed* are made: they were decided under the
     policy that stood then. A party who wants them stopped cancels their
     task, which withdraws what has not been sent (tasks/changes.md);

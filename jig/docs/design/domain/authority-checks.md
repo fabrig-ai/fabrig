@@ -37,6 +37,22 @@ and what the budget given `AsAllowed`, if any, resolved to (`authority-budgets.m
   check alike. Only the source differs: a task's authority and what it
   has left; or a party's role's authority and what their pool has left
   (1.4); or, for an acceptance, the accepter's (`authority.md`, section 9).
+- **A missing executor is named.** A batch refused, or answered
+  propose, because a delegate's executor is missing from somewhere
+  names that executor alongside the holder that lacks it: the
+  creator's own delegation, its role, the project's policy or the
+  deployment's rules (the finding's source). For a batch whose closer
+  is missing, the executor named is the closer's procedure. Its words
+  can then say what to widen and who can widen it:
+  - a role or the project's policy: the project's owners;
+  - the rules: an owner of the deployment;
+  - a task's own delegation, which keeps what it was made with: the
+    next start, where the executor is one the application brings and
+    the policy holds it (`engine/settings-store.md`, 1); otherwise the
+    task is cancelled and made again.
+
+  A finding stored before findings named their executor names none,
+  and its words stay the generic ones.
 - **Propose is an answer, not a proposal.** A batch answered propose is
   refused, naming what it lacked and whether a proposal could be
   accepted; who would accept it is the offer's to say
