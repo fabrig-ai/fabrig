@@ -5,7 +5,6 @@
 
 
 - **Not yet:** 1: the omitted-count mark gap remains `../../../domain/engine/settings-catalogue.status.md`, 2.
-- **Not yet:** 1, *an inbox*: no inbox is watched by project. [in flight: change 24708]
 
 `reads.md`, section 1, and `watches.md`, section 1.3 have a party's scope and withheld turns by plan
 `ui-ask-m4` but for the gaps below: `NoteScope::Party { party }` on the
