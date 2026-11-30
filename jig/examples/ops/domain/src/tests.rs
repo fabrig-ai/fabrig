@@ -161,9 +161,16 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
     assert!(!writes.is_empty(), "the retried decision retains its writes");
 }
 
+fn held_project_made(project: u32) -> core::Request {
+    core::Request::Held(core::engine::Peer::Application(application::Out::ProjectMade {
+        project,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    }))
+}
+
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::{self, Peer, store};
+    use core::engine::{self, store};
     use jig_domain_contract::{ops, requests::ApplicationScope};
     use jig_domain_notes as notes;
     use jig_domain_people as people;
@@ -242,15 +249,9 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut out = Queue::uncapped();
     out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
-        project: 2,
-        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
-    })));
+    out.push(held_project_made(2));
     engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut out);
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
-        project: 3,
-        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
-    })));
+    out.push(held_project_made(3));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
