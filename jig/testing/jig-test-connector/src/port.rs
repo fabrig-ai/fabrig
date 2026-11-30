@@ -227,8 +227,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             }
         }
         Event::WriterRead { resource, event } => {
-            if let crate::SystemEvent::Fact { resource: observed, fact, .. }
-            | crate::SystemEvent::Settle { resource: observed, fact } = &event
+            if let crate::SystemEvent::Fact { resource: observed, fact, .. } = &event
                 && !fact.pending
                 && observed.segments() == resource.path.as_ref()
             {

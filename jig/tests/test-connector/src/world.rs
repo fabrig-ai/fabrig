@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::{LIMITS, config};
 use jig_test_connector::{
-    self as connector, Config, Domain, EffectPhase, Event, Key, Limits, Record, RecordKey, Request, RestartStep,
-    SystemRequest,
+    self as connector, Config, Domain, EffectPhase, Event, Key, Limits, Origin, Record, RecordKey, Request,
+    RestartStep, SystemEvent, SystemRequest,
 };
 use jig_test_system::{Fault, System};
 use skein_lib::{Env, Queue, Time, Wall};
@@ -127,6 +127,20 @@ impl World {
         requests
     }
 
+    /// Deliver a system observation as its settlement and, for another hand, its news.
+    pub fn system_event(&mut self, event: SystemEvent) -> Vec<Request> {
+        let drift = if let SystemEvent::Fact { resource, origin: Origin::Other, .. } = &event {
+            Some(SystemEvent::Drift { resource: resource.clone() })
+        } else {
+            None
+        };
+        let mut requests = self.event(Event::System(event));
+        if let Some(event) = drift {
+            requests.extend(self.event(Event::System(event)));
+        }
+        requests
+    }
+
     /// One timer turn, committed before its system calls are released.
     pub fn fire(&mut self) -> Vec<Request> {
         let mut out = Queue::uncapped();
@@ -162,7 +176,7 @@ impl World {
                     }
                     self.released += 1;
                     let reply = self.system.answer(call, faults.pop_front().unwrap_or(Fault::None));
-                    self.event(Event::System(reply))
+                    self.system_event(reply)
                 }
                 Request::SettingsRestored { .. }
                 | Request::SettingsJudged { .. }

@@ -880,6 +880,10 @@ fn panel_step(value: forge::PanelStep, limits: &w::Limits) -> Option<w::Step> {
 
 pub(crate) use parts::reason_to_record;
 
+pub(crate) fn attention_to_record(value: &w::Attention) -> w::Attention {
+    value.clone()
+}
+
 fn address(panel: &forge::Panel, number: u64, forges: &crate::forges::Forges) -> Box<[u8]> {
     pull_address(panel.forge, &panel.owner, &panel.name, number, forges)
 }

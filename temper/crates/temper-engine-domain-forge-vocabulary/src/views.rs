@@ -7,7 +7,9 @@ use temper_engine_domain_forge_landing as policy;
 mod landing;
 pub use landing::{LandingRound, LandingSearch, LandingSearchTests, SearchPass, SearchSelection};
 pub mod changes;
-pub use changes::{ChangeFrom, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding};
+pub use changes::{
+    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding,
+};
 pub mod follows;
 pub use follows::{DependencyView, FollowLagEntry, FollowView, FollowsView, follows_subject};
 
@@ -224,7 +226,8 @@ impl Document {
                     .saturating_add(view.landing.len())
                     .saturating_add(size_of_val(view.queues.as_ref()))
                     .saturating_add(size_of_val(view.landed.as_ref()))
-                    .saturating_add(size_of_val(view.landed_default.as_ref()));
+                    .saturating_add(size_of_val(view.landed_default.as_ref()))
+                    .saturating_add(changes::attending_bytes(&view.attending));
                 for queue in &view.queues {
                     size = size
                         .saturating_add(queue.repository.len())

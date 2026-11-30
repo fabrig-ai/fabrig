@@ -39,6 +39,8 @@ pub struct Domain {
     started: bool,
     pub(crate) link: crate::Link,
     pub(crate) unreadable: bool,
+    // From transport let-go through the resumed stream's hello or failure.
+    pub(crate) stream_resting: bool,
     pub(crate) streams_full: Option<crate::StreamsFull>,
     pub(crate) table: RequestTable<crate::Key, crate::Held>,
     pub(crate) requests: Map<crate::Key, crate::requests::PendingRequest>,
@@ -72,6 +74,7 @@ impl Domain {
             started: false,
             link: crate::Link::SignedOut,
             unreadable: false,
+            stream_resting: false,
             streams_full: None,
             table: RequestTable::new(&limits.requests, seed),
             requests: Map::with_capacity(limits.requests.requests),
@@ -253,6 +256,8 @@ impl Domain {
             None
         } else if own {
             Some(Token::new(0))
+        } else if self.stream_resting {
+            None
         } else {
             let holds = match &latest {
                 Some(held) => held.digest,
@@ -274,6 +279,7 @@ impl Domain {
                     answered: false,
                     busy: false,
                     own,
+                    quiet_resume: false,
                     until: None,
                     span: None,
                 },

@@ -20,9 +20,10 @@ fn task_subject(fixture: &Across, project: Option<u32>, tracked: Option<bool>) -
     Watchable::Jig(c::Subject::Tasks {
         query: c::TaskQuery {
             parts: if project.is_some() && tracked.is_none() {
-                List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
-                    temper_client_protocol_wire::CHAT_PART,
-                )]))
+                List::from_boxed(Box::new([
+                    temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHAT_PART),
+                    temper_client_domain_forge::parts::asks(temper_client_protocol_wire::CHANGE_PART),
+                ]))
             } else {
                 List::with_capacity(0)
             },

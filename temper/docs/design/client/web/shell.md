@@ -16,7 +16,8 @@ The browser's shell and its host are split from [the browser overview](README.md
     restart part; jig's sign-in part taking
     the link from the address before anything is sent; the small store;
     the page with temper's look; the DOM) and the turn of skein's
-    `ui/web/README.md`, 4.2; and, as jig's reference shell has it, the test
+    `ui/web/README.md`, 4.2, which draws nothing while the host says the
+    tab is hidden and draws at the turn that takes it shown; and, as jig's reference shell has it, the test
     address `/test/panic`, at which the shell panics at start, for
     skein's `panic` story (`testing.md`, 1). The fetch slots are sized
     from `EXCHANGES`, plus one for the private page. When all slots
@@ -39,7 +40,13 @@ The browser's shell and its host are split from [the browser overview](README.md
     and their reports back to the root, the root settled once per report
     before its requests are carried (jig's `client/domain/root.md`,
     section 3), a batch's answer read a piece at a time as the stream is
-    (jig's `protocol/client/default-http.md`, section 6). When the
+    (jig's `protocol/client/default-http.md`, section 6). The browser
+    platform's hidden tab (skein's `ui/web/effects.md`, section 1) reports
+    to the host, which keeps whether the tab is hidden, takes the stream
+    let go as the client's `StreamLetGo`, and at the tab shown steps the
+    client with `StreamResume` (jig's `protocol/browser/README.md`, section 10)
+    and asks the turn's drawing; a host never told is shown, as the
+    playground's is (skein's `ui/web/README.md`, section 15). When the
     client's `exchanges` are all in use, held work waits for an exchange
     to end and free its place. Each private exchange has a deadline:
     past it the shell abandons the fetch and reports the exchange lost

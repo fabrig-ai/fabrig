@@ -9,23 +9,26 @@ use skein_lib::{List, Map, Queue, Token};
 use temper_engine_domain_forge as forge;
 
 const KEPT: u32 = 4096;
+const ATTENDING: u32 = 32;
 
 #[derive(Clone, Hash, Debug)]
 struct From {
     goal: Option<forge::ChangeFrom>,
     chat: Option<forge::ChangeFrom>,
     milestone: Option<forge::ChangeFrom>,
+    requester: Option<u64>,
 }
 
 impl From {
     fn empty() -> Self {
-        Self { goal: None, chat: None, milestone: None }
+        Self { goal: None, chat: None, milestone: None, requester: None }
     }
 }
 
 #[derive(Hash, Debug)]
 struct Entry {
     project: u32,
+    task: u64,
     used: u64,
     next: Option<u64>,
     milestone: Option<u64>,
@@ -34,13 +37,18 @@ struct Entry {
 
 impl Entry {
     fn new(project: u32, task: u64) -> Self {
-        Self { project, used: 0, next: Some(task), milestone: None, from: From::empty() }
+        Self { project, task, used: 0, next: Some(task), milestone: None, from: From::empty() }
     }
 
     fn accept(&mut self, core: &Core, text_bytes: u32, row: &tasks::TaskRecord) {
         if row.project != self.project {
             self.fail();
             return;
+        }
+        if row.number == self.task
+            && let tasks::Party::Person(person) = row.requester
+        {
+            self.from.requester = Some(person);
         }
         let title = jig_domain_core::documents::chip_title(row, text_bytes.min(256));
         let named = forge::ChangeFrom { task: row.number, title: title.bytes };
@@ -57,18 +65,8 @@ impl Entry {
         self.next = match row.requester {
             tasks::Party::Task(parent) => Some(parent),
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
-                for template in core.project_templates(self.project) {
-                    if template.number == 1 {
-                        match template.executor {
-                            jig_domain_people::TemplateExecutor::Charter(charter)
-                                if row.executor == (tasks::Executor::Agent { charter }) =>
-                            {
-                                self.from.chat = Some(named.clone());
-                            }
-                            jig_domain_people::TemplateExecutor::Charter(_)
-                            | jig_domain_people::TemplateExecutor::Chosen => {}
-                        }
-                    }
+                if is_chat(core, row) {
+                    self.from.chat = Some(named);
                 }
                 None
             }
@@ -114,6 +112,35 @@ impl Memory {
         }
         let (_, task) = oldest.expect("full provenance table");
         self.rows.remove(&task);
+    }
+}
+
+/// Changes and row-part marks name a lineage root by the project's chat template.
+fn is_chat(core: &Core, root: &tasks::TaskRecord) -> bool {
+    for template in core.project_templates(root.project) {
+        if template.number == 1 {
+            return match template.executor {
+                jig_domain_people::TemplateExecutor::Charter(charter) => {
+                    root.executor == tasks::Executor::Agent { charter }
+                }
+                jig_domain_people::TemplateExecutor::Chosen => false,
+            };
+        }
+    }
+    false
+}
+
+pub(crate) fn live_chat(core: &Core, project: u32, task: u64) -> Option<u64> {
+    let row = crate::task_lineage::live(core, task)?;
+    let root = crate::task_lineage::live(core, row.root)?;
+    if row.project == project
+        && root.project == project
+        && crate::task_lineage::requester(root).is_none()
+        && is_chat(core, root)
+    {
+        Some(root.number)
+    } else {
+        None
     }
 }
 
@@ -210,7 +237,7 @@ pub fn loaded(
 /// Name each change’s related tasks and its signers, returning archive read intents in document order.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional names without closures")]
-pub fn fill(memory: &mut Memory, core: &Core, bounds: Bounds, view: &mut forge::ChangesView) -> Queue<u64> {
+pub fn fill(memory: &mut Memory, core: &Core, bounds: Bounds, party: u64, view: &mut forge::ChangesView) -> Queue<u64> {
     let mut reads = Queue::uncapped();
     for queue in &mut view.queues {
         for row in &mut queue.changes {
@@ -240,5 +267,23 @@ pub fn fill(memory: &mut Memory, core: &Core, bounds: Bounds, view: &mut forge::
             }
         }
     }
+    let mut attending = List::with_capacity(ATTENDING);
+    let mut more = 0_u32;
+    for row in core::mem::replace(&mut view.attending, Box::new([])) {
+        let from = get(memory, core, bounds, view.project, row.task, &mut reads);
+        if from.goal.is_some() || from.chat.is_some() {
+            continue;
+        }
+        if let temper_client_protocol_wire::v1::Attention::ForgeHeld(_) = &row.attention
+            && from.requester != Some(party)
+        {
+            continue;
+        }
+        if attending.push(row).is_err() {
+            more = more.checked_add(1).expect("attending rows bounded by changes");
+        }
+    }
+    view.attending = attending.into_boxed();
+    view.attending_more = more;
     reads
 }

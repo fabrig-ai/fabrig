@@ -822,7 +822,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
     if let forge::Event::CatchUp
     | forge::Event::Ask(jig_domain_contract::Ask::Lifecycle(jig_domain_contract::lifecycle::Ask::CatchUp)) = &event
     {
-        temper_engine_domain_views::parts::restored(&mut domain.parts, &domain.forge);
+        temper_engine_domain_views::parts::restored(&mut domain.parts, domain.engine.core(), &domain.forge);
         prepare_wait_catch_up(domain);
         for task in domain.forge.change_tasks() {
             if let Some(row) = domain.engine.core().tasks.task(task) {

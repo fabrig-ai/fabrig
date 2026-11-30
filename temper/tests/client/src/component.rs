@@ -495,6 +495,8 @@ impl Composition {
                 link::Event::Lost { exchange } => jig_client::Event::Lost { exchange },
                 link::Event::Streamed { message } => jig_client::Event::Streamed { message },
                 link::Event::StreamGone => jig_client::Event::StreamGone,
+                link::Event::StreamLetGo => jig_client::Event::StreamLetGo,
+                link::Event::StreamResume => jig_client::Event::StreamResume,
                 link::Event::AskLink
                 | link::Event::AskApproval { .. }
                 | link::Event::ReadApproval { .. }

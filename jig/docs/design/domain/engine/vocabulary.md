@@ -201,13 +201,36 @@ vocabulary is the core's own, inside `jig-domain-core` (`peers.md`, 7).
   that advances admitted work, as `finishing_due` and `next_finishing_deadline` do
   (`jig-domain-core/src/routing/timers.rs`). A task's activation is one of these timers,
   `Timer::Activate`, which starts new work (`preparation.md`, 2).
-- **`idle(engine)`** is the core's own quiescence, the journal's left to the root that holds it:
-  the core's `quiescent(journal_idle)` is `idle(engine) && journal_idle`. It includes the
-  finishing the core owes (`../root.md`, 3).
+- **`idle(engine)`** says the engine has nothing to do until an input comes or a deadline passes
+  (`temper/docs/design/draft/jig-domain-api.md`, 4.4): it owes no finishing (the six reasons of
+  `../root.md`, 3), and, while the core is not stopping, its fleet has nothing ready to resume, a
+  placement counting only while the core is not settling, as the fleet's resumption places. What
+  waits for a peer's answer (a load, a host's record, a connector's answer) or for a deadline
+  leaves it idle. Not idle, the engine has a decision to make now; a root makes it (`../root.md`,
+  3). The core's broader quiescence, nothing in flight at all, stays the core's own: no root, kit
+  or world outside `jig-domain-core` reads it but through the access (2.3), and none reads the
+  core's finishing or its fleet's readiness to choose a decision.
+- **`class(input)`**, of the vocabulary, says which of three admission classes an input is,
+  `Class::Taken`, `Class::New` or `Class::Public` (`../root.md`, 3; the draft's 4.4):
+  - **`Taken`:** what finishes admitted work: the store's inputs, a continuation, what a root
+    gives back for a host, a host's record but a call and an ask, a party's unwatch and
+    acknowledgements, the application's stopping and settling, and a connector's answers;
+  - **`New`:** new external work: a party's sign-in, act, read or watch, a host's call or ask, the
+    application's acts and periods, and what a connector says unasked that starts work;
+  - **`Public`:** a party's public read, admitted under the public watermark.
+
+  Each case keeps today's admission: what `new_work` answers false is `Taken` and true is `New`,
+  but a public read, which is `Public` (`peers.md`, 1 to 4). A port whose input a root may hold apart from `In` gives its own class by the same
+  rule,
+  `party::In::class`, `application::In::class`, `host::In::class` and `host::Hosting::class`, which
+  `class` reads. These are the only admission classes: no engine input answers a `new_work` of
+  its own, and `jig-domain-link` keeps no class, its `LinkUp::new_work` read by `host::In::class`.
+  A timer keeps its `new_work`, since `due` and `next_deadline` admit timers by `Admit`. No
+  connector names a class: a root classes its connectors' events itself (`../root.md`, 3).
 - **Where they live.** `Engine` and the functions are the `engine` module of `jig-domain-core`; `In`,
-  `Out` and `Admit` are the same module of `jig-domain-core-vocabulary`, which the core's re-exports
-  whole (`README.md`, 3). No crate root re-exports them while the core's own `step` and `fire`
-  hold those names.
+  `Out`, `Admit`, `Class` and `class` are the same module of `jig-domain-core-vocabulary`, which the
+  core's re-exports whole (`README.md`, 3). No crate root re-exports them while the core's own
+  `step` and `fire` hold those names.
 
 ### 2.2 In and out
 
@@ -234,7 +257,8 @@ vocabulary is the core's own, inside `jig-domain-core` (`peers.md`, 7).
   `Engine` in its place: a root, and a kit, a world or a test that drives one. It calls 2.1's
   functions where they stand for the core's own: `step` with each input by its port, `fire` for its timers, `due` and `next_deadline` under the admission it keeps today
   (`Admit::All` for `due` and `next_deadline`, `Admit::Finishing` for `finishing_due` and
-  `next_finishing_deadline`), and `idle` for `quiescent`. The core's other entrances (`restore`,
+  `next_finishing_deadline`), `idle` for what the core owes (2.1), and `class` for each
+  input's admission. The core's other entrances (`restore`,
   the start's, the reads', `finish_decision`, `want_accounts`, `resume_fleet`, and its own step
   with one of its own events, `peers.md`, 7) and every other use go through `core()` and `core_mut()`. The requests such an entrance returns (`resume_fleet`,
   `finish_decision`, the start's phases, the settings reads') the holder passes through `append`
@@ -606,14 +630,11 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   and `In::Hosting`'s go (`peers.md`, 4). It waits for a workspace's plan to name the workstream its run
   continues, which temper's forge alone knows today and the fleet's start needs (2.7;
   `executors.md`, 1).
-- **The public reads' cap.** A public read loads nothing (`../people/public-reading.md`, 9), so
-  the cap that temper's root and the test root keep on public reads in flight stays theirs, with
-  their public watermark, until admission takes it
-  (`temper/docs/design/draft/jig-domain-api.md`, 4.4; `peers.md`, 9).
 - **The engine as the API** (`temper/docs/design/draft/jig-domain-api.md`, 4 to 6, by its
-  execution file): one class per input, and `idle` in place of `quiescent` and `finish_owed`;
-  then the core making the ports' values itself, its own vocabulary and the access gone
-  (`peers.md`, 9), and `In` and `Out` named `Event` and `Request` once today's are.
+  execution file): the core making the ports' values itself, its own vocabulary and the access
+  gone (`peers.md`, 9), a root's finishing and resuming decisions made by the engine's own
+  functions rather than through the access, and `In` and `Out` named `Event` and `Request` once
+  today's are.
 - **The rest of a declaration** (`temper/docs/design/draft/jig-domain-api.md`, 6.2): its reads,
   topics, parts, procedures, symbols, settings and requests as kinds in the declaration, the
   settings and part kinds moving there from `Config` and the kept procedures' starts with them;

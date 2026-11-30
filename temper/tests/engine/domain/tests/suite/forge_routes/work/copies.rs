@@ -270,6 +270,66 @@ fn stock_chat_gets_checked_copy_tools_and_inherits_shell() {
 }
 
 #[test]
+fn an_upgraded_project_starts_a_copy_chat() {
+    const CHAT: u32 = 17;
+    const START_CHAT: u8 = 181;
+    const DELEGATING_ROLES: [u32; 3] = [0, 1, 2];
+    const READER: u32 = 3;
+    let added = [
+        authority::Executor::Charter(CHAT),
+        authority::Executor::Job(forge_top::FINISH_KIND),
+        authority::Executor::Job(forge_top::HEAD_KIND),
+    ];
+    let defaults = goal_branch::stock_defaults();
+    let mut old = defaults.policies.get(&1).expect("stock policy 1").clone();
+    let delegates =
+        std::iter::once(&mut old.policy.ceiling).chain(old.policy.roles.iter_mut().map(|role| &mut role.authority));
+    for held in delegates {
+        held.delegation.kinds = held.delegation.kinds.iter().copied().filter(|kind| !added.contains(kind)).collect();
+    }
+    let mut world = adopted(unadopted_with(&defaults).with_project_policy(old));
+    host_stock(&mut world);
+    let (task, _, _) = started(start(&mut world, START_CHAT, chat_request()), b"chat");
+    let run = first_turn(&mut world, task);
+    assert_eq!(run.charter, CHAT);
+    assert!(run.workspace.repositories[0].copy.is_some());
+
+    let upgraded = kept_policy(&world).clone();
+    let added = [
+        people::Executor::Charter(CHAT),
+        people::Executor::Job(forge_top::FINISH_KIND),
+        people::Executor::Job(forge_top::HEAD_KIND),
+    ];
+    for scope in std::iter::once(&upgraded.ceiling)
+        .chain(DELEGATING_ROLES.map(|number| &policy_role(&upgraded, number).authority))
+    {
+        for executor in &added {
+            assert!(scope.delegation.kinds.contains(executor), "missing brought executor {executor:?}");
+        }
+    }
+    assert!(policy_role(&upgraded, READER).authority.delegation.kinds.is_empty());
+    reply(&mut world, &run, engine::Parts::none());
+    world.drain_cut();
+    world.restart_same();
+    world.sign_in();
+    assert_eq!(kept_policy(&world), &upgraded);
+    world.close();
+}
+
+fn kept_policy(world: &World) -> &people::PolicyValue {
+    let key = Key::Core(core::Key::People(people::Key::Policy(PROJECT)));
+    let Some(Record::Core(core::Record::People(people::Stored::Policy { value, .. }))) = world.store.rows.get(&key)
+    else {
+        panic!("stored project policy")
+    };
+    value
+}
+
+fn policy_role(policy: &people::PolicyValue, number: u32) -> &people::PolicyRole {
+    policy.roles.iter().find(|role| role.number == number).expect("stock role")
+}
+
+#[test]
 fn a_named_way_is_refused_before_chat_reads_its_home() {
     let mut world = unadopted();
     world.sign_in();

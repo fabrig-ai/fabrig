@@ -1,4 +1,5 @@
 //! One engine watch per subject, held through its closing terminal.
+//! A stream its transport let go keeps its handles (jig/docs/design/client/domain/client/watches.md, 2).
 use crate::{
     Domain, Latest, Limits, Request, State, Told, Up, Watchable, Why,
     contract::{Delivery, Inbox, PartFailure, RowPart, Tasks, WatchEnd, WatchEvent},
@@ -20,7 +21,7 @@ pub(crate) struct Previous {
 }
 
 #[derive(Debug)]
-#[expect(clippy::struct_excessive_bools, reason = "busy records the last refusal independently of lifecycle")]
+#[expect(clippy::struct_excessive_bools, reason = "busy and a quiet resume are independent of the watch lifecycle")]
 pub(crate) struct Watch {
     pub subject: Watchable,
     pub name: Option<Token>,
@@ -31,6 +32,7 @@ pub(crate) struct Watch {
     pub answered: bool,
     pub busy: bool,
     pub own: bool,
+    pub quiet_resume: bool,
     pub until: Option<Time>,
     pub span: Option<Duration>,
 }
@@ -46,6 +48,52 @@ impl Watch {
 }
 
 impl Domain {
+    fn select_other_watches(&mut self) {
+        self.due.clear();
+        for (id, w) in &self.watches {
+            if !w.own {
+                self.due.push(*id).expect("bounded watches");
+            }
+        }
+    }
+    /// The link detached the stream; keep the handles and their documents.
+    pub fn rest_watches(&mut self) {
+        self.stream_resting = true;
+        self.select_other_watches();
+        for id in &self.due {
+            let w = self.watches.get_mut(id).expect("held watch");
+            if w.closing {
+                self.watches.remove(id);
+            } else {
+                w.name = None;
+                w.answered = false;
+                w.until = None;
+                w.span = None;
+            }
+        }
+        self.due.clear();
+    }
+    fn finish_rest(&mut self) -> bool {
+        if !self.stream_resting {
+            return false;
+        }
+        self.stream_resting = false;
+        self.select_other_watches();
+        true
+    }
+    fn resume_watches(&mut self, out: &mut Queue<Request>) {
+        if self.finish_rest() {
+            for index in 0..self.due.len() {
+                let id = *self.due.get(index).expect("rested watch index");
+                let name = self.token();
+                let w = self.watches.get_mut(&id).expect("rested watch");
+                w.name = Some(name);
+                w.quiet_resume = true;
+                crate::domain::down(out, w.opening(name));
+            }
+            self.due.clear();
+        }
+    }
     pub(crate) fn up(&mut self, env: &Env<Limits>, up: Up, out: &mut Queue<Request>) {
         let name = match &up {
             Up::SignedIn
@@ -95,7 +143,7 @@ impl Domain {
                     self.opened(id, name, out);
                     let watch = self.watches.get(&id).expect("unchanged watch");
                     if !watch.closing && watch.latest.is_some() {
-                        self.live(id, false, out);
+                        self.live(id, false, !watch.quiet_resume, out);
                     }
                 }
                 WatchEvent::Opened => self.opened(id, name, out),
@@ -105,7 +153,16 @@ impl Domain {
                 self.opened(id, name, out);
                 self.deliver(env, id, Latest::Family(record), Some(digest), out);
             }
-            Up::WatchEnded { end, .. } => self.ended(env, id, end, out),
+            Up::WatchEnded { end, .. } => {
+                self.ended(env, id, end, out);
+                if name == Token::new(0) && self.finish_rest() {
+                    for index in 0..self.due.len() {
+                        let id = *self.due.get(index).expect("rested watch index");
+                        self.ended(env, id, end, out);
+                    }
+                    self.due.clear();
+                }
+            }
         }
     }
     fn opened(&mut self, id: u64, name: Token, out: &mut Queue<Request>) {
@@ -174,11 +231,12 @@ impl Domain {
             Some(held) => **held = Held { value: latest, digest },
             None => w.latest = Some(Box::new(Held { value: latest, digest })),
         }
-        self.live(id, streamed, out);
+        self.live(id, streamed, true, out);
     }
-    fn live(&mut self, id: u64, streamed: bool, out: &mut Queue<Request>) {
+    fn live(&mut self, id: u64, streamed: bool, changed: bool, out: &mut Queue<Request>) {
         let w = self.watches.get_mut(&id).expect("live watch");
         w.state = State::Live;
+        w.quiet_resume = false;
         w.span = None;
         let own = w.own;
         self.select_handles(id);
@@ -187,7 +245,9 @@ impl Domain {
             let held = self.handles.get_mut(&handle).expect("selected handle exists");
             held.state = State::Live;
             held.previous = None;
-            tell(out, Told::Changed { handle });
+            if changed {
+                tell(out, Told::Changed { handle });
+            }
             if streamed {
                 tell(out, Told::Text { handle });
             }
@@ -195,6 +255,7 @@ impl Domain {
         self.scratch.clear();
         if own {
             self.set_link(crate::Link::Live, out);
+            self.resume_watches(out);
         }
     }
     pub(crate) fn refuse_watch(&mut self, id: u64, why: Why, out: &mut Queue<Request>) {
@@ -228,6 +289,7 @@ impl Domain {
             w.name = None;
         }
         w.answered = false;
+        w.quiet_resume = false;
         if w.closing {
             self.watches.remove(&id);
             return;

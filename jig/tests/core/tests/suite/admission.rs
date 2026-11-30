@@ -177,17 +177,8 @@ fn a_fact_settles_under_load_and_its_drift_waits() {
     driver.fill_to_watermark();
     let event = root::Event::Connector { number: 1, event: connector::Event::System(changed_fact(&driver)) };
     let env = driver.env();
-    let rest = root::try_step(&mut driver.domain, &env, event).expect_err("drift waits");
-    assert!(
-        matches!(
-            &rest,
-            root::Event::Connector {
-                number: 1,
-                event: connector::Event::System(connector::SystemEvent::Drift { from: Some(OLD_STATE), .. })
-            }
-        ),
-        "only the new drift returns; the fact has been settled"
-    );
+    root::try_step(&mut driver.domain, &env, event).expect("the fact settles at the watermark");
+    let rest = refuse_drift(&mut driver);
     check_settlement_and_drift(&mut driver, rest);
 }
 
@@ -199,7 +190,8 @@ fn a_lost_writers_read_completes_under_load_and_its_drift_waits() {
     driver.fill_to_watermark();
     let event = root::Event::WriterRead { connector: 1, resource, event: changed_fact(&driver) };
     let env = driver.env();
-    let rest = root::try_step(&mut driver.domain, &env, event).expect_err("drift waits");
+    root::try_step(&mut driver.domain, &env, event).expect("the writer's fact settles at the watermark");
+    let rest = refuse_drift(&mut driver);
     driver.collect();
     assert_eq!(
         driver
@@ -212,12 +204,32 @@ fn a_lost_writers_read_completes_under_load_and_its_drift_waits() {
         ONCE,
         "the fresh read frees the lost writer under load"
     );
-    assert!(matches!(&rest, root::Event::Connector { number: 1, .. }), "only drift remains, not a writer read");
     driver.drain();
     assert_eq!(drift_writes(&driver, task), 0, "the read settles before its new drift");
     driver.offer(rest);
     driver.drain();
     assert_eq!(drift_writes(&driver, task), ONCE, "the resource owner drifts in one decision after admission");
+}
+
+fn refuse_drift(driver: &mut World) -> root::Event {
+    let path = jig_test_connector_kit::path(1, 1);
+    let drift = root::Event::Connector {
+        number: 1,
+        event: connector::Event::System(connector::SystemEvent::Drift { resource: path.clone() }),
+    };
+    let env = driver.env();
+    let returned = root::try_step(&mut driver.domain, &env, drift).expect_err("drift waits at the watermark");
+    assert!(
+        matches!(
+            &returned,
+            root::Event::Connector {
+                number: 1,
+                event: connector::Event::System(connector::SystemEvent::Drift { resource }),
+            } if *resource == path
+        ),
+        "drift returns unchanged"
+    );
+    returned
 }
 
 fn drift_writes(driver: &World, task: u64) -> usize {

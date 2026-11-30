@@ -173,10 +173,12 @@ pub fn next_deadline(engine: &Engine, now: Time, wall: Wall, admit: Admit) -> Op
     }
 }
 
-/// Quiescence of the core alone; the root accounts for its journal separately.
+/// Whether the engine has no finishing or resumption to do now. The root
+/// accounts for its journal, its own work and due timers separately.
 #[must_use]
 pub fn idle(engine: &Engine) -> bool {
-    engine.core.quiescent(true)
+    let core = &engine.core;
+    !(core.finish_owed() || !core.stopping() && core.fleet.ready_to_resume(!core.settling()))
 }
 
 /// Append requests from a direct core entrance, keeping every output at its place.

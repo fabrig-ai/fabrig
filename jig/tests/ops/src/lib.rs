@@ -12,6 +12,7 @@ pub const PROJECT: u32 = 1;
 pub const PARTY: u64 = 7;
 
 mod infrastructure_world;
+mod production_events;
 mod worker;
 mod world;
 

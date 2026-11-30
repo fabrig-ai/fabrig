@@ -159,11 +159,11 @@ pub use temper_engine_domain_forge_landing::{
 };
 pub use verification::LandingRed;
 pub use views::{
-    APPROVALS_SUBJECT, ChangeFrom, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView,
-    DependencyView, Document, FollowLagEntry, FollowView, FollowsView, GateProof, LandingGate, LandingLine,
-    LandingMember, LandingRound, LandingSearch, LandingSearchTests, LandingStep, LandingTrain, LandingView,
-    LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain, RefusedTrainCause, SearchPass,
-    SearchSelection, TrainLanding, changes_subject, follows_subject, landings_subject,
+    APPROVALS_SUBJECT, ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned,
+    ChangesView, DependencyView, Document, FollowLagEntry, FollowView, FollowsView, GateProof, LandingGate,
+    LandingLine, LandingMember, LandingRound, LandingSearch, LandingSearchTests, LandingStep, LandingTrain,
+    LandingView, LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain, RefusedTrainCause,
+    SearchPass, SearchSelection, TrainLanding, changes_subject, follows_subject, landings_subject,
 };
 
 /// The prepare job (temper/docs/design/domain/worker/jobs.md).

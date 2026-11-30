@@ -1,6 +1,8 @@
 //! A project's first page (temper/docs/design/client/pages/README.md).
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
 pub(crate) use crate::common::home::{intro_words, kicker, need_words, needs_count, needs_sentence, number_word};
+mod stand;
+
 use crate::{
     bindings::Bindings,
     look,
@@ -10,7 +12,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
-    Address, ChatsFilter, Domain, GoalsFilter,
+    Address, ChatsFilter, Domain, WorkFilter,
     forge::{
         self,
         forges::{Connection, Kind, Mode, Start},
@@ -48,10 +50,19 @@ pub fn main(
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
     let facts = temper_client_domain::pages::home::facts(root, project, times.now);
-    let parts = parts::home(&facts.parts_facts());
+    let mut part_facts = facts.parts_facts();
+    let has_goals = !part_facts.to_begin && root.has_goals(project);
+    let standing = if has_goals { stand::read(root, project, times.now) } else { None };
+    if let Some(standing) = &standing {
+        part_facts.standing = standing.count();
+    }
+    let parts = parts::home(&part_facts);
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::HOME);
+    if !facts.to_begin() {
+        b.style(look::HOME_COMPACT);
+    }
     intro(b, root, w, bindings, accounts, name, &facts, times);
     if facts.to_begin() {
         to_begin(b, root, w, bindings, project, name, &facts);
@@ -62,14 +73,14 @@ pub fn main(
     if parts.decided
         && let Some(shown) = &facts.decided
     {
-        super::decided::main(b, root, w, bindings, Some(project), shown, times);
+        super::decided::home(b, root, w, bindings, project, shown, times);
     }
-    if !facts.to_begin() {
-        if root.has_goals(project) {
-            goals(b, root, w, bindings, project, times);
-        } else {
-            chats(b, root, w, bindings, project, times);
-        }
+    if parts.stand
+        && let Some(standing) = &standing
+    {
+        stand::draw(b, root, w, bindings, project, times, standing);
+    } else if !part_facts.to_begin && !has_goals {
+        chats(b, root, w, bindings, project, times);
     }
     foot(b, w, bindings, project, &facts, times);
     if parts.ask {
@@ -193,9 +204,26 @@ fn begin_lede(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
 }
 // The first need has a card, followed by at most five other needs and five chats (3.5).
 const ROWS: usize = 5;
-fn inbox_address(project: u32) -> Address {
+pub(super) fn inbox_address(project: u32) -> Address {
     Address::Inbox { filter: temper_client_domain::address::Filter { project: Some(project), kind: None, goal: None } }
 }
+pub(super) fn first_sentence(words: &[u8]) -> &[u8] {
+    for (index, byte) in words.iter().enumerate() {
+        if *byte == b'\n' {
+            return words.get(..index).expect("the first line is within the words").trim_ascii_end();
+        }
+        if b".?!".contains(byte) {
+            let end = index.checked_add(1).expect("sentence fits");
+            if let Some(next) = words.get(end)
+                && next.is_ascii_whitespace()
+            {
+                return words.get(..end).expect("sentence is within the words");
+            }
+        }
+    }
+    words
+}
+
 fn needs(
     b: &mut Builder,
     root: &Domain,
@@ -212,18 +240,20 @@ fn needs(
     b.open(Role::Region);
     b.style(look::HOME_NEEDS);
     b.name(&w.say(Word::NeedsYou, &[]));
-    b.open(Role::Slot);
-    b.style(look::HOME_HEAD);
     let heading = match (facts.spell.is_some(), cut) {
         (true, false) => Word::HomeStillNeedsCount,
         (true, true) => Word::HomeStillNeedsCountMore,
         (false, false) => Word::HomeNeedsCount,
         (false, true) => Word::NeedsHeadCut,
     };
-    text(b, Role::Heading { level: 2 }, &w.say(heading, &[Hole::Number(u64::from(count))]), Some(look::HOME_SIGNAL));
-    severities(b, w, facts.needs);
-    go(b, bindings, &w.say(Word::AllHomeAllNeeds, &[]), inbox_address(project), None);
-    b.close();
+    section_head(
+        b,
+        w,
+        bindings,
+        &w.say(heading, &[Hole::Number(u64::from(count))]),
+        Some((&w.say(Word::AllHomeAllNeeds, &[]), inbox_address(project))),
+        Some(facts.needs),
+    );
     let lines = session.answered(times.now, ANSWERED_ON_HOME, Some(project));
     if let Some(line) = lines.first() {
         times.next = [
@@ -235,9 +265,37 @@ fn needs(
         .min();
     }
     super::ask::answered_lines(b, root, &lines, w, bindings);
-    super::home_cards::all(b, root, &open, false, w, bindings, times);
+    let total = match facts.needs {
+        Needs::Count { count, .. } => count,
+        Needs::Unknown => 0,
+    };
+    super::home_cards::compact(b, root, &open, total, w, bindings, times);
     b.close();
 }
+/// A project's Home region head (temper/docs/design/client/pages/home.md, 1.1, Needs you).
+pub(crate) fn section_head(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    heading: &[u8],
+    link: Option<(&[u8], Address)>,
+    needs: Option<Needs>,
+) {
+    open_section_head(b, heading, needs.is_some());
+    if let Some(needs) = needs {
+        severities(b, w, needs);
+    }
+    if let Some((label, address)) = link {
+        go(b, bindings, label, address, None);
+    }
+    b.close();
+}
+fn open_section_head(b: &mut Builder, heading: &[u8], signal: bool) {
+    b.open(Role::Slot);
+    b.style(look::HOME_HEAD);
+    text(b, Role::Heading { level: 2 }, heading, if signal { Some(look::HOME_SIGNAL) } else { None });
+}
+
 /// The head's counts follow its heading (client/pages/home.md, 1, Findings, drawn).
 pub(crate) fn severities(b: &mut Builder, words: &Words, needs: Needs) {
     let counts = match needs {
@@ -284,48 +342,6 @@ fn row_words(b: &mut Builder, w: &Words, title: &[u8], when: &[u8]) {
     b.run(Run::Plain, when);
     b.close();
 }
-fn goals(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
-    use temper_client_domain::pages::goals::{GroupRow, goal, home_rows};
-    let Some(goals) = root.pages().goals() else { return };
-    b.open(Role::Region);
-    b.style(look::GOALS_SECTION);
-    b.name(&w.say(Word::Goals, &[]));
-    b.open(Role::Slot);
-    b.style(look::HOME_HEAD);
-    text(b, Role::Heading { level: 2 }, &w.say(Word::Goals, &[]), None);
-    let word = if goals.unread(root.client()) { Word::HomeAllGoalsCut } else { Word::HomeAllGoals };
-    let label = w.say(word, &[Hole::Number(u64::from(goals.count(root.client())))]);
-    go(b, bindings, &label, Address::Goals { project, filter: GoalsFilter::All }, None);
-    b.close();
-    let live = match goals.live(root.client()) {
-        Some(live) => live.rows.as_slice(),
-        None => &[],
-    };
-    b.open(Role::Slot);
-    b.style(look::GOALS_ROWS);
-    let names = super::goals::Names::of(root);
-    let milestones = root.pages().milestones();
-    for row in &home_rows(live, goals.ended(), milestones, goals, times.now) {
-        match *row {
-            GroupRow::Goal(task) => {
-                if let Some(line) = goal(live, goals.ended(), task) {
-                    super::goals::held_row(b, w, bindings, times, goals, line, &names);
-                }
-            }
-            GroupRow::Milestone(task) => {
-                if let Some(milestones) = milestones
-                    && let Some(line) = goal(milestones.lines(), &[], task)
-                    && let Some(milestone) = milestones.milestone(task)
-                {
-                    super::milestones::row(b, w, bindings, line, milestone, goals, &names);
-                }
-            }
-        }
-    }
-    b.close();
-    b.close();
-}
-
 fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     use jig_client::contract::EndedGroup;
     let chats = root.pages().chats();
@@ -348,9 +364,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
     b.open(Role::Region);
     b.style(look::HOME_CHATS);
     b.name(&w.say(Word::Chats, &[]));
-    b.open(Role::Slot);
-    b.style(look::HOME_HEAD);
-    text(b, Role::Heading { level: 2 }, &w.say(Word::Chats, &[]), None);
+    open_section_head(b, &w.say(Word::Chats, &[]), false);
     if count > 0 {
         let word = if cut || live_cut { Word::HomeAllChatsCut } else { Word::HomeAllChats };
         let label = w.say(word, &[Hole::Number(u64::try_from(count).expect("chat count fits"))]);
@@ -422,8 +436,13 @@ fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts
     };
     b.open(Role::Paragraph);
     b.style(look::HOME_FACTS);
+    if w.shell == Shell::Terminal {
+        b.state(State::InlineActs);
+    }
     b.text(Run::Plain, &w.say(Word::HomeLanding, &[]));
-    super::changes::landing_parts(b, &super::changes::landing_line(&landing, w, times), w);
+    super::changes::landing_parts(b, &super::changes::home_landing_line(&landing, w, times), w);
+    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
+    go(b, bindings, &w.say(Word::RailWork, &[]), Address::Work { project, filter: WorkFilter::All }, None);
     b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
     go(b, bindings, &w.say(Word::Changes, &[]), Address::Changes { project }, None);
     b.close();
@@ -490,9 +509,7 @@ fn optional(b: &mut Builder, w: &Words) {
     b.close();
 }
 fn begin_head(b: &mut Builder, w: &Words, bindings: &mut Bindings) {
-    b.open(Role::Slot);
-    b.style(look::HOME_HEAD);
-    text(b, Role::Heading { level: 2 }, &w.say(Word::HomeBegin, &[]), None);
+    open_section_head(b, &w.say(Word::HomeBegin, &[]), false);
     if w.shell == Shell::Browser {
         optional(b, w);
     }

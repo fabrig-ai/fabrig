@@ -1,5 +1,5 @@
 //! Store transport, fixture writes and cold restart.
-use super::{Fault, StoreOut, Up, World, connector, core, fixture, root, tasks};
+use super::{Fault, StoreOut, Up, World, core, fixture, root, tasks};
 use core::engine::store as engine_store;
 
 impl World {
@@ -227,7 +227,7 @@ impl World {
         self.hold_lost_reads = false;
         for (connector, resource, call) in std::mem::take(&mut self.pending_lost_reads) {
             let event = self.systems[usize::from(connector - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::WriterRead { connector, resource, event });
+            self.queue_system_answer(connector, event, Some(resource));
         }
         self.drain();
     }
@@ -236,7 +236,7 @@ impl World {
         for (number, call) in std::mem::take(&mut self.pending_reads) {
             if self.restart_reads.contains(&number) {
                 let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-                self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+                self.queue_system_answer(number, event, None);
             } else {
                 self.pending_reads.push((number, call));
             }

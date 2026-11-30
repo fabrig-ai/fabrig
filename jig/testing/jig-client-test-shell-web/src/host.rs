@@ -5,6 +5,7 @@ use jig_client_test_view as view;
 use jig_client_view::address::{self, Place};
 use skein_lib::{Env, List, Queue, Secret, Time, Wall};
 use skein_ui::{Act, NodeId, Patch};
+use skein_ui_web::hidden;
 
 pub struct Host {
     pub root: root::Domain,
@@ -17,6 +18,7 @@ pub struct Host {
     stream: jig_client_protocol_http::Stream,
     tickets: jig_client_shell_web::adapter::Exchanges,
     next: u32,
+    hidden: bool,
     pub show: Option<(Box<[u8]>, bool)>,
 }
 impl Host {
@@ -40,6 +42,7 @@ impl Host {
             }),
             tickets: jig_client_shell_web::adapter::Exchanges::default(),
             next: 0,
+            hidden: false,
             show: None,
         }
     }
@@ -83,6 +86,19 @@ impl Host {
     fn client(&mut self, event: jig_client::Event) {
         self.event(Event::Client { event });
     }
+    /// Tab reports reach the client before the turn draws (jig/docs/design/protocol/browser/loop.md, 1.2).
+    pub fn visibility(&mut self, report: hidden::Report) {
+        match report {
+            hidden::Report::Hidden => self.hidden = true,
+            hidden::Report::Shown => {
+                self.hidden = false;
+                self.client(jig_client::Event::StreamResume);
+            }
+        }
+    }
+    pub fn draws_turn(&self) -> bool {
+        !self.hidden
+    }
     pub fn due(&mut self) {
         root::fire(&mut self.root, &self.env, &mut self.out);
     }
@@ -111,6 +127,7 @@ impl Host {
             Heard::StreamRefused { status } => self.stream.opened(status, &mut above),
             Heard::Piece { bytes } => self.stream.body(&bytes, &mut above),
             Heard::StreamEnded => self.stream.ended(&mut above),
+            Heard::StreamLetGo => self.stream.let_go(&mut above),
             Heard::Stored { .. } => self.client(jig_client::Event::Stored),
             Heard::NotStored { .. } => self.client(jig_client::Event::NotStored),
         }
@@ -122,6 +139,7 @@ impl Host {
                 H::Lost { exchange } => jig_client::Event::Lost { exchange },
                 H::Streamed { message } => jig_client::Event::Streamed { message },
                 H::StreamGone => jig_client::Event::StreamGone,
+                H::StreamLetGo => jig_client::Event::StreamLetGo,
             });
         }
     }

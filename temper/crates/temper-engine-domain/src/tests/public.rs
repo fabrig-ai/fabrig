@@ -11,7 +11,6 @@ const REPLY: ReplyTo = ReplyTo::new(Token::new(91));
 fn root() -> (Domain, Env<Limits>) {
     let mut limits = resume_fixture::limits();
     limits.public_watermark = limits.watermark;
-    limits.public_reads = 1;
     resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits)
 }
 fn read(owner: u16) -> Event {
@@ -81,58 +80,16 @@ fn a_public_read_past_the_public_watermark_is_busy() {
     let before = domain.engine.core().counters.deployment();
     crate::try_step(&mut domain, &env, read(0)).expect("busy is consumed");
     let out = release(&mut domain, &env);
-    assert_eq!(public_answer(&out, false), Some(&core::PublicAnswer::Busy), "{out:?}");
-    assert_eq!(domain.public_reads, 0);
+    assert_eq!(public_answer(&out), Some(&core::PublicAnswer::Busy), "{out:?}");
     assert_eq!(domain.engine.core().counters.deployment(), before);
 }
-fn public_answer(out: &Queue<Request>, admitted: bool) -> Option<&core::PublicAnswer> {
+fn public_answer(out: &Queue<Request>) -> Option<&core::PublicAnswer> {
     for request in out {
-        if let Request::Party(PartyRequest::Deliver(Delivery::Public { answer, admitted: held, .. })) = request
-            && *held == admitted
-        {
+        if let Request::Party(PartyRequest::Deliver(Delivery::Public { answer, .. })) = request {
             return Some(answer);
         }
     }
     None
-}
-#[test]
-fn public_reads_past_public_reads_are_busy_and_freed_on_every_answer() {
-    for answer in [
-        core::PublicAnswer::Unknown,
-        core::PublicAnswer::Busy,
-        core::PublicAnswer::Document {
-            decided: skein_lib::Time::ZERO,
-            document: core::PublicDocument::Application(core::PublicApplication {
-                tasks: Box::new([]),
-                record: Box::new([]),
-            }),
-        },
-    ] {
-        let (mut domain, env) = root();
-        // A connector's admitted read holds its slot until the terminal leaves the journal.
-        domain.public_reads = env.limits.public_reads;
-        crate::try_step(&mut domain, &env, read(0)).expect("busy is consumed");
-        assert_eq!(public_answer(&release(&mut domain, &env), false), Some(&core::PublicAnswer::Busy));
-        assert_eq!(domain.public_reads, 1);
-        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        let mut requests = Queue::uncapped();
-        requests.push(core::Request::Held(Box::new(core::Held::Party(core::engine::party::Out::PublicRead {
-            reply: REPLY,
-            answer,
-        }))));
-        crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
-        let mut out = Queue::uncapped();
-        crate::domain::close(&mut domain, &env, decision, &mut out);
-        assert_eq!(domain.public_reads, 1);
-        let out = release(&mut domain, &env);
-        assert!(public_answer(&out, true).is_some(), "{out:?}");
-        assert_eq!(domain.public_reads, 0);
-    }
-    let (mut domain, env) = root();
-    crate::try_step(&mut domain, &env, read(u16::MAX)).expect("admitted unknown owner");
-    assert_eq!(domain.public_reads, 1);
-    assert!(public_answer(&release(&mut domain, &env), true).is_some());
-    assert_eq!(domain.public_reads, 0);
 }
 #[test]
 fn a_public_goal_is_the_outermost_tracked_task() {

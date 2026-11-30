@@ -109,22 +109,18 @@ pub(crate) fn input(
             });
         }
         (Input::Event(root::Event::EffectCall { .. }), Fault::StaleVerdict) => {
-            root::step(
-                domain,
-                &env(config, clock),
-                root::Event::Connector {
-                    number: 2,
-                    event: connector::Event::System(connector::SystemEvent::Fact {
-                        resource: jig_test_connector_kit::path(1, 1),
-                        fact: connector::Fact {
-                            state: Some(13),
-                            observed: Wall::from_nanos(clock.now),
-                            pending: false,
-                        },
-                        origin: connector::Origin::Other,
-                    }),
-                },
-            );
+            let resource = jig_test_connector_kit::path(1, 1);
+            let fact = connector::Fact { state: Some(13), observed: Wall::from_nanos(clock.now), pending: false };
+            for event in [
+                connector::SystemEvent::Fact { resource: resource.clone(), fact, origin: connector::Origin::Other },
+                connector::SystemEvent::Drift { resource },
+            ] {
+                root::step(
+                    domain,
+                    &env(config, clock),
+                    root::Event::Connector { number: 2, event: connector::Event::System(event) },
+                );
+            }
         }
         _ => {}
     }

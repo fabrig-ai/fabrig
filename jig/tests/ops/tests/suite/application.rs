@@ -71,7 +71,9 @@ fn moving_an_environments_end_is_durable_revision_checked_and_replayed_after_res
     );
     let fact =
         world.systems.infrastructure(infrastructure::SystemRequest::Environment { environment: environment.clone() });
-    world.send(root::Event::Infrastructure(infrastructure::Event::System(fact)));
+    for event in fact {
+        world.send(root::Event::Infrastructure(infrastructure::Event::System(event)));
+    }
     world.drain().expect("fresh environment");
     let value = infrastructure::ApplicationRequest { environment: environment.clone(), revision: 0, until: 200 };
     world.store.fault(jig_fake_store::Fault::Hold { commits: 1 });
@@ -132,7 +134,9 @@ fn replacement(
     );
     let fact =
         world.systems.infrastructure(infrastructure::SystemRequest::Environment { environment: environment.clone() });
-    world.send(root::Event::Infrastructure(infrastructure::Event::System(fact)));
+    for event in fact {
+        world.send(root::Event::Infrastructure(infrastructure::Event::System(event)));
+    }
     world.drain().expect("replacement advances the connector's own revision");
     let now = infrastructure::EnvironmentEnd { revision: 3, until: 250 };
     let value = infrastructure::ApplicationRequest { environment: environment.clone(), revision: 2, until: 300 };

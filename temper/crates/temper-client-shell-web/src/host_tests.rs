@@ -900,6 +900,11 @@ fn playground_me(client: &jig_client::DomainLimits) -> w::Me {
 fn fresh_chats_report(host: &mut Host, report: Report, linked: bool) -> Duties {
     let duties = host.report(report);
     build(host);
+    assert_chats_rail(host, linked);
+    duties
+}
+
+fn assert_chats_rail(host: &Host, linked: bool) {
     let nodes = host.tree().nodes();
     assert!(!nodes.iter().any(|node| node.styles.as_slice().contains(&view::look::BEHIND)), "never Behind");
     if linked {
@@ -915,11 +920,9 @@ fn fresh_chats_report(host: &mut Host, report: Report, linked: bool) -> Duties {
         assert_eq!(status.name.as_deref(), Some(b"Live".as_slice()));
         assert!(status.styles.as_slice().contains(&view::look::LIVE));
     }
-    duties
 }
 
-#[test]
-fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
+fn opened_playground_chats() -> (Host, u64) {
     use skein_lib::Duration;
     use temper_client_protocol_wire as wire;
     let bounds = limits::client_for(true);
@@ -949,23 +952,47 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
     }
     let duties = fresh_chats_report(&mut host, Report::Heard(Heard::Piece { bytes: last.into() }), true);
     let watch = admit_chats(&mut host, duties);
+    (host, watch)
+}
 
-    let mut row = jig_client_test_records::task_line_record();
+// The fixture chip is T7; each delivery replaces the one visible row.
+const INITIAL_CHAT: u8 = 7;
+const NEXT_CHATS: [u8; 3] = [8, 9, 10];
+fn chats_delivery(watch: u64, task: u8) -> Report {
+    use jig_client_test_records as fixture;
+    let w::Fact::Chip(mut chip) = fixture::chip_root_fact() else { panic!("fixture chip") };
+    chip.value.task = u64::from(task);
+    let waiting = fixture::owner_phase_records().into_iter().next().expect("waiting fixture");
+    let chip = fixture::chip_from_rows(&[
+        w::Fact::Chip(chip),
+        w::Fact::ChipPhase(w::ChipPhaseRow {
+            parent: Some(0),
+            value: w::ChipPhaseOwnerFields { phase: waiting, details: 2 },
+        }),
+        w::Fact::ChipDetails(Box::new(fixture::wire_owner_chip_details_row())),
+    ]);
+    let mut row = fixture::task_line_record_with_chip(chip);
     row.project = PLAYGROUND_PROJECT;
     row.requester = w::Requester::Person(w::RequesterPerson { value: 7 }); // frame_record's person.
     row.label = jig_client::shapes::CHAT;
     row.flags.conversation = true;
-    // The live list requests the forge family's chat part, even for a chat with no draft.
-    row.parts = List::from_boxed(Box::new([w::RowPart::Unknown]));
+    // The live list requests both forge parts, even for a chat with no draft or change.
+    row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
     let mut rows = Vec::new();
     wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("chat row"));
     let document = w::DeliveryValue::Tasks(w::Tasks { ended_mark: 0, rows: rows.into_boxed_slice(), more: false });
     let delivered = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: owned(document.encode(&w::CEILINGS).expect("chat list")),
-        digest: [0; 32],
+        digest: [task; 32],
     });
-    fresh_chats_report(&mut host, Report::Heard(Heard::Piece { bytes: stream_bytes(&delivered) }), true);
+    Report::Heard(Heard::Piece { bytes: stream_bytes(&delivered) })
+}
+
+#[test]
+fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
+    let (mut host, watch) = opened_playground_chats();
+    fresh_chats_report(&mut host, chats_delivery(watch, INITIAL_CHAT), true);
     assert!(
         host.tree().nodes().iter().any(|n| n.role == Role::List && n.name.as_deref() == Some(b"Your chats")),
         "the live list is populated: address={:?}, live={:?}",
@@ -976,6 +1003,56 @@ fn a_fresh_load_of_a_playgrounds_chats_stays_live() {
         host.tree().nodes().iter().any(|n| n.role == Role::Link && n.name.as_deref() == Some(b"T7")),
         "the list shows the fixture chat's link"
     );
+}
+
+#[test]
+fn a_hidden_tab_takes_each_delivery_and_draws_the_latest_when_shown() {
+    use skein_ui_web::hidden::Report::{Hidden, Shown};
+    let (mut host, watch) = opened_playground_chats();
+    fresh_chats_report(&mut host, chats_delivery(watch, INITIAL_CHAT), true);
+    let before = host.tree().nodes().to_vec();
+    assert!(host.draws_turn(), "a tab never reported hidden is shown");
+
+    assert!(host.report(Report::Visibility(Hidden)).asked.is_empty());
+    assert!(!host.draws_turn(), "the turn taking Hidden does not draw");
+    for task in NEXT_CHATS {
+        host.report(chats_delivery(watch, task));
+        let latest = host.root.pages().chats().and_then(|chats| chats.live(host.root.client())).expect("live chats");
+        assert!(matches!(latest.rows.as_slice(), [row] if row.chip.task == u64::from(task)));
+        assert!(!host.draws_turn(), "delivery of T{task} does not draw while hidden");
+        assert_eq!(host.tree().nodes(), before);
+    }
+
+    assert!(host.report(Report::Visibility(Shown)).asked.is_empty(), "the kept stream need not reopen");
+    assert!(host.draws_turn());
+    assert!(!build(&mut host).is_empty(), "Shown draws the change");
+    assert!(!host.needs_draw(), "the drawing caught up in one build");
+
+    let nodes = host.tree().nodes();
+    let list = nodes
+        .iter()
+        .position(|n| n.role == Role::List && n.name.as_deref() == Some(b"Your chats"))
+        .expect("the drawn chat list");
+    let end = list + usize::try_from(nodes[list].size).expect("list subtree size");
+    let links = nodes[list..end].iter().filter(|n| n.role == Role::Link).map(|n| n.name.as_deref()).collect::<Vec<_>>();
+    assert_eq!(links, [Some(b"T10".as_slice())], "only the latest chat is drawn");
+}
+
+#[test]
+fn a_stream_let_go_stays_live_and_opens_once_when_shown() {
+    use skein_ui_web::hidden::Report::{Hidden, Shown};
+    let (mut host, _) = opened_playground_chats();
+    assert!(host.report(Report::Visibility(Hidden)).asked.is_empty());
+    let let_go = jig_client_shell_web::adapter::fetched(skein_ui_web::fetch::Report::StreamLetGo);
+    assert!(host.report(Report::Heard(let_go)).asked.is_empty(), "letting go has no transport duties");
+    assert_eq!(host.root.client().link().state, jig_client::Link::Live);
+    assert!(!host.draws_turn());
+
+    let duties = host.report(Report::Visibility(Shown));
+    assert!(matches!(duties.asked.as_slice(), [Asked::OpenStream { .. }]), "one open on Shown: {duties:?}");
+    assert!(host.draws_turn());
+    build(&mut host);
+    assert_chats_rail(&host, true);
 }
 
 fn admit_chats(host: &mut Host, duties: Duties) -> u64 {

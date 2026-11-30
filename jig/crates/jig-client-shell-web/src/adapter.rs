@@ -38,6 +38,7 @@ pub enum Heard {
     StreamRefused { status: u16 },
     Piece { bytes: Box<[u8]> },
     StreamEnded,
+    StreamLetGo,
     Stored { key: Box<[u8]> },
     NotStored { key: Box<[u8]> },
 }
@@ -108,6 +109,7 @@ impl Exchanges {
             | Heard::StreamRefused { .. }
             | Heard::Piece { .. }
             | Heard::StreamEnded
+            | Heard::StreamLetGo
             | Heard::Stored { .. }
             | Heard::NotStored { .. } => unreachable!("only exchange reports name a flight"),
         };
@@ -170,7 +172,8 @@ pub fn read_on_exchange(report: &fetch::Report) -> Option<u32> {
         | fetch::Report::StreamOpened
         | fetch::Report::StreamRefused { .. }
         | fetch::Report::StreamPiece { .. }
-        | fetch::Report::StreamEnded => None,
+        | fetch::Report::StreamEnded
+        | fetch::Report::StreamLetGo => None,
     }
 }
 
@@ -188,6 +191,7 @@ pub fn fetched(report: fetch::Report) -> Heard {
         fetch::Report::StreamRefused { status } => Heard::StreamRefused { status },
         fetch::Report::StreamPiece { bytes } => Heard::Piece { bytes },
         fetch::Report::StreamEnded => Heard::StreamEnded,
+        fetch::Report::StreamLetGo => Heard::StreamLetGo,
     }
 }
 #[must_use]

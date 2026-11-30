@@ -29,6 +29,15 @@ pub struct ChangesView {
     pub landed_more: u32,
     pub landed_default: Box<[ChangesLanded]>,
     pub landed_default_more: u32,
+    pub attending: Box<[ChangesAttending]>,
+    pub attending_more: u32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChangesAttending {
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub since: Wall,
+    pub attention: temper_client_protocol_wire::v1::Attention,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangesQueue {
@@ -73,4 +82,19 @@ pub struct ChangesLanded {
     pub at: Wall,
     pub commit: [u8; 32],
     pub default_branch: bool,
+}
+
+/// The changed rows' owned titles and attention payloads, beside their slice.
+pub(super) fn attending_bytes(rows: &[ChangesAttending]) -> usize {
+    use temper_client_protocol_wire::v1::{Attention, AttentionForgeHeld, Hold};
+    let mut size = size_of_val(rows);
+    for row in rows {
+        let attention = match &row.attention {
+            Attention::ForgeHeld(AttentionForgeHeld { hold: Hold::Authority(authority), .. }) => authority.reason.len(),
+            Attention::Held(held) => held.hold.len(),
+            Attention::ForgeHeld(_) | Attention::Repairing(_) | Attention::Failed(_) | Attention::Reds(_) => 0,
+        };
+        size = size.saturating_add(row.title.len()).saturating_add(attention);
+    }
+    size
 }

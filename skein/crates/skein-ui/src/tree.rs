@@ -330,6 +330,8 @@ pub enum State {
     ToLogEnd,
     /// A menu offering the choices of the nearest text field or area before it in its form.
     Options,
+    /// A paragraph's links and buttons are inline controls in the text shell.
+    InlineActs,
 }
 
 /// A token from an owner's closed style set.

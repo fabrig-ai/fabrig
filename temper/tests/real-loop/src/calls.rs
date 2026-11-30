@@ -2,6 +2,7 @@
 //! Answer bounds follow skein/docs/foundation/testing-strategy.md, 2.10.
 mod activity;
 use crate::{deadline::Deadline, fixtures};
+pub(crate) use activity::finish_reply;
 const SIGN_IN_HTTP: usize = usize::MAX - 2;
 use skein_io::kernel::{Complete, Done, Exit, Fd, Op, OpenHow, Pipe, Spawn, Submit, Way};
 use skein_lib::{Duration, Queue, Time, Token, Wall};
@@ -164,6 +165,10 @@ impl Step {
 pub enum ReadCondition {
     Contains(&'static [u8]),
     NoProjectNamed(&'static str),
+    /// A chat is idle and its final reply is in settled activity.
+    ChatParked {
+        reply: &'static str,
+    },
     /// An open writing attempt on this task. Unmet documents resume a native
     /// subject watch through `watch_after`, rather than repeating a task read.
     WritingTask {
@@ -175,6 +180,11 @@ impl ReadCondition {
     pub fn matches(self, stdout: &[u8]) -> bool {
         match self {
             Self::Contains(bytes) => occurrences(stdout, bytes) != 0,
+            Self::ChatParked { reply } => {
+                let Ok(value) = serde_json::from_slice::<serde_json::Value>(stdout) else { return false };
+                let chip = &value["task"]["chip"];
+                chip["phase"] == "idle" && chip["task"].as_u64().is_some_and(|task| finish_reply(&value, task, reply))
+            }
             Self::NoProjectNamed(name) => {
                 let Ok(value) = serde_json::from_slice::<serde_json::Value>(stdout) else { return false };
                 value["cut"] == false
@@ -275,6 +285,16 @@ pub fn until(at: Dir, argv: Argv, holds: &'static [u8], early: &'static [u8]) ->
 #[must_use]
 pub fn until_matching(at: Dir, argv: Argv, holds: ReadCondition, early: &'static [u8]) -> Step {
     Step::Until { at, argv, holds, early }
+}
+/// Join the park after a particular reply, not an idle phase from an earlier run.
+#[must_use]
+pub fn parked_chat(at: Dir, task: Arg, reply: &'static str) -> Step {
+    until_matching(
+        at,
+        crate::argv!["task", "show", task, "--activity", "32", "--json"],
+        ReadCondition::ChatParked { reply },
+        b"\"task\"",
+    )
 }
 /// Wait for the named task's own writing attempt, retaining its genuine JSON.
 #[must_use]
@@ -507,8 +527,10 @@ impl Caller {
                     if let ReadCondition::Contains(bytes) = holds {
                         writeln!(out, "caller waits_for=stdout containing {:?}", String::from_utf8_lossy(bytes))
                             .expect("string writer");
-                    } else {
+                    } else if matches!(holds, ReadCondition::WritingTask { .. }) {
                         writeln!(out, "caller waits_for={holds:?}; native digest continuation").expect("string writer");
+                    } else {
+                        writeln!(out, "caller waits_for={holds:?}").expect("string writer");
                     }
                 } else {
                     writeln!(out, "caller waits_for=ctl response and exit: {}", words.join(" "))
@@ -1557,6 +1579,26 @@ mod read_condition_tests {
                     assert_eq!(caller.calls.len(), 2);
                 }
             }
+        }
+    }
+    #[test]
+    fn a_chat_join_needs_both_its_final_reply_and_its_park() {
+        const REPLY: &str = "Done with the delegates.";
+        let condition = ReadCondition::ChatParked { reply: REPLY };
+        for (phase, task, speaker, words, met) in [
+            ("idle", 1, "assistant", REPLY, true),
+            ("running", 1, "assistant", REPLY, false),
+            ("idle", 1, "assistant", "Still waiting.", false),
+            ("idle", 2, "assistant", REPLY, false),
+            ("idle", 1, "user", REPLY, false),
+        ] {
+            let document = json!({
+                "task":{"chip":{"task":1,"phase":phase}},
+                "activity":{"rows":[{"event":{"owner":{"decoded":{"task":task,
+                    "turn":{"decoded":{"messages":[{"speaker":speaker,"blocks":[{"text":{"text":words}}]}]}}
+                }}}}]}
+            });
+            assert_eq!(condition.matches(&serde_json::to_vec(&document).expect("activity JSON")), met, "{document}");
         }
     }
     #[test]

@@ -81,41 +81,16 @@ pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> 
     } else {
         needs_sentence(w, facts.needs, name)
     };
-    let minute = skein_lib::Duration::from_secs(60);
-    let landed = if facts.to_begin() { 0 } else { facts.landed_since() };
     let brief = if facts.to_begin() { None } else { facts.brief() };
-    let sentence = match brief {
-        Some(brief) => brief.sentence.clone(),
-        None => match landed {
-            0 => match if facts.to_begin() { None } else { facts.last_landed() } {
-                Some(last) => {
-                    if times.now.as_nanos().saturating_sub(last.as_nanos()) < minute.as_nanos() {
-                        w.say(Word::HomeLandedNow, &[])
-                    } else {
-                        let span = times.say(w, TimeForm::Looked, last);
-                        w.say(Word::HomeLandedLast, &[Hole::Name(span)])
-                    }
-                }
-                None => Box::default(),
-            },
-            1 => w.say(Word::HomeLandedOne, &[]),
-            2..=u64::MAX => {
-                let word = match u32::try_from(landed) {
-                    Ok(count) => number_word(count),
-                    Err(core::num::TryFromIntError { .. }) => None,
-                };
-                let number = match word {
-                    Some(word) => w.say(word, &[]),
-                    None => skein_lib::Decimal::of(landed).as_bytes().into(),
-                };
-                w.say(Word::HomeLandedMany, &[Hole::Name(number)])
-            }
-        },
-    };
     let accounts = brief.is_none() && facts.unpaid() && !facts.to_begin();
     let (lede, byline) = match brief {
         Some(brief) => {
-            let lede = if brief.lede.is_empty() { None } else { Some(brief.lede.clone()) };
+            let lede = match (brief.sentence.is_empty(), brief.lede.is_empty()) {
+                (false, false) => Some(crate::accounts::words::join(&[&brief.sentence, b" ", &brief.lede])),
+                (false, true) => Some(brief.sentence.clone()),
+                (true, false) => Some(brief.lede.clone()),
+                (true, true) => None,
+            };
             let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
             (lede, Some(w.say(Word::HomeByline, &[Hole::Name(at)])))
         }
@@ -152,8 +127,38 @@ pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> 
             if landed.is_empty() { decided } else { crate::accounts::words::join(&[&landed, b" ", &decided]) };
         return Intro { kicker, headline, lede, byline, accounts };
     }
+    let sentence = if facts.to_begin() { Box::default() } else { landed_sentence(w, facts, times) };
     let headline = if sentence.is_empty() { needs } else { crate::accounts::words::join(&[&sentence, b" ", &needs]) };
     Intro { kicker, headline, lede, byline, accounts }
+}
+
+fn landed_sentence(w: &Words, facts: &Facts, times: &mut Times) -> Box<[u8]> {
+    match facts.landed_since() {
+        0 => match facts.last_landed() {
+            Some(last) if times.now.as_nanos().saturating_sub(last.as_nanos()) < 60_000_000_000 => {
+                // The landing may have happened between two of the kicker's minute ticks.
+                let _span = times.say(w, TimeForm::Looked, last);
+                w.say(Word::HomeLandedNow, &[])
+            }
+            Some(last) => {
+                let span = times.say(w, TimeForm::Looked, last);
+                w.say(Word::HomeLandedLast, &[Hole::Name(span)])
+            }
+            None => Box::default(),
+        },
+        1 => w.say(Word::HomeLandedOne, &[]),
+        count => {
+            let word = match u32::try_from(count) {
+                Ok(count) => number_word(count),
+                Err(core::num::TryFromIntError { .. }) => None,
+            };
+            let number = match word {
+                Some(word) => w.say(word, &[]),
+                None => skein_lib::Decimal::of(count).as_bytes().into(),
+            };
+            w.say(Word::HomeLandedMany, &[Hole::Name(number)])
+        }
+    }
 }
 
 #[must_use]

@@ -491,7 +491,7 @@ pub(crate) fn headline(
 }
 
 /// The row counts tasks done, whatever they did (client/pages/work.md, 1).
-fn progress(b: &mut Builder, words: &Words, line: &c::TaskLine, state: State) {
+pub(super) fn progress(b: &mut Builder, words: &Words, line: &c::TaskLine, state: State) {
     if line.delegates_total == 0 {
         return;
     }

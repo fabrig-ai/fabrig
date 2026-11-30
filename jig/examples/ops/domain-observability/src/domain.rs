@@ -13,7 +13,8 @@ struct Question {
     freshness: u64,
 }
 
-/// Observability's bounded working set.
+/// Observability's bounded working set, including the first count awaiting news
+/// (jig/docs/design/domain/connectors.md, 11).
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) port: crate::port::State,
@@ -28,6 +29,7 @@ pub struct Domain {
     closing: Map<u64, bool>,
     refresh: Map<Service, bool>,
     pub(crate) facts: Map<Service, Fact>,
+    health_before: Map<Service, u32>,
     subscriptions: Map<(Topic, u64), (u64, u8, u8)>,
     pub(crate) watches: Map<u64, Watch>,
     pub(crate) incidents: Map<(u32, u64), crate::Incident>,
@@ -69,6 +71,7 @@ impl Domain {
                     .expect("retained incident services"),
             ),
             facts: Map::with_capacity(limits.services),
+            health_before: Map::with_capacity(limits.services),
             subscriptions: Map::with_capacity(limits.subscriptions),
             watches: Map::with_capacity(limits.watches),
             staged: Map::with_capacity(limits.staged),
@@ -245,40 +248,18 @@ fn fact_valid(domain: &Domain, env: &Env<Limits>, service: &Service, fact: &Fact
         && (domain.facts.len() < env.limits.services || domain.facts.contains_key(service))
 }
 
-/// Split a mixed system fact into settlement and optional health news;
-/// other system events come back unchanged (jig/docs/design/domain/root.md, 3).
-pub fn split(
-    domain: &Domain,
-    env: &Env<Limits>,
-    event: SystemEvent,
-) -> Result<(SystemEvent, Option<SystemEvent>), SystemEvent> {
-    match event {
-        SystemEvent::Fact { service, fact } => {
-            let mut rest = None;
-            if fact_valid(domain, env, &service, &fact)
-                && let Some(prior) = domain.facts.get(&service)
-                && prior.healthy_replicas != fact.healthy_replicas
-            {
-                rest = Some(SystemEvent::HealthChanged { service: service.clone(), from: prior.healthy_replicas });
-            }
-            Ok((SystemEvent::FactSettle { service, fact }, rest))
-        }
-        event @ (SystemEvent::FactSettle { .. }
-        | SystemEvent::HealthChanged { .. }
-        | SystemEvent::Alert { .. }
-        | SystemEvent::ReadDone { .. }
-        | SystemEvent::Applied { .. }
-        | SystemEvent::Found { .. }) => Err(event),
-    }
-}
-
 fn fresh_fact(domain: &mut Domain, env: &Env<Limits>, service: Service, fact: Fact, out: &mut Queue<Request>) {
     if !fact_valid(domain, env, &service, &fact) {
         return;
     }
     domain.refresh.remove(&service);
     let old = domain.facts.insert(service.clone(), fact.clone()).expect("fact capacity checked");
-    if old != Some(fact.clone()) {
+    if let Some(prior) = &old
+        && !domain.health_before.contains_key(&service)
+    {
+        domain.health_before.insert(service.clone(), prior.healthy_replicas).expect("one count per kept service");
+    }
+    if old.as_ref() != Some(&fact) {
         out.push(Request::Changed { service: service.clone() });
         crate::client_documents::changed(domain, env, &service, out);
     }
@@ -727,22 +708,11 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
             }
         }
         Event::System(system) => match system {
-            whole @ SystemEvent::Fact { .. } => {
-                let (settle, rest) = split(domain, env, whole).expect("a whole fact splits");
-                let mut parts = Queue::uncapped();
-                step_system(domain, env, Event::System(settle), &mut parts);
-                if let Some(rest) = rest {
-                    step_system(domain, env, Event::System(rest), &mut parts);
-                }
-                while let Some(request) = parts.pop() {
-                    out.push(request);
-                }
-                return;
-            }
-            SystemEvent::FactSettle { service, fact } => fresh_fact(domain, env, service, fact, out),
-            SystemEvent::HealthChanged { service, from } => {
-                if let Some(fact) = domain.facts.get(&service)
-                    && fact.healthy_replicas != from
+            SystemEvent::Fact { service, fact } => fresh_fact(domain, env, service, fact, out),
+            SystemEvent::HealthChanged { service } => {
+                if let Some(before) = domain.health_before.remove(&service)
+                    && let Some(fact) = domain.facts.get(&service)
+                    && fact.healthy_replicas != before
                 {
                     health_news(domain, env, &service, fact.healthy_replicas > 0, out);
                 }

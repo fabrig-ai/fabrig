@@ -1,6 +1,6 @@
 //! Controls from a declared connector take the task entrance (jig/docs/design/domain/engine/peers.md, 5).
 
-use crate::engine::{self, Engine, In, Out, Peer};
+use crate::engine::{self, Class, Engine, In, Out, Peer};
 use crate::tests::{make_tree, tree_core_with_write_hold};
 use crate::{Limits, Record, Write};
 use jig_domain_contract::{Ask, Connector, Up, procedures, resources};
@@ -29,7 +29,7 @@ fn world() -> (Engine, Env<Limits>) {
 fn control(engine: &mut Engine, env: &Env<Limits>, by: tasks::Party, control: procedures::Control) -> Queue<Out> {
     let up = procedures::Up::Control { reply: ReplyTo::new(REPLY), by, control };
     let input = In::Connector(CONNECTOR, Up::Procedures(up));
-    assert!(input.new_work());
+    assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
@@ -141,7 +141,7 @@ fn connector_repair_refusal_names_the_seed_to_resources() {
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let input = In::Connector(CONNECTOR, Up::Procedures(procedures::Up::Repair(Box::new(repair))));
-    assert!(!input.new_work());
+    assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
     let mut refused = None;

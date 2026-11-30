@@ -4,6 +4,7 @@ mod facts;
 mod fixtures;
 mod layouts;
 mod reads;
+mod rest;
 mod shapes;
 mod sign_in;
 mod store;

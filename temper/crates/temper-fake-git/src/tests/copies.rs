@@ -53,7 +53,7 @@ fn directory(disk: &mut Disk, files: &[(&[u8], &[u8])]) -> Commit {
 }
 
 #[test]
-fn copy_clean_matches_ordinary_clean() {
+fn only_copy_clean_keeps_ignored_build_outputs() {
     let mut files = worker_files();
     for (path, contents) in [
         (b"repo/worktree/.gitignore".as_slice(), b"out/\n".as_slice()),
@@ -63,13 +63,14 @@ fn copy_clean_matches_ordinary_clean() {
     ] {
         files.push((path.to_vec(), contents.to_vec()));
     }
-    for command in [Command::Clean, Command::Copy(CopyCommand::Clean)] {
+    for (command, ignored) in [(Command::Clean, None), (Command::Copy(CopyCommand::Clean), Some(b"ignored".as_slice()))]
+    {
         let mut disk = Disk::new(&files);
         let answer = disk.run(&request(&command), &mut Net::new(vec![]), b"");
         assert_eq!(answer, Answer { exit: 0, stdout: vec![], stderr: vec![] });
         assert_eq!(disk.read(b"repo/worktree/file").as_deref(), Some(b"base\n".as_slice()));
         assert_eq!(disk.read(b"repo/worktree/.gitignore").as_deref(), Some(b"out/\n".as_slice()));
-        assert_eq!(disk.read(b"repo/worktree/out/object"), None);
+        assert_eq!(disk.read(b"repo/worktree/out/object").as_deref(), ignored);
         assert_eq!(disk.read(b"repo/worktree/loose"), None);
     }
 }

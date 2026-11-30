@@ -33,6 +33,7 @@ pub enum Report {
     StreamRefused { status: u16 },
     StreamPiece { bytes: Box<[u8]> },
     StreamEnded,
+    StreamLetGo,
 }
 struct Stream {
     ticket: u64,
@@ -210,6 +211,10 @@ impl Fetch {
         }
         self.stream = None;
         Some(Report::StreamEnded)
+    }
+    /// Retire the current stream because the tab is hidden, not because the connection ended.
+    pub fn let_go_stream(&mut self) -> Option<Report> {
+        self.stream.take().map(|_| Report::StreamLetGo)
     }
     /// The stream's opening status; its body follows as bounded pieces.
     pub fn refuse_stream(&mut self, ticket: u64, status: u16) -> Option<Report> {

@@ -72,6 +72,13 @@ impl Stream {
             out.push(Heard::StreamGone);
         }
     }
+    pub fn let_go(&mut self, out: &mut Queue<Heard>) {
+        if self.active {
+            self.active = false;
+            self.refusal = None;
+            out.push(Heard::StreamLetGo);
+        }
+    }
     pub fn body(&mut self, piece: &[u8], out: &mut Queue<Heard>) {
         if !self.active {
             return;

@@ -30,6 +30,7 @@ pub(super) fn report(report: &fetch::Report) -> String {
         fetch::Report::StreamRefused { status } => format!("refused status={status}\n"),
         fetch::Report::StreamPiece { bytes: piece } => format!("piece bytes={}\n", bytes(piece)),
         fetch::Report::StreamEnded => "ended\n".into(),
+        fetch::Report::StreamLetGo => "let-go\n".into(),
     }
 }
 

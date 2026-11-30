@@ -126,6 +126,76 @@ pub fn held(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::Attention>
     Some(w::Attention::Held(w::AttentionHeld { task, since: since.as_nanos(), hold }))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ChangeFact {
+    Held { since: Wall, cause: change::Cause },
+    Repairing { since: Wall, why: change::Repair },
+}
+
+/// The saved step, including repairs the panel calls gating.
+#[must_use]
+pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
+    match &row.state {
+        change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
+        change::State::Repairing { why, .. } => Some(ChangeFact::Repairing { since: row.since, why: *why }),
+        change::State::Taking { .. }
+        | change::State::Producing { .. }
+        | change::State::Opening { .. }
+        | change::State::Recreating { .. }
+        | change::State::Reopening { .. }
+        | change::State::Checking { .. }
+        | change::State::Gating { .. }
+        | change::State::Ready { .. }
+        | change::State::Preparing { .. }
+        | change::State::CancellingGates { .. }
+        | change::State::Queued { .. }
+        | change::State::First { .. }
+        | change::State::Updating { .. }
+        | change::State::WaitingProducer { .. }
+        | change::State::Resolving { .. }
+        | change::State::WaitingCopy { .. }
+        | change::State::Landing { .. }
+        | change::State::Landed { .. }
+        | change::State::NoChange { .. }
+        | change::State::Ended
+        | change::State::Red { .. }
+        | change::State::Cleared { .. }
+        | change::State::Uncleared { .. }
+        | change::State::Judging { .. } => None,
+    }
+}
+
+/// The change's own attention, without joining any tasks or descendants.
+#[must_use]
+pub fn fact(row: &change::Change) -> Option<ChangeFact> {
+    match change_step(row) {
+        Some(ChangeFact::Repairing { why: change::Repair::TemperDir { .. }, .. }) | None => None,
+        Some(fact @ (ChangeFact::Held { .. } | ChangeFact::Repairing { .. })) => Some(fact),
+    }
+}
+
+impl ChangeFact {
+    #[must_use]
+    pub const fn since(self) -> Wall {
+        match self {
+            Self::Held { since, .. } | Self::Repairing { since, .. } => since,
+        }
+    }
+}
+
+#[must_use]
+pub fn forge_held(since: Wall, cause: change::Cause) -> w::Attention {
+    w::Attention::ForgeHeld(w::AttentionForgeHeld {
+        since: since.as_nanos(),
+        hold: panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
+    })
+}
+
+#[must_use]
+pub fn repairing(why: change::Repair) -> w::Attention {
+    w::Attention::Repairing(w::AttentionRepairing { why: reason_to_record(&why) })
+}
+
 /// The same repair reason in a change panel and in row attention.
 #[must_use]
 pub fn reason_to_record(value: &change::Repair) -> w::Reason {

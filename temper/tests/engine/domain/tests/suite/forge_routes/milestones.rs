@@ -129,6 +129,7 @@ pub(crate) fn goal_with_budget(
             jig_domain_contract::ops::Op::Delegate { task: milestone, batch },
         ),
     ));
+    world.until(Until::ForgeReplies);
     world.assigned.iter().find(|run| run.task == task).expect("goal assigned").clone()
 }
 pub(crate) fn world() -> World {

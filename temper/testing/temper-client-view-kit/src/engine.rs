@@ -1,4 +1,4 @@
-//! A wave-at-a-time engine double for linked page budgets (client/pages/work.md, 1).
+//! A wave-at-a-time engine double for linked page budgets (temper/docs/design/client/pages/work.md, 1).
 use jig_client::{Event, Message, Request, Streamed};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
@@ -27,13 +27,14 @@ pub struct Engine {
     pub batches: Vec<w::Batch>,
     pub keyed: Vec<w::Keyed>,
     pub replaces: Vec<Option<[u8; 16]>>,
+    stream: [u8; 16],
 }
 impl Engine {
     #[must_use]
     pub const fn new(me: w::Me) -> Self {
-        Self { me, batches: Vec::new(), keyed: Vec::new(), replaces: Vec::new() }
+        Self { me, batches: Vec::new(), keyed: Vec::new(), replaces: Vec::new(), stream: [7; 16] }
     }
-    /// Answer all outstanding exchanges, including each watch's first value, in one iteration.
+    /// Answer all outstanding exchanges and each watch's opening in one iteration.
     pub fn wave(&mut self, sent: &[Request], answer: impl Fn(&w::Owned, bool) -> w::Owned) -> Vec<Event> {
         let mut events = Vec::new();
         for request in sent {
@@ -41,13 +42,18 @@ impl Engine {
                 Request::OpenStream { replaces, version, .. } => {
                     assert_eq!(*version, w::VERSION);
                     self.replaces.push(*replaces);
+                    let mut next = u128::from_le_bytes(self.stream).checked_add(1).expect("stream name fits");
+                    if *replaces == Some(next.to_le_bytes()) {
+                        next = next.checked_add(1).expect("stream name fits");
+                    }
+                    self.stream = next.to_le_bytes();
                     events.push(self.hello());
                 }
                 Request::Exchange { exchange, message: Message::Batch(body), .. } => {
                     let batch = w::Batch::decode(&w::CEILINGS, &mut Reader::new(body)).expect("batch");
                     for (place, member) in batch.members.as_slice().iter().enumerate() {
                         let mut deliveries = Vec::new();
-                        let reply = Self::member(member, &answer, &mut deliveries);
+                        let reply = self.member(member, &answer, &mut deliveries);
                         let part = w::BatchReply { member: u16::try_from(place).expect("member"), reply: Some(reply) };
                         events.push(Event::Part {
                             exchange: *exchange,
@@ -76,7 +82,7 @@ impl Engine {
                         other => panic!("unexpected exchange: {other:?}"),
                     };
                     let mut deliveries = Vec::new();
-                    let message = Self::member(&member, &answer, &mut deliveries);
+                    let message = self.member(&member, &answer, &mut deliveries);
                     events.push(Event::Reply { exchange: *exchange, message });
                     events.extend(deliveries);
                 }
@@ -98,7 +104,7 @@ impl Engine {
         ] {
             served.push(w::Served { owner, first: version, last: version }).expect("two owners");
         }
-        let hello = w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) };
+        let hello = w::Hello { stream: self.stream, served, heartbeat: Duration::from_secs(30) };
         streamed(&jig_client_test_records::opened_with_layouts(
             hello,
             self.me.clone(),
@@ -108,16 +114,27 @@ impl Engine {
             )],
         ))
     }
-    fn member(member: &w::Member, answer: &impl Fn(&w::Owned, bool) -> w::Owned, events: &mut Vec<Event>) -> Box<[u8]> {
+    fn member(
+        &self,
+        member: &w::Member,
+        answer: &impl Fn(&w::Owned, bool) -> w::Owned,
+        events: &mut Vec<Event>,
+    ) -> Box<[u8]> {
         match member {
             w::Member::Read(read) => {
                 let reply = w::ReadAnswer::Value(answer(read, false));
                 reply.encode(&w::CEILINGS).expect("fixture encoding")
             }
             w::Member::Open(open) => {
+                assert_eq!(open.stream, self.stream, "watch opens on the current stream");
                 let document = answer(&open.subject, true);
-                let delivery = w::StreamEvent::Delivery(w::Delivery { watch: open.watch, document, digest: [0; 32] });
-                events.push(streamed(&delivery));
+                let digest = skein_lib::sha256::digest(&document.record);
+                let first = if open.holds == Some(w::Digest { bytes: digest }) {
+                    w::StreamEvent::Unchanged(w::Unchanged { watch: open.watch })
+                } else {
+                    w::StreamEvent::Delivery(w::Delivery { watch: open.watch, document, digest })
+                };
+                events.push(streamed(&first));
                 w::OpenAnswer::Admitted.encode(&w::CEILINGS).expect("fixture encoding")
             }
             w::Member::Close(_) => w::CloseAnswer::Closed.encode(&w::CEILINGS).expect("fixture encoding"),

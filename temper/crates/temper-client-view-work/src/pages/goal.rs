@@ -44,15 +44,22 @@ pub(crate) fn main(
                         None => None,
                     };
                     let bands = open_bands(root, words.shell);
+                    let state = goal.state(task, ended, !bands.is_empty());
+                    let planning_draft = if state == State::Planning {
+                        goal::draft_of(task.spec.specification.words.bytes.bytes()).0
+                    } else {
+                        None
+                    };
                     let shown = Page {
                         task,
                         names: super::goals::Names::dependencies(task, root.pages().me(root.client())),
                         report: goal.report.as_ref(),
                         draft: &goal.draft,
+                        planning_draft,
                         chat: goal.requester_chat(root.pages().me(root.client())),
                         counts: goal.counts(task, ended),
                         own_branch: goal.holds_branch(),
-                        state: goal.state(task, ended, !bands.is_empty()),
+                        state,
                         reds: &goal.reds,
                         reds_cut: goal.reds_cut,
                     };
@@ -243,6 +250,7 @@ struct Page<'a> {
     names: super::goals::Names<'a>,
     report: Option<&'a Report>,
     draft: &'a (Option<Box<[u8]>>, Option<u64>),
+    planning_draft: Option<Box<[u8]>>,
     chat: Option<u64>,
     counts: Counts,
     own_branch: bool,
@@ -344,7 +352,7 @@ impl Page<'_> {
         b.open(Role::Complementary);
         b.style(look::GOAL_SIDE);
         section(b, Word::GoalSideTasks, words);
-        tasks.draw(b, self.state, words, bindings, times);
+        tasks.draw(b, self.state, self.planning_draft.is_some(), words, bindings, times);
         b.close();
         section(b, Word::GoalLandingTitle, words);
         let landing = goal::landing(self.state, self.own_branch, self.task.chip.details.details.ended_at, self.counts);
@@ -425,9 +433,8 @@ impl Page<'_> {
         }
         match self.state {
             State::Planning => {
-                let (draft, _) = goal::draft_of(self.task.spec.specification.words.bytes.bytes());
-                let line = match draft {
-                    Some(path) => words.say(Word::GoalReadingDraft, &[Hole::Name(copy_of(goal::file_of(&path)))]),
+                let line = match self.planning_draft.as_deref() {
+                    Some(path) => words.say(Word::GoalReadingDraft, &[Hole::Name(copy_of(goal::file_of(path)))]),
                     None => words.say(Word::GoalReadingAsked, &[]),
                 };
                 text(b, Role::Paragraph, &line);
@@ -596,7 +603,15 @@ impl<'a> Delegates<'a> {
         Self { rows, more }
     }
 
-    fn draw(&self, b: &mut Builder, state: State, words: &Words, bindings: &mut Bindings, times: &mut Times) {
+    fn draw(
+        &self,
+        b: &mut Builder,
+        state: State,
+        has_draft: bool,
+        words: &Words,
+        bindings: &mut Bindings,
+        times: &mut Times,
+    ) {
         let mut total = 0_u64;
         let mut landed = 0_u64;
         for (_, row) in &self.rows {
@@ -608,7 +623,13 @@ impl<'a> Delegates<'a> {
             }
         }
         if total == 0 {
-            let word = if state == State::Planning { Word::GoalProposing } else { Word::GoalNoTasks };
+            let word = if state != State::Planning {
+                Word::GoalNoTasks
+            } else if has_draft {
+                Word::GoalProposing
+            } else {
+                Word::GoalProposingAsked
+            };
             facts(b, &words.say(word, &[]));
         } else {
             b.open(match words.shell {

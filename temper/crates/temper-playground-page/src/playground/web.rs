@@ -259,7 +259,8 @@ impl Life {
                     let log = self.worker().map(Worker::log);
                     failure("The playground world stopped.", log.as_deref(), false);
                 }
-                Report::World(Heard::Clock) => {}
+                // The worker platform does not report tab visibility (skein/docs/design/ui/web/README.md, 15).
+                Report::World(Heard::Clock) | Report::Visibility(_) => {}
                 report @ (Report::Start
                 | Report::Due
                 | Report::Act(..)

@@ -98,7 +98,9 @@ pub fn environment_world(seed: u64) -> World<Client, Joint> {
         .engine
         .systems
         .infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
-    front.source(root::Event::Infrastructure(infra::Event::System(fact)));
+    for event in fact {
+        front.source(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     world
 }
 fn world_for(seed: u64, story: Story) -> World<Client, Joint> {
@@ -145,10 +147,14 @@ pub fn alert(front: &mut Joint) {
 pub fn refresh(front: &mut Joint) {
     let service = infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into());
     let fact = front.engine.systems.infrastructure(infra::SystemRequest::Service { service });
-    front.source(root::Event::Infrastructure(infra::Event::System(fact)));
+    for event in fact {
+        front.source(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     let service = obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into());
     let fact = front.engine.systems.observability(obs::SystemRequest::Facts { service });
-    front.source(root::Event::Observability(obs::Event::System(fact)));
+    for event in fact {
+        front.source(root::Event::Observability(obs::Event::System(event)));
+    }
 }
 #[must_use]
 pub fn source_limits(seed: u64) -> root::Limits {

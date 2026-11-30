@@ -551,18 +551,17 @@ fn drift_holds_a_task_and_the_person_is_told_why() {
     for state in [10, 11] {
         let now = world.now();
         world.front().session.driver.world.systems[0].other_hand(&resource, state);
-        world.front().session.driver.send(
-            now,
-            clock(now),
-            root::Event::Connector {
-                number: 1,
-                event: connector::Event::System(connector::SystemEvent::Fact {
-                    resource: resource.clone(),
-                    fact: connector::Fact { state: Some(state), observed: clock(now), pending: false },
-                    origin: connector::Origin::Other,
-                }),
-            },
-        );
+        let fact = connector::Fact { state: Some(state), observed: clock(now), pending: false };
+        for event in [
+            connector::SystemEvent::Fact { resource: resource.clone(), fact, origin: connector::Origin::Other },
+            connector::SystemEvent::Drift { resource: resource.clone() },
+        ] {
+            world.front().session.driver.send(
+                now,
+                clock(now),
+                root::Event::Connector { number: 1, event: connector::Event::System(event) },
+            );
+        }
     }
     assert!(
         matches!(world.front().session.driver.world.store.rows.get(&root::Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Live(assignment.task)))),

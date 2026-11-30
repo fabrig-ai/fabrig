@@ -447,7 +447,7 @@ messages:
 
 ```
 emitted:  Exchange { exchange, credential, message } | OpenStream { credential, version, replaces } | CloseStream | Save { records } | Erase { records }
-heard:    Reply { exchange, message } | Part { exchange, message } | Done { exchange } | Lost { exchange } | Streamed { message } | StreamGone | Stored | NotStored
+heard:    Reply { exchange, message } | Part { exchange, message } | Done { exchange } | Lost { exchange } | Streamed { message } | StreamGone | StreamLetGo | StreamResume | Stored | NotStored
 ```
 
 A batch is one more of `Message`'s kinds, `Batch`, its record a
@@ -504,7 +504,10 @@ none.
   the client's `me`, watch `0`'s deliveries its later ones (`wire.md`, section 2);
   each delivery and run's text routed to its watch by name;
   heartbeats keeping the watches alive; `StreamGone`, or silence past
-  twice the heartbeat, dropping it; the stream refused signed out, a
+  twice the heartbeat, dropping it; `StreamLetGo`, the transport letting
+  it go itself, resting it, and `StreamResume` opening it again at once,
+  its watches reopened in one batch at its hello
+  (`../../client/domain/client/watches.md`, 2); the stream refused signed out, a
   `Streamed` message the transport makes, ending the sign-in. A record
   of it that the link refuses as malformed or of another version, or a
   watch's answer whose bytes don't decode, drops it and leaves the

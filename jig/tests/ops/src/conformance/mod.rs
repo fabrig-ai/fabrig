@@ -188,6 +188,10 @@ fn env(config: &Config, clock: Clock) -> Env<root::Limits> {
     Env { now: Time::from_nanos(clock.now), wall: Wall::from_nanos(clock.now), limits: config.limits }
 }
 
+fn infrastructure_input(event: infra::SystemEvent) -> Input<root::Event> {
+    Input::Event(root::Event::Infrastructure(infra::Event::System(event)))
+}
+
 impl Application for Ops {
     type Domain = root::Domain;
     type Store = Store;
@@ -628,7 +632,7 @@ impl Application for Ops {
                         infra::Effect::Rollback { .. } => panic!("unused story effect"),
                     };
                     let previous = systems.production.observed().len();
-                    let event = systems.infrastructure(call);
+                    let events = systems.infrastructure(call);
                     let applied = match &systems.production.observed()[previous] {
                         production::ObservedEffect::Restart { applied, .. }
                         | production::ObservedEffect::Scale { applied, .. }
@@ -657,15 +661,18 @@ impl Application for Ops {
                             },
                         },
                     });
-                    return Ok(vec![Input::Event(root::Event::Infrastructure(infra::Event::System(event)))]);
+                    return Ok(events.into_iter().map(infrastructure_input).collect());
                 }
-                vec![Input::Event(root::Event::Infrastructure(infra::Event::System(systems.infrastructure(call))))]
+                systems.infrastructure(call).into_iter().map(infrastructure_input).collect()
             }
-            root::Output::Observability(call) => {
-                let event = systems.observability(call);
-                observations::fact(&mut peers.observed, &event);
-                vec![Input::Event(root::Event::Observability(obs::Event::System(event)))]
-            }
+            root::Output::Observability(call) => systems
+                .observability(call)
+                .into_iter()
+                .map(|event| {
+                    observations::fact(&mut peers.observed, &event);
+                    Input::Event(root::Event::Observability(obs::Event::System(event)))
+                })
+                .collect(),
             root::Output::Assemble(Assemble::Answer { to, key, part }) => {
                 if peers.scenario.is_some() {
                     return Ok(Vec::new());
@@ -1182,7 +1189,9 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
     let refreshed = world.systems.infrastructure(infra::SystemRequest::Service {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    world.send(root::Event::Infrastructure(infra::Event::System(refreshed)));
+    for event in refreshed {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     world.drain().unwrap_or_else(|error| panic!("result: {error:?}\n{}", world.trace.join("\n")));
     world.advance(1_000_000_000);
     world.drain().expect("read the result");
@@ -1190,7 +1199,9 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
         let refreshed = world.systems.observability(obs::SystemRequest::Facts {
             service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
         });
-        world.send(root::Event::Observability(obs::Event::System(refreshed)));
+        for event in refreshed {
+            world.send(root::Event::Observability(obs::Event::System(event)));
+        }
         world.drain().expect("incident health after remediation");
     }
     read_report(&mut world, cut);
@@ -1201,12 +1212,16 @@ fn refresh_alert_facts(world: &mut jig_conformance::Harness<Ops>) {
     let refreshed = world.systems.infrastructure(infra::SystemRequest::Service {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    world.send(root::Event::Infrastructure(infra::Event::System(refreshed)));
+    for event in refreshed {
+        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+    }
     let refreshed = world.systems.observability(obs::SystemRequest::Facts {
         service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
-    observations::fact(&mut world.peers.observed, &refreshed);
-    world.send(root::Event::Observability(obs::Event::System(refreshed)));
+    for event in refreshed {
+        observations::fact(&mut world.peers.observed, &event);
+        world.send(root::Event::Observability(obs::Event::System(event)));
+    }
 }
 
 fn read_report(world: &mut jig_conformance::Harness<Ops>, cut: jig_conformance::Cut) {

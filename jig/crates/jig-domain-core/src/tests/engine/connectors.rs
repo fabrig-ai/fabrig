@@ -3,6 +3,7 @@
 mod task_operations;
 
 use super::*;
+use crate::engine::Class;
 use crate::engine::{application, host::Assemble};
 use crate::{Held, engine::Peer};
 use jig_domain_authority as authority;
@@ -82,7 +83,7 @@ fn lifecycle_port() {
     for stage in [lifecycle::RestartStage::ReadAfresh, lifecycle::RestartStage::Settled] {
         core.catch_up_done(EMPTY.0, stage);
         let input = In::Connector(EMPTY, Up::Lifecycle(lifecycle::Up::Done { stage }));
-        assert!(!input.new_work());
+        assert_eq!(engine::class(&input), Class::Taken);
         let mut out = Queue::uncapped();
         engine::step(&mut engine, &env, input, &mut out);
         compare(&mut core, &engine, &env, Queue::uncapped(), out);
@@ -120,8 +121,8 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     let event = Event::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
     let input =
         In::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
-    assert_eq!(input.new_work(), event.new_work());
-    assert!(input.new_work());
+    assert_eq!(engine::class(&input) == Class::New, event.new_work());
+    assert_eq!(engine::class(&input), Class::New);
 
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
@@ -382,7 +383,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
         panic!("act was refused: {expected:?}");
     }
     let input = In::Connector(DECLARER, Up::Act { act: act(None), carried: None });
-    assert!(input.new_work());
+    assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
     let mut journal = Journal::uncapped(8, 0);

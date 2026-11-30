@@ -144,7 +144,12 @@ fn task(domain: &Domain, project: u32, number: u64) -> Result<&[crate::Path], Do
 fn resource(domain: &Domain, project: u32, path: &crate::Path) -> Result<ClientResource, DocumentMissing> {
     let role = domain.resource_role(project, path).ok_or(DocumentMissing::Unknown)?;
     let specification = crate::domain::resource_spec(&domain.config, path).ok_or(DocumentMissing::Unknown)?;
-    Ok(ClientResource { path: path.clone(), role, hold: specification.hold, fact: domain.facts.get(path).copied() })
+    Ok(ClientResource {
+        path: path.clone(),
+        role,
+        hold: specification.hold,
+        fact: crate::requirements::current(domain, path),
+    })
 }
 
 fn resources(
@@ -224,7 +229,7 @@ fn make(
                 ) => {}
                 Some(crate::ResourceRole::Unavailable) | None => return Err(DocumentMissing::Unknown),
             }
-            if let Some(fact) = domain.facts.get(&specification.path)
+            if let Some(fact) = crate::requirements::current(domain, &specification.path)
                 && fact.state.is_none()
                 && !fact.pending
             {

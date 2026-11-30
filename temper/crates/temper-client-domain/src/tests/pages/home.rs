@@ -13,6 +13,8 @@ use crate::{
 use jig_client::{Down, Readout, Told, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
+
+mod stand;
 const OTHER_PROJECT: u32 = 91;
 const FORGE: u16 = 3;
 const OTHER_FORGE: u16 = 5;

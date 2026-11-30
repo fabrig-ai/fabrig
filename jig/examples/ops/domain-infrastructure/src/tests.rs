@@ -261,7 +261,7 @@ fn pending_restart() -> Domain {
 }
 
 fn healthy_by_hand(domain: &mut Domain) -> Queue<Request> {
-    event(
+    let mut settled = event(
         domain,
         2,
         Event::System(SystemEvent::Service {
@@ -269,7 +269,12 @@ fn healthy_by_hand(domain: &mut Domain) -> Queue<Request> {
             fact: ServiceFact { version: Box::from(*b"v1"), replicas: 2, healthy: true, revision: 2, observed: 2 },
             other_hand: true,
         }),
-    )
+    );
+    let mut news = event(domain, 2, Event::System(SystemEvent::ServiceDrift { service: service() }));
+    while let Some(request) = news.pop() {
+        settled.push(request);
+    }
+    settled
 }
 
 #[test]
@@ -725,37 +730,46 @@ fn validity_does_not_price_retained_heap() {
     assert!(valid(&limits));
 }
 
-const SPLIT_TASK: u64 = 7;
+const RELIANT_TASK: u64 = 7;
 const FRESH_SECONDS: u64 = 30;
-const ONCE: u32 = 1;
 
-fn split_env() -> Env<Limits> {
-    Env { now: Time::from_nanos(FRESH_SECONDS), wall: Wall::from_nanos(30_000_000_000), limits: limits() }
+fn settle_service(domain: &mut Domain, revision: u64, other_hand: bool) -> Queue<Request> {
+    event(
+        domain,
+        FRESH_SECONDS,
+        Event::System(SystemEvent::Service {
+            service: service(),
+            fact: ServiceFact {
+                version: b"v1".as_slice().into(),
+                replicas: 2,
+                healthy: true,
+                revision,
+                observed: FRESH_SECONDS,
+            },
+            other_hand,
+        }),
+    )
 }
 
-fn split_service_fact(revision: u64) -> ServiceFact {
-    ServiceFact { version: b"v1".as_slice().into(), replicas: 2, healthy: true, revision, observed: FRESH_SECONDS }
+fn service_news(domain: &mut Domain) -> Queue<Request> {
+    event(domain, FRESH_SECONDS, Event::System(SystemEvent::ServiceDrift { service: service() }))
 }
 
-fn service_split_fixture() -> Domain {
+fn service_fixture() -> Domain {
     let mut domain = Domain::new(Backend::OperationIds, &limits());
     event(
         &mut domain,
         FRESH_SECONDS,
-        Event::Names { project: 1, task: SPLIT_TASK, resources: Box::new([Resource::Service(service())]) },
+        Event::Names { project: 1, task: RELIANT_TASK, resources: Box::new([Resource::Service(service())]) },
     );
-    event(
-        &mut domain,
-        FRESH_SECONDS,
-        Event::System(SystemEvent::Service { service: service(), fact: split_service_fact(1), other_hand: false }),
-    );
+    settle_service(&mut domain, 1, false);
     event(
         &mut domain,
         FRESH_SECONDS,
         Event::Restore {
             record: Record::Procedure(ProcedureState {
                 chat: None,
-                task: SPLIT_TASK,
+                task: RELIANT_TASK,
                 procedure: Procedure::Scale { service: service(), replicas: 3, deadline: 100 },
                 phase: ProcedurePhase::ReadingFacts,
             }),
@@ -764,65 +778,71 @@ fn service_split_fixture() -> Domain {
     domain
 }
 
-fn revised_service() -> SystemEvent {
-    SystemEvent::Service { service: service(), fact: split_service_fact(2), other_hand: true }
-}
-
-fn assert_whole_equals_parts(whole: &mut Domain, parts: &mut Domain, input: SystemEvent) {
-    let mut expected = event(whole, FRESH_SECONDS, Event::System(input.clone()));
-    let (settle, rest) = split(parts, &split_env(), input).expect("mixed fact splits");
-    let mut combined = event(parts, FRESH_SECONDS, Event::System(settle));
-    let mut drift = event(parts, FRESH_SECONDS, Event::System(rest.expect("changed fact has drift")));
-    while let Some(request) = drift.pop() {
-        combined.push(request);
+fn assert_drift(mut news: Queue<Request>, resource: Resource, kind: Option<DriftKind>) {
+    if let Some(kind) = kind {
+        assert_eq!(
+            news.pop(),
+            Some(Request::Save {
+                record: Record::Drift(DriftAccount {
+                    resource: resource.clone(),
+                    kind,
+                    at: Wall::from_nanos(FRESH_SECONDS * 1_000_000_000),
+                    by: None,
+                })
+            })
+        );
     }
-    while let Some(request) = expected.pop() {
-        assert_eq!(combined.pop(), Some(request));
-    }
-    assert!(combined.is_empty());
-    assert!(whole.services.iter().eq(parts.services.iter()));
-    assert!(whole.environments.iter().eq(parts.environments.iter()));
-    assert!(whole.procedures.iter().eq(parts.procedures.iter()));
-    assert!(whole.drifts.iter().eq(parts.drifts.iter()));
-    assert!(whole.made.iter().eq(parts.made.iter()));
+    assert_eq!(news.pop(), Some(Request::Drift { task: RELIANT_TASK, resource }));
+    assert!(news.is_empty());
 }
 
 #[test]
-fn a_whole_service_fact_equals_settlement_then_drift() {
-    let mut whole = service_split_fixture();
-    let mut parts = service_split_fixture();
-    assert_whole_equals_parts(&mut whole, &mut parts, revised_service());
-    assert_eq!(parts.procedures.get(&SPLIT_TASK).expect("scale reader").phase, ProcedurePhase::FactsReady);
+fn a_service_fact_readies_the_scale_reader_and_only_news_reports_drift() {
+    let mut domain = service_fixture();
+    let resource = Resource::Service(service());
+    let mut settled = settle_service(&mut domain, 2, true);
+    let Some(Request::Save { record: Record::Procedure(state) }) = settled.pop() else {
+        panic!("scale reader advances")
+    };
+    assert_eq!(state.phase, ProcedurePhase::FactsReady);
+    assert_eq!(settled.pop(), Some(Request::Changed { resource: resource.clone() }));
+    assert!(settled.is_empty(), "settlement reports no drift");
+    assert_drift(service_news(&mut domain), resource, Some(DriftKind::Changed));
 }
 
 #[test]
 fn deferred_service_drift_rechecks_the_kept_revision() {
-    let mut domain = service_split_fixture();
-    let (settle, rest) = split(&domain, &split_env(), revised_service()).expect("service fact splits");
-    let mut settled = event(&mut domain, FRESH_SECONDS, Event::System(settle));
-    let mut saved = 0;
-    while let Some(request) = settled.pop() {
-        if let Request::Save { record: Record::Procedure(state) } = request {
-            assert_eq!(state.phase, ProcedurePhase::FactsReady);
-            saved += 1;
-        }
+    for other_hand in [true, false] {
+        let mut domain = service_fixture();
+        settle_service(&mut domain, 2, true);
+        settle_service(&mut domain, 1, other_hand);
+        assert!(service_news(&mut domain).is_empty(), "revision returned to the first baseline");
     }
-    assert_eq!(saved, ONCE, "settlement advances the existing reader once");
-    event(
-        &mut domain,
-        FRESH_SECONDS,
-        Event::System(SystemEvent::ServiceSettle { service: service(), fact: split_service_fact(1) }),
-    );
-    assert!(event(&mut domain, FRESH_SECONDS, Event::System(rest.expect("revised service"))).is_empty());
+}
+
+#[test]
+fn an_own_hand_service_fact_does_not_clear_pending_drift() {
+    let mut domain = service_fixture();
+    settle_service(&mut domain, 2, true);
+    settle_service(&mut domain, 3, false);
+    assert_drift(service_news(&mut domain), Resource::Service(service()), Some(DriftKind::Changed));
+    assert!(service_news(&mut domain).is_empty());
+}
+
+#[test]
+fn an_own_hand_service_fact_does_not_set_drift() {
+    let mut domain = service_fixture();
+    settle_service(&mut domain, 2, false);
+    assert!(service_news(&mut domain).is_empty());
 }
 
 #[expect(clippy::option_option, reason = "fixtures cover missing rows, cached absence and cached presence")]
-fn environment_split_fixture(prior: Option<Option<EnvironmentFact>>) -> Domain {
+fn environment_fixture(prior: Option<Option<EnvironmentFact>>) -> Domain {
     let mut domain = Domain::new(Backend::OperationIds, &limits());
     event(
         &mut domain,
         FRESH_SECONDS,
-        Event::Names { project: 1, task: SPLIT_TASK, resources: Box::new([Resource::Environment(environment())]) },
+        Event::Names { project: 1, task: RELIANT_TASK, resources: Box::new([Resource::Environment(environment())]) },
     );
     event(
         &mut domain,
@@ -830,17 +850,21 @@ fn environment_split_fixture(prior: Option<Option<EnvironmentFact>>) -> Domain {
         Event::Restore { record: Record::Made { environment: environment(), key: key(), project: Some(1) } },
     );
     if let Some(fact) = prior {
-        event(
-            &mut domain,
-            FRESH_SECONDS,
-            Event::System(SystemEvent::Environment { environment: environment(), fact, other_hand: false }),
-        );
+        settle_environment(&mut domain, fact, false);
     }
     domain
 }
 
-fn absent_environment() -> SystemEvent {
-    SystemEvent::Environment { environment: environment(), fact: None, other_hand: true }
+fn settle_environment(domain: &mut Domain, fact: Option<EnvironmentFact>, other_hand: bool) -> Queue<Request> {
+    event(
+        domain,
+        FRESH_SECONDS,
+        Event::System(SystemEvent::Environment { environment: environment(), fact, other_hand }),
+    )
+}
+
+fn environment_news(domain: &mut Domain) -> Queue<Request> {
+    event(domain, FRESH_SECONDS, Event::System(SystemEvent::EnvironmentDrift { environment: environment() }))
 }
 
 fn present_environment() -> EnvironmentFact {
@@ -848,46 +872,56 @@ fn present_environment() -> EnvironmentFact {
 }
 
 #[test]
-fn a_whole_environment_absence_equals_settlement_then_drift() {
-    for prior in [None, Some(None), Some(Some(present_environment()))] {
-        let mut whole = environment_split_fixture(prior);
-        let mut parts = environment_split_fixture(prior);
-        assert_whole_equals_parts(&mut whole, &mut parts, absent_environment());
+fn an_environment_absence_is_kept_before_its_news_reports_drift() {
+    let resource = Resource::Environment(environment());
+    for (prior, account) in [
+        (None, Some(DriftKind::Deleted)),
+        (Some(None), None),
+        (Some(Some(present_environment())), Some(DriftKind::Deleted)),
+    ] {
+        let mut domain = environment_fixture(prior);
+        let mut settled = settle_environment(&mut domain, None, true);
+        assert_eq!(domain.environments.get(&environment()), Some(&None));
+        if prior != Some(None) {
+            assert_eq!(settled.pop(), Some(Request::Changed { resource: resource.clone() }));
+        }
+        assert!(settled.is_empty(), "settlement reports no drift");
+        assert!(settle_environment(&mut domain, None, true).is_empty());
+        assert_drift(environment_news(&mut domain), resource.clone(), account);
+        assert!(environment_news(&mut domain).is_empty());
     }
 }
 
 #[test]
 fn repeated_environment_absence_still_notifies_reliant_tasks() {
-    let mut domain = environment_split_fixture(Some(None));
-    let mut out = event(&mut domain, FRESH_SECONDS, Event::System(absent_environment()));
-    assert_eq!(out.pop(), Some(Request::Drift { task: SPLIT_TASK, resource: Resource::Environment(environment()) }));
-    assert!(out.is_empty(), "a repeated absence has no new deletion account or changed mark");
+    let mut domain = environment_fixture(Some(Some(present_environment())));
+    let resource = Resource::Environment(environment());
+    settle_environment(&mut domain, None, true);
+    assert_drift(environment_news(&mut domain), resource.clone(), Some(DriftKind::Deleted));
+    assert!(settle_environment(&mut domain, None, true).is_empty());
+    assert_drift(environment_news(&mut domain), resource, None);
 }
 
 #[test]
 fn deferred_environment_drift_rechecks_kept_absence() {
-    let mut domain = environment_split_fixture(Some(Some(present_environment())));
-    let (settle, rest) = split(&domain, &split_env(), absent_environment()).expect("environment splits");
-    event(&mut domain, FRESH_SECONDS, Event::System(settle));
-    event(
-        &mut domain,
-        FRESH_SECONDS,
-        Event::System(SystemEvent::EnvironmentSettle { environment: environment(), fact: Some(present_environment()) }),
-    );
-    assert!(event(&mut domain, FRESH_SECONDS, Event::System(rest.expect("another hand's absence"))).is_empty());
+    let mut domain = environment_fixture(Some(Some(present_environment())));
+    settle_environment(&mut domain, None, true);
+    settle_environment(&mut domain, Some(present_environment()), false);
+    assert!(environment_news(&mut domain).is_empty());
 }
 
 #[test]
-fn nonmixed_system_facts_return_from_the_splitter_unchanged() {
-    let domain = environment_split_fixture(None);
-    for input in [
-        SystemEvent::Service { service: service(), fact: split_service_fact(1), other_hand: false },
-        SystemEvent::Environment { environment: environment(), fact: None, other_hand: false },
-        SystemEvent::Environment { environment: environment(), fact: Some(present_environment()), other_hand: false },
-        SystemEvent::Environment { environment: environment(), fact: Some(present_environment()), other_hand: true },
-    ] {
-        assert_eq!(split(&domain, &split_env(), input.clone()), Err(input));
-    }
+fn only_another_hands_absence_can_set_environment_drift() {
+    let mut absent = environment_fixture(None);
+    settle_environment(&mut absent, None, false);
+    assert!(environment_news(&mut absent).is_empty(), "an own-hand absence is not drift");
+
+    let mut present = environment_fixture(Some(Some(present_environment())));
+    settle_environment(&mut present, Some(present_environment()), true);
+    assert!(environment_news(&mut present).is_empty(), "a present environment is not drift");
+    settle_environment(&mut present, Some(present_environment()), true);
+    settle_environment(&mut present, None, false);
+    assert!(environment_news(&mut present).is_empty(), "the presence did not leave a pending baseline");
 }
 
 fn environment_spec() -> Spec {

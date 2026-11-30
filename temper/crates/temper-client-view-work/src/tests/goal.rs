@@ -989,8 +989,18 @@ fn contains_run(tree: &Tree, value: &[u8]) -> bool {
 
 #[test]
 fn no_tasks_while_planning_and_after() {
-    for (total, expected) in [(0, "Proposing tasks from the draft…"), (3, "No tasks.")] {
-        let root = root(document(), 0, total, None, false);
+    const NO_COUNTED_TASKS: u32 = 0; // No tasks have been counted while planning.
+    const REQUEST_WORDS: &[u8] = b"Tidy notes\n\nAdd a notes file saying hello.";
+    for (spec, total, expected) in [
+        (DRAFT_WORDS, NO_COUNTED_TASKS, "Proposing tasks from the draft…"),
+        (b"Build it.", NO_COUNTED_TASKS, "Proposing tasks from what was asked…"),
+        (REQUEST_WORDS, NO_COUNTED_TASKS, "Proposing tasks from what was asked…"),
+        (DRAFT_WORDS, TOTAL, "No tasks."),
+        (REQUEST_WORDS, TOTAL, "No tasks."),
+    ] {
+        let mut task = document();
+        task.spec.specification.words = text(spec);
+        let root = root(task, 0, total, None, false);
         for words in [fixtures::browser_words(), fixtures::words()] {
             assert_eq!(section_text(&draw(&root, &words).0, b"Tasks").as_ref(), expected.as_bytes());
         }

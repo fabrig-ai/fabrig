@@ -141,7 +141,6 @@ fn profile() -> root::Limits {
         routes: 200,
         watermark: root::default_watermark(&journal),
         public_watermark: root::default_watermark(&journal).checked_div(2).expect("half the watermark"),
-        public_reads: 0,
         connector: connector::LIMITS,
         core: core::Limits {
             retention: core::RetentionLimits {
@@ -431,6 +430,7 @@ pub fn config(seed: u64) -> root::Config {
             },
             kinds: Box::default(),
             defaults: core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([crate::fixtures::provider_setting(1, b"Fake", 1)]),
                 workers: Box::new([

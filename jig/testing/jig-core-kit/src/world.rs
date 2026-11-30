@@ -64,6 +64,8 @@ pub struct Setup {
     pub boot: Boot,
     pub require_assignment: bool,
     pub walking: Option<Scenario>,
+    /// Model public documents from the world's records and check public replies.
+    pub observe_public: bool,
 }
 
 /// Whether startup also signs in a caller and creates its initial task.
@@ -93,6 +95,7 @@ impl Default for Setup {
             boot: Boot::Caller,
             require_assignment: true,
             walking: None,
+            observe_public: false,
         }
     }
 }
@@ -791,7 +794,6 @@ impl World {
                 walking.tick(self);
                 self.walking = Some(walking);
             }
-            crate::referee::public::check(self);
             self.domain.reclaim();
             self.observer.observe(self.wall, self.heap.observed())?;
             step(self)?;
@@ -951,7 +953,7 @@ impl World {
         self.hold_writes = false;
         for (number, call) in std::mem::take(&mut self.pending_writes) {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
     }
@@ -997,13 +999,29 @@ impl World {
         assert!(self.procedure.is_some(), "delegated procedure admitted: {:?}", self.trace);
     }
 
+    fn queue_system_answer(&mut self, number: u16, event: connector::SystemEvent, writer: Option<tasks::Name>) {
+        let drift = if let connector::SystemEvent::Fact { resource, origin: connector::Origin::Other, .. } = &event {
+            Some(connector::SystemEvent::Drift { resource: resource.clone() })
+        } else {
+            None
+        };
+        let settlement = match writer {
+            Some(resource) => root::Event::WriterRead { connector: number, resource, event },
+            None => root::Event::Connector { number, event: connector::Event::System(event) },
+        };
+        self.events.push_back(settlement);
+        if let Some(event) = drift {
+            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+        }
+    }
+
     /// Read the observer's system, then give the idle procedure another step.
     pub fn observed(&mut self, state: u64) {
         self.systems[1].other_hand(&jig_test_connector_kit::path(1, 1), state);
         let reads = std::mem::take(&mut self.pending_reads);
         for (number, call) in reads {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
         if let Some(task) = self.procedure {
@@ -1168,20 +1186,22 @@ impl World {
         self.hold_lookups = false;
         for (number, call) in std::mem::take(&mut self.pending_lookups) {
             let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-            self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+            self.queue_system_answer(number, event, None);
         }
         self.drain();
     }
 
     pub fn waiting_judge(&mut self) {
-        self.send(root::Event::Connector {
-            number: 2,
-            event: connector::Event::System(connector::SystemEvent::Fact {
+        self.queue_system_answer(
+            2,
+            connector::SystemEvent::Fact {
                 resource: jig_test_connector_kit::path(1, 1),
                 fact: connector::Fact { state: None, observed: Wall::from_nanos(self.wall), pending: true },
                 origin: connector::Origin::Other,
-            }),
-        });
+            },
+            None,
+        );
+        self.drain();
     }
 }
 

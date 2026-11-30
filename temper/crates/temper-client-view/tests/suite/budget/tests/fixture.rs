@@ -213,13 +213,20 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
         deadline: line.budget.deadline.map(Wall::as_nanos),
         funder: w::Funder::Task(w::FunderTask { value: line.chip.task }),
     };
-    record.parts = List::with_capacity(1);
+    record.parts = List::with_capacity(line.parts.len());
     for part in &line.parts {
         let c::RowPart::Value(value) = part else { panic!("fixture part") };
         record.parts.push(w::RowPart::Value(owned(value.bytes.clone(), Some(value.family)))).expect("part");
     }
     let record = record;
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
+}
+fn chat_parts(document: Option<&[u8]>) -> List<c::RowPart> {
+    let bytes = f::ChangePart { attention: None }.encode(&f::CEILINGS).expect("change part");
+    List::from_boxed(Box::new([
+        temper_fixtures::client_documents::chat_part(document),
+        c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }),
+    ]))
 }
 fn from(task: u64, title: &str) -> f::ChangeFrom {
     f::ChangeFrom { task, title: title.as_bytes().into() }
@@ -251,6 +258,8 @@ impl Project {
                 landed_more: 0,
                 landed_default: List::with_capacity(0),
                 landed_default_more: 0,
+                attending: List::with_capacity(0),
+                attending_more: 0,
             },
             drafts: f::DraftsPanel { project: PROJECT, drafts: List::with_capacity(drafts) },
             needs: vec![(1, 100)],
@@ -305,13 +314,11 @@ impl Project {
                 list.push(milestone);
             }
             let mut chat = line(4000_u64.checked_add(n).expect("fixture id"), &format!("Draft chat {n}"), CHATS, false);
-            chat.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::chat_part(Some(
-                format!("Draft document {n}").as_bytes(),
-            ))]));
+            chat.parts = chat_parts(Some(format!("Draft document {n}").as_bytes()));
             project.chats.push(chat);
             let mut closed =
                 line(5000_u64.checked_add(n).expect("fixture id"), &format!("Closed chat {n}"), CHATS, true);
-            closed.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::chat_part(None)]));
+            closed.parts = chat_parts(None);
             project.closed.push(closed);
         }
         let mut panel = project.changes;

@@ -74,6 +74,7 @@ pub struct Link {
     pub(super) expires: Option<Wall>,
     pub(super) generation: u64,
     pub(super) stream: Option<crate::silence::Silence>,
+    pub(super) resting: bool,
     judgements: List<hello::Judgement>,
     pub(super) retired: Map<u64, Token>,
     pub(super) predecessor: Option<[u8; 16]>,
@@ -93,6 +94,7 @@ impl Link {
             expires: None,
             generation: 0,
             stream: None,
+            resting: false,
             judgements: List::with_capacity(w::CEILINGS.hello_served),
             retired: Map::uncapped(),
             predecessor: None,
@@ -156,6 +158,13 @@ impl Link {
             Event::Close { watch } => self.close(watch, out),
             Event::Streamed { message } => self.streamed(now, message, out),
             Event::StreamGone => self.drop_stream(out),
+            Event::StreamLetGo => self.let_go(out),
+            Event::StreamResume => {
+                if self.resting {
+                    self.resting = false;
+                    self.begin_stream(now);
+                }
+            }
             Event::Send { attempt, key, ask, value } => self.send(attempt, key, ask, value, out),
             Event::Read { read, what } => self.read(read, what, false, out),
             Event::ReadAgain { read, what } => self.read(read, what, true, out),
@@ -605,7 +614,7 @@ impl Link {
         }
     }
     fn open_stream(&mut self, now: Time, _out: &mut Queue<Request>) {
-        if self.stream.is_some() || self.refusal(&w::Owner::Jig).is_some() {
+        if self.stream.is_some() || self.resting || self.refusal(&w::Owner::Jig).is_some() {
             return;
         }
         self.begin_stream(now);
@@ -1137,6 +1146,7 @@ impl Link {
     pub(super) fn end_sign_in(&mut self, out: &mut Queue<Request>) {
         self.credential = None;
         self.expires = None;
+        self.resting = false;
         while let Some((key, _)) = (&self.attempts).into_iter().next() {
             let key = *key;
             let attempt = self.attempts.remove(&key).expect("listed attempt");
@@ -1182,8 +1192,23 @@ impl Link {
             }
         }
     }
+    fn let_go(&mut self, out: &mut Queue<Request>) {
+        if self.stream.take().is_none() {
+            return;
+        }
+        self.resting = true;
+        self.detach_watches(None, out);
+        out.push(Request::Fact { fact: Fact::StreamResting });
+    }
     pub(super) fn drop_stream(&mut self, out: &mut Queue<Request>) {
-        let Some(_) = self.stream.take() else { return };
+        if self.stream.take().is_none() {
+            return;
+        }
+        self.detach_watches(Some(jig_client_domain::contract::WatchEnd::Dropped), out);
+        self.gathered.push(Gathered::CloseStream);
+        out.push(Request::Fact { fact: Fact::StreamDropped });
+    }
+    fn detach_watches(&mut self, end: Option<jig_client_domain::contract::WatchEnd>, out: &mut Queue<Request>) {
         let retired = core::mem::replace(&mut self.retired, Map::uncapped());
         for (name, watch) in &retired {
             self.cancel_open(*watch, *name);
@@ -1195,11 +1220,13 @@ impl Link {
         for watch in &watches {
             let name = self.watches.0.get(watch).expect("collected watch").name;
             self.cancel_open(*watch, name);
-            self.watches.end(*watch, jig_client_domain::contract::WatchEnd::Dropped, out);
+            if let Some(end) = end {
+                self.watches.end(*watch, end, out);
+            } else {
+                self.watches.0.remove(watch);
+            }
         }
         self.discard_watch_messages();
-        self.gathered.push(Gathered::CloseStream);
-        out.push(Request::Fact { fact: Fact::StreamDropped });
     }
 }
 

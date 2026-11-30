@@ -259,11 +259,19 @@ data (skein's `ui/web/effects.md`, section 1; `loop.md`, 1.1).
 - **The transport,** skein's, takes a step's requests whole, as the
   client's adapter gives them: the small store's writes first, then the
   exchanges and the stream, then a navigation, if any (`loop.md`, 1.3).
-- **A hidden tab lets its stream go** a minute after it is hidden,
-  skein's default, which jig's reference keeps (the application's
-  parameter): fetch closes the stream and reports its end, which the
-  client takes as any drop, and an opening while hidden waits until the
-  tab is shown (skein's `ui/web/effects.md`, section 1).
+- **A hidden tab keeps its stream over HTTP/2 or later,** its
+  deliveries taken and nothing drawn until it is shown, and elsewhere
+  lets it go a minute after it is hidden, skein's default, which jig's
+  reference keeps (the application's parameter), an opening while
+  hidden waiting until the tab is shown (skein's `ui/web/effects.md`,
+  section 1). Let go, it is no drop: the client's adapter hands the
+  host fetch's report of it as the stream let go, which the mapping's
+  client end gives the client as `StreamLetGo`
+  (`../client/default-http.md`, 2), and the host gives the client
+  `StreamResume` when the tab is shown, so that the client resumes the
+  stream and reopens its watches in one batch
+  (`../../client/domain/client/watches.md`, 2). The link says offline only
+  for a stream that fails to come back.
 - **The small store** is skein's, the tab's session storage: each of the
   client's records under its key (`../client/small-store.md`, section 1), the stream's
   name among them, both as base64 text, under the prefix the application

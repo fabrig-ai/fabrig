@@ -1,4 +1,5 @@
 //! Outside conformance over actual bytes and independently decoded durable records.
+//! The stock chat ceiling includes the delegation brought at start (temper/docs/design/protocol/configuration/stock.md, 2).
 use crate::world::HarnessProcess;
 pub(crate) mod durable;
 pub(crate) use durable::{Capture, Store};
@@ -78,6 +79,21 @@ pub(crate) struct Referee {
     landing_at_cut: Option<client::Landing>,
     story: crate::world::Story,
 }
+fn chat_scope() -> rules::Scope {
+    let mut scope = rules::Scope {
+        budget: 100,
+        executors: BTreeSet::from([(0, 1)]),
+        descendants: 8,
+        depth: 8,
+        ..rules::Scope::default()
+    };
+    if crate::stories::uses_stock() {
+        // Start widens the seed's ceiling and delegating roles with the copy-chat executors.
+        scope.executors.extend([(0, 17), (3, 5), (3, 6)]);
+    }
+    scope
+}
+
 impl Referee {
     fn story_deadline(&self) -> Time {
         Time::from_nanos(if matches!(self.story, crate::world::Story::PlaygroundA) {
@@ -96,13 +112,7 @@ impl Referee {
         run: Rc<RefCell<Run>>,
         phase: crate::world::Phase,
     ) -> Self {
-        let mut scope = rules::Scope {
-            budget: 100,
-            executors: BTreeSet::from([(0, 1)]),
-            descendants: 8,
-            depth: 8,
-            ..rules::Scope::default()
-        };
+        let mut scope = chat_scope();
         let mut implications = BTreeSet::new();
         if matches!(
             scenario,

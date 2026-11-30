@@ -1,5 +1,6 @@
 //! The engine's in-process parties' port (`jig/docs/design/domain/engine/peers.md`, 1).
 
+use super::Class;
 use crate::{Carrying, WatchRefusal, reads};
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
@@ -37,9 +38,9 @@ pub enum In {
 }
 
 impl In {
-    /// Whether the input waits at the root's watermark as new work.
+    /// This input's admission class.
     #[must_use]
-    pub const fn new_work(&self) -> bool {
+    pub const fn class(&self) -> Class {
         match self {
             Self::SignIn { .. }
             | Self::Whose { .. }
@@ -47,9 +48,9 @@ impl In {
             | Self::Act { .. }
             | Self::Read { .. }
             | Self::Watch { .. }
-            | Self::WatchRun { .. }
-            | Self::PublicRead { .. } => true,
-            Self::Unwatch { .. } | Self::Delivered { .. } | Self::StreamDelivered { .. } => false,
+            | Self::WatchRun { .. } => Class::New,
+            Self::PublicRead { .. } => Class::Public,
+            Self::Unwatch { .. } | Self::Delivered { .. } | Self::StreamDelivered { .. } => Class::Taken,
         }
     }
 }

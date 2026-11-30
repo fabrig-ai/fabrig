@@ -11,7 +11,7 @@ use skein_lib::{Secret, Time, Wall};
 use skein_shell::Host;
 use temper_worker_protocol_git::{
     Identity,
-    invocation::{self, Command, Source},
+    invocation::{self, Command, CopyCommand, Source},
     output,
 };
 mod copies;
@@ -943,6 +943,41 @@ fn blobless_and_promisor_vectors_are_admitted_and_old_vectors_are_usage() {
         assert!(crate::check::check(&vector_spawn(new)).is_ok(), "new vector: {new:?}");
         assert_eq!(crate::check::check(&vector_spawn(old)).expect_err("old vector"), crate::check::Refusal::Usage);
     }
+}
+
+#[test]
+fn copy_clean_keeps_tracked_and_ignored_worktree_files() {
+    let files: Vec<_> = [
+        (b"repo/.gitignore".as_slice(), b"*.out\ntarget/\n".as_slice()),
+        (b"repo/a.txt", b"tracked worktree text\n"),
+        (b"repo/new.txt", b"untracked\n"),
+        (b"repo/scratch/x", b"nested untracked\n"),
+        (b"repo/build.out", b"ignored file\n"),
+        (b"repo/target/debug/x", b"ignored directory contents\n"),
+        (b"gitdirs/app/temper-index/.gitignore", b"*.out\ntarget/\n"),
+        (b"gitdirs/app/temper-index/a.txt", b"tracked index text\n"),
+    ]
+    .into_iter()
+    .map(|(path, bytes)| (path.to_vec(), bytes.to_vec()))
+    .collect();
+    let command = Command::Copy(CopyCommand::Clean);
+    let mut request = spawn(&command);
+    request.dir = Box::new([]);
+    request.args = invocation::arguments_at(&command, Some(b"gitdirs/app"), Some(b"repo"));
+    let mut disk = Disk::new(&files);
+    let answer = disk.run(&request, &mut Net::new(vec![]), b"");
+    assert_eq!(answer, crate::Answer { exit: 0, stdout: vec![], stderr: vec![] });
+    for (path, expected) in [
+        (b"repo/.gitignore".as_slice(), Some(b"*.out\ntarget/\n".as_slice())),
+        (b"repo/a.txt", Some(b"tracked worktree text\n")),
+        (b"repo/new.txt", None),
+        (b"repo/build.out", Some(b"ignored file\n")),
+        (b"repo/target/debug/x", Some(b"ignored directory contents\n")),
+        (b"gitdirs/app/temper-index/a.txt", Some(b"tracked index text\n")),
+    ] {
+        assert_eq!(disk.read(path).as_deref(), expected, "{}", String::from_utf8_lossy(path));
+    }
+    assert!(!disk.directory_exists(b"repo/scratch"));
 }
 
 #[test]

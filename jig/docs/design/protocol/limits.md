@@ -177,8 +177,8 @@
   `clients.public.bytes_burst`; `clients.public.answer_bytes`, the
   ceiling of one answer; and `clients.public.max_age` in seconds, at
   most 60. The HTTP mount's `clients_http.public_calls` in flight. The
-  root's public figures follow from these (`../domain/root.md`, section
-  10). The core's public index (`../domain/people/public-reading.md`, 9):
+  root's public watermark follows from its watermark, and the root keeps
+  no copy of these (`../domain/root.md`, section 10). The core's public index (`../domain/people/public-reading.md`, 9):
   `core.public.goals`, live goals per board, `core.public.ended`, ended
   goals kept per project, `core.public.lines`, lines per goal and
   delegates per card, and `core.public.depth`, a card's lineage.

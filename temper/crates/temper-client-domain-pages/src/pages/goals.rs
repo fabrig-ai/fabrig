@@ -1,6 +1,6 @@
 //! Goals and their reports (temper/docs/design/client/pages/README.md, Goals).
 mod rows;
-pub use rows::{GroupRow, goal, groups, home_rows};
+pub use rows::{GroupRow, goal, groups};
 
 use super::{Request, ended::EndedRead, report};
 use crate::{GoalsFilter, Limits, owner::Owner};
@@ -237,6 +237,7 @@ impl Fact {
 struct Row {
     milestone: Option<u64>,
     report: Option<report::Report>,
+    attention: Option<temper_client_protocol_wire::v1::Attention>,
 }
 
 #[derive(Debug)]
@@ -422,7 +423,8 @@ impl Goals {
                     }),
                     None => None,
                 };
-                rows.insert(line.chip.task, Row { milestone, report }).expect("live and ended goal rows fit");
+                rows.insert(line.chip.task, Row { milestone, report, attention: part.attention })
+                    .expect("live and ended goal rows fit");
             }
         }
         self.rows = rows;
@@ -498,6 +500,9 @@ impl Goals {
     #[must_use]
     pub fn report(&self, task: u64) -> Option<&report::Report> {
         self.rows.get(&task)?.report.as_ref()
+    }
+    pub(super) fn attention(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::Attention> {
+        self.rows.get(&task)?.attention.as_ref()
     }
     /// None means no part has decoded; Some(None) is a decoded absence.
     #[must_use]

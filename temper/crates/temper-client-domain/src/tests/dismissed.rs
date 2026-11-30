@@ -6,7 +6,7 @@ use crate::{
         dismissed::{self, PersonFact},
     },
 };
-use jig_client::{Ask, Down, Family, Link, Told, Up, Watchable, contract as c};
+use jig_client::{Ask, Down, Family, Link, Readable, Readout, Told, Up, Watchable, contract as c};
 use skein_lib::{List, Queue, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Kind, Subject};
@@ -291,32 +291,40 @@ fn goal_record(facts: &[(u32, u64, u64, u64)]) -> Family {
     Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::dismissals(&w::Dismissals { dismissed }) }
 }
 
-#[test]
-fn the_newest_start_has_one_chip_watch_until_leaving() {
-    use crate::pages;
-    const CHAT: u64 = f::chat::TASK;
-    const NEWEST: u64 = 11;
-    const AT: u64 = 90;
-    // One watch follows the newest goal for the page.
-    const ONE_WATCH: u32 = 1;
+const CHAT: u64 = f::chat::TASK;
+const GOAL: u64 = 11;
+const AT: u64 = 90;
+const NEWER: u64 = 19;
+
+fn opened_chat() -> (Domain, Token) {
     let (mut root, watch, _) = opened();
-    event(&mut root, Event::Went { place: crate::Place::Address(crate::Address::Chat { task: CHAT }) });
+    enter_chat(&mut root);
+    (root, watch)
+}
+
+fn enter_chat(root: &mut Domain) {
+    event(root, Event::Went { place: crate::Place::Address(crate::Address::Chat { task: CHAT }) });
     let handle = root.pages().chat().unwrap().document;
     crate::route::pages(
-        &mut root,
+        root,
         &f::env(&f::limits()),
-        pages::Event::Told {
+        crate::pages::Event::Told {
             told: Told::Page {
                 handle,
-                page: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(f::chat::task())))),
+                page: Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(f::chat::task())))),
             },
         },
         &mut Queue::uncapped(),
     );
-    let record = goal_record(&[(f::PROJECT, CHAT, NEWEST, AT), (f::PROJECT, CHAT, 19, 10)]);
-    let mut out = up(&mut root, Up::FamilyDelivered { watch, record: record.clone(), digest: [0; 32] });
-    let mut chip_watches = List::uncapped();
-    while let Some(request) = out.pop() {
+}
+
+fn goals(root: &mut Domain, watch: Token, rows: &[(u32, u64, u64, u64)]) -> Queue<Request> {
+    up(root, Up::FamilyDelivered { watch, record: goal_record(rows), digest: [0; 32] })
+}
+
+fn chip_opening(out: &Queue<Request>, goal: u64) -> Option<Token> {
+    let mut found = None;
+    for request in out {
         if let Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
@@ -324,48 +332,145 @@ fn the_newest_start_has_one_chip_watch_until_leaving() {
                 },
         } = request
         {
-            assert_eq!(tasks.as_slice(), [NEWEST]);
-            chip_watches.push(watch).unwrap();
+            assert_eq!(tasks.as_slice(), [goal]);
+            assert!(found.replace(*watch).is_none(), "one watch for the newest goal");
         }
     }
-    assert_eq!(chip_watches.len(), ONE_WATCH);
-    let chip_watch = *chip_watches.get(0).unwrap();
-    assert_eq!(root.pages().chat().unwrap().goal_from(&root), Some((NEWEST, AT)));
-    let mut chip = f::chat::task().chip;
-    chip.task = NEWEST;
-    chip.title = f::chat::document_text(b"Started from its draft");
-    up(
-        &mut root,
-        Up::Watched {
-            watch: chip_watch,
-            event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([chip.clone()])))),
-        },
-    );
-    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&chip));
-    let again = up(&mut root, Up::FamilyDelivered { watch, record, digest: [0; 32] });
-    for request in &again {
+    found
+}
+
+fn goal_read(out: &Queue<Request>, goal: u64) -> Option<Token> {
+    let mut found = None;
+    for request in out {
         if let Request::Unlinked {
             request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Open { subject: Watchable::Jig(c::Subject::Chips { .. }), .. },
-                },
+                jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Jig(c::Read::Task { task }) } },
         } = request
         {
-            panic!("the unchanged goal opened another watch");
+            assert_eq!(*task, goal);
+            assert!(found.replace(*read).is_none(), "one read for the goal");
         }
     }
-    let leaving = event(
-        &mut root,
-        Event::Went { place: crate::Place::Address(crate::Address::Chats { filter: crate::ChatsFilter::All }) },
-    );
-    let mut closed = false;
-    for request in &leaving {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
-            request
-            && *watch == chip_watch
-        {
-            closed = true;
-        }
+    found
+}
+
+fn goal_task(number: u64) -> c::Task {
+    let mut task = f::chat::task();
+    task.chip.task = number;
+    task.chip.title = f::chat::document_text(b"Started from its draft");
+    task
+}
+
+fn chips(root: &mut Domain, watch: Token, chips: List<c::Chip>) -> Queue<Request> {
+    up(root, Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Chips(chips)) })
+}
+
+fn end(root: &mut Domain, watch: Token, end: c::WatchEnd) -> Queue<Request> {
+    up(root, Up::WatchEnded { watch, end })
+}
+
+fn answer_goal(root: &mut Domain, read: Token, task: c::Task) -> Queue<Request> {
+    let result = f::chat::result(&task, c::Ending::Done, None);
+    let ended = c::Ended {
+        key: c::ObjectKey::Task(task.chip.task),
+        value: c::EndedValue::Task { document: Box::new(task), result: Box::new(result) },
+        at: None,
+        by: None,
+    };
+    up(root, Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(Box::new(ended)))) })
+}
+
+fn leave_chat(root: &mut Domain) -> Queue<Request> {
+    event(root, Event::Went { place: crate::Place::Address(crate::Address::Chats { filter: crate::ChatsFilter::All }) })
+}
+
+#[test]
+fn the_newest_start_has_one_chip_watch_until_leaving() {
+    let (mut root, watch) = opened_chat();
+    let rows = [(f::PROJECT, CHAT, GOAL, AT), (f::PROJECT, CHAT, NEWER, 10)];
+    let chip_watch = chip_opening(&goals(&mut root, watch, &rows), GOAL).unwrap();
+    assert_eq!(root.pages().chat().unwrap().goal_from(&root), Some((GOAL, AT)));
+    let chip = goal_task(GOAL).chip;
+    chips(&mut root, chip_watch, List::from_boxed(Box::new([chip.clone()])));
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&chip));
+    assert_eq!(chip_opening(&goals(&mut root, watch, &rows), GOAL), None);
+    assert_eq!(closes(&mut leave_chat(&mut root), chip_watch), 1, "leaving closes the goal chip watch");
+}
+
+#[test]
+fn a_goal_that_leaves_chips_is_read_once() {
+    let (mut root, watch) = opened_chat();
+    let out = goals(&mut root, watch, &[(f::PROJECT, CHAT, GOAL, AT)]);
+    assert_eq!(goal_read(&out, GOAL), None, "opening the watch is not a reason to read");
+    let chip_watch = chip_opening(&out, GOAL).unwrap();
+    let mut task = goal_task(GOAL);
+    let out = chips(&mut root, chip_watch, List::from_boxed(Box::new([task.chip.clone()])));
+    assert_eq!(goal_read(&out, GOAL), None, "the running chip needs no read");
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&task.chip));
+
+    let read = goal_read(&chips(&mut root, chip_watch, List::uncapped()), GOAL).expect("read the missing goal");
+    assert_eq!(goal_read(&chips(&mut root, chip_watch, List::uncapped()), GOAL), None, "one pending read");
+    f::chat::phase(&mut task, c::ChipPhase::Ended);
+    answer_goal(&mut root, read, task.clone());
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&task.chip));
+    assert_eq!(goal_read(&chips(&mut root, chip_watch, List::uncapped()), GOAL), None, "one read after delivery");
+}
+
+#[test]
+fn a_chat_opened_after_its_goal_ended_reads_the_retained_task() {
+    for why in [c::WatchEnd::Unknown, c::WatchEnd::SubjectEnded] {
+        let (mut root, watch) = opened_chat();
+        let chip_watch = chip_opening(&goals(&mut root, watch, &[(f::PROJECT, CHAT, GOAL, AT)]), GOAL).unwrap();
+        let read = goal_read(&end(&mut root, chip_watch, why), GOAL).expect("read the ended goal");
+        let mut task = goal_task(GOAL);
+        f::chat::phase(&mut task, c::ChipPhase::Ended);
+        answer_goal(&mut root, read, task.clone());
+        assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&task.chip), "{why:?}");
+
+        // A return to the same chat doesn't reuse the page's retained chip.
+        leave_chat(&mut root);
+        enter_chat(&mut root);
+        assert_eq!(root.pages().chat().unwrap().goal_from(&root), Some((GOAL, AT)));
+        assert_eq!(root.pages().chat().unwrap().goal_chip(&root), None);
     }
-    assert!(closed, "leaving closes the goal chip watch");
+}
+
+#[test]
+fn the_retained_chip_is_only_for_the_current_goal() {
+    let (mut root, watch) = opened_chat();
+    let chip_watch = chip_opening(&goals(&mut root, watch, &[(f::PROJECT, CHAT, GOAL, AT)]), GOAL).unwrap();
+    let read = goal_read(&end(&mut root, chip_watch, c::WatchEnd::Unknown), GOAL).unwrap();
+    let mut task = goal_task(GOAL);
+    f::chat::phase(&mut task, c::ChipPhase::Ended);
+    answer_goal(&mut root, read, task.clone());
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), Some(&task.chip));
+
+    let newer_at = AT + 1;
+    let newer_watch = chip_opening(
+        &goals(&mut root, watch, &[(f::PROJECT, CHAT, GOAL, AT), (f::PROJECT, CHAT, NEWER, newer_at)]),
+        NEWER,
+    )
+    .unwrap();
+    assert_eq!(root.pages().chat().unwrap().goal_from(&root), Some((NEWER, newer_at)));
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), None);
+    let read =
+        goal_read(&end(&mut root, newer_watch, c::WatchEnd::Unknown), NEWER).expect("new goal gets its own read");
+    answer_goal(&mut root, read, task);
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), None, "a page for the old goal is ignored");
+}
+
+#[test]
+fn a_refused_watch_or_task_read_gives_no_goal_chip() {
+    let (mut root, watch) = opened_chat();
+    let out = goals(&mut root, watch, &[(f::PROJECT, CHAT, GOAL, AT)]);
+    let chip_watch = chip_opening(&out, GOAL).unwrap();
+    let out = end(&mut root, chip_watch, c::WatchEnd::NotAllowed);
+    assert_eq!(goal_read(&out, GOAL), None, "a permission refusal does not read the task");
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), None);
+
+    let chip_watch = chip_opening(&goals(&mut root, watch, &[(f::PROJECT, CHAT, NEWER, AT)]), NEWER).unwrap();
+    let read = goal_read(&chips(&mut root, chip_watch, List::uncapped()), NEWER).unwrap();
+    up(&mut root, Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)) });
+    assert_eq!(root.pages().chat().unwrap().goal_chip(&root), None);
+    assert_eq!(goal_read(&chips(&mut root, chip_watch, List::uncapped()), NEWER), None, "no retry after refusal");
 }

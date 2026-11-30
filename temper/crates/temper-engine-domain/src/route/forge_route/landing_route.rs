@@ -194,7 +194,7 @@ pub(crate) fn form_landings(domain: &mut Domain, env: &Env<Limits>) -> bool {
     }
     if !domain.forge.landing_held() {
         for (repository, branch) in &trains {
-            if domain.forge.repository_fresh(*repository) && form_train(domain, env, *repository, branch) {
+            if domain.forge.repository_fresh(*repository) && form_train(domain, env, *repository, branch, &trains) {
                 return true;
             }
         }
@@ -208,11 +208,21 @@ pub(super) fn start_landing(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     let Some(change) = domain.forge.change(task) else { return };
     let repository = change.repository;
     let branch = change.base.clone();
-    form_train(domain, env, repository, &branch);
+    let trains = domain.forge.waiting_trains();
+    form_train(domain, env, repository, &branch, &trains);
 }
 
-fn form_train(domain: &mut Domain, env: &Env<Limits>, repository: skein_forge::api::Repository, branch: &[u8]) -> bool {
-    if !domain.forge.settling_changes(repository, branch, 1).is_empty()
+fn form_train(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    repository: skein_forge::api::Repository,
+    branch: &[u8],
+    trains: &[(skein_forge::api::Repository, Box<[u8]>)],
+) -> bool {
+    // Selection is empty while the train is occupied. No dependency unit
+    // can change that verdict, and admitting an empty selection does nothing.
+    if !domain.forge.train_free(repository, branch)
+        || !domain.forge.settling_changes(repository, branch, 1).is_empty()
         || domain.forge.probing_train(repository, branch)
     {
         return false;
@@ -229,8 +239,8 @@ fn form_train(domain: &mut Domain, env: &Env<Limits>, repository: skein_forge::a
     let mut excluded = List::with_capacity(env.limits.forge.changes);
     let Some(repo) = domain.forge.repository(repository) else { return false };
     let project = repo.project;
-    for (provider, base) in domain.forge.waiting_trains() {
-        for candidate in domain.forge.waiting_changes(provider, &base) {
+    for (provider, base) in trains {
+        for candidate in domain.forge.waiting_changes(*provider, base) {
             let Some(task) = domain.engine.core().tasks.task(candidate.task) else { continue };
             let held = match task.phase {
                 tasks::Phase::Active(_) | tasks::Phase::Waiting => false,

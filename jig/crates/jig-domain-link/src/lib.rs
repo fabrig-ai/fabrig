@@ -21,25 +21,6 @@ pub use run::{
     SettledAnswer, StartCause, StartMessage, Turn, Work, Workspace,
 };
 
-/// How a root takes an event (jig/docs/design/domain/root.md, 3).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Class {
-    /// Finishes or advances admitted work, taken at any backlog.
-    Admitted,
-    /// New work, handed back unchanged at the watermark.
-    New,
-    /// Its admitted part is stepped; its new part waits at the watermark.
-    Mixed,
-}
-
-impl Class {
-    /// A child's `new_work`, as a class.
-    #[must_use]
-    pub const fn of(new_work: bool) -> Self {
-        if new_work { Self::New } else { Self::Admitted }
-    }
-}
-
 /// The engine's pause ask (jig/docs/design/protocol/channel/pause.md, 2).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PauseMode {
@@ -395,7 +376,7 @@ pub enum Phase {
 
 #[cfg(test)]
 mod tests {
-    use super::{Class, Form, GrantTable, LinkDown, LinkUp, Relayed, Scheme, Turn};
+    use super::{Form, GrantTable, LinkDown, LinkUp, Relayed, Scheme, Turn};
     use alloc::boxed::Box;
     use skein_lib::Token;
 
@@ -418,12 +399,6 @@ mod tests {
             },
         };
         let _reply = LinkDown::Relayed { run, attempt, call: Box::from(&b"call"[..]), answer: Relayed::Busy };
-    }
-
-    #[test]
-    fn a_childs_new_work_names_its_class() {
-        assert_eq!(Class::of(true), Class::New);
-        assert_eq!(Class::of(false), Class::Admitted);
     }
 
     #[test]

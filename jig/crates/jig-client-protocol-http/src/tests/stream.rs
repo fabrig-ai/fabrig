@@ -143,3 +143,20 @@ fn a_409_with_a_malformed_or_oversized_record_is_gone() {
         assert!(out.is_empty());
     }
 }
+
+#[test]
+fn letting_go_reports_once_and_ignores_later_pieces_and_end() {
+    let (mut stream, mut out) = fixtures::reader();
+    stream.let_go(&mut out);
+    assert_eq!(out.pop(), Some(Heard::StreamLetGo));
+    stream.body(fixtures::WHOLE_STREAM, &mut out);
+    stream.ended(&mut out);
+    stream.let_go(&mut out);
+    assert!(out.is_empty());
+
+    let (mut stream, mut out) = fixtures::reader();
+    stream.ended(&mut out);
+    assert_eq!(out.pop(), Some(Heard::StreamGone));
+    stream.let_go(&mut out);
+    assert!(out.is_empty());
+}

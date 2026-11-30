@@ -6,6 +6,7 @@ use temper_client_view_kit::readers::{has_text_run as has_text, require_named as
 
 fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
     sample: &Sample,
+    root: &temper_client_domain::Domain,
     view: &mut temper_client_view::View,
 ) {
     let mut links = Vec::new();
@@ -56,14 +57,9 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
                 "{}: needs link address",
                 sample.name
             );
+            let inbox = root.pages().inbox().unwrap_or_else(|| panic!("{}: needs link inbox", sample.name));
             assert!(
-                samples::domain(sample)
-                    .pages()
-                    .inbox()
-                    .unwrap_or_else(|| panic!("{}: needs link inbox", sample.name))
-                    .cards
-                    .iter()
-                    .any(|card| card.object == object),
+                root.pages().needs().needs(inbox, root.forge().approvals()).iter().any(|need| need.object() == object),
                 "{}: needs link object {object:?}",
                 sample.name
             );
@@ -90,6 +86,8 @@ enum Part {
     Projects { rows: &'static [(&'static str, &'static str)] },
     StyleCount { style: skein_ui::Style, count: usize },
     HomeCards { primary: &'static [&'static str], projects: &'static [&'static str] },
+    CompactNeeds { first: &'static str, lines: &'static [&'static str] },
+    Standing { rows: &'static [&'static str] },
     Destination { name: &'static str, href: &'static str },
     Current { name: &'static str },
     FirstButton { disclosure: &'static str, name: &'static str },
@@ -1795,11 +1793,11 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-decided",
-        heading: "57 changes landed. One thing needs you.",
+        heading: "57 pieces of work landed since you last looked. One thing needs you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 2" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 1" },
-            Part::Named { role: Role::Text, name: "Allowed: wording choices." },
+            Part::Text { text: "Allowed: wording choices." },
         ],
     },
     Holds {
@@ -1855,7 +1853,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "57 pieces of work landed. Four things were decided for you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 4" },
-            Part::Named { role: Role::Button, name: "Limits" },
+            Part::Named { role: Role::Link, name: "All decided" },
         ],
     },
     Holds {
@@ -1880,7 +1878,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "57 pieces of work landed. One thing was decided for you.",
         parts: &[
             Part::Named { role: Role::Region, name: "Decided for you · 1" },
-            Part::Named { role: Role::Button, name: "Limits" },
+            Part::Named { role: Role::Link, name: "All decided" },
             Part::Named { role: Role::Button, name: "Away: off" },
         ],
     },
@@ -2726,17 +2724,14 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-step-pair",
-        heading: "One change landed today. Three things need you.",
+        heading: "One piece of work landed since you last looked. Three things need you.",
         parts: &[
             Part::StyledText { style: temper_client_view::look::CHIPS, text: &["+142 -18", " in 4 files"] },
             Part::Named { role: Role::Paragraph, name: "Written by the status agent at 19:12" },
             Part::Text {
-                text: "Monthly totals by category and dark mode are both checked by CI; nothing reaches main until you approve. The budget alerts change asks whether alerts go by email. The CSV import fix you approved this afternoon landed at 16:20.",
+                text: "One change landed today. Monthly totals by category and dark mode are both checked by CI; nothing reaches main until you approve. The budget alerts change asks whether alerts go by email. The CSV import fix you approved this afternoon landed at 16:20.",
             },
-            Part::HomeCards {
-                primary: &["Review on GitHub ↗", "Review on GitHub ↗", "Only in the app"],
-                projects: &[],
-            },
+            Part::CompactNeeds { first: "Review on GitHub ↗", lines: &["Review on GitHub ↗", "Only in the app"] },
             Part::Text { text: "Approve Monthly totals by category on GitHub" },
             Part::Text { text: "Send budget alerts by email, or only show them in the app?" },
             Part::Text { text: "main last moved 2 h 54 min ago" },
@@ -2746,9 +2741,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-step-team",
-        heading: "9 changes landed since Friday. One thing needs you.",
+        heading: "Nine pieces of work landed since you last looked. One thing needs you.",
         parts: &[
-            Part::HomeCards { primary: &["Keep them case-insensitive"], projects: &[] },
+            Part::CompactNeeds { first: "Keep them case-insensitive", lines: &[] },
             Part::Named { role: Role::Heading { level: 2 }, name: "Decided for you · 1" },
             Part::Text { text: "A task ran out of turns on the coupon rules." },
             Part::Text { text: "Split it in two." },
@@ -2758,9 +2753,12 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-step-stock",
-        heading: "12 changes landed. Nothing needs you.",
+        heading: "12 pieces of work landed since you last looked. Nothing needs you.",
         parts: &[
-            Part::Named { role: Role::Paragraph, name: "Its membership-handoff goal is six of nine tasks in." },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "12 changes landed. Its membership-handoff goal is six of nine tasks in.",
+            },
             Part::Named { role: Role::Paragraph, name: "Written by the status agent at 07:52" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Decided for you · 1" },
             Part::Text { text: "Fixed the harness." },
@@ -2769,9 +2767,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-step-scale",
-        heading: "12 changes landed. Two things need you.",
+        heading: "12 pieces of work landed since you last looked. Two things need you.",
         parts: &[
-            Part::HomeCards { primary: &["Only once caught up", "Release"], projects: &[] },
+            Part::CompactNeeds { first: "Only once caught up", lines: &["Release"] },
             Part::Text { text: "49 of 60 used." },
             Part::Named { role: Role::Heading { level: 2 }, name: "Decided for you · 1" },
             // Owners' Nows and standing-role weekly budgets have no client read.
@@ -2779,12 +2777,12 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "home-morning",
-        heading: "41 changes landed overnight. Three things need you.",
+        heading: "41 pieces of work landed since you last looked. Three things need you.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Tuesday, 08:04 · you last looked 9 hours ago" },
             Part::Named {
                 role: Role::Paragraph,
-                name: "first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.",
+                name: "41 changes landed overnight. first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.",
             },
             Part::Named { role: Role::Paragraph, name: "Written by the status agent at 07:42" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 3" },
@@ -2913,16 +2911,14 @@ static HOLDS: [Holds; samples::N] = [
         heading: "One thing needs you.",
         parts: &[
             Part::Named { role: Role::Link, name: "Work" },
-            Part::Named { role: Role::Region, name: "Goals" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Goals" },
-            Part::Named { role: Role::Link, name: "All 8" },
-            Part::Goals {
+            Part::Named { role: Role::Heading { level: 2 }, name: "Where things stand · 5 in flight" },
+            Part::Standing {
                 rows: &[
-                    "CSV import · 1 / 3 · needs funds",
-                    "JSON output for tally report · 0 / 2 · needs you",
-                    "Make tally sum stream its input · 1 / 2 · running",
-                    "CSV export · planning",
-                    "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
+                    "! CSV import · 1 / 3 · needs funds",
+                    "! JSON output for tally report · 0 / 2 · needs you",
+                    "▸ Make tally sum stream its input · 1 / 2 · running",
+                    "▸ CSV export · planning",
+                    "▸ Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                 ],
             },
             Part::Absent { role: Role::Region, name: "Chats" },
@@ -5483,7 +5479,17 @@ fn each_state_holds_what_its_name_says() {
         if row.heading.is_empty() {
             assert_eq!(main.find(&h1), Found::Absent, "{} has no main heading", sample.name);
         } else {
-            assert!(matches!(main.find(&h1), Found::Node(_)), "{}: heading {}", sample.name, row.heading);
+            assert!(
+                matches!(main.find(&h1), Found::Node(_)),
+                "{}: expected heading {:?}, found {:?}",
+                sample.name,
+                row.heading,
+                tree.nodes()
+                    .iter()
+                    .filter(|node| node.role == (Role::Heading { level }))
+                    .filter_map(|node| node.name.as_deref().map(String::from_utf8_lossy))
+                    .collect::<Vec<_>>()
+            );
         }
         // Count-only names may repeat; described parts follow conversation order.
         let mut described = tree.nodes().iter();
@@ -5610,6 +5616,60 @@ fn each_state_holds_what_its_name_says() {
                             sample.name
                         );
                     }
+                }
+                Part::CompactNeeds { first, lines } => {
+                    let needs = descendants(tree, Role::Region, "Needs you", sample.name);
+                    let cards: Vec<_> = needs
+                        .iter()
+                        .filter(|node| node.styles.as_slice().contains(&temper_client_view::look::NEED_CARD))
+                        .collect();
+                    assert_eq!(cards.len(), 1, "{}: one full needs card", sample.name);
+                    let acts = needs
+                        .iter()
+                        .position(|node| node.styles.as_slice().contains(&temper_client_view::look::NEED_ACTS))
+                        .expect("first card acts");
+                    let end = acts + usize::try_from(needs[acts].size).expect("acts span");
+                    let primary = needs[acts..end]
+                        .iter()
+                        .find(|node| matches!(node.role, Role::Button | Role::Link))
+                        .expect("primary act");
+                    assert_eq!(primary.name.as_deref(), Some(first.as_bytes()), "{}: card act", sample.name);
+                    let mut actual = Vec::new();
+                    for (start, node) in needs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_LINE))
+                    {
+                        let end = start + usize::try_from(node.size).expect("line span");
+                        let mut children = &needs[start + 1..end];
+                        let mut disclosure = false;
+                        let mut primary = None;
+                        while let Some(child) = children.first() {
+                            disclosure |= child.role == Role::Disclosure;
+                            if matches!(child.role, Role::Button | Role::Link) {
+                                assert!(primary.is_none(), "{}: one act on the closed line", sample.name);
+                                primary = child.name.as_deref();
+                            }
+                            children = &children[usize::try_from(child.size).expect("line child span")..];
+                        }
+                        assert!(disclosure, "{}: line opens in place", sample.name);
+                        actual.push(std::str::from_utf8(primary.expect("line act name")).expect("English"));
+                    }
+                    assert_eq!(actual, *lines, "{}: compact acts in order", sample.name);
+                }
+                Part::Standing { rows } => {
+                    let stand = descendants(tree, Role::Region, "Where things stand", sample.name);
+                    let work = stand
+                        .iter()
+                        .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"Work"))
+                        .expect("the standing region links to Work");
+                    destinations.push((work.id, &"/projects/1/work"));
+                    let actual: Vec<_> = stand
+                        .iter()
+                        .filter(|node| node.role == Role::Link && node.id != work.id)
+                        .map(|node| String::from_utf8_lossy(node.name.as_deref().expect("standing link name")))
+                        .collect();
+                    assert_eq!(actual, *rows, "{}: standing rows in order", sample.name);
                 }
                 Part::Current { name } => {
                     let id = find(tree, Role::Link, name, sample.name);
@@ -6017,7 +6077,7 @@ fn each_state_holds_what_its_name_says() {
         each_chat_reads_its_allotment(&sample, &view);
         no_state_reads_of_zero(&sample, &view);
         no_named_control_draws_a_text_child_in_any_state(&sample, &view);
-        navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &mut view);
+        navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &root, &mut view);
         inputs = ViewInputs::from_view(view, limits);
     }
 }
