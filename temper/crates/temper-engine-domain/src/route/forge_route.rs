@@ -7,12 +7,9 @@ use super::{
     emit, forge, forge_change, forge_issues, people, save, save_connector_answer, tasks,
 };
 use crate::{PersonForge, commit_text};
-use forge::change_words::{
-    CONTEXT_OPENING, change_context, delegate_amendment_words, delegate_words, news_words, parameter_word_room,
-    producer_amendment_words, production_words, repair_flake, repair_no_test,
-};
 #[cfg(test)]
-use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
+use forge::change_words::{REPAIR_PRESERVATION, change_context, context_fixed, landing_words, repair_words};
+use forge::change_words::{delegate_amendment_words, news_words, producer_amendment_words, production_words};
 use jig_domain_contract::ops::Op;
 
 use alloc::boxed::Box;
@@ -33,14 +30,19 @@ use jig_domain_core::effects::connector::EffectDescription;
 pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
     adoption_failure, adoption_parts, append, branch_parts, branch_what, catch_up_commit, change_delegate_status,
-    change_follows, change_parameters, change_source, child_authority, decimal, effect_access, gate_executor,
-    goal_phase, hub_name, include_repository, initial_change_title, outbox_outcome, own_hold, permission_number,
-    projection_phase, pull_what, read_name, repair_verdict, repository_name, resource_name, saved_resources,
-    saved_tags, takes_no_messages, topic_name, tree_branch, workspace_repository, write_holding,
+    change_follows, change_parameters, change_source, child_authority, decimal, effect_access, goal_phase, hub_name,
+    include_repository, initial_change_title, outbox_outcome, own_hold, permission_number, projection_phase, pull_what,
+    read_name, repair_verdict, repository_name, resource_name, saved_resources, saved_tags, takes_no_messages,
+    topic_name, tree_branch, workspace_repository, write_holding,
 };
 
+use change_delegate::{amended_context_words, before_context};
+pub use change_plan::ChangeBuildRefused;
+pub(crate) use change_plan::ChangeRefused;
+use change_plan::{ChangeHead, change_batch_spend, change_dependencies, change_task_rooms};
+pub(super) use change_plan::{HandedSource, OpenedSource, prepared_parameter_conflict, task_refusal};
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
-use temper_engine_domain_translate::{Holdings, change_llm, in_subtree};
+use temper_engine_domain_translate::{Holdings, change_delegate, change_llm, change_plan, in_subtree};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -1536,10 +1538,7 @@ fn workspace_effect(
 }
 
 fn hook_timeout_max_seconds(domain: &Domain, project: u32) -> u32 {
-    match domain.forge.landing_settings(project) {
-        Some(settings) => settings.hook_timeout_max_seconds,
-        None => forge::settings::ProjectLanding::default().hook_timeout_max_seconds,
-    }
+    change_delegate::hook_timeout_max_seconds(&domain.forge, project)
 }
 
 /// The run or job takes its project's bound from the settings built at restore.
@@ -1663,16 +1662,6 @@ pub(crate) fn claimed_writes(
 fn workspace_holder(domain: &Domain, limits: &Limits, name: &forge::Name) -> Option<u64> {
     let resource = hub_name(domain.config.forge_connector, name, &limits.tasks)?;
     domain.engine.core().tasks.holder(&resource)
-}
-
-fn configured_gates(
-    domain: &Domain,
-    env: &Env<Limits>,
-    repository: &forge::Repository,
-    base: &[u8],
-    touched: forge::Touched,
-) -> Option<Box<[forge_change::Gate]>> {
-    domain.forge.held_gates(&env.limits.forge, repository, base, touched)
 }
 
 fn refused_review_request(
@@ -2134,21 +2123,6 @@ fn drop_settled_change(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<f
     }
 }
 
-pub(super) fn prepared_parameter_conflict(parameters: &[tasks::Parameter]) -> bool {
-    let mut prepared = false;
-    let mut other = false;
-    for parameter in parameters {
-        match parameter {
-            tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, .. } => prepared = true,
-            tasks::Parameter::Number { name: 11, .. } | tasks::Parameter::Bytes { name: 3 | 16..=19, .. } => {
-                other = true;
-            }
-            tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } => {}
-        }
-    }
-    prepared && other
-}
-
 /// Register the connector's procedure beside the task's first due step.
 /// Parameter 1 names a project-unique repository tag, 2 the base,
 /// 3 an optional already-pushed branch, 4 the pull body, 5 priority, and 10 the pull title.
@@ -2404,7 +2378,7 @@ fn change_start(
         if *source != held || *source == base || !held_by(domain, &forge::branch_name(provider, source), goal) {
             return false;
         }
-        if let Some(number) = landing_on_source(domain, env, provider, source, Some(task)) {
+        if let Some(number) = change_inputs(domain, &env.limits).landing_on_source(provider, source, Some(task)) {
             let text =
                 skein_lib::bytes::concat(&[b"branch mine: change task ", &decimal(number), b" is on it already."]);
             holds::hold(domain, task, &text);
@@ -2745,8 +2719,8 @@ fn change_step(
         heard: forge_change::Heard {
             review_request: None,
             start_conflict: None,
-            lacking: change_authority_lack(domain, task),
-            spend: change_spend(domain, task),
+            lacking: change_inputs(domain, &domain.limits).change_authority_lack(task),
+            spend: change_inputs(domain, &domain.limits).change_spend(task),
             delegate: forge_change::Status::Unknown,
             delegate_running: change_delegate_running(domain, task),
             flake: false,
@@ -2812,68 +2786,37 @@ pub(crate) fn read_repositories(domain: &Domain, project: u32) -> Box<[Box<[u8]>
     names.into_boxed()
 }
 
-/// Intersect the run's grants with the resources the change reads and writes.
-fn change_grants(
-    domain: &Domain,
-    env: &Env<Limits>,
-    repository: &forge::Repository,
-    held_grants: &[tasks::Grant],
-    dispatch: bool,
-    taking: bool,
-) -> Result<Box<[tasks::Grant]>, tasks::Refusal> {
-    let name = resource_name(repository, &forge::What::Repository, env.limits.authority.segments)
-        .ok_or(tasks::Refusal::AuthorityShape)?;
-    let exact = tasks::Pattern {
-        segments: Box::from(name.segments.get(..3).expect("repository prefix")),
-        last: tasks::Last::Exact(repository.name.clone()),
-    };
-    let descendants = authority::Pattern { segments: name.segments.clone(), last: authority::Last::Open(Box::new([])) };
-    let mut grants = List::with_capacity(env.limits.tasks.authority_grants);
-    for grant in held_grants {
-        if grant.connector != domain.config.forge_connector
-            || !(forge::CHANGE_KINDS.contains(&grant.kind)
-                || forge::READ_KINDS.contains(&grant.kind)
-                || (taking && grant.kind == 9)
-                || (dispatch && (grant.kind == 16 || grant.kind == 17)))
-        {
-            continue;
-        }
-        // Exact repository and descendant patterns keep sibling repositories out,
-        // even when the chat holds an open forge or repository-name prefix.
-        let held = authority::Pattern {
-            segments: grant.pattern.segments.clone(),
-            last: match &grant.pattern.last {
-                tasks::Last::Exact(bytes) => authority::Last::Exact(bytes.clone()),
-                tasks::Last::Open(bytes) => authority::Last::Open(bytes.clone()),
-            },
-        };
-        // Change writes name branches or pulls; only reads also name the repository itself.
-        if forge::READ_KINDS.contains(&grant.kind)
-            && authority::pattern_covers(&held, &name)
-            && grants.push(tasks::Grant { pattern: exact.clone(), ..grant.clone() }).is_err()
-        {
-            return Err(tasks::Refusal::AuthorityShape);
-        }
-        let pattern = if authority::pattern_at_most(&held, &descendants) {
-            Some(grant.pattern.clone())
-        } else if authority::pattern_at_most(&descendants, &held) {
-            Some(tasks::Pattern { segments: name.segments.clone(), last: tasks::Last::Open(Box::new([])) })
-        } else {
-            None
-        };
-        if let Some(pattern) = pattern
-            && grants.push(tasks::Grant { pattern, ..grant.clone() }).is_err()
-        {
-            return Err(tasks::Refusal::AuthorityShape);
-        }
+/// One builder's authority before the change takes its slot and level
+/// (temper/docs/design/domain/forge/change/opened.md, 3).
+#[derive(Debug)]
+pub struct ChangeOrigin {
+    pub(super) authority: tasks::Authority,
+    pub(super) tasks_left: u32,
+    pub(super) source: Option<OpenedSource>,
+}
+impl ChangeOrigin {
+    /// Terms of an ordinary delegation, with no draft source attached.
+    #[must_use]
+    pub const fn plain(authority: tasks::Authority, tasks_left: u32) -> Self {
+        Self { authority, tasks_left, source: None }
     }
-    Ok(grants.into_boxed())
 }
 
-/// A change's expansion either refuses the batch or answers in the host's words.
-pub(crate) enum ChangeRefused {
-    Refusal(tasks::Refusal),
-    Words(Box<[u8]>),
+impl ChangeOrigin {
+    fn terms(&self) -> change_plan::Origin<'_> {
+        change_plan::Origin { authority: &self.authority, tasks_left: self.tasks_left, source: self.source.as_ref() }
+    }
+}
+
+fn change_inputs<'a>(domain: &'a Domain, limits: &'a Limits) -> change_plan::Inputs<'a> {
+    change_plan::Inputs {
+        core: domain.engine.core(),
+        forge: &domain.forge,
+        connector: domain.config.forge_connector,
+        forge_limits: &limits.forge,
+        task_limits: &limits.tasks,
+        authority_segments: limits.authority.segments,
+    }
 }
 
 pub(super) struct ChangePlan {
@@ -2909,7 +2852,7 @@ pub(super) fn change_batch(
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
     }
     let spend = change_batch_spend(context, count)?;
-    let rooms = change_task_rooms(env, context, count)?;
+    let rooms = change_task_rooms(change_task_limit(env), context, count)?;
     let mut batch = List::with_capacity(count);
     let mut ignored = List::with_capacity(count.saturating_mul(2));
     for (index, change) in changes.iter().enumerate() {
@@ -2922,7 +2865,7 @@ pub(super) fn change_batch(
         let mut member = if in_way {
             work_change::member(domain, env, task, &member_context, change, spend, &mut ignored)?
         } else {
-            change_member(domain, env, task, &member_context, change, batch.as_slice(), spend)?
+            change_inputs(domain, &env.limits).change_member(task, &member_context, change, batch.as_slice(), spend)?
         };
         member.dependencies = dependencies;
         batch.push(member).expect("bounded change batch");
@@ -2930,74 +2873,8 @@ pub(super) fn change_batch(
     Ok(ChangePlan { batch: batch.into_boxed(), ignored: ignored.into_boxed() })
 }
 
-/// Share descendants equally, redistributing room beyond a member's policy cap.
-fn change_task_rooms(
-    env: &Env<Limits>,
-    context: &tasks::DelegationContext,
-    count: u32,
-) -> Result<Box<[u32]>, ChangeRefused> {
-    let available = context.tasks_left;
-    if count == 1 && available == 0 {
-        return Ok(Box::new([0]));
-    }
-    if u64::from(available) < u64::from(count).saturating_mul(2) {
-        return Err(change_task_refusal(available, count));
-    }
-    let mut rooms = List::with_capacity(count);
-    for _ in 0..count {
-        rooms.push(0_u32).expect("one room per change");
-    }
-    let mut rooms = rooms.into_boxed();
-    let mut left = available.saturating_sub(count);
-    let mut active = count;
-    // Each pass fills a share or reaches a policy cap; a final pass assigns the remainder.
-    for _round in 0..count.saturating_add(1) {
-        if left == 0 || active == 0 {
-            break;
-        }
-        let share = left.checked_div(active).expect("nonempty share").max(1);
-        active = 0;
-        for room in &mut rooms {
-            let cap = change_task_limit(env);
-            let take = cap.saturating_sub(*room).min(share).min(left);
-            *room = room.saturating_add(take);
-            left = left.saturating_sub(take);
-            if *room < cap {
-                active = active.saturating_add(1);
-            }
-        }
-    }
-    Ok(rooms)
-}
-
-fn change_questions(domain: &Domain, project: u32, change: &crate::ChangeCall) -> forge_change::Route {
-    match change.questions {
-        Some(crate::ChangeQuestions::None) => forge_change::Route::None,
-        Some(crate::ChangeQuestions::Up) => forge_change::Route::Up,
-        None => domain.forge.project_questions(project),
-    }
-}
-
 fn change_task_limit(env: &Env<Limits>) -> u32 {
     env.limits.forge.change_policy.tasks
-}
-
-fn change_task_refusal(available: u32, count: u32) -> ChangeRefused {
-    let mut words = List::with_capacity(384);
-    append(&mut words, b"change batch: task tree limit; available ");
-    append(&mut words, &decimal(u64::from(available)));
-    append(&mut words, b" tasks, required ");
-    append(&mut words, &decimal(u64::from(count).saturating_mul(2)));
-    append(&mut words, b" (one change task and at least one descendant per member). ");
-    if available >= 2 {
-        append(&mut words, b"Fewer changes per call can fit; ended tasks still count against lifetime authority.");
-    } else {
-        append(
-            &mut words,
-            b"Fewer changes per call cannot help: even one change needs two tasks of lifetime authority.",
-        );
-    }
-    ChangeRefused::Words(words.into_boxed())
 }
 
 fn change_plan_authority(
@@ -3006,502 +2883,11 @@ fn change_plan_authority(
     context: &tasks::DelegationContext,
     changes: &[crate::ChangeCall],
 ) -> Result<(), ChangeRefused> {
-    let plan = match changes {
-        [change] => {
-            change.name.is_some()
-                || change.landing.is_some()
-                || change.branch.is_some()
-                || !change.after.is_empty()
-                || change.questions.is_some()
-                || change.repairs.is_some()
-                || change.merge.is_some()
-                || change.producer.is_some()
-                || change.llm != crate::ChangeLlm::default()
-        }
-        _ => true,
-    };
-    let control = jig_domain_core::ToolFamilies::JIG.control.0;
-    if plan && context.authority.tools.0 & control != control {
-        let mut merge = false;
-        for change in changes {
-            merge |= change.merge.is_some();
-        }
-        let words: &[u8] = if merge {
-            b"change's merge is a plan's: this task's authority lacks the control family (amend, cancel, release)."
-        } else {
-            b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release)."
-        };
-        return Err(ChangeRefused::Words(Box::from(words)));
-    }
+    change_plan::change_plan_authority(context, changes)?;
     if let Some(words) = super::goal::change_refusal(domain, task) {
         return Err(ChangeRefused::Words(words));
     }
     Ok(())
-}
-
-fn change_batch_spend(context: &tasks::DelegationContext, count: u32) -> Result<u64, ChangeRefused> {
-    let available = context
-        .numbers
-        .budget
-        .checked_sub(context.numbers.spent)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.spent_below)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?
-        .checked_sub(context.numbers.reserved)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Funding))?;
-    let spend = (available / 2).checked_div(u64::from(count)).ok_or(ChangeRefused::Refusal(tasks::Refusal::Batch))?;
-    Ok(spend)
-}
-
-fn change_dependencies(
-    change: &crate::ChangeCall,
-    earlier: &[crate::ChangeCall],
-) -> Result<Box<[jig_domain_core::Dependency]>, ChangeRefused> {
-    for prior in earlier {
-        if change.name.is_some() && change.name == prior.name {
-            return Err(ChangeRefused::Refusal(tasks::Refusal::Duplicate));
-        }
-    }
-    let Ok(dependency_count) = u32::try_from(change.after.len()) else {
-        return Err(ChangeRefused::Refusal(tasks::Refusal::Dependencies));
-    };
-    let mut dependencies = List::with_capacity(dependency_count);
-    for after in &change.after {
-        let dependency = match after {
-            crate::ChangeAfter::Task(number) => jig_domain_core::Dependency::Existing(*number),
-            crate::ChangeAfter::Name(name) => {
-                let mut found = None;
-                for (at, prior) in earlier.iter().enumerate() {
-                    if prior.name.as_deref() == Some(name.as_ref()) {
-                        found = Some(u32::try_from(at).expect("bounded change batch"));
-                        break;
-                    }
-                }
-                jig_domain_core::Dependency::Batch(found.ok_or(ChangeRefused::Refusal(tasks::Refusal::Dependencies))?)
-            }
-        };
-        dependencies.push(dependency).expect("bounded change dependencies");
-    }
-    Ok(dependencies.into_boxed())
-}
-
-fn change_member(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
-    change: &crate::ChangeCall,
-    earlier: &[super::Delegate],
-    spend: u64,
-) -> Result<super::Delegate, ChangeRefused> {
-    let repository = match change_repository(domain, context.project, change.repository.as_deref()) {
-        Ok(repository) => repository,
-        Err(why) => return Err(ChangeRefused::Refusal(why)),
-    };
-    let head = change_branch(domain, env, task, &repository, change, earlier)?;
-    if change.merge.is_some()
-        && !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND))
-    {
-        return Err(ChangeRefused::Words(Box::from(
-            b"change's merge: its authority does not delegate to the merge job.".as_slice(),
-        )));
-    }
-    let base = change_destination(domain, env, task, &repository, change)?;
-    change_repairs(domain, env, change, &repository, &base)?;
-    let origin = ChangeOrigin::plain(context.authority.clone(), context.tasks_left);
-    let draft = match head {
-        ChangeHead::Prepared(source) => {
-            let goal = domain.engine.core().tasks.task(task).expect("the calling goal");
-            let mut change = change.clone();
-            change.words.clone_from(&goal.spec.words);
-            prepared_change(domain, env, &origin, &change, &repository, base, source, spend)
-        }
-        ChangeHead::Held(branch) => chat_change(domain, env, &origin, change, &repository, base, Some(branch), spend),
-        ChangeHead::Own => chat_change(domain, env, &origin, change, &repository, base, None, spend),
-    };
-    match draft {
-        Ok(member) => Ok(member),
-        Err(refusal) => match refusal {
-            ChangeBuildRefused::Task(why) => Err(ChangeRefused::Refusal(why)),
-            ChangeBuildRefused::Speed { model, speed } => {
-                Err(ChangeRefused::Words(speed_refusal(domain, model, speed.as_bytes())))
-            }
-        },
-    }
-}
-
-fn change_repairs(
-    domain: &Domain,
-    env: &Env<Limits>,
-    change: &crate::ChangeCall,
-    repository: &forge::Repository,
-    base: &[u8],
-) -> Result<(), ChangeRefused> {
-    if let Some(commit) = change.repairs {
-        let red = domain.forge.landing_red(repository.provider, &commit, base);
-        if red != forge::LandingRed::Red {
-            let name = repository_name(repository);
-            // Fixed refusal words, commit digits, and the two bounded branch names.
-            let capacity = 128_u32
-                .checked_add(u32::try_from(name.len()).expect("repository name fits u32"))
-                .expect("bounded repository name")
-                .checked_add(env.limits.forge.name_bytes.saturating_mul(2))
-                .expect("bounded repairs refusal");
-            let mut words = List::with_capacity(capacity);
-            append(&mut words, b"repairs: ");
-            append(&mut words, &commit_text(&commit));
-            match red {
-                forge::LandingRed::Unknown => {
-                    append(&mut words, b" is no live landing of temper's in ");
-                    append(&mut words, &name);
-                    append(&mut words, b".");
-                }
-                forge::LandingRed::Elsewhere { branch } => {
-                    append(&mut words, b" landed into ");
-                    append(&mut words, &branch);
-                    append(&mut words, b", not ");
-                    append(&mut words, base);
-                    append(&mut words, b".");
-                }
-                forge::LandingRed::NotRed => append(&mut words, b" is red in no tier."),
-                forge::LandingRed::Red => unreachable!("red landings admit repairs"),
-            }
-            return Err(ChangeRefused::Words(words.into_boxed()));
-        }
-    }
-    Ok(())
-}
-
-fn change_repository(domain: &Domain, project: u32, named: Option<&[u8]>) -> Result<forge::Repository, tasks::Refusal> {
-    let repositories = domain.forge.writable_repositories(project);
-    let mut chosen = None;
-    for repository in &repositories {
-        let fits = match named {
-            Some(named) => repository_name(repository).as_ref() == named,
-            None => repositories.len() == 1,
-        };
-        if fits {
-            if chosen.is_some() {
-                return Err(tasks::Refusal::Unknown);
-            }
-            chosen = Some(*repository);
-        }
-    }
-    Ok(chosen.ok_or(tasks::Refusal::Unknown)?.clone())
-}
-
-/// Resolve the nearest held goal branch through the requester chain (domain/forge/branches.md, 1).
-fn change_goal_branch(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-) -> Result<Option<Box<[u8]>>, ChangeRefused> {
-    let task_state = &domain.engine.core().tasks;
-    let Some(mut current) = task_state.task(task) else { return Ok(None) };
-    let root = task_state.root(task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    // Each step visits one requester, including the calling task itself.
-    for _ in 0..=current.depth {
-        if let Some(branch) = held_goal_branch_in_tree(domain, env, root, current.number, repository)? {
-            return Ok(Some(branch));
-        }
-        let tasks::Party::Task(parent) = current.requester else { break };
-        let Some(parent) = task_state.task(parent) else { break };
-        current = parent;
-    }
-    Ok(None)
-}
-
-fn held_goal_branch(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-) -> Result<Option<Box<[u8]>>, ChangeRefused> {
-    let root = domain.tasks().root(task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    held_goal_branch_in_tree(domain, env, root, task, repository)
-}
-
-fn held_goal_branch_in_tree(
-    domain: &Domain,
-    env: &Env<Limits>,
-    root: u64,
-    task: u64,
-    repository: &forge::Repository,
-) -> Result<Option<Box<[u8]>>, ChangeRefused> {
-    let branch = tree_branch(repository, root, b'g', task, None, env.limits.forge.name_bytes)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?;
-    let name = forge::Name {
-        forge: repository.provider.forge,
-        repository: repository.provider.repository,
-        what: branch_what(&branch, env.limits.forge.name_bytes).ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?,
-    };
-    if let Some(hold) = domain.forge.hold(&name)
-        && hold.task == task
-    {
-        return Ok(Some(branch));
-    }
-    Ok(None)
-}
-
-/// Keep ordinary child destinations on their held goal branch (domain/forge/branches.md, 1).
-fn change_destination(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-    change: &crate::ChangeCall,
-) -> Result<Box<[u8]>, ChangeRefused> {
-    if change.branch == Some(crate::ChangeBranch::Mine) && change.landing.is_none() {
-        return Ok(repository.landing.clone());
-    }
-    let base = change_landing(domain, env, task, repository, change.landing.as_ref())?;
-    if change.branch != Some(crate::ChangeBranch::Mine)
-        && let Some(goal) = change_goal_branch(domain, env, task, repository)?
-        && base != goal
-    {
-        return Err(ChangeRefused::Words(Box::from(
-            b"landing: this task's goal holds a branch; land child changes into it, then land it whole with branch mine.".as_slice(),
-        )));
-    }
-    Ok(base)
-}
-
-fn change_landing(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-    landing: Option<&crate::ChangeLanding>,
-) -> Result<Box<[u8]>, ChangeRefused> {
-    match landing {
-        None => Ok(match change_goal_branch(domain, env, task, repository)? {
-            Some(branch) => branch,
-            None => repository.landing.clone(),
-        }),
-        Some(crate::ChangeLanding::Branch(branch)) => {
-            branch_parts(branch, env.limits.forge.name_bytes).ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?;
-            Ok(branch.clone())
-        }
-        Some(crate::ChangeLanding::Goal) => match change_goal_branch(domain, env, task, repository)? {
-            Some(branch) => Ok(branch),
-            None => {
-                let repository = repository_name(repository);
-                // Fixed refusal, bounded repository name and period.
-                let count = u32::try_from(repository.len()).expect("bounded repository name").saturating_add(64);
-                let mut words = List::with_capacity(count);
-                append(&mut words, b"landing goal: this task holds no goal branch in ");
-                append(&mut words, &repository);
-                append(&mut words, b".");
-                Err(ChangeRefused::Words(words.into_boxed()))
-            }
-        },
-    }
-}
-
-/// Resolve the requester's held branch before building any delegate (domain/forge/change/README.md, 1).
-fn refuse_named_branch(repository: &forge::Repository, change: &crate::ChangeCall) -> Result<(), ChangeRefused> {
-    let Some(crate::ChangeBranch::Named(branch)) = &change.branch else { return Ok(()) };
-    let reason = if forge::routing::copy_ref(&repository.prefix, branch).is_some() {
-        b" is a copy ref and cannot be used as a change source.".as_slice()
-    } else {
-        b": only mine can be handed in as a change branch.".as_slice()
-    };
-    Err(ChangeRefused::Words(skein_lib::bytes::concat(&[b"branch ", branch, reason])))
-}
-
-fn change_branch(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    repository: &forge::Repository,
-    change: &crate::ChangeCall,
-    earlier: &[super::Delegate],
-) -> Result<ChangeHead, ChangeRefused> {
-    refuse_named_branch(repository, change)?;
-    let Some(crate::ChangeBranch::Mine) = &change.branch else { return Ok(ChangeHead::Own) };
-    let choice = b"mine";
-    if change.branch == Some(crate::ChangeBranch::Mine) && change.landing == Some(crate::ChangeLanding::Goal) {
-        return Err(ChangeRefused::Words(Box::from(
-            b"branch mine with landing goal: a branch cannot land into itself.".as_slice(),
-        )));
-    }
-    let root = domain.engine.core().tasks.root(task).ok_or(ChangeRefused::Refusal(tasks::Refusal::Unknown))?;
-    let branch = tree_branch(repository, root, b'g', task, None, env.limits.forge.name_bytes)
-        .ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?;
-    let name = forge::Name {
-        forge: repository.provider.forge,
-        repository: repository.provider.repository,
-        what: branch_what(&branch, env.limits.forge.name_bytes).ok_or(ChangeRefused::Refusal(tasks::Refusal::Spec))?,
-    };
-    let held = match domain.forge.hold(&name) {
-        Some(hold) => hold.task == task,
-        None => false,
-    };
-    if !held {
-        let repository = repository_name(repository);
-        // The fixed refusal and choice fit eighty bytes, beside the repository name.
-        let count = u32::try_from(repository.len()).expect("bounded repository name").saturating_add(80);
-        let mut words = List::with_capacity(count);
-        append(&mut words, b"branch ");
-        append(&mut words, choice);
-        append(&mut words, b": this task holds no ");
-        append(&mut words, b"goal");
-        append(&mut words, b" branch in ");
-        append(&mut words, &repository);
-        append(&mut words, b".");
-        return Err(ChangeRefused::Words(words.into_boxed()));
-    }
-    if let Some(number) = landing_on_source(domain, env, repository.provider, &branch, None) {
-        let mut words = List::with_capacity(70); // Fixed refusal and task number.
-        append(&mut words, b"branch ");
-        append(&mut words, choice);
-        append(&mut words, b": change task ");
-        append(&mut words, &decimal(number));
-        append(&mut words, b" is on it already.");
-        return Err(ChangeRefused::Words(words.into_boxed()));
-    }
-    for prior in earlier {
-        if prior.spec.parameters.contains(&tasks::Parameter::Resource {
-            name: 1,
-            connector: domain.config.forge_connector,
-            resource: forge::tag(repository.provider.forge, repository.provider.repository),
-        }) && (prior.spec.parameters.contains(&tasks::Parameter::Bytes { name: 3, value: branch.clone() })
-            || prior
-                .spec
-                .parameters
-                .contains(&tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, value: branch.clone() }))
-        {
-            let mut words = List::with_capacity(64); // Fixed refusal and either branch choice.
-            append(&mut words, b"branch ");
-            append(&mut words, choice);
-            append(&mut words, b": an earlier change of this call is on it.");
-            return Err(ChangeRefused::Words(words.into_boxed()));
-        }
-    }
-    Ok(match domain.forge.dot_goal(&name) {
-        forge::DotGoal::Goal => ChangeHead::Prepared(branch),
-        forge::DotGoal::Project | forge::DotGoal::Unrecorded | forge::DotGoal::Documents => ChangeHead::Held(branch),
-    })
-}
-
-fn landing_on_source(
-    domain: &Domain,
-    env: &Env<Limits>,
-    repository: skein_forge::api::Repository,
-    source: &[u8],
-    except: Option<u64>,
-) -> Option<u64> {
-    for number in domain.forge.changes_for(repository, env.limits.forge.changes) {
-        let row = domain.forge.change(number).expect("listed change");
-        if Some(number) != except && row.writing_branch() == source && domain.engine.core().tasks.task(number).is_some()
-        {
-            return Some(number);
-        }
-    }
-    None
-}
-
-/// One builder's authority before the change takes its slot and level
-/// (temper/docs/design/domain/forge/change/opened.md, 3).
-#[derive(Debug)]
-pub struct ChangeOrigin {
-    pub(super) authority: tasks::Authority,
-    pub(super) tasks_left: u32,
-    pub(super) source: Option<OpenedSource>,
-}
-impl ChangeOrigin {
-    /// Terms of an ordinary delegation, with no draft source attached.
-    #[must_use]
-    pub const fn plain(authority: tasks::Authority, tasks_left: u32) -> Self {
-        Self { authority, tasks_left, source: None }
-    }
-}
-
-#[derive(Debug)]
-pub(super) struct OpenedSource {
-    pub(super) title: Box<[u8]>,
-    pub(super) parameter: Box<[u8]>,
-    pub(super) handed: Option<HandedSource>,
-}
-#[derive(Debug)]
-pub(super) struct HandedSource {
-    pub(super) holder: u64,
-    pub(super) text: Box<[u8]>,
-}
-
-/// Why a change delegation could not be built.
-#[derive(Debug)]
-pub enum ChangeBuildRefused {
-    Task(tasks::Refusal),
-    Speed { model: u8, speed: skein_lib::Name<32> },
-}
-
-impl ChangeBuildRefused {
-    pub(super) fn task_refusal(self) -> tasks::Refusal {
-        match self {
-            Self::Task(why) => why,
-            Self::Speed { model, .. } => tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed },
-        }
-    }
-}
-
-/// The tasks child has already found the failing model. Recover the named speed
-/// for its refusal: the main and a sub-agent can name that model at different speeds.
-pub(super) fn refused_speed(domain: &Domain, model: u8, choice: &tasks::LlmChoice) -> Option<skein_lib::Name<32>> {
-    // Resolving a charter keeps this row's declared speed names and their order.
-    let configured = domain.engine.core().settings.models.get(usize::from(model));
-    for entry in core::iter::once(&choice.main).chain(&choice.subagents) {
-        if entry.model != model {
-            continue;
-        }
-        if let Some(speed) = entry.speed
-            && speed.as_bytes() != tasks::STANDARD_SPEED
-        {
-            if let Some(configured) = configured
-                && configured.speed_named(speed.as_bytes()).is_some()
-            {
-                continue;
-            }
-            return Some(speed);
-        }
-    }
-    None
-}
-
-fn speed_refusal(domain: &Domain, model: u8, speed: &[u8]) -> Box<[u8]> {
-    let configured = domain.engine.core().settings.models.get(usize::from(model));
-    let mut words = List::uncapped();
-    append(&mut words, b"speed ");
-    append(&mut words, speed);
-    append(&mut words, b" is not one ");
-    model_words(&mut words, model, configured);
-    append(&mut words, b" declares; it declares ");
-    let speeds = match configured {
-        Some(configured) => configured.speeds.as_ref(),
-        None => &[],
-    };
-    if speeds.is_empty() {
-        append(&mut words, b"none");
-    }
-    for (index, item) in speeds.iter().enumerate() {
-        if index != 0 {
-            append(&mut words, b", ");
-        }
-        append(&mut words, &item.name);
-    }
-    words.into_boxed()
-}
-
-fn model_words(words: &mut List<u8>, model: u8, configured: Option<&crate::Model>) {
-    if let Some(configured) = configured
-        && !configured.is_hole()
-    {
-        append(words, &configured.name);
-    } else {
-        append(words, b"model ");
-        append(words, &decimal(u64::from(model)));
-    }
 }
 
 /// Expand one change with its share of the call's remaining authority.
@@ -3516,11 +2902,7 @@ pub(super) fn chat_change(
     branch: Option<Box<[u8]>>,
     spend: u64,
 ) -> Result<super::Delegate, ChangeBuildRefused> {
-    let head = match branch {
-        Some(branch) => ChangeHead::Held(branch),
-        None => ChangeHead::Own,
-    };
-    build_change(domain, env, origin, change, repository, base, head, None, spend)
+    change_inputs(domain, &env.limits).chat_change(origin.terms(), change, repository, base, branch, spend)
 }
 
 /// A goal's prepared landing delegate (temper/docs/design/domain/forge/goal-plan.md, 4).
@@ -3535,297 +2917,9 @@ pub fn prepared_change(
     source: Box<[u8]>,
     spend: u64,
 ) -> Result<super::Delegate, ChangeBuildRefused> {
-    build_change(domain, env, origin, change, repository, base, ChangeHead::Prepared(source), None, spend)
+    change_inputs(domain, &env.limits).prepared_change(origin.terms(), change, repository, base, source, spend)
 }
 
-enum ChangeHead {
-    Own,
-    Held(Box<[u8]>),
-    Prepared(Box<[u8]>),
-}
-
-#[expect(clippy::too_many_arguments, reason = "the resolved branch and landing accompany the admitted change context")]
-#[expect(clippy::too_many_lines, reason = "the change delegate keeps its authority and plan parameters together")]
-fn build_change(
-    domain: &Domain,
-    env: &Env<Limits>,
-    origin: &ChangeOrigin,
-    change: &crate::ChangeCall,
-    repository: &forge::Repository,
-    base: Box<[u8]>,
-    head: ChangeHead,
-    way: Option<&[u8]>,
-    spend: u64,
-) -> Result<super::Delegate, ChangeBuildRefused> {
-    let ChangeOrigin { authority: terms, tasks_left, source } = origin;
-    let producer_charter = change.producer.unwrap_or(domain.forge.charters().change);
-    let review_charter = domain.forge.charters().review;
-    if domain.engine.core().charter(producer_charter).is_none()
-        || domain.engine.core().charter(review_charter).is_none()
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Executor));
-    }
-    for (charter, choice) in [(producer_charter, &change.llm.producer), (review_charter, &change.llm.review)] {
-        if let Some(choice) = choice
-            && let Err(why) = domain.engine.core().tasks.check_llm(charter, terms.models, choice)
-        {
-            if let tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed } = why
-                && let Some(speed) = refused_speed(domain, model, choice)
-            {
-                return Err(ChangeBuildRefused::Speed { model, speed });
-            }
-            return Err(ChangeBuildRefused::Task(why));
-        }
-    }
-    // The procedure takes a task and a level, and its producer another of each; with none at
-    // all, the delegation's own admission names the missing authority.
-    if *tasks_left == 1 {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Tree));
-    }
-    if terms.delegation.depth == 1 {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Depth));
-    }
-    if spend <= domain.engine.core().authority.rules().minimum_run_spend {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Funding));
-    }
-    let mut authority = terms.clone();
-    let (prepared, titled) = match &head {
-        ChangeHead::Prepared(_) => (true, true),
-        ChangeHead::Held(_) => (false, true),
-        ChangeHead::Own => (false, false),
-    };
-    authority.grants =
-        match change_grants(domain, env, repository, &authority.grants, false, source.is_some() || prepared) {
-            Ok(grants) => grants,
-            Err(why) => return Err(ChangeBuildRefused::Task(why)),
-        };
-    let mut kinds = List::with_capacity(6);
-    kinds.push(tasks::AuthorityExecutor::Charter(producer_charter)).expect("producer kind");
-    if producer_charter != review_charter {
-        kinds.push(tasks::AuthorityExecutor::Charter(review_charter)).expect("review kind");
-    }
-    let questions = change_questions(domain, repository.project, change);
-    let gates = configured_gates(domain, env, repository, &base, forge::Touched::UNKNOWN)
-        .ok_or(ChangeBuildRefused::Task(tasks::Refusal::Spec))?;
-    for gate in &gates {
-        if gate.kind == forge_change::GateKind::Person && !kinds.as_slice().contains(&tasks::AuthorityExecutor::Role(1))
-        {
-            kinds.push(tasks::AuthorityExecutor::Role(1)).expect("one person gate role");
-        }
-    }
-    // Opened changes also hold the person gate's role for covering approval rules.
-    // A run's origin retains its existing gate expansion.
-    if source.is_some()
-        && opening_person_gate(domain, repository, &base)
-        && !kinds.as_slice().contains(&tasks::AuthorityExecutor::Role(1))
-    {
-        kinds.push(tasks::AuthorityExecutor::Role(1)).expect("one person gate role");
-    }
-    if terms.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::MERGE_KIND)) {
-        kinds.push(tasks::AuthorityExecutor::Job(forge::MERGE_KIND)).expect("merge kind");
-    }
-    if prepared && terms.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::HEAD_KIND)) {
-        kinds.push(tasks::AuthorityExecutor::Job(forge::HEAD_KIND)).expect("head kind");
-    }
-    let handed = match source {
-        Some(source) => source.handed.as_ref(),
-        None => None,
-    };
-    let way = match handed {
-        Some(handed) => Some(handed.text.as_ref()),
-        None => way,
-    };
-    authority.delegation.kinds = if way.is_some() {
-        // A goal's branch lands with its recipe's gates, within the closer's own authority.
-        terms.delegation.kinds.clone()
-    } else {
-        kinds.into_boxed()
-    };
-    authority.delegation.tasks = change_task_limit(env).min(tasks_left.saturating_sub(1));
-    authority.delegation.depth = 2.min(authority.delegation.depth.saturating_sub(1));
-    authority.budget.spend = spend;
-    authority.notes = tasks::Scopes(0);
-    authority.note_resources = Box::new([]);
-    let mut parameters = List::with_capacity(env.limits.tasks.parameters);
-    for parameter in change_parameters(domain.config.forge_connector, repository.provider, base) {
-        if parameters.push(parameter).is_err() {
-            return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-        }
-    }
-    if let Some(source) = source
-        && (parameters.push(tasks::Parameter::Bytes { name: 10, value: source.title.clone() }).is_err()
-            || parameters.push(tasks::Parameter::Bytes { name: 19, value: source.parameter.clone() }).is_err())
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-    }
-    if let Some(handed) = handed
-        && parameters.push(tasks::Parameter::Number { name: 20, value: handed.holder }).is_err()
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-    }
-    match head {
-        ChangeHead::Held(branch) => {
-            if parameters.push(tasks::Parameter::Bytes { name: 3, value: branch }).is_err()
-                || (way.is_none() && parameters.push(tasks::Parameter::Number { name: 11, value: 1 }).is_err())
-            {
-                return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-            }
-        }
-        ChangeHead::Prepared(source) => {
-            if parameters
-                .push(tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, value: source })
-                .is_err()
-            {
-                return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-            }
-        }
-        ChangeHead::Own => {}
-    }
-    if titled {
-        let mut title = change.words.as_ref();
-        for (index, byte) in change.words.iter().enumerate() {
-            if *byte == b'\n' {
-                let first = change.words.get(..index).expect("first line within words");
-                title = first.strip_suffix(b"\r").unwrap_or(first);
-                break;
-            }
-        }
-        if !title.is_empty() && parameters.push(tasks::Parameter::Bytes { name: 10, value: title.into() }).is_err() {
-            return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-        }
-    }
-    if (change.producer.is_some() || change.llm != crate::ChangeLlm::default())
-        && parameters
-            .push(tasks::Parameter::Bytes { name: 11, value: change_llm::spell(change.producer, &change.llm) })
-            .is_err()
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-    }
-    if let Some(text) = way {
-        if parameters.push(tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value: text.into() }).is_err() {
-            return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-        }
-    } else if questions == forge_change::Route::Up
-        && parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).is_err()
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
-    }
-    if let Err(why) = add_change_options(&mut parameters, change) {
-        return Err(ChangeBuildRefused::Task(why));
-    }
-    Ok(super::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: jig_domain_tasks::CharterScope::Project,
-        deadline: tasks::Deadline::Named,
-        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: change.words.clone(),
-            parameters: parameters.into_boxed(),
-            inputs: Box::new([]),
-        },
-        // Leave room for the pull's words and address as well as the merge id.
-        contract: tasks::Contract::Change {
-            connector: domain.config.forge_connector,
-            kind: 1,
-            words: env.limits.tasks.result_bytes,
-            choices: Box::new([]),
-        },
-        authority,
-        llm: None,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: people::Budget::Named,
-    })
-}
-
-fn add_change_options(
-    parameters: &mut List<tasks::Parameter>,
-    change: &crate::ChangeCall,
-) -> Result<(), tasks::Refusal> {
-    if let Some(commit) = change.repairs
-        && parameters.push(tasks::Parameter::Bytes { name: 12, value: commit_text(&commit) }).is_err()
-    {
-        return Err(tasks::Refusal::Spec);
-    }
-    if let Some(commit) = change.merge
-        && parameters.push(tasks::Parameter::Bytes { name: 16, value: commit_text(&commit) }).is_err()
-    {
-        return Err(tasks::Refusal::Spec);
-    }
-    Ok(())
-}
-
-fn opening_person_gate(domain: &Domain, repository: &forge::Repository, base: &[u8]) -> bool {
-    for held in domain.forge.landing_rules(repository.project) {
-        if !held.rule.approvals.is_empty() && forge::covers(&held.rule, repository, base, forge::Touched::UNKNOWN) {
-            return true;
-        }
-    }
-    false
-}
-
-/// jig owns both the descendant ledger and remaining spend; take a fresh snapshot.
-fn change_authority_lack(domain: &Domain, task: u64) -> Option<forge_change::AuthorityHold> {
-    use forge_change::{AuthorityHold, AuthorityLack};
-    let context = domain.engine.core().tasks.delegation(task)?;
-    let (lack, had) = if context.tasks_left == 0 {
-        (AuthorityLack::Tasks, u64::from(context.authority.delegation.tasks))
-    } else if context.authority.delegation.depth == 0 {
-        (AuthorityLack::Depth, 0)
-    } else {
-        let available = context
-            .numbers
-            .budget
-            .saturating_sub(context.numbers.spent)
-            .saturating_sub(context.numbers.spent_below)
-            .saturating_sub(context.numbers.reserved);
-        if available > domain.engine.core().authority.rules().minimum_run_spend {
-            return None;
-        }
-        (AuthorityLack::Spend, available)
-    };
-    Some(AuthorityHold { recovery: change_recovery(domain, task)?, lack, had, released: false })
-}
-
-fn change_recovery(domain: &Domain, task: u64) -> Option<forge_change::AuthorityRecovery> {
-    let row = domain.engine.core().tasks.task(task)?;
-    Some(forge_change::AuthorityRecovery {
-        task,
-        spec: row.revisions.spec,
-        hold: row.revisions.hold.checked_add(1)?,
-        // made includes the change itself; that count admits one more descendant.
-        tasks: u64::from(row.made),
-    })
-}
-
-fn change_spend(domain: &Domain, task: u64) -> Option<forge_change::DelegateSpend> {
-    let context = domain.engine.core().tasks.delegation(task)?;
-    let row = domain.forge.change(task)?;
-    let left = context
-        .numbers
-        .budget
-        .saturating_sub(context.numbers.spent)
-        .saturating_sub(context.numbers.spent_below)
-        .saturating_sub(context.numbers.reserved);
-    Some(forge_change::DelegateSpend {
-        recovery: change_recovery(domain, task)?,
-        left,
-        coding: jig_domain_core::reserve_floor(&domain.engine.core().charter(row.producing_charter)?.policy)
-            .unwrap_or(u64::MAX),
-        review: jig_domain_core::reserve_floor(&domain.engine.core().charter(row.review_charter)?.policy)
-            .unwrap_or(u64::MAX),
-    })
-}
-
-#[expect(clippy::too_many_lines, reason = "each change delegate keeps its executor, spec and contract together")]
 fn change_delegate(
     domain: &Domain,
     env: &Env<Limits>,
@@ -3834,291 +2928,29 @@ fn change_delegate(
     catch_up_head: Option<skein_forge::api::Commit>,
 ) -> Option<super::Delegate> {
     let row = domain.forge.change(task)?;
-    let context = domain.engine.core().tasks.delegation(task)?;
-    if kind == forge_change::Delegate::Finish {
-        let bound = domain.config.finish_kind?;
-        let (hook, push) = match &row.copy_update {
-            Some(update) => (update.hook, true),
-            None => (true, false),
-        };
-        return Some(hook_delegate(
-            forge::FINISH_KIND,
-            forge::jobs::finish(bound.spec, bound.result, hook, push)?,
-            bound.result,
-            skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(domain, context.project))),
-            close::authority(&context),
-        ));
-    }
-    let mut authority =
-        if kind == forge_change::Delegate::Close { close::authority(&context) } else { child_authority(&context)? };
-    // domain/agent/agents.md: only producing, repairs and resolutions may ask.
-    authority.tools.0 &= !domain.engine.core().settings.tools.settings;
-    let asking = match kind {
+    let bound = match kind {
+        forge_change::Delegate::Merge { .. } => domain.config.merge_kind,
+        forge_change::Delegate::Close => domain.config.close_kind,
+        forge_change::Delegate::Finish => domain.config.finish_kind,
+        forge_change::Delegate::Head { .. } => domain.config.head_kind,
         forge_change::Delegate::Produce
         | forge_change::Delegate::Repair(_)
-        | forge_change::Delegate::Resolve { .. } => row.questions.route != forge_change::Route::None,
-        forge_change::Delegate::Gate { .. }
-        | forge_change::Delegate::Merge { .. }
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => false,
-    };
-    if !asking {
-        authority.tools.0 &= !domain.engine.core().settings.tools.message.0;
-    }
-    if let forge_change::Delegate::Merge { base, from } = kind {
-        let bound = domain.config.merge_kind?;
-        let repository = domain.forge.repository(row.repository)?;
-        let head = from.or(catch_up_head)?;
-        let fallback = domain.forge.merge_job(repository.project);
-        return Some(hook_delegate(
-            forge::MERGE_KIND,
-            forge::jobs::merge(&repository.name, fallback, &head, &base, bound.spec)?,
-            bound.result,
-            skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(domain, repository.project))),
-            authority,
-        ));
-    }
-    if kind == forge_change::Delegate::Close {
-        let bound = domain.config.close_kind?;
-        let repository = domain.forge.repository(row.repository)?;
-        let fallback = domain.forge.close_job(repository.project);
-        return Some(hook_delegate(
-            forge::CLOSE_KIND,
-            forge::jobs::close(&repository.name, fallback, row.close.as_deref()?, bound.spec)?,
-            bound.result,
-            skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(domain, repository.project))),
-            authority,
-        ));
-    }
-    if let forge_change::Delegate::Head { .. } = kind {
-        let bound = domain.config.head_kind?;
-        return Some(hook_delegate(
-            forge::HEAD_KIND,
-            forge::jobs::head(row.goal?, &row.source_head?, &row.prepared_base?, bound.spec)?,
-            bound.result,
-            bound.deadline,
-            authority,
-        ));
-    }
-    let mut parameters = List::with_capacity(env.limits.tasks.parameters);
-    parameters
-        .push(tasks::Parameter::Resource {
-            name: 1,
-            connector: domain.config.forge_connector,
-            resource: forge::tag(row.repository.forge, row.repository.repository),
-        })
-        .ok()?;
-    let (base, branch) = if let forge_change::Delegate::Gate { .. } = kind
-        && let forge_change::State::Judging { target, .. } = &row.change.state
-    {
-        (target.base.clone(), target.branch.clone())
-    } else {
-        let branch = match kind {
-            forge_change::Delegate::Repair(_) | forge_change::Delegate::Resolve { .. } => row.writing_branch(),
-            forge_change::Delegate::Produce
-            | forge_change::Delegate::Gate { .. }
-            | forge_change::Delegate::Merge { .. }
-            | forge_change::Delegate::Close
-            | forge_change::Delegate::Head { .. }
-            | forge_change::Delegate::Finish => &row.branch,
-        };
-        (row.base.clone(), branch.into())
-    };
-    parameters.push(tasks::Parameter::Bytes { name: 2, value: base }).ok()?;
-    parameters.push(tasks::Parameter::Bytes { name: 3, value: branch }).ok()?;
-    let failure = match kind {
-        forge_change::Delegate::Repair(why) => domain.forge.landing_failure(task, why),
-        forge_change::Delegate::Produce
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish
-        | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
-        | forge_change::Delegate::Merge { .. } => None,
+        | forge_change::Delegate::Gate { .. } => None,
     };
-    let choices: Box<[tasks::Verdict]> = if let forge_change::Delegate::Repair(why) = kind
-        && repair_flake(why, failure.as_ref())
-    {
-        Box::from([tasks::Verdict {
-            code: forge::REPAIR_FLAKE,
-            words: env.limits.tasks.result_bytes,
-            followups: 0,
-            fields: Box::new([]),
-        }])
-    } else if let forge_change::Delegate::Repair(why) = kind
-        && repair_no_test(why, failure.as_ref())
-    {
-        Box::from([tasks::Verdict {
-            code: forge::REPAIR_NO_TEST,
-            words: env.limits.tasks.result_bytes,
-            followups: 0,
-            fields: Box::new([]),
-        }])
-    } else {
-        Box::new([])
-    };
-    let change_contract = tasks::Contract::Change {
-        connector: domain.config.forge_connector,
-        kind: 2,
-        words: env.limits.tasks.result_bytes,
-        choices,
-    };
-    let (executor, contract, llm, charter_scope) = match kind {
-        forge_change::Delegate::Merge { .. }
-        | forge_change::Delegate::Close
-        | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => {
-            return None;
+    let job = match bound {
+        Some(bound) => {
+            Some(change_delegate::JobRoom { spec: bound.spec, result: bound.result, deadline: bound.deadline })
         }
-        forge_change::Delegate::Produce | forge_change::Delegate::Repair(_) => (
-            tasks::Executor::Agent { charter: row.producing_charter },
-            change_contract,
-            row.producing_llm.clone(),
-            tasks::CharterScope::Project,
-        ),
-        forge_change::Delegate::Resolve { base } => {
-            parameters.push(tasks::Parameter::Bytes { name: 6, value: commit_text(&base) }).ok()?;
-            (
-                tasks::Executor::Agent { charter: row.producing_charter },
-                change_contract,
-                row.producing_llm.clone(),
-                tasks::CharterScope::Project,
-            )
-        }
-        forge_change::Delegate::Gate { number, head } => {
-            parameters.push(tasks::Parameter::Number { name: 7, value: number }).ok()?;
-            parameters.push(tasks::Parameter::Bytes { name: 8, value: commit_text(&head) }).ok()?;
-            let mut found = None;
-            for gate in &row.change.gates {
-                if gate.number == number {
-                    found = Some(*gate);
-                }
-            }
-            let gate = found?;
-            gate_authority(domain, env, &mut authority, gate.kind)?;
-            (
-                gate_executor(row, gate.kind),
-                tasks::Contract::Verdict {
-                    choices: Box::new([
-                        tasks::Verdict {
-                            code: 1,
-                            words: env.limits.tasks.result_bytes,
-                            followups: 0,
-                            fields: Box::new([]),
-                        },
-                        tasks::Verdict {
-                            code: CHANGE_CODE,
-                            words: env.limits.tasks.result_bytes,
-                            followups: 0,
-                            fields: Box::new([]),
-                        },
-                    ]),
-                },
-                match gate.kind {
-                    forge_change::GateKind::Agent => way_change::review_llm(row, number).cloned(),
-                    forge_change::GateKind::Check => row.producing_llm.clone(),
-                    forge_change::GateKind::Follow => unreachable!("the forge dispatches a follow check"),
-                    forge_change::GateKind::Person => None,
-                },
-                if gate.kind == forge_change::GateKind::Agent {
-                    tasks::CharterScope::Deployment
-                } else {
-                    tasks::CharterScope::Project
-                },
-            )
-        }
+        None => None,
     };
-    let (executor, charter_scope, charter) = match way_change::delegate(row, kind) {
-        Some((executor, scope, reference)) => (executor, scope, reference),
-        None => (executor, charter_scope, None),
-    };
-    let change = domain.engine.core().tasks.task(task)?;
-    let words = delegate_words(
+    change_inputs(domain, &env.limits).change_delegate(
         row,
         kind,
-        (change.revisions.spec, &change.spec.words),
+        catch_up_head,
         context_questions(domain, task, row),
-        failure.as_ref(),
-        (parameters.as_slice(), env.limits.tasks.spec_bytes),
-        domain.forge.review_touched(row),
-    )?;
-    Some(super::Delegate {
-        charter,
-        recipe: None,
-        recipes: None,
-        charter_scope,
-        deadline: tasks::Deadline::Named,
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: jig_domain_people::Budget::Named,
-        executor,
-        spec: tasks::Spec { job: None, asks: false, words, parameters: parameters.into_boxed(), inputs: Box::new([]) },
-        contract,
-        authority,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        llm,
-    })
-}
-
-fn hook_delegate(
-    kind: u32,
-    spec: Box<[u8]>,
-    result: u32,
-    deadline: skein_lib::Duration,
-    authority: tasks::Authority,
-) -> super::Delegate {
-    super::Delegate {
-        recipe: None,
-        recipes: None,
-        charter: None,
-        charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Job { kind },
-        spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline })),
-            asks: false,
-            words: Box::new([]),
-            parameters: Box::new([]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Job { bytes: result },
-        authority,
-        deadline: tasks::Deadline::Named,
-        tracked: None,
-        label: 0,
-        flags: tasks::Flags::PLAIN,
-        budget: people::Budget::Named,
-        symbolic_grants: Box::new([]),
-        dependencies: Box::new([]),
-        wake: Some(tasks::WakePolicy::DEFAULT),
-        llm: None,
-    }
-}
-
-/// The producer's brief: the change's words, then its scope, if the spec's
-/// bound has room for both beside its branches; the words alone otherwise.
-/// domain/agent/agents.md: a review holds only the run's existing reads.
-fn gate_authority(
-    domain: &Domain,
-    env: &Env<Limits>,
-    authority: &mut tasks::Authority,
-    kind: forge_change::GateKind,
-) -> Option<()> {
-    if kind != forge_change::GateKind::Agent {
-        return Some(());
-    }
-    authority.tools.0 &= domain.engine.core().settings.tools.read.0;
-    let mut grants = List::with_capacity(env.limits.tasks.authority_grants);
-    for grant in &authority.grants {
-        if grant.connector == domain.config.forge_connector && forge::READ_KINDS.contains(&grant.kind) {
-            grants.push(grant.clone()).ok()?;
-        }
-    }
-    authority.grants = grants.into_boxed();
-    Some(())
+        job,
+    )
 }
 
 fn context_questions<'a>(domain: &'a Domain, task: u64, row: &'a forge::ChangeRow) -> &'a forge_change::Questions {
@@ -4129,25 +2961,6 @@ fn context_questions<'a>(domain: &'a Domain, task: u64, row: &'a forge::ChangeRo
         return &relayed.questions;
     }
     &row.questions
-}
-
-fn before_context(words: &[u8]) -> &[u8] {
-    let end = skein_lib::bytes::find(words, CONTEXT_OPENING).unwrap_or(words.len());
-    words.get(..end).expect("context starts within words")
-}
-
-/// questions.md, 1: a live repair or resolution keeps its opening and refreshes its context.
-fn amended_context_words(
-    task: u64,
-    change: &tasks::TaskRecord,
-    spec: &tasks::Spec,
-    questions: &forge_change::Questions,
-    bound: u32,
-) -> Option<Box<[u8]>> {
-    let kept = before_context(&spec.words);
-    let room = usize::try_from(parameter_word_room(&spec.parameters, bound)).ok()?.checked_sub(kept.len())?;
-    let block = change_context(task, change.revisions.spec, &change.spec.words, questions, false, room)?;
-    Some(skein_lib::bytes::concat(&[kept, &block]))
 }
 
 /// Keep the decision's messages first, then fill its remaining room with inbox replies.
@@ -6745,38 +5558,6 @@ pub(super) fn resource_report(
         forge::resources::HoldKind::Exclusive { wait } => resources::HoldKind::Exclusive { wait },
     };
     Some(Up::Resources(resources::Up::Resource { project, name, role, hold }))
-}
-
-/// temper/docs/design/domain/forge/change/README.md, 1: parameter 16 carries canonical commit text.
-#[cfg(test)]
-#[test]
-fn catch_up_parameter_requires_a_lowercase_commit_and_pads_sha_one() {
-    let mut sha_one = [0_u8; 32];
-    sha_one.get_mut(..20).expect("SHA-1 prefix").fill(0xaa);
-    assert_eq!(catch_up_commit(&[b'a'; 40]), Some(sha_one));
-    assert_eq!(catch_up_commit(&[b'a'; 64]), Some([0xaa; 32]));
-    for text in [b"".as_slice(), &[b'a'; 39], &[b'a'; 41], &[b'a'; 63], &[b'a'; 65], &[b'A'; 40], &[b'g'; 64]] {
-        assert_eq!(catch_up_commit(text), None);
-    }
-}
-
-/// temper/docs/design/domain/forge/change/questions.md, 1: the amendment reason fits the message bound.
-#[cfg(test)]
-#[test]
-fn a_producer_amendment_cuts_a_long_reason_at_its_end() {
-    let prefix = b"Task 41, your change, was amended to spec revision 3. Your spec now holds its amended words; work to them from here on. Its reason: ";
-    let short = producer_amendment_words(41, 3, b"Widen to the CLI", 512);
-    assert_eq!(short.as_ref(), b"Task 41, your change, was amended to spec revision 3. Your spec now holds its amended words; work to them from here on. Its reason: Widen to the CLI");
-    let reason = "\u{00e9}".repeat(256);
-    let long = producer_amendment_words(41, 3, reason.as_bytes(), 512);
-    assert!(long.len() <= 512);
-    assert!(long.starts_with(prefix));
-    assert!(long.ends_with("…".as_bytes()));
-    let mut expected = List::uncapped();
-    append(&mut expected, prefix);
-    append(&mut expected, "\u{00e9}".repeat(188).as_bytes());
-    append(&mut expected, "…".as_bytes());
-    assert_eq!(long.as_ref(), expected.as_slice(), "the cut keeps UTF-8 whole");
 }
 
 pub(crate) use follow_route::make_refused as follow_make_refused;

@@ -47,7 +47,7 @@ fn prepared_change_uses_parameter_21_and_head_job_pins() {
     );
     let delegate = match delegate {
         Ok(delegate) => delegate,
-        Err(why) => panic!("a prepared delegate fits: {:?}", why.task_refusal()),
+        Err(why) => panic!("a prepared delegate fits: {:?}", super::super::task_refusal(why)),
     };
     assert!(delegate.spec.parameters.contains(&tasks::Parameter::Bytes {
         name: temper_engine_domain_forge::routing::PREPARED_SOURCE,

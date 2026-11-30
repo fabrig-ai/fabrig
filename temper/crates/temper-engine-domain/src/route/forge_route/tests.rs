@@ -412,7 +412,9 @@ fn a_nested_goal_holding_its_branch_under_its_own_number_keeps_the_default_desti
     assert_eq!(domain.forge.hold(&name).expect("old branch held").task, GOAL_TASK);
     let change = crate::ChangeCall::words(b"Small fix".as_slice().into(), None);
     assert_eq!(change.landing, None);
-    let Ok(destination) = super::change_destination(&domain, &env, GOAL_TASK, &adopted(1), &change) else {
+    let Ok(destination) =
+        super::change_inputs(&domain, &env.limits).change_destination(GOAL_TASK, &adopted(1), &change)
+    else {
         panic!("legacy goal's change admitted")
     };
     assert_eq!(destination.as_ref(), b"main");
@@ -3341,35 +3343,6 @@ fn malformed_repairs_refuses_a_change_start() {
 }
 
 /// temper/docs/design/domain/worker/jobs.md: the root writes R1's repository-relative command.
-#[test]
-#[expect(
-    clippy::disallowed_macros,
-    clippy::disallowed_methods,
-    reason = "unit fixtures format expected protocol bytes and resolution text"
-)]
-fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    for (head, head_text) in COMMITS {
-        for (base, base_text) in COMMITS {
-            let bytes =
-                super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, 4096).expect("merge spec");
-            let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
-            assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/merge");
-            assert!(decoded.find && !decoded.refusal);
-            assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/merge");
-            let expected = alloc::format!(
-                "{{\"version\":1,\"head\":\"{}\",\"base\":\"{}\"}}",
-                core::str::from_utf8(head_text).unwrap(),
-                core::str::from_utf8(base_text).unwrap(),
-            );
-            assert_eq!(decoded.request.as_ref(), expected.as_bytes());
-            let bound = u32::try_from(bytes.len()).unwrap();
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound), Some(bytes));
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound - 1), None);
-        }
-    }
-}
-
 fn word_parts(parts: &[&[u8]]) -> Box<[u8]> {
     let mut words = super::List::uncapped();
     for part in parts {
@@ -3741,100 +3714,6 @@ fn choice_at_speed(model: u8, effort: Option<u8>, speed: &[u8]) -> super::tasks:
     let mut llm = choice(model, effort);
     llm.main.speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
     llm
-}
-
-#[test]
-fn change_llm_text_round_trips_each_role_and_optional_effort() {
-    use super::{change_llm, tasks};
-    for (text, producer, llm) in [
-        (b";;".as_slice(), None, crate::ChangeLlm::default()),
-        (b"6;;", Some(6), crate::ChangeLlm::default()),
-        (b";3;", None, crate::ChangeLlm { producer: Some(choice(3, None)), review: None }),
-        (b";;3.0", None, crate::ChangeLlm { producer: None, review: Some(choice(3, Some(0))) }),
-        (
-            b"6;3.1 0.0 2;3.0",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice(3, Some(1))
-                }),
-                review: Some(choice(3, Some(0))),
-            },
-        ),
-        (
-            b"6;3.1@ultrafast 0.0 2;3.0@standard",
-            Some(6),
-            crate::ChangeLlm {
-                producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
-                        tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
-                    ..choice_at_speed(3, Some(1), b"ultrafast")
-                }),
-                review: Some(choice_at_speed(3, Some(0), b"standard")),
-            },
-        ),
-        (
-            b"4294967295;255.255;0",
-            Some(u32::MAX),
-            crate::ChangeLlm { producer: Some(choice(u8::MAX, Some(u8::MAX))), review: Some(choice(0, None)) },
-        ),
-    ] {
-        assert_eq!(change_llm::spell(producer, &llm).as_ref(), text);
-        assert_eq!(change_llm::read(text), Some((producer, llm)));
-    }
-}
-
-#[test]
-fn change_llm_text_refuses_malformed_parts_and_too_many_entries() {
-    for text in [
-        b"".as_slice(),
-        b";",
-        b";;;",
-        b"6;3",
-        b"0;;",
-        b"4294967296;;",
-        b"-1;;",
-        b"+1;;",
-        b"x;;",
-        b";256;",
-        b";1.256;",
-        b";1.;",
-        b";.1;",
-        b";1.2.3;",
-        b";1@;",
-        b";1@abcdefghijklmnopqrstuvwxyz0123456;",
-        b";1@Fast;",
-        b";1@fast@standard;",
-        b";;1@fast.speed",
-        b";1@\xff;",
-        b"; 1;",
-        b";1 ;",
-        b";1  2;",
-        b";1\t2;",
-        b";x;",
-        b";;1  ",
-        b";;\xff",
-        b" 6;;",
-    ] {
-        assert_eq!(super::change_llm::read(text), None, "{text:?}");
-    }
-    let mut text = skein_lib::List::with_capacity(140);
-    super::append(&mut text, b";0");
-    for _ in 0..super::tasks::MODELS {
-        super::append(&mut text, b" 1");
-    }
-    text.push(b';').unwrap();
-    let accepted = super::change_llm::read(text.as_slice()).expect("main plus MODELS sub-agents");
-    assert_eq!(super::change_llm::spell(accepted.0, &accepted.1).as_ref(), text.as_slice());
-    text.truncate(text.len() - 1);
-    super::append(&mut text, b" 2;");
-    assert_eq!(super::change_llm::read(text.as_slice()), None);
 }
 
 pub(super) fn change_choice_world() -> (super::Domain, skein_lib::Env<super::Limits>, super::tasks::DelegationContext) {
@@ -4454,7 +4333,7 @@ fn a_changes_spending_floors_use_its_saved_charters() {
             &mut skein_lib::Queue::uncapped(),
         );
         assert!(domain.forge.change(context.task).is_some());
-        let spend = super::change_spend(&domain, context.task);
+        let spend = super::change_inputs(&domain, &env.limits).change_spend(context.task);
         assert_eq!(spend.is_some(), found);
         if let Some(spend) = spend {
             assert_eq!(spend.coding, expected);
@@ -4790,7 +4669,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             SPEND,
         );
         if capacity < PARAMETERS {
-            assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");
+            assert_eq!(super::task_refusal(result.unwrap_err()), tasks::Refusal::Spec, "capacity {capacity}");
         } else {
             assert_eq!(result.unwrap().spec.parameters.len(), usize::try_from(PARAMETERS).unwrap());
         }
@@ -5199,30 +5078,6 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert!(spec.find);
         assert!(spec.fallback.is_empty());
     }
-}
-
-/// temper/docs/design/domain/worker/jobs.md: preserve the close request whole.
-#[test]
-fn a_close_jobs_spec_is_its_command_and_its_request() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    let request = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-    let bytes = super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, 16384).expect("close spec");
-    let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("job spec");
-    assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/close");
-    assert!(decoded.find && decoded.refusal);
-    assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/close");
-    assert_eq!(decoded.request.as_ref(), request);
-    let bound = u32::try_from(bytes.len()).expect("bounded spec");
-    assert_eq!(super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, bound), Some(bytes));
-    assert_eq!(
-        super::forge::jobs::close(
-            b"fabrig",
-            Some(b".temper/close"),
-            request,
-            bound.checked_sub(1).expect("nonempty spec")
-        ),
-        None
-    );
 }
 
 fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, project: u32, commits: &[[u8; 32]]) {

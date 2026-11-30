@@ -214,7 +214,7 @@ fn make(
         parameters.push(parameter).or(Err(spec))?;
     }
     parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).or(Err(spec))?;
-    super::add_change_options(&mut parameters, &change).or(Err(spec))?;
+    super::change_plan::add_change_options(&mut parameters, &change).or(Err(spec))?;
     let mut event = match seed.delegate(
         target.holder,
         &context,
