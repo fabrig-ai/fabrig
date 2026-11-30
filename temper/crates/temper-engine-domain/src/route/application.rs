@@ -163,7 +163,16 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             keep_period(domain, project, period);
             emit(decision, &env.limits, Delivery::ProjectMade { project });
         }
-        Out::Read { reply, answer, facts } => super::see::person::named(domain, reply, *answer, facts),
+        Out::Read { reply, answer, facts } => {
+            let token = reply.into_token();
+            if let Some(pending) = domain.copy_reads.remove(&token) {
+                super::copy_read::answered(domain, env, decision, pending, *answer, facts);
+            } else if let Some(pending) = domain.decided_reads.remove(&token) {
+                crate::decided::answered(domain, env, decision, pending, *answer, facts);
+            } else {
+                super::see::person::named(domain, skein_lib::ReplyTo::new(token), *answer, facts);
+            }
+        }
         Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),
         Out::Facts { .. } => unreachable!("facts are taken by the synchronous exchange"),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),

@@ -15,24 +15,12 @@ pub(super) fn holds_copy(domain: &Domain, recipe: &tasks::Recipe) -> bool {
 pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Refusal> {
     let (_, cap) = domain.forge.copy_bounds(project);
     let mut holders = List::uncapped();
-    for view in domain.tasks().view_tasks() {
-        // Count the admitted recipe, even before the forge has read the base or made the refs.
-        if view.project == project
-            && let Some(task) = domain.tasks().task(view.number)
-            && owned_by(domain, task, person)
-            && (domain.forge.copy(view.number).is_some() || recipe_holds_copy(domain, task))
-        {
-            holders.push(view.number).expect("one entry per live copy holder");
+    for task in &domain.forge.copy_holders(project, domain.limits.forge.name_bytes) {
+        if owned_by(task, person) {
+            holders.push(task.task).expect("one entry per live copy holder");
         }
     }
     if holders.len() < u32::from(cap) { Ok(()) } else { Err(Refusal::Words(cap_words(project, cap, &holders))) }
-}
-
-fn recipe_holds_copy(domain: &Domain, task: &tasks::TaskRecord) -> bool {
-    let Some(name) = task.recipe.as_deref() else { return false };
-    let Some(work) = domain.tasks().work(task.number) else { return false };
-    let Some(recipe) = work.named(name) else { return false };
-    holds_copy(domain, recipe)
 }
 
 fn cap_words(project: u32, cap: u16, holders: &List<u64>) -> Box<[u8]> {
@@ -74,11 +62,11 @@ fn cap_words(project: u32, cap: u16, holders: &List<u64>) -> Box<[u8]> {
     reason.into_boxed()
 }
 
-fn owned_by(domain: &Domain, task: &tasks::TaskRecord, person: u64) -> bool {
+fn owned_by(task: &tasks::RunContext, person: u64) -> bool {
     match task.requester {
         tasks::Party::Person(owner) => owner == person,
         tasks::Party::Task(_) => {
-            let Some(root) = domain.tasks().task(task.root) else { return false };
+            let Some(root) = task.lineage.last() else { return false };
             root.requester == tasks::Party::Person(person)
         }
         tasks::Party::Deployment { .. } => false,

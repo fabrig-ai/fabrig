@@ -52,7 +52,7 @@ fn kept_parts_pass_the_tasks_check_for_every_seed() {
         let models = if rng.chance(500) { Models::All } else { Models::Named(rng.below(16)) };
         let mut named = choice(&mut rng);
         named.later = rng.chance(500).then(|| Box::new(choice(&mut rng)));
-        let (kept, _) = recipe_choice(&fixture.tasks, &fixture.catalogue, &fixture.charter, models, &named);
+        let (kept, _) = recipe_choice(&fixture.catalogue, &fixture.charter, models, &named);
         if let Some(kept) = &kept {
             assert_eq!(fixture.tasks.check_llm(CHARTER, models, kept), Ok(()), "seed {seed}");
             some = true;

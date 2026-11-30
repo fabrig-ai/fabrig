@@ -73,14 +73,7 @@ fn row(
             return None;
         }
     }
-    let mut eligible = List::with_capacity(u32::try_from(roster.members.len()).expect("bounded project roster"));
-    for member in &roster.members {
-        if member.role.number() == approval.role
-            && super::forge_route::forge_human(domain, wait.forge, member.number, &member.identity)
-        {
-            eligible.push(member.number).expect("bounded project roster");
-        }
-    }
+    let eligible = super::kinds::eligible_members(domain, roster, wait.forge, approval.role);
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
         signed.push(person(domain, review.person)).expect("eight signed people");

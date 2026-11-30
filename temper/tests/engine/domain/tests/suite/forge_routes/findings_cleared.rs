@@ -28,14 +28,20 @@ fn seeded(triager: AreaOwner) -> (Driver, engine::Assignment) {
 #[test]
 fn a_cleared_finding_is_not_in_its_triagers_mine_document() {
     let (driver, _) = seeded(AreaOwner::Party(1));
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Party(1));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Party(1));
     for state in [None, Some(forge::FindingState::New)] {
-        let mine = engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state, mine: true });
+        let mine =
+            crate::findings::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state, mine: true });
         assert_eq!(mine.rows.iter().map(|row| row.number).collect::<Vec<_>>(), [2]);
         assert_eq!(
-            engine::findings_document(&driver.root, 1, 1, forge::FindingsFilter::Triage { state, mine: false })
-                .rows
-                .len(),
+            crate::findings::findings_document(
+                &driver.root,
+                1,
+                1,
+                forge::FindingsFilter::Triage { state, mine: false }
+            )
+            .rows
+            .len(),
             2
         );
     }
@@ -45,7 +51,7 @@ fn a_cleared_finding_is_not_in_its_triagers_mine_document() {
 fn a_cleared_finding_is_not_in_its_triagers_mine_tool_list() {
     let (mut driver, run) = seeded(AreaOwner::Party(1));
     fixture::settings(&mut driver, None, Some(AreaOwner::Task(run.task)));
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
     for (call, mine) in [(301, true), (302, false)] {
         tool_call(
             &mut driver,

@@ -2613,15 +2613,15 @@ fn change_start(
         };
         let mut goal_title = None;
         let mut draft = None;
-        if let Some(goal) = goal {
-            person = super::decided::person(domain, goal);
-            if let Some(row) = domain.forge.task_context(goal) {
-                let title = temper_engine_domain_forge_closer::first_line(&row.spec.words);
-                if !title.is_empty() {
-                    goal_title = Some(forge::text::fit(title, forge::LOGGED_TITLE_BYTES, "…".as_bytes()));
-                }
-                draft = goal_draft(&row.spec.words);
+        if let Some(goal) = goal
+            && let Some(row) = domain.forge.task_context(goal)
+        {
+            person = super::decided::person(domain.config.forge_connector, row);
+            let title = temper_engine_domain_forge_closer::first_line(&row.spec.words);
+            if !title.is_empty() {
+                goal_title = Some(forge::text::fit(title, forge::LOGGED_TITLE_BYTES, "…".as_bytes()));
             }
+            draft = goal_draft(&row.spec.words);
         }
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
@@ -3045,30 +3045,27 @@ pub(super) struct ChangePlan {
 
 /// Build a plan's changes together; jig admits all of them in one delegation.
 /// Plan members require the control family (domain/agent/tools-change.md, 1).
-#[cfg(test)]
 pub(super) fn change_batch(
     domain: &Domain,
     env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
+    caller: &requests::Caller,
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
-    let run = domain.engine.core().tasks.run_context(task);
-    change_batch_as(domain, env, task, context, run.as_deref(), changes)
+    change_batch_with(domain, env, caller.context.task, &caller.delegation, Some(&caller.context), changes)
 }
 
-pub(super) fn change_batch_as(
+fn change_batch_with(
     domain: &Domain,
     env: &Env<Limits>,
     task: u64,
     context: &tasks::DelegationContext,
-    run: Option<&tasks::RunContext>,
+    row: Option<&tasks::RunContext>,
     changes: &[crate::ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
-    let work = if let Some(run) = run
-        && run.recipes.is_some()
+    let work = if let Some(row) = row
+        && row.recipes.is_some()
     {
-        Some(run)
+        Some(row)
     } else {
         None
     };
@@ -3083,7 +3080,7 @@ pub(super) fn change_batch_as(
             }
         }
     }
-    change_plan_authority(domain, task, context, changes)?;
+    change_plan_authority(row, context, changes)?;
     let Ok(count) = u32::try_from(changes.len()) else {
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
     };
@@ -3183,8 +3180,7 @@ fn change_task_refusal(available: u32, count: u32) -> ChangeRefused {
 }
 
 fn change_plan_authority(
-    domain: &Domain,
-    task: u64,
+    row: Option<&tasks::RunContext>,
     context: &tasks::DelegationContext,
     changes: &[crate::ChangeCall],
 ) -> Result<(), ChangeRefused> {
@@ -3215,7 +3211,9 @@ fn change_plan_authority(
         };
         return Err(ChangeRefused::Words(Box::from(words)));
     }
-    if let Some(words) = super::goal::change_refusal(domain, task) {
+    if let Some(row) = row
+        && let Some(words) = super::goal::change_refusal(row)
+    {
         return Err(ChangeRefused::Words(words));
     }
     Ok(())
@@ -5779,7 +5777,7 @@ fn outputs_judging(
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, follow, mut finding } => {
                 if let Some(follow) = follow {
-                    finding.area = super::findings::follow_area(domain, finding.project, follow);
+                    finding.area = super::findings::follow_area(domain, env, finding.project, follow);
                 }
                 // A full findings table never holds the tier's judgement.
                 let _answer = super::findings::file_finding(domain, env, decision, forge::Filer::Task(task), finding);

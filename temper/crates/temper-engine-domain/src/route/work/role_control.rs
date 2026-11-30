@@ -5,11 +5,15 @@ use alloc::boxed::Box;
 use skein_lib::bytes;
 use temper_protocol_ways::GrantValue;
 
-pub(in crate::route) fn batch(domain: &Domain, task: u64, members: &[Delegate]) -> Option<&'static [u8]> {
-    if !tool::role(domain, task) {
+pub(in crate::route) fn batch(
+    domain: &Domain,
+    task: &tasks::RunContext,
+    members: &[Delegate],
+) -> Option<&'static [u8]> {
+    if !tool::role(task) {
         return None;
     }
-    let project = domain.tasks().task(task)?.project;
+    let project = task.project;
     let home = domain.forge.home(project)?;
     let revision = domain.forge.temper_revision(project)?;
     if revision.home != home.provider || offers::file(revision, offers::WAYS_TOML).is_none() {
@@ -48,18 +52,16 @@ fn leaf(member: &Delegate, home: &forge::Repository) -> bool {
 }
 
 pub(in crate::route) fn amendment(
-    domain: &Domain,
-    role: u64,
-    target: u64,
+    role: &tasks::RunContext,
+    target: Option<&tasks::RunContext>,
     edit: &tasks::Amendment,
 ) -> Option<Box<[u8]>> {
-    if !tool::role(domain, role) {
+    if !tool::role(role) {
         return None;
     }
-    let tasks = domain.tasks();
-    let row = tasks.task(target)?;
+    let row = target?;
     // Leave access to unrelated tasks for jig to decide, without inspecting their work's values.
-    if !temper_engine_domain_translate::in_subtree(tasks, row, role) || tasks.work(target).is_none() {
+    if !in_subtree(row, role.task) || row.recipes.is_none() {
         return None;
     }
     let priority = match edit.tracked {
@@ -76,7 +78,7 @@ pub(in crate::route) fn amendment(
     if !llm && !priority && !deadline {
         return None;
     }
-    let grant = match tool::role_grant(domain, role) {
+    let grant = match tool::role_grant(role) {
         Ok(grant) => grant,
         Err(faults) => return Some(tool::grant_fault(&faults)),
     };
@@ -99,4 +101,16 @@ pub(in crate::route) fn amendment(
         ]));
     }
     None
+}
+
+fn in_subtree(row: &tasks::RunContext, root: u64) -> bool {
+    if row.task == root {
+        return true;
+    }
+    for ancestor in &row.lineage {
+        if ancestor.task == root {
+            return true;
+        }
+    }
+    false
 }

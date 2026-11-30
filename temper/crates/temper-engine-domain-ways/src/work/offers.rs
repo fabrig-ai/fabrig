@@ -1,7 +1,6 @@
 //! Select from the project's last good home revision (domain/ways/README.md, 2 and 4).
 use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text, words};
 use alloc::boxed::Box;
-use jig_domain_core::Core;
 use jig_domain_core_vocabulary::ProjectCharters;
 use jig_domain_tasks as tasks;
 use skein_lib::{Decimal, List, bytes};
@@ -180,7 +179,9 @@ pub fn offerings(
     catalog: Result<Catalog<'_>, Refusal>,
     refused: Option<Box<[u8]>>,
     limit: usize,
-    engine: &Core,
+    set: Option<&ProjectCharters>,
+    charters: &[jig_domain_contract::settings::CharterFacts],
+    models: &[jig_domain_core_vocabulary::Model],
 ) -> WorkWays {
     let catalog = match catalog {
         Ok(catalog) => catalog,
@@ -190,9 +191,9 @@ pub fn offerings(
         Catalog::Stock => WorkWaysState::Stock,
         Catalog::Own { row, source, .. } => WorkWaysState::Own { revision: row.number, source: source.clone() },
     };
-    let charters = match &catalog {
+    let bindings = match &catalog {
         Catalog::Stock => PreviewCharters::Stock,
-        Catalog::Own { row, .. } => PreviewCharters::Own(engine.project_charter_set(row.project, row.number)),
+        Catalog::Own { .. } => PreviewCharters::Own(set),
     };
     let names = names(&catalog);
     let mut recognized = List::with_capacity(3);
@@ -214,13 +215,13 @@ pub fn offerings(
             },
             None => false,
         };
-        let ignored = ignored_recipes(engine, charters, &name, &way.tasks);
+        let ignored = ignored_recipes(charters, models, bindings, &name, &way.tasks);
         offered
             .push(OfferedWorkWay { name, command, headline: way.headline, line: way.line, default: marked, ignored })
             .expect("one entry per offer");
     }
     let ignored = match catalog {
-        Catalog::Own { ways, .. } => ignored_recipes(engine, charters, WAYS_TOML, &ways.tasks),
+        Catalog::Own { ways, .. } => ignored_recipes(charters, models, bindings, WAYS_TOML, &ways.tasks),
         Catalog::Stock => Box::new([]),
     };
     WorkWays { state, refused: refused_line(refused, limit), offered: offered.into_boxed(), ignored }
@@ -232,16 +233,20 @@ enum PreviewCharters<'a> {
     Own(Option<&'a ProjectCharters>),
 }
 
-fn ignored_recipes(engine: &Core, charters: PreviewCharters<'_>, way: &[u8], recipes: &[Recipe]) -> Box<[Box<[u8]>]> {
+fn ignored_recipes(
+    charters: &[jig_domain_contract::settings::CharterFacts],
+    models: &[jig_domain_core_vocabulary::Model],
+    bindings: PreviewCharters<'_>,
+    way: &[u8],
+    recipes: &[Recipe],
+) -> Box<[Box<[u8]>]> {
     const LINES: u32 = 8;
     let mut lines = List::with_capacity(LINES);
     for recipe in recipes {
         let method::Executor::Agent { charter, llm: Some(llm), .. } = &recipe.executor else { continue };
-        let Some(name) = settings_name(charters, way, &recipe.name, charter) else { continue };
-        let Some(number) = engine.charter_named(name) else { continue };
-        let Some(settings) = engine.charter(number) else { continue };
-        let (_, parts) =
-            super::models::recipe_choice(&engine.tasks, &engine.settings.models, settings, tasks::Models::All, llm);
+        let Some(name) = settings_name(bindings, way, &recipe.name, charter) else { continue };
+        let Some(settings) = super::change::charter_named(charters, name) else { continue };
+        let (_, parts) = super::models::recipe_choice(models, settings, tasks::Models::All, llm);
         if !parts.is_empty() {
             lines.push(ignored_line(&recipe.name, &parts)).expect("room for a recipe's ignored line");
             if lines.len() == LINES {

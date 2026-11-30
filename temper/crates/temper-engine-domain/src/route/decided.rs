@@ -14,12 +14,10 @@ pub(crate) fn call(
     to: ReplyTo,
     key: CallKey,
     call: forge::DecidedCall,
+    context: &tasks::RunContext,
 ) {
-    let tasks = &domain.engine.core().tasks;
-    if let Some(party) = person(domain, key.task)
-        && let Some(context) = tasks.delegation(key.task)
-    {
-        let work_classes = match work_classes(tasks, key.task) {
+    if let Some(party) = person(domain.config.forge_connector, context) {
+        let work_classes = match work_classes(context) {
             Ok(classes) => classes,
             Err(note) => {
                 super::diagnostics::emit(domain, crate::Fact::WorkClassesUnreadable(note));
@@ -32,7 +30,7 @@ pub(crate) fn call(
             party,
             project: context.project,
             task: key.task,
-            always: always(domain, key.task),
+            always: always(&context.spec.words),
             work_classes,
             call,
         }));
@@ -41,8 +39,8 @@ pub(crate) fn call(
     }
 }
 
-fn work_classes(tasks: &tasks::Domain, task: u64) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
-    let (Some(row), Some(recipes)) = (tasks.task(task), tasks.work(task)) else { return Ok(None) };
+fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
+    let (Some(work), Some(recipes)) = (row.work_root, row.recipes.as_deref()) else { return Ok(None) };
     let mut why = "missing classes text";
     for parameter in &recipes.parameters {
         if let Parameter::Bytes { name: WORK_CLASSES, value } = parameter {
@@ -53,60 +51,49 @@ fn work_classes(tasks: &tasks::Domain, task: u64) -> Result<Option<Classes>, cra
             break;
         }
     }
-    Err(crate::WorkClassesDiagnostic { work: row.work, way: recipes.name.clone(), why })
+    Err(crate::WorkClassesDiagnostic { work, way: recipes.name.clone(), why })
 }
 
-pub(crate) fn person(domain: &Domain, task: u64) -> Option<u64> {
-    let tasks = &domain.engine.core().tasks;
-    let row = tasks.task(task)?;
+pub(crate) fn person(forge: u16, row: &tasks::RunContext) -> Option<u64> {
     match row.requester {
         tasks::Party::Person(person) => Some(person),
         tasks::Party::Deployment { .. } => None,
-        tasks::Party::Task(requester) => {
-            let parent = tasks.task(requester)?;
+        tasks::Party::Task(_) => {
+            let parent = row.lineage.first()?;
             if tasks::gathering::executor(parent.executor) {
-                return match parent.requester {
-                    tasks::Party::Person(person) => Some(person),
-                    tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
-                };
+                return requesting_person(parent.requester);
             }
-            if let Some(person) = change_person(domain, row, requester, parent) {
+            if let Some(person) = change_person(forge, row, parent) {
                 return Some(person);
             }
-            let chat = tasks.task(tasks.served_chat(task)?)?;
-            match chat.requester {
-                tasks::Party::Person(person) => Some(person),
-                tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
-            }
+            requesting_person(row.served_chat?.requester)
         }
     }
 }
 
-/// Producers, repairs and resolutions deliver a change; reviews deliver a verdict.
-fn change_person(domain: &Domain, builder: &tasks::TaskRecord, change: u64, parent: &tasks::TaskRecord) -> Option<u64> {
-    let connector = match builder.contract {
-        tasks::Contract::Change { connector, kind: 2, .. } => connector,
-        tasks::Contract::Change { .. }
-        | tasks::Contract::Job { .. }
-        | tasks::Contract::Approval { .. }
-        | tasks::Contract::Report { .. }
-        | tasks::Contract::Verdict { .. } => return None,
-    };
-    let procedure = tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE };
-    if connector != domain.config.forge_connector || parent.executor != procedure {
-        return None;
+fn requesting_person(requester: tasks::Party) -> Option<u64> {
+    match requester {
+        tasks::Party::Person(person) => Some(person),
+        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
     }
-    let person = match parent.requester {
-        tasks::Party::Person(person) => person,
-        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => return None,
-    };
-    // A repository revision identifies a project way; stock recipes keep zero.
-    (domain.engine.core().tasks.work(change)?.revision != 0).then_some(person)
 }
 
-fn always(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.engine.core().tasks.task(task) else { return false };
-    let words = row.spec.words.as_ref();
+/// Producers, repairs and resolutions deliver a change; reviews deliver a verdict.
+fn change_person(
+    forge: u16,
+    builder: &tasks::RunContext,
+    parent: &jig_domain_contract::ops::AncestorContext,
+) -> Option<u64> {
+    let tasks::Contract::Change { connector, kind: 2, .. } = builder.contract else { return None };
+    let procedure = tasks::Executor::Procedure { connector, code: super::forge_route::CHANGE_CODE };
+    if connector == forge && parent.executor == procedure && parent.work.as_ref()?.revision != 0 {
+        requesting_person(parent.requester)
+    } else {
+        None
+    }
+}
+
+fn always(words: &[u8]) -> bool {
     words == b"Asks: always"
         || words.starts_with(b"Asks: always\n")
         || words.ends_with(b"\nAsks: always")

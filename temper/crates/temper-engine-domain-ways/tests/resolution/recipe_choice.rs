@@ -72,7 +72,7 @@ impl Fixture {
 
     fn choice(&self, source: &str, models: Models) -> (Option<LlmChoice>, Vec<String>) {
         let named = read_llm(source.as_bytes()).unwrap();
-        let (kept, ignored) = recipe_choice(&self.tasks, &self.catalogue, &self.charter, models, &named);
+        let (kept, ignored) = recipe_choice(&self.catalogue, &self.charter, models, &named);
         if let Some(choice) = &kept {
             assert_eq!(self.tasks.check_llm(CHARTER, models, choice), Ok(()));
         }

@@ -11,9 +11,8 @@ pub(crate) fn call(
     to: ReplyTo,
     key: CallKey,
     call: FollowCall,
+    project: u32,
 ) {
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else { return };
-    let project = context.project;
     let (follow, act) = match call {
         FollowCall::List | FollowCall::Show { .. } => {
             let view = view(domain, env, project);

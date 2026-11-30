@@ -54,6 +54,12 @@ impl Facts {
 }
 
 impl Domain {
+    /// Facts told with this task's own resource claim or hold.
+    #[must_use]
+    pub fn holding_context(&self, task: u64) -> Option<&RunContext> {
+        Some(&self.task_facts.holding_tasks.get(&task)?.context)
+    }
+
     /// Standing task links arriving with `Restored` and the hold notices, after the row exchange.
     pub fn add_standing_tasks(&self, tasks: &mut Set<u64>) {
         for (task, procedure) in &self.task_facts.procedures {
@@ -90,7 +96,7 @@ impl Domain {
         if let Some(context) = self.procedure_context(task) {
             return Some(context);
         }
-        Some(&self.task_facts.holding_tasks.get(&task)?.context)
+        self.holding_context(task)
     }
 
     /// Procedure snapshots in task number order.

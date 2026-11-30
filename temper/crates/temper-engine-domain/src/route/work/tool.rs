@@ -3,6 +3,7 @@
 use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, core, offers, people, tasks};
 use crate::{RoleWork, route::forge_route::ChangeRefused};
 use alloc::boxed::Box;
+use jig_domain_contract::requests::Caller;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_ways::work::offers::{self as catalog_offers, Catalog};
 use temper_protocol_temper_dir::Command;
@@ -10,22 +11,20 @@ use temper_protocol_ways::{Fault, Grant, GrantValue, read_grant};
 
 pub(in crate::route) const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
 
-pub(in crate::route) fn role(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.tasks().task(task) else { return false };
-    row.flags.ended_by == tasks::EndedBy::Standing
+pub(in crate::route) fn role(task: &tasks::RunContext) -> bool {
+    task.ended_by == tasks::EndedBy::Standing
 }
 
 /// Read the calling role's live words, never its run's opening brief or its delegates' words.
-pub(in crate::route) fn role_grant(domain: &Domain, task: u64) -> Result<Option<Grant>, Box<[Fault]>> {
-    let Some(row) = domain.tasks().task(task) else { return Ok(None) };
-    if row.flags.ended_by != tasks::EndedBy::Standing {
+pub(in crate::route) fn role_grant(task: &tasks::RunContext) -> Result<Option<Grant>, Box<[Fault]>> {
+    if !role(task) {
         return Ok(None);
     }
-    read_grant(&row.spec.words)
+    read_grant(&task.spec.words)
 }
 
-pub(in crate::route) fn grant(domain: &Domain, task: u64) -> Result<Option<Grant>, ChangeRefused> {
-    match role_grant(domain, task) {
+pub(in crate::route) fn grant(task: &tasks::RunContext) -> Result<Option<Grant>, ChangeRefused> {
+    match role_grant(task) {
         Ok(grant) => Ok(grant),
         Err(faults) => Err(ask_person(&[&grant_fault(&faults)])),
     }
@@ -171,12 +170,12 @@ pub(in crate::route) fn start(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    task: u64,
+    caller: &Caller,
     mut call: Start,
     spend: u64,
     grant: Option<&Grant>,
 ) -> Result<core::Delegate, ChangeRefused> {
-    let member = prepare(domain, env, decision, task, &mut call, grant)?;
+    let member = prepare(domain, env, decision, caller, &mut call, grant)?;
     Ok(task_member(member, spend))
 }
 
@@ -184,15 +183,18 @@ pub(in crate::route) fn prepare(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    task: u64,
+    caller: &Caller,
     call: &mut Start,
     grant: Option<&Grant>,
 ) -> Result<core::Delegate, ChangeRefused> {
-    let requester = Requester::Task(task);
-    let person = match super::person(domain, call.project, requester) {
-        Ok(person) => person,
-        Err(why) => return Err(role_refused(why)),
+    let task = &caller.context;
+    let requester = Requester::Task(task.task);
+    let tasks::Party::Person(person) = task.requester else {
+        return Err(role_refused(super::words(b"the task has no person requester")));
     };
+    if task.project != call.project {
+        return Err(role_refused(Refusal::Core(people::Refusal::Unknown)));
+    }
     let catalog = match offers::catalog(domain, call.project) {
         Ok(catalog) => catalog,
         Err(why) => return Err(role_refused(why)),
@@ -215,10 +217,17 @@ pub(in crate::route) fn prepare(
     if !allowed(grant, &way.name) {
         return Err(disallowed(grant, &catalog, &way.name, call.command));
     }
-    let selection = super::Selection { person, start: super::StartRecipe::Way(way), origin: catalog.origin(), grant };
+    let selection = super::Selection {
+        person,
+        start: super::StartRecipe::Way(way),
+        origin: catalog.origin(),
+        grant,
+        roster: Some(&caller.roster),
+    };
     call.command = command;
     let requester = if command == Command::Milestone { Requester::Person(person) } else { requester };
-    let member = match super::root_member(domain, env, decision, requester, call, selection) {
+    let values = super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(task) };
+    let member = match super::root_member(domain, env, decision, values, selection) {
         Ok(member) => member,
         Err(why) => return Err(role_refused(why)),
     };

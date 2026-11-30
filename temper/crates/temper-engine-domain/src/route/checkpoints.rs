@@ -20,9 +20,9 @@ impl State {
     }
 }
 
-pub(super) fn admitted(domain: &mut Domain, request: Token, token: Token, person: u64) {
+pub(super) fn admitted(domain: &mut Domain, request: Token, token: Token, role: Option<people::Role>) {
     domain.checkpoints.pending.insert(token, request).expect("one checkpoint per admitted key");
-    if domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner) {
+    if role != Some(people::Role::Owner) {
         terminal(domain, token, Err(CheckpointWhy::NotOwner));
         return;
     }

@@ -157,7 +157,7 @@ fn next_run(world: &mut World, previous: &engine::Assignment) -> engine::Assignm
 }
 
 fn assert_news(world: &World, holder: u64, area: Option<&[u8]>, number: u32, hander: Option<u64>) {
-    assert_eq!(engine::finding_holder(&world.root, 1, area), forge_top::Holder::Task(holder));
+    assert_eq!(crate::findings::finding_holder(&world.root, 1, area), forge_top::Holder::Task(holder));
     let recipients: Vec<_> = world
         .store
         .rows
@@ -294,7 +294,7 @@ fn a_red_meets_the_triager_and_prover_then_clears() {
     let reason = format!("repaired by change {repair}");
     let input = format!(r#"{{"act":"drop","number":{number},"reason":"{reason}"}}"#);
     call(&mut world, &prover_run, 308, b"finding", input.as_bytes());
-    assert_eq!(engine::finding_holder(&world.root, 1, Some(b"tests")), forge_top::Holder::Task(prover.task));
+    assert_eq!(crate::findings::finding_holder(&world.root, 1, Some(b"tests")), forge_top::Holder::Task(prover.task));
     tiers::sign_in(&mut world);
     let subject =
         forge_top::findings_subject(1, forge_top::FindingsFilter::Triage { state: None, mine: false }).unwrap();

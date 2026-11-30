@@ -18,9 +18,10 @@ pub(super) fn admitted(
     retention: Duration,
     person: u64,
     call: forge::OpenChange,
+    offer: Option<&super::work::CreatingOffer>,
 ) {
     let project = call.project;
-    let member = member(domain, env, person, call);
+    let member = member(domain, env, person, call, offer);
     let outcome = match &member {
         Ok(_) => None,
         Err(outcome) => Some(outcome.clone()),
@@ -73,6 +74,7 @@ fn member(
     env: &Env<crate::Limits>,
     person: u64,
     call: forge::OpenChange,
+    offer: Option<&super::work::CreatingOffer>,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
     let repository = match repository(domain, &call) {
         Ok(repository) => repository,
@@ -107,7 +109,7 @@ fn member(
     }
     let words = words(person, &call, &base);
     let source = forge_route::OpenedSource { title: call.title, parameter: source.into_boxed(), handed: None };
-    build(domain, env, person, &repository, base, call.budget, words, source)
+    build(domain, env, offer, &repository, base, call.budget, words, source)
 }
 
 #[expect(
@@ -117,18 +119,18 @@ fn member(
 pub(super) fn build(
     domain: &Domain,
     env: &Env<crate::Limits>,
-    person: u64,
+    offer: Option<&super::work::CreatingOffer>,
     repository: &forge::Repository,
     base: Box<[u8]>,
     budget: forge::OpenBudget,
     words: Box<[u8]>,
     source: forge_route::OpenedSource,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
-    let offer = match domain.engine.core().creating_offer(repository.project, person, env.limits.tasks.tree_tasks) {
+    let offer = match super::work::creating_offer(offer) {
         Ok(offer) => offer,
         Err(why) => return Err(forge::ApplicationOutcome::CoreRefused(why)),
     };
-    let authority = core::task_authority(&offer);
+    let authority = core::task_authority(offer);
     let tasks_left = offer.delegation.tasks;
     let spend = match budget {
         forge::OpenBudget::Amount(amount) => amount,
@@ -197,10 +199,7 @@ fn refusal(domain: &Domain, origin: &forge_route::ChangeOrigin, spend: u64, why:
     } else if why == tasks::Refusal::Depth {
         people::Lack::Depth { most: origin.authority.delegation.depth.saturating_sub(1) }
     } else if why == tasks::Refusal::Funding {
-        people::Lack::Budget {
-            needs: domain.engine.core().authority.rules().minimum_run_spend.saturating_add(1),
-            left: spend,
-        }
+        people::Lack::Budget { needs: domain.work_settings.minimum_spend().saturating_add(1), left: spend }
     } else if why == tasks::Refusal::Executor {
         people::Lack::TaskKind { executor: None }
     } else {
@@ -265,7 +264,7 @@ mod tests {
                 body: None,
                 budget: forge::OpenBudget::AsAllowed,
             };
-            let Err(why) = member(&domain, &env, 1, call) else { panic!("copy source opened") };
+            let Err(why) = member(&domain, &env, 1, call, None) else { panic!("copy source opened") };
             assert_eq!(
                 why,
                 forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::CopyRef { branch: branch.into() })

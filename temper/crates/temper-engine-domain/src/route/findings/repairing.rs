@@ -1,10 +1,15 @@
 //! A repair is the standing triager's goal, made with the finding decision (domain/red-repairs.md, 4).
 use super::{Decision, Domain, Env, Filer, FindingRefusal, Holder, Limits, Work, forge, forge_route, tasks};
 use alloc::boxed::Box;
-use jig_domain_contract::{ops::SeededGoal, procedures};
+use jig_domain_contract::{Connector, Up, ops::SeededGoal, procedures, requests::NamedTask, settings::Roster};
+use jig_domain_core::{
+    self as core,
+    engine::{Peer, application},
+};
 use skein_lib::{Decimal, List};
 use temper_engine_domain_translate::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
 
+#[expect(clippy::too_many_arguments, reason = "the repair carries the admitted filer, act, roster and named triager")]
 pub(super) fn repair(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -13,13 +18,15 @@ pub(super) fn repair(
     project: u32,
     number: u32,
     act: &forge::RepairAct,
+    roster: Option<&Roster>,
+    named: &[NamedTask],
 ) -> Result<u64, FindingRefusal> {
     let repairs = match domain.forge.project_repairs(project) {
         Ok(repairs) => repairs.clone(),
         Err(why) => return Err(FindingRefusal::Words(why)),
     };
     let standing = match domain.forge.project_triager(project) {
-        Some(owner) => super::stands(domain, project, owner),
+        Some(owner) => super::stands(domain, project, owner, roster),
         None => None,
     };
     let triager = match standing {
@@ -28,12 +35,20 @@ pub(super) fn repair(
             return Err(words(&[b"no triager stands in project ", Decimal::of(u64::from(project)).as_bytes()]));
         }
     };
-    permission(domain, project, number, by)?;
+    permission(domain, project, number, by, roster)?;
     for &number in &act.more {
-        permission(domain, project, number, by)?;
+        permission(domain, project, number, by, roster)?;
     }
     let writes = domain.forge.prepare_repair_findings(project, number, act)?;
-    let context = domain.engine.core().tasks.delegation(triager).ok_or(refused(tasks::Refusal::Tree))?;
+    let row = super::super::work::named(named, triager).ok_or(refused(tasks::Refusal::Tree))?;
+    let context = procedures::DelegationContext {
+        project: row.project,
+        requester: row.requester,
+        deciding: false,
+        authority: row.authority.clone(),
+        numbers: row.numbers,
+        tasks_left: row.tasks_left,
+    };
     let project = context.project;
     let left = context
         .numbers
@@ -49,14 +64,19 @@ pub(super) fn repair(
             Decimal::of(repairs.goal.budget).as_bytes(),
         ]));
     }
-    let (label, flags) = repair_goal_template(domain.engine.core(), domain.config.forge_connector)?;
+    let (label, flags) = repair_goal_template(
+        domain.work_settings.template(2),
+        domain.work_settings.template(4),
+        domain.config.forge_connector,
+    )?;
     let spec = repair_goal_spec(&domain.forge, env.limits.tasks.spec_bytes, &writes, &act.words, repairs.attempts)?;
-    let draft = GoalDraft { triager, repairs, writes, context, label, flags, spec };
+    let draft = GoalDraft { triager, root: row.root, repairs, writes, context, label, flags, spec };
     super::super::seeds::finding(domain, env, decision, project, draft)
 }
 
 pub(in crate::route) struct GoalDraft {
     triager: u64,
+    root: u64,
     repairs: forge::settings::Repairs,
     writes: Box<[forge::FindingWrite]>,
     context: procedures::DelegationContext,
@@ -72,11 +92,10 @@ pub(in crate::route) fn seeded(
     draft: GoalDraft,
     seed: Option<Box<procedures::RepairSeed>>,
 ) -> Result<u64, FindingRefusal> {
-    let GoalDraft { triager, repairs, mut writes, context, label, flags, spec } = draft;
+    let GoalDraft { triager, root, repairs, mut writes, context, label, flags, spec } = draft;
     let seed = seed.ok_or(FindingRefusal::NoGoal)?;
     let project = context.project;
     let goal = seed.number();
-    let root = domain.engine.core().tasks.root(triager).expect("live triager tree");
     let mut names = List::with_capacity(env.limits.tasks.holdings);
     let Ok(holdings) = forge_route::holdings_scope(domain, env).prepare(
         project,
@@ -111,13 +130,55 @@ pub(in crate::route) fn seeded(
         Err(why) => return Err(refused(why)),
     };
     report_holdings(domain, env, decision, project, &names)?;
-    if let Err(why) = domain.engine.core().check_make(&super::super::environment_core(env).limits, &made) {
+    make(domain, env, decision, made, goal)?;
+    stamp_repair(&mut writes, goal, env.wall, repairs.deadline_ms);
+    domain.work.push(Work::RepairFindings { writes });
+    Ok(goal)
+}
+
+fn make(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    mut made: procedures::Up,
+    goal: u64,
+) -> Result<(), FindingRefusal> {
+    let procedures::Up::Make { reply, .. } = &mut made else { unreachable!("a seeded repair makes one goal") };
+    let to = skein_lib::Token::new(goal);
+    *reply = Some(skein_lib::ReplyTo::new(to));
+    let connector = Connector(domain.config.forge_connector);
+    let input = core::Event::Connector(connector, Up::Procedures(made));
+    let mut outputs = forge_route::step_engine(domain, env, input);
+    let mut refusal = None;
+    let mut installed = false;
+    let mut routed = skein_lib::Queue::uncapped();
+    while let Some(output) = outputs.pop() {
+        if let core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Live(row)))) = &output
+            && row.number == goal
+        {
+            installed = true;
+        }
+        match output {
+            core::Request::Now(Peer::Application(application::Out::RequestRefused { request, problem }))
+                if request == to =>
+            {
+                refusal = Some(problem.why);
+            }
+            other @ (core::Request::Write(_)
+            | core::Request::Ask(..)
+            | core::Request::AskDecided(..)
+            | core::Request::Held(_)
+            | core::Request::Now(_)) => routed.push(other),
+        }
+    }
+    super::super::route_engine_requests(domain, env, decision, routed);
+    if let Some(why) = refusal {
         return Err(refused(why));
     }
-    stamp_repair(&mut writes, goal, env.wall, repairs.deadline_ms);
-    crate::route::forge_procedure(domain, made);
-    domain.work.push(Work::RepairFindings { goal, writes });
-    Ok(goal)
+    if !installed {
+        return Err(FindingRefusal::NoGoal);
+    }
+    Ok(())
 }
 
 fn report_holdings(
@@ -127,7 +188,7 @@ fn report_holdings(
     project: u32,
     names: &List<forge::Name>,
 ) -> Result<(), FindingRefusal> {
-    // Preflight sees the same reports as Make. These names are the new task's
+    // Make judges the reported holdings. These names are the new task's
     // private branches; creation is queued on the connector's port.
     for name in names {
         let Some((role, hold)) = domain.forge.resource_facts(name) else {
@@ -137,15 +198,21 @@ fn report_holdings(
         let Some(up) = forge_route::resource_report(connector, &env.limits.tasks, project, name, role, hold) else {
             return Err(refused(tasks::Refusal::Holds));
         };
-        let input = jig_domain_core::Event::Connector(jig_domain_contract::Connector(connector), up);
+        let input = core::Event::Connector(Connector(connector), up);
         let routed = forge_route::step_engine(domain, env, input);
         super::super::route_engine_requests(domain, env, decision, routed);
     }
     Ok(())
 }
 
-fn permission(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<(), FindingRefusal> {
-    match super::permitted(domain, project, number, by) {
+fn permission(
+    domain: &Domain,
+    project: u32,
+    number: u32,
+    by: Filer,
+    roster: Option<&Roster>,
+) -> Result<(), FindingRefusal> {
+    match super::permitted(domain, project, number, by, roster) {
         Ok(()) => Ok(()),
         Err(why) => Err(FindingRefusal::Words(why.words(project, number, b""))),
     }
@@ -156,4 +223,48 @@ fn words(parts: &[&[u8]]) -> FindingRefusal {
 
 fn refused(why: tasks::Refusal) -> FindingRefusal {
     FindingRefusal::Words(why.words())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_repair_make_returns_jigs_llm_refusal_without_writing_a_goal() {
+        let choice = tasks::LlmChoice {
+            account: None,
+            main: tasks::ModelEffort { model: u8::MAX, effort: None, speed: None },
+            subagents: Box::new([]),
+            later: None,
+        };
+        refused_make(1, Some(choice), b"Refused: model not configured");
+    }
+
+    #[test]
+    fn the_repair_make_returns_jigs_unoffered_charter_refusal_without_writing_a_goal() {
+        refused_make(u32::MAX, None, b"Refused: executor");
+    }
+
+    fn refused_make(charter: u32, llm: Option<tasks::LlmChoice>, words: &[u8]) {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let goal = 100;
+        let mut task = crate::tests::funded_task(
+            goal,
+            1,
+            tasks::Executor::Agent { charter },
+            temper_engine_step_kit::assignment::held_assignment().run.authority,
+        );
+        task.llm = llm;
+        let make_goal = procedures::Up::Make {
+            reply: None,
+            reads_project: true,
+            maker: None,
+            places: Box::new([]),
+            creator: tasks::Party::Deployment { project: 1 },
+            batch: Box::new([task]),
+        };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        assert_eq!(make(&mut domain, &env, &mut decision, make_goal, goal), Err(FindingRefusal::Words(words.into())));
+        assert!(domain.tasks().task(goal).is_none());
+    }
 }

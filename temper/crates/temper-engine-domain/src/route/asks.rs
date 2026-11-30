@@ -112,6 +112,9 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Made { context }) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;
+                if let Some(request) = domain.handed_made.remove(&task) {
+                    super::land_offer::made(domain, env, request, &context);
+                }
                 forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);
@@ -428,8 +431,30 @@ pub(super) fn connector_ask(
         Ask::Requests(requests::Ask::Drop { owner }) => {
             super::applications::drop(domain, owner);
         }
-        Ask::Requests(requests::Ask::Decide { request, token, owner, retention, role, person, .. }) => {
-            super::applications::admitted(domain, request, token, owner, retention, role, person, env, decision);
+        Ask::Requests(requests::Ask::Decide {
+            request,
+            token,
+            owner,
+            retention,
+            role,
+            person,
+            facts,
+            named_tasks,
+            ..
+        }) => {
+            super::applications::admitted(
+                domain,
+                request,
+                token,
+                owner,
+                retention,
+                role,
+                person,
+                facts,
+                &named_tasks,
+                env,
+                decision,
+            );
         }
         Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }) if connector != domain.config.forge_connector => {
             domain.work.push(Work::Connector(Connector(connector), Up::Lifecycle(lifecycle::Up::Released { project })));
@@ -474,6 +499,8 @@ pub(super) fn connector_ask(
         ) => {
             if connector == domain.config.forge_connector {
                 if let settings::Ask::Revision { facts } = &ask {
+                    domain.work_settings.revision(facts);
+                    super::findings::keep_areas(domain, facts);
                     domain.forge.revise_charter_floors(&facts.current);
                     super::playground::revision(domain, facts);
                 }
@@ -693,6 +720,15 @@ fn start(
     }
 }
 
+fn call_is_work_member(domain: &Domain, parent: u64) -> bool {
+    for (_, flight) in &domain.call_renders {
+        if flight.task == parent && flight.work_member {
+            return true;
+        }
+    }
+    false
+}
+
 type BatchHoldings = Box<[Box<[resources::Holding]>]>;
 
 fn batch_holdings(
@@ -710,7 +746,7 @@ fn batch_holdings(
         if !member.tracked
             && member.symbols.is_empty()
             && let tasks::Executor::Agent { .. } = member.executor
-            && super::goal::leaf_holdings(domain, parent, &member.spec.words)
+            && super::goal::leaf_holdings(call_is_work_member(domain, parent), &member.spec.words)
         {
             collected.push(Box::from([])).expect("one per member");
             continue;

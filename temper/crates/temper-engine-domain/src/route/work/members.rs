@@ -15,22 +15,23 @@ pub(crate) use work::Member;
 pub(crate) struct Making<'a> {
     pub call: &'a Start,
     pub requester: Requester,
+    pub offer: Option<&'a super::CreatingOffer>,
+    pub caller: Option<&'a tasks::RunContext>,
 }
 
 pub(crate) fn make(
     domain: &Domain,
     wall: Wall,
-    task: u64,
+    row: &tasks::RunContext,
     recipe: Option<&[u8]>,
     values: Making<'_>,
 ) -> Result<Member, Refusal> {
-    let Making { call, requester } = values;
-    let engine = domain.engine.core();
-    let row = domain.tasks().task(task).ok_or(Refusal::Core(people::Refusal::Unknown))?;
+    let Making { call, .. } = values;
+    let task = row.task;
     if row.project != call.project {
         return Err(Refusal::Core(people::Refusal::Unknown));
     }
-    let Some(recipes) = engine.work(task) else {
+    let Some(recipes) = row.recipes.as_deref() else {
         return Err(words(b"the task has no way; start from a template instead"));
     };
     let Some(from) = row.recipe.as_deref() else {
@@ -53,18 +54,18 @@ pub(crate) fn make(
             call.command,
         )?
     };
-    fill(domain, wall, requester, Some(task), recipes, recipe, call)
+    fill(domain, wall, values, Some(row), recipes, recipe)
 }
 
 pub(super) fn fill(
     domain: &Domain,
     wall: Wall,
-    requester: Requester,
-    parent: Option<u64>,
+    values: Making<'_>,
+    parent: Option<&tasks::RunContext>,
     recipes: &Recipes,
     recipe: &Recipe,
-    call: &Start,
 ) -> Result<Member, Refusal> {
+    let Making { call, requester, .. } = values;
     if super::copies::holds_copy(domain, recipe)
         && let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, call.project)
     {
@@ -72,22 +73,21 @@ pub(super) fn fill(
     }
     let charter = recipe.charter_ref(&recipes.name);
     let charter_revision = match parent {
-        Some(task) => domain.tasks().work_charters(task).unwrap_or(recipes.revision),
+        Some(task) => task.work_charters.unwrap_or(recipes.revision),
         None => recipes.revision,
     };
     let executor = executor(domain, call.project, charter_revision, recipe, charter.as_ref())?;
-    let (authority, budget, deadline_task) = authority(domain, requester, parent, recipe, call)?;
+    let (authority, budget, deadline_task) = authority(&values, parent, recipe)?;
     let bound = authority.budget.deadline;
-    let engine = domain.engine.core();
     let charter_settings =
-        if let tasks::Executor::Agent { charter } = executor { engine.charter(charter) } else { None };
-    let catalogue = &engine.settings.models;
+        if let tasks::Executor::Agent { charter } = executor { domain.work_settings.charter(charter) } else { None };
+    let catalogue = &domain.models;
     let (llm, ignored) = if let Some(whole) = &call.values.llm {
         (Some(whole.clone()), Box::default())
     } else if let Some(charter) = charter_settings
         && let Some(named) = models::recorded_models(recipe)
     {
-        models::start_recipe_choice(domain.tasks(), catalogue, charter, authority.models, named, call.llm.as_ref())
+        models::start_recipe_choice(catalogue, charter, authority.models, named, call.llm.as_ref())
     } else {
         models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
     };
@@ -166,7 +166,7 @@ fn executor(
     recipe: &Recipe,
     charter: Option<&tasks::CharterRef>,
 ) -> Result<tasks::Executor, Refusal> {
-    let engine = domain.engine.core();
+    let kept = &domain.work_settings;
     let executor = match &recipe.template.executor {
         RecipeExecutor::Procedure { connector, code } => {
             tasks::Executor::Procedure { connector: *connector, code: *code }
@@ -175,10 +175,10 @@ fn executor(
         RecipeExecutor::Agent(RecipeCharter::Deployment(charter)) => tasks::Executor::Agent { charter: *charter },
         RecipeExecutor::Agent(RecipeCharter::Project(_) | RecipeCharter::Composed) => {
             let reference = charter.expect("a project's recipe names its charter binding");
-            let Some(settings) = settings(engine, project, revision, reference) else {
+            let Some(settings) = settings(kept, project, revision, reference) else {
                 return Err(Refusal::Unresolved(Unresolved::NoCharter(recipe.name.clone())));
             };
-            let Some(charter) = engine.charter_named(settings) else {
+            let Some(charter) = kept.charter_named(settings) else {
                 return Err(Refusal::Unresolved(Unresolved::NoCharter(settings.into())));
             };
             tasks::Executor::Agent { charter }
@@ -188,12 +188,12 @@ fn executor(
 }
 
 pub(super) fn settings<'a>(
-    engine: &'a core::Core,
+    engine: &'a crate::route::work_settings::WorkSettings,
     project: u32,
     revision: u64,
     reference: &tasks::CharterRef,
 ) -> Option<&'a [u8]> {
-    let set = engine.project_charter_set(project, revision)?;
+    let set = engine.set(project, revision)?;
     match reference {
         tasks::CharterRef::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
         tasks::CharterRef::Project(name) => {
@@ -208,22 +208,20 @@ pub(super) fn settings<'a>(
 }
 
 fn authority(
-    domain: &Domain,
-    requester: Requester,
-    parent: Option<u64>,
+    values: &Making<'_>,
+    parent: Option<&tasks::RunContext>,
     recipe: &Recipe,
-    call: &Start,
 ) -> Result<(tasks::Authority, people::Budget, Option<u64>), Refusal> {
-    let engine = domain.engine.core();
-    let (mut authority, deadline_task) = match requester {
-        Requester::Person(person) => {
-            let mut offered = match engine.creating_offer(call.project, person, domain.limits.tasks.tree_tasks) {
-                Ok(offer) => core::task_authority(&offer),
+    let (mut authority, deadline_task) = match values.requester {
+        Requester::Person(_) => {
+            let offer = match super::creating_offer(values.offer) {
+                Ok(offer) => offer,
                 Err(why) => return Err(Refusal::Core(why)),
             };
+            let mut offered = core::task_authority(offer);
             let mut deadline_task = None;
             if let Some(task) = parent {
-                let parent = parent_authority(domain.tasks(), task)?;
+                let parent = parent_authority(task);
                 offered.delegation.depth = offered.delegation.depth.min(parent.delegation.depth);
                 offered.delegation.tasks = offered.delegation.tasks.min(parent.delegation.tasks);
                 // Jig checks a party delegate against both. Only a given deadline takes this bound.
@@ -231,22 +229,24 @@ fn authority(
                     && at <= offered.budget.deadline.unwrap_or(at)
                 {
                     offered.budget.deadline = Some(at);
-                    deadline_task = Some(task);
+                    deadline_task = Some(task.task);
                 }
             }
             (offered, deadline_task)
         }
-        Requester::Task(task) => (parent_authority(domain.tasks(), task)?, Some(task)),
+        Requester::Task(number) => {
+            let task = parent.or(values.caller).ok_or(Refusal::Core(people::Refusal::Unknown))?;
+            (parent_authority(task), Some(number))
+        }
     };
-    let budget = budget(&mut authority, recipe, call.values.budget);
+    let budget = budget(&mut authority, recipe, values.call.values.budget);
     Ok((authority, budget, deadline_task))
 }
 
-fn parent_authority(tasks: &tasks::Domain, task: u64) -> Result<tasks::Authority, Refusal> {
-    let Some(context) = tasks.delegation(task) else { return Err(Refusal::Core(people::Refusal::Unknown)) };
-    let mut authority = context.authority;
+fn parent_authority(context: &tasks::RunContext) -> tasks::Authority {
+    let mut authority = context.authority.clone();
     authority.delegation.tasks = authority.delegation.tasks.min(context.tasks_left);
-    Ok(authority)
+    authority
 }
 
 fn parameters(domain: &Domain, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {

@@ -117,7 +117,7 @@ fn check(driver: &mut Driver, seed: u64, step: u64) -> Vec<(u64, u32)> {
             })
             .map(|row| row.number)
             .collect();
-        let document = engine::findings_document(&driver.root, 1, 1, filter);
+        let document = crate::findings::findings_document(&driver.root, 1, 1, filter);
         assert!(!document.cut);
         assert_eq!(
             document.rows.iter().map(|row| row.number).collect::<Vec<_>>(),

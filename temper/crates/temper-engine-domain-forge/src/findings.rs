@@ -47,6 +47,23 @@ impl Domain {
     pub fn findings(&self, project: u32) -> impl DoubleEndedIterator<Item = (&(u32, u32), &Finding)> {
         self.finding_rows().range((project, 0)..=(project, u32::MAX))
     }
+    /// The project of a finding currently routed to this goal or capped by its repair.
+    #[must_use]
+    pub fn finding_goal_project(&self, goal: u64) -> Option<u32> {
+        for (_, finding) in self.finding_rows() {
+            if finding.goal == Some(goal)
+                || (if let Some(repair) = &finding.repair {
+                    repair.goal == goal && repair.until.is_some()
+                } else {
+                    false
+                })
+            {
+                return Some(finding.project);
+            }
+        }
+        None
+    }
+
     /// Count uncleared reds once per finding, whatever its triage state (red-findings.md, 10).
     #[must_use]
     pub fn reds_owed(&self, project: u32, milestone: u64) -> u32 {

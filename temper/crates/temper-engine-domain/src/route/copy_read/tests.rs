@@ -1,6 +1,10 @@
 use super::*;
 
 #[test]
+#[expect(
+    clippy::match_like_matches_macro,
+    reason = "the fixture matches phases without the step crate's disallowed macro"
+)]
 fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {
     use forge::CopyState;
     const HEAD: [u8; 32] = [1; 32];
@@ -24,6 +28,15 @@ fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {
         copy.change = change;
         copy.due = due;
         copy.turn = Some(forge::CopyTurn { attempt: 1, start });
-        assert_eq!(state(&copy, phase, asks), expected, "{phase:?}, asks: {asks}, change: {change:?}");
+        assert_eq!(
+            state(
+                &copy,
+                if let tasks::Phase::Ended(_) = phase { true } else { false },
+                if let tasks::Phase::Active(tasks::Active::Running { .. }) = phase { true } else { false },
+                asks
+            ),
+            expected,
+            "{phase:?}, asks: {asks}, change: {change:?}"
+        );
     }
 }

@@ -18,8 +18,7 @@ const ASK_PLAN: &[u8] =
 
 /// Work goals carry a tracked priority; advisors and chats are untracked.
 /// The caller owns its plan regardless of who requested it (domain/agent/tools-goal.md, 1).
-pub(crate) fn refusal(domain: &Domain, task: u64, advisor: bool, agree: bool) -> Option<&'static [u8]> {
-    let row = domain.engine.core().tasks.task(task)?;
+pub(crate) fn refusal(row: &tasks::RunContext, advisor: bool, agree: bool) -> Option<&'static [u8]> {
     if row.tracked.is_some()
         && row.spec.asks
         && (!row.asked_requester || requester_question(row).is_some())
@@ -28,7 +27,7 @@ pub(crate) fn refusal(domain: &Domain, task: u64, advisor: bool, agree: bool) ->
         Some(ASK_PLAN)
     } else if advisor && agree {
         Some(b"an advisor agrees nothing: set agree or advisor, not both")
-    } else if !advisor && row.tracked.is_some() && domain.tasks().work(task).is_none() {
+    } else if !advisor && row.tracked.is_some() && row.recipes.is_none() {
         Some(b"a goal starts an advisor alone: set advisor, or make the change with change")
     } else if advisor && row.tracked.is_none() {
         Some(b"to change a repository, call change; a goal is for work they want to agree first or a survey, and its goal asks for an advisor")
@@ -40,13 +39,13 @@ pub(crate) fn refusal(domain: &Domain, task: u64, advisor: bool, agree: bool) ->
 pub(crate) fn goal(
     domain: &Domain,
     env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
+    facts: &Facts,
     words: Box<[u8]>,
     advisor: bool,
     person_words: Option<Box<[u8]>>,
 ) -> Result<Delegate, tasks::Refusal> {
-    let row = domain.engine.core().tasks.task(task).ok_or(tasks::Refusal::Unknown)?;
+    let row = &facts.task;
+    let context = &facts.delegation;
     let tasks::Executor::Agent { charter } = row.executor else { return Err(tasks::Refusal::Executor) };
     if context.tasks_left == 1 {
         return Err(tasks::Refusal::Tree);
@@ -55,7 +54,7 @@ pub(crate) fn goal(
         return Err(tasks::Refusal::Depth);
     }
     let spend = goal_spend(context)?;
-    if spend <= domain.engine.core().authority.rules().minimum_run_spend {
+    if spend <= domain.work_settings.minimum_spend() {
         return Err(tasks::Refusal::Funding);
     }
     let mut authority =
@@ -63,35 +62,19 @@ pub(crate) fn goal(
     authority.delegation.depth = authority.delegation.depth.saturating_sub(1);
     if advisor {
         authority.notes = tasks::Scopes(0);
-        authority.tools.0 &= domain.engine.core().settings.tools.read.0;
+        authority.tools.0 &= facts.read.0;
         authority.delegation.kinds = Box::new([]);
         authority.delegation.tasks = 0;
         authority.delegation.depth = 0;
     }
-    let tracked = if advisor {
-        None
-    } else if let Some(priority) = row.tracked {
-        Some(priority)
-    } else {
-        // Project queries order lower priorities first, then task number. At the
-        // numeric ceiling, the new number follows existing goals of that priority.
-        let mut priority = 0;
-        for goal in &domain.engine.core().tasks.view_tasks() {
-            if goal.project == context.project
-                && let Some(existing) = goal.tracked
-            {
-                priority = priority.max(existing.saturating_add(1));
-            }
-        }
-        Some(priority)
-    };
+    let tracked = if advisor { None } else { Some(row.tracked.unwrap_or(facts.tail_priority)) };
     let agree = person_words.is_some();
     let scope = if advisor { ADVISOR_SCOPE } else { GOAL_SCOPE };
     let words = brief(env.limits.tasks.spec_bytes, words, scope, person_words)?;
     let (label, flags) = if advisor {
         (0, tasks::Flags::PLAIN)
     } else {
-        let template = domain.engine.core().current.template(2).ok_or(tasks::Refusal::Unknown)?;
+        let template = domain.work_settings.template(2).ok_or(tasks::Refusal::Unknown)?;
         (template.label, template.flags)
     };
     Ok(Delegate {
@@ -130,8 +113,8 @@ fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal>
 }
 
 /// An advisor in a work cannot take the implicit push holding of an agent task.
-pub(super) fn leaf_holdings(domain: &Domain, parent: u64, words: &[u8]) -> bool {
-    domain.tasks().work(parent).is_some() && words.ends_with(ADVISOR_SCOPE)
+pub(super) fn leaf_holdings(in_work: bool, words: &[u8]) -> bool {
+    in_work && words.ends_with(ADVISOR_SCOPE)
 }
 
 pub(super) enum Standing {
@@ -143,15 +126,15 @@ pub(super) fn standing(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut super::Decision,
-    task: u64,
-    context: &tasks::DelegationContext,
+    caller: &requests::Caller,
     goal: super::tools::GoalTool,
     grant: Option<&temper_protocol_ways::Grant>,
 ) -> Result<Standing, ChangeRefused> {
     let super::tools::GoalTool { words, work, agree, .. } = goal;
+    let context = &caller.delegation;
     let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, words);
     work::tool::apply(&mut call, &work);
-    let mut member = work::tool::prepare(domain, env, decision, task, &mut call, grant)?;
+    let mut member = work::tool::prepare(domain, env, decision, caller, &mut call, grant)?;
     if call.command == crate::WorkCommand::Milestone {
         let reason = milestone_reason(&member, skein_lib::usize_of(env.limits.tasks.message_bytes))?;
         return Ok(Standing::Propose { batch: Box::new([member]), reason });
@@ -193,9 +176,9 @@ fn milestone_reason(member: &Delegate, bound: usize) -> Result<Box<[u8]>, Change
     Ok(bytes::concat(&[&prefix, title, &funding]))
 }
 
-pub(super) fn select(domain: &Domain, task: u64, recipe: Option<&[u8]>, advisor: bool) -> Result<(), ChangeRefused> {
+pub(super) fn select(row: &tasks::RunContext, recipe: Option<&[u8]>, advisor: bool) -> Result<(), ChangeRefused> {
     if recipe.is_some() {
-        if domain.tasks().work(task).is_none() {
+        if row.recipes.is_none() {
             return Err(ChangeRefused::Words(work::tool::OUTSIDE.into()));
         }
         if advisor {
@@ -215,13 +198,14 @@ pub(super) struct Goal<'a> {
 pub(super) fn member(
     domain: &Domain,
     env: &Env<Limits>,
-    task: u64,
-    context: &tasks::DelegationContext,
+    facts: &Facts,
     call: Goal<'_>,
 ) -> Result<Delegate, ChangeRefused> {
     let Goal { words, recipe, advisor, person_words } = call;
-    if advisor || domain.tasks().work(task).is_none() {
-        return match goal(domain, env, task, context, words, advisor, person_words) {
+    let row = &facts.task;
+    let context = &facts.delegation;
+    if advisor || row.recipes.is_none() {
+        return match goal(domain, env, facts, words, advisor, person_words) {
             Ok(member) => Ok(member),
             Err(why) => Err(ChangeRefused::Refusal(why)),
         };
@@ -235,8 +219,8 @@ pub(super) fn member(
     let mut call = work::tool::creation(context.project, crate::WorkCommand::Goal, brief);
     let spend = goal_spend(context).or(Err(ChangeRefused::Refusal(tasks::Refusal::Funding)))?;
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
-    let values = work::Making { call: &call, requester: work::Requester::Task(task) };
-    match work::make(domain, env.wall, task, recipe, values) {
+    let values = work::Making { call: &call, requester: work::Requester::Task(row.task), offer: None, caller: None };
+    match work::make(domain, env.wall, row, recipe, values) {
         Ok(mut member) => {
             member.delegate.spec.asks = agreed;
             Ok(member.delegate)
@@ -285,8 +269,7 @@ fn brief(
     Ok(writer.finish())
 }
 
-pub(crate) fn change_refusal(domain: &Domain, task: u64) -> Option<Box<[u8]>> {
-    let row = domain.engine.core().tasks.task(task)?;
+pub(crate) fn change_refusal(row: &tasks::RunContext) -> Option<Box<[u8]>> {
     if !row.spec.asks {
         return None;
     }
@@ -301,7 +284,7 @@ pub(crate) fn change_refusal(domain: &Domain, task: u64) -> Option<Box<[u8]>> {
     Some(writer.finish())
 }
 
-fn requester_question(row: &tasks::TaskRecord) -> Option<u64> {
+fn requester_question(row: &tasks::RunContext) -> Option<u64> {
     let mut pending = None;
     for question in &row.questions {
         if question.asked == row.requester {
@@ -314,7 +297,27 @@ fn requester_question(row: &tasks::TaskRecord) -> Option<u64> {
     pending
 }
 
+#[derive(Debug, Hash)]
+pub(crate) struct Facts {
+    task: Box<tasks::RunContext>,
+    delegation: tasks::DelegationContext,
+    read: jig_domain_authority::Tools,
+    tail_priority: u32,
+}
+
+impl Facts {
+    pub(super) fn of(caller: &requests::Caller) -> Self {
+        Self {
+            task: caller.context.clone(),
+            delegation: caller.delegation.clone(),
+            read: caller.tool_families.read,
+            tail_priority: caller.tail_priority,
+        }
+    }
+}
+
 /// The root reads the chat's own immutable activity, newest first, independently of its caller's summary.
+#[expect(clippy::too_many_arguments, reason = "the agreed goal carries its admitted call and goal facts")]
 pub(crate) fn request_words(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -323,17 +326,9 @@ pub(crate) fn request_words(
     key: crate::CallKey,
     words: Box<[u8]>,
     recipe: Option<Box<[u8]>>,
+    facts: Facts,
 ) {
-    let Some(row) = domain.engine.core().tasks.task(key.task) else {
-        domain.work.push(super::Work::Engine(jig_domain_core::Event::Hosting(
-            jig_domain_core::engine::host::Hosting::Decided {
-                to,
-                key,
-                part: jig_domain_core::CallPart::DelegationRefused(tasks::Problem::new(None, tasks::Refusal::Unknown)),
-            },
-        )));
-        return;
-    };
+    let row = &facts.task;
     let tasks::Party::Person(person) = row.requester else {
         domain.work.push(super::Work::Engine(jig_domain_core::Event::Hosting(
             jig_domain_core::engine::host::Hosting::Decided {
@@ -352,6 +347,7 @@ pub(crate) fn request_words(
         person,
         position: row.activity,
         person_words: row.spec.words.clone(),
+        facts,
     });
     if read.position == 0 {
         ready(domain, env, *read);
@@ -379,21 +375,17 @@ pub(crate) fn request_words(
 
 pub(crate) fn ready(domain: &mut Domain, env: &Env<Limits>, read: crate::boundary::GoalWords) {
     let to = skein_lib::ReplyTo::new(read.to);
-    let result = match domain.engine.core().tasks.delegation(read.key.task) {
-        Some(context) => member(
-            domain,
-            env,
-            read.key.task,
-            &context,
-            Goal {
-                words: read.words,
-                recipe: read.recipe.as_deref(),
-                advisor: false,
-                person_words: Some(read.person_words),
-            },
-        ),
-        None => Err(ChangeRefused::Refusal(tasks::Refusal::Unknown)),
-    };
+    let result = member(
+        domain,
+        env,
+        &read.facts,
+        Goal {
+            words: read.words,
+            recipe: read.recipe.as_deref(),
+            advisor: false,
+            person_words: Some(read.person_words),
+        },
+    );
     let problem = match result {
         Ok(member) => {
             super::delegate_call(domain, env, to, read.key, Box::new([member]));

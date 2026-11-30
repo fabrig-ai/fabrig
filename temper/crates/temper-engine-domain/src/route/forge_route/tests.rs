@@ -3530,7 +3530,7 @@ fn repairs_call(control: bool) -> (super::Domain, skein_lib::Env<super::Limits>,
 fn repairs_without_control_is_refused_as_a_plan_member() {
     let (domain, env, context) = repairs_call(false);
     let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = super::change_batch(&domain, &env, 7, &context, &[change]) else {
+    let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 7, &context, &[change]) else {
         panic!("repairs refused")
     };
     assert_eq!(words.as_ref(), b"change's landing, branch, name, after, questions, repairs, changes, producer and llm are a plan's: this task's authority lacks the control family (amend, cancel, release).");
@@ -3540,7 +3540,7 @@ fn repairs_without_control_is_refused_as_a_plan_member() {
 fn repairs_naming_no_live_landing_is_refused() {
     let (domain, env, context) = repairs_call(true);
     let change = crate::ChangeCall { repairs: Some(SHA1), ..crate::ChangeCall::words(b"Fix".as_slice().into(), None) };
-    let Err(super::ChangeRefused::Words(words)) = super::change_batch(&domain, &env, 7, &context, &[change]) else {
+    let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 7, &context, &[change]) else {
         panic!("unknown landing refused")
     };
     assert_eq!(
@@ -4182,7 +4182,7 @@ fn change_choice_batch(
     context: &super::tasks::DelegationContext,
     change: crate::ChangeCall,
 ) -> Result<Box<[super::super::Delegate]>, super::tasks::Refusal> {
-    match super::change_batch(domain, env, 1, context, &[change]) {
+    match test_change_batch(domain, env, 1, context, &[change]) {
         Ok(plan) => Ok(plan.batch),
         Err(super::ChangeRefused::Refusal(why)) => Err(why),
         Err(super::ChangeRefused::Words(words)) => panic!("unexpected refusal {words:?}"),
@@ -4262,7 +4262,7 @@ fn mixed_change_routes_share_room_within_each_policy_cap() {
         context.authority.delegation.tasks = tasks_left;
         set_project_questions(&mut domain, &env, project_route);
         let changes = change_family(&routes);
-        let batch = match super::change_batch(&domain, &env, 1, &context, &changes) {
+        let batch = match test_change_batch(&domain, &env, 1, &context, &changes) {
             Ok(plan) => plan.batch,
             Err(super::ChangeRefused::Refusal(why)) => panic!("{tasks_left} tasks left: {why:?}"),
             Err(super::ChangeRefused::Words(words)) => panic!("{tasks_left} tasks left: {words:?}"),
@@ -4280,7 +4280,7 @@ fn insufficient_change_room_names_capacity_and_whether_smaller_calls_help() {
         let (domain, env, mut context) = change_choice_world();
         context.tasks_left = available;
         let changes = change_family(&[None, None, None, None]);
-        let Err(super::ChangeRefused::Words(words)) = super::change_batch(&domain, &env, 1, &context, &changes) else {
+        let Err(super::ChangeRefused::Words(words)) = test_change_batch(&domain, &env, 1, &context, &changes) else {
             panic!("insufficient batch must be refused before constructing delegates")
         };
         let advice = if available >= 2 {
@@ -6673,3 +6673,14 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
 }
 
 mod way_policy;
+
+fn test_change_batch(
+    domain: &super::Domain,
+    env: &skein_lib::Env<super::Limits>,
+    task: u64,
+    delegate: &super::tasks::DelegationContext,
+    changes: &[crate::ChangeCall],
+) -> Result<super::ChangePlan, super::ChangeRefused> {
+    let context = domain.tasks().run_context(task);
+    super::change_batch_with(domain, env, task, delegate, context.as_deref(), changes)
+}

@@ -113,7 +113,7 @@ fn a_triager_save_tells_its_live_charter_role_but_not_a_person() {
     let notice = ownership_news(&driver, run.task)[0].clone();
     settings(&mut driver, Some(area(s::AreaOwner::Party(1))), Some(s::AreaOwner::Party(1)));
     assert_eq!(ownership_news(&driver, run.task), [&notice], "people hear through Needs you, not news");
-    assert_eq!(engine::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
 }
 
 #[test]

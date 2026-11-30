@@ -62,7 +62,6 @@ pub(crate) enum Work {
     #[cfg(test)]
     Tasks(tasks::Event),
     RepairFindings {
-        goal: u64,
         writes: Box<[forge::FindingWrite]>,
     },
     Forge(forge::Event),
@@ -162,6 +161,7 @@ pub(crate) struct GoalWords {
     pub(crate) person: u64,
     pub(crate) position: u64,
     pub(crate) person_words: Box<[u8]>,
+    pub(crate) facts: crate::route::goal::Facts,
 }
 
 pub use temper_engine_domain_boundary::{CallInput, IncomingCall};

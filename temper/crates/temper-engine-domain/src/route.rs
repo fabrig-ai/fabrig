@@ -6,7 +6,7 @@ pub(crate) mod approvals;
 mod asks;
 pub(crate) mod calendar;
 pub(crate) mod checkpoints;
-mod copy_read;
+pub(crate) mod copy_read;
 mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
@@ -24,12 +24,12 @@ pub(crate) mod document;
 mod finding_tool;
 pub(crate) mod findings;
 mod follow_tool;
-mod goal;
+pub(crate) mod goal;
 mod kinds;
 pub(crate) mod landing;
 mod limit_settings;
 pub(crate) mod now;
-mod panels;
+pub(crate) mod panels;
 pub(crate) mod parts;
 pub(crate) mod policy_translate;
 pub(crate) mod public;
@@ -44,6 +44,7 @@ mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;
 pub(crate) mod work;
+pub(crate) mod work_settings;
 use crate::boundary::{Call, Event, ForgeWorkspace, MessageForm, ProposedAction, Request, Tool, Work};
 use crate::domain::{
     Domain, close, emit, forge_release_ending, internal, journal_outputs, now, route, save, step_released,
@@ -416,7 +417,10 @@ fn dependency_met(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
 }
 
 /// Route one core batch: writes join the decision, asks and outputs go to their owners.
-#[expect(clippy::too_many_lines, reason = "the engine batch joins its writes and lifecycle outputs in order")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the engine batch joins its writes and lifecycle outputs in order under one mark"
+)]
 pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -457,6 +461,7 @@ pub(crate) fn route_engine_requests(
                 if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::ProjectCharters(set))) =
                     &record
                 {
+                    domain.work_settings.keep(set.clone());
                     domain.forge_charters.keep(set);
                 }
                 if let core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = &record
@@ -516,6 +521,7 @@ pub(crate) fn route_engine_requests(
                     revision,
                 })) = &key
                 {
+                    domain.work_settings.erase(*project, *revision);
                     domain.forge_charters.forget(*project, *revision);
                 }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
@@ -659,7 +665,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, core::Event::Store(answer));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::RepairFindings { goal: _, writes } => {
+            Work::RepairFindings { writes } => {
                 for write in writes {
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }

@@ -20,7 +20,6 @@ pub fn recorded_models(recipe: &tasks::Recipe) -> Option<WayLlm> {
 /// Apply the work's flags before taking the recipe. Only the flags' drops are reported here.
 #[must_use]
 pub fn start_recipe_choice(
-    tasks: &tasks::Domain,
     catalogue: &[core::Model],
     charter: &core::Charter,
     models: tasks::Models,
@@ -31,7 +30,7 @@ pub fn start_recipe_choice(
     if let Some(flags) = flags {
         overlay(catalogue, charter, models, &mut named, flags, &mut ignored);
     }
-    let (kept, _) = recipe_choice(tasks, catalogue, charter, models, &named);
+    let (kept, _) = recipe_choice(catalogue, charter, models, &named);
     (kept, ignored.into_boxed())
 }
 
@@ -98,18 +97,12 @@ const OUTSIDE: &[u8] = b"the authority allows no such model";
 /// Take the parts this catalogue, settings charter and authority allow at this creation.
 #[must_use]
 pub fn recipe_choice(
-    tasks: &tasks::Domain,
     catalogue: &[core::Model],
     charter: &core::Charter,
     models: tasks::Models,
     named: &WayLlm,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
-    let (choice, ignored) = offered_choice(catalogue, charter, models, named);
-    let choice = match choice {
-        Some(value) if tasks.check_llm(charter.number, models, &value).is_ok() => Some(value),
-        Some(_) | None => None,
-    };
-    (choice, ignored)
+    offered_choice(catalogue, charter, models, named)
 }
 
 pub(in crate::work) fn offered_choice(
@@ -143,7 +136,12 @@ pub(in crate::work) fn offered_choice(
     };
     let choice = match first.main {
         Some(main) if first.used || later.is_some() => {
-            Some(tasks::LlmChoice { account: None, main, subagents: first.subagents, later })
+            let kept = tasks::LlmChoice { account: None, main, subagents: first.subagents, later };
+            if super::check_change_choice(Some(charter), catalogue, models, &kept).is_none() {
+                Some(kept)
+            } else {
+                None
+            }
         }
         Some(_) | None => None,
     };

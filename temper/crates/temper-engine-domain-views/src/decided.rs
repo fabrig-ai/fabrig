@@ -1,5 +1,6 @@
 //! Task facts joined onto `decided` (temper/docs/design/client/forge/records.md, 6).
 use crate::task_lineage::{Lineage, live, requester};
+use alloc::boxed::Box;
 use jig_domain_core::{Core, Limits, documents::chip_title};
 use jig_domain_tasks::{self as tasks, TaskRecord};
 use skein_lib::{Lru, Queue};
@@ -51,6 +52,12 @@ impl Memory {
         if entry.is_some() || self.rows.get(task).is_none() {
             drop(self.rows.insert(task, entry));
         }
+    }
+
+    /// Reuse an immutable title only after a party read has admitted the ended task.
+    pub fn authorized_title(&mut self, project: u32, task: u64) -> Option<Box<[u8]>> {
+        let row = self.rows.get(task)?.as_ref()?;
+        if row.project == project { Some(row.title.title.clone()) } else { None }
     }
 
     fn archived(&mut self, task: u64, reads: &mut Queue<u64>) -> Option<&Archived> {

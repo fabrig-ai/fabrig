@@ -113,7 +113,6 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
     use jig_domain_tasks::Reasons;
     use skein_lib::{Env, Time, Wall};
     use temper_engine_domain_forge_vocabulary::change_way::WayCharter;
-    use temper_engine_domain_ways::work::change;
 
     let mut config = jig_test_profile::config(1).core;
     let reviewer = &mut config.defaults.charters[0];
@@ -182,8 +181,7 @@ scope = "project"
 {extra}
 "#,
         );
-        let way =
-            change::read(engine.core(), &context, text.as_bytes(), None, number).expect("recorded change policy").way;
+        let way = read_policy(engine.core(), &context, text.as_bytes(), number).expect("recorded change policy").way;
         let expected = if shared {
             WayCharter::Deployment(number)
         } else {
@@ -197,7 +195,6 @@ scope = "project"
 #[test]
 fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
     use temper_engine_domain_forge_change::Freshness;
-    use temper_engine_domain_ways::work::change;
 
     let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(1).core;
@@ -233,8 +230,7 @@ gates = []
 {rule_fields}
 "#,
         );
-        let way =
-            change::read(&core, &context, text.as_bytes(), None, REVIEWER).expect("recorded change policy reads").way;
+        let way = read_policy(&core, &context, text.as_bytes(), REVIEWER).expect("recorded change policy reads").way;
         let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
         let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
         assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);
@@ -578,4 +574,37 @@ fn assert_default_rules_and_gates(change: &WayChange, from: Option<GateFrom>, ca
             "{case}"
         );
     }
+}
+
+fn read_policy(
+    core: &jig_domain_core::Core,
+    context: &jig_domain_core::tasks::RunContext,
+    text: &[u8],
+    reviewer: u32,
+) -> Option<temper_engine_domain_ways::work::change::RecordedChange> {
+    use jig_domain_contract::settings::CharterFacts;
+    use temper_engine_domain_ways::work::change::{self, Policy};
+    let mut charters = skein_lib::List::uncapped();
+    for &number in &core.current.offered_charters() {
+        if let Some(offered) = core.charter(number).cloned() {
+            charters
+                .push(CharterFacts { made: offered.clone(), offered: Some(Box::new(offered)), overlay: None })
+                .unwrap();
+        }
+    }
+    let revision = context.work_charters.unwrap_or_else(|| core.project_charters(context.project));
+    let set = core.project_charter_set(context.project, revision);
+    change::read(
+        Policy {
+            charters: charters.as_slice(),
+            models: &core.settings.models,
+            set,
+            work: context.recipes.as_ref().map(|work| work.name.as_ref()),
+            exit: None,
+        },
+        context,
+        text,
+        None,
+        reviewer,
+    )
 }

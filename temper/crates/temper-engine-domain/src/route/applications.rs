@@ -3,6 +3,7 @@
 use super::{Domain, Work, forge, forge_route};
 use crate::{Application, ApplicationAnswer, Decision, Delivery, Limits, PartyRequest, Request};
 use alloc::boxed::Box;
+use jig_domain_contract::requests::{NamedTask, PartyFacts, PartyKind};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{Duration, Env, ReplyTo, Token};
@@ -95,6 +96,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         domain.application_playground = Some(super::playground::Context { sign_in, key, carried });
     }
     domain.application_carried = carried;
+    let named_tasks = named_tasks(domain, &request);
     domain.application = Some((owner, request));
     domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
@@ -102,9 +104,35 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             scope,
             jig_domain_contract::ops::Op::Application { connector: domain.config.forge_connector, digest },
         )),
-        carrying: Some(core::Carrying::Application { owner, carried, named_tasks: Box::new([]) }),
+        carrying: Some(core::Carrying::Application { owner, carried, named_tasks }),
         models: Box::new([]),
     })));
+}
+
+fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
+    match request {
+        Application::MoveWork { task } => Box::new([*task]),
+        Application::StartWork(call) => match call.milestone {
+            Some(task) => Box::new([task]),
+            None => Box::new([]),
+        },
+        Application::AcceptOffer(call) => Box::new([call.task]),
+        Application::TriageFinding(call) => super::findings::named_for(domain, call.project, &call.act),
+        Application::Checkpoint
+        | Application::OpenChange(_)
+        | Application::Tier(_)
+        | Application::Follow { .. }
+        | Application::Forge(_)
+        | Application::Dismiss { .. }
+        | Application::Looked { .. }
+        | Application::SetAway { .. }
+        | Application::Overturn { .. }
+        | Application::Try { .. }
+        | Application::AddDevice(_)
+        | Application::RemoveDevice { .. }
+        | Application::FileFinding(_)
+        | Application::HandFinding(_) => Box::new([]),
+    }
 }
 
 #[expect(
@@ -120,6 +148,8 @@ pub(super) fn admitted(
     retention: Duration,
     role: Option<people::Role>,
     person: u64,
+    facts: PartyFacts,
+    named_tasks: &[NamedTask],
     env: &Env<Limits>,
     decision: &mut Decision,
 ) {
@@ -129,10 +159,20 @@ pub(super) fn admitted(
     match ask {
         Application::Checkpoint => {
             return_unused(domain, carried);
-            super::checkpoints::admitted(domain, request, token, person);
+            super::checkpoints::admitted(domain, request, token, facts.deployment_role);
         }
         Application::OpenChange(call) => {
-            super::opened::admitted(domain, env, decision, request, token, retention, person, call);
+            super::opened::admitted(
+                domain,
+                env,
+                decision,
+                request,
+                token,
+                retention,
+                person,
+                call,
+                facts.creating_offer.as_deref(),
+            );
         }
         Application::AcceptOffer(call) => {
             super::land_offer::admitted(
@@ -142,20 +182,30 @@ pub(super) fn admitted(
                 super::work::Admission { request, token, retention },
                 person,
                 call,
+                super::work::named(named_tasks, call.task),
+                facts.creating_offer.as_deref(),
             );
         }
         Application::StartWork(call) => {
             let admission = super::work::Admission { request, token, retention };
-            super::work::admitted(domain, env, decision, admission, person, *call);
+            super::work::admitted(domain, env, decision, admission, person, *call, &facts, named_tasks);
         }
         Application::MoveWork { task } => {
             let admission = super::work::Admission { request, token, retention };
-            super::work::move_admitted(domain, env, decision, admission, person, task);
+            super::work::move_admitted(
+                domain,
+                env,
+                decision,
+                admission,
+                person,
+                task,
+                super::work::named(named_tasks, task),
+            );
         }
         Application::Tier(call) => {
             return_unused(domain, carried);
-            if domain.engine.core().people.role(person, call.project) != Some(people::Role::Owner)
-                && domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner)
+            if project_role(&facts, call.project) != Some(people::Role::Owner)
+                && facts.deployment_role != Some(people::Role::Owner)
             {
                 let refused = forge::ApplicationOutcome::CoreRefused(people::Refusal::Role { held: role });
                 answer_finding(domain, env, decision, request, token, forge::Answered::Adopt(refused));
@@ -168,11 +218,26 @@ pub(super) fn admitted(
             answer_finding(domain, env, decision, request, token, forge::Answered::FileFinding(answer));
         }
         Application::HandFinding(call) => {
-            let answer = super::findings::hand_finding(domain, env, decision, forge::Filer::Party(person), call);
+            let answer = super::findings::hand_finding(
+                domain,
+                env,
+                decision,
+                forge::Filer::Party(person),
+                call,
+                facts.roster.as_ref(),
+            );
             answer_finding(domain, env, decision, request, token, forge::Answered::HandFinding(answer));
         }
         Application::TriageFinding(call) => {
-            let answer = super::findings::triage_finding(domain, env, decision, forge::Filer::Party(person), call);
+            let answer = super::findings::triage_finding(
+                domain,
+                env,
+                decision,
+                forge::Filer::Party(person),
+                call,
+                facts.roster.as_ref(),
+                named_tasks,
+            );
             answer_finding(domain, env, decision, request, token, forge::Answered::TriageFinding(answer));
         }
         Application::Follow { project, follow, act } => {
@@ -182,7 +247,7 @@ pub(super) fn admitted(
                     forge::settings::FollowOwner::Task(_) => false,
                 },
                 None => false,
-            } || domain.engine.core().people.role(person, project) == Some(people::Role::Owner);
+            } || role == Some(people::Role::Owner);
             domain.work.push(Work::Forge(forge::Event::FollowAct {
                 request,
                 token,
@@ -199,7 +264,13 @@ pub(super) fn admitted(
             keep_trial_answer(domain, token, retention, answer, env);
             finished(domain, request, Ok(token));
         }
-        Application::AddDevice(call) => add_device(domain, request, token, person, call),
+        Application::AddDevice(call) => domain.work.push(Work::Forge(forge::Event::AddDevice {
+            request,
+            token,
+            party: person,
+            person: facts.kind == PartyKind::Person,
+            call,
+        })),
         Application::RemoveDevice { number } => {
             domain.work.push(Work::Forge(forge::Event::RemoveDevice { request, token, party: person, number }));
         }
@@ -220,10 +291,8 @@ pub(super) fn admitted(
             domain.work.push(Work::Forge(forge::Event::SetDraft { request, token, party: person, call }));
         }
         Application::Forge(ask) => {
-            if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask
-                && let Some(identity) = domain.engine.core().people.identity(person)
-            {
-                domain.forge.setup_person(request, identity.login.clone());
+            if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask {
+                domain.forge.setup_person(request, facts.login);
             }
             if let Some(context) = domain.application_playground.take() {
                 if domain.playground_contexts.len() == domain.playground_contexts.capacity() {
@@ -280,12 +349,16 @@ fn keep_trial_answer(
         .expect("one marker per retained key");
 }
 
-fn add_device(domain: &mut Domain, request: Token, token: Token, person: u64, call: forge::AddDevice) {
-    let person_kind = match domain.engine.core().people.kind(person) {
-        Some(people::Kind::Person) => true,
-        Some(people::Kind::Service) | None => false,
-    };
-    domain.work.push(Work::Forge(forge::Event::AddDevice { request, token, party: person, person: person_kind, call }));
+fn project_role(facts: &PartyFacts, project: u32) -> Option<people::Role> {
+    if project == people::DEPLOYMENT {
+        return facts.deployment_role;
+    }
+    for membership in &facts.project_roles {
+        if membership.project == project {
+            return Some(membership.role);
+        }
+    }
+    None
 }
 
 pub(super) fn drop(domain: &mut Domain, owner: Token) {

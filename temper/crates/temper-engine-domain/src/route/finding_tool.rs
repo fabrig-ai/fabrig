@@ -11,9 +11,11 @@ pub(crate) fn call(
     to: ReplyTo,
     key: CallKey,
     call: FindingCall,
+    facts: (&jig_domain_contract::requests::Caller, &[jig_domain_contract::requests::NamedTask]),
 ) {
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else { return };
-    let project = context.project;
+    let (caller, named) = facts;
+    let project = caller.context.project;
+    let roster = Some(&caller.roster);
     let by = forge::Filer::Task(key.task);
     let reply = match call {
         FindingCall::File { kind, severity, area, title, body } => {
@@ -26,7 +28,7 @@ pub(crate) fn call(
             );
             let (number, result) = match result {
                 forge::FileFindingAnswer::Filed { number } => {
-                    (number, Ok(forge::FindingDone::Filed(findings::holder(domain, project, area.as_deref()))))
+                    (number, Ok(forge::FindingDone::Filed(findings::holder(domain, project, area.as_deref(), roster))))
                 }
                 forge::FileFindingAnswer::Refused(why) => (0, Err(why)),
             };
@@ -39,10 +41,11 @@ pub(crate) fn call(
                 decision,
                 by,
                 forge::HandFinding { project, number, area: area.clone(), why },
+                roster,
             );
             let result = match result {
                 forge::HandFindingAnswer::Handed => {
-                    Ok(forge::FindingDone::Handed(findings::holder(domain, project, Some(&area))))
+                    Ok(forge::FindingDone::Handed(findings::holder(domain, project, Some(&area), roster)))
                 }
                 forge::HandFindingAnswer::Refused(why) => Err(why),
             };
@@ -62,6 +65,8 @@ pub(crate) fn call(
                 decision,
                 by,
                 forge::TriageFinding { project, number, act },
+                roster,
+                named,
             ) {
                 forge::TriageFindingAnswer::Triaged => Ok(done.expect("a repair answers with its goal")),
                 forge::TriageFindingAnswer::Repaired(goal) => Ok(forge::FindingDone::Repaired(goal)),
@@ -70,12 +75,17 @@ pub(crate) fn call(
             forge::FindingReply { project, number, area: None, result, more, landing }
         }
         FindingCall::List { state, mine } => {
-            let mut document =
-                findings::document(domain, project, 0, forge::FindingsFilter::Triage { state: None, mine: false });
+            let mut document = findings::document(
+                domain,
+                project,
+                0,
+                forge::FindingsFilter::Triage { state: None, mine: false },
+                roster,
+            );
             // The party document is row-bounded; this tool counts every omitted row in its answer.
             let mut rows = List::with_capacity(env.limits.forge.findings_per_project);
             for (_, row) in domain.forge.findings(project).rev() {
-                let holder = findings::holder(domain, project, row.area.as_deref());
+                let holder = findings::holder(domain, project, row.area.as_deref(), roster);
                 if (match state {
                     Some(state) => state != row.state,
                     None => false,
@@ -91,7 +101,7 @@ pub(crate) fn call(
             return;
         }
         FindingCall::Show { number } => {
-            let finding = findings::read(domain, project, number);
+            let finding = findings::read(domain, project, number, roster);
             host_route::read(
                 domain,
                 to,

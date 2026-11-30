@@ -22,10 +22,10 @@ pub(crate) struct Flight {
     pub project: Option<u32>,
     pub project_open: bool,
     pub deadline: Option<skein_lib::Wall>,
-    pub recipe_bound: bool,
     pub requester: Option<ops::Party>,
     pub reply_bound: Option<u32>,
     pub how: AskHow,
+    pub work_member: bool,
     pub kept: Option<Box<KeptAnswer>>,
     pub key: Option<CallKey>,
     pub note_decoding: bool,
@@ -45,10 +45,10 @@ impl Flight {
             project: None,
             project_open: false,
             deadline: None,
-            recipe_bound: false,
             requester: None,
             reply_bound: None,
             how: AskHow::None,
+            work_member: false,
             kept: None,
             key: Some(key),
             note_decoding: false,
@@ -421,6 +421,15 @@ fn stage(
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
     let (checks, first_read_check) = call_checks(domain, task, attempt, &body.tool);
     let reply_bound = domain.attempt_reply_bound(channel);
+    let named_tasks: Box<[u64]> = if let crate::Tool::Amend { target, .. } = &body.tool {
+        Box::new([*target])
+    } else if let crate::Tool::Finding(crate::FindingCall::Triage { act, .. }) = &body.tool
+        && let Some(run) = domain.claimed_run(task, attempt)
+    {
+        super::findings::named_for(domain, run.project, act)
+    } else {
+        Box::new([])
+    };
     domain
         .staged_calls
         .insert(
@@ -428,7 +437,7 @@ fn stage(
             Staged { task, attempt, name: name.into(), tool: tool.into(), body, reply_bound, first_read_check },
         )
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks: Box::new([]) }
+    host::Decoded::Staged { owner, connector, completion, position, recorded, checks, named_tasks }
 }
 
 fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> (Box<[host::CallCheck]>, u32) {
@@ -596,7 +605,7 @@ pub(super) fn take_up(
     ask: requests::Ask,
     decided: Option<Box<jig_domain_core::CallPart>>,
 ) {
-    let requests::Ask::Call { owner, to, key, caller, disposition, deadline, .. } = ask else {
+    let requests::Ask::Call { owner, to, key, caller, disposition, named_tasks, deadline, .. } = ask else {
         unreachable!("call take-up")
     };
     let Staged { name, tool, body, reply_bound, .. } =
@@ -611,10 +620,10 @@ pub(super) fn take_up(
     flight.project = Some(caller.delegation.project);
     flight.project_open = caller.project_open;
     flight.deadline = Some(deadline);
-    flight.recipe_bound = caller.context.recipes.is_some();
     flight.requester = Some(caller.delegation.requester);
     flight.reply_bound = reply_bound;
     flight.how = call_how(&caller);
+    flight.work_member = caller.context.recipes.is_some();
     assert!(domain.call_renders.insert(right, flight).is_ok(), "typed flights fit fleet calls");
     if disposition == requests::Disposition::Fresh && !admit_archive(domain, right, key, &body.tool) {
         return;
@@ -657,21 +666,12 @@ pub(super) fn take_up(
     if super::tools::resume_call(domain, env, decision, right, key, disposition, decided) {
         return;
     }
-    let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster };
+    let settings = super::settings_parts::Caller { tools: caller.tools, roster: caller.roster.clone() };
     if let crate::Tool::ProposeSettingsNote { .. } = &body.tool {
         domain.call_renders.get_mut(&right).expect("settings note flight").settings_caller = Some(Box::new(settings));
-        relay_payload(domain, env, decision, to, key, body, None, Some((&caller.delegation, &caller.context)));
+        relay_payload(domain, env, decision, to, key, body, None, Some((&caller, &named_tasks)));
     } else {
-        relay_payload(
-            domain,
-            env,
-            decision,
-            to,
-            key,
-            body,
-            Some(&settings),
-            Some((&caller.delegation, &caller.context)),
-        );
+        relay_payload(domain, env, decision, to, key, body, Some(&settings), Some((&caller, &named_tasks)));
     }
 }
 

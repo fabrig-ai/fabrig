@@ -1523,6 +1523,8 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
     world.until(Until::Ready);
     assert_eq!(live_task(&world, second).phase, tasks::Phase::Waiting);
     assert!(world.root.forge().copy(second).is_none(), "the admitted recipe counts before its refs exist");
+    let holders = world.root.forge().copy_holders(PROJECT, world.env.limits.forge.name_bytes);
+    assert!(holders.iter().any(|holder| holder.task == second && holder.phase == tasks::Phase::Waiting));
     let before = world.root.tasks().view_tasks();
     let writes = world.writes.len();
     let response = start(&mut world, 196, chat_request());

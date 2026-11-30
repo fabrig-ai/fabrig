@@ -86,7 +86,7 @@ pub(crate) fn relay_payload(
     key: crate::CallKey,
     body: crate::Call,
     caller: Option<&super::settings_parts::Caller>,
-    context: Option<(&tasks::DelegationContext, &tasks::RunContext)>,
+    facts: Option<(&jig_domain_contract::requests::Caller, &[jig_domain_contract::requests::NamedTask])>,
 ) {
     let right = reply_to.into_token();
     if let Tool::ReadBranchFile { repository, mut branch, path, mut max_bytes } = body.tool {
@@ -130,9 +130,21 @@ pub(crate) fn relay_payload(
         }
         Tool::Remember { action } => super::remember::call(domain, env, decision, reply_to, key, action),
         Tool::Red(call) => super::red_tool::call(domain, env, decision, reply_to, key, call),
-        Tool::Finding(call) => super::finding_tool::call(domain, env, decision, reply_to, key, call),
-        Tool::Follow(call) => super::follow_tool::call(domain, env, decision, reply_to, key, call),
-        Tool::Decided(call) => super::decided::call(domain, env, decision, reply_to, key, call),
+        Tool::Finding(call) => {
+            super::finding_tool::call(domain, env, decision, reply_to, key, call, facts.expect("finding caller"));
+        }
+        Tool::Follow(call) => super::follow_tool::call(
+            domain,
+            env,
+            decision,
+            reply_to,
+            key,
+            call,
+            facts.expect("follow caller").0.context.project,
+        ),
+        Tool::Decided(call) => {
+            super::decided::call(domain, env, decision, reply_to, key, call, &facts.expect("decided caller").0.context);
+        }
         tool @ Tool::ProposeSettingsNote { .. } => {
             super::host_route::settings_note(
                 domain,
@@ -159,7 +171,7 @@ pub(crate) fn relay_payload(
                 decision,
                 reply_to,
                 key,
-                context.expect("work tool call context"),
+                facts.expect("work tool call context").0,
                 WorkTool::Change(changes),
             );
         }
@@ -171,7 +183,7 @@ pub(crate) fn relay_payload(
                 decision,
                 reply_to,
                 key,
-                context.expect("work tool call context"),
+                facts.expect("work tool call context").0,
                 WorkTool::Goal(goal),
             );
         }
@@ -190,7 +202,7 @@ pub(crate) fn relay_payload(
             named_answer(domain, reply_to, key, core::CallPart::ProposalRefused(tasks::Problem::new(None, why)));
         }
         Tool::Delegate { batch } => {
-            if let Some(words) = role_control::batch(domain, key.task, &batch) {
+            if let Some(words) = role_control::batch(domain, &facts.expect("delegate caller").0.context, &batch) {
                 refuse_role_call(domain, reply_to, words.into());
             } else {
                 delegate_call(domain, env, reply_to, key, batch);
@@ -213,14 +225,26 @@ pub(crate) fn relay_payload(
                 );
             }
             ProposedAction::Batch(batch) => {
-                propose_batch(domain, reply_to, key, batch, reason, as_holder);
+                propose_batch(
+                    domain,
+                    &facts.expect("proposal caller").0.context,
+                    reply_to,
+                    key,
+                    batch,
+                    reason,
+                    as_holder,
+                );
             }
             ProposedAction::Amend { .. } | ProposedAction::Widen { .. } | ProposedAction::Release { .. } => {
                 unreachable!("task action proposals are decoded into operations")
             }
         },
         Tool::Amend { keep_parameters, target, revision, amendment } => {
-            if let Some(words) = role_control::amendment(domain, key.task, target, &amendment) {
+            if let Some(words) = role_control::amendment(
+                &facts.expect("amend caller").0.context,
+                super::work::named(facts.expect("amend facts").1, target),
+                &amendment,
+            ) {
                 refuse_role_call(domain, reply_to, words);
                 return;
             }
@@ -345,18 +369,19 @@ fn work_tool(
     decision: &mut Decision,
     to: ReplyTo,
     key: crate::CallKey,
-    (context, run): (&tasks::DelegationContext, &tasks::RunContext),
+    caller: &jig_domain_contract::requests::Caller,
     tool: WorkTool,
 ) {
     let right = to.into_token();
     let to = ReplyTo::new(right);
-    let role = super::work::tool::role(domain, key.task);
+    let context = &caller.delegation;
+    let role = super::work::tool::role(&caller.context);
     let expanded = match tool {
         WorkTool::Change(changes) => {
             let plan = if role {
-                forge_route::work_change::standing(domain, env, decision, key.task, context, &changes)
+                forge_route::work_change::standing(domain, env, decision, caller, &changes)
             } else {
-                forge_route::change_batch_as(domain, env, key.task, context, Some(run), &changes)
+                forge_route::change_batch(domain, env, caller, &changes)
             };
             match plan {
                 Ok(plan) => {
@@ -371,20 +396,29 @@ fn work_tool(
             let starts_way = role
                 && (!goal.advisor || named.is_some())
                 && super::work::tool::starts_way(domain, context.project, &goal.work);
-            match goal_grant(domain, key.task, role, starts_way, &goal) {
+            match goal_grant(&caller.context, role, starts_way, &goal) {
                 Err(why) => Err(why),
                 Ok(grant) if starts_way => {
-                    match super::goal::standing(domain, env, decision, key.task, context, goal, grant.as_ref()) {
+                    match super::goal::standing(domain, env, decision, caller, goal, grant.as_ref()) {
                         Ok(super::goal::Standing::Delegate(member)) => one_member(Ok(*member)),
                         Ok(super::goal::Standing::Propose { batch, reason }) => {
-                            propose_batch(domain, to, key, batch, reason, true);
+                            propose_batch(domain, &caller.context, to, key, batch, reason, true);
                             return;
                         }
                         Err(why) => Err(why),
                     }
                 }
                 Ok(_) if goal.agree => {
-                    super::goal::request_words(domain, env, decision, to, key, goal.words, goal.recipe);
+                    super::goal::request_words(
+                        domain,
+                        env,
+                        decision,
+                        to,
+                        key,
+                        goal.words,
+                        goal.recipe,
+                        super::goal::Facts::of(caller),
+                    );
                     return;
                 }
                 Ok(_) => {
@@ -394,7 +428,7 @@ fn work_tool(
                         advisor: goal.advisor,
                         person_words: None,
                     };
-                    one_member(super::goal::member(domain, env, key.task, context, goal))
+                    one_member(super::goal::member(domain, env, &super::goal::Facts::of(caller), goal))
                 }
             }
         }
@@ -427,8 +461,7 @@ fn one_member(
 }
 
 fn goal_grant(
-    domain: &Domain,
-    task: u64,
+    task: &tasks::RunContext,
     role: bool,
     starts_way: bool,
     goal: &GoalTool,
@@ -436,7 +469,7 @@ fn goal_grant(
     use super::work::tool;
     let recipe = goal.recipe.as_deref();
     let grant = if starts_way {
-        let grant = tool::grant(domain, task)?;
+        let grant = tool::grant(task)?;
         tool::check_grant(grant.as_ref(), &goal.work, recipe.is_some(), None)?;
         if goal.advisor {
             return Err(tool::ask_person(&[b"an advisor is a leaf and starts no way"]));
@@ -447,10 +480,10 @@ fn goal_grant(
         if role && recipe.is_some() {
             return Err(tool::ask_person(&[b"recipe: a standing role has no work with a way; use way"]));
         }
-        super::goal::select(domain, task, recipe, goal.advisor)?;
+        super::goal::select(task, recipe, goal.advisor)?;
         None
     };
-    if let Some(words) = super::goal::refusal(domain, task, goal.advisor, goal.agree) {
+    if let Some(words) = super::goal::refusal(task, goal.advisor, goal.agree) {
         return Err(forge_route::ChangeRefused::Words(words.into()));
     }
     Ok(grant)
@@ -462,13 +495,14 @@ fn refuse_role_call(domain: &mut Domain, to: ReplyTo, body: Box<[u8]>) {
 
 fn propose_batch(
     domain: &mut Domain,
+    caller: &tasks::RunContext,
     to: ReplyTo,
     key: core::CallKey,
     batch: Box<[Delegate]>,
     reason: Box<[u8]>,
     as_holder: bool,
 ) {
-    if let Some(words) = role_control::batch(domain, key.task, &batch) {
+    if let Some(words) = role_control::batch(domain, caller, &batch) {
         refuse_role_call(domain, to, words.into());
         return;
     }

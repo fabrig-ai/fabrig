@@ -377,7 +377,7 @@ fn a_triager_waiting_on_four_people_takes_a_filing_and_its_news() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
     assert_finding_subscription(&driver, run.task);
     assert!(news(&driver, run.task).iter().any(|word| word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")));
 }
@@ -403,7 +403,7 @@ fn an_area_owner_waiting_on_four_people_takes_a_hand_and_its_news() {
         ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed)
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
     assert_finding_subscription(&driver, run.task);
     assert!(news(&driver, run.task).iter().any(|word| {
         word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")
@@ -449,7 +449,7 @@ fn a_holder_with_no_subscription_room_keeps_a_filing_unheard() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
     assert_eq!(driver.root.tasks().task(run.task).expect("holder live").subscriptions.len(), SUBSCRIPTION_ROOM);
     assert!(findings_subscriber(&driver, run.task).is_none());
     assert_eq!(news(&driver, run.task).as_slice(), &[] as &[&tasks::Word]);
@@ -488,7 +488,7 @@ fn filing_subscribes_and_tells_the_holder_in_that_decision_and_survives_restart(
     let kept = row(&driver, 1).clone();
     restart(&mut driver, &run);
     assert_eq!(row(&driver, 1), &kept);
-    assert_eq!(engine::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
 }
 
 #[test]
@@ -567,7 +567,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Refused(forge::FindingRefusal::Full(256)))
     );
     assert_eq!(forge::FindingRefusal::Full(256).words(1, 0, b"").as_ref(), b"the project's findings are full: 256 new");
-    let before = engine::finding_read(&driver.root, 1, 257).expect("read full finding");
+    let before = crate::findings::finding_read(&driver.root, 1, 257).expect("read full finding");
     driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
         reply: ReplyTo::new(Token::new(899)),
         sign_in: driver.session(),
@@ -577,7 +577,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery, Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(Some(value)), .. } if value.as_ref() == &before)));
     restart(&mut driver, &run);
-    assert_eq!(engine::finding_read(&driver.root, 1, 257), Some(before));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 257), Some(before));
 }
 
 #[test]
@@ -632,4 +632,39 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
     assert!(news(&driver, goal).iter().any(|word| word.words.starts_with(b"Finding 1/1 for you: Broken test\n")));
     assert_eq!(row(&driver, 1).state, forge::FindingState::Routed);
     assert_eq!(row(&driver, 1).goal, Some(goal));
+}
+
+fn fixture_roster(root: &engine::Domain, scope: u32) -> jig_domain_contract::settings::Roster {
+    use jig_domain_contract::settings::{Member, Roster};
+    let people = &root.core().people;
+    let holders = people.project_members(scope).unwrap_or_default();
+    Roster {
+        scope,
+        members: holders
+            .iter()
+            .map(|holder| Member {
+                number: holder.person,
+                role: holder.role,
+                kind: people.kind(holder.person).expect("member kind"),
+                identity: people.identity(holder.person).expect("member identity").key.clone(),
+            })
+            .collect(),
+    }
+}
+
+pub(crate) fn finding_read(root: &engine::Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
+    engine::finding_read(root, project, number, Some(&fixture_roster(root, project)))
+}
+
+pub(crate) fn findings_document(
+    root: &engine::Domain,
+    project: u32,
+    party: u64,
+    filter: forge::FindingsFilter,
+) -> forge::Findings {
+    engine::findings_document(root, project, party, filter, Some(&fixture_roster(root, project)))
+}
+
+pub(crate) fn finding_holder(root: &engine::Domain, project: u32, area: Option<&[u8]>) -> forge::Holder {
+    engine::finding_holder(root, project, area, Some(&fixture_roster(root, project)))
 }

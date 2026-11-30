@@ -7340,6 +7340,7 @@ dependencies = [
 name = "temper-engine-domain-ways"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-people",

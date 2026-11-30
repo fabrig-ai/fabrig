@@ -452,6 +452,7 @@ fn eligible_roster(domain: &Domain, members: &[Member], forge: u16, role: u32) -
 pub(super) fn work_signers(
     domain: &Domain,
     project: u32,
+    roster: Option<&jig_domain_contract::settings::Roster>,
     approvals: &[temper_protocol_temper_dir::Approval],
 ) -> Option<Box<[u8]>> {
     if approvals.is_empty() {
@@ -468,7 +469,10 @@ pub(super) fn work_signers(
             return Some(fake_approval_words(project));
         }
         for approval in approvals {
-            let count = eligible_people(domain, project, forge, approval.role);
+            let count = match roster {
+                Some(roster) => eligible_roster(domain, &roster.members, forge, approval.role),
+                None => 0,
+            };
             if count < approval.people {
                 return Some(approval_words(project, &repository.host, approval.role, approval.people, count));
             }
@@ -515,21 +519,14 @@ pub(super) fn covers_repository(
     pattern_at_most(&pattern, &branches) || pattern_at_most(&branches, &pattern)
 }
 
-/// The project's members with `role` who count as people on `forge` (domain/forge/change/gates.md, 3).
-pub(super) fn eligible_people(domain: &Domain, project: u32, forge: u16, role: u32) -> u32 {
-    eligible_members(domain, project, forge, role).len()
-}
-
-/// Eligible members in the people domain's order (domain/forge/change/questions.md, 2).
-pub(super) fn eligible_members(domain: &Domain, project: u32, forge: u16, role: u32) -> List<u64> {
-    let mut people = List::uncapped();
-    let Some(members) = domain.engine.core().people.project_members(project) else { return people };
-    for member in members {
+/// Eligible members in roster order (domain/forge/change/questions.md, 2).
+pub(super) fn eligible_members(domain: &Domain, roster: &application::Roster, forge: u16, role: u32) -> List<u64> {
+    let mut people = List::with_capacity(u32::try_from(roster.members.len()).expect("bounded project roster"));
+    for member in &roster.members {
         if member.role.number() == role
-            && let Some(identity) = domain.engine.core().people.identity(member.person)
-            && super::forge_route::forge_human(domain, forge, member.person, &identity.key)
+            && super::forge_route::forge_human(domain, forge, member.number, &member.identity)
         {
-            people.push(member.person).expect("project members bound eligible people");
+            people.push(member.number).expect("bounded project roster");
         }
     }
     people
@@ -632,6 +629,7 @@ fn typed_items(domain: &Domain, proposal: Option<u64>, items: &[application::Ite
 }
 
 /// Settings reads require membership in their requested scope (temper/docs/design/client/forge/served.md).
+#[expect(clippy::too_many_lines, reason = "forge reads share one membership fence and typed terminal")]
 pub(super) fn read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -665,8 +663,20 @@ pub(super) fn read(
                 return;
             }
             crate::ForgeRead::Documents { .. } => unreachable!("documents reads apply task visibility"),
-            crate::ForgeRead::Copy { .. }
-            | crate::ForgeRead::Limits { .. }
+            crate::ForgeRead::Copy { task } => {
+                let party = read_party(domain, env, sign_in);
+                super::copy_read::start(
+                    domain,
+                    env,
+                    decision,
+                    party,
+                    scope,
+                    task,
+                    super::copy_read::Destination::Copy(reply.into_token()),
+                );
+                return;
+            }
+            crate::ForgeRead::Limits { .. }
             | crate::ForgeRead::LimitHolds { .. }
             | crate::ForgeRead::Setting { .. }
             | crate::ForgeRead::RevisionSetting { .. }
@@ -681,9 +691,7 @@ pub(super) fn read(
         Some(why) => crate::Delivery::Read { reply, answer: Answer::None(why) },
         None => {
             let answer = match query {
-                crate::ForgeRead::Copy { task } => {
-                    crate::ForgeReadAnswer::Copy(super::copy_read::read(domain, env, sign_in, scope, task))
-                }
+                crate::ForgeRead::Copy { .. } => unreachable!("copy reads wait for a party read"),
                 crate::ForgeRead::Documents { .. } => unreachable!("documents reads have their own answer"),
                 crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
                 crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
@@ -694,10 +702,13 @@ pub(super) fn read(
                     temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
                 ),
                 crate::ForgeRead::Finding { project, number } => {
-                    crate::ForgeReadAnswer::Finding(match super::findings::read(domain, project, number) {
-                        Some(answer) => Some(Box::new(answer)),
-                        None => None,
-                    })
+                    let roster = super::findings::roster(domain, env, project);
+                    crate::ForgeReadAnswer::Finding(
+                        match super::findings::read(domain, project, number, roster.as_ref()) {
+                            Some(answer) => Some(Box::new(answer)),
+                            None => None,
+                        },
+                    )
                 }
                 crate::ForgeRead::Limits { after } => {
                     let status = crate::engine::status(&mut domain.engine, env);

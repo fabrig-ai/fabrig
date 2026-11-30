@@ -22,6 +22,7 @@ pub(crate) struct ReadHolder {
     call: forge::AcceptOffer,
 }
 
+#[expect(clippy::too_many_arguments, reason = "the offer admission includes the holder and creating offer")]
 pub(super) fn admitted(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -29,8 +30,10 @@ pub(super) fn admitted(
     admission: Admission,
     person: u64,
     call: forge::AcceptOffer,
+    holder: Option<&tasks::RunContext>,
+    creating: Option<&work::CreatingOffer>,
 ) {
-    if domain.tasks().task(call.task).is_none() && domain.forge.copy(call.task).is_none() {
+    if holder.is_none() && domain.forge.copy(call.task).is_none() {
         // Release erases the copy's live row; jig's ended task still names its holds.
         let read = crate::boundary::Read::LandHolder(ReadHolder { admission, call });
         if let Ok(waiter) = domain.archive_reads.insert(Some(read)) {
@@ -41,7 +44,7 @@ pub(super) fn admitted(
         }
         return;
     }
-    let selected = select(domain, env, person, call);
+    let selected = select(domain, env, person, call, holder);
     let mut out = Queue::uncapped();
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
@@ -66,7 +69,7 @@ pub(super) fn admitted(
             if let Some(change) = repair {
                 domain.forge.repair_opening(&judge, request, token, retention, &offer, change, &mut out);
             } else {
-                match prepare(domain, env, person, call, &offer) {
+                match prepare(domain, env, person, call, &offer, holder, creating) {
                     Ok(member) => {
                         if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
                             let intent = jig_domain_contract::requests::PartyIntent::one(
@@ -144,22 +147,33 @@ fn holds_copy(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) ->
     false
 }
 
+fn copy_claimed(domain: &Domain, env: &Env<Limits>, holder: &tasks::RunContext) -> bool {
+    for task in &domain.forge.copy_holders(holder.project, env.limits.forge.name_bytes) {
+        if task.task == holder.task {
+            return true;
+        }
+    }
+    false
+}
+
 fn prepare(
     domain: &Domain,
     env: &Env<Limits>,
     person: u64,
     call: forge::AcceptOffer,
     offer: &forge::HandedOffer,
+    holder: Option<&tasks::RunContext>,
+    creating: Option<&work::CreatingOffer>,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
     let core_error = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
-    let holder = domain.tasks().task(call.task).ok_or(core_error.clone())?;
+    let holder = holder.ok_or(core_error.clone())?;
     let repository = domain.forge.repository_tag(call.project, offer.repository).ok_or(core_error.clone())?;
     let branch =
         forge::routing::tree_branch(&repository, holder.root, b'o', call.task, None, env.limits.forge.name_bytes)
             .ok_or(core_error.clone())?;
     let text = match offer.offer.way {
         Some(_) => &offer.offer.recipe,
-        None => legacy_change_text(domain, holder).ok_or(core_error)?,
+        None => legacy_change_text(holder).ok_or(core_error)?,
     };
     let commit = forge::commit_text(&offer.offer.commit);
     let base = repository.landing.clone();
@@ -182,11 +196,11 @@ fn prepare(
         parameter: bytes::concat(&[&branch, b":", &commit]),
         handed: Some(forge_route::HandedSource { holder: call.task, text: text.into() }),
     };
-    opened::build(domain, env, person, &repository, base, call.budget, words, source)
+    opened::build(domain, env, creating, &repository, base, call.budget, words, source)
 }
 
-pub(super) fn legacy_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
-    let change = offer_recipe(domain.core(), holder.number)?;
+pub(super) fn legacy_change_text(holder: &tasks::RunContext) -> Option<&[u8]> {
+    let change = offer_recipe(holder)?;
     change_text(&change.parameters, RECIPE_CHANGE)
 }
 
@@ -200,9 +214,9 @@ fn select(
     env: &Env<Limits>,
     person: u64,
     call: forge::AcceptOffer,
+    holder: Option<&tasks::RunContext>,
 ) -> Result<Selected, forge::LandRefusal> {
     use forge::LandRefusal as No;
-    let holder = domain.tasks().task(call.task);
     if let Some(row) = holder
         && row.project != call.project
     {
@@ -211,7 +225,7 @@ fn select(
     let copy = domain.forge.copy(call.task);
     if copy.is_none() {
         match holder {
-            Some(row) if holds_copy(domain, env, row) => {}
+            Some(row) if copy_claimed(domain, env, row) => {}
             Some(_) | None => return Err(No::NoCopy),
         }
     }
@@ -219,7 +233,8 @@ fn select(
     if let tasks::Phase::Closing(_) | tasks::Phase::Ended(_) = holder.phase {
         return Err(No::Ended);
     }
-    let requester = super::decided::person(domain, call.task).ok_or(No::NotRequester { person: 0 })?;
+    let requester =
+        super::decided::person(domain.config.forge_connector, holder).ok_or(No::NotRequester { person: 0 })?;
     if requester != person {
         return Err(No::NotRequester { person: requester });
     }
@@ -305,12 +320,22 @@ fn refused(call: forge::AcceptOffer, reason: forge::LandRefusal) -> forge::Appli
 // The synchronous Create part establishes provenance before a due procedure can take the source.
 pub(super) fn creation(domain: &mut Domain, env: &Env<Limits>, request: Token, outcome: &people::Outcome) {
     let people::Outcome::Created { first, .. } = outcome else { return };
+    if domain.forge.opening_offer(request).is_none() {
+        return;
+    }
+    if let Some(context) = domain.forge.procedure_context(*first).cloned() {
+        made(domain, env, request, &context);
+    } else {
+        domain.handed_made.insert(*first, request).expect("bounded opening tasks in the decision");
+    }
+}
+
+pub(super) fn made(domain: &mut Domain, env: &Env<Limits>, request: Token, context: &tasks::RunContext) {
     let Some(offer) = domain.forge.opening_offer(request) else { return };
     let holder = offer.holder;
     let pin = if offer.offer.finish == forge::FinishHook::Other { Some(offer.offer.base) } else { None };
     let way = offer.offer.way.clone();
-    let Some(context) = domain.tasks().run_context(*first) else { return };
-    forge_route::register_handed(domain, env, &context, holder, pin, way);
+    forge_route::register_handed(domain, env, context, holder, pin, way);
 }
 
 #[cfg(test)]
@@ -363,7 +388,8 @@ mod tests {
             );
         }
         let call = forge::AcceptOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
-        select(&domain, &env, person, call)
+        let context = domain.tasks().run_context(call.task);
+        select(&domain, &env, person, call, context.as_deref())
     }
 
     fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {

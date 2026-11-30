@@ -26,8 +26,8 @@ pub(super) fn member(
     let repository = repository(domain, context.project, change)?;
     let mut call = creation(&repository, change);
     call.values.budget = Some(tasks::TemplateBudget::Amount(spend));
-    let values = work::Making { call: &call, requester: work::Requester::Task(task) };
-    let mut member = match work::make(domain, env.wall, task, change.recipe.as_deref(), values) {
+    let values = work::Making { call: &call, requester: work::Requester::Task(task), offer: None, caller: None };
+    let mut member = match work::make(domain, env.wall, run, change.recipe.as_deref(), values) {
         Ok(member) => member.delegate,
         Err(why) => return Err(work::tool::refused(why)),
     };
@@ -51,16 +51,17 @@ pub(in crate::route) fn standing(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    task: u64,
-    context: &tasks::DelegationContext,
+    caller: &jig_domain_contract::requests::Caller,
     changes: &[ChangeCall],
 ) -> Result<ChangePlan, ChangeRefused> {
+    let task = caller.context.task;
+    let context = &caller.delegation;
     let mut grant = None;
     let mut read_grant = false;
     for change in changes {
         if work::tool::starts_way(domain, context.project, &change.work) {
             if !read_grant {
-                grant = work::tool::grant(domain, task)?;
+                grant = work::tool::grant(&caller.context)?;
                 read_grant = true;
             }
             work::tool::check_grant(grant.as_ref(), &change.work, change.recipe.is_some(), Some(change))?;
@@ -68,7 +69,7 @@ pub(in crate::route) fn standing(
             return Err(work::tool::ask_person(&[b"recipe: a standing role has no work with a way; use way"]));
         }
     }
-    super::change_plan_authority(domain, task, context, changes)?;
+    super::change_plan_authority(Some(&caller.context), context, changes)?;
     let Ok(count) = u32::try_from(changes.len()) else { return Err(ChangeRefused::Refusal(tasks::Refusal::Batch)) };
     if count == 0 {
         return Err(ChangeRefused::Refusal(tasks::Refusal::Batch));
@@ -86,7 +87,7 @@ pub(in crate::route) fn standing(
             let repository = repository(domain, context.project, change)?;
             let mut call = creation(&repository, change);
             work::tool::apply(&mut call, &change.work);
-            let mut member = work::tool::start(domain, env, decision, task, call, spend, grant.as_ref())?;
+            let mut member = work::tool::start(domain, env, decision, caller, call, spend, grant.as_ref())?;
             let mut recipe = read(&member)?;
             let work = member.recipes.as_ref().expect("a way start has recipes");
             let binding = Binding { project: context.project, way: &work.name, revision: work.revision };
