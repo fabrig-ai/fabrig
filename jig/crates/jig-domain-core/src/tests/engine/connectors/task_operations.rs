@@ -91,7 +91,7 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
     engine::step(&mut port, &env, Event::Resume(*resume), &mut released);
     let mut stopped = false;
     for request in &released {
-        if let Request::Held(Peer::Host(_, Down::Link(LinkDown::Cancel { run, attempt: cancelled }))) = request {
+        if let Request::Held(Peer::Host(_, Down::Link(LinkDown::Cancel { run, attempt: cancelled }, _))) = request {
             assert_eq!((*run, *cancelled), (RUN, attempt));
             assert!(!stopped, "stop the live attempt once");
             stopped = true;

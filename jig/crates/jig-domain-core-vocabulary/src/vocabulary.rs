@@ -48,9 +48,12 @@ pub struct Claimed {
     pub task: u64,
     pub attempt: u64,
     pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub requester: tasks::Party,
     pub run: ClaimedRun,
 }
 
+/// Executor and result shape: an agent names its charter and contract in its
+/// assignment; a job names its application kind and job contract's result bound.
 #[derive(Hash, Debug)]
 pub enum ClaimedRun {
     Agent {

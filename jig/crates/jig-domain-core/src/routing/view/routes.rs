@@ -234,7 +234,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                     why,
                 }))));
             }
-            views::Request::Stream { watcher, turn, from, to, text, cut, mut call, mut writing } => {
+            views::Request::Stream { watcher, turn, revision, from, to, text, cut, mut call, mut writing } => {
                 let binding = core.watch_binding(watcher).expect("stream has a bound watcher");
                 let subject = &core.view_names.get(binding.subject).expect("bound stream subject").subject;
                 let Subject::Run { task } = subject else { unreachable!("only runs stream text") };
@@ -242,6 +242,7 @@ pub(crate) fn made_outputs(core: &mut Core, env: &Env<Limits>, mut child: Queue<
                 out.push(Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
                     watcher: core.watcher(watcher).expect("bound watcher"),
                     turn,
+                    revision,
                     from,
                     to,
                     text,

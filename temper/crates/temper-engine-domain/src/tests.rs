@@ -472,6 +472,7 @@ fn agent_claim(
         task: assignment.task,
         attempt: assignment.attempt,
         workspace,
+        requester: jig_domain_tasks::Party::Person(1),
         run: core::ClaimedRun::Agent {
             version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
             assignment: Box::new(assignment),
@@ -579,7 +580,13 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
         &mut domain,
         &env,
         Channel(Token::new(7)),
-        Down::Relayed { run: Token::new(3), attempt: Token::new(9), call: address.into(), answer },
+        Down::Relayed {
+            run: Token::new(3),
+            attempt: Token::new(9),
+            call: address.into(),
+            answer,
+            source: core::engine::host::RelaySource::Owned { revision: None },
+        },
     );
     assert_eq!(
         delivery,

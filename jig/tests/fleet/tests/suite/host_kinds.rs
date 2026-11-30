@@ -66,7 +66,14 @@ fn only_the_configured_own_worker_hello_opens_engine_slots() {
                 assert!(!domain.awaiting_logins(ENGINE));
             }
             Some((HostKind::Worker, _)) => {
-                assert_eq!(out.pop(), Some(Request::Sources { channel: ENGINE, sources: Box::new([source]) }));
+                assert_eq!(
+                    out.pop(),
+                    Some(Request::Sources {
+                        channel: ENGINE,
+                        sources: Box::new([source]),
+                        admission: Some(fleet::WorkerAdmission { worker: OWN_POSITION, reply_bound: None })
+                    })
+                );
                 assert!(domain.awaiting_logins(ENGINE));
             }
             None => assert_eq!(
@@ -84,7 +91,14 @@ fn only_the_configured_own_worker_hello_opens_engine_slots() {
         let Event::Hello { worker, .. } = &mut external else { unreachable!() };
         *worker = 0;
         fleet::step(&mut domain, &env, external, &mut out);
-        assert_eq!(out.pop(), Some(Request::Sources { channel: Token::new(0), sources: Box::new([source]) }));
+        assert_eq!(
+            out.pop(),
+            Some(Request::Sources {
+                channel: Token::new(0),
+                sources: Box::new([source]),
+                admission: Some(fleet::WorkerAdmission { worker: 0, reply_bound: None })
+            })
+        );
         let hosts = domain.host_views();
         assert_eq!(hosts.get(0).map(|host| (host.channel, host.kind)), Some((Token::new(0), HostKind::Worker)));
     }
@@ -96,7 +110,7 @@ fn step(domain: &mut Domain, limits: Limits, event: Event) -> Vec<Request> {
     fleet::step(domain, &env, event, &mut out);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
-        if let Request::Sources { channel, sources } = request {
+        if let Request::Sources { channel, sources, .. } = request {
             assert!(sources.is_empty());
             fleet::step(domain, &env, Event::Logins { channel, logins: Box::new([]) }, &mut out);
         } else {
@@ -113,7 +127,7 @@ fn place(domain: &mut Domain, limits: Limits) -> Vec<Request> {
     fleet::resume(domain, &env, true, &mut out);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
-        if let Request::Sources { channel, sources } = request {
+        if let Request::Sources { channel, sources, .. } = request {
             assert!(sources.is_empty());
             fleet::step(domain, &env, Event::Logins { channel, logins: Box::new([]) }, &mut out);
         } else {

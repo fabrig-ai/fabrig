@@ -91,7 +91,7 @@ impl Measured {
     fn drain(&mut self) -> Vec<Request> {
         let mut requests = Vec::with_capacity(self.out.len() as usize);
         while let Some(request) = self.out.pop() {
-            if let Request::Sources { channel, sources } = request {
+            if let Request::Sources { channel, sources, .. } = request {
                 assert!(sources.is_empty());
                 step(&mut self.domain, &self.env, Event::Logins { channel, logins: Box::new([]) }, &mut self.out);
             } else {

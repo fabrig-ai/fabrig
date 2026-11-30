@@ -198,7 +198,7 @@ pub fn now_event(now: core::engine::party::Out) -> Option<Event> {
     Some(match now {
         Out::SignInRefused { to } => Event::SignInRefused { to },
         Out::WatchRefused { watcher, why } => Event::WatchRefused { watcher, why },
-        Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
         _ => return None,

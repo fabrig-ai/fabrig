@@ -308,6 +308,7 @@ fn offer(watch: &mut Watcher, run: &RetainedRun, out: &mut Queue<Request>) {
     out.push(Request::Stream {
         watcher: watch.token,
         turn,
+        revision: run.revision,
         from,
         to: run.to,
         text: copy_of(run.text.get(index..).expect("retained suffix")),

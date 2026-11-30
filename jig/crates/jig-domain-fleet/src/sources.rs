@@ -94,7 +94,7 @@ fn send(sources: &mut Sources, channel: Token, out: &mut Queue<Request>) {
     for name in removed.into_boxed() {
         drop(sources.results.remove(&name));
     }
-    out.push(Request::Sources { channel, sources: sources.sent.clone() });
+    out.push(Request::Sources { channel, sources: sources.sent.clone(), admission: None });
 }
 fn same_names(left: &[SourceName], right: &[SourceName]) -> bool {
     if left.len() != right.len() {

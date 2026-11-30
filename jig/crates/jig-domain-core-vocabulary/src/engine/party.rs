@@ -74,6 +74,7 @@ pub enum Out {
     RunText {
         watcher: Token,
         turn: views::TurnName,
+        revision: u64,
         from: u32,
         to: u32,
         text: Box<[u8]>,

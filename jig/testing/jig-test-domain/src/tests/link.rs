@@ -295,7 +295,7 @@ fn linked_delivery(domain: &mut Domain, down: host::LinkDown) -> Delivery {
     crate::routes::route_engine(
         domain,
         &mut decision,
-        one_output(core::Request::Held(Peer::Host(CHANNEL, Down::Link(down)))),
+        one_output(core::Request::Held(Peer::Host(CHANNEL, Down::Link(down, None)))),
         &mut fixtures::work(),
     );
     domain.journal.accept(decision);
@@ -366,6 +366,7 @@ fn route_claim(
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
             workspace,
+            requester: jig_domain_tasks::Party::Person(1),
             run,
         }))))),
         &mut fixtures::work(),

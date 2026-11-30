@@ -273,7 +273,7 @@ fn finish_read(core: &mut Core, env: &Env<Limits>, read: u64, expected_endpoint:
     };
     let Peer::Host(
         crate::engine::host::Channel(channel),
-        crate::engine::host::Down::Link(jig_domain_link::LinkDown::ReadList { read: sent, endpoint, grant }),
+        crate::engine::host::Down::Link(jig_domain_link::LinkDown::ReadList { read: sent, endpoint, grant }, _),
     ) = held
     else {
         panic!("worker read")

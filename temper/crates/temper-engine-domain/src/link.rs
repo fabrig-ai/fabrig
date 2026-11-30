@@ -102,7 +102,7 @@ pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, chan
         // A call waiting at the watermark may reach the engine only after
         // its run's terminal. The worker no longer expects a reply then.
         port::Down::Relayed { run, attempt, .. } if !domain.worker_fleet().owns_attempt(channel.0, run, attempt) => {}
-        down @ (port::Down::Link(_)
+        down @ (port::Down::Link(..)
         | port::Down::Assign(_)
         | port::Down::AssignJob(_)
         | port::Down::Message { .. }
@@ -264,8 +264,8 @@ pub(crate) fn delivery(
         port::Down::Message { run, attempt, word } => {
             crate::Delivery::Link { channel, down: message(run, attempt, &word) }
         }
-        port::Down::Relayed { run, attempt, call, answer } => relayed(domain, channel, run, attempt, call, answer),
-        port::Down::Link(down) => crate::Delivery::Link { channel, down },
+        port::Down::Relayed { run, attempt, call, answer, .. } => relayed(domain, channel, run, attempt, call, answer),
+        port::Down::Link(down, _) => crate::Delivery::Link { channel, down },
         port::Down::TurnBusy { run, attempt, turn } => {
             crate::Delivery::TurnBusy { channel, task: run.raw(), attempt: attempt.raw(), turn }
         }

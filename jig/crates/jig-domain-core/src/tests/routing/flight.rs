@@ -572,13 +572,14 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let first = out.pop();
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, project: 1, .. }),
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, application: parent, project: 1, .. }),
     )) = first
     else {
         panic!("adoption part: {first:?}; {out:?}")
     };
     let core = &mut engine.core;
     assert_ne!(request, application);
+    assert_eq!(parent, Some(application));
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);

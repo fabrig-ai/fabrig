@@ -203,7 +203,7 @@ pub(super) fn connector_ask(
                 forward(domain, ask);
             }
         }
-        Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption }) => {
+        Ask::Lifecycle(lifecycle::Ask::Adopt { request, project, adoption, .. }) => {
             if connector == domain.config.forge_connector
                 && domain.engine.core().application_part_request(request).is_none()
                 && let Some((adoption, repository)) = super::making::asked(domain, project, &adoption)

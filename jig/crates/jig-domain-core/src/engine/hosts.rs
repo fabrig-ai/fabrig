@@ -209,7 +209,10 @@ fn send_asked(
     answer: wire::AskAnswer,
     out: &mut Queue<Request>,
 ) {
-    out.push(Request::Now(Peer::Host(channel, Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }))));
+    out.push(Request::Now(Peer::Host(
+        channel,
+        Down::Link(wire::LinkDown::Asked { run, attempt, number, answer }, None),
+    )));
 }
 
 pub(crate) use down::{HostWork, emit};

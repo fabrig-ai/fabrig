@@ -28,7 +28,7 @@ fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
     while let Some(output) = start.out.pop() {
         if let jig_domain_core::Request::Held(Peer::Host(
             host::Channel(channel),
-            host::Down::Link(LinkDown::Cancel { run, attempt }),
+            host::Down::Link(LinkDown::Cancel { run, attempt }, _),
         )) = output
         {
             cancelled.push((channel, run, attempt));

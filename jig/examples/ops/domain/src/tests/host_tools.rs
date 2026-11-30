@@ -91,7 +91,16 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
     let out = out.into_boxed();
     let [
         core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
-        core::Request::Now(Peer::Host(CHANNEL, port::Down::Relayed { run: task, attempt, call, answer })),
+        core::Request::Now(Peer::Host(
+            CHANNEL,
+            port::Down::Relayed {
+                run: task,
+                attempt,
+                call,
+                answer,
+                source: port::RelaySource::Owned { revision: None },
+            },
+        )),
     ] = out.as_ref()
     else {
         panic!("the engine forgets the staged read and answers without taking it up: {out:?}");

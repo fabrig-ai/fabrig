@@ -274,7 +274,7 @@ fn assemble(engine: &mut Engine, value: Assemble) {
         value @ Assemble::Read { kind: core::reads::RunReadKind::Requester, .. } => {
             engine.outputs.push(PartyOutput::Assemble(value));
         }
-        Assemble::Read { to, key, kind, answer } => match kind {
+        Assemble::Read { to, key, kind, answer, .. } => match kind {
             core::reads::RunReadKind::Settings => {
                 let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
                 if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
@@ -308,7 +308,7 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
         Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
         Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
         Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },
-        Down::Link(_) | Down::Assign(_) | Down::AssignJob(_) | Down::Message { .. } | Down::Relayed { .. } => {
+        Down::Link(..) | Down::Assign(_) | Down::AssignJob(_) | Down::Message { .. } | Down::Relayed { .. } => {
             unreachable!("only host notices below the link records")
         }
     };

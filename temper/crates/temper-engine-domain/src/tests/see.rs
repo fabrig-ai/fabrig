@@ -344,6 +344,7 @@ fn person_now(
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
         answer: Box::new(answer),
+        settings: None,
     })));
     crate::tests::route_requests_for_test(domain, env, decision, out);
 }

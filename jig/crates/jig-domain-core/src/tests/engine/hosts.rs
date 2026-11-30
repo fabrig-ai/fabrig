@@ -6,7 +6,7 @@ use crate::{
     CoreEvent, CoreRecord, Limits, Output, Record, SettledAnswer, SettledCall, Timer,
     engine::{
         self, Admit, Class, Engine, Event, Peer, Request, Resume,
-        host::{self, Assembled, Channel, Down, Hosting, Job},
+        host::{self, Assembled, Channel, Down, Hosting, Job, RelaySource, SettingsFacts},
     },
     tests::{
         self,
@@ -85,6 +85,38 @@ fn place(engine: &mut Engine, env: &Env<Limits>) -> Queue<Request> {
 }
 
 #[test]
+fn admission_names_the_workers_position_channel_and_reply_bound() {
+    let (mut engine, env) = fresh(Box::new([]));
+    let mut bounds = fixtures::bounds();
+    bounds.reply_bytes = Some(4096);
+    let out = host(
+        &mut engine,
+        &env,
+        FIRST,
+        host::In::Hello {
+            worker: 0,
+            hello: link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds,
+                slots: 1,
+                stop_bound: Duration::ZERO,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
+        },
+    )
+    .into_boxed();
+    let [Request::Held(Peer::Host(channel, Down::Link(link::LinkDown::Sources { .. }, Some(admission))))] =
+        out.as_ref()
+    else {
+        panic!("admitted worker: {out:?}");
+    };
+    assert_eq!((*channel, admission.worker, admission.reply_bound), (FIRST, 0, Some(4096)));
+}
+
+#[test]
 fn hello_mismatch_and_loss_reach_the_worker_position() {
     let (mut engine, env) = fresh(Box::new([]));
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
@@ -109,11 +141,17 @@ fn first_view(engine: &Engine) -> Option<fleet::HostView> {
 }
 
 fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
-    let (mut core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
-    core.fleet = run_choice::placement_fleet(&core, &limits);
-    run_choice::account(&mut core, &limits, accounts::Event::Want);
-    run_choice::granted(&mut core, &limits, 1);
-    let env = Env { now: Time::from_nanos(17), wall: Wall::EPOCH, limits };
+    let (core, limits) = briefs::tree_with_sections(&[], tests::limits().brief);
+    let (engine, env, claimed) = claim(core, &limits, guide_limit);
+    let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
+    (engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
+}
+
+fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, Env<Limits>, crate::Claimed) {
+    core.fleet = run_choice::placement_fleet(&core, limits);
+    run_choice::account(&mut core, limits, accounts::Event::Want);
+    run_choice::granted(&mut core, limits, 1);
+    let env = Env { now: Time::from_nanos(17), wall: Wall::EPOCH, limits: *limits };
     let mut engine = Engine::from_core(core);
     hello(&mut engine, &env, FIRST, 0, Box::new([]));
     host(&mut engine, &env, FIRST, host::In::Up(link::LinkUp::Logins { logins: Box::new([]) }));
@@ -177,9 +215,8 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
     journal.committed(commit.number);
     journal.release(&mut released);
     let claimed = released.pop().expect("the durable claim is released");
-    let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
     assert_eq!(claimed.task, RUN.raw());
-    (engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
+    (engine, env, *claimed)
 }
 
 pub(super) fn assigned() -> (Engine, Env<Limits>, Token) {
@@ -229,6 +266,25 @@ fn a_due_advance_appends_the_waiting_placement_through_the_host_port() {
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the same placement appends in order");
     assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
+}
+
+#[test]
+fn a_claimed_review_names_its_requester_executor_and_contract() {
+    let (mut core, limits) = tests::tree_core();
+    let parent = tests::new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
+    let mut review = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(1), None);
+    let contract = tasks::Contract::Verdict {
+        choices: Box::new([tasks::Verdict { code: 7, words: 32, followups: 0, fields: Box::new([]) }]),
+    };
+    review.contract = contract.clone();
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([parent]));
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Task(1), Box::new([review]));
+
+    let (_, _, claimed) = claim(core, &limits, 0);
+    assert_eq!(claimed.requester, tasks::Party::Task(1));
+    let crate::ClaimedRun::Agent { assignment, .. } = claimed.run else { panic!("agent review claim") };
+    assert_eq!(assignment.charter, 1);
+    assert_eq!(assignment.run.contract, contract);
 }
 
 #[test]
@@ -363,8 +419,8 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
                 decision.push_write(write);
             }
             Request::Held(Peer::Resume(resume)) => decision.push_held(resume),
-            Request::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. })))
-            | Request::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) => {
+            Request::Held(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }, _)))
+            | Request::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }, _))) => {
                 panic!("the turn acknowledgement follows durability");
             }
             Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
@@ -384,7 +440,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     for output in &ack {
         if let Request::Held(Peer::Host(
             FIRST,
-            Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: kept, turn: 1 }),
+            Down::Link(link::LinkDown::TurnKept { run: RUN, attempt: kept, turn: 1 }, _),
         )) = output
         {
             assert_eq!(*kept, attempt);
@@ -600,8 +656,10 @@ fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     journal.release(&mut released);
     let ack = step(&mut engine, &env, Event::Resume(released.pop().expect("durable terminal resumes")));
     for output in &ack {
-        if let Request::Held(Peer::Host(FIRST, Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: found }))) =
-            output
+        if let Request::Held(Peer::Host(
+            FIRST,
+            Down::Link(link::LinkDown::Acknowledge { run: RUN, attempt: found }, _),
+        )) = output
         {
             assert_eq!(*found, attempt);
             return;
@@ -721,7 +779,7 @@ fn a_decoded_action_is_decided_and_relayed_once() {
     assert!(released.is_empty());
     let expected = terminal(false, b"Sent");
     let out = step(&mut engine, &env, Event::Hosting(Hosting::Answered { to, answer: Some(expected.clone()) }));
-    let [Request::Held(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] =
+    let [Request::Held(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer, .. }))] =
         &*out.into_boxed()
     else {
         panic!("one relayed answer")
@@ -771,7 +829,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     let resume = ready.pop().expect("one durable resume");
     assert!(ready.is_empty());
     let out = step(&mut engine, &env, Event::Resume(resume)).into_boxed();
-    let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer, .. }))] = out.as_ref()
     else {
         panic!("one relayed answer: {out:?}");
     };
@@ -826,13 +884,130 @@ fn a_roots_run_read_is_answered_now_on_the_hosting_port() {
     });
     assert_eq!(engine::class(&input), Class::New);
     let mut out = step(&mut engine, &env, input);
-    let Some(Request::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer }))) = out.pop() else {
+    let Some(Request::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer, .. }))) = out.pop() else {
         panic!("a run read has an immediate hosting answer");
     };
     assert_eq!((to.into_token(), answered, kind), (reply, key, RunReadKind::RelatedTaskText));
     let Answer::RelatedTaskText(read) = *answer else { panic!("the translated task read") };
     assert!(read.is_ok(), "a run can read its own specification: {read:?}");
     assert!(out.is_empty(), "reading does not write or hold another output");
+}
+
+fn inventory_members(core: &mut crate::Core, env: &Env<Limits>) -> [jig_domain_people::Identity; 2] {
+    use jig_domain_people as people;
+    let owner = core.people.identity(1).expect("fixture owner").clone();
+    let service = people::Identity {
+        key: people::IdentityKey { provider: core.settings.deployment_provider, subject: b"service".as_slice().into() },
+        login: b"service".as_slice().into(),
+        name: b"Service".as_slice().into(),
+    };
+    core.people =
+        people::Domain::new(&env.limits.people, Box::new([]), core.settings.deployment_provider, Box::new([]));
+    core.people.start_restore(env.wall);
+    let people_env = env.with(env.limits.people);
+    let mut out = Queue::uncapped();
+    for record in [
+        people::Stored::Person { number: 1, identity: owner.clone() },
+        people::Stored::Person { number: 2, identity: service.clone() },
+        people::Stored::Roles {
+            project: 1,
+            holdings: Box::new([
+                people::Holding { person: 1, role: people::Role::Owner },
+                people::Holding { person: 2, role: people::Role::Member },
+            ]),
+        },
+    ] {
+        people::step(&mut core.people, &people_env, people::Event::Restore { record }, &mut out);
+        assert!(out.is_empty());
+    }
+    tests::finish_people(&mut core.people, &people_env);
+    [owner, service]
+}
+
+#[test]
+fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
+    use crate::reads::{Answer, Read, Reader, RunReadKind, Standing};
+    use jig_domain_people as people;
+    let (mut engine, env, attempt) = assigned();
+    let [owner, service] = inventory_members(&mut engine.core, &env);
+    // This fixture's reading authority includes the family selected for settings.
+    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"settings inventory");
+    let out = step(
+        &mut engine,
+        &env,
+        Event::Hosting(Hosting::Read {
+            reader: Reader::Run { to, key, standing: Standing::Itself },
+            read: Read::Settings,
+        }),
+    )
+    .into_boxed();
+    let [
+        Request::Now(Peer::Hosting(Assemble::Read {
+            kind: RunReadKind::Settings, answer, settings: Some(facts), ..
+        })),
+    ] = out.as_ref()
+    else {
+        panic!("a run settings read carries inventory facts: {out:?}");
+    };
+    let Answer::Document(document) = answer.as_ref() else { panic!("settings inventory document") };
+    let crate::documents::Document::Settings(document) = document.as_ref() else {
+        panic!("settings inventory document")
+    };
+    assert_eq!(document.newest, engine.core().current.newest());
+    let SettingsFacts::Inventory(facts) = facts.as_ref() else { panic!("inventory facts") };
+    assert_eq!((facts.project, facts.payer), (1, Some(tasks::Payer::Project(1))));
+    let [first, second] = facts.members.as_ref() else { panic!("both project members: {:?}", facts.members) };
+    assert_eq!(
+        (first.person, first.role, first.kind, &first.identity),
+        (1, people::Role::Owner, people::Kind::Person, &owner)
+    );
+    assert_eq!(
+        (second.person, second.role, second.kind, &second.identity),
+        (2, people::Role::Member, people::Kind::Service, &service)
+    );
+    let [model] = facts.models.as_ref() else { panic!("one model offered to the payer: {:?}", facts.models) };
+    assert_eq!((model.name.as_ref(), model.provider.as_ref()), (b"scripted".as_slice(), b"Fake".as_slice()));
+    assert_eq!(model.efforts.as_ref(), [Box::from(b"low".as_slice()), Box::from(b"high".as_slice())]);
+}
+
+#[test]
+fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
+    use crate::reads::{Answer, Read, Reader, RunReadKind, Standing, Why};
+    let (mut engine, env, attempt) = assigned();
+    engine.core.settings.tools.settings = engine.core.settings.tools.read.0;
+    for (scope, scope_exists) in [(1, true), (2, false)] {
+        let (to, key) = admit_staged(&mut engine, &env, attempt, &u32::to_be_bytes(scope));
+        let reply = to.into_token();
+        let setting = crate::settings::Setting::Application { kind: 2, scope, number: 1 };
+        let out = step(
+            &mut engine,
+            &env,
+            Event::Hosting(Hosting::Read {
+                reader: Reader::Run { to: ReplyTo::new(reply), key, standing: Standing::Itself },
+                read: Read::Setting { setting, revision: 0, project: None, proposal: None },
+            }),
+        )
+        .into_boxed();
+        let [
+            Request::Now(Peer::Hosting(Assemble::Read {
+                kind: RunReadKind::Settings,
+                answer,
+                settings: Some(facts),
+                ..
+            })),
+        ] = out.as_ref()
+        else {
+            panic!("a setting read carries rendering facts: {out:?}");
+        };
+        assert_eq!(answer.as_ref(), &Answer::None(Why::Unknown));
+        let SettingsFacts::Setting { project, head, scope_exists: known } = facts.as_ref() else {
+            panic!("setting facts")
+        };
+        assert_eq!((*project, *head, *known), (1, engine.core().current.newest(), scope_exists));
+        step(&mut engine, &env, Event::Hosting(Hosting::Answered { to: ReplyTo::new(reply), answer: None }));
+        engine::reclaim(&mut engine);
+    }
 }
 
 #[test]
@@ -959,7 +1134,8 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
             Event::Hosting(Hosting::Answered { to: ReplyTo::new(token), answer: Some(refusal.clone()) }),
         )
         .into_boxed();
-        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer, .. }))] =
+            out.as_ref()
         else {
             panic!("the root can still answer the original call: {out:?}");
         };
@@ -1000,7 +1176,7 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
 fn assert_refused(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8], expected: Option<SettledCall>) {
     let out = host(engine, env, FIRST, staged(attempt, name)).into_boxed();
     let [
-        Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer })),
+        Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer, .. })),
         Request::Ask(
             CONNECTOR,
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Drop { owner: OWNER }),
@@ -1064,12 +1240,69 @@ fn an_answer_given_at_decode_is_relayed_only_if_admitted() {
             call(attempt, b"n1", false, host::Decoded::Answered(decoded.answer.clone())),
         )
         .into_boxed();
-        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer }))] = out.as_ref()
+        let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt: actual, call, answer, .. }))] =
+            out.as_ref()
         else {
             panic!("one answer, no commit: {out:?}")
         };
         assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"n1".as_slice(), Some(&expected)));
     }
+}
+
+fn live_relay(engine: &mut Engine, env: &Env<Limits>, attempt: Token) -> (Token, RelaySource) {
+    let out = host(
+        engine,
+        env,
+        FIRST,
+        call(attempt, b"relay", false, host::Decoded::Answered(terminal(false, b"ok").answer)),
+    )
+    .into_boxed();
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { run: RUN, attempt, source, .. }))] = out.as_ref() else {
+        panic!("one relay: {out:?}");
+    };
+    (*attempt, *source)
+}
+
+#[test]
+fn a_relay_names_the_live_revision_and_marks_a_superseded_attempt_unowned() {
+    let (mut engine, env, attempt) = assigned();
+    host(
+        &mut engine,
+        &env,
+        FIRST,
+        host::In::Up(link::LinkUp::Piece {
+            run: RUN,
+            attempt,
+            piece: link::Piece {
+                turn: 1,
+                retry: 0,
+                offset: 0,
+                kind: link::LiveKind::Text,
+                bytes: b"live".as_slice().into(),
+            },
+        }),
+    );
+
+    assert_eq!(live_relay(&mut engine, &env, attempt), (attempt, RelaySource::Owned { revision: Some(1) }));
+
+    // The fleet takes a newer claim, fencing the old attempt while its text is still retained.
+    fleet::step(
+        &mut engine.core.fleet,
+        &env.with(env.limits.fleet),
+        fleet::Event::Start {
+            placement: None,
+            grants: Box::new([]),
+            reply_to: ReplyTo::new(RUN),
+            run: RUN,
+            attempt: Token::new(attempt.raw() + 1),
+            workstream: RUN.raw(),
+            assignment: fleet::Assignment { turns: RUN, answered: RUN },
+            kinds: fleet::Kinds::Workers,
+            version: fleet::Version { charter: 1, revision: 1 },
+        },
+        &mut Queue::uncapped(),
+    );
+    assert_eq!(live_relay(&mut engine, &env, attempt), (attempt, RelaySource::Unowned));
 }
 
 fn word(number: u64) -> tasks::Word {
@@ -1236,8 +1469,10 @@ fn ask(attempt: Token, decoded: host::Asked) -> host::In {
 }
 
 fn assert_asked(out: &Request, channel: Channel, attempt: Token, expected: link::AskAnswer) {
-    let Request::Now(Peer::Host(at, Down::Link(link::LinkDown::Asked { run: RUN, attempt: from, number: 1, answer }))) =
-        out
+    let Request::Now(Peer::Host(
+        at,
+        Down::Link(link::LinkDown::Asked { run: RUN, attempt: from, number: 1, answer }, _),
+    )) = out
     else {
         panic!("one numbered ask answer: {out:?}");
     };

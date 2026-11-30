@@ -389,6 +389,13 @@ pub enum Event {
     },
 }
 
+/// The newly admitted worker at this channel's position, with its advertised reply bound.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WorkerAdmission {
+    pub worker: u32,
+    pub reply_bound: Option<u32>,
+}
+
 /// fleet -> parent
 #[derive(PartialEq, Eq, Debug)]
 pub enum Request {
@@ -441,6 +448,7 @@ pub enum Request {
     Sources {
         channel: Token,
         sources: Box<[crate::SourceName]>,
+        admission: Option<WorkerAdmission>,
     },
     Check {
         channel: Token,

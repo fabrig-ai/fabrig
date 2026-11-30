@@ -250,10 +250,12 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
             contract::Ask::Parts(parts::Ask::Claimed { task, attempt, part: part.part }),
         )));
     }
+    let requester = core.tasks.task(task).expect("claimed task").requester;
     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
         task,
         attempt,
         workspace,
+        requester,
         run,
     }))))));
 }
