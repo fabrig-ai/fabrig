@@ -28,6 +28,7 @@ d 700 1000 worker/gitdirs
 d 700 1000 worker/gitdirs/0
 d 700 1000 worker/gitdirs/0/widget
 f 600 1000 worker/gitdirs/0/widget/HEAD
+f 600 1000 worker/gitdirs/0/widget/index
 f 600 1000 worker/gitdirs/0/widget/object-format
 d 700 1000 worker/gitdirs/0/widget/objects
 d 700 1000 worker/gitdirs/0/widget/objects/info
@@ -75,6 +76,7 @@ d 700 1000 worker/workspaces/0/widget/.forgejo/workflows
 f 600 1000 worker/workspaces/0/widget/.forgejo/workflows/check.yml
 d 700 1000 worker/workspaces/0/widget/.git
 f 600 1000 worker/workspaces/0/widget/.git/HEAD
+f 600 1000 worker/workspaces/0/widget/.git/index
 f 600 1000 worker/workspaces/0/widget/.git/object-format
 d 700 1000 worker/workspaces/0/widget/.git/objects
 d 700 1000 worker/workspaces/0/widget/.git/objects/info

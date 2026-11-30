@@ -1488,19 +1488,37 @@ pub fn ordinary_delivery_does_not_bound_goal_plans() {
 }
 
 pub fn design_checks_the_merged_goal_plan() {
-    let (mut world, at, _) = design_start();
+    let (mut world, at, original) = design_start();
     let big = vec![b'x'; 65_537];
     let moved = world.forge.advance(b"forge/temper", b"g", b".goal/big.md", &big);
     world.disk.write(&[at.as_slice(), b"/.goal/plan.md"].concat(), b"plan\n");
     plan_refused(&mut world, moved, b".goal/big.md", Why::FileBytes);
     assert!(matches!(&world.commits[..], [(_, tip, 17, _)] if *tip == translate::commit(moved)), "g merged first");
-    world.disk.remove(&[at.as_slice(), b"/.goal/big.md"].concat());
+
+    let local = [at.as_slice(), b"/.goal/big.md"].concat();
+    world.disk.remove(&local);
+    let refused = world.push(false, false);
+    let [Landing::Explained { fault: Fault::Refused, diagnostic }] = refused.as_ref() else {
+        panic!("deleting g's addition refuses: {refused:?}");
+    };
+    let second = temper_fake_git::id::id(moved);
+    let base = temper_fake_git::id::id(original);
+    let second = std::str::from_utf8(&second).expect("hex commit id");
+    let base = std::str::from_utf8(&base).expect("hex commit id");
+    assert_eq!(diagnostic.output(), format!(
+        "delivery drops what merging {second} brings: .goal/big.md is as their merge base {base} has it; take {second}'s side of each and deliver again"
+    ).as_bytes());
+    assert_eq!(world.push_attempts, 0, "no push was attempted");
+    assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(moved), "g did not move");
+
+    world.disk.write(&local, b"small\n");
     let landed = world.push(false, false);
     let [Landing::Landed { commit }] = &*landed else { panic!("correct and deliver again: {landed:?}") };
     let head = translate::fake(*commit);
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(head));
-    assert_eq!(world.forge.tree(head)[b".goal/plan.md".as_slice()], b"plan\n");
-    assert!(!world.forge.tree(head).contains_key(b".goal/big.md".as_slice()));
+    let tree = world.forge.tree(head);
+    assert_eq!(tree[b".goal/plan.md".as_slice()], b"plan\n");
+    assert_eq!(tree[b".goal/big.md".as_slice()], b"small\n");
     release_heads(&mut world);
 }
 
