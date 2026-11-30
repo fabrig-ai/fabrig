@@ -308,12 +308,12 @@ pub fn fixed(directories: &config::Directories) -> Result<config::Fixed, config:
             config::IdentityProvider { number: 3, kind: config::ProviderKind::Application },
         ])),
         connectors: Some(Box::new([1])),
-        acts: Some(Box::new([jig_domain_people::ActGrant {
+        acts: Some(Box::new([jig_domain_core::people::ActGrant {
             connector: 1,
             may: Box::new([
-                jig_domain_people::ActKind::RemoveProject,
-                jig_domain_people::ActKind::RemoveAccount,
-                jig_domain_people::ActKind::Adopt,
+                jig_domain_core::people::ActKind::RemoveProject,
+                jig_domain_core::people::ActKind::RemoveAccount,
+                jig_domain_core::people::ActKind::Adopt,
             ]),
         }])),
         projects: Some(Box::new([])),
@@ -405,7 +405,7 @@ fn engine_over_and_stock(
             problems.push(Path::root().member(name), config::What::Fixed);
         }
     }
-    if !jig_domain_views::valid(&temper_engine_domain::views_for(base.clients.streams)) {
+    if !jig_domain_core::views::valid(&temper_engine_domain::views_for(base.clients.streams)) {
         problems.push(
             Path::root().member(b"limits").member(b"overrides").member(b"clients.streams"),
             config::What::Because(

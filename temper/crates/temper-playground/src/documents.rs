@@ -230,7 +230,7 @@ fn stock_chat_payload() -> u64 {
         let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
         let owner = &policy.roles.iter().find(|role| role.number == 0).expect("stock owner role").authority;
         let authority = jig_domain_core::authority_to_people(owner).expect("stock owner authority");
-        let authority_bytes = jig_domain_people::authority_bytes(&authority).expect("stock authority fits");
+        let authority_bytes = jig_domain_core::people::authority_bytes(&authority).expect("stock authority fits");
         let story: serde_json::Value = serde_json::from_slice(crate::stories::A.llm).expect("story A scripts");
         let cue_bytes = story["asked"]
             .as_array()
@@ -544,7 +544,7 @@ pub fn given_with(document: &Configuration, stock: bool, read_wait: bool) -> tem
     if read_wait {
         defaults.charters[0].policy.waiting = skein_lib::Duration::from_millis(u64::from(CHAT_WAIT_MS));
     } else if document["world_settings"]["playground"] != true {
-        defaults.templates[0].flags.ended_by = jig_domain_tasks::EndedBy::Result;
+        defaults.templates[0].flags.ended_by = jig_domain_core::tasks::EndedBy::Result;
     }
     let seed = engine.projects.first().expect("world policy");
     let number = if stock {
@@ -571,12 +571,13 @@ pub fn given_with(document: &Configuration, stock: bool, read_wait: bool) -> tem
         let seed = engine.projects.first().expect("repository seed");
         defaults.rules.ceiling = seed.policy.ceiling.clone();
         defaults.rules.maximum_run_spend = PRODUCER_SPEND;
-        let pairs = IMPLICATIONS.map(|implies| jig_domain_authority::Implication {
+        let pairs = IMPLICATIONS.map(|implies| jig_domain_core::authority::Implication {
             connector: FORGE_CONNECTOR,
             kind: GRANT_KINDS[0],
             implies,
         });
-        defaults.rules.implies = jig_domain_authority::Implies::new(Box::new(pairs), 2).expect("fixture implications");
+        defaults.rules.implies =
+            jig_domain_core::authority::Implies::new(Box::new(pairs), 2).expect("fixture implications");
         let charter = &mut defaults.charters[0];
         charter.policy.inspect = true;
         charter.policy.modify = true;

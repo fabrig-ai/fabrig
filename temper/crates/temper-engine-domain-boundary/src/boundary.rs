@@ -4,16 +4,16 @@ use crate::HostRequest;
 pub use crate::approvals::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, YourReview};
 use crate::{Delivery, Key, Range, Record, Write};
 use alloc::boxed::Box;
-use jig_domain_accounts as accounts;
-use jig_domain_brief as brief;
 use jig_domain_core as core;
+use jig_domain_core::accounts;
+use jig_domain_core::brief;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::people;
+use jig_domain_core::tasks;
+use jig_domain_core::views;
 use jig_domain_core::{ProcedureStep, RunCharter};
 use jig_domain_host as host;
 use jig_domain_link::Grant;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
-use jig_domain_views as views;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
 
@@ -381,7 +381,7 @@ pub enum Fact {
         tool: Box<[u8]>,
         layer: &'static str,
         reason: &'static str,
-        findings: Box<[jig_domain_authority::Finding]>,
+        findings: Box<[jig_domain_core::authority::Finding]>,
         error: Option<skein_forge::api::Error>,
         job: Option<skein_forge::api::JobAttempt>,
     },
@@ -423,7 +423,7 @@ pub enum Fact {
     StepRefused {
         task: u64,
         step: u64,
-        problem: jig_domain_tasks::Problem,
+        problem: tasks::Problem,
     },
 }
 

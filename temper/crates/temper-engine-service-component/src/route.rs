@@ -589,7 +589,7 @@ pub(crate) fn job_assignment(
 pub(crate) fn refuse(
     engine: &mut Engine,
     channel: skein_lib::Token,
-    hello: Option<jig_domain_fleet::HelloRefused>,
+    hello: Option<jig_domain_core::fleet::HelloRefused>,
 ) -> jig_protocol_engine_workers::Event {
     let text = refusal::text(hello);
     if engine.last_hello_refusal.as_deref() != Some(text.as_ref()) {

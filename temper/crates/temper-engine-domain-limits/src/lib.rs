@@ -3,15 +3,15 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 use alloc::boxed::Box;
-use jig_domain_accounts as accounts;
-use jig_domain_authority as authority;
-use jig_domain_brief as brief;
+use jig_domain_core::accounts;
+use jig_domain_core::authority;
+use jig_domain_core::brief;
+use jig_domain_core::fleet;
+use jig_domain_core::notes;
+use jig_domain_core::people;
+use jig_domain_core::tasks;
+use jig_domain_core::views;
 use jig_domain_core::{Model, RunCharter, RunPolicy};
-use jig_domain_fleet as fleet;
-use jig_domain_notes as notes;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
-use jig_domain_views as views;
 use skein_lib::Env;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_store::loads;
@@ -312,7 +312,7 @@ pub fn run_policy_bound(policy: &RunPolicy, limits: &Limits) -> Option<u64> {
         u64::from(tasks::MODELS).checked_mul(
             u64::try_from(size_of::<Option<u32>>())
                 .ok()?
-                .checked_add(u64::try_from(size_of::<jig_domain_authority::AccountBinding>()).ok()?)?,
+                .checked_add(u64::try_from(size_of::<authority::AccountBinding>()).ok()?)?,
         )?,
     )
 }
@@ -325,7 +325,7 @@ pub fn run_charter_bytes(charter: &RunCharter) -> Option<u64> {
         )?
         .checked_add(
             skein_lib::len_u64(charter.accounts.len())
-                .checked_mul(u64::try_from(size_of::<jig_domain_authority::AccountBinding>()).ok()?)?,
+                .checked_mul(u64::try_from(size_of::<authority::AccountBinding>()).ok()?)?,
         )?;
     match &charter.contract {
         tasks::Contract::Report { .. } | tasks::Contract::Job { .. } => {}

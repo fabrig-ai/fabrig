@@ -6,8 +6,8 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
+use jig_domain_core::tasks::{REASON_NAMES, Reasons};
 use jig_domain_core::{Charter, ToolFamilies};
-use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Decimal, Writer};
 
 /// A run's least brief room (temper/docs/design/domain/agent/tools.md).
@@ -417,7 +417,7 @@ fn words(parts: &[&[u8]], figures: &[usize]) -> Box<[u8]> {
 /// Whether a charter offers only the asking family's tools and optional settings
 /// (temper/docs/design/domain/agent/tools.md).
 #[must_use]
-pub fn asking(tools: jig_domain_tasks::Tools) -> bool {
+pub fn asking(tools: jig_domain_core::tasks::Tools) -> bool {
     let families = ToolFamilies::JIG;
     tools.0 & families.ask.0 != 0 && tools.0 & !(families.ask.0 | families.settings) == 0
 }

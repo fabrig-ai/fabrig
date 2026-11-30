@@ -113,26 +113,26 @@ fn me(
         .expect("person heading");
     let current_period = match &project.current_period {
         Some(ledger) => match ledger.source {
-            jig_domain_tasks::Funder::Period { period, .. } => Some(period),
-            jig_domain_tasks::Funder::Task(_)
-            | jig_domain_tasks::Funder::Pool { .. }
-            | jig_domain_tasks::Funder::Recurring { .. } => None,
+            jig_domain_core::tasks::Funder::Period { period, .. } => Some(period),
+            jig_domain_core::tasks::Funder::Task(_)
+            | jig_domain_core::tasks::Funder::Pool { .. }
+            | jig_domain_core::tasks::Funder::Recurring { .. } => None,
         },
         None => None,
     };
     let mut pool = None;
     for ledger in &project.pools {
         match ledger.source {
-            jig_domain_tasks::Funder::Pool { person: owner, period, .. }
+            jig_domain_core::tasks::Funder::Pool { person: owner, period, .. }
                 if owner == person && Some(period) == current_period && !ledger.closed =>
             {
                 pool = Some(ledger);
                 break;
             }
-            jig_domain_tasks::Funder::Pool { .. }
-            | jig_domain_tasks::Funder::Task(_)
-            | jig_domain_tasks::Funder::Recurring { .. }
-            | jig_domain_tasks::Funder::Period { .. } => {}
+            jig_domain_core::tasks::Funder::Pool { .. }
+            | jig_domain_core::tasks::Funder::Task(_)
+            | jig_domain_core::tasks::Funder::Recurring { .. }
+            | jig_domain_core::tasks::Funder::Period { .. } => {}
         }
     }
     let pool_text = match pool {
@@ -221,10 +221,10 @@ fn project_text(
     match &project.current_period {
         Some(period) => {
             let period_number = match period.source {
-                jig_domain_tasks::Funder::Period { period, .. } => number(period),
-                jig_domain_tasks::Funder::Pool { .. }
-                | jig_domain_tasks::Funder::Task(_)
-                | jig_domain_tasks::Funder::Recurring { .. } => b"not read".as_slice().into(),
+                jig_domain_core::tasks::Funder::Period { period, .. } => number(period),
+                jig_domain_core::tasks::Funder::Pool { .. }
+                | jig_domain_core::tasks::Funder::Task(_)
+                | jig_domain_core::tasks::Funder::Recurring { .. } => b"not read".as_slice().into(),
             };
             let began = match period.began {
                 Some(wall) => time(wall),
@@ -656,8 +656,8 @@ fn task_text(
         | d::PhaseLine::Ended => {}
     }
     let requester = match task.requester {
-        jig_domain_tasks::Party::Person(n) => words::person(n, names),
-        jig_domain_tasks::Party::Task(n) => {
+        jig_domain_core::tasks::Party::Person(n) => words::person(n, names),
+        jig_domain_core::tasks::Party::Task(n) => {
             let mut label = join(&[b"task ", &number(n)]);
             for chip in &task.lineage {
                 if chip.number == n {
@@ -667,7 +667,7 @@ fn task_text(
             }
             label
         }
-        jig_domain_tasks::Party::Deployment { .. } => b"the deployment".as_slice().into(),
+        jig_domain_core::tasks::Party::Deployment { .. } => b"the deployment".as_slice().into(),
     };
     lines
         .push(join(&[

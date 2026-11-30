@@ -12,16 +12,9 @@ doctest = false
 
 [dependencies]
 jig-domain-contract.workspace = true
-jig-domain-accounts.workspace = true
-jig-domain-authority.workspace = true
-jig-domain-brief.workspace = true
 jig-domain-core.workspace = true
-jig-domain-fleet.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
-jig-domain-views.workspace = true
 skein-forge.workspace = true
 skein-lib.workspace = true
 skein-push.workspace = true
@@ -35,6 +28,9 @@ temper-engine-domain-views.workspace = true
 temper-engine-domain-ways.workspace = true
 
 [dev-dependencies]
+jig-domain-people.workspace = true
+jig-domain-authority.workspace = true
+jig-domain-accounts.workspace = true
 temper-engine-step-kit.workspace = true
 
 [lints]

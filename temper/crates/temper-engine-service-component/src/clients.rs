@@ -4,7 +4,7 @@
 use crate::settings::Seeds;
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_people as people;
+use jig_domain_core::people;
 use jig_protocol_config::{self as config, Path, Problems, What};
 use jig_protocol_engine_clients as kit;
 pub use jig_protocol_engine_clients::LINK_SECRET_BYTES;

@@ -9,7 +9,6 @@ publish.workspace = true
 
 [dependencies]
 temper-config-shell.workspace = true
-jig-domain-people.workspace = true
 temper-service-shell.workspace = true
 temper-engine-shell.workspace = true
 temper-engine-service.workspace = true
@@ -62,6 +61,7 @@ skein-kv.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+jig-domain-people.workspace = true
 smith-agent-document.workspace = true
 temper-box-kit.workspace = true
 temper-service-core.workspace = true

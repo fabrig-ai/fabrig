@@ -6,8 +6,8 @@ use crate::way_share::{self, Source};
 use crate::way_toml::{File, line, member, name_words, repeated, unknown};
 use crate::{AgentCharter, ComposedPart, ContractKind, Edge, Executor, Holding, Landing, Producer, Recipe, Wake};
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
-use jig_domain_tasks::{REASON_NAMES, Reasons};
+use jig_domain_core_vocabulary::people::settings::is_name;
+use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
 use skein_lib::{List, bytes};
 use skein_toml::{Table, Value, ValueKind};
 

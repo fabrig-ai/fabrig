@@ -19,17 +19,19 @@ pub fn stock(deployment: &super::Configuration) -> Value {
     let p = &c.policy;
     let charter = json!({"number":c.number,"rest":c.rest,"documents":[],"instructions":text(&p.instructions),"model":model(&p.model),"alternatives":p.alternatives.iter().map(model).collect::<Vec<_>>(),
         "waiting":p.waiting.as_nanos(),"resume":p.resume,"turns":p.turns,"time":p.time.as_nanos(),"reserve_turns":p.reserve_turns,"reserve_time":p.reserve_time.as_nanos(),
-        "inspect":p.inspect,"modify":p.modify,"shell":p.shell,"agents":p.agents,"call_timeout":p.call_timeout.as_nanos(),"hosts":match c.hosts { jig_domain_fleet::Kinds::Workers=>"workers",jig_domain_fleet::Kinds::Engine=>"engine",jig_domain_fleet::Kinds::Both=>"both" },"spend":c.spend});
+        "inspect":p.inspect,"modify":p.modify,"shell":p.shell,"agents":p.agents,"call_timeout":p.call_timeout.as_nanos(),"hosts":match c.hosts { jig_domain_core::fleet::Kinds::Workers=>"workers",jig_domain_core::fleet::Kinds::Engine=>"engine",jig_domain_core::fleet::Kinds::Both=>"both" },"spend":c.spend});
     let t = &defaults.templates[0];
-    let jig_domain_people::TemplateExecutor::Charter(executor) = t.executor else { panic!("stock chat executor") };
-    let jig_domain_tasks::Contract::Report { words } = t.contract else { panic!("stock chat report") };
-    let jig_domain_people::TemplateBudget::AsAllowed { cap } = t.budget else { panic!("stock chat budget") };
-    assert_eq!(t.deadline, jig_domain_people::TemplateDeadline::None);
+    let jig_domain_core::people::TemplateExecutor::Charter(executor) = t.executor else {
+        panic!("stock chat executor")
+    };
+    let jig_domain_core::tasks::Contract::Report { words } = t.contract else { panic!("stock chat report") };
+    let jig_domain_core::people::TemplateBudget::AsAllowed { cap } = t.budget else { panic!("stock chat budget") };
+    assert_eq!(t.deadline, jig_domain_core::people::TemplateDeadline::None);
     assert!(t.llm.is_none());
     let template = json!({"number":t.number,"shown":text(&t.shown),"executor":{"charter":executor},"contract":{"report":{"words":words}},"shallower":t.shallower,
         "budget":{"as_allowed":{"cap":cap}},"deadline":"none","tracked":t.tracked,"label":t.label,"grace":t.grace.map(skein_lib::Duration::as_nanos),"llm":null,
-        "flags":{"conversation":t.flags.conversation,"listed":t.flags.listed,"retention":match t.flags.retention { jig_domain_tasks::Retention::Kept=>"kept",jig_domain_tasks::Retention::ForgottenOnceRead=>"forgotten_once_read" },
-        "ended_by":match t.flags.ended_by { jig_domain_tasks::EndedBy::Requester=>"requester",jig_domain_tasks::EndedBy::Standing=>"standing",jig_domain_tasks::EndedBy::Result | jig_domain_tasks::EndedBy::Closer(_)=>"result" }}});
+        "flags":{"conversation":t.flags.conversation,"listed":t.flags.listed,"retention":match t.flags.retention { jig_domain_core::tasks::Retention::Kept=>"kept",jig_domain_core::tasks::Retention::ForgottenOnceRead=>"forgotten_once_read" },
+        "ended_by":match t.flags.ended_by { jig_domain_core::tasks::EndedBy::Requester=>"requester",jig_domain_core::tasks::EndedBy::Standing=>"standing",jig_domain_core::tasks::EndedBy::Result | jig_domain_core::tasks::EndedBy::Closer(_)=>"result" }}});
     json!({"charter":charter,"template":template})
 }
 /// A setting update in ctl's JSON vocabulary.
@@ -261,7 +263,7 @@ fn landing_rules(values: &Value) -> Box<[temper_engine_domain::LandingRule]> {
                     .unwrap_or_default(),
                 connector: 1,
                 kind: 4,
-                pattern: jig_domain_authority::Pattern {
+                pattern: jig_domain_core::authority::Pattern {
                     segments: pattern["segments"]
                         .as_array()
                         .expect("world segments")
@@ -269,9 +271,9 @@ fn landing_rules(values: &Value) -> Box<[temper_engine_domain::LandingRule]> {
                         .map(|segment| segment.as_str().expect("world segment").as_bytes().into())
                         .collect(),
                     last: if pattern["last"] == "exact" {
-                        jig_domain_authority::Last::Exact(word)
+                        jig_domain_core::authority::Last::Exact(word)
                     } else {
-                        jig_domain_authority::Last::Open(word)
+                        jig_domain_core::authority::Last::Open(word)
                     },
                 },
                 enforce: rule["enforce"].as_bool().expect("world rule enforce"),
@@ -348,9 +350,9 @@ fn strip_engine(engine: &mut Value) {
 /// The worlds' typed seeds, independent of the startup document.
 pub fn seed_configuration(engine: &mut jig_protocol_config::Engine, document: &super::Configuration) {
     if document["world_settings"]["adopt_only"] == true {
-        engine.acts = Box::new([jig_domain_people::ActGrant {
+        engine.acts = Box::new([jig_domain_core::people::ActGrant {
             connector: 1,
-            may: Box::new([jig_domain_people::ActKind::Adopt]),
+            may: Box::new([jig_domain_core::people::ActKind::Adopt]),
         }]);
     }
     if document["world_settings"]["empty_projects"] == true || document["world_settings"]["playground"] == true {
@@ -369,7 +371,7 @@ pub fn seed_projects(engine: &mut jig_protocol_config::Engine, projects: Box<[ji
         .owners
         .iter()
         .flat_map(|owner| {
-            projects.iter().map(|project| jig_domain_people::InitialOwner {
+            projects.iter().map(|project| jig_domain_core::people::InitialOwner {
                 project: project.number,
                 identity: owner.identity.clone(),
             })

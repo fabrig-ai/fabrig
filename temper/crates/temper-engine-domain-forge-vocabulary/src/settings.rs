@@ -637,7 +637,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
     let numbers = match kind {
         Kind::DeploymentRules | Kind::ProjectRules => bounds.landing_rules,
         Kind::Charters => 2,
-        Kind::CharterWords | Kind::TemplateGoal => jig_domain_people::NUMBERS,
+        Kind::CharterWords | Kind::TemplateGoal => jig_domain_core_vocabulary::people::NUMBERS,
         Kind::ProjectLanding
         | Kind::ProjectGates
         | Kind::ProjectQuestions
@@ -755,7 +755,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
         },
         Kind::Charters => {
             return match &item.value {
-                Some(Value::Charter(charter)) if *charter > 0 && *charter <= jig_domain_people::NUMBERS => Ok(()),
+                Some(Value::Charter(charter))
+                    if *charter > 0 && *charter <= jig_domain_core_vocabulary::people::NUMBERS =>
+                {
+                    Ok(())
+                }
                 Some(Value::Charter(_)) | None => Err(Refusal::Charter),
                 Some(
                     Value::Dependency(_)

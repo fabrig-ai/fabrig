@@ -2,7 +2,7 @@
 //! is feedback to Smith's LLM, never a root decision (domain/agent/tools.md).
 
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core::tasks;
 use skein_lib::{Duration, List, Overflow, Wall, Writer, bytes};
 use smith_domain_run as run;
 use temper_engine_domain as engine;
@@ -40,7 +40,7 @@ const FAMILIES: jig_domain_core::ToolFamilies = jig_domain_core::ToolFamilies::J
 #[derive(Clone, Copy)]
 pub(crate) enum Offer {
     Every,
-    Family(jig_domain_authority::Tools),
+    Family(jig_domain_core::authority::Tools),
     Settings { asking: bool },
     Asking,
 }
@@ -72,7 +72,7 @@ impl Offer {
     }
 }
 
-fn family_name(family: jig_domain_authority::Tools) -> &'static [u8] {
+fn family_name(family: jig_domain_core::authority::Tools) -> &'static [u8] {
     if family == FAMILIES.delegate {
         b"delegate"
     } else if family == FAMILIES.message {
@@ -870,7 +870,7 @@ fn recipe(value: &Value) -> Result<Option<Box<[u8]>>, Problem> {
 fn optional_name(value: &Value, field: &'static [u8]) -> Result<Option<Box<[u8]>>, Problem> {
     let Some(value) = value.field(field)? else { return Ok(None) };
     let name = value.text(field)?;
-    if !jig_domain_people::settings::is_name(&name) {
+    if !jig_domain_core::people::settings::is_name(&name) {
         return Err(Problem::Range(field));
     }
     Ok(Some(name))

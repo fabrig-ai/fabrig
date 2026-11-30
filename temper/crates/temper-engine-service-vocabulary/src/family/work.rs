@@ -1,6 +1,6 @@
 //! The wire's starts, moves and ways (temper/docs/design/domain/ways/README.md, 11).
 use alloc::boxed::Box;
-use jig_domain_tasks::TemplateBudget;
+use jig_domain_core::tasks::TemplateBudget;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::{self as w, Record};
 use temper_engine_domain as root;

@@ -4,9 +4,9 @@
 //! temper/docs/design/domain/forge/branches.md).
 use crate as forge;
 use crate::routing::{append, decimal};
-use jig_domain_authority as authority;
+use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::effects::connector::EffectDescription;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 
 pub fn findings(words: &mut List<u8>, findings: &[authority::Finding]) {
