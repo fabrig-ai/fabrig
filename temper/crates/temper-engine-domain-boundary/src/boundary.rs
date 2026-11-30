@@ -578,53 +578,10 @@ pub enum ForgeRead {
         key: u64,
     },
 }
-/// Reads of a work's documents (temper/docs/design/domain/documents/README.md, 8).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum DocumentsRead {
+pub use temper_engine_domain_views::documents::{
+    DocumentsCommit, DocumentsRead, DocumentsSummary, DocumentsVersion, DocumentsVersionsPage, LinkedDocument,
     TaskDetails,
-    Show { at: Option<Box<[u8]>> },
-    Versions { page: u32 },
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct TaskDetails {
-    pub copy: Option<Box<forge::CopyView>>,
-    pub documents: Option<DocumentsSummary>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct DocumentsSummary {
-    pub reference: Box<[u8]>,
-    pub head: Option<skein_forge::api::Commit>,
-    pub saved: Option<forge::CopySaveView>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct DocumentsVersion {
-    pub commit: skein_forge::api::Commit,
-    pub kept: bool,
-    pub files: Box<[LinkedDocument]>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct LinkedDocument {
-    pub name: Box<[u8]>,
-    pub bytes: Box<[u8]>,
-    pub link: Box<[u8]>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct DocumentsCommit {
-    pub commit: skein_forge::api::Commit,
-    pub time: u64,
-    pub subject: Box<[u8]>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct DocumentsVersionsPage {
-    pub commits: Box<[DocumentsCommit]>,
-    pub more: bool,
-}
+};
 
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

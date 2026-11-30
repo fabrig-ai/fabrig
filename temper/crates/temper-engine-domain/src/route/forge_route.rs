@@ -1191,19 +1191,7 @@ fn goal_draft(words: &[u8]) -> Option<Box<[u8]>> {
 }
 
 fn tracked_ancestor(domain: &Domain, requester: tasks::Party) -> Option<u64> {
-    let mut next = requester;
-    for _ in 0..=domain.limits.tasks.depth {
-        let task = match next {
-            tasks::Party::Task(task) => task,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return None,
-        };
-        let row = domain.engine.core().tasks.task(task)?;
-        if row.tracked.is_some() && !tasks::gathering::executor(row.executor) {
-            return Some(task);
-        }
-        next = row.requester;
-    }
-    None
+    temper_engine_domain_views::closer::tracked_ancestor(domain.tasks(), domain.limits.tasks.depth, requester)
 }
 
 /// An older task can read a newly adopted repository without acquiring its run branch.
