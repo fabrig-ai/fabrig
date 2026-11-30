@@ -1,7 +1,8 @@
 //! Root-configured admission and edge limits (domain/tasks/README.md, section 5).
 use crate::{Class, Retries};
 
-/// Maximum fields in one verdict, equal to the settings-v3 schema's `list 512` ceiling
+/// Maximum fields in one verdict, equal to the `list 512` ceiling in
+/// `jig/crates/jig-protocol-store-settings/schema/settings-v3.schema`
 /// (domain/tasks/README.md, section 6).
 pub const VERDICT_FIELDS: u32 = 512;
 

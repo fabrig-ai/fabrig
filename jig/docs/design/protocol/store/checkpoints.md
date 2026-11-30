@@ -81,7 +81,7 @@ it. A checkpoint inside it, laid out as a stopped deployment's directory
 
 `checkpoint`, written by io's durable replace (`Store`, expecting no
 file), a versioned record of the component's own schema, added to
-`component-v3.schema` in place beside `Manifest`, as `Manifest` was
+`jig/crates/jig-protocol-store-families/schema/component-v3.schema` in place beside `Manifest`, as `Manifest` was
 (`records.md`, 1):
 
 ```

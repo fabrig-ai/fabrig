@@ -166,7 +166,7 @@ skein-io                        files: the ring, or the simulator's disk
 - **The manifest,** a file per generation, written by io's durable
   replace into the generation's directory before `active` names it,
   and never changed: a record of the component's own schema
-  (`Manifest`, beside the format row in `component-v3.schema`, `records.md`, 3),
+  (`Manifest`, beside the format row in `jig/crates/jig-protocol-store-families/schema/component-v3.schema`, `records.md`, 3),
   encoded and versioned as every record. It names:
   - `generation`, the generation's number, and `from`, the one it was
     upgraded from, none for a first start's or a restored generation's;

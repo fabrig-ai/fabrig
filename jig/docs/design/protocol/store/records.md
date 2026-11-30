@@ -326,7 +326,7 @@ settings (decided 2026-11-03).
   number per owner whose records the store keeps: jig's, the
   application's, skein's (its OAuth records in the secrets' store) and
   smith's (its turns' fields, `transcripts.md`, 1). They are fields of the component's
-  `Format` in `component-v3.schema`. A build whose shell hands no set
+  `Format` in `jig/crates/jig-protocol-store-families/schema/component-v3.schema`. A build whose shell hands no set
   for an owner writes none. A level is its owner's set's `level`, held
   explicitly (`opening-owners.md`, 1): jig's 6, temper's 14, skein's and smith's
   0. No binary moves a level: a registered family changes by
@@ -381,7 +381,7 @@ settings (decided 2026-11-03).
   store's values are at is the registry's. A store that holds values and no registry is refused
   (`layouts.md`, 5.1).
 - **The floor,** in a row of its own beside it (`Floor`, the
-  component's, in `component-v3.schema` at `00 0d`): the oldest store this build's code still
+  component's, in `jig/crates/jig-protocol-store-families/schema/component-v3.schema` at `00 0d`): the oldest store this build's code still
   serves, by number, and the build that wrote the row (temper's
   `draft/archive/store-floor.md`, section 3):
 

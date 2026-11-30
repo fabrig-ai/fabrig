@@ -61,7 +61,7 @@ fn a_task_records_label_flags_and_last_activity_read_back() {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
-// TaskInterests.subscriptions in tasks-v13.schema.
+// TaskInterests.subscriptions in `jig/crates/jig-protocol-store-tasks/schema/tasks-v13.schema`.
 const SUBSCRIPTIONS_CEILING: u32 = 64;
 
 fn record_with_subscriptions(count: u32) -> domain::Stored {

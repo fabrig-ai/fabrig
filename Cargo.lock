@@ -2239,6 +2239,7 @@ dependencies = [
  "skein-lib",
  "skein-oauth",
  "skein-rows",
+ "skein-scratch",
  "skein-sim",
  "smith-transcript",
 ]
@@ -2248,7 +2249,9 @@ name = "jig-protocol-store-core"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2256,7 +2259,9 @@ name = "jig-protocol-store-families"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2282,7 +2287,9 @@ name = "jig-protocol-store-people"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2305,8 +2312,10 @@ dependencies = [
  "jig-protocol-store-settings",
  "jig-protocol-store-tasks",
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
  "skein-rows",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2314,7 +2323,9 @@ name = "jig-protocol-store-settings"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -2322,7 +2333,9 @@ name = "jig-protocol-store-tasks"
 version = "0.0.0"
 dependencies = [
  "skein-codec",
+ "skein-codegen",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
