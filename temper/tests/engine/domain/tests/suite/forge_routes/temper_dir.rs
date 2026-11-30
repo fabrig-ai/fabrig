@@ -5,7 +5,7 @@ use super::*;
 use temper_engine_domain_forge_change::{Repair, State};
 
 // Exercise sign-off on a method that passes the judgement (temper/docs/design/protocol/way-file.md, 2 and 9).
-const METHOD: &[(&[u8], &[u8])] = &[
+pub(super) const METHOD: &[(&[u8], &[u8])] = &[
     (b".temper/ways.toml", b"offer = ['pair']\n"),
     (
         b".temper/ways/pair.toml",

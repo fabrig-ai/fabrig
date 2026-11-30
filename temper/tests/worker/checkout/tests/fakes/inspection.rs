@@ -186,7 +186,11 @@ fn locks_find_trusted_workspaces_but_pass_after_a_timeout() {
         );
         f.disk.remove(path);
     }
-    f.step(Event::Push { hold, message: Message { title: b"Change".as_slice().into(), body: Box::new([]) } });
+    f.step(Event::Push {
+        way: None,
+        hold,
+        message: Message { title: b"Change".as_slice().into(), body: Box::new([]) },
+    });
     let (owner, _, deadline) = f.operations.pop_front().expect("commit in flight");
     f.step(Event::Abort { hold });
     assert!(

@@ -182,6 +182,15 @@ fn positive_change(world: &mut World, repair: bool) -> Result<(), Violation> {
     let chat = world.peers.assignments[0].task;
     if world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(chat)))) {
         scenarios::wake(world, chat)?;
+        wait(world, |world| scenarios::chat_parked(world, chat))?;
+        scenarios::ask(
+            world,
+            81,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task: chat, reason: Box::new([]), grace: None },
+            ),
+        );
         wait(world, |world| {
             world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(chat))))
         })?;

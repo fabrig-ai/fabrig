@@ -2,7 +2,8 @@
 use super::{Domain, Limits, forge, people, tasks};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Writer, bytes};
-use temper_engine_domain_ways::work::change;
+use temper_engine_domain_ways::work::{change, offers::exits};
+use temper_protocol_temper_dir::{ExitKind, Take};
 
 pub(super) fn read(
     domain: &Domain,
@@ -24,12 +25,15 @@ pub(super) fn read(
         return None;
     }
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
+    view.exits = read_exits(domain, holder.project);
     if let Some(offer) = &mut view.offer
-        && let Some(text) = super::land_offer::offer_change_text(domain, holder)
+        && offer.way.is_none()
+        && offer.prompt.is_none()
+        && let Some(text) = super::land_offer::legacy_change_text(domain, holder)
         && let Some(context) = domain.tasks().run_context(task)
         && let Some(recorded) = change::read(core, &context, text, None, domain.forge.charters().review)
     {
-        offer.waits = Some(landing_waits(&recorded.way.landing));
+        offer.prompt = Some(landing_waits(&recorded.way.landing));
     }
     let mut asks = List::with_capacity(2);
     if let Some(holder_ask) = ask(domain.tasks(), holder) {
@@ -45,6 +49,37 @@ pub(super) fn read(
     view.state = state(copy, &holder.phase, !asks.is_empty());
     view.asks = asks.into_boxed();
     Some(Box::new(view))
+}
+
+fn read_exits(domain: &Domain, project: u32) -> Box<[forge::CopyExitView]> {
+    let Ok(catalogue) = super::work::catalog(domain, project) else { return Box::default() };
+    let Ok(exits) = exits(&catalogue) else { return Box::default() };
+    let mut view = List::with_capacity(u32::try_from(exits.len()).expect("bounded exits"));
+    for exit in exits {
+        let kind = match exit.kind {
+            ExitKind::Landing => forge::CopyExitKind::Landing,
+            ExitKind::Delegate => forge::CopyExitKind::Delegate,
+        };
+        let mut takes = List::with_capacity(4);
+        for take in exit.takes {
+            let take = match take {
+                Take::Diff => forge::CopyExitTake::Diff,
+                Take::Branch => forge::CopyExitTake::Branch,
+                Take::Words => forge::CopyExitTake::Words,
+                Take::Documents => forge::CopyExitTake::Documents,
+            };
+            takes.push(take).expect("one of four inputs");
+        }
+        view.push(forge::CopyExitView {
+            name: exit.name,
+            kind,
+            headline: exit.headline,
+            line: exit.line,
+            takes: takes.into_boxed(),
+        })
+        .expect("one row per exit");
+    }
+    view.into_boxed()
 }
 
 fn ask(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<forge::CopyAsk> {

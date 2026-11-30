@@ -1,17 +1,26 @@
 //! A landing rule's card reads the forge's current rules
 //! (temper/docs/design/domain/forge/change/gates.md, 3 and temper/docs/design/domain/forge/change/branch-path.md).
-use super::{fact, not_drawn};
-use crate::{Domain, ways};
+use super::{Core, fact, forge, inputs, not_drawn, ways};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge::{GateLast, GatePattern, JudgeFreshness, settings};
 
-pub(super) fn draw(domain: &Domain, project: u32, party: u64, kind: u32, number: u32) -> ways::View {
-    let rules = domain.forge.landing_rules(project);
+/// Draw the rule with the requested scope and number.
+#[must_use]
+pub fn rule_card(
+    core: &Core,
+    forge: &forge::Domain,
+    connector: u16,
+    project: u32,
+    party: u64,
+    kind: u32,
+    number: u32,
+) -> ways::View {
+    let rules = forge.landing_rules(project);
     let scope = if kind == 1 { 0 } else { project };
     for held in &rules {
         if held.scope == scope && held.number == number {
-            let inputs = super::super::inputs(domain, project, party, &[], None, None);
+            let inputs = inputs(core, forge, connector, project, party, &[], None, None);
             return ways::View::Rule { kind, number, card: card(&held.rule, kind, number, &inputs) };
         }
     }

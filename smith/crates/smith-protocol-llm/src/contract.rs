@@ -193,7 +193,9 @@ fn fields_schema(json: &mut Encoder, fields: &[run::outcome::FieldRule]) {
     json.key(b"required");
     json.array_start();
     for field in fields {
-        json.string(&field.name);
+        if !field.optional {
+            json.string(&field.name);
+        }
     }
     json.array_end();
     json.object_end();

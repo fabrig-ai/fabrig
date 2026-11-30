@@ -21,7 +21,7 @@ fn fields(settings: &Settings, key: &str) -> Result<Box<[outcome::FieldRule]>, R
             .and_then(Value::as_integer)
             .and_then(|value| u32::try_from(value).ok())
             .ok_or_else(|| input::refuse(settings, key, "field maximum is required"))?;
-        fields.push(outcome::FieldRule { name: name.as_bytes().into(), max });
+        fields.push(outcome::FieldRule { optional: false, name: name.as_bytes().into(), max });
     }
     Ok(fields.into_boxed_slice())
 }

@@ -1,17 +1,25 @@
-//! Land this, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
-use super::{Decision, Domain, Limits, core, forge, forge_route, opened, people, tasks, work::Admission};
+//! Accept an offer, as the requester of a copy (temper/docs/design/domain/copies/offers.md, 3).
+use super::{
+    Decision, Domain, Limits, core, forge, forge_route, opened, people, tasks,
+    work::{self, Admission},
+};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Batch, Op},
     requests::ApplicationScope,
 };
-use skein_lib::{Decimal, Env, Id, Queue, Token, bytes};
-use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS, work::change::change_text};
+use skein_lib::{Decimal, Env, Id, List, Queue, Token, bytes};
+use temper_engine_domain_ways::work::offers::{exits, select_exit};
+use temper_engine_domain_ways::{
+    RECIPE_CHANGE,
+    work::change::{change_text, offer_recipe},
+};
+use temper_protocol_temper_dir::ExitKind;
 
 #[derive(Hash, Debug)]
 pub(crate) struct ReadHolder {
     admission: Admission,
-    call: forge::LandOffer,
+    call: forge::AcceptOffer,
 }
 
 pub(super) fn admitted(
@@ -20,7 +28,7 @@ pub(super) fn admitted(
     decision: &mut Decision,
     admission: Admission,
     person: u64,
-    call: forge::LandOffer,
+    call: forge::AcceptOffer,
 ) {
     if domain.tasks().task(call.task).is_none() && domain.forge.copy(call.task).is_none() {
         // Release erases the copy's live row; jig's ended task still names its holds.
@@ -37,29 +45,48 @@ pub(super) fn admitted(
     let mut out = Queue::uncapped();
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
-    match selected {
-        Ok(Selected { offer, repair: Some(change) }) => {
-            domain.forge.repair_opening(&judge, request, token, retention, &offer, change, &mut out);
-        }
-        Ok(Selected { offer, repair: None }) => match prepare(domain, env, person, call, &offer) {
-            Ok(member) => {
-                if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
-                    let intent = jig_domain_contract::requests::PartyIntent::one(
-                        ApplicationScope::Project(call.project),
-                        Op::Create { batch: Batch::People(Box::new([member])) },
-                    );
-                    super::forge_up(
-                        domain,
-                        jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part { request, intent }),
-                    );
-                }
-            }
-            Err(outcome) => {
-                domain.forge.opening(&judge, request, token, retention, Some(outcome), &mut out);
-            }
-        },
+    let selected = match selected {
+        Ok(selected) => selected,
         Err(why) => {
             domain.forge.opening(&judge, request, token, retention, Some(refused(call, why)), &mut out);
+            forge_route::outputs(domain, env, decision, &mut out);
+            return;
+        }
+    };
+    let Selected { offer, repair } = selected;
+    match check_exit(domain, env, decision, call.project, &offer.offer) {
+        ExitCheck::Stale { reason, replacement } => {
+            domain.forge.refuse_stale_offer(&judge, request, token, retention, call, reason, replacement, &mut out);
+        }
+        ExitCheck::Unread => {
+            let why = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
+            domain.forge.opening(&judge, request, token, retention, Some(why), &mut out);
+        }
+        ExitCheck::Kept => {
+            if let Some(change) = repair {
+                domain.forge.repair_opening(&judge, request, token, retention, &offer, change, &mut out);
+            } else {
+                match prepare(domain, env, person, call, &offer) {
+                    Ok(member) => {
+                        if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
+                            let intent = jig_domain_contract::requests::PartyIntent::one(
+                                ApplicationScope::Project(call.project),
+                                Op::Create { batch: Batch::People(Box::new([member])) },
+                            );
+                            super::forge_up(
+                                domain,
+                                jig_domain_contract::Up::Requests(jig_domain_contract::requests::Up::Part {
+                                    request,
+                                    intent,
+                                }),
+                            );
+                        }
+                    }
+                    Err(outcome) => {
+                        domain.forge.opening(&judge, request, token, retention, Some(outcome), &mut out);
+                    }
+                }
+            }
         }
     }
     forge_route::outputs(domain, env, decision, &mut out);
@@ -121,7 +148,7 @@ fn prepare(
     domain: &Domain,
     env: &Env<Limits>,
     person: u64,
-    call: forge::LandOffer,
+    call: forge::AcceptOffer,
     offer: &forge::HandedOffer,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
     let core_error = forge::ApplicationOutcome::CoreRefused(people::Refusal::Unknown);
@@ -130,7 +157,10 @@ fn prepare(
     let branch =
         forge::routing::tree_branch(&repository, holder.root, b'o', call.task, None, env.limits.forge.name_bytes)
             .ok_or(core_error.clone())?;
-    let text = offer_change_text(domain, holder).ok_or(core_error)?;
+    let text = match offer.offer.way {
+        Some(_) => &offer.offer.recipe,
+        None => legacy_change_text(domain, holder).ok_or(core_error)?,
+    };
     let commit = forge::commit_text(&offer.offer.commit);
     let base = repository.landing.clone();
     let words = bytes::concat(&[
@@ -155,11 +185,8 @@ fn prepare(
     opened::build(domain, env, person, &repository, base, call.budget, words, source)
 }
 
-pub(super) fn offer_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
-    let recipes = domain.core().work(holder.number)?;
-    let recipe = recipes.named(holder.recipe.as_deref()?)?;
-    let name = change_text(&recipe.parameters, RECIPE_OFFERS)?;
-    let change = recipes.named(name)?;
+pub(super) fn legacy_change_text<'a>(domain: &'a Domain, holder: &tasks::TaskRecord) -> Option<&'a [u8]> {
+    let change = offer_recipe(domain.core(), holder.number)?;
     change_text(&change.parameters, RECIPE_CHANGE)
 }
 
@@ -172,7 +199,7 @@ fn select(
     domain: &Domain,
     env: &Env<Limits>,
     person: u64,
-    call: forge::LandOffer,
+    call: forge::AcceptOffer,
 ) -> Result<Selected, forge::LandRefusal> {
     use forge::LandRefusal as No;
     let holder = domain.tasks().task(call.task);
@@ -223,7 +250,55 @@ fn select(
     Ok(Selected { offer, repair })
 }
 
-fn refused(call: forge::LandOffer, reason: forge::LandRefusal) -> forge::ApplicationOutcome {
+enum ExitCheck {
+    Kept,
+    Unread,
+    Stale { reason: forge::LandRefusal, replacement: Option<forge::OfferExit> },
+}
+
+fn check_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    offer: &forge::CopyOffer,
+) -> ExitCheck {
+    let Some(way) = &offer.way else { return ExitCheck::Kept }; // The old Pair has no exit to re-read.
+    let Ok(catalog) = work::catalog(domain, project) else { return ExitCheck::Unread };
+    let Ok(offered) = exits(&catalog) else { return ExitCheck::Unread };
+    for exit in &offered {
+        if &exit.name == way && exit.kind == ExitKind::Landing {
+            let Ok(current) = select_exit(&catalog, Some(way)) else { return ExitCheck::Unread };
+            let origin = catalog.origin();
+            let revision = origin.revision;
+            let Ok(current) = work::capture_exit(domain, env, decision, project, origin, &current) else {
+                return ExitCheck::Unread;
+            };
+            if current.recipe == offer.recipe && current.spend == offer.spend {
+                return ExitCheck::Kept;
+            }
+            let reason = forge::LandRefusal::RecipeChanged {
+                way: way.clone(),
+                offered_revision: offer.revision,
+                current_revision: revision,
+                again: None,
+            };
+            return ExitCheck::Stale { reason, replacement: Some(current) };
+        }
+    }
+    let mut names = List::with_capacity(u32::try_from(offered.len()).expect("bounded exits"));
+    for exit in offered {
+        names.push(exit.name).expect("one name per exit");
+    }
+    let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
+    let replacement = match select_exit(&catalog, None) {
+        Ok(current) => work::capture_exit(domain, env, decision, project, catalog.origin(), &current).ok(),
+        Err(_) => None,
+    };
+    ExitCheck::Stale { reason, replacement }
+}
+
+fn refused(call: forge::AcceptOffer, reason: forge::LandRefusal) -> forge::ApplicationOutcome {
     forge::ApplicationOutcome::LandRefused { task: call.task, offer: call.offer, reason }
 }
 
@@ -231,9 +306,11 @@ fn refused(call: forge::LandOffer, reason: forge::LandRefusal) -> forge::Applica
 pub(super) fn creation(domain: &mut Domain, env: &Env<Limits>, request: Token, outcome: &people::Outcome) {
     let people::Outcome::Created { first, .. } = outcome else { return };
     let Some(offer) = domain.forge.opening_offer(request) else { return };
+    let holder = offer.holder;
     let pin = if offer.offer.finish == forge::FinishHook::Other { Some(offer.offer.base) } else { None };
+    let way = offer.offer.way.clone();
     let Some(context) = domain.tasks().run_context(*first) else { return };
-    forge_route::register_handed(domain, env, &context, offer.holder, pin);
+    forge_route::register_handed(domain, env, &context, holder, pin, way);
 }
 
 #[cfg(test)]
@@ -266,6 +343,12 @@ mod tests {
                 body: Box::new([]),
                 repairs,
                 state,
+                way: None,
+                revision: 0,
+                recipe: Box::new([]),
+                spend: None,
+                prompt: Box::new([]),
+                hook: None,
             });
             if busy {
                 row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
@@ -278,7 +361,7 @@ mod tests {
                 &mut Queue::uncapped(),
             );
         }
-        let call = forge::LandOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
+        let call = forge::AcceptOffer { project, task, offer: ask, budget: forge::OpenBudget::AsAllowed };
         select(&domain, &env, person, call)
     }
 

@@ -14,7 +14,7 @@ pub(super) fn live_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
     if linked.task != row.task || linked.landed { None } else { Some(holder) }
 }
 
-pub(super) fn news(d: &Domain, holder: u64, class: Class, words: &[u8], out: &mut Queue<Request>) {
+pub(crate) fn news(d: &Domain, holder: u64, class: Class, words: &[u8], out: &mut Queue<Request>) {
     if d.releases.contains_key(&holder) {
         return;
     }

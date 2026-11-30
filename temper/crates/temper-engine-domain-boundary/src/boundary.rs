@@ -81,6 +81,7 @@ pub enum ForgeBriefKind {
     Reviews,
     Pull,
     Home,
+    Exits,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.
@@ -457,7 +458,7 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
-    LandOffer(forge::LandOffer),
+    AcceptOffer(forge::AcceptOffer),
     StartWork(Box<StartWork>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),

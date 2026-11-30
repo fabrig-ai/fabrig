@@ -90,7 +90,9 @@ sent back to that worker within a window; a job's next runs it from the
 start. A kept
 task is never due, and a run of it that finishes done parks instead
 (8). A standing task's run that finishes parks too (`standing.md`,
-section 2).
+section 2), and so does a run of a conversation ended by its result,
+done or failed, which its requester's cancel alone ends
+(`../hosts/charters.md`, 4).
 
 **Nothing left to await.** After the ordinary unread-message wake rules,
 a result-ended agent task that parks still idle is due again if it is not

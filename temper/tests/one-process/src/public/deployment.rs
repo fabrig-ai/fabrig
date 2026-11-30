@@ -7,6 +7,7 @@ pub(super) const FORGE_WEB: &str = "https://private-forge.example.invalid";
 pub(super) const CHAT_REPLY: &[u8] = b"PRIVATE_CHAT_REPLY";
 pub(super) const OTHER_TASK_TITLE: &str = "PRIVATE_UNTRACKED_TASK_TITLE";
 pub(super) const SCRIPTED_REPORT: &str = "PRIVATE_SCRIPTED_REPORT";
+pub(super) const REPORT_TEMPLATE: &str = "private-report";
 pub(super) const REVIEW_TITLE: &str = "PRIVATE_REVIEW_TITLE";
 pub(super) const REVIEW_REPORT: &str = "PRIVATE_REVIEW_REPORT";
 const REVIEW_TASK: &[u8] = b"Review this change at the named head";
@@ -35,9 +36,17 @@ pub(super) fn give_private_sources(given: &mut temper_service::stock::Given) {
         return;
     }
     let temper_service::stock::Given::Own { jig, forge, .. } = given else { panic!("public forge defaults") };
-    // Leave part of the owner's period for the unrelated conversation. Its first chat
-    // needs the change's allowance and enough for its own turns.
+    // Leave part of the owner's period for the unrelated report. The chat needs
+    // the change's allowance and enough for its own turns.
     jig.templates[0].budget = jig_domain_people::TemplateBudget::AsAllowed { cap: Some(2 * fixtures::PRODUCER_SPEND) };
+    // A finite, untracked report task keeps its result; a chat parks at finish.
+    let mut report = jig.templates[0].clone();
+    let slot = jig.templates.iter_mut().find(|template| template.number == 2).expect("goal template slot");
+    report.number = slot.number;
+    report.name = Some(REPORT_TEMPLATE.as_bytes().into());
+    report.shown = REPORT_TEMPLATE.as_bytes().into();
+    report.flags.conversation = false;
+    *slot = report;
     // Use the world charter that the change is permitted to delegate to.
     let review = forge.iter_mut().find(|row| (row.kind, row.scope, row.number) == (3, 0, 2)).expect("review charter");
     review.value.value = temper_engine_domain_forge::settings::Value::Charter(u32::from(fixtures::AGENT_KIND));

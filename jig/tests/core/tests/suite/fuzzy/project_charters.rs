@@ -131,6 +131,7 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
             let task = world.task();
             let template = world.domain.core().tasks.task(task).expect("fixture agent").clone();
             fixtures::finish_chat(&mut world, 0, b"fixture finished");
+            end(&mut world, task, template.requester);
             // No worker reconnects: the model can end tasks without simulating a worker's stop.
             world.restart(seed, false);
             let mut live = BTreeMap::new();

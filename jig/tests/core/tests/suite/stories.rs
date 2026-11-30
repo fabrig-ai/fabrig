@@ -60,9 +60,19 @@ pub(crate) fn plan_world(seed: u64) -> World {
     World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() })
 }
 
+fn report_plan_world(seed: u64) -> World {
+    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    World::new(crate::parking::report_setup(Setup {
+        seed,
+        configuration: Some(configuration),
+        limits,
+        ..Setup::default()
+    }))
+}
+
 #[test]
 fn a_plan_of_reports_and_a_procedure_is_revised_midway_and_done() {
-    let mut world = plan_world(124);
+    let mut world = report_plan_world(124);
     let parent = world.assignments[0];
     let mut report = member(&world, tasks::Executor::Agent { charter: 1 }, b"first report");
     report.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
@@ -735,6 +745,7 @@ fn an_exhausted_delegate_escalates_to_a_person_who_releases_it_to_finish() {
     let released = running(&world, child);
     finish(&mut world, released, b"delegate recovered");
     finish(&mut world, parent, b"parent done");
+    crate::parking::close(&mut world, parent, 59);
     for task in [child, parent.0] {
         assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
     }

@@ -623,13 +623,52 @@ fn a_person_answers_a_question_its_task_has_already_read() {
             .count(),
         ANSWERS
     );
-    stopped_worker::finish(&mut driver, Token::new(7), &parent, b"director reported");
-    for (task, report) in [(asker.task, b"phase reported".as_slice()), (parent.task, b"director reported".as_slice())] {
-        assert!(driver.store.rows.values().any(|row| matches!(row,
-            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-                if row.number == task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report.into() }))
-        )));
-    }
+    assert!(driver.store.rows.values().any(|row| matches!(row,
+        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
+            if row.number == asker.task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"phase reported".as_slice().into() }))
+    )));
+    finish_chat_reply(&mut driver, &parent, 2, 1, 211, b"director reported");
+    assert!(driver.store.rows.values().any(|row| matches!(row,
+        Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
+            if row.number == parent.task && matches!(row.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { .. }))
+    )));
+}
+
+// A Finite conversation replies in its last turn; only its requester closes it.
+fn finish_chat_reply(
+    driver: &mut Driver,
+    run: &engine::Assignment,
+    turn: u32,
+    spent: u64,
+    close_key: u8,
+    words: &[u8],
+) {
+    let read = messages_to(driver, run).last().expect("report delivered").0;
+    let worker = Token::new(7);
+    driver.send(protocol::turn(worker, run.task, run.attempt, turn, spent, Some(read), words));
+    driver.settle();
+    driver.answer(
+        worker,
+        run.task,
+        run.attempt,
+        spent,
+        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        engine::Parts::none(),
+    );
+    driver.settle();
+    assert_eq!(live(driver, run.task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(driver.store.rows.values().any(|row| matches!(row,
+        Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(row)))
+            if (row.task, row.attempt, row.turn) == (run.task, run.attempt, turn) && row.transcript.as_ref() == words
+    )));
+    temper_engine_domain_world::budget::ask_person(
+        driver,
+        close_key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: run.task, reason: Box::new([]), grace: None },
+        ),
+    );
 }
 
 #[test]
@@ -1064,7 +1103,7 @@ fn durable_start_turn_and_answer_callbacks_survive_full_journal_pressure() {
     driver.settle();
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
-            let intent = driver.chat_ask(1, QUESTION);
+            let intent = temper_engine_domain_world::walking::as_report(driver.chat_ask(1, QUESTION));
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(201)),
@@ -1217,7 +1256,7 @@ fn a_person_task_addressed_to_a_role_taken_by_one_handed_back_answered_by_anothe
 #[test]
 fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
     for rechecks in [0, 1, 3] {
-        let (mut driver, first) = running_fixture();
+        let (mut driver, first) = running_root(create_report);
         tool_call(
             &mut driver,
             &first,
@@ -1373,6 +1412,14 @@ fn chat_ending(driver: &mut Driver, key: u8, ended_by: people::EndedBy) {
         panic!("chat creation")
     };
     batch[0].flags.ended_by = ended_by;
+    create_root(driver, key, ask);
+}
+
+fn create_report(driver: &mut Driver, key: u8) {
+    create_root(driver, key, temper_engine_domain_world::walking::as_report(driver.chat_ask(1, QUESTION)));
+}
+
+fn create_root(driver: &mut Driver, key: u8, ask: people::PartyIntent) {
     driver.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
             let intent = ask;
@@ -1482,7 +1529,7 @@ fn refused_terminal_clears_fleet_handoff_without_charging_rejected_spend() {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 10);
+    create_report(&mut driver, 10);
     driver.settle();
     let assignment = assigned(&driver);
     let result = tasks::TaskResult::Report { words: vec![b'x'; 129].into_boxed_slice() };
@@ -1704,12 +1751,16 @@ fn overflowing_child_limits_refuse_root_startup_without_panicking() {
 }
 
 fn running_fixture() -> (Driver, engine::Assignment) {
+    running_root(chat)
+}
+
+fn running_root(create: fn(&mut Driver, u8)) -> (Driver, engine::Assignment) {
     let mut driver = Driver::new(Store::new());
     hello(&mut driver);
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create(&mut driver, 12);
     driver.settle();
     assert!(
         driver.delivered.iter().any(|item| matches!(item, Delivery::Assigned { .. })),
@@ -1788,17 +1839,31 @@ fn batch_fixture_custom(
     batch_driver(configuration, &bounds, slots)
 }
 
+fn report_batch_fixture(slots: u32, depth: u32) -> (Driver, engine::Assignment) {
+    let (configuration, bounds) = batch_settings(slots, depth, 500, false, false, false);
+    batch_root(configuration, &bounds, slots, create_report)
+}
+
 fn batch_driver(
     configuration: [engine::Config; 2],
     bounds: &engine::Limits,
     slots: u32,
+) -> (Driver, engine::Assignment) {
+    batch_root(configuration, bounds, slots, chat)
+}
+
+fn batch_root(
+    configuration: [engine::Config; 2],
+    bounds: &engine::Limits,
+    slots: u32,
+    create: fn(&mut Driver, u8),
 ) -> (Driver, engine::Assignment) {
     let mut driver = Driver::configured(Store::new(), configuration, bounds);
     driver.send(hello_with(Token::new(7), slots, Duration::from_secs(1), Box::new([])));
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create(&mut driver, 12);
     driver.settle();
     let assignment = assigned(&driver);
     (driver, assignment)
@@ -3877,7 +3942,7 @@ fn root_restore_loads_linked_task_shapes_and_refuses_a_missing_charter() {
 
 #[test]
 fn bounded_invalid_typed_terminal_preserves_original_root_evidence_and_charges_once() {
-    let (mut driver, assignment) = running_fixture();
+    let (mut driver, assignment) = running_root(create_report);
     let end = tasks::End::Finished {
         result: tasks::TaskResult::Verdict {
             code: 99,

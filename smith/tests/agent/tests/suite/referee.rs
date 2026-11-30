@@ -141,7 +141,10 @@ fn a_duplicate_answer_is_rejected() {
 
 fn text_started(failure: bool, cap: u64) -> Referee<Meeting> {
     let mut referee = Referee::new(Meeting::default());
-    let rule = TextSpec { max: 8, fields: Box::new([FieldRule { name: b"source".as_slice().into(), max: 3 }]) };
+    let rule = TextSpec {
+        max: 8,
+        fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 3 }]),
+    };
     referee.observe(
         Time::ZERO,
         Seen::Started {

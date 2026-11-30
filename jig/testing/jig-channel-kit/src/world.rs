@@ -306,7 +306,8 @@ pub(crate) fn terminal(store: &Store, task: u64, attempt: u64, scenario: crate::
             answer.end == jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)
         } else if matches!(scenario, crate::stories::Story::InvalidTranscript) && attempt == 2 {
             answer.end == jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Transient)
-        } else if matches!(scenario, crate::stories::Story::InvalidTranscript) || matches!(scenario, crate::stories::Story::Window) && attempt <= 2 {
+        } else if matches!(scenario, crate::stories::Story::InvalidTranscript | crate::stories::Story::Facts | crate::stories::Story::Input)
+            || matches!(scenario, crate::stories::Story::Window) && attempt <= 2 {
             answer.end == jig_domain_tasks::End::Parked
         } else if matches!(scenario, crate::stories::Story::BeyondGrace) {
             answer.end == jig_domain_tasks::End::Recheck

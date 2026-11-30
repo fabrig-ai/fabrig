@@ -22,13 +22,17 @@ fn prepared() -> Harness {
     prepared_with(h, items)
 }
 pub(super) fn delivering(h: &mut Harness) -> Token {
+    delivering_fields(h, &[(b"title", b"checked"), (b"body", b"")])
+}
+
+pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> Token {
     let rows = h.step(Event::Process(Box::new(agent::process::Event::Received {
         owner: h.agent.unwrap(),
         message: agent::Up::Call {
             call: Token::new(1),
             name: agent::CallName { activation: fixtures::ATTEMPT.raw(), completion: 1, position: 0 },
             deadline: h.env.now.saturating_add(Duration::from_secs(30)),
-            ask: agent::Ask::Deliver { fields: fixtures::fields(&[(b"title", b"checked"), (b"body", b"")]) },
+            ask: agent::Ask::Deliver { fields: fixtures::fields(fields) },
         },
     })));
     let mut pending = Queue::uncapped();

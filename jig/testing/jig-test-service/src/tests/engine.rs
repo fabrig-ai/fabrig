@@ -1080,14 +1080,34 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     for _ in 0..PASS_STEPS {
         driven.turn(true);
     }
-    driven.chat(PASS_CHAT, b"pass-by chat");
+    let mut intent = fixtures::chat(1, b"pass-by report");
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        intent.ops.get_mut(0)
+    else {
+        unreachable!("fixture creates one task")
+    };
+    batch[0].flags.conversation = false;
+    driven.party(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(PASS_CHAT)),
+                sign_in: driven.sign_in.raw(),
+                key: u128::from(PASS_CHAT).to_be_bytes(),
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
+        }),
+        carrying: None,
+        models: Box::new([]),
+    });
     for _ in 0..PASS_STEPS {
         driven.turn(true);
     }
     let Some(people::Reply::Outcome(people::Outcome::Created { first: task, .. })) = driven.reply else {
         let engine = fixtures::engine(&mut driven.service);
         panic!(
-            "the chat was admitted: {:?}, blocked {}, events {}, parties {}, end {:?}",
+            "the report task was admitted: {:?}, blocked {}, events {}, parties {}, end {:?}",
             driven.reply,
             engine.blocked,
             engine.events.len(),
@@ -1098,9 +1118,9 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     let Some(core::Record::Tasks(tasks::Stored::Live(row))) =
         pass_get(&mut driven, core::Key::Tasks(tasks::Key::Live(task)))
     else {
-        panic!("the live chat is stored")
+        panic!("the live report task is stored")
     };
-    assert!(row.attempt > 0, "the live chat has its assigned worker: {:?}", row.phase);
+    assert!(row.attempt > 0, "the live report task has its assigned worker: {:?}", row.phase);
     (driven, task, row.attempt)
 }
 

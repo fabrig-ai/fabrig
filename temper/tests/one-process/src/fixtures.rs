@@ -118,11 +118,20 @@ pub(crate) fn seeds() -> temper_service::settings::Seeds {
     }
 }
 pub(crate) fn provider() -> skein_fake_peers::llm::Peer {
-    let mut script = channel::one_chat(b"Hello");
-    script.result = br#"{"form":"report","text":"World answer","fields":{}}"#.as_slice().into();
-    scripted_provider(Box::new([skein_fake_llm_domain::api::Script {
+    use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+    scripted_provider(Box::new([Script {
         cue: Box::default(),
-        turns: channel::provider_turns(&script),
+        turns: Box::new([Turn {
+            lines: Box::new([
+                Line::Text { text: ANSWER.into() },
+                Line::Call {
+                    name: b"finish".as_slice().into(),
+                    arguments: br#"{"form":"report","text":"World answer","fields":{}}"#.as_slice().into(),
+                },
+            ]),
+            finish: Finish::ToolCalls,
+            tokens: 1,
+        }]),
     }]))
 }
 pub(crate) fn read_then_wait_provider() -> skein_fake_peers::llm::Peer {

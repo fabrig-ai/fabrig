@@ -103,6 +103,50 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
 }
 
 #[test]
+fn a_result_ended_conversations_finish_parks_the_attempt() {
+    for result in [
+        crate::TaskResult::Report { words: b"One more thing".as_slice().into() },
+        crate::TaskResult::Failure { reason: b"Could not make the edit".as_slice().into() },
+    ] {
+        let mut h = Harness::new();
+        h.make([super::recipes::result_conversation()].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let out = end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
+        let task = h.domain.task(1).unwrap();
+        assert_eq!(task.phase, Phase::Active(Active::Idle));
+        assert_eq!(task.tries, crate::Tries::NONE);
+        assert!(task.parked_result.is_none());
+        assert_eq!(row(&h, 1).end, Some(EndKind::Parked));
+        for request in out {
+            if let Request::NothingAwaitedDue { .. } = request {
+                panic!("finish asked for a NothingAwaited notice");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_result_ended_conversations_run_fault_and_recheck_keep_their_policies() {
+    for failed in [true, false] {
+        let mut h = Harness::new();
+        h.make([super::recipes::result_conversation()].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let ending = if failed { End::Failed(crate::Class::Run) } else { End::Recheck };
+        end(&mut h, 1, 12, ending);
+        let task = h.domain.task(1).unwrap();
+        if failed {
+            let Phase::Active(Active::BackingOff { .. }) = task.phase else { panic!("run must back off") };
+            assert_eq!(task.tries.of(crate::Class::Run), 1);
+        } else {
+            assert_eq!(task.phase, Phase::Active(Active::Due));
+            assert_eq!(task.tries, crate::Tries::NONE);
+        }
+    }
+}
+
+#[test]
 fn a_change_verdict_ends_done_without_a_resource() {
     use crate::{Contract, Ending, TaskResult, Verdict};
     let mut h = Harness::new();

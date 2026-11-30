@@ -267,13 +267,7 @@ pub fn result_and_reply_filters_page_their_own_retained_updates() {
         let task = world.assigned.as_ref().expect("chat").task;
         tasks.push(task);
         world.turn(1, 1, None, b"retained reply");
-        world.end(
-            tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"result".as_slice().into() },
-                cancel_delegates: false,
-            },
-            1,
-        );
+        crate::parking::finish_and_close(&mut world, 1, b"result", 59 + number);
     }
     world.restart(768, false);
     for group in [reads::Group::Results, reads::Group::Replies] {

@@ -345,6 +345,7 @@ fn the_measured_large_contract_is_admitted_at_the_host_edge_and_refused_one_byte
             max: 32,
             fields: (0_u32..20)
                 .map(|index| run::outcome::FieldRule {
+                    optional: false,
                     name: format!("long_contract_field_{index:02}").into_bytes().into(),
                     max: 32,
                 })

@@ -15,7 +15,6 @@ pub(super) use forge::hold_account::{
     account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
     questions_account, replay as replay_judgement,
 };
-
 pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> tasks::HoldSource {
     tasks::HoldSource::Account { connector: domain.config.forge_connector, entry, words }
 }

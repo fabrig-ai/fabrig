@@ -7,12 +7,12 @@ pub(super) use change::delegate;
 pub(super) fn read(
     domain: &Domain,
     context: &tasks::RunContext,
-    policy_task: u64,
+    policy: (u64, Option<&[u8]>),
     text: &[u8],
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<change::RecordedChange> {
-    change::read_for(domain.engine.core(), context, policy_task, text, producing_llm, reviewer)
+    change::read_for(domain.engine.core(), context, policy, text, producing_llm, reviewer)
 }
 
 pub(super) fn review_llm(row: &temper_engine_domain_forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoice> {

@@ -50,7 +50,7 @@ fn chat_on_first_worker() -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create_report(&mut driver, 12);
     driver.settle();
     let first = driver.last_assignment();
     (driver, first)

@@ -309,7 +309,7 @@ fn a_forge_hold_stands_for_the_change_tasks_jig_hold() {
 #[test]
 fn a_failed_goal_part_does_not_need_a_milestone() {
     const ENDED_AT: Wall = Wall::from_nanos(121);
-    let (mut driver, run) = fixture();
+    let (mut driver, run) = fixture_with(create_report);
     driver.env.wall = ENDED_AT;
     driver.answer(
         CHANNEL,

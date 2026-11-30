@@ -8,9 +8,18 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
     let (mut config, mut limits) = crate::person_support::person_world_fixture(seed);
     config.core.parts = root::parts::kinds();
     limits.core.load_slots = 2;
-    let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let initial = jig_test_profile::fixtures::create_report(&creating, PROJECT, 0, b"first report".as_slice().into());
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });
     world.client_peer = Some(ClientPeer::default());
-    fixtures::finish_chat(&mut world, 0, b"first result");
+    world.end(
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { words: b"first result".as_slice().into() },
+            cancel_delegates: false,
+        },
+        0,
+    );
     let chat = fixtures::chat(&world, PROJECT, b"two person needs".as_slice().into());
     request(&mut world, 40, chat);
     let run = *world.assignments.last().expect("new parent run");
@@ -73,7 +82,7 @@ fn inbox_batches_only_live_needs_per_connector_and_puts_parts_back_in_subject_or
     answer(&mut world, first, &one);
     let doc = inbox(&world, WATCHER);
     assert_eq!(doc.needs.len(), 2);
-    assert!(!doc.updates.is_empty(), "the ended chat has a result row");
+    assert!(!doc.updates.is_empty(), "the ended report task has a result row");
     assert!(doc.updates.iter().all(|row| row.parts.is_empty()));
     for row in &doc.needs {
         assert_eq!(

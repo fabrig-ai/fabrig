@@ -1190,6 +1190,69 @@ fn a_change_hot_written_without_ci_recheck_defaults_it_to_none() {
 }
 
 #[test]
+fn a_copy_offer_in_the_previous_layout_defaults_its_exit_and_hook() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary::{CopyOffer, CopyOfferState, CopyRecord, FinishHook, Stored};
+
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let current_offer = family.current.lines().find(|line| line.starts_with("record CopyOffer {")).unwrap();
+    let before = family.current.replacen(
+        current_offer,
+        "record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState }",
+        1,
+    );
+    assert_ne!(before, family.current, "the old offer has no exit or hook fields");
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"copy")).unwrap();
+    let new_root = new.root(b"Row", Some(b"copy")).unwrap();
+    let mut old_offer = CopyOffer {
+        number: 1,
+        commit: [4; 32],
+        base: [2; 32],
+        finish: FinishHook::Same,
+        title: b"Checked title".as_slice().into(),
+        body: b"Checked body".as_slice().into(),
+        repairs: None,
+        state: CopyOfferState::Standing,
+        way: Some(b"land".as_slice().into()),
+        revision: 12,
+        recipe: b"handed = true".as_slice().into(),
+        spend: Some(105),
+        prompt: b"Land this?".as_slice().into(),
+        hook: Some(b"0123456789abcdef0123456789abcdef01234567".as_slice().into()),
+    };
+    let mut copy = CopyRecord::new(7, 15, old_offer.base);
+    copy.offer_head = old_offer.commit;
+    copy.next_offer = 2;
+    copy.offer = Some(old_offer.clone());
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&records::encode(&Stored::Copy(Box::new(copy.clone()))), &mut earlier, &mut work).unwrap();
+
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("the added members have defaults");
+    assert!(work.fit(&read_old));
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    old_offer.way = None;
+    old_offer.revision = 0;
+    old_offer.recipe = Box::new([]);
+    old_offer.spend = None;
+    old_offer.prompt = Box::new([]);
+    old_offer.hook = None;
+    copy.offer = Some(old_offer);
+    assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy))));
+}
+
+#[test]
 fn prepared_landing_pins_default_on_old_change_parts() {
     use super::fixtures;
     use crate::records;

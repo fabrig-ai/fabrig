@@ -12,18 +12,18 @@ test = false
 doctest = false
 
 [dependencies]
-aho-corasick.workspace = true
 serde_json.workspace = true
 skein-codec.workspace = true
-skein-codegen.workspace = true
 skein-scratch.workspace = true
 skein-shell.workspace = true
 syn.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+aho-corasick.workspace = true
 jig-boundary.workspace = true
 jig-protocol-config.workspace = true
+skein-codegen.workspace = true
 skein-forge.workspace = true
 skein-llm.workspace = true
 smith-local-domain.workspace = true

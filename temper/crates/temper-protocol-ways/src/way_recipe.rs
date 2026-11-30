@@ -12,6 +12,7 @@ use skein_lib::{List, bytes};
 use skein_toml::{Table, Value, ValueKind};
 
 pub(crate) const TASKS: u32 = 8;
+const EXITS: &[u8] = b"a chat's exits are the ways `offer` names that have `takes`";
 const GATE_NAMES: &[u8] = b"an array of at most 8 distinct gate recipe names";
 
 pub(crate) fn tasks(file: &mut File, value: Value, defaults: bool) -> Option<Box<[Recipe]>> {
@@ -51,37 +52,14 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
         holding = holds(file, raw, class == b"gathering");
     }
     let contract = read_contract(file, table, class);
-    let mut row = Recipe {
-        name,
-        executor,
-        contract,
-        holds: holding,
-        offers: None,
-        labels: None,
-        conversation: None,
-        delegates: None,
-        wakes: None,
-        budget: None,
-        deadline: None,
-        priority: None,
-        tracked: None,
-        lens: None,
-        advisory: None,
-        freshness: None,
-        gathers: None,
-        into: None,
-        producer: None,
-        gates: None,
-        landing: Landing::EMPTY,
-        questions: None,
-        share: None,
-        catch_up: None,
-    };
+    let mut row = recipe_row(name, executor, contract, holding);
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = bytes::copy_of(file.key(entry));
         let raw = entry.value;
-        if !recipe_key(&key) {
+        if key.as_ref() == b"offers" {
+            file.bad(raw, &key, EXITS);
+        } else if !recipe_key(&key) {
             file.faults.add(line(raw.line), unknown(&key));
         } else if key.as_ref() == b"executor" {
             // The discriminator was read before the other members.
@@ -124,7 +102,102 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
     Some(row)
 }
 
-fn executor_name(executor: &Executor) -> &'static [u8] {
+fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind>, holding: Option<Holding>) -> Recipe {
+    Recipe {
+        name,
+        executor,
+        contract,
+        holds: holding,
+        labels: None,
+        conversation: None,
+        delegates: None,
+        wakes: None,
+        budget: None,
+        deadline: None,
+        priority: None,
+        tracked: None,
+        lens: None,
+        advisory: None,
+        freshness: None,
+        gathers: None,
+        into: None,
+        producer: None,
+        gates: None,
+        landing: Landing::EMPTY,
+        questions: None,
+        share: None,
+        catch_up: None,
+    }
+}
+
+pub(crate) fn chat(file: &mut File, value: Value) -> Recipe {
+    let mut row = recipe_row(b"chat".as_slice().into(), Executor::Person, None, None);
+    let Some(table) = file.table(value, b"chat", b"a chat recipe table") else { return row };
+    let at = line(value.line);
+    if let Some(raw) = file.required(table, b"executor", at)
+        && let Some(agent) = file.table(raw, b"executor", b"an agent table for the chat")
+        && let Some(executor) = charter_executor(file, agent, line(raw.line), None)
+    {
+        row.executor = executor;
+    }
+    let _holds = file.required(table, b"holds", at);
+    let _conversation = file.required(table, b"conversation", at);
+    for index in file.entries(table) {
+        let entry = file.entry(table, index);
+        let key = bytes::copy_of(file.key(entry));
+        let raw = entry.value;
+        if !Place::Chat.recognizes(&key) {
+            if let Some(why) = chat_refusal(&key) {
+                file.bad(raw, &key, why);
+            } else {
+                file.faults.add(line(entry.line), unknown(&key));
+            }
+            continue;
+        }
+        match key.as_ref() {
+            b"executor" => {}
+            b"holds" => {
+                let why = b"the chat must have `holds = [\"copy\"]`";
+                if let Some(array) = file.bounded(raw, &key, why, 1, 1, false) {
+                    let item = file.element(array, 0);
+                    if file.string(item) == Some(b"copy") {
+                        row.holds = Some(Holding::Copy);
+                    } else {
+                        file.bad(item, &key, why);
+                    }
+                }
+            }
+            b"conversation" => {
+                if let ValueKind::Boolean(true) = raw.kind {
+                    row.conversation = Some(true);
+                } else {
+                    file.bad(raw, &key, b"the chat must have `conversation = true`");
+                }
+            }
+            b"contract" => {
+                if file.string(raw) == Some(b"report") {
+                    row.contract = Some(ContractKind::Report);
+                } else {
+                    file.bad(raw, &key, b"the chat's contract is `report`");
+                }
+            }
+            _ => member_value(file, table, &mut row, &key, raw),
+        }
+    }
+    row
+}
+
+fn chat_refusal(key: &[u8]) -> Option<&'static [u8]> {
+    match key {
+        b"delegates" => Some(b"the chat starts nothing; its exits are offers"),
+        b"offers" => Some(EXITS),
+        b"tracked" | b"priority" => Some(b"the chat is untracked"),
+        _ if recipe_key(key) => Some(b"the chat's recipe has no such member"),
+        _ => None,
+    }
+}
+
+pub(crate) fn executor_name(executor: &Executor) -> &'static [u8] {
     match executor {
         Executor::Agent { .. } => b"agent",
         Executor::Person => b"person",
@@ -134,10 +207,7 @@ fn executor_name(executor: &Executor) -> &'static [u8] {
 }
 
 fn recipe_key(key: &[u8]) -> bool {
-    Place::Recipe.recognizes(key)
-        || Place::Change.recognizes(key)
-        || Place::Branch.recognizes(key)
-        || Place::Copy.recognizes(key)
+    Place::Recipe.recognizes(key) || Place::Change.recognizes(key) || Place::Branch.recognizes(key)
 }
 
 fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
@@ -155,8 +225,6 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
         b"holds" => b"only an agent or a gathering holds",
         b"conversation" | b"delegates" | b"wakes" if agent => return true,
         b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
-        b"offers" if row.holds == Some(Holding::Copy) => return true,
-        b"offers" => b"only an agent holding a copy offers",
         b"tracked" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
         b"lens" | b"advisory" | b"freshness" if agent && row.contract == Some(ContractKind::Verdict) => return true,
@@ -184,7 +252,6 @@ fn misplaced(file: &mut File, raw: Value, key: &[u8], why: &[u8], name: &[u8], c
 fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw: Value) {
     match key {
         b"holds" => {} // Read before members whose availability depends on the holding.
-        b"offers" => row.offers = file.name(raw, key, b"a recipe name"),
         b"labels" => row.labels = file.names(raw, key, b"an array of 1 to 8 distinct verdict labels", 1, 8),
         b"conversation" => row.conversation = file.boolean(table, key),
         b"delegates" => row.delegates = delegates(file, raw),
@@ -369,11 +436,7 @@ fn read_contract(file: &mut File, table: Table, class: &[u8]) -> Option<Contract
 }
 
 fn holds(file: &mut File, raw: Value, gathering: bool) -> Option<Holding> {
-    let why = if gathering {
-        b"`[]` or `[\"branch\"]` for a gathering".as_slice()
-    } else {
-        b"`[]`, `[\"branch\"]` or `[\"copy\"]`"
-    };
+    let why = if gathering { b"`[]` or `[\"branch\"]` for a gathering".as_slice() } else { b"`[]` or `[\"branch\"]`" };
     let array = file.bounded(raw, b"holds", why, 0, 1, false)?;
     if file.elements(array).is_empty() {
         return Some(Holding::None);
@@ -381,7 +444,10 @@ fn holds(file: &mut File, raw: Value, gathering: bool) -> Option<Holding> {
     let value = file.element(array, 0);
     match file.string(value) {
         Some(b"branch") => Some(Holding::Branch),
-        Some(b"copy") if !gathering => Some(Holding::Copy),
+        Some(b"copy") if !gathering => {
+            file.bad(value, b"holds", b"a copy is the chat's alone, `[chat]` in ways.toml");
+            None
+        }
         Some(_) | None => {
             file.bad(value, b"holds", why);
             None

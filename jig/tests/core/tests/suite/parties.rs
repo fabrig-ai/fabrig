@@ -21,14 +21,23 @@ const AMEND_REQUEST: u8 = 35;
 const REJECTED_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(92_000_000);
 const WITHDRAWN_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(91_000_000);
 fn batch_world(seed: u64) -> World {
-    world_with(seed, Some(people::Role::Member), |limits| {
-        limits.core.tasks.batch = 2;
-        limits.core.authority.batch = 2;
-        limits.core.people.batch = 2;
-        limits.core.tasks.dependencies = 3;
-        limits.core.tasks.tasks = 8;
-        limits.core.tasks.project_tasks = 8;
-    })
+    batch_world_with(seed, None)
+}
+
+fn batch_world_with(seed: u64, initial: Option<fn(people::PartyIntent) -> people::PartyIntent>) -> World {
+    jig_core_world::stories::offers::world_with_policy_and_initial(
+        seed,
+        Some(people::Role::Member),
+        |limits, _, _| {
+            limits.core.tasks.batch = 2;
+            limits.core.authority.batch = 2;
+            limits.core.people.batch = 2;
+            limits.core.tasks.dependencies = 3;
+            limits.core.tasks.tasks = 8;
+            limits.core.tasks.project_tasks = 8;
+        },
+        initial,
+    )
 }
 fn create(world: &mut World, batch: Box<[people::Member]>) {
     ask_as(
@@ -348,7 +357,7 @@ fn depending(dependencies: &[u64]) -> people::Member {
 
 fn ended_batch_world(seed: u64) -> World {
     let mut world = batch_world(seed);
-    finish(&mut world);
+    crate::parking::finish_and_close(&mut world, 0, b"", 59);
     create(&mut world, Box::new([people_member(b"prerequisite", 10)]));
     assert_eq!(world.assigned.as_ref().expect("prerequisite assigned").task, FIRST);
     jig_core_world::fixtures::finish_chat(&mut world, 0, b"prerequisite");
@@ -588,7 +597,7 @@ fn a_named_resource_is_narrowed_to_the_new_tasks_number() {
 }
 #[test]
 fn a_partys_ended_input_is_loaded_and_kept_as_a_stub() {
-    let mut world = batch_world(317);
+    let mut world = batch_world_with(317, Some(crate::parking::as_report));
     finish(&mut world);
     let mut task = people_member(b"input", 10);
     task.inputs = Box::new([CHAT]);

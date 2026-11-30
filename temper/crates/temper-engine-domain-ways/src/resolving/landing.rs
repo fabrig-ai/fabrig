@@ -3,28 +3,67 @@ use super::{Resolving, Unresolved, WorkValues, template};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, bytes};
 use temper_protocol_temper_dir::{
-    Approval, CatchUp, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Producer, Questions, Recipe,
-    ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
+    Approval, CatchUp, Defaults, Executor, Freshness, GateFrom, Holding, Into, Landing, Name, Producer, Questions,
+    Recipe, ResolvedLanding, Way, WayChange, WayGate, WayLlm, WayRule, WaysToml,
 };
 
 use temper_protocol_ways::{Grant, GrantValue};
 
-// Landing text is also resolved before admission, when there is no jig template or bound charter yet.
+#[derive(Debug)]
+pub struct CharterNames<'a> {
+    pub project: &'a [Name],
+    pub composed: &'a [(Name, Name)],
+    pub deployment: &'a [(Name, u32)],
+}
+
+#[derive(Debug)]
+pub struct ChangeResolving<'a> {
+    pub ways: Option<&'a WaysToml>,
+    pub stock: bool,
+    pub questions: Questions,
+    pub values: &'a WorkValues,
+    pub charters: CharterNames<'a>,
+}
+
+pub(super) fn resolve(
+    input: &ChangeResolving<'_>,
+    way: &Way,
+    row: &Recipe,
+    stock: &Defaults,
+    stock_tasks: &[Recipe],
+) -> Result<WayChange, Unresolved> {
+    resolve_with(
+        &Inputs {
+            way,
+            ways: input.ways,
+            stock_way: input.stock,
+            values: input.values,
+            questions: input.questions,
+            bindings: Some(&input.charters),
+        },
+        row,
+        stock,
+        stock_tasks,
+    )
+}
+
+// Landing text is also resolved before admission, when no charter has been bound.
 pub(crate) struct Inputs<'a> {
     pub way: &'a Way,
     pub ways: Option<&'a WaysToml>,
     pub stock_way: bool,
     pub values: &'a WorkValues,
     pub questions: Questions,
-    pub bindings: Option<&'a Resolving<'a>>,
+    pub bindings: Option<&'a CharterNames<'a>>,
 }
 
-pub(crate) fn resolve(
+pub(crate) fn resolve_with(
     input: &Inputs<'_>,
     row: &Recipe,
     stock: &Defaults,
     stock_tasks: &[Recipe],
 ) -> Result<WayChange, Unresolved> {
+    let way = input.way;
     let into = row.into.unwrap_or(Into::Base);
     let defaults = match input.ways {
         Some(ways) => &ways.defaults,
@@ -42,8 +81,8 @@ pub(crate) fn resolve(
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
     let (producer, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
-            let producer = named(&input.way.tasks, name)?;
-            (Some(template::gate_charter(input.bindings, producer, input.stock_way)?), models(producer))
+            let producer = named(&way.tasks, name)?;
+            (Some(template::gate_charter(input.bindings, &way.name, producer, input.stock_way)?), models(producer))
         }
         Some(Producer::Handed) | None => (None, None),
     };
@@ -51,22 +90,22 @@ pub(crate) fn resolve(
     let mut gates = List::with_capacity(17);
     if let Some(names) = &row.gates {
         for name in names {
-            let recipe = named(&input.way.tasks, name)?;
+            let recipe = named(&way.tasks, name)?;
             gates
-                .push(gate(input, recipe, input.stock_way, GateFrom::Way, false)?)
+                .push(gate(input.bindings, &way.name, recipe, input.stock_way, GateFrom::Way, false)?)
                 .expect("the reader bounds way gates");
         }
     } else {
         let names = project_gates.as_deref().or(stock_gates.as_deref()).unwrap_or_default();
         for name in names {
-            add_default(input, stock_tasks, &mut gates, name, false)?;
+            add_default(input, &way.name, stock_tasks, &mut gates, name, false)?;
         }
     }
     let mut rules = List::with_capacity(8);
     for rule in &defaults.rules {
         let names = rule.gates.as_deref().unwrap_or_default();
         for name in names {
-            add_default(input, stock_tasks, &mut gates, name, true)?;
+            add_default(input, &way.name, stock_tasks, &mut gates, name, true)?;
         }
         let mut patterns = List::with_capacity(36);
         for set_name in &rule.sets {
@@ -92,7 +131,7 @@ pub(crate) fn resolve(
             .expect("the reader bounds the rules");
     }
     let priority = if row.executor == Executor::Change {
-        if row.name == input.way.start { input.values.priority.or(row.priority) } else { row.priority }
+        if row.name == way.start { input.values.priority.or(row.priority) } else { row.priority }
     } else {
         None
     };
@@ -132,7 +171,7 @@ fn landing(values: &WorkValues, into: Into, way: &Landing, defaults: &Landing, s
 /// Compare a role's named values with the landing they would replace. The floor and
 /// path rules are additive; neither is part of the value the work can replace.
 #[must_use]
-pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
+pub fn loosens(input: &Resolving<'_>, way: &Way, grant: &Grant) -> Option<Box<[u8]>> {
     let values = input.values;
     let ci = values.ci == Some(false) && grant.gives(GrantValue::Ci) == Some(true);
     let up_to_date = values.up_to_date == Some(false) && grant.gives(GrantValue::UpToDate) == Some(true);
@@ -145,7 +184,7 @@ pub fn loosens(input: &Resolving<'_>, grant: &Grant) -> Option<Box<[u8]>> {
         Some(ways) => &ways.defaults,
         None => &stock,
     };
-    for recipe in &input.way.tasks {
+    for recipe in &way.tasks {
         if (recipe.executor != Executor::Change && recipe.holds != Some(Holding::Branch))
             || recipe.into == Some(Into::Parent)
         {
@@ -209,6 +248,7 @@ fn freshness_words(freshness: Freshness) -> &'static [u8] {
 
 fn add_default(
     input: &Inputs<'_>,
+    way: &[u8],
     stock_tasks: &[Recipe],
     gates: &mut List<WayGate>,
     name: &[u8],
@@ -228,7 +268,7 @@ fn add_default(
         None => (named(stock_tasks, name)?, true),
     };
     gates
-        .push(gate(input, recipe, stock, GateFrom::Defaults, path_only)?)
+        .push(gate(input.bindings, way, recipe, stock, GateFrom::Defaults, path_only)?)
         .expect("eight way, eight defaults, and one stock gate");
     Ok(())
 }
@@ -241,7 +281,8 @@ fn models(recipe: &Recipe) -> Option<WayLlm> {
 }
 
 fn gate(
-    input: &Inputs<'_>,
+    charters: Option<&CharterNames<'_>>,
+    way: &[u8],
     recipe: &Recipe,
     stock: bool,
     from: GateFrom,
@@ -250,7 +291,7 @@ fn gate(
     Ok(WayGate {
         from,
         name: recipe.name.clone(),
-        charter: template::gate_charter(input.bindings, recipe, stock)?,
+        charter: template::gate_charter(charters, way, recipe, stock)?,
         path_only,
         advisory: recipe.advisory.unwrap_or(false),
         freshness: recipe.freshness.unwrap_or(Freshness::Clean),

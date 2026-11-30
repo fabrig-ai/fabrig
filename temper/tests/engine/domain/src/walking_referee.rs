@@ -2,6 +2,7 @@
 //! checked against durable fake-store rows, never the root's private state
 //! (domain/root.md, section 11).
 
+use crate::walking::Story;
 use jig_domain_brief as brief;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -15,6 +16,9 @@ pub const QUESTION: &[u8] = b"say hello";
 /// The worker's final report, supplied independently of task closing.
 pub const REPORT: &[u8] = b"hello";
 
+/// The requester's explicit cancellation reason once the conversation parks.
+pub const CLOSE_REASON: &[u8] = b"Chat closed";
+
 /// Cumulative prices and concrete transcripts selected by the worker script.
 pub const TURNS: &[(u32, u64, &[u8])] = &[(1, 3, b"first"), (2, 8, b"second")];
 
@@ -25,6 +29,8 @@ pub const FINAL_SPEND: u64 = 12;
 /// Prices, words and logical deliveries come from the script, not root facts.
 #[derive(Clone, Hash, Debug, Default)]
 pub struct WalkingReferee {
+    story: Story,
+    cancel_replies: u32,
     person: Option<u64>,
     task: Option<u64>,
     sign_in_replies: u32,
@@ -52,6 +58,10 @@ fn task_record(rows: &BTreeMap<Key, Record>, number: u64) -> Option<&tasks::Task
 }
 
 impl WalkingReferee {
+    pub(crate) fn new(story: Story) -> Self {
+        Self { story, ..Self::default() }
+    }
+
     /// Check unique rows in a decision and count transcript writes independently.
     ///
     /// # Errors
@@ -109,9 +119,14 @@ impl WalkingReferee {
                 let retired = writes.contains(&Write::Erase(Key::Core(jig_domain_core::Key::Core(
                     jig_domain_core::CoreKey::RunProof(record.number),
                 ))));
-                let terminal = writes.iter().any(|write| matches!(write,
-                    Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(proof)))) if proof.task == record.number && proof.attempt == record.attempt && proof.cumulative == FINAL_SPEND
-                        && proof.end == (tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false })));
+                let terminal = if self.story == Story::Chat {
+                    // The chat's terminal was committed and ACKed before its requester could close it.
+                    self.answer_acknowledgements == 1
+                } else {
+                    writes.iter().any(|write| matches!(write,
+                        Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(proof)))) if proof.task == record.number && proof.attempt == record.attempt && proof.cumulative == FINAL_SPEND
+                            && proof.end == (tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false })))
+                };
                 if record.numbers.spent != FINAL_SPEND || !posted {
                     return Err("terminal and funding posting are not one transaction");
                 }
@@ -169,7 +184,7 @@ impl WalkingReferee {
         else {
             return Err("chat reply before keyed answer commit");
         };
-        if intent.as_ref() != &crate::walking::chat(1, QUESTION)
+        if intent.as_ref() != &crate::walking::walking_ask(self.story)
             || *outcome
                 != (people::Outcome::Created {
                     first: task,
@@ -287,6 +302,22 @@ impl WalkingReferee {
         if record.last_answer != Some(attempt) || record.numbers.spent != FINAL_SPEND {
             return Err("answer ACK before exact terminal charge");
         }
+        if self.story == Story::Chat {
+            let terminal_key =
+                Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Terminal { task, attempt }));
+            if record.phase != tasks::Phase::Active(tasks::Active::Idle)
+                || record.tries != tasks::Tries::NONE
+                || record.run_spent != FINAL_SPEND
+                || record.numbers.reserved != 0
+                || !matches!(rows.get(&terminal_key), Some(Record::Core(jig_domain_core::Record::Core(
+                    jig_domain_core::CoreRecord::Terminal(terminal)
+                ))) if terminal.task == task && terminal.attempt == attempt && terminal.end == tasks::End::Parked
+                    && terminal.cumulative == FINAL_SPEND)
+                || rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task))))
+            {
+                return Err("chat finish ACK before durable park without ending or spending a try");
+            }
+        }
         if self.acknowledged_turns.len() != TURNS.len() {
             return Err("answer ACK overtook turns");
         }
@@ -297,7 +328,28 @@ impl WalkingReferee {
         Ok(())
     }
 
-    /// Person's result is the exact report in the committed ended record.
+    pub(crate) fn cancelled(&mut self, rows: &BTreeMap<Key, Record>, task: u64) -> Result<(), &'static str> {
+        let person = self.person.ok_or("cancel before sign-in")?;
+        let key = people::RequestKey { person, key: [6; 16] };
+        if self.task != Some(task)
+            || self.terminal_commits != 1
+            || !matches!(
+                rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(key)))),
+                Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. })))
+                    if **intent == people::PartyIntent::one(jig_domain_contract::requests::ApplicationScope::Project(1), jig_domain_contract::ops::Op::Cancel { task, reason: CLOSE_REASON.into(), grace: None })
+                        && *outcome == (people::Outcome::Cancelled { task })
+            )
+        {
+            return Err("cancel reply before durable close and keyed outcome");
+        }
+        if self.cancel_replies != 0 {
+            return Err("cancel acknowledged twice");
+        }
+        self.cancel_replies += 1;
+        Ok(())
+    }
+
+    /// Person's result is the exact report or cancel reason in the committed ended record.
     ///
     /// # Errors
     /// Names a lost/duplicate/early result or a result sent to another person.
@@ -308,7 +360,8 @@ impl WalkingReferee {
         task: u64,
         words: &[u8],
     ) -> Result<(), &'static str> {
-        if self.person != Some(person) || self.task != Some(task) || words != REPORT {
+        let expected = if self.story == Story::Chat { CLOSE_REASON } else { REPORT };
+        if self.person != Some(person) || self.task != Some(task) || words != expected {
             return Err("wrong person result");
         }
         let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(record)))) =
@@ -316,11 +369,21 @@ impl WalkingReferee {
         else {
             return Err("result before durable ended record");
         };
-        let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report })) = &record.phase
-        else {
-            return Err("result is not the committed report");
+        let committed = match &record.phase {
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report }))
+                if self.story == Story::Report =>
+            {
+                report
+            }
+            tasks::Phase::Ended(tasks::Ending::Cancelled {
+                by: tasks::Party::Person(requester),
+                reason,
+                result: None,
+                ..
+            }) if self.story == Story::Chat && *requester == person => reason,
+            _ => return Err("result is not the committed report or requester cancel"),
         };
-        if report.as_ref() != REPORT || record.numbers.spent != FINAL_SPEND {
+        if committed.as_ref() != expected || record.numbers.spent != FINAL_SPEND {
             return Err("report or final expense changed");
         }
         if record.run_spent != FINAL_SPEND || record.numbers.spent_below != 0 || record.numbers.reserved != 0 {
@@ -472,5 +535,6 @@ impl WalkingReferee {
             && self.terminal_commits == 1
             && self.answer_acknowledgements == 1
             && self.results == 1
+            && self.cancel_replies == u32::from(self.story == Story::Chat)
     }
 }

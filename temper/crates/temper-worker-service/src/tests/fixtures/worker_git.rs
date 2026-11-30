@@ -133,6 +133,7 @@ pub fn github_push() -> temper_worker_domain_checkout::git::Op {
     use temper_worker_domain_checkout::git;
     git::Op::Push {
         rewind: false,
+        lazy_blobs: false,
         at: git_place(),
         remote: b"https://forge.example/acme/app.git".as_slice().into(),
         commit: git::Commit::new([2; 32]),

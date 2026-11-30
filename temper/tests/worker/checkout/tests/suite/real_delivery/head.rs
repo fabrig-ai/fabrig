@@ -50,6 +50,7 @@ fn a_prepared_head_reaches_its_own_branch_with_the_base_entry_through_real_git()
     let hold = world.hold.expect("held checkout");
     let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings }, .. } =
         world.finish(checkout::Event::Push {
+            way: None,
             hold,
             message: checkout::Message { title: b"job 5".as_slice().into(), body: Box::new([]) },
         })

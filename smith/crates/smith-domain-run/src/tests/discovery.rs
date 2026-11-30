@@ -79,8 +79,8 @@ fn a_run_looks_for_checks_in_writable_repositories_when_a_change_must_pass_them(
         change: Some(ChangeSpec {
             checks_must_pass: true,
             fields: Box::new([
-                FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
+                FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
             ]),
         }),
         verdicts: Box::new([]),

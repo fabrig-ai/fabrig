@@ -1,7 +1,7 @@
 use jig_core_world::world::{Scenario, Setup, World};
 
-fn a_chats_run_answers_once_and_its_turn_is_acknowledged_after_its_commit() {
-    eprintln!("Chat scenario seed 41");
+fn a_reports_run_answers_once_and_its_turn_is_acknowledged_after_its_commit() {
+    eprintln!("Report scenario seed 41");
     let mut world = World::new(Setup {
         seed: 41,
         configuration: Some(jig_test_profile::config(41)),
@@ -59,7 +59,7 @@ fn a_batch_beyond_the_limits_is_refused_whole_and_the_party_told_why() {
 // Each named scenario preserves its own fixture and original assertions.
 #[test]
 fn simulation_scenario_family() {
-    a_chats_run_answers_once_and_its_turn_is_acknowledged_after_its_commit();
+    a_reports_run_answers_once_and_its_turn_is_acknowledged_after_its_commit();
     a_person_sets_a_goal_a_procedure_carries_out_and_hears_its_result();
     a_batch_beyond_the_limits_is_refused_whole_and_the_party_told_why();
 }

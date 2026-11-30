@@ -398,7 +398,7 @@ pub(crate) fn deliver(domain: &mut Domain, env: &Env<Limits>, handoff: Handoff) 
                 },
                 Due::Withheld => session::Event::AnswerWithheld { owner },
                 Due::Cancelled { spent } => session::Event::AnswerCancelled { owner, spent },
-                Due::Waiting => unreachable!("a call is on the ready list once the run has returned it"),
+                Due::Waiting { .. } => unreachable!("a call is on the ready list once the run has returned it"),
             }
         }
     };
@@ -807,13 +807,13 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
             ended_session(domain, opener, end, turns, reported, detail, out)
         }
         session::Request::Delegate { owner, opener, call, deadline, origin } => {
-            delegated(domain, owner, opener, call, deadline, origin)
+            delegated(domain, &env.limits, owner, opener, call, deadline, origin)
         }
         session::Request::Withdraw { owner } => {
             let flight = domain.flights.get_mut(&owner).expect("a call is withdrawn while it is in flight");
             flight.withdrawn = true;
             match &flight.answer {
-                Due::Waiting => {}
+                Due::Waiting { .. } => {}
                 // The answer won the race: the run has returned it.
                 Due::Answered { .. } | Due::Yielding { .. } | Due::Withheld | Due::Cancelled { .. } => return,
             }
@@ -829,6 +829,7 @@ fn from_session(domain: &mut Domain, env: &Env<Limits>, request: session::Reques
 /// terminal releases this flight.
 fn delegated(
     domain: &mut Domain,
+    limits: &Limits,
     owner: Token,
     opener: Token,
     call: Token,
@@ -843,7 +844,11 @@ fn delegated(
         run::Ask::Save | run::Ask::Wait | run::Ask::Host { .. } | run::Ask::SubAgent { .. } => true,
         run::Ask::Deliver { .. } | run::Ask::Finish { .. } => false,
     };
-    let flight = Flight { peer: id, withdrawn: false, omit_on_cut, answer: Due::Waiting };
+    let finish = match run::conversation_charter(&domain.run, opener) {
+        Some(charter) if charter.conversation => finish_reply(&ask, limits.run.outcome_bytes),
+        Some(_) | None => None,
+    };
+    let flight = Flight { peer: id, withdrawn: false, omit_on_cut, answer: Due::Waiting { finish } };
     let fresh = domain.flights.insert(owner, flight).expect("room for a batch of each session");
     assert!(fresh.is_none(), "a session names its calls in flight apart");
     run::Event::Delegated {
@@ -853,6 +858,49 @@ fn delegated(
         deadline,
         name: run::CallName { activation, completion: run::call_turn(&domain.run, opener), position: origin.position },
     }
+}
+
+/// Price a conversational reply in the finish call's reserved feedback slot. Only an
+/// accepted finish publishes the text, in the same settled turn as the tool call.
+fn finish_reply(ask: &run::Ask, bound: u64) -> Option<crate::Feedback> {
+    use run::outcome::Declared;
+    let words = match ask {
+        run::Ask::Finish { outcome } => match outcome {
+            Declared::Report(report) => report.text.as_ref(),
+            Declared::Failure(failure) => failure.reason.as_ref(),
+            Declared::Verdict(verdict) => verdict.text.as_ref(),
+            Declared::Change(_) => return None,
+        },
+        run::Ask::Save
+        | run::Ask::Wait
+        | run::Ask::Host { .. }
+        | run::Ask::SubAgent { .. }
+        | run::Ask::Deliver { .. } => return None,
+    };
+    if words.is_empty() || skein_lib::len_u64(words.len()) > bound || !skein_lib::bytes::is_utf8(words) {
+        return None;
+    }
+    let accepted = b"accepted\n";
+    let mut text = skein_lib::Writer::new(accepted.len().checked_add(words.len())?);
+    text.put(accepted).expect("measured feedback");
+    text.put(words).expect("measured feedback");
+    Some(crate::Feedback { text: text.finish(), error: false })
+}
+
+fn call_feedback(answer: &mut Due, result: run::Returned, cap: u64) -> crate::Feedback {
+    match answer {
+        Due::Waiting { finish } => {
+            if let Some(finish) = finish.take()
+                && result == run::Returned::Accepted
+            {
+                return finish;
+            }
+        }
+        Due::Answered { .. } | Due::Yielding { .. } | Due::Withheld | Due::Cancelled { .. } => {
+            unreachable!("one result per delegated call")
+        }
+    }
+    crate::feedback(result, cap).expect("compatible canonical receiving cap was checked before any effect")
 }
 
 // A disconnect cuts the session before a provider terminal can start a tool
@@ -987,8 +1035,7 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
                     | run::Returned::Unanswered { .. }
                     | run::Returned::Refused { .. } => false,
                 };
-                let feedback = crate::feedback(result, env.limits.session.delegated_result_bytes)
-                    .expect("compatible canonical receiving cap was checked before any effect");
+                let feedback = call_feedback(&mut flight.answer, result, env.limits.session.delegated_result_bytes);
                 flight.answer =
                     if yields { Due::Yielding { feedback, spent } } else { Due::Answered { feedback, spent } };
             }

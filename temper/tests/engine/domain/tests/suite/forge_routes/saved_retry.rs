@@ -248,8 +248,11 @@ impl Workspace {
         }
         let hold = self.hold.take().expect("held");
         let message = checkout::Message { title: b"Repair CI".as_slice().into(), body: Box::new([]) };
-        let event =
-            if unfinished { checkout::Event::Save { hold, message } } else { checkout::Event::Push { hold, message } };
+        let event = if unfinished {
+            checkout::Event::Save { hold, message }
+        } else {
+            checkout::Event::Push { way: None, hold, message }
+        };
         let outcome = match self.finish(world, run, event) {
             checkout::Request::Saved { outcome, .. } | checkout::Request::Pushed { outcome, .. } => outcome,
             answer => panic!("write terminal: {answer:?}"),

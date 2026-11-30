@@ -592,6 +592,7 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
         reviewer: None,
         offered: Box::new([
             CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
+            CharterRoom { name: b"chat".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
             CharterRoom { name: b"pair".as_slice().into(), bytes: Some(IMPLEMENTER_WORDS), parts: 8 },
         ]),
         limit: 32,
@@ -602,9 +603,12 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     assert_eq!(
         judged.faults.iter().map(shown).collect::<Vec<_>>(),
         [
+            ".temper/ways.toml:4: `default.chat`: a chat names no way; its recipe is `[chat]`",
             ".temper/ways/hand-it-over.toml: missing key `headline`",
             ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
             ".temper/ways/pair.toml: missing key `headline`",
+            ".temper/ways/pair.toml:7: `holds`: a copy is the chat's alone, `[chat]` in ways.toml",
+            ".temper/ways/pair.toml:8: `offers`: a chat's exits are the ways `offer` names that have `takes`"
         ]
     );
 }
@@ -904,9 +908,22 @@ mod fuzzy {
                 ],
             );
             let with_gate = format!("{good}{GATE}");
-            for (way, defaults, (from, to, line, why)) in
-                [(good.as_str(), None, old_member), (with_gate.as_str(), Some(DEFAULTS), new_member)]
-            {
+            let land = format!(
+                "headline = 'Ship {seed}'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"
+            );
+            let take_member = pick(
+                &mut rng,
+                &[
+                    ("['diff']", "['diff', 'diff']", 3, "`takes` names `diff` twice"),
+                    ("['diff']", "['words']", 3, "`takes`: this temper-engine takes no `words` from an offer"),
+                    ("['diff']", "'diff'", 3, "`takes`: an array of distinct offer input names"),
+                ],
+            );
+            for (way, defaults, (from, to, line, why)) in [
+                (good.as_str(), None, old_member),
+                (with_gate.as_str(), Some(DEFAULTS), new_member),
+                (land.as_str(), None, take_member),
+            ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
                 let judged = reading.judge(Home::Here, &deployment);
                 assert_eq!(judged, Verdict { method: true, faults: Box::new([]), more: 0 }, "seed {seed}: original");

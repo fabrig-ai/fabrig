@@ -42,13 +42,20 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
     match action {
         Action::WatchQuery => {
             if *phase < 2 && world.peers.children.is_empty() {
-                let request = jig_test_profile::fixtures::create_chat(
+                let mut intent = jig_test_profile::fixtures::create_chat(
                     world.peers.peers.creating.as_ref().expect("fixture creating authority"),
                     1,
                     0,
                     b"query task".as_slice().into(),
                 );
-                ask(world, 110 + *phase, request);
+                let Some(jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(batch),
+                }) = intent.ops.get_mut(0)
+                else {
+                    unreachable!("one report task")
+                };
+                batch[0].flags.conversation = false;
+                ask(world, 110 + *phase, intent);
                 *phase += 1;
                 return Ok(true);
             }

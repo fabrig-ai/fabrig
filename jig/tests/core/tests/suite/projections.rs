@@ -221,13 +221,7 @@ fn tree_world() -> (World, root::Config) {
 
 fn a_delegate_of_a_delegate_ending_feeds_the_whole_plan_once_and_closing_waits_for_its_write() {
     let (mut world, restart_configuration) = tree_world();
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(&b"chat done"[..]) },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"chat done", 59);
     world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::goal(
@@ -713,7 +707,7 @@ fn a_restarted_projection_feeds_the_same_whole_goal_plan_and_history() {
 #[test]
 fn a_delegate_tracked_then_ended_keeps_its_ancestors_plan_current_after_restart() {
     let (mut world, restart) = tree_world();
-    finish_chat(&mut world, 0, b"");
+    crate::parking::finish_and_close(&mut world, 0, b"", 59);
     let ask = jig_core_world::fixtures::goal(
         &world,
         1,

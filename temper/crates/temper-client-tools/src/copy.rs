@@ -1,6 +1,7 @@
 //! The joined copy section of `task show` (temper/docs/design/domain/copies/README.md, 6).
 use crate::jig::render::Text;
 use jig_client::{Readable, Readout, contract as c};
+use skein_json::writer::Encoder;
 use skein_lib::{Wall, bytes};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -26,7 +27,7 @@ pub(super) fn text(page: &Readout, out: &mut Text) {
     short(&copy.head, out);
     out.put(b" on ");
     short(&copy.base, out);
-    if let Some(saved) = copy.saved {
+    if let Some(saved) = &copy.saved {
         let at = Wall::from_nanos(saved.at).utc_second();
         let minute = at.get(11..16).expect("UTC time to the minute");
         match saved.outcome {
@@ -46,6 +47,9 @@ pub(super) fn text(page: &Readout, out: &mut Text) {
         }
     }
     out.put(b"\n");
+    for exit in &copy.exits {
+        exit_text(exit, out);
+    }
     offer_text(copy.offer.as_ref(), out);
     if let Some(change) = &copy.change {
         out.put(b"change: task ");
@@ -73,14 +77,181 @@ pub(super) fn text(page: &Readout, out: &mut Text) {
         out.put(b"\n");
     }
     out.put(b"state: ");
-    out.put(state(copy.state));
+    out.put(state(&copy.state));
     out.put(b"\n");
+}
+
+pub(super) fn json(page: &Readout, out: &mut Encoder) {
+    let Some(copy) = record(page) else { return };
+    out.key(b"copy");
+    out.object_start();
+    out.key(b"branch");
+    out.string(&bytes::utf8_replaced(&copy.branch));
+    out.key(b"head");
+    out.string(&crate::landing::hex(&copy.head));
+    out.key(b"base");
+    out.string(&crate::landing::hex(&copy.base));
+    out.key(b"saved");
+    if let Some(saved) = &copy.saved {
+        out.object_start();
+        out.key(b"at");
+        out.unsigned(saved.at);
+        out.key(b"outcome");
+        out.string(save_outcome(&saved.outcome));
+        out.object_end();
+    } else {
+        out.null();
+    }
+    out.key(b"exits");
+    out.array_start();
+    for exit in &copy.exits {
+        exit_json(exit, out);
+    }
+    out.array_end();
+    out.key(b"offers");
+    out.array_start();
+    if let Some(offer) = &copy.offer {
+        offer_json(offer, out);
+    }
+    out.array_end();
+    links_json(&copy, out);
+    out.object_end();
+}
+
+fn exit_json(exit: &w::ChatExit, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"name");
+    out.string(&exit.name);
+    out.key(b"kind");
+    out.string(kind(&exit.kind));
+    out.key(b"headline");
+    out.string(&exit.headline);
+    out.key(b"line");
+    optional_json(exit.line.as_deref(), out);
+    out.key(b"takes");
+    out.array_start();
+    for input in &exit.takes {
+        out.string(take(input));
+    }
+    out.array_end();
+    out.object_end();
+}
+
+fn offer_json(offer: &w::StandingOffer, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"number");
+    out.unsigned(u64::from(offer.number));
+    out.key(b"way");
+    optional_json(offer.way.as_deref(), out);
+    out.key(b"commit");
+    out.string(&crate::landing::hex(&offer.commit));
+    out.key(b"title");
+    out.string(&offer.title);
+    out.key(b"saves_after");
+    out.unsigned(u64::from(offer.saves_after));
+    out.key(b"prompt");
+    optional_json(offer.prompt.as_deref(), out);
+    out.object_end();
+}
+
+fn links_json(copy: &w::CopyAnswer, out: &mut Encoder) {
+    out.key(b"change");
+    if let Some(change) = &copy.change {
+        out.object_start();
+        out.key(b"task");
+        out.unsigned(change.task);
+        out.key(b"state");
+        out.string(&change.state);
+        out.object_end();
+    } else {
+        out.null();
+    }
+    out.key(b"asks");
+    out.array_start();
+    for ask in &copy.asks {
+        out.object_start();
+        out.key(b"task");
+        out.unsigned(ask.task);
+        out.key(b"revision");
+        out.unsigned(ask.revision);
+        out.key(b"words");
+        out.string(&ask.words);
+        out.object_end();
+    }
+    out.array_end();
+    out.key(b"conflicts");
+    out.array_start();
+    for path in &copy.conflicts {
+        out.string(&bytes::utf8_replaced(path));
+    }
+    out.array_end();
+    out.key(b"state");
+    out.string(state(&copy.state));
+}
+
+fn optional_json(words: Option<&[u8]>, out: &mut Encoder) {
+    match words {
+        Some(words) => out.string(words),
+        None => out.null(),
+    }
+}
+
+fn save_outcome(outcome: &w::CopySaveOutcome) -> &'static [u8] {
+    match outcome {
+        w::CopySaveOutcome::Conflicted => b"conflicted",
+        w::CopySaveOutcome::Explained => b"explained",
+        w::CopySaveOutcome::Landed => b"landed",
+        w::CopySaveOutcome::Moved => b"moved",
+        w::CopySaveOutcome::Failed => b"failed",
+        w::CopySaveOutcome::Refused => b"refused",
+        w::CopySaveOutcome::Unchanged => b"unchanged",
+    }
+}
+
+fn exit_text(exit: &w::ChatExit, out: &mut Text) {
+    out.put(b"exit: ");
+    line(&exit.name, out);
+    out.put(b" (");
+    out.put(kind(&exit.kind));
+    out.put(b"), ");
+    line(&exit.headline, out);
+    if let Some(words) = &exit.line {
+        out.put(b"\n  ");
+        line(words, out);
+    }
+    let mut separator = b"\n  takes: ".as_slice();
+    for input in &exit.takes {
+        out.put(separator);
+        out.put(take(input));
+        separator = b", ";
+    }
+    out.put(b"\n");
+}
+
+fn kind(kind: &w::ExitKind) -> &'static [u8] {
+    match kind {
+        w::ExitKind::Landing => b"landing",
+        w::ExitKind::Delegate => b"delegate",
+    }
+}
+
+fn take(take: &w::ExitTake) -> &'static [u8] {
+    match take {
+        w::ExitTake::Diff => b"diff",
+        w::ExitTake::Branch => b"branch",
+        w::ExitTake::Words => b"words",
+        w::ExitTake::Documents => b"documents",
+    }
 }
 
 fn offer_text(offer: Option<&w::StandingOffer>, out: &mut Text) {
     let Some(offer) = offer else { return };
     out.put(b"offer ");
     out.number(u64::from(offer.number));
+    if let Some(way) = &offer.way {
+        out.put(b" for ");
+        line(way, out);
+    }
     out.put(b": ");
     short(&offer.commit, out);
     out.put(b" \"");
@@ -88,7 +259,7 @@ fn offer_text(offer: Option<&w::StandingOffer>, out: &mut Text) {
     out.put(b"\", ");
     out.number(u64::from(offer.saves_after));
     out.put(if offer.saves_after == 1 { b" save after it, " } else { b" saves after it, " });
-    out.put(offer.waits.as_deref().unwrap_or(b"landing requirements unavailable"));
+    line(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"), out);
     out.put(b"\n");
 }
 
@@ -109,7 +280,7 @@ fn short(commit: &[u8; 32], out: &mut Text) {
     out.put(digits.get(..7).expect("seven digits of a commit"));
 }
 
-fn state(state: w::CopyState) -> &'static [u8] {
+fn state(state: &w::CopyState) -> &'static [u8] {
     match state {
         w::CopyState::Pairing => b"pairing",
         w::CopyState::Paused => b"paused",

@@ -581,10 +581,13 @@ impl Operation {
                     | None => false,
                 }
         };
-        let invalid = match self.command {
-            Command::Copy(crate::copies::Command::HookLink { .. }) => {
+        let invalid = match &self.command {
+            Command::Copy(crate::copies::Command::HookLink { hook, .. }) => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
-                    return Next::End(git::Done::FinishHook { finish: checkout::FinishHook::Other });
+                    return Next::End(git::Done::FinishHook {
+                        finish: checkout::FinishHook::Other,
+                        hook: Some(hook.clone()),
+                    });
                 }
                 false
             }

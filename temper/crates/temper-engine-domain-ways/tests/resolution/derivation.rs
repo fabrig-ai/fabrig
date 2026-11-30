@@ -108,7 +108,8 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
             2,
         ),
     ] {
-        let work = resolve(&room.input(&stock(way), &WorkValues::EMPTY)).expect("stock way resolves");
+        let stock = stock(way);
+        let work = resolve(&room.input(&stock.name, &WorkValues::EMPTY), &stock).expect("stock way resolves");
         let path = drawn(&work, floor());
         let template = derive(&Inputs { start, ..floor() });
         assert_eq!(path.stops.len(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
@@ -139,12 +140,15 @@ contract = "change"
     );
     let way = read_way(b"example", text.as_bytes()).expect("project way reads");
     let ways = defaults.map(|text| read_ways_toml(text.as_bytes()).expect("defaults read"));
-    resolve(&Resolving {
-        ways: ways.as_ref(),
-        stock: false,
-        charters: &CHARTERS.map(name),
-        ..room.input(&way, &WorkValues::EMPTY)
-    })
+    resolve(
+        &Resolving {
+            ways: ways.as_ref(),
+            stock: false,
+            charters: &CHARTERS.map(name),
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
     .expect("project way resolves")
 }
 
@@ -252,7 +256,7 @@ contract = "change"
 {entry}"#
         );
         let way = read_way(b"report", text.as_bytes()).expect("nonlanding way reads");
-        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).expect("nonlanding way resolves");
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("nonlanding way resolves");
         assert_eq!(way_start(&work.recipes, &work.start, None, None), None);
     }
 }
@@ -300,7 +304,7 @@ contract = "verdict"
 
 fn resolve_path_fixture(room: &Room, word: &[u8], text: &str) -> Resolved {
     let way = read_way(word, text.as_bytes()).expect("path fixture reads");
-    resolve(&room.input(&way, &WorkValues::EMPTY)).expect("path fixture resolves over deployment charters")
+    resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("path fixture resolves over deployment charters")
 }
 
 #[test]
@@ -365,7 +369,7 @@ fn when_needed_catch_up_requires_a_merge_job() {
         }
     }
     for way in [original, explicit] {
-        let work = resolve(&room.input(&way, &WorkValues::EMPTY)).expect("the goal resolves");
+        let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).expect("the goal resolves");
         for (merge_job, expected) in [(false, &[][..]), (true, &[(Actor::Code, Opens::Nothing, true)][..])] {
             let path = drawn(&work, Inputs { merge_job, ..floor() });
             let catches: Box<[_]> = path
@@ -449,7 +453,9 @@ fn nested_and_nonnested_paths_keep_their_own_stop_bounds() {
     inputs.rules[0].rule.gates =
         (0..gate_count).map(|number| RuleGate { number, blocking: true, freshness: JudgeFreshness::Clean }).collect();
     let nested = resolve_path_fixture(&room, b"one-landing-milestone", ONE_LANDING_MILESTONE);
-    let ordinary = resolve(&room.input(&stock(b"milestone"), &WorkValues::EMPTY)).expect("stock milestone resolves");
+    let milestone = stock(b"milestone");
+    let ordinary =
+        resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).expect("stock milestone resolves");
     for (work, bound, bars) in [
         (nested, NESTED_STOPS, &[b"goal branch".as_slice(), b"milestone branch", b"main"][..]),
         (ordinary, STOPS, &[b"main".as_slice()][..]),

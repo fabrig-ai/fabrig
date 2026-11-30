@@ -23,7 +23,7 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
 
 #[test]
 fn three_owners_end_with_their_own_reports() {
-    let (mut driver, director) = batch_fixture_with(3, 2);
+    let (mut driver, director) = report_batch_fixture(3, 2);
     let a = call_batch(&mut driver, &director, 950, Box::new([owner(b"A", 1, 30)]))[0];
     let a = assigned_task(&driver, a);
     let a1 = call_batch(&mut driver, &a, 951, Box::new([report_delegate(b"A1", Box::new([]))]))[0];

@@ -30,17 +30,30 @@ fn copy_page(outcome: w::CopySaveOutcome) -> Readout {
             commit: head,
             title: b"Add the export button".as_slice().into(),
             saves_after: 1,
-            waits: Some(b"lands after CI, once up to date".as_slice().into()),
+            prompt: Some(b"Land this? It lands after CI, once up to date.".as_slice().into()),
+            way: Some(b"land".as_slice().into()),
         }),
         change: Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into() }),
         asks: List::from_boxed(Box::new([w::CopyAsk { task: CHANGE, revision: REVISION, words: WORDS.into() }])),
+        exits: List::from_boxed(Box::new([w::ChatExit {
+            name: b"land".as_slice().into(),
+            kind: w::ExitKind::Landing,
+            headline: b"Land it".as_slice().into(),
+            line: Some(b"Use the queue.".as_slice().into()),
+            takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
+        }])),
         state: w::CopyState::AsksYou,
     };
     Readout::Family { family: wire::FORGE, record: Some(copy.encode(&w::CEILINGS).unwrap()) }
 }
 
-fn task_show(page: Readout) -> f::Harness {
-    let (mut root, call, task) = f::task_read();
+fn task_show(page: Readout, json: bool) -> f::Harness {
+    let (mut root, call, task) = if json {
+        let (root, call) = f::read_call(f::TASK_JSON_CALL);
+        (root, call, f::waiting_goal())
+    } else {
+        f::task_read()
+    };
     let scope = c::Scope::Project(task.project);
     let request = w::Reading { read: w::Read::Copy(w::CopyRead { task: task.chip.task }) };
     assert!(!root.family_reads.contains_key(&call), "wait for the readable task");
@@ -57,23 +70,24 @@ fn task_show(page: Readout) -> f::Harness {
 }
 
 #[test]
-fn task_show_appends_the_copy_offer_change_asks_conflicts_and_state() {
-    let mut root = task_show(copy_page(w::CopySaveOutcome::Landed));
+fn task_show_appends_copy_exits_and_standing_offers() {
+    let mut root = task_show(copy_page(w::CopySaveOutcome::Landed), false);
     let printed = root.answer(root.next).expect("one joined answer");
-    let lines = b"copy: temper/7/p7 at 1a2b3c4 on 9f8e7d6, saved 10:02\n\
-        offer 2: 1a2b3c4 \"Add the export button\", 1 save after it, lands after CI, once up to date\n\
+    let lines = "copy: temper/7/p7 at 1a2b3c4 on 9f8e7d6, saved 10:02\n\
+        exit: land (landing), Land it\n  Use the queue.\n  takes: diff\n\
+        offer 2 for land: 1a2b3c4 \"Add the export button\", 1 save after it, Land this? It lands after CI, once up to date.\n\
         change: task 31, landing\n\
         asks: task 31 hold 3: 2 checks failed at 1a2b3c4: task 7 repairs it\n\
         conflicts: src/button.rs\n\
         state: asks you\n";
     assert_eq!(printed.status, 0);
-    let document = printed.stdout.strip_suffix(lines).expect("copy follows the task document");
+    let document = printed.stdout.strip_suffix(lines.as_bytes()).expect("copy follows the task document");
     f::check_golden("task_goal_waiting", document);
 }
 
 #[test]
 fn task_show_names_the_time_of_a_failed_save_and_preserves_the_original_without_a_copy() {
-    let mut root = task_show(copy_page(w::CopySaveOutcome::Failed));
+    let mut root = task_show(copy_page(w::CopySaveOutcome::Failed), false);
     let printed = root.answer(root.next).expect("copy with a failed save");
     assert_eq!(printed.status, 0);
     assert!(
@@ -84,8 +98,23 @@ fn task_show_names_the_time_of_a_failed_save_and_preserves_the_original_without_
         .is_some()
     );
 
-    let mut root = task_show(Readout::Family { family: wire::FORGE, record: None });
+    let mut root = task_show(Readout::Family { family: wire::FORGE, record: None }, false);
     let printed = root.answer(root.next).expect("one unchanged task answer");
     assert_eq!(printed.status, 0);
     f::check_golden("task_goal_waiting", &printed.stdout);
+}
+
+#[test]
+fn task_show_json_joins_exits_and_offers_to_the_task() {
+    let mut root = task_show(copy_page(w::CopySaveOutcome::Landed), true);
+    let printed = root.answer(root.next).expect("one joined answer");
+    assert_eq!(printed.status, 0);
+    for fragment in [
+        br#""exits":[{"name":"land","kind":"landing","headline":"Land it","line":"Use the queue.","takes":["diff"]}]"#
+            .as_slice(),
+        br#""offers":[{"number":2,"way":"land","commit":"1a2b3c4"#,
+        br#""title":"Add the export button","saves_after":1,"prompt":"Land this? It lands after CI, once up to date.""#,
+    ] {
+        assert!(skein_lib::bytes::find(&printed.stdout, fragment).is_some(), "{printed:?}");
+    }
 }

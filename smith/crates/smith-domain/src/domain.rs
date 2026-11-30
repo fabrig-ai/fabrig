@@ -141,7 +141,7 @@ impl Flight {
     #[must_use]
     pub const fn inspection_answered(&self) -> bool {
         match self.answer {
-            Due::Waiting => false,
+            Due::Waiting { .. } => false,
             Due::Answered { .. } | Due::Yielding { .. } | Due::Withheld | Due::Cancelled { .. } => true,
         }
     }
@@ -150,8 +150,8 @@ impl Flight {
 /// What a delegated call's session is answered.
 #[derive(Debug)]
 pub(crate) enum Due {
-    /// The run has not returned it.
-    Waiting,
+    /// The run has not returned the call. Its reserved result slot may hold a finish's reply if accepted.
+    Waiting { finish: Option<crate::Feedback> },
     /// The run's answer, kept under a ticket, waiting on the ready list.
     Answered { feedback: crate::Feedback, spent: u64 },
     /// The settled result yields so the run can append queued work before the next request.

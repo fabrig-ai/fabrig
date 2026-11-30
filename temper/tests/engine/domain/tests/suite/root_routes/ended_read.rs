@@ -43,6 +43,22 @@ fn ended_conversation() -> Store {
         engine::Parts::none(),
     );
     driver.settle();
+    assert_eq!(live(&driver, assignment.task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(1203)),
+                sign_in: driver.session(),
+                key: [33; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: assignment.task, reason: Box::new([]), grace: None },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    driver.settle();
     driver.take_store()
 }
 

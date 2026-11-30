@@ -18,7 +18,9 @@ fn a_delegate_s_withheld_wait_is_answered_after_parking_on_nothing() {
     let outcome = world::run(settings, fixtures::one_person_chat(b"Hello"));
     assert_eq!(outcome.verdict, Verdict::Passed);
     assert_eq!(outcome.chats_made, 1);
-    assert_eq!(outcome.runs_answered, 2);
+    // The delegate has a judged result. The referee separately checks that the
+    // chat's accepted report became a durable parked terminal for its attempt.
+    assert_eq!(outcome.runs_answered, 1);
     assert!(outcome.drained);
 }
 

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x8d, 0xde, 0x85, 0x6b, 0xba, 0x7b, 0xfc, 0xee, 0x67, 0xd6, 0xec, 0x3d, 0x92, 0x10, 0x9b, 0x92, 0x69, 0x30, 0xbb,
-    0x7d, 0x6d, 0xae, 0xb4, 0x4f, 0xa9, 0x74, 0xf9, 0x5e, 0xa3, 0x46, 0xde, 0x71,
+    0x29, 0xfd, 0x6b, 0x4c, 0xa8, 0xf7, 0x88, 0xd3, 0x85, 0x52, 0x51, 0xc2, 0x27, 0x9f, 0x4a, 0xfd, 0xca, 0xdd, 0xdb,
+    0x2e, 0x07, 0xa0, 0xf9, 0x45, 0x76, 0xda, 0xb2, 0x6a, 0xcb, 0x04, 0x23, 0x1a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -44,6 +44,10 @@ pub struct Limits {
     pub copy_diagnostic_output: u32,
     pub copy_offer_title: u32,
     pub copy_offer_body: u32,
+    pub copy_offer_way_some: u32,
+    pub copy_offer_recipe: u32,
+    pub copy_offer_prompt: u32,
+    pub copy_offer_hook_some: u32,
     pub copy_record_conflicts: u32,
     pub copy_record_conflicts_item: u32,
     pub copy_record_asks: u32,
@@ -183,6 +187,10 @@ pub struct Limits {
     pub work_started_ignored: u32,
     pub work_started_ignored_item: u32,
     pub work_refused_words: u32,
+    pub way_not_exit_way: u32,
+    pub way_not_exit_exits: u32,
+    pub way_not_exit_exits_item: u32,
+    pub recipe_changed_way: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
     pub landing_member_gates: u32,
@@ -442,6 +450,11 @@ pub struct Limits {
     pub written_retarget_to: u32,
     pub offer_facts_title: u32,
     pub offer_facts_body: u32,
+    pub offer_facts_way_some: u32,
+    pub offer_facts_hook_some: u32,
+    pub offer_exit_way: u32,
+    pub offer_exit_recipe: u32,
+    pub offer_exit_prompt: u32,
     pub writes_entries: u32,
     pub dot_temper_file_path: u32,
     pub dot_temper_file_bytes: u32,
@@ -480,6 +493,10 @@ pub const CEILINGS: Limits = Limits {
     copy_diagnostic_output: 512,
     copy_offer_title: 256,
     copy_offer_body: 16_384,
+    copy_offer_way_some: 32,
+    copy_offer_recipe: 232_000,
+    copy_offer_prompt: 512,
+    copy_offer_hook_some: 64,
     copy_record_conflicts: 64,
     copy_record_conflicts_item: 4_096,
     copy_record_asks: 4,
@@ -619,6 +636,10 @@ pub const CEILINGS: Limits = Limits {
     work_started_ignored: 3,
     work_started_ignored_item: 4_608,
     work_refused_words: 4_608,
+    way_not_exit_way: 32,
+    way_not_exit_exits: 64,
+    way_not_exit_exits_item: 32,
+    recipe_changed_way: 32,
     binding_address: 254,
     binding_subject: 255,
     landing_member_gates: 64,
@@ -878,6 +899,11 @@ pub const CEILINGS: Limits = Limits {
     written_retarget_to: 1_048_576,
     offer_facts_title: 256,
     offer_facts_body: 16_384,
+    offer_facts_way_some: 32,
+    offer_facts_hook_some: 64,
+    offer_exit_way: 32,
+    offer_exit_recipe: 232_000,
+    offer_exit_prompt: 512,
     writes_entries: 32,
     dot_temper_file_path: 52,
     dot_temper_file_bytes: 65_536,
@@ -916,6 +942,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_diagnostic_output",
     "copy_offer_title",
     "copy_offer_body",
+    "copy_offer_way_some",
+    "copy_offer_recipe",
+    "copy_offer_prompt",
+    "copy_offer_hook_some",
     "copy_record_conflicts",
     "copy_record_conflicts_item",
     "copy_record_asks",
@@ -1055,6 +1085,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "work_started_ignored",
     "work_started_ignored_item",
     "work_refused_words",
+    "way_not_exit_way",
+    "way_not_exit_exits",
+    "way_not_exit_exits_item",
+    "recipe_changed_way",
     "binding_address",
     "binding_subject",
     "landing_member_gates",
@@ -1314,6 +1348,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "written_retarget_to",
     "offer_facts_title",
     "offer_facts_body",
+    "offer_facts_way_some",
+    "offer_facts_hook_some",
+    "offer_exit_way",
+    "offer_exit_recipe",
+    "offer_exit_prompt",
     "writes_entries",
     "dot_temper_file_path",
     "dot_temper_file_bytes",
@@ -1356,6 +1395,10 @@ impl Limits {
             self.copy_diagnostic_output,
             self.copy_offer_title,
             self.copy_offer_body,
+            self.copy_offer_way_some,
+            self.copy_offer_recipe,
+            self.copy_offer_prompt,
+            self.copy_offer_hook_some,
             self.copy_record_conflicts,
             self.copy_record_conflicts_item,
             self.copy_record_asks,
@@ -1495,6 +1538,10 @@ impl Limits {
             self.work_started_ignored,
             self.work_started_ignored_item,
             self.work_refused_words,
+            self.way_not_exit_way,
+            self.way_not_exit_exits,
+            self.way_not_exit_exits_item,
+            self.recipe_changed_way,
             self.binding_address,
             self.binding_subject,
             self.landing_member_gates,
@@ -1754,6 +1801,11 @@ impl Limits {
             self.written_retarget_to,
             self.offer_facts_title,
             self.offer_facts_body,
+            self.offer_facts_way_some,
+            self.offer_facts_hook_some,
+            self.offer_exit_way,
+            self.offer_exit_recipe,
+            self.offer_exit_prompt,
             self.writes_entries,
             self.dot_temper_file_path,
             self.dot_temper_file_bytes,
@@ -1797,6 +1849,10 @@ impl Limits {
             copy_diagnostic_output: self.copy_diagnostic_output.min(most),
             copy_offer_title: self.copy_offer_title.min(most),
             copy_offer_body: self.copy_offer_body.min(most),
+            copy_offer_way_some: self.copy_offer_way_some.min(most),
+            copy_offer_recipe: self.copy_offer_recipe.min(most),
+            copy_offer_prompt: self.copy_offer_prompt.min(most),
+            copy_offer_hook_some: self.copy_offer_hook_some.min(most),
             copy_record_conflicts: self.copy_record_conflicts.min(most),
             copy_record_conflicts_item: self.copy_record_conflicts_item.min(most),
             copy_record_asks: self.copy_record_asks.min(most),
@@ -1936,6 +1992,10 @@ impl Limits {
             work_started_ignored: self.work_started_ignored.min(most),
             work_started_ignored_item: self.work_started_ignored_item.min(most),
             work_refused_words: self.work_refused_words.min(most),
+            way_not_exit_way: self.way_not_exit_way.min(most),
+            way_not_exit_exits: self.way_not_exit_exits.min(most),
+            way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
+            recipe_changed_way: self.recipe_changed_way.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
@@ -2195,6 +2255,11 @@ impl Limits {
             written_retarget_to: self.written_retarget_to.min(most),
             offer_facts_title: self.offer_facts_title.min(most),
             offer_facts_body: self.offer_facts_body.min(most),
+            offer_facts_way_some: self.offer_facts_way_some.min(most),
+            offer_facts_hook_some: self.offer_facts_hook_some.min(most),
+            offer_exit_way: self.offer_exit_way.min(most),
+            offer_exit_recipe: self.offer_exit_recipe.min(most),
+            offer_exit_prompt: self.offer_exit_prompt.min(most),
             writes_entries: self.writes_entries.min(most),
             dot_temper_file_path: self.dot_temper_file_path.min(most),
             dot_temper_file_bytes: self.dot_temper_file_bytes.min(most),
@@ -2235,6 +2300,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_DIAGNOSTIC_OUTPUT,
     paths::COPY_OFFER_TITLE,
     paths::COPY_OFFER_BODY,
+    paths::COPY_OFFER_WAY,
+    paths::COPY_OFFER_RECIPE,
+    paths::COPY_OFFER_PROMPT,
+    paths::COPY_OFFER_HOOK,
     paths::COPY_RECORD_CONFLICTS,
     paths::COPY_RECORD_CONFLICTS,
     paths::COPY_RECORD_ASKS,
@@ -2374,6 +2443,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WORK_STARTED_IGNORED,
     paths::WORK_STARTED_IGNORED,
     paths::WORK_REFUSED_WORDS,
+    paths::WAY_NOT_EXIT_WAY,
+    paths::WAY_NOT_EXIT_EXITS,
+    paths::WAY_NOT_EXIT_EXITS,
+    paths::RECIPE_CHANGED_WAY,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
     paths::LANDING_MEMBER_GATES,
@@ -2633,6 +2706,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WRITTEN_RETARGET_TO,
     paths::OFFER_FACTS_TITLE,
     paths::OFFER_FACTS_BODY,
+    paths::OFFER_FACTS_WAY,
+    paths::OFFER_FACTS_HOOK,
+    paths::OFFER_EXIT_WAY,
+    paths::OFFER_EXIT_RECIPE,
+    paths::OFFER_EXIT_PROMPT,
     paths::WRITES_ENTRIES,
     paths::DOT_TEMPER_FILE_PATH,
     paths::DOT_TEMPER_FILE_BYTES,
@@ -2795,6 +2873,12 @@ pub mod paths {
     pub const COPY_OFFER_BODY: Path = Path::new("CopyOffer.body");
     pub const COPY_OFFER_REPAIRS: Path = Path::new("CopyOffer.repairs");
     pub const COPY_OFFER_STATE: Path = Path::new("CopyOffer.state");
+    pub const COPY_OFFER_WAY: Path = Path::new("CopyOffer.way");
+    pub const COPY_OFFER_REVISION: Path = Path::new("CopyOffer.revision");
+    pub const COPY_OFFER_RECIPE: Path = Path::new("CopyOffer.recipe");
+    pub const COPY_OFFER_SPEND: Path = Path::new("CopyOffer.spend");
+    pub const COPY_OFFER_PROMPT: Path = Path::new("CopyOffer.prompt");
+    pub const COPY_OFFER_HOOK: Path = Path::new("CopyOffer.hook");
     pub const COPY_OFFER_TAIL: Path = Path::new("CopyOffer (tail)");
     pub const COPY_CHANGE_TASK: Path = Path::new("CopyChange.task");
     pub const COPY_CHANGE_OFFER: Path = Path::new("CopyChange.offer");
@@ -3588,6 +3672,15 @@ pub mod paths {
     pub const SUPERSEDED_OFFER_TAIL: Path = Path::new("SupersededOffer (tail)");
     pub const COPY_BUSY_CHANGE: Path = Path::new("CopyBusy.change");
     pub const COPY_BUSY_TAIL: Path = Path::new("CopyBusy (tail)");
+    pub const WAY_NOT_EXIT_WAY: Path = Path::new("WayNotExit.way");
+    pub const WAY_NOT_EXIT_EXITS: Path = Path::new("WayNotExit.exits");
+    pub const WAY_NOT_EXIT_AGAIN: Path = Path::new("WayNotExit.again");
+    pub const WAY_NOT_EXIT_TAIL: Path = Path::new("WayNotExit (tail)");
+    pub const RECIPE_CHANGED_WAY: Path = Path::new("RecipeChanged.way");
+    pub const RECIPE_CHANGED_OFFERED_REVISION: Path = Path::new("RecipeChanged.offered_revision");
+    pub const RECIPE_CHANGED_CURRENT_REVISION: Path = Path::new("RecipeChanged.current_revision");
+    pub const RECIPE_CHANGED_AGAIN: Path = Path::new("RecipeChanged.again");
+    pub const RECIPE_CHANGED_TAIL: Path = Path::new("RecipeChanged (tail)");
     pub const LAND_REFUSAL_TAG: Path = Path::new("LandRefusal (tag)");
     pub const LAND_REFUSED_TASK: Path = Path::new("LandRefused.task");
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
@@ -5024,10 +5117,19 @@ pub mod paths {
     pub const OFFER_FACTS_TITLE: Path = Path::new("OfferFacts.title");
     pub const OFFER_FACTS_BODY: Path = Path::new("OfferFacts.body");
     pub const OFFER_FACTS_FINISH: Path = Path::new("OfferFacts.finish");
+    pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
+    pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
+    pub const OFFER_EXIT_WAY: Path = Path::new("OfferExit.way");
+    pub const OFFER_EXIT_REVISION: Path = Path::new("OfferExit.revision");
+    pub const OFFER_EXIT_RECIPE: Path = Path::new("OfferExit.recipe");
+    pub const OFFER_EXIT_SPEND: Path = Path::new("OfferExit.spend");
+    pub const OFFER_EXIT_PROMPT: Path = Path::new("OfferExit.prompt");
+    pub const OFFER_EXIT_TAIL: Path = Path::new("OfferExit (tail)");
     pub const COPY_WRITE_OFFER_BASE: Path = Path::new("CopyWriteOffer.base");
     pub const COPY_WRITE_OFFER_FACTS: Path = Path::new("CopyWriteOffer.facts");
     pub const COPY_WRITE_OFFER_REPAIRS: Path = Path::new("CopyWriteOffer.repairs");
+    pub const COPY_WRITE_OFFER_EXIT: Path = Path::new("CopyWriteOffer.exit");
     pub const COPY_WRITE_OFFER_TAIL: Path = Path::new("CopyWriteOffer (tail)");
     pub const COPY_WRITE_TAG: Path = Path::new("CopyWrite (tag)");
     pub const WRITTEN_ORDER: Path = Path::new("Written.order");
@@ -7715,6 +7817,12 @@ pub struct CopyOffer {
     pub body: Box<[u8]>,
     pub repairs: Option<CopyRepair>,
     pub state: CopyOfferState,
+    pub way: Option<Box<[u8]>>,
+    pub revision: u64,
+    pub recipe: Box<[u8]>,
+    pub spend: Option<u64>,
+    pub prompt: Box<[u8]>,
+    pub hook: Option<Box<[u8]>>,
 }
 
 // Record: CopyOffer.
@@ -7729,11 +7837,20 @@ impl CopyOffer {
         skein_codec::bounds::Node::Named("CopyRepair"),
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Named("CopyOfferState"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_offer_way_some) },
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_offer_recipe) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_offer_prompt) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_offer_hook_some) },
+        skein_codec::bounds::Node::Option { item: 16 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 119;
+    pub const ENCODED_AT_ZERO: u64 = 154;
 }
 
 impl Record for CopyOffer {
@@ -7766,6 +7883,12 @@ impl Record for CopyOffer {
         field::write(field::Bytes { limit: limits.copy_offer_body.min(CEILINGS.copy_offer_body) }, &self.body, limits, out, paths::COPY_OFFER_BODY)?;
         field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::COPY_OFFER_REPAIRS)?;
         field::write(field::Nested, &self.state, limits, out, paths::COPY_OFFER_STATE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.copy_offer_way_some.min(CEILINGS.copy_offer_way_some) } }, &self.way, limits, out, paths::COPY_OFFER_WAY)?;
+        field::write(field::U64, &self.revision, limits, out, paths::COPY_OFFER_REVISION)?;
+        field::write(field::Bytes { limit: limits.copy_offer_recipe.min(CEILINGS.copy_offer_recipe) }, &self.recipe, limits, out, paths::COPY_OFFER_RECIPE)?;
+        field::write(field::Optional { item: field::U64 }, &self.spend, limits, out, paths::COPY_OFFER_SPEND)?;
+        field::write(field::Bytes { limit: limits.copy_offer_prompt.min(CEILINGS.copy_offer_prompt) }, &self.prompt, limits, out, paths::COPY_OFFER_PROMPT)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.copy_offer_hook_some.min(CEILINGS.copy_offer_hook_some) } }, &self.hook, limits, out, paths::COPY_OFFER_HOOK)?;
         Ok(())
     }
 
@@ -7779,6 +7902,12 @@ impl Record for CopyOffer {
             body: field::read(field::Bytes { limit: limits.copy_offer_body.min(CEILINGS.copy_offer_body) }, limits, reader, paths::COPY_OFFER_BODY)?,
             repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_OFFER_REPAIRS)?,
             state: field::read(field::Nested, limits, reader, paths::COPY_OFFER_STATE)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.copy_offer_way_some.min(CEILINGS.copy_offer_way_some) } }, limits, reader, paths::COPY_OFFER_WAY)?,
+            revision: field::read(field::U64, limits, reader, paths::COPY_OFFER_REVISION)?,
+            recipe: field::read(field::Bytes { limit: limits.copy_offer_recipe.min(CEILINGS.copy_offer_recipe) }, limits, reader, paths::COPY_OFFER_RECIPE)?,
+            spend: field::read(field::Optional { item: field::U64 }, limits, reader, paths::COPY_OFFER_SPEND)?,
+            prompt: field::read(field::Bytes { limit: limits.copy_offer_prompt.min(CEILINGS.copy_offer_prompt) }, limits, reader, paths::COPY_OFFER_PROMPT)?,
+            hook: field::read(field::Optional { item: field::Bytes { limit: limits.copy_offer_hook_some.min(CEILINGS.copy_offer_hook_some) } }, limits, reader, paths::COPY_OFFER_HOOK)?,
         })
     }
 }
@@ -8064,7 +8193,7 @@ impl CopyRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 511;
+    pub const ENCODED_AT_ZERO: u64 = 546;
 }
 
 impl Record for CopyRecord {
@@ -22197,6 +22326,129 @@ impl Record for CopyBusy {
     }
 }
 
+// Type: WayNotExit.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WayNotExit {
+    pub way: Box<[u8]>,
+    pub exits: List<Box<[u8]>>,
+    pub again: Option<u32>,
+}
+
+// Record: WayNotExit.
+impl WayNotExit {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_not_exit_way) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_not_exit_exits_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, way_not_exit_exits), item: 1, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for WayNotExit {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAY_NOT_EXIT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayNotExit")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WayNotExit")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.way_not_exit_way.min(CEILINGS.way_not_exit_way) }, &self.way, limits, out, paths::WAY_NOT_EXIT_WAY)?;
+        field::write(field::Sequence { limit: limits.way_not_exit_exits.min(CEILINGS.way_not_exit_exits), minimum: 4, item: field::Text { limit: limits.way_not_exit_exits_item.min(CEILINGS.way_not_exit_exits_item) } }, &self.exits, limits, out, paths::WAY_NOT_EXIT_EXITS)?;
+        field::write(field::Optional { item: field::U32 }, &self.again, limits, out, paths::WAY_NOT_EXIT_AGAIN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Text { limit: limits.way_not_exit_way.min(CEILINGS.way_not_exit_way) }, limits, reader, paths::WAY_NOT_EXIT_WAY)?,
+            exits: field::read(field::Sequence { limit: limits.way_not_exit_exits.min(CEILINGS.way_not_exit_exits), minimum: 4, item: field::Text { limit: limits.way_not_exit_exits_item.min(CEILINGS.way_not_exit_exits_item) } }, limits, reader, paths::WAY_NOT_EXIT_EXITS)?,
+            again: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAY_NOT_EXIT_AGAIN)?,
+        })
+    }
+}
+
+// Type: RecipeChanged.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecipeChanged {
+    pub way: Box<[u8]>,
+    pub offered_revision: u64,
+    pub current_revision: u64,
+    pub again: Option<u32>,
+}
+
+// Record: RecipeChanged.
+impl RecipeChanged {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recipe_changed_way) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for RecipeChanged {
+    type Limits = Limits;
+    const TAIL: Path = paths::RECIPE_CHANGED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeChanged")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RecipeChanged")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.recipe_changed_way.min(CEILINGS.recipe_changed_way) }, &self.way, limits, out, paths::RECIPE_CHANGED_WAY)?;
+        field::write(field::U64, &self.offered_revision, limits, out, paths::RECIPE_CHANGED_OFFERED_REVISION)?;
+        field::write(field::U64, &self.current_revision, limits, out, paths::RECIPE_CHANGED_CURRENT_REVISION)?;
+        field::write(field::Optional { item: field::U32 }, &self.again, limits, out, paths::RECIPE_CHANGED_AGAIN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Text { limit: limits.recipe_changed_way.min(CEILINGS.recipe_changed_way) }, limits, reader, paths::RECIPE_CHANGED_WAY)?,
+            offered_revision: field::read(field::U64, limits, reader, paths::RECIPE_CHANGED_OFFERED_REVISION)?,
+            current_revision: field::read(field::U64, limits, reader, paths::RECIPE_CHANGED_CURRENT_REVISION)?,
+            again: field::read(field::Optional { item: field::U32 }, limits, reader, paths::RECIPE_CHANGED_AGAIN)?,
+        })
+    }
+}
+
 // Type: LandRefusal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandRefusal {
@@ -22209,6 +22461,8 @@ pub enum LandRefusal {
     Landed,
     Busy(CopyBusy),
     HeadMoved(CopyBusy),
+    WayNotExit(WayNotExit),
+    RecipeChanged(RecipeChanged),
 }
 
 // Record: LandRefusal.
@@ -22223,11 +22477,13 @@ impl LandRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("CopyBusy"),
         skein_codec::bounds::Node::Named("CopyBusy"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Named("WayNotExit"),
+        skein_codec::bounds::Node::Named("RecipeChanged"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 26;
 }
 
 impl Record for LandRefusal {
@@ -22262,6 +22518,8 @@ impl Record for LandRefusal {
             Self::Landed => field::put(out, &[6], paths::LAND_REFUSAL_TAG),
             Self::Busy(value) => { field::put(out, &[7], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::HeadMoved(value) => { field::put(out, &[8], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::WayNotExit(value) => { field::put(out, &[9], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::RecipeChanged(value) => { field::put(out, &[10], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -22277,7 +22535,9 @@ impl Record for LandRefusal {
             6 => Ok(Self::Landed),
             7 => Ok(Self::Busy(CopyBusy::read(limits, reader)?)),
             8 => Ok(Self::HeadMoved(CopyBusy::read(limits, reader)?)),
-            9..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::WayNotExit(WayNotExit::read(limits, reader)?)),
+            10 => Ok(Self::RecipeChanged(RecipeChanged::read(limits, reader)?)),
+            11..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22300,7 +22560,7 @@ impl LandRefused {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 21;
+    pub const ENCODED_AT_ZERO: u64 = 38;
 }
 
 impl Record for LandRefused {
@@ -46471,6 +46731,8 @@ pub struct OfferFacts {
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
+    pub way: Option<Box<[u8]>>,
+    pub hook: Option<Box<[u8]>>,
 }
 
 // Record: OfferFacts.
@@ -46479,11 +46741,15 @@ impl OfferFacts {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_title) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_body) },
         skein_codec::bounds::Node::Named("FinishHook"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_way_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for OfferFacts {
@@ -46511,6 +46777,8 @@ impl Record for OfferFacts {
         field::write(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, &self.title, limits, out, paths::OFFER_FACTS_TITLE)?;
         field::write(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, &self.body, limits, out, paths::OFFER_FACTS_BODY)?;
         field::write(field::Nested, &self.finish, limits, out, paths::OFFER_FACTS_FINISH)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
         Ok(())
     }
 
@@ -46519,6 +46787,75 @@ impl Record for OfferFacts {
             title: field::read(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, limits, reader, paths::OFFER_FACTS_TITLE)?,
             body: field::read(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, limits, reader, paths::OFFER_FACTS_BODY)?,
             finish: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_FINISH)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
+            hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
+        })
+    }
+}
+
+// Type: OfferExit.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct OfferExit {
+    pub way: Box<[u8]>,
+    pub revision: u64,
+    pub recipe: Box<[u8]>,
+    pub spend: Option<u64>,
+    pub prompt: Box<[u8]>,
+}
+
+// Record: OfferExit.
+impl OfferExit {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_exit_way) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_exit_recipe) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_exit_prompt) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 29;
+}
+
+impl Record for OfferExit {
+    type Limits = Limits;
+    const TAIL: Path = paths::OFFER_EXIT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferExit")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "OfferExit")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.offer_exit_way.min(CEILINGS.offer_exit_way) }, &self.way, limits, out, paths::OFFER_EXIT_WAY)?;
+        field::write(field::U64, &self.revision, limits, out, paths::OFFER_EXIT_REVISION)?;
+        field::write(field::Bytes { limit: limits.offer_exit_recipe.min(CEILINGS.offer_exit_recipe) }, &self.recipe, limits, out, paths::OFFER_EXIT_RECIPE)?;
+        field::write(field::Optional { item: field::U64 }, &self.spend, limits, out, paths::OFFER_EXIT_SPEND)?;
+        field::write(field::Bytes { limit: limits.offer_exit_prompt.min(CEILINGS.offer_exit_prompt) }, &self.prompt, limits, out, paths::OFFER_EXIT_PROMPT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            way: field::read(field::Bytes { limit: limits.offer_exit_way.min(CEILINGS.offer_exit_way) }, limits, reader, paths::OFFER_EXIT_WAY)?,
+            revision: field::read(field::U64, limits, reader, paths::OFFER_EXIT_REVISION)?,
+            recipe: field::read(field::Bytes { limit: limits.offer_exit_recipe.min(CEILINGS.offer_exit_recipe) }, limits, reader, paths::OFFER_EXIT_RECIPE)?,
+            spend: field::read(field::Optional { item: field::U64 }, limits, reader, paths::OFFER_EXIT_SPEND)?,
+            prompt: field::read(field::Bytes { limit: limits.offer_exit_prompt.min(CEILINGS.offer_exit_prompt) }, limits, reader, paths::OFFER_EXIT_PROMPT)?,
         })
     }
 }
@@ -46529,6 +46866,7 @@ pub struct CopyWriteOffer {
     pub base: [u8; 32],
     pub facts: OfferFacts,
     pub repairs: Option<CopyRepair>,
+    pub exit: Option<OfferExit>,
 }
 
 // Record: CopyWriteOffer.
@@ -46538,11 +46876,13 @@ impl CopyWriteOffer {
         skein_codec::bounds::Node::Named("OfferFacts"),
         skein_codec::bounds::Node::Named("CopyRepair"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("OfferExit"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 82;
+    pub const ENCODED_AT_ZERO: u64 = 122;
 }
 
 impl Record for CopyWriteOffer {
@@ -46570,6 +46910,7 @@ impl Record for CopyWriteOffer {
         field::write(field::Fixed::<32>, &self.base, limits, out, paths::COPY_WRITE_OFFER_BASE)?;
         field::write(field::Nested, &self.facts, limits, out, paths::COPY_WRITE_OFFER_FACTS)?;
         field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::COPY_WRITE_OFFER_REPAIRS)?;
+        field::write(field::Optional { item: field::Nested }, &self.exit, limits, out, paths::COPY_WRITE_OFFER_EXIT)?;
         Ok(())
     }
 
@@ -46578,6 +46919,7 @@ impl Record for CopyWriteOffer {
             base: field::read(field::Fixed::<32>, limits, reader, paths::COPY_WRITE_OFFER_BASE)?,
             facts: field::read(field::Nested, limits, reader, paths::COPY_WRITE_OFFER_FACTS)?,
             repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_REPAIRS)?,
+            exit: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_EXIT)?,
         })
     }
 }
@@ -46598,7 +46940,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 123;
 }
 
 impl Record for CopyWrite {
@@ -46662,7 +47004,7 @@ impl Written {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 216;
+    pub const ENCODED_AT_ZERO: u64 = 256;
 }
 
 impl Record for Written {
@@ -47959,6 +48301,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NoChange", nodes: NoChange::SHAPE },
     skein_codec::bounds::Declaration { name: "Number", nodes: Number::SHAPE },
     skein_codec::bounds::Declaration { name: "NumberTopic", nodes: NumberTopic::SHAPE },
+    skein_codec::bounds::Declaration { name: "OfferExit", nodes: OfferExit::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferFacts", nodes: OfferFacts::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferLanding", nodes: OfferLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "OfferRequester", nodes: OfferRequester::SHAPE },
@@ -48028,6 +48371,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ReceiptRun", nodes: ReceiptRun::SHAPE },
     skein_codec::bounds::Declaration { name: "ReceiptTest", nodes: ReceiptTest::SHAPE },
     skein_codec::bounds::Declaration { name: "ReceiptTests", nodes: ReceiptTests::SHAPE },
+    skein_codec::bounds::Declaration { name: "RecipeChanged", nodes: RecipeChanged::SHAPE },
     skein_codec::bounds::Declaration { name: "RecordedMerge", nodes: RecordedMerge::SHAPE },
     skein_codec::bounds::Declaration { name: "Recorder", nodes: Recorder::SHAPE },
     skein_codec::bounds::Declaration { name: "Red", nodes: Red::SHAPE },
@@ -48166,6 +48510,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WayComposed", nodes: WayComposed::SHAPE },
     skein_codec::bounds::Declaration { name: "WayDeployment", nodes: WayDeployment::SHAPE },
     skein_codec::bounds::Declaration { name: "WayGate", nodes: WayGate::SHAPE },
+    skein_codec::bounds::Declaration { name: "WayNotExit", nodes: WayNotExit::SHAPE },
     skein_codec::bounds::Declaration { name: "WayPathRule", nodes: WayPathRule::SHAPE },
     skein_codec::bounds::Declaration { name: "WayProject", nodes: WayProject::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRequirements", nodes: WayRequirements::SHAPE },
@@ -48225,6 +48570,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_diagnostic_output,
     CEILINGS.copy_offer_title,
     CEILINGS.copy_offer_body,
+    CEILINGS.copy_offer_way_some,
+    CEILINGS.copy_offer_recipe,
+    CEILINGS.copy_offer_prompt,
+    CEILINGS.copy_offer_hook_some,
     CEILINGS.copy_record_conflicts,
     CEILINGS.copy_record_conflicts_item,
     CEILINGS.copy_record_asks,
@@ -48364,6 +48713,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.work_started_ignored,
     CEILINGS.work_started_ignored_item,
     CEILINGS.work_refused_words,
+    CEILINGS.way_not_exit_way,
+    CEILINGS.way_not_exit_exits,
+    CEILINGS.way_not_exit_exits_item,
+    CEILINGS.recipe_changed_way,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
     CEILINGS.landing_member_gates,
@@ -48623,6 +48976,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.written_retarget_to,
     CEILINGS.offer_facts_title,
     CEILINGS.offer_facts_body,
+    CEILINGS.offer_facts_way_some,
+    CEILINGS.offer_facts_hook_some,
+    CEILINGS.offer_exit_way,
+    CEILINGS.offer_exit_recipe,
+    CEILINGS.offer_exit_prompt,
     CEILINGS.writes_entries,
     CEILINGS.dot_temper_file_path,
     CEILINGS.dot_temper_file_bytes,

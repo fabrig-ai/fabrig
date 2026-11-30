@@ -326,6 +326,8 @@ record OfferLanding
 record OfferRequester
 record SupersededOffer
 record CopyBusy
+record WayNotExit { exits slice }
+record RecipeChanged
 enum LandRefusal = d::LandRefusal
 record LandRefused
 enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple }
@@ -709,6 +711,7 @@ record WriteEntry
 enum WriteSender = wr::Sender
 enum WriteState = wr::WriteState
 record OfferFacts = d::OfferFacts
+record OfferExit = d::OfferExit
 record CopyWriteOffer
 enum CopyWrite = d::CopyWrite
 record Written = wr::Written { copy boxed }

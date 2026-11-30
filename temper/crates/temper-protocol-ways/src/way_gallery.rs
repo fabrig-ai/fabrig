@@ -1,5 +1,5 @@
 //! The entries shipped as examples, never offered by the gallery (temper/docs/design/protocol/way-gallery.md, 2 and 3).
-use crate::way_stock::{HAND_IT_OVER, MILESTONE};
+use crate::way_stock::{HAND_IT_OVER, MILESTONE, STOCK_LAND};
 use skein_lib::{Overflow, Writer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,11 +43,11 @@ pub struct GalleryEntry {
 #[expect(clippy::disallowed_macros, reason = "gallery files are compiled whole as static data")]
 const ENTRIES: &[GalleryEntry] = &[
         GalleryEntry {
-            name: b"pair",
+            name: STOCK_LAND.name,
             kind: GalleryKind::Way,
-            line: b"Work with one agent in its own copy and say Land this without waiting for a review.",
-            needs: Some(b"a pair's own copy and its Land this"),
-            files: &[],
+            line: b"Land what you and the chat made when you accept it, after CI and with no review since you were there.",
+            needs: None,
+            files: &[GalleryFile { path: b".temper/ways/land.toml", text: STOCK_LAND.text }],
         },
         GalleryEntry {
             name: b"hand-it-over",

@@ -190,14 +190,14 @@ pub fn candidate_start(
             }
         }
         let text = if change || kind.is_some() {
-            Some(landing::resolve(&inputs, recipe, &stock, &stock_tasks).ok()?)
+            Some(landing::resolve_with(&inputs, recipe, &stock, &stock_tasks).ok()?)
         } else {
             None
         };
         let plan = match &recipe.executor {
             Executor::Agent { llm, .. } if kind.is_some() => Some(Plan {
                 name: recipe.name.clone(),
-                charter: gate_charter(None, recipe, false).ok()?,
+                charter: gate_charter(None, &way.name, recipe, false).ok()?,
                 models: llm.clone(),
             }),
             Executor::Agent { .. } | Executor::Gathering | Executor::Change | Executor::Person => None,

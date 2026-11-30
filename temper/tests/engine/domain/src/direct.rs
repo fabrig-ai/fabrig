@@ -728,7 +728,15 @@ impl Driver {
     /// A standing chat that parks until its requester speaks again.
     #[must_use]
     pub fn open_chat() -> (Driver, engine::Assignment) {
-        Self::chat_ending([config(91), config(91)], &limits(), people::EndedBy::Requester)
+        Self::assigned_task([config(91), config(91)], &limits(), |mut ask| {
+            let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+                ask.ops.get_mut(0)
+            else {
+                unreachable!()
+            };
+            batch[0].flags.ended_by = people::EndedBy::Requester;
+            ask
+        })
     }
 
     /// A chat with the story's bounded configuration.
@@ -737,26 +745,26 @@ impl Driver {
         configuration: [engine::Config; 2],
         bounds: &engine::Limits,
     ) -> (Driver, engine::Assignment) {
-        Self::chat_ending(configuration, bounds, people::EndedBy::Result)
+        Self::assigned_task(configuration, bounds, |ask| ask)
     }
 
-    fn chat_ending(
+    /// A Finite report on the same worker, for stories that require a judged result.
+    #[must_use]
+    pub fn report() -> (Driver, engine::Assignment) {
+        Self::assigned_task([config(91), config(91)], &limits(), crate::walking::as_report)
+    }
+
+    fn assigned_task(
         configuration: [engine::Config; 2],
         bounds: &engine::Limits,
-        ended_by: people::EndedBy,
+        initial: fn(people::PartyIntent) -> people::PartyIntent,
     ) -> (Driver, engine::Assignment) {
         let mut driver = Driver::configured(Store::new(), configuration, bounds);
         driver.hello(Token::new(7));
         driver.settle();
         driver.sign_in();
         driver.settle();
-        let mut ask = driver.chat_ask(1, crate::walking_referee::QUESTION);
-        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-            ask.ops.get_mut(0)
-        else {
-            panic!("chat creation")
-        };
-        batch[0].flags.ended_by = ended_by;
+        let ask = initial(driver.chat_ask(1, crate::walking_referee::QUESTION));
         driver.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new({
                 let intent = ask;

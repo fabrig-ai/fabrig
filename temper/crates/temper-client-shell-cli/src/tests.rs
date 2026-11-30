@@ -589,7 +589,8 @@ fn two_writes_get_two_ordered_terminals() {
 #[test]
 fn an_unwritable_act_says_not_kept_and_nothing_sent() {
     let text = vec![b'x'; 32768];
-    let words = [b"chat".as_slice(), b"start", &text, b"--project", b"shop", b"--key", b"start-chat"];
+    let words =
+        [b"chat".as_slice(), b"start", b"--template", b"chat", &text, b"--project", b"shop", b"--key", b"start-chat"];
     let mut f = fixtures::Disk::act_words_with(&words, fixtures::small_store(&[]));
     f.host.test_document_bytes(32768);
     f.answer_kept();
@@ -1006,7 +1007,6 @@ fn help_json_prints_every_record() {
             "sub_agent",
             "speed",
             "sub_agent_speed",
-            "way",
             "budget",
             "as_allowed",
             "deadline",
@@ -1053,7 +1053,8 @@ fn help_json_prints_every_record() {
 #[test]
 fn call_stdin_cannot_also_give_text() {
     let mut f = fixtures::Frame::read(&["--call", "-"]);
-    f.input = br#"{"tool":"chat start","arguments":{"project":"shop","text":"-","key":"start-chat"}}"#;
+    f.input =
+        br#"{"tool":"chat start","arguments":{"project":"shop","template":"chat","text":"-","key":"start-chat"}}"#;
     f.drain();
     assert_eq!(f.exit(), Some(Exit::Code(1)));
     assert!(f.no_directory());
@@ -1149,7 +1150,7 @@ fn a_call_read_from_stdin_that_names_a_file_is_usage() {
 #[test]
 fn text_dash_reads_stdin() {
     let mut f = fixtures::Frame::act_words_with(
-        &[b"chat", b"start", b"-", b"--project", b"shop", b"--key", b"start-chat"],
+        &[b"chat", b"start", b"--template", b"chat", b"-", b"--project", b"shop", b"--key", b"start-chat"],
         fixtures::small_store(&[]),
     );
     f.input = b"hello";

@@ -204,6 +204,7 @@ impl World {
 
     fn push_view(&mut self) -> git::Commit {
         let answer = self.finish(checkout::Event::Push {
+            way: None,
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"View".as_slice().into(), body: Box::default() },
         });
@@ -353,6 +354,7 @@ impl World {
         let landing = self.worker(&directory, &["rev-parse", "refs/temper/landing"]);
         fs::write(self.root.join(&directory).join("design0.md"), b"# Files, not the run's git\n").expect("edit");
         let answer = self.finish(checkout::Event::Push {
+            way: None,
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"Redirected git".as_slice().into(), body: Box::default() },
         });
@@ -418,6 +420,7 @@ impl World {
         std::os::unix::fs::symlink("../README.md", &link).expect("Markdown-named symlink");
         let first = self.operations.len();
         let answer = self.finish(checkout::Event::Push {
+            way: None,
             hold: self.hold.expect("held"),
             message: checkout::Message { title: b"A link in the plan".as_slice().into(), body: Box::default() },
         });
@@ -485,6 +488,7 @@ impl World {
         assert_eq!(
             self.perform(git::Op::Push {
                 rewind: false,
+                lazy_blobs: false,
                 at,
                 remote: remote.into(),
                 commit,
@@ -659,6 +663,7 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
         }
         let tree = design.then(|| world.pre_pr_tree(&directory));
         let answer = world.finish(checkout::Event::Push {
+            way: None,
             hold: world.hold.expect("held"),
             message: checkout::Message { title: b"Design".as_slice().into(), body: Box::default() },
         });
@@ -697,6 +702,7 @@ fn a_design_delivery_reaches_its_landing_branch_through_real_git() {
             let moved = world.advance_goal(workspace, &remote);
             fs::write(world.root.join(&directory).join("later.md"), b"# More design\n").expect("later edit");
             let answer = world.finish(checkout::Event::Push {
+                way: None,
                 hold: world.hold.expect("held"),
                 message: checkout::Message { title: b"More design".as_slice().into(), body: Box::default() },
             });
@@ -999,6 +1005,7 @@ fn a_kept_one_directory_checkout_is_taken_on_without_running_its_filters() {
     // too, so staging files would run a planted clean driver if it read .git.
     fs::write(work_tree.join(".gitattributes"), b"* filter=planted\n").expect("delivery attributes");
     let answer = world.finish(checkout::Event::Push {
+        way: None,
         hold: world.hold.expect("held"),
         message: checkout::Message { title: b"Kept checkout".as_slice().into(), body: Box::default() },
     });
@@ -1126,6 +1133,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     world.run_git(&directory, &["add", "--", &names[0], &names[1]]);
     assert_eq!(world.worker(&directory, &unmerged_args), unmerged);
     let answer = world.finish(checkout::Event::Push {
+        way: None,
         hold: world.hold.expect("held"),
         message: checkout::Message { title: b"Resolve merge".as_slice().into(), body: Box::default() },
     });

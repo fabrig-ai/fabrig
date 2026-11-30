@@ -61,7 +61,7 @@ enum Role {
 enum Step {
     Call { tool: &'static str, input: String },
     Yield,
-    Finish(Box<[u8]>),
+    Finish { outcome: Box<[u8]>, reply: Option<&'static str> },
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "independent facts of one scripted run")]
@@ -301,7 +301,7 @@ impl Agents {
                         }
                         out.push(AgentEvent::Report(host::FromAgent::Yielded { owner }));
                     }
-                    Step::Finish(outcome) => {
+                    Step::Finish { outcome, .. } => {
                         agent.finished = true;
                         out.push(AgentEvent::Report(host::FromAgent::Finished {
                             read: agent.last_read,
@@ -349,7 +349,11 @@ impl Agents {
     fn step(&self, role: Role, agent: &Agent) -> Step {
         let index = agent.said;
         if role == Role::Environment && agent.result {
-            return finish("staging/payments is ready for the requested week");
+            let reply = "staging/payments is ready for the requested week";
+            return Step::Finish {
+                outcome: result(smith_charter::Form::Report, None, reply.as_bytes(), &[]),
+                reply: Some(reply),
+            };
         }
         if role == Role::Lead && agent.result {
             return finish("checkout recovered after the accepted restart");
@@ -365,8 +369,11 @@ impl Agents {
         }
         let steps: Vec<Step> = match role {
             Role::Watch => vec![call("delegate", format!(r#"{{"batch":[{}]}}"#, watch())), Step::Yield],
-            Role::Noise => vec![logs(), Step::Finish(verdict(NOISE_CODE, NOISE_TEXT, &[]))],
-            Role::Incident => vec![logs(), Step::Finish(verdict(INCIDENT_CODE, INCIDENT_TEXT, INCIDENT_FIELDS))],
+            Role::Noise => vec![logs(), Step::Finish { outcome: verdict(NOISE_CODE, NOISE_TEXT, &[]), reply: None }],
+            Role::Incident => vec![
+                logs(),
+                Step::Finish { outcome: verdict(INCIDENT_CODE, INCIDENT_TEXT, INCIDENT_FIELDS), reply: None },
+            ],
             Role::Lead => {
                 let remediate = remediate(self.client_backed);
                 vec![
@@ -470,7 +477,13 @@ fn stream(agent: &Agent, step: &Step) -> Vec<host::Piece> {
     let said = match step {
         Step::Call { tool, input } => call(tool, input.as_bytes()),
         Step::Yield => host::Piece { bytes: b"waiting for the delegated result".as_slice().into(), ..start.clone() },
-        Step::Finish(outcome) => call("finish", outcome),
+        Step::Finish { outcome, reply } => {
+            if let Some(reply) = reply {
+                let final_text = host::Piece { bytes: reply.as_bytes().into(), ..start.clone() };
+                return vec![start, final_text, call("finish", outcome)];
+            }
+            call("finish", outcome)
+        }
     };
     vec![start, said]
 }
@@ -522,7 +535,7 @@ fn logs() -> Step {
     )
 }
 fn finish(text: &str) -> Step {
-    Step::Finish(result(smith_charter::Form::Report, None, text.as_bytes(), &[]))
+    Step::Finish { outcome: result(smith_charter::Form::Report, None, text.as_bytes(), &[]), reply: None }
 }
 fn verdict(code: &str, text: &str, fields: &[(&str, &str)]) -> Box<[u8]> {
     result(smith_charter::Form::Verdict, Some(code.as_bytes()), text.as_bytes(), fields)
@@ -677,15 +690,16 @@ fn turn_messages(agent: &Agent, texts: &[Vec<u8>], step: &Step) -> List<transcri
         })
     };
     let said = match step {
-        Step::Call { tool, input } => call(tool, input.as_bytes()),
-        Step::Yield => text(b"waiting for the delegated result"),
-        // The finish's input is its result, so a resumed run can accept it again.
-        Step::Finish(outcome) => call("finish", outcome),
+        Step::Call { tool, input } => vec![call(tool, input.as_bytes())],
+        Step::Yield => vec![text(b"waiting for the delegated result")],
+        // The reply stays in history; the finish's input lets the run finish again after a cut.
+        Step::Finish { outcome, reply: Some(reply) } => vec![text(reply.as_bytes()), call("finish", outcome)],
+        Step::Finish { outcome, reply: None } => vec![call("finish", outcome)],
     };
     let mut messages = List::with_capacity(u32::try_from(texts.len() + 1).expect("few messages"));
     for words in texts {
         messages.push(message(transcript::Role::User, vec![text(words)])).expect("counted messages");
     }
-    messages.push(message(transcript::Role::Assistant, vec![said])).expect("counted messages");
+    messages.push(message(transcript::Role::Assistant, said)).expect("counted messages");
     messages
 }

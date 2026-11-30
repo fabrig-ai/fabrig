@@ -60,7 +60,7 @@ fn queued_read_answers_keep_their_arrival_order_under_load() {
 /// O3: a kept turn precedes its terminal acknowledgement under load.
 #[test]
 fn turn_kept_precedes_terminal_acknowledgement_under_load() {
-    let mut driver = admission_support::chat(9303);
+    let mut driver = admission_support::report(9303);
     let (task, attempt) = run(&driver);
     driver.offer(turn(task, attempt));
     driver.collect();

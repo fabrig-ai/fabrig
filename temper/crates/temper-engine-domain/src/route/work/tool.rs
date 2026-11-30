@@ -215,7 +215,7 @@ pub(in crate::route) fn prepare(
     if !allowed(grant, &way.name) {
         return Err(disallowed(grant, &catalog, &way.name, call.command));
     }
-    let selection = super::Selection { person, way, origin: catalog.origin(), grant };
+    let selection = super::Selection { person, start: super::StartRecipe::Way(way), origin: catalog.origin(), grant };
     call.command = command;
     let requester = if command == Command::Milestone { Requester::Person(person) } else { requester };
     let member = match super::root_member(domain, env, decision, requester, call, selection) {

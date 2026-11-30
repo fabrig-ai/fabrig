@@ -5,7 +5,7 @@ Provisional, 2026-11-29, from `../draft/ways-recipes.md`, section 3
 its work's way, packs the landings of a project that lands by turn:
 which waiting units may share a landing, how many changes it holds,
 and how each member is combined in the prepare. The way's file's
-member is `../protocol/way-file.md`, 4.4; forming is `landing-turn.md`,
+member is `../protocol/way-file.md`, 4.5; forming is `landing-turn.md`,
 section 2; the prepare is `landing-prepare.md`, 1.2. A change's own
 place in its queue, the order packing reads, is `forge/queues.md`.
 

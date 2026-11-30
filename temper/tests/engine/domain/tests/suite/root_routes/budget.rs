@@ -3,8 +3,8 @@ use super::*;
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_world::budget as b;
 
-fn fixture() -> (Driver, engine::Assignment) {
-    b::configured([config(965), config(965)])
+fn fixture(conversation: bool) -> (Driver, engine::Assignment) {
+    b::configured([config(965), config(965)], conversation)
 }
 
 fn inbox(driver: &mut Driver) -> Vec<documents::InboxEntry> {
@@ -58,8 +58,9 @@ fn heard_once(driver: &Driver, task: u64, message: u64, from: u64, kind: &tasks:
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the whole story checks the durable read before the two-owner delegation")]
 fn an_answer_descends_two_owners_before_the_investigation_starts() {
-    let (mut driver, director) = fixture();
+    let (mut driver, director) = fixture(true);
     let [a, a1] = b::owners(&mut driver, &director);
     let question = b::message(&mut driver, &a1, a.task, 103, engine::MessageForm::Question, b::QUESTION);
     driver.send(protocol::turn(b::CHANNEL, a.task, a.attempt, 1, 0, Some(question), b"read question"));
@@ -137,7 +138,7 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
     b::report(&mut driver, &a1, b"Investigation done.");
     b::report(&mut driver, &a, b"Work done.");
     let director = b::latest(&driver, director.task);
-    b::report(&mut driver, &director, b"Done.");
+    finish_chat_reply(&mut driver, &director, 1, 0, 33, b"Done.");
     for (run, requester) in [
         (&director, tasks::Party::Person(1)),
         (&a, tasks::Party::Task(director.task)),
@@ -148,7 +149,11 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
         assert_eq!(doc.chip.number, run.task);
         assert_eq!(doc.project, 1);
         assert_eq!(doc.requester, requester);
-        assert!(matches!(doc.result, Some(documents::Ending::Done(_))));
+        if run.task == director.task {
+            assert!(matches!(doc.result, Some(documents::Ending::Cancelled { .. })));
+        } else {
+            assert!(matches!(doc.result, Some(documents::Ending::Done(_))));
+        }
     }
     let owner = b::document(&mut driver, a.task);
     assert_eq!(owner.goal, Some(a.task));
@@ -161,7 +166,7 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
 
 #[test]
 fn an_agents_effort_amendment_precedes_the_next_investigation_attempt() {
-    let (mut driver, owner) = fixture();
+    let (mut driver, owner) = fixture(false);
     let mut member = b::delegate(b"Investigate the budget.", 10, 0);
     member.llm = Some(b::choice(0, 0));
     let first = b::make(&mut driver, &owner, 101, member);

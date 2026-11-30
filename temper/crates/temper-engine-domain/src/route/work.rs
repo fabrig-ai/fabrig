@@ -14,16 +14,16 @@ use jig_domain_contract::{
 };
 use jig_domain_core::engine::{In as EngineIn, application};
 use skein_lib::{Duration, List, Queue, Token, bytes};
-use temper_engine_domain_ways::{Resolved, Resolving, WorkValues, resolve};
+use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
 use temper_protocol_temper_dir::{self as method, Command, Way};
 use temper_protocol_ways::Grant;
 
-use temper_engine_domain_ways::work::offers::Origin;
+use temper_engine_domain_ways::work::offers::{CHAT_NAMES_NO_WAY, Origin};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
 pub(crate) use members::{Making, Member, make};
-pub(super) use offers::ways;
+pub(super) use offers::{catalog, ways};
 
 struct Prepared {
     intent: PartyIntent,
@@ -77,6 +77,9 @@ fn start(
 ) -> Result<Prepared, Refusal> {
     let project = call.project;
     let requester = Requester::Person(person);
+    if call.command == Command::Chat && call.way.is_some() {
+        return Err(words(CHAT_NAMES_NO_WAY));
+    }
     if let Some(parent) = call.milestone {
         if call.command != Command::Goal || call.way.is_some() {
             return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
@@ -93,11 +96,20 @@ fn start(
             description,
         });
     }
-    let catalog = offers::catalog(domain, project)?;
-    let way = offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?;
-    let selection = Selection { person, way, origin: catalog.origin(), grant: None };
+    if call.command == Command::Chat
+        && let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, project)
+    {
+        return Err(words(reason));
+    }
+    let catalog = catalog(domain, project)?;
+    let start = if call.command == Command::Chat {
+        StartRecipe::Chat(Box::new(offers::select_chat(domain, project, &catalog)?))
+    } else {
+        StartRecipe::Way(offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?)
+    };
+    let selection = Selection { person, start, origin: catalog.origin(), grant: None };
     let Member { delegate, symbols, ignored } = root_member(domain, env, decision, requester, &call, selection)?;
-    let description = description(delegate.recipes.as_ref().expect("a way start has its recipes"), ignored);
+    let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
     Ok(Prepared {
         intent: PartyIntent::one(
             requests::ApplicationScope::Project(project),
@@ -109,9 +121,14 @@ fn start(
     })
 }
 
+enum StartRecipe {
+    Way(Way),
+    Chat(Box<method::Recipe>),
+}
+
 struct Selection<'a> {
     person: u64,
-    way: Way,
+    start: StartRecipe,
     origin: Origin,
     grant: Option<&'a Grant>,
 }
@@ -125,9 +142,13 @@ fn root_member(
     selection: Selection<'_>,
 ) -> Result<Member, Refusal> {
     let person = selection.person;
+    let chat = call.command == Command::Chat;
     let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
+        if chat {
+            return Err(words(b"--priority: the chat isn't tracked; only tracked work has a priority"));
+        }
         return Err(Refusal::Words(bytes::concat(&[
             b"--priority: `",
             &recipe.name,
@@ -165,16 +186,23 @@ fn person(domain: &Domain, project: u32, requester: Requester) -> Result<u64, Re
     }
 }
 
-fn resolution(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    project: u32,
-    selection: Selection<'_>,
-    values: &WorkValues,
-) -> Result<Resolved, Refusal> {
-    let Selection { person, way, origin: Origin { revision, source, ways }, grant } = selection;
-    forge_route::project_charters::ensure(domain, env, decision, project, revision);
+pub(super) struct CharterBindings {
+    project: List<method::Name>,
+    composed: List<(method::Name, method::Name)>,
+    deployment: List<(method::Name, u32)>,
+}
+
+impl CharterBindings {
+    pub(super) fn names(&self) -> CharterNames<'_> {
+        CharterNames {
+            project: self.project.as_slice(),
+            composed: self.composed.as_slice(),
+            deployment: self.deployment.as_slice(),
+        }
+    }
+}
+
+pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> CharterBindings {
     let engine = domain.engine.core();
     let mut charters = List::uncapped();
     let mut composed = List::uncapped();
@@ -196,6 +224,50 @@ fn resolution(
             deployment.push((charter.name.clone(), number)).expect("bounded deployment charters");
         }
     }
+    CharterBindings { project: charters, composed, deployment }
+}
+
+/// Delivery and re-offering resolve the exit with the same current project inputs.
+pub(super) fn capture_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    origin: Origin,
+    way: &Way,
+) -> Result<forge::OfferExit, temper_engine_domain_ways::Unresolved> {
+    forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
+    let bindings = charter_bindings(domain, project, origin.revision);
+    let input = temper_engine_domain_ways::ChangeResolving {
+        ways: origin.ways.as_deref(),
+        stock: origin.ways.is_none(),
+        questions: questions(domain, project),
+        values: &WorkValues::EMPTY,
+        charters: bindings.names(),
+    };
+    temper_engine_domain_ways::capture_landing_exit(&input, way, origin.revision, env.limits.tasks.spec_bytes)
+}
+
+pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
+    match domain.forge.project_questions(project) {
+        super::forge_change::Route::None => method::Questions::None,
+        super::forge_change::Route::Up => method::Questions::Up,
+    }
+}
+
+fn resolution(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    project: u32,
+    selection: Selection<'_>,
+    values: &WorkValues,
+) -> Result<Resolved, Refusal> {
+    let Selection { person, start, origin: Origin { revision, source, ways }, grant } = selection;
+    forge_route::project_charters::ensure(domain, env, decision, project, revision);
+    let bindings = charter_bindings(domain, project, revision);
+    let names = bindings.names();
+    let engine = domain.engine.core();
     let mut shapes = List::with_capacity(3);
     for shape in engine.project_templates(project) {
         if let 1 | 2 | 8 = shape.number {
@@ -210,29 +282,32 @@ fn resolution(
         return Err(words(b"the deployment lacks the chat, goal or milestone template"));
     }
     let classes = domain.forge.project_classes(project);
-    let questions = match domain.forge.project_questions(project) {
-        super::forge_change::Route::None => method::Questions::None,
-        super::forge_change::Route::Up => method::Questions::Up,
+    let name = match &start {
+        StartRecipe::Way(way) => &way.name,
+        StartRecipe::Chat(chat) => &chat.name,
     };
     let input = Resolving {
-        way: &way,
         ways: ways.as_deref(),
         stock: ways.is_none(),
-        name: way.name.clone(),
+        name: name.clone(),
         source,
         revision,
-        questions,
+        questions: questions(domain, project),
         classes: &classes,
         values,
-        charters: charters.as_slice(),
-        composed: composed.as_slice(),
-        deployment: deployment.as_slice(),
+        charters: names.project,
+        composed: names.composed,
+        deployment: names.deployment,
         shapes: shapes.as_slice(),
         text_bytes: env.limits.tasks.spec_bytes,
         requester: tasks::PersonAddress::Person(person),
         forge: domain.config.forge_connector,
     };
-    let resolved = match resolve(&input) {
+    let resolved = match &start {
+        StartRecipe::Way(way) => resolve(&input, way),
+        StartRecipe::Chat(chat) => resolve_chat(&input, chat),
+    };
+    let resolved = match resolved {
         Ok(resolved) => resolved,
         Err(why) => return Err(Refusal::Unresolved(why)),
     };
@@ -240,7 +315,8 @@ fn resolution(
         return Err(Refusal::Approval(why));
     }
     if let Some(grant) = grant
-        && let Some(why) = temper_engine_domain_ways::loosens(&input, grant)
+        && let StartRecipe::Way(way) = &start
+        && let Some(why) = temper_engine_domain_ways::loosens(&input, way, grant)
     {
         return Err(Refusal::Words(why));
     }
@@ -306,11 +382,11 @@ fn moving(
         return Err(words(b"the work has no start command"));
     };
     let project = row.project;
-    let catalog = offers::catalog(domain, project)?;
+    let catalog = catalog(domain, project)?;
     let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
-    let selection = Selection { person, way, origin, grant: None };
+    let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None };
     let resolved = resolution(domain, env, decision, project, selection, &values)?;
     Ok(Box::new(resolved.recipes))
 }

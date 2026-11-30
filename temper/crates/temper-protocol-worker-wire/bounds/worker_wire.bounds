@@ -1,5 +1,5 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
-Admit: ceilings encoded=17752 decoded=17664; at_most(3) encoded=97 decoded=9
+Admit: ceilings encoded=17858 decoded=17760; at_most(3) encoded=113 decoded=15
 Answer: ceilings encoded=141317 decoded=147456; at_most(3) encoded=47 decoded=114
 Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=129 decoded=234
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
@@ -28,7 +28,7 @@ Merge: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
 Merged: ceilings encoded=3080 decoded=3072; at_most(3) encoded=107 decoded=99
 Missed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Missing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-OfferFacts: ceilings encoded=16649 decoded=16640; at_most(3) encoded=15 decoded=6
+OfferFacts: ceilings encoded=16755 decoded=16736; at_most(3) encoded=31 decoded=12
 Prefixes: ceilings encoded=5144 decoded=5200; at_most(3) encoded=25 decoded=57
 Preparation: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 PushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3

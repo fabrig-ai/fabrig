@@ -95,3 +95,68 @@ fn a_push_is_refused_on_each_failure_to_obtain_admission() {
         assert!(h.step(Event::AdmitAnswer { client, cookie, answer: Some(wire::Answer::Admitted) }).is_empty());
     }
 }
+
+#[test]
+fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
+    const OFFERED: Commit = Commit::new([2; 32]);
+    const WORDS: &[u8] = b"way `ship` isn't one of this chat's exits; its exits: land";
+    let mut h = prepared_items(copy_items());
+    let hold = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"ship")]);
+    let rows = h.step(Event::Done { owner: hold, done: Done::Unchanged });
+    let [Request::Io { op: Op::FinishHook { commit, .. }, .. }] = rows.as_ref() else {
+        panic!("check the saved commit: {rows:?}")
+    };
+    let head = *commit;
+    let rows = h.step(Event::Done {
+        owner: hold,
+        done: Done::FinishHook { finish: temper_worker_domain_checkout::FinishHook::Same, hook: None },
+    });
+    let [
+        Request::Git { .. },
+        Request::Io { op: Op::Fetch { want: temper_worker_domain_checkout::git::Want::Branch { branch }, .. }, .. },
+    ] = rows.as_ref()
+    else {
+        panic!("read the offer ref: {rows:?}")
+    };
+    assert_eq!(branch.as_ref(), b"offer");
+    let rows = h.step(Event::Done { owner: hold, done: Done::Fetched { commit: OFFERED } });
+    let [Request::AdmitAsk { client, cookie, ask }] = rows.as_ref() else {
+        panic!("just an admission question: {rows:?}")
+    };
+    assert_eq!(
+        *ask,
+        wire::Ask::Admit {
+            branch: b"offer".as_slice().into(),
+            tag: COPY_TAG,
+            expected: Some(OFFERED.raw()),
+            commit: head.raw(),
+            rewind: false,
+            offer: Some(wire::OfferFacts {
+                way: Some(b"ship".as_slice().into()),
+                hook: None,
+                finish: wire::FinishHook::Same,
+                title: b"checked".as_slice().into(),
+                body: Box::new([]),
+            }),
+        }
+    );
+    let (client, cookie) = (*client, *cookie);
+    let rows = h.step(Event::AdmitAsk { client, cookie, bytes: b"ask".as_slice().into() });
+    let [Request::Link(host::LinkUp::Ask { number, .. })] = rows.as_ref() else { panic!("a numbered ask: {rows:?}") };
+    let rows = landed::reply(&mut h, *number, host::AskAnswer::Bytes(b"answer".as_slice().into()));
+    assert_eq!(rows.as_ref(), &[Request::AdmitAnswer { client, cookie, bytes: b"answer".as_slice().into() }]);
+    let rows =
+        h.step(Event::AdmitAnswer { client, cookie, answer: Some(wire::Answer::Unadmitted { words: WORDS.into() }) });
+    let [Request::Process(process)] = rows.as_ref() else { panic!("no push or receipt: {rows:?}") };
+    let agent::process::Request::Send {
+        message: agent::Down::Answer { reply: agent::Reply::Delivery(agent::Delivery::Refused(refusal)), .. },
+        ..
+    } = process.as_ref()
+    else {
+        panic!("a delivery refusal: {process:?}")
+    };
+    assert_eq!(
+        refusal.explanation(),
+        &*skein_lib::bytes::concat(&[b"temper did not admit the push to offer: ", WORDS])
+    );
+}

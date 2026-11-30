@@ -258,6 +258,7 @@ pub trait Parts: core::fmt::Debug {
         None
     }
     fn task_details_text(&self, _page: &Readout, _out: &mut Text) {}
+    fn task_details_json(&self, _page: &Readout, _out: &mut Encoder) {}
     /// Supplemental watches are read once and retained as family pages at their first delivery.
     fn extra_watch(&self, _reading: &crate::jig::runner::reads::Reading) -> Option<(u32, jig_client::Watchable)> {
         None
@@ -726,11 +727,13 @@ fn plain_task(reading: &crate::jig::runner::reads::Reading) -> bool {
 
 /// Print ctl's amount: a hundred spend units, with two decimals.
 pub fn amount(value: u64, out: &mut Text) {
-    let fraction = value.checked_rem(100).expect("nonzero divisor");
     out.number(value.checked_div(100).expect("nonzero divisor"));
-    out.put(b".");
-    if fraction < 10 {
-        out.put(b"0");
-    }
-    out.number(fraction);
+    let tail = value.checked_rem(100).expect("nonzero divisor");
+    let tens = tail.checked_div(10).expect("nonzero divisor");
+    let ones = tail.checked_rem(10).expect("nonzero divisor");
+    out.put(&[b'.', digit(tens), digit(ones)]);
+}
+
+fn digit(value: u64) -> u8 {
+    b'0'.checked_add(u8::try_from(value).expect("one digit")).expect("ASCII digit")
 }

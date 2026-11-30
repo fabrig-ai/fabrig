@@ -1,7 +1,6 @@
 //! Budget questions and effort changes, without a forge (testing/reference-case.md, checks.md step 5).
 use crate::{direct::Driver, fixtures, protocol, store::Store, walking};
 use jig_domain_core::{documents, reads};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain as engine;
@@ -21,7 +20,7 @@ const TASKS: u32 = 5;
 
 /// Keep the caller's model transport, adding medium/high and an owner's model.
 #[must_use]
-pub fn configured(mut configs: [engine::Config; 2]) -> (Driver, engine::Assignment) {
+pub fn configured(mut configs: [engine::Config; 2], conversation: bool) -> (Driver, engine::Assignment) {
     let mut bounds = walking::limits();
     bounds.tasks.tasks = TASKS;
     bounds.tasks.tree_tasks = TASKS;
@@ -80,13 +79,8 @@ pub fn configured(mut configs: [engine::Config; 2]) -> (Driver, engine::Assignme
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let mut ask = driver.chat_ask(1, b"Direct the budget investigation.");
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        ask.ops.get_mut(0)
-    else {
-        panic!("chat")
-    };
-    batch[0].flags.ended_by = people::EndedBy::Result;
+    let ask = driver.chat_ask(1, b"Direct the budget investigation.");
+    let ask = if conversation { ask } else { crate::walking::as_report(ask) };
     ask_person(&mut driver, 31, ask);
     let director = driver.last_assignment();
     (driver, director)
