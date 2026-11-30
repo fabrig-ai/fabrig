@@ -93,6 +93,15 @@ pub enum Played<A: Application + ?Sized> {
   conformance, so they reach `Application::peer` as `Peer::Host`;
   production's release and wire stay unchanged (the requester's ruling,
   2026-11-30).
+- `temper`'s root does the same: its released host deliveries keep the
+  engine's typed `host::Down::Message` (with its `tasks::Word` kind) and
+  the settled relayed call (`host::Down::Relayed`, with its serial), so
+  they reach `Application::peer` as `Peer::Host`. Today's rendering in
+  `temper-engine-domain/src/link.rs` (`delivery`, `relayed`) moves,
+  unchanged, to temper's service boundary: the same wire messages and the
+  same behaviour. The kit and the engine's vocabulary don't change, and
+  the kit rebuilds no answer from durable rows (the requester's ruling,
+  2026-11-30, question 256818).
 - An application whose world plays a party another way (`ops`'s joint
   world, a client over its bytes) gives that party's outputs as `Own`.
 
