@@ -122,7 +122,3 @@ table holds the reference's two tiers described
   - 5: the caller's person is found through its chat, where the request has
     `domain.core.tasks.delegation`: a chat's goal has the chat as its requester, so
     the root takes jig's `served_chat`, then the chat's person.
-- **Not yet:** 2: no `main`, `last_main`, `seen_main` or `next_seen_main`: the forge counts the landings into every landing branch alone [in flight: change 24723].
-- **Not yet:** 3: a run starts on `landed`, a brief and a run keep no `main`, and the run's words list the landings into every branch [in flight: change 24723].
-- **Not yet:** 3: the stock's `status.txt` keeps the words that start the brief with the count [in flight: change 24724].
-- **Not yet:** 4: an Away row keeps no `main` [in flight: change 24723].
