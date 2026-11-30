@@ -501,6 +501,7 @@ mod tests {
                 at: env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             }]);
             let questions = question(stands);
             let taken = take(&row, 12, &questions, None, None, env.limits.tasks.message_bytes);
