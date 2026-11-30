@@ -3,7 +3,6 @@
 2026-11-24. Where the tree's code lags or departs from [changes.md](changes.md).
 
 - **Not yet:** an owner's deletion of a project with live tasks cancels them, where it is refused [in flight: change 628].
-- **Not yet:** 7: the deployment's `Close` moving the delegates its person funds; its compound allows cancels alone [in flight: change 26510].
 
 
 - **Not yet:**  the drain, placed-hold scope, release proposal and parked hold remain `lifecycle-holds.status.md`, 2.
