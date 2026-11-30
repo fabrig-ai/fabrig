@@ -2,6 +2,7 @@
 use jig_domain_brief as brief;
 use jig_domain_core::{Model, RunCharter, RunPolicy};
 use jig_domain_link::{Form, Grant, Scheme};
+use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSection, ForgeWorkspace};
 
@@ -89,5 +90,40 @@ pub fn held_assignment() -> Assignment {
             generation: 1,
             valid: skein_lib::Duration::from_secs(1),
         }]),
+    }
+}
+
+/// A small task funded by project period 1.
+#[must_use]
+pub fn funded_task(number: u64, project: u32, executor: tasks::Executor, authority: tasks::Authority) -> tasks::New {
+    tasks::New {
+        recipe: None,
+        recipes: None,
+        symbols: Box::new([]),
+        charter: None,
+        charter_scope: tasks::CharterScope::Project,
+        number,
+        project,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        executor,
+        llm: None,
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: Box::new([]),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract: tasks::Contract::Report { words: 1 },
+        deadline: tasks::Deadline::Named,
+        authority,
+        numbers: tasks::Numbers { budget: 1, spent: 0, spent_below: 0, reserved: 0 },
+        funder: tasks::Funder::Period { project, period: 1 },
+        dependencies: Box::new([]),
+        holdings: Box::new([]),
+        wake: tasks::WakePolicy::DEFAULT,
+        recurring: None,
+        tracked: None,
     }
 }

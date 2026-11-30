@@ -22,7 +22,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 mod admission;
 mod budget;
 mod change_facts;
-pub(crate) mod change_row;
+pub(crate) use temper_engine_step_kit::change_row;
 mod chat_document;
 mod checkpoints;
 mod decided_facts;

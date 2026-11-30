@@ -57,18 +57,8 @@ impl Entry {
         self.next = match row.requester {
             tasks::Party::Task(parent) => Some(parent),
             tasks::Party::Person(_) | tasks::Party::Deployment { .. } => {
-                for template in core.project_templates(self.project) {
-                    if template.number == 1 {
-                        match template.executor {
-                            jig_domain_people::TemplateExecutor::Charter(charter)
-                                if row.executor == (tasks::Executor::Agent { charter }) =>
-                            {
-                                self.from.chat = Some(named.clone());
-                            }
-                            jig_domain_people::TemplateExecutor::Charter(_)
-                            | jig_domain_people::TemplateExecutor::Chosen => {}
-                        }
-                    }
+                if is_chat(core, row) {
+                    self.from.chat = Some(named);
                 }
                 None
             }
@@ -114,6 +104,35 @@ impl Memory {
         }
         let (_, task) = oldest.expect("full provenance table");
         self.rows.remove(&task);
+    }
+}
+
+/// Changes and row-part marks name a lineage root by the project's chat template.
+fn is_chat(core: &Core, root: &tasks::TaskRecord) -> bool {
+    for template in core.project_templates(root.project) {
+        if template.number == 1 {
+            return match template.executor {
+                jig_domain_people::TemplateExecutor::Charter(charter) => {
+                    root.executor == tasks::Executor::Agent { charter }
+                }
+                jig_domain_people::TemplateExecutor::Chosen => false,
+            };
+        }
+    }
+    false
+}
+
+pub(crate) fn live_chat(core: &Core, project: u32, task: u64) -> Option<u64> {
+    let row = crate::task_lineage::live(core, task)?;
+    let root = crate::task_lineage::live(core, row.root)?;
+    if row.project == project
+        && root.project == project
+        && crate::task_lineage::requester(root).is_none()
+        && is_chat(core, root)
+    {
+        Some(root.number)
+    } else {
+        None
     }
 }
 
