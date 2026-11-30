@@ -152,7 +152,7 @@ pub fn start_engine_with_reports(
             }
             Out::Held(Peer::Store(store::Out::Switch)) => In::Store(store::In::Switched),
             Out::Held(Peer::Resume(resume)) => In::Resume(resume),
-            Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore)) => {
+            Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => {
                 for _ in 0..reports.len() {
                     let (owner, report) = reports.pop().expect("counted restore report");
                     if owner == connector {

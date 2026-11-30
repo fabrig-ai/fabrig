@@ -65,7 +65,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
         &mut removal,
     );
     assert!(!domain.engine.core().open_project(PROJECT), "the removal closed the project: {removal:?}");
-    api::advance(&mut domain.engine, &core_env, &mut removal);
+    api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut removal);
     let mut load = None;
     for output in removal.into_boxed() {
         if let Out::Held(Peer::Store(store::Out::Load { load: page, range: store::Range::Read(range) })) = output {
@@ -97,7 +97,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut requests = Queue::uncapped();
     requests.push(Out::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
     requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
-    api::advance(&mut domain.engine, &core_env, &mut requests);
+    api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut requests);
     requests.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
@@ -275,7 +275,12 @@ fn released_callbacks_and_restart_preserve_derived_quiet_readiness() {
     );
     assert!(out.is_empty(), "retiring the handed attempt sends nothing to the host");
     let mut pending = Queue::uncapped();
-    jig_domain_core::engine::advance(&mut domain.engine, &crate::limits::environment_core(&env), &mut pending);
+    jig_domain_core::engine::fire(
+        &mut domain.engine,
+        &crate::limits::environment_core(&env),
+        jig_domain_core::Timer::Advance,
+        &mut pending,
+    );
     assert!(pending.is_empty(), "the fixture has no next placement");
     crate::try_step(&mut domain, &env, released).unwrap();
     resume(&mut domain, &env);

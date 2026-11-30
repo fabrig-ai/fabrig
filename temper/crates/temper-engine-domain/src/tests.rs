@@ -728,7 +728,7 @@ pub(crate) fn drive_task(
             control: procedures::Control::Cancel(operation),
         }),
         Event::Make { reads_project, maker, places, reply_to, creator, batch } => {
-            Up::Procedures(procedures::Up::Make { reply: reply_to, reads_project, maker, places, creator, batch })
+            Up::Procedures(procedures::Up::Make { reply: Some(reply_to), reads_project, maker, places, creator, batch })
         }
         internal @ (Event::PreparationWaiting { .. }
         | Event::EffectsSettled { .. }

@@ -69,7 +69,7 @@ fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::
         },
     );
     let mut out = Queue::uncapped();
-    core::engine::advance(&mut domain.engine, &core_env, &mut out);
+    core::engine::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut out);
     out
 }
 

@@ -20,7 +20,12 @@ pub fn root() -> (engine::Domain, Env<engine::Limits>) {
 pub(super) fn settle_runtime(root: &mut engine::Domain, env: &Env<engine::Limits>) {
     // Settle the startup placement probe before tests measure empty runtime resumes.
     let mut out = Queue::uncapped();
-    jig_domain_core::engine::advance(&mut root.engine, &crate::limits::environment_core(env), &mut out);
+    jig_domain_core::engine::fire(
+        &mut root.engine,
+        &crate::limits::environment_core(env),
+        jig_domain_core::Timer::Advance,
+        &mut out,
+    );
     assert!(out.is_empty(), "the fixture restores no claims or workers");
     settle_retention(root, env);
 }

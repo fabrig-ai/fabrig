@@ -45,7 +45,7 @@ impl Start {
                 Out::Held(Peer::Store(store::Out::Load { load, range: store::Range::Start { ranges, after } })) => {
                     Exchange::Load { load, ranges, after }
                 }
-                Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore)) => Exchange::Restore(connector),
+                Out::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { .. })) => Exchange::Restore(connector),
                 Out::Held(Peer::Store(store::Out::Switch)) => Exchange::Switch,
                 Out::Held(Peer::Resume(resume)) => Exchange::Commit(resume),
                 other => {
