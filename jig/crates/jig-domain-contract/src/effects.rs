@@ -438,9 +438,9 @@ pub enum Ask {
     },
     /// The answer to `Up::ProjectRoster` in the same step; `None` for an unknown project.
     ProjectRoster { request: Token, facts: Option<crate::settings::Roster> },
-    /// Notification: the lowest-numbered live standing task of this charter in this project,
-    /// when it changes and at restoration. `None` clears the pair; no answer.
-    StandingTask { project: u32, charter: u32, task: Option<u64> },
+    /// Notification: the lowest-numbered live agent task of this charter and label in this project,
+    /// when it changes and at restoration. `None` clears the holder for this triple; no answer.
+    CharterHolder { project: u32, charter: u32, label: u32, task: Option<u64> },
     /// Notification: drop a terminal proposal's effect; no answer.
     DropProposal { proposal: u64 },
     /// Operation that ends later: resolve an uncertain entry, answered by `Up::Outbox`.

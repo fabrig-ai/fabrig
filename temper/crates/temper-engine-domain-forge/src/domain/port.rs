@@ -165,7 +165,9 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
             };
             super::settle_effects(d, env, task, root, ending, out);
         }
-        effects::Ask::StandingTask { project, charter, task } => d.remember_standing_task(project, charter, task),
+        effects::Ask::CharterHolder { project, charter, label, task } => {
+            d.charter_holder_notice(project, charter, label, task);
+        }
         effects::Ask::ProjectRoster { .. } => {}
         effects::Ask::EntryNumbered { .. }
         | effects::Ask::EntryCandidateCeiling { .. }
@@ -177,6 +179,15 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
         | effects::Ask::KeepProposal { .. }
         | effects::Ask::Drop { .. }
         | effects::Ask::Release { .. } => unreachable!("the root supplies the effect's core context"),
+    }
+}
+
+impl Domain {
+    /// Keep the forge's selected holder from an effects notice, without advancing other work.
+    pub fn charter_holder_notice(&mut self, project: u32, charter: u32, label: u32, task: Option<u64>) {
+        if label == 3 {
+            self.remember_standing_task(project, charter, task);
+        }
     }
 }
 

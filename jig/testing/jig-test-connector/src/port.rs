@@ -640,7 +640,7 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
-        effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. } => return,
+        effects::Ask::ProjectRoster { .. } | effects::Ask::CharterHolder { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("the test connector does not ask for outbox numbers")
         }

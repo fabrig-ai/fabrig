@@ -294,7 +294,7 @@ impl Core {
             || !self.watch_part_marks.is_empty()
             || self.application_watches.owed(self.stopping)
             || projections::owed(self)
-            || self.standing.owed()
+            || self.charter_holders.owed()
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)
     }

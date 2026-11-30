@@ -37,7 +37,7 @@ fn tell(d: &mut Domain, notice: resources::Ask) {
 }
 
 fn standing(d: &mut Domain, project: u32, task: Option<u64>) {
-    outputs(d, Event::Ask(Ask::Effects(effects::Ask::StandingTask { project, charter: CHARTER, task })));
+    outputs(d, Event::Ask(Ask::Effects(effects::Ask::CharterHolder { project, charter: CHARTER, label: 3, task })));
 }
 
 #[test]
@@ -115,11 +115,22 @@ fn releasing_a_queued_claim_leaves_the_resource_holder_alone() {
 }
 
 #[test]
-fn standing_task_notices_set_and_clear_only_the_named_project_charter() {
+fn charter_holder_notices_keep_only_label_three_for_the_named_project_charter() {
     let mut d = domain();
     standing(&mut d, PROJECT, Some(STANDING));
     standing(&mut d, OTHER_PROJECT, Some(69));
-    assert_eq!(d.standing_task(PROJECT, CHARTER), Some(STANDING));
+    for task in [Some(HOLDER), None] {
+        outputs(
+            &mut d,
+            Event::Ask(Ask::Effects(effects::Ask::CharterHolder {
+                project: PROJECT,
+                charter: CHARTER,
+                label: 4,
+                task,
+            })),
+        );
+        assert_eq!(d.standing_task(PROJECT, CHARTER), Some(STANDING));
+    }
     standing(&mut d, PROJECT, None);
     assert_eq!(d.standing_task(PROJECT, CHARTER), None);
     assert_eq!(d.standing_task(OTHER_PROJECT, CHARTER), Some(69));

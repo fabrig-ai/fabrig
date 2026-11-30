@@ -1,6 +1,6 @@
 //! Whole procedure-step admission and the connector's same-decision outcome.
 use crate::engine::Request;
-use crate::{Core, Limits, Output, ProcedureStep};
+use crate::{Core, Limits, Output, ProcedureStep, RunWait};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     self as contract,
@@ -182,6 +182,7 @@ pub(crate) fn apply(
                 task,
                 step,
                 first: tasks.first().copied(),
+                no_account: no_account(core, &tasks),
                 tasks,
                 questions,
                 revisions: revisions.into_boxed(),
@@ -193,6 +194,18 @@ pub(crate) fn apply(
         out.push(later.pop().expect("deferred step output count"));
     }
     out
+}
+
+fn no_account(core: &Core, made: &[u64]) -> Box<[u64]> {
+    let mut waiting = List::with_capacity(u32::try_from(made.len()).expect("step batch bound"));
+    for &task in made {
+        if let Some(tasks::Executor::Agent { .. }) = core.tasks.executor(task)
+            && let Err(RunWait::Account { account: None, .. }) = core.run_choice(task)
+        {
+            waiting.push(task).expect("at most one wait per made task");
+        }
+    }
+    waiting.into_boxed()
 }
 
 fn take_outcome(child: &mut Queue<tasks::Request>) -> (Option<Why>, Box<[QuestionContext]>) {
