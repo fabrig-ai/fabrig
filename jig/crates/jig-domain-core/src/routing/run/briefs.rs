@@ -38,9 +38,40 @@ pub(crate) struct Workspace {
     pub parts: Box<[parts::PartRef]>,
     pub writes: Box<[effects::Write]>,
     pub holds: Box<[resources::Name]>,
+    pub optional: OptionalWrites,
     pub credentials: Box<[u32]>,
     pub guide_limit: u32,
     pub unprepared: bool,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) enum OptionalWrites {
+    Planned(Box<[OptionalPart]>),
+    Selected(Box<[OptionalSelection]>),
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct OptionalPart {
+    pub connector: u16,
+    pub writes: Box<[parts::OptionalWrite]>,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct OptionalSelection {
+    pub connector: u16,
+    pub kept: Box<[bool]>,
+}
+
+impl OptionalWrites {
+    pub(super) fn selected_for(&self, connector: u16) -> &[bool] {
+        let Self::Selected(parts) = self else { unreachable!("admission precedes claim") };
+        for part in parts {
+            if part.connector == connector {
+                return &part.kept;
+            }
+        }
+        &[]
+    }
 }
 
 pub(super) fn plan(
@@ -212,11 +243,13 @@ fn joined(
 ) -> Queue<Output> {
     let mut plans = List::with_capacity(plan.answers.len());
     let mut parts = List::with_capacity(plan.answers.len());
+    let mut optional = List::with_capacity(plan.answers.len());
     let mut writes = List::with_capacity(core.authority.limits().writes);
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     let mut credentials = List::with_capacity(env.limits.accounts.credentials);
     let mut bytes = 0_u64;
     let mut guide_limit = 0_u32;
+    let mut optional_count = 0_u64;
     let mut hold_count = 0_u64;
     let mut credential_count = 0_u64;
     let mut unprepared = false;
@@ -236,6 +269,15 @@ fn joined(
                     unprepared |= writes.push(write).is_err();
                 }
                 hold_count = hold_count.saturating_add(skein_lib::len_u64(items.holds.len()));
+                optional_count = optional_count.saturating_add(skein_lib::len_u64(items.optional.len()));
+                if optional_count > u64::from(writes.capacity()) {
+                    unprepared = true;
+                } else if !items.optional.is_empty() {
+                    for choice in &items.optional {
+                        hold_count = hold_count.saturating_add(u64::from(choice.hold.is_some()));
+                    }
+                    optional.push(OptionalPart { connector, writes: items.optional }).expect("one part per plan");
+                }
                 credential_count = credential_count.saturating_add(skein_lib::len_u64(items.credentials.len()));
                 for hold in items.holds {
                     if !holds.as_slice().contains(&hold) {
@@ -255,13 +297,15 @@ fn joined(
             plans.push(brief::ConnectorPlan { connector, sections }).expect("one answer per connector");
         }
     }
-    unprepared |= hold_count > u64::from(env.limits.tasks.holdings)
+    unprepared |= u64::from(writes.len()).saturating_add(optional_count) > u64::from(writes.capacity())
+        || hold_count > u64::from(env.limits.tasks.holdings)
         || credential_count > u64::from(env.limits.accounts.credentials)
         || plan.job && bytes > u64::from(env.limits.run_bytes);
     let workspace = Workspace {
         parts: parts.into_boxed(),
         writes: writes.into_boxed(),
         holds: holds.into_boxed(),
+        optional: OptionalWrites::Planned(optional.into_boxed()),
         credentials: credentials.into_boxed(),
         guide_limit,
         unprepared,

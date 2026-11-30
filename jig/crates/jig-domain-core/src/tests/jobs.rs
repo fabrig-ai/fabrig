@@ -11,6 +11,7 @@ use jig_domain_link::{Form, JobBound, JobKind, PauseState};
 
 const SHORT: Token = Token::new(11);
 const COVERING: Token = Token::new(12);
+const JOB_WRITE: u16 = 5;
 
 fn bound() -> JobBound {
     JobBound { kind: JobKind(7), spec: 64, result: 32, deadline: Duration::from_secs(60) }
@@ -142,7 +143,7 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
     let mut core = core_with_declarations(config, limits, &declarations);
     let grant = authority::Grant {
         connector: 1,
-        kind: 5,
+        kind: JOB_WRITE,
         pattern: authority::Pattern { segments: Box::new([]), last: authority::Last::Open(Box::new([])) },
     };
     let mut rules = core.authority.rules().clone();
@@ -266,12 +267,14 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 part: JOB_WORKSPACE,
                 requester,
                 executor,
+                optional,
             }),
         )) = request
         {
             assert_eq!(*named, attempt);
             assert_eq!(*requester, tasks::Party::Task(2));
             assert_eq!(*executor, tasks::Executor::Job { kind: 7 });
+            assert!(optional.is_empty());
             asked = true;
         }
     }
@@ -302,11 +305,13 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                     part: JOB_WORKSPACE,
                     requester,
                     executor,
+                    optional,
                 }),
             )) => {
                 assert_eq!(named, attempt);
                 assert_eq!(requester, tasks::Party::Task(2));
                 assert_eq!(executor, tasks::Executor::Job { kind: 7 });
+                assert!(optional.is_empty());
             }
             Output::Port(Request::Held(held)) => {
                 let Peer::Hosting(Assemble::Claimed(claimed)) = held else { panic!("claimed job") };
@@ -440,22 +445,11 @@ fn a_job_claims_the_names_its_connector_planned() {
         &limits,
         Box::new([]),
         parts::Workspace::Items(parts::Items {
+            optional: Box::new([]),
             guide_limit: 0,
             token: JOB_WORKSPACE,
             size: 0,
-            writes: Box::new([authority::Write {
-                effect: authority::Effect {
-                    connector: checked.connector,
-                    kind: 5,
-                    name: authority::Name { segments: checked.path.clone() },
-                    state: [0; 32],
-                    price: None,
-                    access: authority::EffectAccess::Owned,
-                    additional: Box::new([]),
-                    guards: Box::new([]),
-                },
-                held: authority::Writer::Ancestor,
-            }]),
+            writes: Box::new([workspace_write(&checked, JOB_WRITE)]),
             holds: Box::new([held.clone(), held.clone()]),
             credentials: Box::new([]),
         }),
@@ -471,6 +465,53 @@ fn a_job_claims_the_names_its_connector_planned() {
         }
     }
     assert_eq!(writers.as_slice(), [held], "the prepared names are deduplicated");
+}
+
+#[test]
+fn a_job_claims_its_admitted_optional_write() {
+    const JOB: u64 = 1;
+    const PLANNER: u16 = 1;
+    let slot = tasks::Name { connector: PLANNER, path: Box::new([b"slot".as_slice().into()]) };
+    let (mut core, limits) = due_job_with_holds(Box::new([slot.clone()]));
+    activate_job(&mut core, &limits);
+    let write = workspace_write(&slot, JOB_WRITE);
+    let workspace = parts::Workspace::Items(parts::Items {
+        token: JOB_WORKSPACE,
+        size: 0,
+        guide_limit: 0,
+        writes: Box::new([]),
+        holds: Box::new([]),
+        optional: Box::new([parts::OptionalWrite { write: write.clone(), hold: Some(slot.clone()) }]),
+        credentials: Box::new([]),
+    });
+    let asked = job_plan(&mut core, &limits, Box::new([]), workspace);
+    let [
+        Output::Port(Request::Ask(
+            contract::Connector(PLANNER),
+            contract::Ask::Parts(parts::Ask::Claim { task: JOB, attempt, part: JOB_WORKSPACE, optional, .. }),
+        )),
+    ] = asked.as_ref()
+    else {
+        panic!("one job claim ask: {asked:?}")
+    };
+    let attempt = *attempt;
+    assert_eq!(optional.as_ref(), [true]);
+    assert_eq!(core.brief_workspaces.get(&JOB).unwrap().writes.as_ref(), [write]);
+    let out = accept_job_workspace(&mut core, &limits, PLANNER, attempt);
+    let mut kept = List::with_capacity(1);
+    for request in &out {
+        if let Output::Port(Request::Ask(
+            contract::Connector(PLANNER),
+            contract::Ask::Parts(parts::Ask::Claimed {
+                task: JOB, attempt: named, part: JOB_WORKSPACE, optional, ..
+            }),
+        )) = request
+        {
+            kept.push((*named, optional.as_ref())).unwrap();
+        }
+    }
+    assert_eq!(kept.as_slice(), [(attempt, &[true][..])]);
+    assert_eq!(core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Run { task: JOB, attempt });
 }
 
 #[test]
@@ -537,6 +578,7 @@ const JOB_WORKSPACE: Token = Token::new(37);
 
 fn job_items(size: u32, credentials: Box<[u32]>) -> parts::Workspace {
     parts::Workspace::Items(parts::Items {
+        optional: Box::new([]),
         guide_limit: 0,
         token: JOB_WORKSPACE,
         size,

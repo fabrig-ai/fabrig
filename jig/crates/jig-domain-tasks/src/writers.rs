@@ -115,13 +115,20 @@ pub(crate) enum ClaimRefusal {
     Full(crate::Capacity),
 }
 
-pub(crate) fn claim(
-    domain: &mut Domain,
+impl Domain {
+    /// Whether these names could take the run's writer slots without taking any yet.
+    #[must_use]
+    pub fn run_writers_ready(&self, limits: &Limits, task: u64, attempt: u64, writes: &[Name]) -> bool {
+        claim_admission(self, limits, task, attempt, writes).is_ok()
+    }
+}
+
+fn claim_admission(
+    domain: &Domain,
     limits: &Limits,
     task: u64,
     attempt: u64,
     writes: &[Name],
-    out: &mut Queue<Request>,
 ) -> Result<(), ClaimRefusal> {
     let Ok(count) = u32::try_from(writes.len()) else { return Err(ClaimRefusal::Invalid) };
     if count > limits.holdings {
@@ -157,6 +164,18 @@ pub(crate) fn claim(
             cause: crate::CapacityCause::Writers { limit: domain.writers.capacity() },
         }));
     }
+    Ok(())
+}
+
+pub(crate) fn claim(
+    domain: &mut Domain,
+    limits: &Limits,
+    task: u64,
+    attempt: u64,
+    writes: &[Name],
+    out: &mut Queue<Request>,
+) -> Result<(), ClaimRefusal> {
+    claim_admission(domain, limits, task, attempt, writes)?;
     let owner = Writer::Run { task, attempt };
     for resource in writes {
         take(domain, task, resource.clone(), owner, out);

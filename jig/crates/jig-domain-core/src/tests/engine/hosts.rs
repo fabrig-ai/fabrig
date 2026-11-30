@@ -175,6 +175,7 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
                     task,
                     sections: Box::new([]),
                     workspace: parts::Workspace::Items(parts::Items {
+                        optional: Box::new([]),
                         token: part,
                         size: 0,
                         writes: Box::new([]),

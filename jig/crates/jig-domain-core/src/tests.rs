@@ -69,6 +69,22 @@ fn declared_write() -> jig_domain_contract::effects::EffectKind {
     EffectKind { kind: 1, form: EffectForm::Set, recovery: Recovery::Keyed, waits_for_dependencies: false }
 }
 
+fn workspace_write(resource: &tasks::Name, kind: u16) -> authority::Write {
+    authority::Write {
+        effect: authority::Effect {
+            connector: resource.connector,
+            kind,
+            name: authority::Name { segments: resource.path.clone() },
+            state: [0; 32],
+            price: None,
+            access: authority::EffectAccess::Owned,
+            additional: Box::new([]),
+            guards: Box::new([]),
+        },
+        held: authority::Writer::Ancestor,
+    }
+}
+
 fn shared_holds() -> Box<[tasks::ResourceKind]> {
     Box::new([tasks::ResourceKind { kind: 1, hold: tasks::HoldKind::Shared }])
 }

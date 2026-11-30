@@ -591,6 +591,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
                 task,
                 sections: Box::new([]),
                 workspace: parts::Workspace::Items(parts::Items {
+                    optional: Box::new([]),
                     guide_limit: 0,
                     token: part,
                     size,

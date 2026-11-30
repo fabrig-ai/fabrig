@@ -103,6 +103,7 @@ fn keep_workspace(
     }
     let token = domain.fresh_part();
     let items = parts::Items {
+        optional: Box::new([]),
         guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
         token,
         size: workspace.size,

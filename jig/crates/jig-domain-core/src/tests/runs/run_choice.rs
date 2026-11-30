@@ -2262,6 +2262,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
             task: OPEN_TASK,
             sections: Box::new([]),
             workspace: parts::Workspace::Items(parts::Items {
+                optional: Box::new([]),
                 guide_limit: 0,
                 token: part,
                 size: 0,

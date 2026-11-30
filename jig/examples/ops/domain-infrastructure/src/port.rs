@@ -426,6 +426,7 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
         | parts::Ask::Gather { .. }
         | parts::Ask::Cut { .. }
         | parts::Ask::Drop { .. }
+        // This connector plans no workspace, so it has no optional writes to take.
         | parts::Ask::Claim { .. }
         | parts::Ask::Claimed { .. } => return,
         parts::Ask::DropDocument { subject } => {

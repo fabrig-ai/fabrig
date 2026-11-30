@@ -38,6 +38,7 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             | parts::Ask::Gather { .. }
             | parts::Ask::Cut { .. }
             | parts::Ask::Drop { .. }
+            // The root routes workspace claims, including their optional write choices.
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         ) => unreachable!("the forge route keeps brief bindings and reads the root's workspace"),

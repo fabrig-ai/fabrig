@@ -40,11 +40,15 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Cut { task, section, size }) if connector == domain.config.forge_connector => {
             crate::assemble::cut(domain, task, section, size);
         }
-        Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }) if connector == domain.config.forge_connector => {
+        Ask::Parts(parts::Ask::Claim { task, attempt, part, optional: _optional, .. })
+            if connector == domain.config.forge_connector =>
+        {
             let taken = forge_route::claim_workspace(domain, env, decision, task, part);
             super::forge_up(domain, Up::Parts(parts::Up::Claim { task, attempt, part, taken }));
         }
-        Ask::Parts(parts::Ask::Claimed { task, attempt, part, .. }) if connector == domain.config.forge_connector => {
+        Ask::Parts(parts::Ask::Claimed { task, attempt, part, optional: _optional, .. })
+            if connector == domain.config.forge_connector =>
+        {
             forge_route::workspace_claimed(domain, env, decision, task, attempt, part);
         }
         Ask::Parts(parts::Ask::Drop { task, part }) if connector == domain.config.forge_connector => {

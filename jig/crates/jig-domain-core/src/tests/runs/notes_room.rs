@@ -267,6 +267,7 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
             task,
             sections: Box::new([]),
             workspace: contract::parts::Workspace::Items(contract::parts::Items {
+                optional: Box::new([]),
                 token: part,
                 size: 0,
                 guide_limit: 0,
@@ -286,7 +287,14 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
     let row = core.tasks.task(task).unwrap();
     assert_eq!(
         claim,
-        Some(&contract::parts::Ask::Claim { task, attempt, part, requester: row.requester, executor: row.executor })
+        Some(&contract::parts::Ask::Claim {
+            task,
+            attempt,
+            part,
+            requester: row.requester,
+            executor: row.executor,
+            optional: Box::new([])
+        })
     );
 }
 

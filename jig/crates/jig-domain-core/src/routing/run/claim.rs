@@ -54,10 +54,10 @@ pub(super) fn begin(
     mut claim: Pending,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let workspace = &core.brief_workspaces.get(&task).expect("checked workspace").parts;
-    claim.remaining = List::with_capacity(u32::try_from(workspace.len()).expect("bounded workspace connectors"));
+    let workspace = core.brief_workspaces.get(&task).expect("checked workspace");
+    claim.remaining = List::with_capacity(u32::try_from(workspace.parts.len()).expect("bounded workspace connectors"));
     let row = core.tasks.task(task).expect("claiming task");
-    for &part in workspace {
+    for &part in &workspace.parts {
         claim.remaining.push(part).expect("counted workspace");
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
@@ -67,6 +67,7 @@ pub(super) fn begin(
                 part: part.part,
                 requester: row.requester,
                 executor: row.executor,
+                optional: Box::from(workspace.optional.selected_for(part.connector)),
             }),
         )));
     }
@@ -240,7 +241,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     let proof = core.proofs.get(&task).expect("claim proof pre-reserved");
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     let _attempt = core.preparation_attempts.remove(&task);
-    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
+    let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace");
     if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {
@@ -256,7 +257,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         *unrendered = core.unrendered_calls(task, attempt);
     }
     let row = core.tasks.task(task).expect("claimed task");
-    for part in &workspace {
+    for part in &workspace.parts {
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
             contract::Ask::Parts(parts::Ask::Claimed {
@@ -265,6 +266,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
                 part: part.part,
                 requester: row.requester,
                 executor: row.executor,
+                optional: Box::from(workspace.optional.selected_for(part.connector)),
             }),
         )));
     }
@@ -272,7 +274,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         task,
         attempt,
         project: row.project,
-        workspace,
+        workspace: workspace.parts,
         requester: row.requester,
         run,
     }))))));

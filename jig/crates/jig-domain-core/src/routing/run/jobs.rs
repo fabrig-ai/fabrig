@@ -118,15 +118,8 @@ pub(crate) fn prepared(
     work: &mut Queue<Work>,
     context: Box<tasks::RunContext>,
     attempt: u64,
-    writes: Box<[authority::Write]>,
 ) -> Queue<Output> {
     let task = context.task;
-    match admission(core, &context, env.wall, writes) {
-        Ok(()) => {}
-        Err(crate::RunAdmission::Wait(_)) => return super::preparation::wait_for_readiness(core, work, context),
-        Err(crate::RunAdmission::Hold(why)) => return super::preparation::hold(core, work, task, why),
-        Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
-    }
     // Verify the current generation is grantable before the claim changes tasks.
     for number in core.run_credentials(task) {
         if core.accounts.credential_grant(*number, env.now).is_none() {

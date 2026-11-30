@@ -1,6 +1,7 @@
 //! Run admission, briefs and workspace preparation across the task, brief,
 //! notes and account children (`domain/engine/vocabulary.md`, section 1.4, and `domain/engine/executors-transcripts.md`, section 1).
 
+use super::briefs::{OptionalSelection, OptionalWrites};
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{
@@ -40,26 +41,19 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     if workspace.unprepared {
         return hold(core, work, task, tasks::Hold::Effects);
     }
-    let writes = workspace.writes.clone();
     let guide_limit = workspace.guide_limit;
     let attempt = *core.preparation_attempts.get(&task).expect("workspace owns a preparation attempt");
     drop(core.workspace_credentials.remove(&task));
     let Some(current) = super::parts::preparation_facts(core, &context) else {
         return wait_for_preparation(core, work, task);
     };
-    match context.executor {
-        tasks::Executor::Job { .. } => return super::jobs::prepared(core, env, work, current, attempt, writes),
-        tasks::Executor::Agent { .. } => {}
-        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("workspace executor"),
-    }
-    let transcript = core.transcripts.remove(&task).expect("rendered task owns loaded transcript");
-    let allowance = match core.run_admission(&current, env.wall, writes) {
-        crate::RunAdmission::Allow(allowance) => allowance,
-        crate::RunAdmission::Wait(_) => return wait_for_readiness(core, work, current),
-        crate::RunAdmission::Hold(why) => {
-            return hold(core, work, task, why);
-        }
+    let allowance = match admit_workspace(core, env, &current, attempt) {
+        WorkspaceAdmission::Agent(allowance) => allowance,
+        WorkspaceAdmission::Job => return super::jobs::prepared(core, env, work, current, attempt),
+        WorkspaceAdmission::Wait => return wait_for_readiness(core, work, current),
+        WorkspaceAdmission::Hold(why) => return hold(core, work, task, why),
     };
+    let transcript = core.transcripts.remove(&task).expect("rendered task owns loaded transcript");
     let mut grants = List::with_capacity(env.limits.fleet.grants);
     for binding in &allowance.choice.accounts {
         let fact = core.accounts.source(binding.source).expect("selected source");
@@ -311,6 +305,99 @@ pub(crate) fn start_proof(
     let mut proof = RunProof::claimed(task, attempt, conversation, offered, jig_domain_fleet::HostKind::Worker);
     proof.outstanding = outstanding.into_boxed();
     proof
+}
+
+enum WorkspaceAdmission {
+    Agent(Box<crate::RunAllowance>),
+    Job,
+    Wait,
+    Hold(tasks::Hold),
+}
+
+fn admission(
+    core: &Core,
+    env: &Env<Limits>,
+    context: &tasks::RunContext,
+    writes: Box<[authority::Write]>,
+) -> WorkspaceAdmission {
+    match context.executor {
+        tasks::Executor::Agent { .. } => match core.run_admission(context, env.wall, writes) {
+            crate::RunAdmission::Allow(allowance) => WorkspaceAdmission::Agent(allowance),
+            crate::RunAdmission::Wait(_) => WorkspaceAdmission::Wait,
+            crate::RunAdmission::Hold(why) => WorkspaceAdmission::Hold(why),
+        },
+        tasks::Executor::Job { .. } => match super::jobs::admission(core, context, env.wall, writes) {
+            Ok(()) => WorkspaceAdmission::Job,
+            Err(crate::RunAdmission::Wait(_)) => WorkspaceAdmission::Wait,
+            Err(crate::RunAdmission::Hold(why)) => WorkspaceAdmission::Hold(why),
+            Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
+        },
+        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("workspace executor"),
+    }
+}
+
+fn admit_workspace(
+    core: &mut Core,
+    env: &Env<Limits>,
+    context: &tasks::RunContext,
+    attempt: u64,
+) -> WorkspaceAdmission {
+    let task = context.task;
+    let workspace = core.brief_workspaces.get(&task).expect("joined workspace");
+    let mut admitted = admission(core, env, context, workspace.writes.clone());
+    if let WorkspaceAdmission::Wait | WorkspaceAdmission::Hold(_) = admitted {
+        return admitted;
+    }
+    let OptionalWrites::Planned(parts) = &workspace.optional else { unreachable!("workspace judged once") };
+    if parts.is_empty() {
+        core.brief_workspaces.get_mut(&task).expect("joined workspace").optional =
+            OptionalWrites::Selected(Box::new([]));
+        return admitted;
+    }
+    let mut writes = List::from_boxed(workspace.writes.clone());
+    writes.raise(core.authority.limits().writes);
+    let mut holds = List::from_boxed(workspace.holds.clone());
+    holds.raise(env.limits.tasks.holdings);
+    let mut selected = List::with_capacity(u32::try_from(parts.len()).expect("bounded workspace connectors"));
+    for part in parts {
+        let mut kept = List::with_capacity(u32::try_from(part.writes.len()).expect("bounded optional writes"));
+        for choice in &part.writes {
+            let earlier_holds = holds.len();
+            let earlier_writes = writes.len();
+            if let Some(hold) = &choice.hold
+                && !holds.as_slice().contains(hold)
+            {
+                holds.push(hold.clone()).expect("planned holds fit");
+            }
+            // A connector's verdict on the write does not reserve the tasks child's slot.
+            if choice.hold.is_some()
+                && !core.tasks.run_writers_ready(&env.limits.tasks, task, attempt, holds.as_slice())
+            {
+                holds.truncate(earlier_holds);
+                kept.push(false).expect("one decision per optional write");
+                continue;
+            }
+            writes.push(choice.write.clone()).expect("planned writes fit");
+            let candidate = admission(core, env, context, writes.to_boxed());
+            let keep = if let WorkspaceAdmission::Agent(_) | WorkspaceAdmission::Job = candidate {
+                admitted = candidate;
+                true
+            } else {
+                holds.truncate(earlier_holds);
+                writes.truncate(earlier_writes);
+                false
+            };
+            kept.push(keep).expect("one decision per optional write");
+        }
+        selected
+            .push(OptionalSelection { connector: part.connector, kept: kept.into_boxed() })
+            .expect("one decision per part");
+    }
+    let workspace = core.brief_workspaces.get_mut(&task).expect("joined workspace");
+    workspace.writes = writes.into_boxed();
+    workspace.holds = holds.into_boxed();
+    workspace.optional = OptionalWrites::Selected(selected.into_boxed());
+    admitted
 }
 
 pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {

@@ -268,10 +268,19 @@ pub struct Items {
     /// Most bytes handed over for the assignment.
     pub size: u32,
     pub writes: Box<[effects::Write]>,
+    /// Writes the run can go without, in this connector's preferred order.
+    pub optional: Box<[OptionalWrite]>,
     pub holds: Box<[resources::Name]>,
     pub credentials: Box<[u32]>,
     /// Number of workspace directories eligible to supply a guide.
     pub guide_limit: u32,
+}
+
+/// One skippable write. Its writer slot is taken only if the write is kept.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct OptionalWrite {
+    pub write: effects::Write,
+    pub hold: Option<resources::Name>,
 }
 
 /// A workspace kept at its connector.
@@ -410,9 +419,25 @@ pub enum Ask {
     /// Cut a held section, answered by `Up::Sized` or `Up::Failed`.
     Cut { task: u64, section: Token, size: u32 },
     /// Judgement: take what the workspace holds, answered by `Up::Claim`.
-    Claim { task: u64, attempt: u64, part: Token, requester: ops::Party, executor: ops::Executor },
+    Claim {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        requester: ops::Party,
+        executor: ops::Executor,
+        /// Which optional writes to take, in the workspace plan's order.
+        optional: Box<[bool]>,
+    },
     /// Notification: record the claimed attempt as writer of the workspace.
-    Claimed { task: u64, attempt: u64, part: Token, requester: ops::Party, executor: ops::Executor },
+    Claimed {
+        task: u64,
+        attempt: u64,
+        part: Token,
+        requester: ops::Party,
+        executor: ops::Executor,
+        /// Which optional writes were taken, in the workspace plan's order.
+        optional: Box<[bool]>,
+    },
     /// Release a section or workspace, planned or held; no answer.
     Drop { task: u64, part: Token },
 }

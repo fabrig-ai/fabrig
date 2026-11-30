@@ -240,6 +240,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 DUE,
                 crate::routing::run::briefs::Workspace {
                     parts: Box::new([]),
+                    optional: crate::routing::run::briefs::OptionalWrites::Selected(Box::new([])),
                     holds: Box::new([]),
                     credentials: Box::new([]),
                     writes: Box::new([]),

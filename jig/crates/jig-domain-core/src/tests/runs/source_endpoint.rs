@@ -207,6 +207,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
             task,
             sections: Box::new([]),
             workspace: parts::Workspace::Items(parts::Items {
+                optional: Box::new([]),
                 token: part,
                 size: 0,
                 writes: Box::new([]),

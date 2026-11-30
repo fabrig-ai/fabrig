@@ -819,7 +819,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             drop(domain.port.plans.remove(&task));
             return;
         }
-        parts::Ask::Claim { task, attempt, part, .. } => {
+        parts::Ask::Claim { task, attempt, part, optional: _optional, .. } => {
             let retained =
                 if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
             let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);
@@ -870,7 +870,12 @@ fn plan(domain: &mut Domain, env: &Env<Limits>, preparation: &parts::Preparation
         None => Box::<[parts::Section]>::from([]),
     };
     let workspace = match plan_items(domain, &env.limits, preparation, out) {
-        Some(items) if !domain.port.refuse_claim && items.writes.is_empty() && items.credentials.is_empty() => {
+        Some(items)
+            if !domain.port.refuse_claim
+                && items.writes.is_empty()
+                && items.optional.is_empty()
+                && items.credentials.is_empty() =>
+        {
             parts::Workspace::None
         }
         Some(items) => parts::Workspace::Items(items),
@@ -951,6 +956,7 @@ fn plan_items(
         }
     }
     Some(parts::Items {
+        optional: Box::new([]),
         guide_limit: 0,
         token: Token::new(preparation.attempt),
         size: 0,
