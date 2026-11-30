@@ -15,10 +15,12 @@ pub(crate) fn read(core: &Core, named: &[u64]) -> Box<[NamedTask]> {
 }
 
 pub(crate) fn for_connector(core: &Core, limits: &Limits, connector: Connector, named: &[u64]) -> Box<[NamedTask]> {
-    if !fits(limits, named) {
+    let restoring = crate::start::port::restoring(core, connector);
+    let bound = if restoring { limits.tasks.references.max(1) } else { limits.tasks.references };
+    if named.len() > usize_of(bound) {
         return Box::new([]);
     }
-    read_scoped(core, named, crate::start::port::restoring(core, connector))
+    read_scoped(core, named, restoring)
 }
 
 fn read_scoped(core: &Core, named: &[u64], include_context: bool) -> Box<[NamedTask]> {

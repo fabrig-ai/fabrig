@@ -164,7 +164,9 @@ pub enum Ask {
     HoldRecipesMoved { task: u64, context: Box<RunContext> },
     /// Notification: a task released a taken hold or an untaken claim; no answer.
     HoldReleased { task: u64, resource: Name },
-    /// Same-step answer to `Up::TaskContexts`, in the batch's order. An oversized batch yields no rows.
+    /// Same-step answer to `Up::TaskContexts`, in the batch's order. The batch limit is
+    /// `limits.tasks.references`, with a minimum of one during this connector's restoration.
+    /// A batch over the limit yields no rows.
     TaskContexts { request: Token, tasks: Box<[NamedTask]> },
     /// Notification: a hold from this connector's account began or moved (`Some`),
     /// or ended at this revision (`None`). A restored hold is told as begun.

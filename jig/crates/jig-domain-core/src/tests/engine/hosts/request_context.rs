@@ -43,19 +43,30 @@ fn a_call_names_live_and_unknown_tasks_in_order() {
 
 #[test]
 fn an_oversized_call_task_list_is_refused_and_dropped() {
-    let (mut engine, mut env, attempt) = assigned();
-    env.limits.tasks.references = 1;
-    let out = host(&mut engine, &env, FIRST, staged_call(attempt, Box::new([5, 9]))).into_boxed();
-    let [
-        Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER })),
-        Request::Now(Peer::Host(
-            FIRST,
-            Down::Relayed { answer: Some(SettledCall { answer: SettledAnswer::Host { error: true, .. }, .. }), .. },
-        )),
-    ] = out.as_ref()
-    else {
-        panic!("oversized staged call must not be taken up: {out:?}");
-    };
+    const NO_REFERENCES: u32 = 0;
+    const ONE_REFERENCE: u32 = 1;
+    const UNKNOWN: u64 = 9;
+    for (references, tasks) in
+        [(NO_REFERENCES, [RUN.raw()].as_slice()), (ONE_REFERENCE, [RUN.raw(), UNKNOWN].as_slice())]
+    {
+        let (mut engine, mut env, attempt) = assigned();
+        env.limits.tasks.references = references;
+        let out = host(&mut engine, &env, FIRST, staged_call(attempt, tasks.into())).into_boxed();
+        let [
+            Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER })),
+            Request::Now(Peer::Host(
+                FIRST,
+                Down::Relayed {
+                    answer: Some(SettledCall { answer: SettledAnswer::Host { error: true, body }, .. }),
+                    ..
+                },
+            )),
+        ] = out.as_ref()
+        else {
+            panic!("oversized staged call must not be taken up with {references} references: {out:?}");
+        };
+        assert_eq!(body.as_ref(), b"too many named tasks");
+    }
 }
 
 #[test]

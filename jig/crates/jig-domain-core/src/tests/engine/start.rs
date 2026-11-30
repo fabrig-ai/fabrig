@@ -822,9 +822,45 @@ fn restored_task_contexts(world: &mut World, connector: Connector, tasks: Box<[u
     tasks
 }
 
+const RESTORED_AGENT: u64 = 1;
+const NO_REFERENCES: u32 = 0;
+
+fn restoring_live_tasks(references: u32) -> World {
+    const ROWS: u32 = 5; // The live fixture fits in one page.
+    let mut env = environment();
+    env.limits.tasks.references = references;
+    let mut world = World::with_env(env, live_rows(), ROWS);
+    world.reach_loaded_restore();
+    world
+}
+
+#[test]
+fn a_restoring_connector_can_read_one_task_without_references() {
+    let mut world = restoring_live_tasks(NO_REFERENCES);
+    let answers = restored_task_contexts(&mut world, FIRST, Box::new([RESTORED_AGENT]));
+    let [requests::NamedTask { task: RESTORED_AGENT, context: Some(agent) }] = answers.as_ref() else {
+        panic!("expected one live agent with context: {answers:?}");
+    };
+    assert_eq!((agent.task, agent.executor), (RESTORED_AGENT, tasks::Executor::Agent { charter: 1 }));
+}
+
+#[test]
+fn oversized_restore_batches_return_no_rows() {
+    const FIXTURE_REFERENCES: u32 = 2;
+    const UNKNOWN: u64 = 2;
+    const ANOTHER_UNKNOWN: u64 = 3;
+    for (references, tasks) in [
+        (NO_REFERENCES, [RESTORED_AGENT, UNKNOWN].as_slice()),
+        (FIXTURE_REFERENCES, [RESTORED_AGENT, UNKNOWN, ANOTHER_UNKNOWN].as_slice()),
+    ] {
+        let mut world = restoring_live_tasks(references);
+        let answers = restored_task_contexts(&mut world, FIRST, tasks.into());
+        assert!(answers.is_empty(), "oversized batch with {references} references: {answers:?}");
+    }
+}
+
 #[test]
 fn only_the_restoring_connector_can_read_live_nonholders() {
-    const AGENT: u64 = 1;
     const ENDED: u64 = 2;
     const ROWS: u32 = 6; // The five live fixture rows and one archived task.
     let mut rows = List::with_capacity(ROWS);
@@ -838,18 +874,20 @@ fn only_the_restoring_connector_can_read_live_nonholders() {
     }
     let mut world = World::new(rows.into_boxed(), ROWS);
     world.reach_loaded_restore();
-    let answers = restored_task_contexts(&mut world, FIRST, Box::new([AGENT, ENDED]));
-    let [requests::NamedTask { task: AGENT, context: Some(agent) }, requests::NamedTask { task: ENDED, context: None }] =
-        answers.as_ref()
+    let answers = restored_task_contexts(&mut world, FIRST, Box::new([ENDED, RESTORED_AGENT]));
+    let [
+        requests::NamedTask { task: ENDED, context: None },
+        requests::NamedTask { task: RESTORED_AGENT, context: Some(agent) },
+    ] = answers.as_ref()
     else {
-        panic!("only the live agent has facts: {answers:?}");
+        panic!("only the live agent has facts, and rows are in request order: {answers:?}");
     };
-    assert_eq!((agent.task, agent.executor), (AGENT, tasks::Executor::Agent { charter: 1 }));
-    let absent = [requests::NamedTask { task: AGENT, context: None }];
-    assert_eq!(restored_task_contexts(&mut world, SECOND, Box::new([AGENT])).as_ref(), &absent);
+    assert_eq!((agent.task, agent.executor), (RESTORED_AGENT, tasks::Executor::Agent { charter: 1 }));
+    let absent = [requests::NamedTask { task: RESTORED_AGENT, context: None }];
+    assert_eq!(restored_task_contexts(&mut world, SECOND, Box::new([RESTORED_AGENT])).as_ref(), &absent);
     world.step(restored(FIRST));
     world.restore(SECOND);
-    assert_eq!(restored_task_contexts(&mut world, FIRST, Box::new([AGENT])).as_ref(), &absent);
+    assert_eq!(restored_task_contexts(&mut world, FIRST, Box::new([RESTORED_AGENT])).as_ref(), &absent);
 }
 
 #[test]
