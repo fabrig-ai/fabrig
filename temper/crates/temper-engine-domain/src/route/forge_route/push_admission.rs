@@ -1,9 +1,13 @@
 //! Admit a fenced attempt's pushes from its assigned workspace, and return
 //! the answer after the record commits (temper/docs/design/domain/forge/writes.md, 2).
+use super::super::work;
 use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, List, Queue, branch_what, emit, forge};
 use crate::wire::{Answer, Asking};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
+use temper_engine_domain_ways::work::offers::select_exit;
+use temper_engine_domain_ways::work::{Refusal, tool_refusal_words, unresolved};
+use temper_protocol_temper_dir::{ExitKind, exit_kind};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Claim {
@@ -78,11 +82,23 @@ pub(crate) fn ask(
     branch: &[u8],
     expected: Option<Commit>,
     commit: Commit,
-    copy: forge::CopyPush,
+    mut copy: forge::CopyPush,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
+        if let Some(facts) = &copy.offer
+            && domain.forge.is_copy_offer(&name)
+        {
+            match offer_exit(domain, env, decision, task, facts.way.as_deref()) {
+                Ok(exit) => copy.exit = exit,
+                Err(words) => {
+                    let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
+                    answer_ask(decision, env, asking, Answer::Unadmitted { words });
+                    return;
+                }
+            }
+        }
         let mut out = Queue::uncapped();
         let answer = match domain.forge.admit_worker_push(
             &env.with(env.limits.forge),
@@ -103,7 +119,42 @@ pub(crate) fn ask(
         let words = forge::text::fit(&words, skein_lib::usize_of(forge::EFFECT_ACCOUNT_BYTES), b"...");
         Answer::Unadmitted { words }
     };
+    answer_ask(decision, env, asking, answer);
+}
+
+fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer: Answer) {
     emit(decision, &env.limits, Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer })));
+}
+
+fn offer_exit(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    way: Option<&[u8]>,
+) -> Result<Option<forge::OfferExit>, Box<[u8]>> {
+    let Some(record) = domain.core().work(task) else { return Ok(None) };
+    if record.name.as_ref() != b"chat" {
+        return Ok(None); // The old Pair's work keeps its own offers recipe.
+    }
+    let Some(holder) = domain.tasks().task(task) else { return Ok(None) };
+    let project = holder.project;
+    let catalogue = match work::catalog(domain, project) {
+        Ok(catalogue) => catalogue,
+        Err(Refusal::Unread) => return Err(b"this project's `.temper/` has not been read yet".as_slice().into()),
+        Err(why) => return Err(tool_refusal_words(why)),
+    };
+    let way = match select_exit(&catalogue, way) {
+        Ok(way) => way,
+        Err(why) => return Err(tool_refusal_words(why)),
+    };
+    if exit_kind(&way) != Some(ExitKind::Landing) {
+        return Err(b"this build cannot offer for a delegate exit".as_slice().into());
+    }
+    match work::capture_exit(domain, env, decision, project, catalogue.origin(), &way) {
+        Ok(exit) => Ok(Some(exit)),
+        Err(why) => Err(unresolved(why)),
+    }
 }
 
 fn named(

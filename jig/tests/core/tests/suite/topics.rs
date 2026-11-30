@@ -139,13 +139,7 @@ fn ending_a_task_ends_its_topic_at_the_connector() {
     let mut world = topic_world(187, true);
     subscribe(&mut world, 1);
     let task = world.call_key(1).task;
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"finished".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     assert!(
         !world.store.rows.contains_key(&root::Key::Connector {
             number: 1,

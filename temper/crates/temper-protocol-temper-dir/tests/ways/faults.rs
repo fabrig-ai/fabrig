@@ -1,5 +1,6 @@
 use super::*;
 use core::fmt::Write as _;
+use temper_protocol_temper_dir::STOCK_LAND;
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
@@ -25,11 +26,10 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("landing = {}", "`landing`: only a change or a branch holder has this member; `build` is an agent"),
         ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
         ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
-        ("holds = true", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
+        ("holds = true", "`holds`: `[]` or `[\"branch\"]`"),
         ("budget = '1.25'", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
         ("wakes = 'words'", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
-        ("holds = ['branch', 'branch']", "`holds`: `[]`, `[\"branch\"]` or `[\"copy\"]`"),
-        ("offers = 'build'", "`offers`: only an agent holding a copy offers; `build` is an agent"),
+        ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
         (
             "lens = 'diff'",
             "`lens`: only an agent with `contract = \"verdict\"` can set this member; `build` is an agent",
@@ -417,27 +417,27 @@ fn gathering_branch_and_catch_up_faults_pin_member_lines() {
 }
 
 #[test]
-fn copy_and_handed_faults_pin_each_contradiction_and_its_line() {
-    let copy = format!("{BASE}holds = ['copy']\nconversation = true\n");
-    let offered = format!("{copy}offers = 'land'\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\n");
+fn retired_pair_members_and_misplaced_handed_changes_pin_faults_and_lines() {
+    let landing = core::str::from_utf8(STOCK_LAND.text).expect("the stock text is UTF-8");
     for (source, line, why) in [
-        (copy.replace("conversation = true\n", ""), 5, "`holds`: an agent holding a copy must be in a conversation"),
+        (format!("{BASE}holds = ['copy']\n"), 5, "`holds`: a copy is the chat's alone, `[chat]` in ways.toml"),
         (
-            copy.replace("conversation = true", "conversation = false"),
-            6,
-            "`holds`: an agent holding a copy must be in a conversation",
+            format!("{BASE}offers = 'land'\n"),
+            5,
+            "`offers`: a chat's exits are the ways `offer` names that have `takes`",
         ),
-        (format!("{copy}contract = 'verdict'\n"), 7, "`contract`: an agent holding a copy reports"),
-        (format!("{copy}delegates = {{}}\n"), 7, "`delegates`: an agent holding a copy cannot delegate"),
-        (format!("{copy}tracked = true\n"), 7, "`tracked`: an agent holding a copy is untracked"),
-        (format!("{copy}offers = 'build'\n"), 7, "`offers` names `build`, not a change with `producer = \"handed\"`"),
         (
-            format!("{copy}offers = 'missing'\n"),
-            7,
-            "`offers` names `missing`, not a change with `producer = \"handed\"`",
+            landing.replace("takes = [\"diff\"]\n", ""),
+            10,
+            "`producer`: a handed change must be the start of a way taking `[\"diff\"]`",
         ),
-        (offered.replace("offers = 'land'\n", ""), 9, "`producer`: a handed change must be named by `offers`"),
-        (format!("{offered}into = 'parent'\n"), 11, "`into`: a handed change lands into `base`"),
+        (landing.replace("into = \"base\"\n", ""), 10, "`into`: a handed change lands into `base`"),
+        (landing.replace("into = \"base\"", "into = \"parent\""), 10, "`into`: a handed change lands into `base`"),
+        (
+            format!("{landing}\n[tasks.other]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n"),
+            19,
+            "`producer`: a handed change must be the start of a way taking `[\"diff\"]`",
+        ),
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
@@ -630,4 +630,66 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
             ".temper/ways/fast.toml:4: `missing` has no file: .temper/charters/missing.md",
         ]
     );
+}
+
+#[test]
+fn only_one_landing_exit_may_be_offered() {
+    const LAND: &str = ".temper/ways/land.toml";
+    const SHIP: &str = ".temper/ways/ship.toml";
+    let mut tree = tree(&[
+        At::Listing(WAYS),
+        At::File(LAND, STOCK_LAND.text),
+        At::File(SHIP, STOCK_LAND.text),
+        At::File(OFFERS, b"format = 1\noffer = ['land']\n"),
+    ]);
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading);
+    tree.replace_file(OFFERS, b"format = 1\noffer = ['land', 'ship']\n");
+    only_fault(&tree, (OFFERS, 2, "`offer` names two landing exits, `land` and `ship`; a project offers one"));
+}
+
+#[test]
+fn a_landing_exit_is_not_a_command_default() {
+    let mut tree = project(CHANGE.as_bytes());
+    tree.file(".temper/ways/ship.toml", STOCK_LAND.text);
+    tree.file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'fast'\n");
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading);
+    tree.replace_file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'ship'\n");
+    only_fault(&tree, (OFFERS, 3, "`default.change` names `ship`, a landing exit, which only an accept starts"));
+}
+
+#[test]
+fn chat_cannot_be_a_way_default() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n\n[default]\nchat = 'fast'\n");
+    only_fault(&tree, (OFFERS, 4, "`default.chat`: a chat names no way; its recipe is `[chat]`"));
+}
+
+#[test]
+fn chat_is_reserved_even_for_an_unoffered_way_file() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n");
+    tree.file(".temper/ways/chat.toml", BASE.as_bytes());
+    only_fault(
+        &tree,
+        (
+            ".temper/ways/chat.toml",
+            0,
+            "`chat` names the chat's recipe, `[chat]` in ways.toml; give this way another name",
+        ),
+    );
+}
+
+#[test]
+fn only_a_written_chat_recipe_requires_its_project_charter() {
+    let mut tree = project(BASE.as_bytes());
+    tree.file(OFFERS, b"offer = ['fast']\n");
+    let (reading, _) = tree.read(FILE_BYTES);
+    judge_ways(&reading);
+    tree.replace_file(
+        OFFERS,
+        b"offer = ['fast']\n[chat]\nexecutor = { agent = 'chat' }\nholds = ['copy']\nconversation = true\n",
+    );
+    only_fault(&tree, (OFFERS, 3, "`chat` has no file: .temper/charters/chat.md"));
 }

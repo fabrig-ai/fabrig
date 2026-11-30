@@ -20,7 +20,7 @@ const SPACING: Duration = Duration::from_millis(20);
 // Four 50 ms heartbeats let the three staged conversation requests settle.
 const SEED_SETTLE: Duration = Duration::from_millis(200);
 const GROUP_ROWS: u32 = 2;
-/// Two conversations propose goals and two complete with reports.
+/// Two conversations propose goals and two Finite tasks return reports.
 pub const CONVERSATIONS: u32 = 4;
 
 #[must_use]
@@ -50,9 +50,25 @@ pub fn core(driver: &mut Driver, now: Time, wall: Wall) {
                 Act::Pause { for_: SPACING },
                 Act::Request { key: [83; 16], ask: Ask::Chat { words: b"Second need".as_slice().into() } },
                 Act::Pause { for_: SPACING },
-                Act::Request { key: [81; 16], ask: Ask::Chat { words: b"Older result".as_slice().into() } },
+                Act::Request {
+                    key: [81; 16],
+                    ask: Ask::Goal {
+                        words: b"Older result".as_slice().into(),
+                        budget: 10,
+                        priority: 0,
+                        deadline: None,
+                    },
+                },
                 Act::Pause { for_: SPACING },
-                Act::Request { key: [82; 16], ask: Ask::Chat { words: b"Newer result".as_slice().into() } },
+                Act::Request {
+                    key: [82; 16],
+                    ask: Ask::Goal {
+                        words: b"Newer result".as_slice().into(),
+                        budget: 10,
+                        priority: 0,
+                        deadline: None,
+                    },
+                },
             ]),
         ),
         now,

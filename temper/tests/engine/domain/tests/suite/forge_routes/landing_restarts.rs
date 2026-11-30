@@ -1307,12 +1307,12 @@ fn four_goals_land_together_after_loading_batch_four() {
         changes.push(change);
         producers.push(producer);
     }
-    let intent = adoption_chat(&world);
+    let intent = walking::as_report(adoption_chat(&world));
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
         intent.ops.into_boxed().into_iter().next()
     else {
-        panic!("latch chat")
+        panic!("latch report")
     };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(20) };
     let latch_run = assigned_chat(

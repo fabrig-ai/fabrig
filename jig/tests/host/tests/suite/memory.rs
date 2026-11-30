@@ -469,7 +469,7 @@ fn transcripts_and_delivery_feedback_keep_their_order() {
         let [Asked::Delivery { owner: call }] = host.step(jig_host_world::fixtures::called(
             owner,
             Token::new(51),
-            Ask::Deliver { title: bytes(9), body: bytes(23) },
+            Ask::Deliver { title: bytes(9), body: bytes(23), context: None },
         ))[..] else {
             panic!("delivery")
         };

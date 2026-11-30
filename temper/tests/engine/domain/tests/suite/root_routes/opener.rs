@@ -37,7 +37,7 @@ fn subtree() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignm
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create_report(&mut driver, 12);
     driver.settle();
     let director = assigned(&driver);
     let mut owner = report_delegate(b"owner", Box::new([]));

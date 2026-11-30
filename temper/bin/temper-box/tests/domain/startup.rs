@@ -211,15 +211,17 @@ fn checked_in_deployment_profiles_pass_startup_admission() {
     let root = Path::new("/fixture");
     let fixture = support::cluster::fixture();
     let packaged = [
-        ("docs/examples/owned.json".to_owned(), support::owned::bounded(root)),
-        ("init --box".to_owned(), support::owned::bounded_template(root)),
-    ];
+        ("docs/examples/owned.json", support::owned::bounded as fn(&Path) -> support::owned::Bounded),
+        ("init --box", support::owned::bounded_template),
+    ]
+    .into_iter()
+    .map(|(source, build)| (source.to_owned(), build(root)));
     let cluster = ["engine", "w1", "w2"].into_iter().map(|member| {
         let path = fixture.join(member).join(temper_config_shell::FILE);
         (path.display().to_string(), support::owned::deployment_profile(root, &path))
     });
     let mut failures = String::new();
-    for (source, profile) in packaged.into_iter().chain(cluster) {
+    for (source, profile) in packaged.chain(cluster) {
         let turn = profile.agent.limits.bodies.turn_body;
         let record = size_of::<temper_engine_domain::Record>();
         match profile.admission() {

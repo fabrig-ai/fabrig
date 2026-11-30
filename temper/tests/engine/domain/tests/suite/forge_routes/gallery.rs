@@ -3,7 +3,7 @@ use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, 
 use engine::ways::{Opens, Path, Step, Stop};
 use temper_engine_domain_forge_change::{State, Status, Way};
 use temper_engine_domain_forge_landing::Proof;
-use temper_protocol_ways::{AgentCharter, Executor, GalleryFile, GalleryKind, gallery};
+use temper_protocol_ways::{AgentCharter, Executor, GalleryFile, GalleryKind, gallery, stock_ways};
 
 mod hand_it_over;
 mod milestones;
@@ -99,7 +99,7 @@ fn gallery_world_with(
     // Offer the copied ways as `way copy` does (temper/docs/design/client/ctl/ways.md, 3).
     let gallery_files: Vec<_> = entries.iter().flat_map(|entry| entry.files).collect();
     let offer = (entries.iter().all(|entry| entry.kind == GalleryKind::Way)
-        && !matches!(names, [b"hand-it-over" | b"milestone"])
+        && !names.iter().all(|name| stock_ways().iter().any(|way| way.name == *name))
         && !gallery_files.iter().any(|file| file.path == WAYS))
     .then(|| {
         let names: Vec<_> = names.iter().map(|name| std::str::from_utf8(name).expect("way name")).collect();
@@ -490,7 +490,7 @@ fn every_built_gallery_entry_reads_good() {
         } else if own_defaults {
             assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
         } else {
-            assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone", b"pair"]);
+            assert_eq!(names, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
         }
         if copied.is_some() || own_defaults {
             assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));

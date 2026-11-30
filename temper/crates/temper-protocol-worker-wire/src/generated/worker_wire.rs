@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xa7, 0x44, 0xac, 0x29, 0x46, 0x0b, 0xd7, 0x03, 0x4f, 0xff, 0x2a, 0x9a, 0x6d, 0x5b, 0xe5, 0x0c, 0x6e, 0x94, 0xca,
-    0x16, 0xa5, 0x3c, 0xd2, 0x16, 0x26, 0x45, 0x79, 0x09, 0x58, 0x11, 0x17, 0x8a,
+    0x86, 0x08, 0x7b, 0x11, 0x76, 0xd0, 0xe8, 0xf8, 0x18, 0x1a, 0x3c, 0x37, 0x10, 0xae, 0xbd, 0x79, 0x13, 0xd8, 0x2d,
+    0xcd, 0x36, 0x5f, 0x5e, 0x45, 0x78, 0x39, 0x4f, 0xce, 0x75, 0x8d, 0x77, 0xfe,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -63,6 +63,8 @@ pub struct Limits {
     pub check_results_flakes: u32,
     pub offer_facts_title: u32,
     pub offer_facts_body: u32,
+    pub offer_facts_way_some: u32,
+    pub offer_facts_hook_some: u32,
     pub admit_branch: u32,
     pub red_key: u32,
     pub red_head: u32,
@@ -117,6 +119,8 @@ pub const CEILINGS: Limits = Limits {
     check_results_flakes: 16,
     offer_facts_title: 256,
     offer_facts_body: 16_384,
+    offer_facts_way_some: 32,
+    offer_facts_hook_some: 64,
     admit_branch: 1_024,
     red_key: 512,
     red_head: 32,
@@ -171,6 +175,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "check_results_flakes",
     "offer_facts_title",
     "offer_facts_body",
+    "offer_facts_way_some",
+    "offer_facts_hook_some",
     "admit_branch",
     "red_key",
     "red_head",
@@ -228,6 +234,8 @@ impl Limits {
             self.check_results_flakes,
             self.offer_facts_title,
             self.offer_facts_body,
+            self.offer_facts_way_some,
+            self.offer_facts_hook_some,
             self.admit_branch,
             self.red_key,
             self.red_head,
@@ -286,6 +294,8 @@ impl Limits {
             check_results_flakes: self.check_results_flakes.min(most),
             offer_facts_title: self.offer_facts_title.min(most),
             offer_facts_body: self.offer_facts_body.min(most),
+            offer_facts_way_some: self.offer_facts_way_some.min(most),
+            offer_facts_hook_some: self.offer_facts_hook_some.min(most),
             admit_branch: self.admit_branch.min(most),
             red_key: self.red_key.min(most),
             red_head: self.red_head.min(most),
@@ -342,6 +352,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHECK_RESULTS_FLAKES,
     paths::OFFER_FACTS_TITLE,
     paths::OFFER_FACTS_BODY,
+    paths::OFFER_FACTS_WAY,
+    paths::OFFER_FACTS_HOOK,
     paths::ADMIT_BRANCH,
     paths::RED_KEY,
     paths::RED_HEAD,
@@ -493,6 +505,8 @@ pub mod paths {
     pub const OFFER_FACTS_TITLE: Path = Path::new("OfferFacts.title");
     pub const OFFER_FACTS_BODY: Path = Path::new("OfferFacts.body");
     pub const OFFER_FACTS_FINISH: Path = Path::new("OfferFacts.finish");
+    pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
+    pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
     pub const ADMIT_TAG: Path = Path::new("Admit.tag");
     pub const ADMIT_BRANCH: Path = Path::new("Admit.branch");
@@ -2945,6 +2959,8 @@ pub struct OfferFacts {
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
+    pub way: Option<Box<[u8]>>,
+    pub hook: Option<Box<[u8]>>,
 }
 
 // Record: OfferFacts.
@@ -2953,11 +2969,15 @@ impl OfferFacts {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_title) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_body) },
         skein_codec::bounds::Node::Named("FinishHook"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_way_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 19;
 }
 
 impl Record for OfferFacts {
@@ -2985,6 +3005,8 @@ impl Record for OfferFacts {
         field::write(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, &self.title, limits, out, paths::OFFER_FACTS_TITLE)?;
         field::write(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, &self.body, limits, out, paths::OFFER_FACTS_BODY)?;
         field::write(field::Nested, &self.finish, limits, out, paths::OFFER_FACTS_FINISH)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
         Ok(())
     }
 
@@ -2993,6 +3015,8 @@ impl Record for OfferFacts {
             title: field::read(field::Bytes { limit: limits.offer_facts_title.min(CEILINGS.offer_facts_title) }, limits, reader, paths::OFFER_FACTS_TITLE)?,
             body: field::read(field::Bytes { limit: limits.offer_facts_body.min(CEILINGS.offer_facts_body) }, limits, reader, paths::OFFER_FACTS_BODY)?,
             finish: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_FINISH)?,
+            way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
+            hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
         })
     }
 }
@@ -3023,7 +3047,7 @@ impl Admit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 88;
+    pub const ENCODED_AT_ZERO: u64 = 98;
 }
 
 impl Record for Admit {
@@ -3089,7 +3113,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 89;
+    pub const ENCODED_AT_ZERO: u64 = 99;
 }
 
 impl Record for Ask {
@@ -3633,6 +3657,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.check_results_flakes,
     CEILINGS.offer_facts_title,
     CEILINGS.offer_facts_body,
+    CEILINGS.offer_facts_way_some,
+    CEILINGS.offer_facts_hook_some,
     CEILINGS.admit_branch,
     CEILINGS.red_key,
     CEILINGS.red_head,

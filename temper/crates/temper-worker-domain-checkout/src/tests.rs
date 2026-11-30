@@ -874,7 +874,7 @@ fn preparation_failures_are_typed() {
         let end = h.one(Event::Done { owner: hold, done: fault });
         assert_eq!(prepared(end), Prepared::Failed { failure, detail: bytes(detail) }, "after {after} operations");
         // It may only be released.
-        assert_eq!(refused(h.one(Event::Push { hold, message: message() })), Refusal::Busy);
+        assert_eq!(refused(h.one(Event::Push { way: None, hold, message: message() })), Refusal::Busy);
         h.none(Event::Abort { hold });
         assert_eq!(h.one(Event::Release { hold }), Request::Released { client: Token::new(1) });
     }
@@ -990,7 +990,7 @@ fn a_build_that_failed_is_rebuilt_and_a_fetch_that_failed_is_not() {
 fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, two(b"w"));
-    let commit_op = io(h.one(Event::Push { hold, message: message() }), hold);
+    let commit_op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { at, parent, title, body, identity, merging: None, always: false, snapshot } = commit_op else {
         panic!("a commit: {commit_op:?}")
     };
@@ -1000,6 +1000,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     let push = h.next(hold, Done::Committed { commit: commit(11) });
     let expected = Op::Push {
         rewind: false,
+        lazy_blobs: false,
         at,
         remote: remote(b"a"),
         commit: commit(11),
@@ -1038,11 +1039,11 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
 fn a_push_builds_on_what_the_last_one_landed() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(11) });
     h.one(Event::Done { owner: hold, done: Done::Succeeded });
     // The next commits on the one that landed.
-    let commit_op = io(h.one(Event::Push { hold, message: message() }), hold);
+    let commit_op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { parent, .. } = commit_op else { panic!("a commit: {commit_op:?}") };
     assert_eq!(parent, commit(11));
     // With nothing new, nothing is pushed: the landing stands, as a delivery
@@ -1055,7 +1056,7 @@ fn a_push_builds_on_what_the_last_one_landed() {
 fn a_new_hold_delivers_the_existing_change_without_another_edit() {
     let mut h = Harness::new(LIMITS);
     let first = h.ready(1, one(b"w"));
-    h.one(Event::Push { hold: first, message: message() });
+    h.one(Event::Push { way: None, hold: first, message: message() });
     h.next(first, Done::Committed { commit: commit(11) });
     assert_eq!(
         &*landings(h.one(Event::Done { owner: first, done: Done::Succeeded })),
@@ -1074,7 +1075,7 @@ fn a_new_hold_delivers_the_existing_change_without_another_edit() {
     let Prepared::Ready { .. } = prepared(h.one(Event::Done { owner: second, done: Done::Succeeded })) else {
         panic!("second hold ready")
     };
-    h.one(Event::Push { hold: second, message: message() });
+    h.one(Event::Push { way: None, hold: second, message: message() });
     compares(h.next(second, Done::Unchanged), commit(11), commit(1));
     retry_push(h.next(second, Done::IsAncestor { contains: false }), commit(11), commit(11));
     assert_eq!(
@@ -1112,7 +1113,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
     for restart in [false, true] {
         let mut h = Harness::new(LIMITS);
         let first = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold: first, message: message() });
+        h.one(Event::Push { way: None, hold: first, message: message() });
         h.next(first, Done::Committed { commit: commit(11) });
         assert_eq!(
             &*landings(h.one(Event::Done { owner: first, done: Done::Succeeded })),
@@ -1123,7 +1124,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
             h = Harness::new(LIMITS);
         }
         let hold = delivered_hold(&mut h, 2, Some(commit(11)), commit(11));
-        let Op::Commit { at, parent, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+        let Op::Commit { at, parent, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold) else {
             panic!("commit on the new start")
         };
         assert_eq!(parent, commit(11));
@@ -1131,6 +1132,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
             h.next(hold, Done::Unchanged),
             Op::Push {
                 rewind: false,
+                lazy_blobs: false,
                 at,
                 remote: remote(b"a"),
                 commit: commit(11),
@@ -1144,7 +1146,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
             &*landings(h.one(Event::Done { owner: hold, done: Done::Succeeded })),
             &[Landing::Landed { commit: commit(11) }]
         );
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         assert_eq!(
             &*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })),
             &[Landing::Landed { commit: commit(11) }],
@@ -1157,7 +1159,7 @@ fn a_tasks_delivery_outlives_its_hold_and_a_worker_restart() {
 fn a_clean_new_hold_without_its_own_delivery_is_unchanged() {
     let mut h = Harness::new(LIMITS);
     let hold = delivered_hold(&mut h, 1, None, commit(11));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
 }
 
@@ -1165,7 +1167,7 @@ fn a_clean_new_hold_without_its_own_delivery_is_unchanged() {
 fn a_push_branch_past_the_tasks_delivery_is_unchanged() {
     let mut h = Harness::new(LIMITS);
     let hold = delivered_hold(&mut h, 1, Some(commit(11)), commit(12));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
 }
 
@@ -1173,7 +1175,7 @@ fn a_push_branch_past_the_tasks_delivery_is_unchanged() {
 fn repushing_the_tasks_delivery_refuses_a_branch_moved_since_prepare() {
     let mut h = Harness::new(LIMITS);
     let hold = delivered_hold(&mut h, 1, Some(commit(11)), commit(11));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     retry_push(h.next(hold, Done::Unchanged), commit(11), commit(11));
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Rejected })), &[Landing::Moved]);
 }
@@ -1217,7 +1219,7 @@ fn own_delivery_precedes_a_producers_landing_comparison_including_a_contained_me
         let Prepared::Ready { .. } = prepared(h.one(Event::Done { owner: hold, done: Done::Succeeded })) else {
             panic!("ready without a merge")
         };
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         retry_push(h.next(hold, Done::Unchanged), commit(1), commit(1));
         assert_eq!(
             &*landings(h.one(Event::Done { owner: hold, done: Done::Succeeded })),
@@ -1231,7 +1233,7 @@ fn own_delivery_keeps_an_explicit_lease_and_verifies_an_ambiguous_push() {
     let mut h = Harness::new(LIMITS);
     let repo = Repository { delivered: Some(commit(1)), expected: Some(commit(7)), ..repository(b"a", true) };
     let hold = h.ready(1, spec(b"w", Box::new([repo])));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     retry_push(h.next(hold, Done::Unchanged), commit(1), commit(7));
     assert_eq!(h.next(hold, failed(Fault::TimedOut)).kind(), Kind::Fetch);
     assert_eq!(
@@ -1260,7 +1262,7 @@ fn own_delivery_requires_the_fetched_push_head_and_the_checkout_start() {
         let Op::CheckOut { commit: checked, .. } = h.replaced(hold, commit(push)) else { panic!("check out start") };
         assert_eq!(checked, commit(start));
         h.one(Event::Done { owner: hold, done: Done::Succeeded });
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
     }
 }
@@ -1374,7 +1376,7 @@ fn a_goal_points_its_landing_at_its_only_fetch_of_g() {
     assert_eq!((*pin, *start), (commit(1), commit(1)));
     assert_eq!(at, pointed);
     // Delivery can fetch g again, but cannot move the hold's landing reference.
-    let op = io(h.one(Event::Push { hold, message: message() }), hold);
+    let op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     assert_eq!(op.kind(), Kind::Commit);
     let Op::Fetch { into: Into::Fetched, .. } = h.next(hold, Done::Committed { commit: commit(2) }) else {
         panic!("delivery leaves the pin frozen")
@@ -1404,9 +1406,9 @@ fn a_repair_uses_one_fetch_for_start_baseline_and_pin() {
     };
     assert_eq!(branch.as_ref(), b"p");
     assert_eq!((*pin, *start), (commit(1), commit(1)));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     retry_push(h.next(hold, Done::Committed { commit: commit(2) }), commit(2), commit(1));
 }
 
@@ -1716,7 +1718,7 @@ fn landing_comparison_is_frozen_per_hold_and_only_a_push_can_deliver_it() {
                 let (hold, ops) = pin_ready(&mut h, client, repo, commit(u8::try_from(client + 7).expect("small tip")));
                 assert_eq!(pin_count(&ops), 1, "start kind {kind}");
                 // A real edit takes the ordinary push and ambiguous verification path.
-                h.one(Event::Push { hold, message: message() });
+                h.one(Event::Push { way: None, hold, message: message() });
                 assert_eq!(h.next(hold, Done::Committed { commit: commit(11) }).kind(), Kind::Push);
                 let verify = h.next(hold, failed(Fault::TimedOut));
                 let Op::Fetch { into: Into::Fetched, .. } = verify else { panic!("verification cannot move pin") };
@@ -1724,7 +1726,7 @@ fn landing_comparison_is_frozen_per_hold_and_only_a_push_can_deliver_it() {
                     &*landings(h.one(Event::Done { owner: hold, done: Done::Fetched { commit: commit(11) } })),
                     &[Landing::Landed { commit: commit(11) }]
                 );
-                h.one(Event::Push { hold, message: message() });
+                h.one(Event::Push { way: None, hold, message: message() });
                 assert_eq!(
                     &*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })),
                     &[Landing::Landed { commit: commit(11) }]
@@ -1742,7 +1744,7 @@ fn landing_comparison_is_frozen_per_hold_and_only_a_push_can_deliver_it() {
         h.next(hold, Done::Fetched { commit: commit(1) });
         h.after_counts(hold, Done::Fetched { commit: commit(landing) });
         h.one(Event::Done { owner: hold, done: Done::Succeeded });
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         compares(h.next(hold, Done::Unchanged), commit(1), commit(landing));
         let end = h.one(Event::Done { owner: hold, done: Done::IsAncestor { contains } });
         if contains {
@@ -1760,7 +1762,7 @@ fn a_retry_keeps_a_stronger_expected_and_verifies_an_ambiguous_push() {
     let mut h = Harness::new(LIMITS);
     let repo = Repository { expected: Some(commit(7)), ..retry_repository() };
     let hold = h.ready(1, spec(b"w", Box::new([repo])));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Unchanged);
     retry_push(h.next(hold, Done::IsAncestor { contains: false }), commit(1), commit(7));
     assert_eq!(h.next(hold, failed(Fault::TimedOut)).kind(), Kind::Fetch);
@@ -1772,7 +1774,7 @@ fn a_retry_keeps_a_stronger_expected_and_verifies_an_ambiguous_push() {
     h.one(Event::Save { hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
     // A later real edit follows the normal commit/push path, with no comparison.
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     retry_push(h.next(hold, Done::Committed { commit: commit(11) }), commit(11), commit(1));
 }
 
@@ -1849,7 +1851,7 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
         let repo = Repository { start, ..retry_repository() };
         let (hold, seen) = pin_ready(&mut h, 1, repo, commit(7));
         assert_eq!(pin_count(&seen), 1);
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         let next = h.one(Event::Done { owner: hold, done: Done::Unchanged });
         if branch {
             compares(io(next, hold), commit(1), commit(7));
@@ -1876,7 +1878,7 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
         let mut h = Harness::new(MERGES);
         let repo = Repository { start, ..retry_repository() };
         let hold = h.ready(1, spec(b"w", Box::new([repo])));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
         h.one(Event::Save { hold, message: message() });
         assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
@@ -1893,7 +1895,7 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
         for op in &seen {
             assert_ne!(op.kind(), Kind::Counts, "a prepare without a pin leaves counts alone");
         }
-        assert_eq!(&*landings(h.one(Event::Push { hold, message: message() })), &[Landing::Unchanged]);
+        assert_eq!(&*landings(h.one(Event::Push { way: None, hold, message: message() })), &[Landing::Unchanged]);
     }
 }
 
@@ -1913,7 +1915,7 @@ fn landing_branch_names_are_bounded_at_the_entrance() {
 fn an_unchanged_tree_has_nothing_to_push() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, two(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let end = h.one(Event::Done { owner: hold, done: Done::Unchanged });
     assert_eq!(&*landings(end), &[Landing::Unchanged, Landing::Unchanged]);
 }
@@ -1931,12 +1933,12 @@ fn a_push_that_is_not_a_fast_forward_is_moved_and_others_fail_by_kind() {
     for (done, landing) in cases {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         h.next(hold, Done::Committed { commit: commit(11) });
         let end = h.one(Event::Done { owner: hold, done });
         assert_eq!(&*landings(end), &[landing]);
         // The hold is ready again: the next push tries the same commit.
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         let again = h.next(hold, Done::Unchanged);
         let Op::Push { commit: tried, .. } = again else { panic!("a push: {again:?}") };
         assert_eq!(tried, commit(11));
@@ -1944,7 +1946,7 @@ fn a_push_that_is_not_a_fast_forward_is_moved_and_others_fail_by_kind() {
     // A commit that fails is not pushed.
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let end = h.one(Event::Done { owner: hold, done: failed(Fault::Broken) });
     assert_eq!(&*landings(end), &[explained(Fault::Broken)]);
 }
@@ -1954,7 +1956,7 @@ fn pushing_several_repositories_is_not_atomic() {
     let mut h = Harness::new(LIMITS);
     let both = spec(b"w", Box::new([repository(b"a", true), repository(b"b", true)]));
     let hold = h.ready(1, both);
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(11) });
     let commit_b = h.next(hold, Done::Rejected);
     let Op::Commit { parent, .. } = commit_b else { panic!("b is tried: {commit_b:?}") };
@@ -1982,7 +1984,7 @@ fn a_save_pushes_to_the_saved_work_branch_what_changed_since_the_start() {
     let end = h.one(Event::Done { owner: hold, done: Done::Succeeded });
     assert_eq!(&*landings(end), &[Landing::Landed { commit: commit(11) }]);
     // Saving leaves the push branch as it was: a push still has it to push.
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let push = h.next(hold, Done::Unchanged);
     let Op::Push { commit: pushed, branch, .. } = push else { panic!("a push: {push:?}") };
     assert_eq!((pushed, &*branch), (commit(11), &b"main"[..]));
@@ -1993,23 +1995,23 @@ fn a_push_or_a_save_beyond_the_limits_is_refused() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
     let long = Message { title: bytes(b"t"), body: bytes(&[b'x'; 64]) };
-    assert_eq!(refused(h.one(Event::Push { hold, message: long })), Refusal::Invalid);
+    assert_eq!(refused(h.one(Event::Push { way: None, hold, message: long })), Refusal::Invalid);
     let untitled = Message { title: bytes(b""), body: bytes(b"x") };
-    assert_eq!(refused(h.one(Event::Push { hold, message: untitled })), Refusal::Invalid);
+    assert_eq!(refused(h.one(Event::Push { way: None, hold, message: untitled })), Refusal::Invalid);
     let save = Event::Save { hold, message: Message { title: bytes(b"t"), body: bytes(&[b'x'; 64]) } };
     assert_eq!(refused(h.one(save)), Refusal::Invalid);
     // Still ready.
-    assert_eq!(io(h.one(Event::Push { hold, message: message() }), hold).kind(), Kind::Commit);
+    assert_eq!(io(h.one(Event::Push { way: None, hold, message: message() }), hold).kind(), Kind::Commit);
 }
 
 #[test]
 fn a_push_while_another_operation_is_under_way_is_refused() {
     let mut h = Harness::new(LIMITS);
     let (hold, _) = h.prepare(1, one(b"w"));
-    assert_eq!(refused(h.one(Event::Push { hold, message: message() })), Refusal::Busy);
+    assert_eq!(refused(h.one(Event::Push { way: None, hold, message: message() })), Refusal::Busy);
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let save = Event::Save { hold, message: message() };
     assert_eq!(refused(h.one(save)), Refusal::Busy);
     // The push goes on.
@@ -2026,7 +2028,7 @@ fn an_abort_ends_a_prepare_once_its_operation_has_settled() {
         h.none(Event::Abort { hold });
         // Whichever won the race, nothing more is asked of io.
         assert_eq!(prepared(h.one(Event::Done { owner: hold, done })), Prepared::Aborted);
-        assert_eq!(refused(h.one(Event::Push { hold, message: message() })), Refusal::Busy);
+        assert_eq!(refused(h.one(Event::Push { way: None, hold, message: message() })), Refusal::Busy);
         assert_eq!(h.one(Event::Release { hold }), Request::Released { client: Token::new(1) });
         // What the build left is not known.
         let (_, op) = h.prepare(2, two(b"w"));
@@ -2039,7 +2041,7 @@ fn an_abort_mid_push_waits_for_the_push_keeps_what_landed_and_reports_the_rest_a
     let mut h = Harness::new(LIMITS);
     let both = spec(b"w", Box::new([repository(b"a", true), repository(b"b", true)]));
     let hold = h.ready(1, both);
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(11) });
     // The push in flight is not cancelled.
     h.none(Event::Abort { hold });
@@ -2054,7 +2056,7 @@ fn an_abort_mid_push_waits_for_the_push_keeps_what_landed_and_reports_the_rest_a
     h.none(Event::Abort { hold });
     let end = h.one(Event::Done { owner: hold, done: Done::Committed { commit: commit(13) } });
     assert_eq!(&*landings(end), &[Landing::Aborted, Landing::Aborted]);
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.none(Event::Abort { hold });
     let end = h.one(Event::Done { owner: hold, done: failed(Fault::Cancelled) });
     assert_eq!(&*landings(end), &[Landing::Aborted, Landing::Aborted]);
@@ -2068,7 +2070,7 @@ fn a_stop_bound_cut_cancels_a_push_without_verifying_and_never_starts_another_sa
     ] {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, spec(b"w", Box::new([repository(b"a", true), repository(b"b", true)])));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         h.next(hold, Done::Committed { commit: commit(11) });
         assert_eq!(h.one(Event::Cut { hold }), Request::Cancel { owner: hold });
         h.none(Event::Cut { hold });
@@ -2099,7 +2101,7 @@ fn a_push_that_may_have_landed_is_verified() {
     for (ended, found, landing) in cases {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         h.next(hold, Done::Committed { commit: commit(11) });
         // Verified even when the client asked to abort meanwhile.
         h.none(Event::Abort { hold });
@@ -2115,18 +2117,18 @@ fn a_push_that_may_have_landed_is_verified() {
     // is that landing again.
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(11) });
     h.next(hold, failed(Fault::TimedOut));
     h.one(Event::Done { owner: hold, done: Done::Fetched { commit: commit(11) } });
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let end = h.one(Event::Done { owner: hold, done: Done::Unchanged });
     assert_eq!(&*landings(end), &[Landing::Landed { commit: commit(11) }]);
     // A push refused, or not a fast-forward, is not verified.
     for (ended, landing) in [(failed(Fault::Refused), explained(Fault::Refused)), (Done::Rejected, Landing::Moved)] {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         h.next(hold, Done::Committed { commit: commit(11) });
         let end = h.one(Event::Done { owner: hold, done: ended });
         assert_eq!(&*landings(end), &[landing]);
@@ -2153,7 +2155,7 @@ fn an_operation_that_broke_ran_out_of_time_or_was_cancelled_leaves_the_workspace
         // A commit.
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         h.one(Event::Done { owner: hold, done: failed(fault) });
         h.one(Event::Release { hold });
         let (_, op) = h.prepare(2, one(b"w"));
@@ -2220,7 +2222,7 @@ fn a_release_under_way_aborts_first_and_releases_once_settled() {
     assert_eq!((h.domain.holds(), h.domain.idle()), (0, 1), "reclaimed, and the workspace idle");
     // A release while pushing waits for the push.
     let hold = h.ready(2, one(b"w"));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     h.next(hold, Done::Committed { commit: commit(11) });
     h.none(Event::Release { hold });
     let requests = h.step(Event::Done { owner: hold, done: Done::Succeeded });
@@ -2237,7 +2239,7 @@ fn a_released_hold_is_stale() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
     h.one(Event::Release { hold });
-    h.none(Event::Push { hold, message: message() });
+    h.none(Event::Push { way: None, hold, message: message() });
     h.none(Event::Save { hold, message: message() });
     h.none(Event::Abort { hold });
     h.none(Event::Release { hold });
@@ -2245,7 +2247,7 @@ fn a_released_hold_is_stale() {
     let again = h.ready(2, one(b"w"));
     assert_ne!(again, hold);
     h.none(Event::Release { hold });
-    h.none(Event::Push { hold, message: message() });
+    h.none(Event::Push { way: None, hold, message: message() });
 }
 
 #[test]
@@ -2253,7 +2255,7 @@ fn an_abort_with_nothing_under_way_does_nothing() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, one(b"w"));
     h.none(Event::Abort { hold });
-    assert_eq!(io(h.one(Event::Push { hold, message: message() }), hold).kind(), Kind::Commit);
+    assert_eq!(io(h.one(Event::Push { way: None, hold, message: message() }), hold).kind(), Kind::Commit);
 }
 
 #[test]
@@ -2328,7 +2330,7 @@ fn failed_git_output_is_bounded_and_survives_push_verification() {
         for verification in [Done::Fetched { commit: commit(1) }, failed(Fault::Unreachable)] {
             let mut h = Harness::new(LIMITS);
             let hold = h.ready(1, one(b"w"));
-            h.one(Event::Push { hold, message: message() });
+            h.one(Event::Push { way: None, hold, message: message() });
             h.next(hold, Done::Committed { commit: commit(11) });
             h.next(hold, Done::FailedWithOutput { fault, diagnostic });
             let end = h.one(Event::Done { owner: hold, done: verification });
@@ -2343,7 +2345,7 @@ fn failed_commit_or_refused_push_returns_git_diagnostics() {
     for commit_failed in [true, false] {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         if !commit_failed {
             h.next(hold, Done::Committed { commit: commit(11) });
         }
@@ -2453,7 +2455,7 @@ fn releasing_a_probed_merge_job_waits_for_pre_merge_to_drain() {
 fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_advances_expected_head() {
     let mut h = Harness::new(MERGES);
     let hold = h.ready(1, merge_spec());
-    let asked = io(h.one(Event::Push { hold, message: message() }), hold);
+    let asked = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { parent, merging, .. } = asked else { panic!("merge commit") };
     assert_eq!((parent, merging), (commit(1), Some(commit(7))));
     let end =
@@ -2467,7 +2469,7 @@ fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_ad
             }
         }
     );
-    let retried = io(h.one(Event::Push { hold, message: message() }), hold);
+    let retried = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { merging, .. } = retried else { panic!("retry merge commit") };
     assert_eq!(merging, Some(commit(7)));
     let push = h.next(hold, Done::Committed { commit: commit(9) });
@@ -2484,7 +2486,7 @@ fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_ad
             outcome: Outcome::Pushed { landings: Box::new([Landing::Landed { commit: commit(9) }]) }
         }
     );
-    let next = io(h.one(Event::Push { hold, message: message() }), hold);
+    let next = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { merging, parent, .. } = next else { panic!("ordinary commit") };
     assert_eq!((parent, merging), (commit(9), None));
     let next = h.next(hold, Done::Committed { commit: commit(10) });
@@ -2522,7 +2524,7 @@ fn oversized_or_duplicate_terminal_paths_are_dropped_without_retention() {
     for files in cases {
         let mut h = Harness::new(MERGES);
         let hold = h.ready(1, merge_spec());
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         let end = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
         let Request::Pushed { outcome: Outcome::Pushed { landings }, .. } = end else { panic!("ended") };
         let Landing::Explained { fault: Fault::Broken, .. } = &landings[0] else { panic!("broken terminal") };
@@ -2561,13 +2563,14 @@ fn releasing_an_inflight_merge_waits_for_its_terminal_and_never_exposes_a_ready_
 fn a_moved_head_refusal_preserves_the_original_condition_on_retry() {
     let mut h = Harness::new(MERGES);
     let hold = h.ready(1, merge_spec());
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let Op::Push { expected, .. } = h.next(hold, Done::Committed { commit: commit(9) }) else {
         panic!("conditional push")
     };
     assert_eq!(expected, Some(commit(1)));
     assert_eq!(landings(h.one(Event::Done { owner: hold, done: Done::Rejected })).as_ref(), &[Landing::Moved]);
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("retry retains the local merge commit")
     };
     assert_eq!((parent, merging), (commit(9), None));
@@ -2596,7 +2599,7 @@ fn each_git_op_carries_its_repositorys_account() {
         let Request::Prepared { .. } = h.one(Event::Done { owner: hold, done: Done::Succeeded }) else {
             panic!("prepared after checkout")
         };
-        let op = io(h.one(Event::Push { hold, message: message() }), hold);
+        let op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
         let Op::Commit { .. } = op else { panic!("commit precedes push") };
         assert_account(h.next(hold, Done::Committed { commit: commit(2) }), account, Kind::Push);
         assert_account(h.next(hold, failed(Fault::TimedOut)), account, Kind::Fetch);
@@ -2688,7 +2691,7 @@ fn a_saved_producer_delivers_before_its_delivery_branch_exists() {
     let Op::CheckOut { clean, .. } = op else { panic!("saved checkout") };
     assert!(!clean);
     h.one(Event::Done { owner: hold, done: Done::Succeeded });
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let op = h.next(hold, Done::Unchanged);
     let Op::Push { commit: head, branch, expected, .. } = op else { panic!("restored tree has a push") };
     assert_eq!((head, branch.as_ref(), expected), (commit(9), b"main".as_slice(), None));
@@ -2699,7 +2702,7 @@ fn a_saved_head_already_on_its_push_branch_delivers_with_a_guard() {
     let mut h = Harness::new(LIMITS);
     let repo = Repository { start: Start::Saved { branch: bytes(b"saved") }, ..retry_repository() };
     let hold = h.ready(1, spec(b"w", Box::new([repo])));
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let op = h.next(hold, Done::Unchanged);
     let Op::Push { commit: head, expected, .. } = op else { panic!("saved work is pushed before returning a landing") };
     assert_eq!((head, expected), (commit(1), Some(commit(1))));
@@ -2711,7 +2714,7 @@ fn a_saved_head_already_on_its_push_branch_delivers_with_a_guard() {
         !h.facts().as_slice().contains(&Fact::Started { client: Token::new(1), op: Kind::IsAncestor }),
         "a saved start uses no producer comparison"
     );
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     assert_eq!(
         &*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })),
         &[Landing::Landed { commit: commit(1) }]
@@ -2725,7 +2728,7 @@ fn a_saved_start_keeps_its_delivery_branch_as_the_push_baseline() {
     let Op::CheckOut { commit: head, clean, .. } = op else { panic!("saved tree is checked out") };
     assert_eq!((head, clean), (commit(9), false));
     h.one(Event::Done { owner: hold, done: Done::Succeeded });
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let op = h.next(hold, Done::Unchanged);
     let Op::Push { commit: head, expected, .. } = op else { panic!("saved tree is delivered") };
     assert_eq!((head, expected), (commit(9), Some(commit(3))));
@@ -2792,7 +2795,7 @@ fn merged_heads_commit_each_merge_in_order() {
     };
     assert_eq!((parent, merging), (commit(12), None));
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
-    h.one(Event::Push { hold, message: message() });
+    h.one(Event::Push { way: None, hold, message: message() });
     let Op::Push { commit: pushed, .. } = h.next(hold, Done::Unchanged) else { panic!("first delivery") };
     assert_eq!(pushed, commit(12));
 }
@@ -2850,7 +2853,8 @@ fn a_producers_contained_saved_start_delivers_its_tree_without_a_second_parent()
     };
     assert_eq!((saved, clean), (commit(1), false));
     h.one(Event::Done { owner: hold, done: Done::Succeeded });
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("ordinary commit")
     };
     assert_eq!((parent, merging), (commit(1), None));
@@ -2886,7 +2890,8 @@ fn a_producers_clean_merge_is_committed_before_it_is_ready() {
         panic!("ready after the merge checkout")
     };
     assert!(conflicts.is_empty());
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("commit new work on the merge")
     };
     assert_eq!((parent, merging), (commit(9), None));
@@ -2912,7 +2917,8 @@ fn a_producers_uncontained_base_still_leaves_a_conflicted_two_parent_merge() {
         panic!("ready with conflicts")
     };
     assert_eq!(&*conflicts, &[crate::Conflicts { repository: 0, files: Box::new([bytes(b"code")]), cut: false }]);
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("two parent commit")
     };
     assert_eq!((parent, merging), (commit(1), Some(commit(7))));
@@ -2945,7 +2951,8 @@ fn a_producers_merge_start_with_its_base_contained_makes_no_merge() {
     else {
         panic!("ready without a merge")
     };
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("ordinary commit")
     };
     assert_eq!((parent, merging), (commit(1), None));
@@ -2969,7 +2976,8 @@ fn merged_head_already_contained_makes_no_merge_or_checkout() {
     else {
         panic!("ready without a merge")
     };
-    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { hold, message: message() }), hold) else {
+    let Op::Commit { parent, merging, .. } = io(h.one(Event::Push { way: None, hold, message: message() }), hold)
+    else {
         panic!("ordinary commit")
     };
     assert_eq!((parent, merging), (commit(1), None));
@@ -3001,7 +3009,7 @@ fn merged_head_conflict_fails_naming_it() {
         Request::Saved { client: Token::new(1), outcome: Outcome::Refused { refusal: Refusal::Busy } }
     );
     assert_eq!(
-        h.one(Event::Push { hold, message: message() }),
+        h.one(Event::Push { way: None, hold, message: message() }),
         Request::Pushed { client: Token::new(1), outcome: Outcome::Refused { refusal: Refusal::Busy } }
     );
     h.one(Event::Release { hold });
@@ -3177,7 +3185,7 @@ fn unchecked_work_pushes_to_its_own_branch_and_the_next_commit_is_fresh() {
         let event = if saved_work {
             Event::Save { hold, message: message() }
         } else {
-            Event::Push { hold, message: message() }
+            Event::Push { way: None, hold, message: message() }
         };
         let op = io(h.one(event), hold);
         let Op::Commit { parent, always, title, body, .. } = op else { panic!("next commit: {op:?}") };
@@ -3186,7 +3194,7 @@ fn unchecked_work_pushes_to_its_own_branch_and_the_next_commit_is_fresh() {
         assert_eq!((title.as_ref(), body.as_ref()), (b"Fix it".as_slice(), b"Because.".as_slice()));
         h.next(hold, Done::Committed { commit: commit(12) });
         h.one(Event::Done { owner: hold, done: Done::Succeeded });
-        let op = io(h.one(Event::Push { hold, message: message() }), hold);
+        let op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
         let Op::Commit { always, .. } = op else { panic!("later commit: {op:?}") };
         assert!(!always, "the replacement head is no longer the unchecked commit");
     }
@@ -3321,7 +3329,7 @@ fn a_store_waiter_keeps_its_permit_until_it_ends() {
     let (first, _) = h.begin(1, one(b"a"));
     let second = waiting(&mut h, 2, one(b"b"));
     let third = waiting(&mut h, 3, other_store(b"c"));
-    assert_eq!(refused(h.one(Event::Push { hold: second, message: message() })), Refusal::Busy);
+    assert_eq!(refused(h.one(Event::Push { way: None, hold: second, message: message() })), Refusal::Busy);
     assert_eq!(refused(h.one(Event::Save { hold: second, message: message() })), Refusal::Busy);
     let requests = h.step(Event::Abort { hold: second });
     assert_eq!(requests.len(), 2);
@@ -3355,12 +3363,12 @@ fn ready_pushes_and_saves_do_not_wait_for_preparation_permits() {
         let ready = h.ready(1, one(b"a"));
         h.begin(2, one(b"b"));
         let queued = waiting(&mut h, 3, one(b"c"));
-        assert_eq!(refused(h.one(Event::Push { hold: queued, message: message() })), Refusal::Busy);
+        assert_eq!(refused(h.one(Event::Push { way: None, hold: queued, message: message() })), Refusal::Busy);
         assert_eq!(refused(h.one(Event::Save { hold: queued, message: message() })), Refusal::Busy);
         let event = if save {
             Event::Save { hold: ready, message: message() }
         } else {
-            Event::Push { hold: ready, message: message() }
+            Event::Push { way: None, hold: ready, message: message() }
         };
         assert_eq!(io(h.one(event), ready).kind(), Kind::Commit);
     }
@@ -3489,7 +3497,7 @@ fn a_waiter_ends_at_once_without_cancelling_the_maker() {
         let (first, op) = h.begin(1, one(b"a"));
         let Op::Store { store, .. } = op else { panic!("maker") };
         let second = waiting(&mut h, 2, one(b"b"));
-        assert_eq!(refused(h.one(Event::Push { hold: second, message: message() })), Refusal::Busy);
+        assert_eq!(refused(h.one(Event::Push { way: None, hold: second, message: message() })), Refusal::Busy);
         assert_eq!(refused(h.one(Event::Save { hold: second, message: message() })), Refusal::Busy);
         let event = if release { Event::Release { hold: second } } else { Event::Abort { hold: second } };
         let requests = h.step(event);
@@ -3668,7 +3676,7 @@ fn design_delivery_and_push_verification_fetch_through_the_repositorys_store() {
             spec.repositories[0].landing = spec.repositories[0].push.clone();
         }
         let hold = h.ready(1, spec);
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         let mut op = h.next(hold, Done::Committed { commit: commit(11) });
         if !design {
             let Op::Push { .. } = op else { panic!("ordinary push") };
@@ -3699,7 +3707,7 @@ fn prepares_and_design_deliveries_authenticate_lazy_fetches_as_the_repository() 
         let mut h = Harness::new(MERGES);
         let repo = Repository { identity: 7, account, landing: Some(bytes(b"main")), ..repository(b"a", true) };
         let hold = h.ready(1, spec(b"design", Box::new([repo])));
-        h.one(Event::Push { hold, message: message() });
+        h.one(Event::Push { way: None, hold, message: message() });
         let Op::Fetch { .. } = h.next(hold, Done::Committed { commit: commit(11) }) else { panic!("design tip") };
         let Op::IsAncestor { .. } = h.next(hold, Done::Fetched { commit: commit(12) }) else { panic!("compare") };
         let merge = h.next(hold, Done::IsAncestor { contains: false });

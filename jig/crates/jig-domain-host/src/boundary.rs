@@ -156,6 +156,8 @@ pub enum Request {
         workspace: Token,
         title: Box<[u8]>,
         body: Box<[u8]>,
+        /// Application-owned delivery context, passed unchanged.
+        context: Option<Box<[u8]>>,
     },
     /// Cancel the local delivery and wait of a relay. Exactly one terminal
     /// follows: `RelayCancelled`, or `Relayed` if its answer won. Remote
@@ -386,15 +388,12 @@ pub enum Ask {
     /// Keep the workspace unchecked, with a delivery terminal.
     Save,
     /// A host tool call, carrying its charter name, write flag, input and time left.
-    Relay {
-        tool: Box<[u8]>,
-        writes: bool,
-        input: Box<[u8]>,
-        deadline: Duration,
-    },
+    Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]>, deadline: Duration },
     Deliver {
         title: Box<[u8]>,
         body: Box<[u8]>,
+        /// Application-owned delivery context, passed unchanged.
+        context: Option<Box<[u8]>>,
     },
 }
 

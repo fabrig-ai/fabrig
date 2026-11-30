@@ -5,6 +5,7 @@ use jig_domain_people::TemplateExecutor;
 use jig_domain_tasks::{Executor, Phase};
 use skein_lib::{List, Set};
 use temper_engine_domain_forge::settings;
+use temper_engine_domain_translate::project_ways;
 
 pub(super) fn draw(domain: &Domain, project: u32, party: u64) -> ways::View {
     let inputs = super::super::inputs(domain, project, party, &[], None, None);
@@ -55,7 +56,7 @@ fn push(
             return;
         }
     }
-    if let Some(agent) = super::super::agents::agent(domain, project, party, number) {
+    if let Some(agent) = project_ways::agent(domain.engine.core(), project, party, number) {
         let does = domain.forge.charter_words(number).unwrap_or(&agent.asked);
         let who = ways::role_who(when, does);
         roles.push((number, ways::role_card(&agent, &who, name))).expect("one role per configured charter");

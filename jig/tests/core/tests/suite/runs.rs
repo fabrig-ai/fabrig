@@ -49,13 +49,7 @@ fn a_chat_answers_parks_and_resumes() {
     let task = third.task;
     assert!(matches!(activity(&world).last(), Some(tasks::Line::RunBegan { resumed: true, fresh: None, .. })));
     assert_eq!(world.spent(), 5, "each attempt's accepted spend is charged once");
-    world.end(
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
-            cancel_delegates: false,
-        },
-        0,
-    );
+    crate::parking::finish_and_close(&mut world, 0, b"done", 59);
     assert!(world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
 }
 

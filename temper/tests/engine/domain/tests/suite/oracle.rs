@@ -108,7 +108,7 @@ fn closing_readback_is_identical_with_and_without_kept_reads() {
         let sign_in = driver.session();
         driver.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new({
-                let intent = driver.chat_ask(1, b"What did you find?");
+                let intent = temper_engine_domain_world::walking::as_report(driver.chat_ask(1, b"What did you find?"));
                 jig_domain_contract::ops::Act {
                     by: jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(1001)),

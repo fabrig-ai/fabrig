@@ -675,7 +675,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::Overturn(_)
         | w::Request::SetDraft(_)
         | w::Request::OpenChange(_)
-        | w::Request::LandOffer(_)
+        | w::Request::AcceptOffer(_)
         | w::Request::TierAct(_)
         | w::Request::FollowAct(_)
         | w::Request::AddDevice(_)

@@ -62,50 +62,75 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
-fn stock_pair_follows_the_implementers_capabilities_and_keeps_its_own_run() {
+fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
     use jig_domain_tasks::{Tools, WakePolicy};
     let engine = engine(&generated());
     let defaults = crate::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
     let mut current = Current::new(defaults, &engine.limits.core, &[]);
     current.charter_capabilities = Some(CharterCapabilities { target: 17, source: 2 });
-    let pair = current.made_charter(17, false, &[]).unwrap();
-    assert_eq!(pair.name.as_deref(), Some(b"pair".as_slice()));
-    assert_eq!(pair.policy.tools, Tools(514));
-    assert!(!pair.policy.shell);
-    assert_eq!(pair.policy.waiting, skein_lib::Duration::from_millis(0));
-    assert!(pair.policy.resume);
-    assert_eq!(pair.wake, WakePolicy::DEFAULT);
+    let chat = current.made_charter(17, false, &[]).unwrap();
+    assert_eq!(chat.name.as_deref(), Some(b"chat".as_slice()));
+    assert_eq!(chat.policy.tools, Tools(514));
+    assert!(!chat.policy.shell);
+    assert_eq!(chat.policy.waiting, skein_lib::Duration::from_millis(0));
+    assert!(chat.policy.resume);
+    assert_eq!(chat.wake, WakePolicy::DEFAULT);
     let mut overlay = Overlay::empty();
     overlay.shell = Some(true);
     overlay.alternatives = Some(Box::new([]));
-    overlay.model = Some(pair.policy.alternatives[0].clone());
+    overlay.model = Some(chat.policy.alternatives[0].clone());
     overlay.tools = Some(Tools(512));
     let edits = [Item { setting: Setting::Charter(2), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
     let implementer = current.made_charter(2, false, &edits).unwrap();
-    let overlaid_pair = current.made_charter(17, false, &edits).unwrap();
-    assert!(overlaid_pair.policy.shell, "the implementer's overlay grants shell to its pair");
-    assert_eq!(overlaid_pair.policy.model, implementer.policy.model);
-    assert_eq!(overlaid_pair.policy.alternatives, implementer.policy.alternatives);
-    assert_eq!(overlaid_pair.hosts, implementer.hosts);
-    assert_eq!(overlaid_pair.policy.tools, implementer.policy.tools);
-    assert_eq!(overlaid_pair.policy.waiting, pair.policy.waiting);
-    assert_eq!(overlaid_pair.policy.resume, pair.policy.resume);
-    assert_eq!(overlaid_pair.policy.instructions, pair.policy.instructions);
-    assert_eq!(overlaid_pair.wake, pair.wake);
+    let overlaid_chat = current.made_charter(17, false, &edits).unwrap();
+    assert!(overlaid_chat.policy.shell, "the implementer's overlay grants shell to its chat");
+    assert_eq!(overlaid_chat.policy.model, implementer.policy.model);
+    assert_eq!(overlaid_chat.policy.alternatives, implementer.policy.alternatives);
+    assert_eq!(overlaid_chat.hosts, implementer.hosts);
+    assert_eq!(overlaid_chat.policy.tools, implementer.policy.tools);
+    assert_eq!(overlaid_chat.policy.waiting, chat.policy.waiting);
+    assert_eq!(overlaid_chat.policy.resume, chat.policy.resume);
+    assert_eq!(overlaid_chat.policy.instructions, chat.policy.instructions);
+    assert_eq!(overlaid_chat.wake, chat.wake);
     let [item] = edits;
     let Edit::Set(value) = item.edit else { panic!("setting an overlay") };
     current
         .changes
         .insert(item.setting, jig_domain_core::settings::Changed { value: Some(value), revision: 2 })
         .unwrap();
-    assert_eq!(current.made_charter(17, false, &[]), Some(overlaid_pair));
+    assert_eq!(current.made_charter(17, false, &[]), Some(overlaid_chat));
+}
+
+#[test]
+fn a_stored_charter_one_edit_keeps_its_settings_when_chat_is_renamed() {
+    use jig_domain_core::settings::{Changed, Current, Setting, Value, names};
+    let engine = single_engine();
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    let mut current = Current::new(defaults, &engine.limits.core, &[]);
+    let mut edit = current.made_charter(1, false, &[]).unwrap();
+    edit.name = Some(b"chat".as_slice().into());
+    edit.policy.instructions = b"The deployment's edited conversation instructions.".as_slice().into();
+    current
+        .changes
+        .insert(Setting::Charter(1), Changed { value: Some(Value::Charter(Box::new(edit.clone()))), revision: 2 })
+        .unwrap();
+
+    assert!(names::restore(&mut current).is_empty(), "a default's edit keeps its setting number");
+    edit.name = Some(b"delegating-chat".as_slice().into());
+    assert_eq!(current.made_charter(1, false, &[]), Some(edit));
+    assert_eq!(current.made_charter(17, false, &[]).unwrap().name.as_deref(), Some(b"chat".as_slice()));
 }
 
 #[test]
 fn stock_chats_can_delegate_message_and_read_the_forge() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    let template = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
+    assert_eq!(template.executor, jig_domain_people::TemplateExecutor::Charter(1));
+    assert!(template.resources.is_empty());
+    let charter = defaults.charters.iter().find(|charter| charter.number == 1).expect("stock delegating chat");
+    assert_eq!(charter.policy.tools, jig_domain_tasks::Tools(1023));
     let policy = &defaults.policies.get(&1).expect("stock policy 1").policy;
     let families = jig_domain_core::ToolFamilies::JIG;
     for authority in [&defaults.rules.ceiling, &policy.ceiling, &policy.roles[0].authority] {
@@ -2038,7 +2063,7 @@ fn every_stock_charter_has_exactly_one_fitting_line() {
         if charter.number == 17 {
             assert_eq!(
                 line.as_ref(),
-                b"works with you in a copy of its own, and offers what it delivers for you to land"
+                b"works with you on the code in a copy of its own, and offers what you make through the project's exits"
             );
         }
         assert!(words_fit(line, LINE_BYTES), "charter {} has a fitting line", charter.number);
@@ -2614,7 +2639,7 @@ fn with_scripted(mut llm: config::Llm) -> config::Llm {
 fn stock_setting_names_and_template_display_words_are_distinct() {
     let defaults = crate::stock::checked_with(Box::new([fixtures::small_model()]), 10_660).unwrap();
     let charters = [
-        (1, b"chat".as_slice()),
+        (1, b"delegating-chat".as_slice()),
         (2, b"implementer"),
         (4, b"reviewer"),
         (5, b"goal"),
@@ -2626,7 +2651,7 @@ fn stock_setting_names_and_template_display_words_are_distinct() {
         (14, b"triager"),
         (15, b"prover"),
         (16, b"porter"),
-        (17, b"pair"),
+        (17, b"chat"),
     ];
     assert_eq!(defaults.charters.len(), charters.len());
     for (number, name) in charters {

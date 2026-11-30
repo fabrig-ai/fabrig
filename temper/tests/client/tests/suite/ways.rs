@@ -114,7 +114,7 @@ fn roles_fixture() -> Joint {
     use temper_engine_domain_world::{direct::Driver, oracle, store::Store};
     let limits = fixtures::domain_limits();
     let mut bounds = temper_client_world::front::engine_limits();
-    // The stock's kind 9 lines run up to charter 12 beside these six charters.
+    // Fixture room for the stock kinds beside these six charters.
     bounds.tasks.charters = 16;
     let mut config = kinds::configuration(&bounds);
     let mut charters = config.core.defaults.charters.into_vec();
@@ -125,9 +125,10 @@ fn roles_fixture() -> Joint {
     }
     config.core.defaults.charters = charters.into_boxed_slice();
     let mut templates = config.core.defaults.templates.into_vec();
-    for (number, charter) in [(5, 11), (6, 12)] {
+    for (number, charter, name) in [(5, 11, b"ask-temper".as_slice()), (6, 12, b"design-session")] {
         let mut template = templates[0].clone();
         template.number = number;
+        template.name = Some(name.into());
         template.executor = jig_domain_people::TemplateExecutor::Charter(charter);
         templates.push(template);
     }

@@ -173,7 +173,8 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
             commit: [4; 32],
             title: "État".as_bytes().into(),
             saves_after: 1,
-            waits: Some(b"lands at once".as_slice().into()),
+            prompt: Some(b"Land this? It lands at once.".as_slice().into()),
+            way: Some(b"land".as_slice().into()),
         }),
         change: Some(w::CopyChange { task: 31, state: b"landing".as_slice().into() }),
         asks: List::from_boxed(Box::new([w::CopyAsk {
@@ -181,6 +182,22 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
             revision: 3,
             words: b"Release it".as_slice().into(),
         }])),
+        exits: List::from_boxed(Box::new([
+            w::ChatExit {
+                name: b"ship".as_slice().into(),
+                kind: w::ExitKind::Delegate,
+                headline: b"Ship a note".as_slice().into(),
+                line: None,
+                takes: List::from_boxed(Box::new([w::ExitTake::Words, w::ExitTake::Documents])),
+            },
+            w::ChatExit {
+                name: b"land".as_slice().into(),
+                kind: w::ExitKind::Landing,
+                headline: b"Land it".as_slice().into(),
+                line: Some(b"Use the queue.".as_slice().into()),
+                takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
+            },
+        ])),
         state: w::CopyState::AsksYou,
     };
     let bytes = answer.encode(limits).unwrap();

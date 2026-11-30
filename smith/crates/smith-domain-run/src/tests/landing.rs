@@ -1228,8 +1228,10 @@ fn generic_non_marker_host_refusal_is_feedback_and_report_can_finish() {
 #[test]
 fn impossible_delivery_grant_and_zero_host_deadline_refuse_before_preparation() {
     let mut charter = mid_report();
-    charter.grants.deliver =
-        Some(ChangeSpec { checks_must_pass: true, fields: Box::new([FieldRule { name: bytes(b"ticket"), max: 0 }]) });
+    charter.grants.deliver = Some(ChangeSpec {
+        checks_must_pass: true,
+        fields: Box::new([FieldRule { optional: false, name: bytes(b"ticket"), max: 0 }]),
+    });
     let mut harness = Harness::new(LIMITS);
     assert_eq!(answered(harness.start(1, charter)), (1, Answer::Refused(Refusal::Invalid(Invalid::Grants))));
     assert_eq!((harness.domain.runs(), harness.domain.conversations()), (0, 0));

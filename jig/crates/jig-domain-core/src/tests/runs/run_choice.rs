@@ -2099,6 +2099,36 @@ fn unusable_history_keeps_its_transient_class_while_an_account_waits() {
 }
 
 #[test]
+fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
+    let (mut core, limits) = ready(false);
+    make_task_ended_by(&mut core, &limits, OPEN_TASK, tasks::EndedBy::Result);
+    claim_existing_open(&mut core, &limits, OPEN_ATTEMPT);
+    let saved: Box<[tasks::SavedResource]> =
+        Box::new([tasks::SavedResource { connector: 1, path: Box::new([b"kept-work".as_slice().into()]) }]);
+    let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
+    answer.end = tasks::End::Finished {
+        result: tasks::TaskResult::Report { words: b"Ready".as_slice().into() },
+        cancel_delegates: false,
+    };
+    answer.cumulative = 3;
+    answer.saved = Some(saved.clone());
+    let out = step_answer(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, answer);
+    let task = core.tasks.task(OPEN_TASK).expect("conversation stays live");
+    assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(task.numbers.spent, 3);
+    assert_eq!(task.tries, tasks::Tries::NONE);
+    assert_eq!(task.saved, saved);
+    assert!(task.parked_result.is_none());
+    assert_eq!(core.proofs.get(&OPEN_TASK).unwrap().terminal.as_ref().unwrap().end, tasks::End::Parked);
+    for request in &out {
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Result(_) | tasks::Stored::Ended(_)))) = request
+        {
+            panic!("a conversation's finish is not a task result");
+        }
+    }
+}
+
+#[test]
 fn a_priced_interruption_keeps_saved_work_and_spends_no_try() {
     let (mut core, limits) = ready(false);
     claim_open(&mut core, &limits, OPEN_ATTEMPT);

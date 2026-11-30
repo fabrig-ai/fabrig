@@ -10,4 +10,4 @@
 
 ## 2. Order
 
-- On the user's approval, after W4 has landed. P1's stock way names no model: the model is the deployment's until W6 lands. The gallery's Pair entry is released by W9 once P1 has landed. The pages, the frames both clients drew, are W14's.
+- On the user's approval, after W4 has landed. P1's stock way names no model: the model is the deployment's until W6 lands. The gallery's Pair entry became the stock landing exit `land`'s, and the pair the chat, with [one-door.md](one-door.md)'s C1 ([one-door.execution.md](one-door.execution.md)). The pages, the frames both clients drew, are one-door's C5 and C6.

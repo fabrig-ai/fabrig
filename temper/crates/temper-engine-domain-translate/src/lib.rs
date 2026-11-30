@@ -23,6 +23,7 @@ pub mod document;
 pub mod landing_result;
 pub mod prepare;
 pub mod project_settings;
+pub mod project_ways;
 #[cfg(test)]
 mod tests;
 

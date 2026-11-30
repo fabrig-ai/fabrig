@@ -65,13 +65,13 @@ fn opening_fields_keep_their_minima_and_commit_text_is_exact() {
 }
 
 #[test]
-fn land_offer_is_appended_with_both_budgets_and_typed_answers() {
+fn accept_offer_keeps_its_tag_with_both_budgets_and_typed_answers() {
     for budget in [w::OpenBudget::Amount(w::OpenAmount { amount: 500 }), w::OpenBudget::AsAllowed] {
         let request = w::Requesting {
-            request: w::Request::LandOffer(w::LandOffer { project: 1, task: u64::MAX, offer: u32::MAX, budget }),
+            request: w::Request::AcceptOffer(w::AcceptOffer { project: 1, task: u64::MAX, offer: u32::MAX, budget }),
         };
         let bytes = crate::requesting(&request);
-        assert_eq!(request.request.encode(&w::CEILINGS).unwrap().first(), Some(&29), "LandOffer follows MoveWork");
+        assert_eq!(request.request.encode(&w::CEILINGS).unwrap().first(), Some(&29), "AcceptOffer follows MoveWork");
         assert_eq!(crate::decode_requesting(&bytes, &w::CEILINGS), Some(request));
     }
     for outcome in [
@@ -80,6 +80,25 @@ fn land_offer_is_appended_with_both_budgets_and_typed_answers() {
             task: 6,
             offer: 2,
             reason: w::LandRefusal::Busy(w::CopyBusy { change: 7 }),
+        }),
+        w::Outcome::LandRefused(w::LandRefused {
+            task: 6,
+            offer: 2,
+            reason: w::LandRefusal::WayNotExit(w::WayNotExit {
+                way: b"land".as_slice().into(),
+                exits: skein_lib::List::from_boxed(Box::new([b"ship".as_slice().into()])),
+                again: Some(3),
+            }),
+        }),
+        w::Outcome::LandRefused(w::LandRefused {
+            task: 6,
+            offer: 2,
+            reason: w::LandRefusal::RecipeChanged(w::RecipeChanged {
+                way: b"land".as_slice().into(),
+                offered_revision: 12,
+                current_revision: 14,
+                again: None,
+            }),
         }),
     ] {
         let answer = w::Answer { outcome };

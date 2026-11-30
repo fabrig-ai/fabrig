@@ -63,6 +63,7 @@ mod ways;
 mod workload;
 
 mod fuzzy {
+    mod copies;
     mod endings;
     mod escalation;
     mod findings;

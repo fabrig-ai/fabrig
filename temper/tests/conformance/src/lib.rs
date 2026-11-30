@@ -879,9 +879,11 @@ fn bootstrap_caller(peers: &Peers, store: &Store) -> jig_domain_people::PartyInt
     use jig_domain_contract::ops::{Batch, Op};
 
     let mut intent = chat(peers, store, 1, b"work");
-    // Neither the budgeted run nor the caller that sets up standing work is a conversation.
-    if matches!(peers.scenario, Some(Scenario::RunBudget | Scenario::StandingTask))
-        && let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0)
+    // Budget and standing work use a finite caller, as does the query over durable ends.
+    if matches!(
+        peers.scenario,
+        Some(Scenario::RunBudget | Scenario::StandingTask | Scenario::QueryWatchedWhileTasksEnd)
+    ) && let Some(Op::Create { batch: Batch::People(batch) }) = intent.ops.get_mut(0)
     {
         batch[0].flags.conversation = false;
     }

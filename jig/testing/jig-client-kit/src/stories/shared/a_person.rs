@@ -172,13 +172,25 @@ pub fn reading_deployment<F: Front<Test>>(world: &mut World<Test, F>) {
 pub fn reading_a_completed_conversation<F: Front<Test>>(world: &mut World<Test, F>) {
     completed(world, false);
 }
-/// A fresh public task address still shows the completed report.
+/// A fresh public task address still shows the conversation's ending.
 pub fn revisiting_a_completed_conversation<F: Front<Test>>(world: &mut World<Test, F>) {
     completed(world, true);
 }
 fn completed<F: Front<Test>>(world: &mut World<Test, F>, revisit: bool) {
     world.seed(Seed::ChatResult { report: b"finished".as_slice().into() });
     let client = start(world);
+    world.person(
+        client,
+        vec![
+            Step::See { find: Find::text(b"finished"), within: WITHIN },
+            Step::See { find: Find::text(b"Idle"), within: WITHIN },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Cancel") },
+            Step::Type { find: Find::named(Role::TextArea, b"Reason"), words: b"end conversation".as_slice().into() },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Confirm") },
+            Step::See { find: Find::named(Role::Region, b"Ended object"), within: WITHIN },
+        ],
+    );
+    finish(world);
     if revisit {
         world.go(client, RootAddress::Jig(Address::Task { task: 1, section: TaskSection::Activity }));
     }
@@ -186,7 +198,7 @@ fn completed<F: Front<Test>>(world: &mut World<Test, F>, revisit: bool) {
         client,
         vec![
             Step::See { find: Find::named(Role::Region, b"Ended object"), within: WITHIN },
-            Step::See { find: Find::text(b"finished"), within: WITHIN },
+            Step::See { find: Find::text(b"end conversation"), within: WITHIN },
             Step::Gone { find: Find::exactly_named(Role::Button, b"Cancel"), within: WITHIN },
         ],
     );

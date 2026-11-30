@@ -372,8 +372,9 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
         2,
         |_, _| {},
     );
-    let member = world.client_with(1, crate::stories::conversation(), receiving_limits(), client);
-    world.person(member, start(b"release the exhausted delegate"));
+    start_report(&mut world, 0, b"release the exhausted delegate");
+    let member = world.client_with(1, crate::stories::inbox(), receiving_limits(), client);
+    world.person(member, sign_in());
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, skein_world::domain::Verdict::Passed);
     assert!(outcome.judged.0 > 0);

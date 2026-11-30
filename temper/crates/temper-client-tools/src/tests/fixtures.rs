@@ -102,7 +102,7 @@ pub(crate) const FINDING_BLAME_LANDING_CALL: &[&str] = &[
 ];
 pub(crate) const FINDING_BLAME_NONE_CALL: &[&str] =
     &["finding", "blame", "1/3", "--none", "no landing", "--key", "blame-none"];
-pub(crate) const LAND_OFFER: &[&str] = &["task", "land", "5", "2", "--as-allowed", "--key", "land-offer"];
+pub(crate) const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", "--key", "accept-offer"];
 pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
@@ -304,7 +304,7 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["draft", "list", "--project", "shop"],
     &["deployment", "census"],
     OPEN_CHANGE,
-    LAND_OFFER,
+    ACCEPT_OFFER,
     &["worker", "list"],
     WORKER_ADD,
     WORKER_PLACES,

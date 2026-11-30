@@ -1,4 +1,4 @@
-//! Open resumes as Finite; only the next finish differs (domain/tasks/lifecycle-holds.md, 1, and domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2 and domain/tasks/holds.md, 7 and domain/tasks/changes.md and domain/tasks/messages.md and domain/tasks/proposals.md).
+//! An Open conversation and a Finite report task resume alike; only the next finish differs (domain/tasks/lifecycle-holds.md, 1, and domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2 and domain/tasks/holds.md, 7 and domain/tasks/changes.md and domain/tasks/messages.md and domain/tasks/proposals.md).
 use super::*;
 use jig_domain_tasks::{self as tasks, Class, EscalationDecision, EscalationHolder, Operation, Release, ReplyHint};
 use skein_lib::{List, ReplyTo};
@@ -11,7 +11,7 @@ const NEXT_ATTEMPT: u64 = 2;
 const DEPENDENCY_ATTEMPT: u64 = 3;
 const ENTRY: u64 = 100;
 const OPEN: Flags = Flags { conversation: true, ended_by: EndedBy::Requester, ..Flags::PLAIN };
-const FINITE: Flags = Flags { conversation: true, ..Flags::PLAIN };
+const FINITE: Flags = Flags::PLAIN;
 // The making activates once; a resume to Due delivers the second preparation.
 const RESUMED: u32 = 2;
 // Recheck delivers the second preparation; restart delivers the third.

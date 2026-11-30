@@ -95,11 +95,20 @@ fn three_workers_and_the_engines_own_slot_use_the_same_host_scripts() {
     let (config, limits) = fixture(202, 1);
     let workers = [jig_core_world::peers::ENGINE_CHANNEL, 7, 8, 9]
         .into_iter()
-        .map(|channel| {
+        .enumerate()
+        .map(|(index, channel)| {
             Worker::new(
                 channel,
                 1,
-                vec![Box::new([Script::Wait, Script::Finish { report: Box::from(&b"answer"[..]) }])],
+                vec![Box::new([
+                    Script::Wait,
+                    Script::Turn {
+                        body: b"read the request".as_slice().into(),
+                        cost: 0,
+                        read: Some(u64::try_from(index).expect("fixture host index") + 1),
+                    },
+                    Script::Finish { report: Box::from(&b"answer"[..]) },
+                ])],
             )
         })
         .collect();
@@ -180,6 +189,7 @@ fn a_person_chooses_between_two_reports_and_the_result_reaches_its_requester() {
                 second: Box::from(&b"second report"[..]),
             }),
             Script::Wait,
+            Script::Turn { body: b"read the chosen report".as_slice().into(), cost: 0, read: Some(1) },
             Script::Finish { report: Box::from(&b"choice received"[..]) },
         ])],
         false,
@@ -209,7 +219,13 @@ fn a_person_chooses_between_two_reports_and_the_result_reaches_its_requester() {
 fn a_person_stops_a_scripted_run_and_words_release_it_for_a_new_attempt() {
     let mut world = scripted(
         205,
-        vec![Box::new([Script::Wait]), Box::new([Script::Finish { report: Box::from(&b"after release"[..]) }])],
+        vec![
+            Box::new([Script::Wait]),
+            Box::new([
+                Script::Turn { body: b"read the release".as_slice().into(), cost: 0, read: Some(2) },
+                Script::Finish { report: Box::from(&b"after release"[..]) },
+            ]),
+        ],
         false,
     );
     acts(&mut world, 2, Box::new([Act::Request { key: [6; 16], ask: Ask::Chat { words: Box::from(&b"start"[..]) } }]));
@@ -252,7 +268,16 @@ fn a_person_stops_a_scripted_run_and_words_release_it_for_a_new_attempt() {
     assert!(peers.parties[2].replies.iter().any(|(_, reply)| matches!(reply, parties::Reply::Done)));
     assert_eq!(peers.workers[0].seen.len(), 2);
     assert!(peers.workers[0].seen[1].attempt > peers.workers[0].seen[0].attempt);
-    assert!(peers.quiescent(), "{:?}", world.trace);
+    assert!(
+        peers.quiescent(),
+        "worker idle: {}, started with {:?}; messages {:?}; turn and answer acks: {}/{}; party idle: {}",
+        peers.workers[0].quiescent(),
+        peers.workers[0].seen[1].messages,
+        peers.workers[0].messages,
+        peers.workers[0].turn_acks,
+        peers.workers[0].answer_acks,
+        peers.parties[2].quiescent()
+    );
 }
 
 #[test]

@@ -314,6 +314,8 @@ mod tests {
             commit: [3; 32],
             rewind: false,
             offer: Some(worker::OfferFacts {
+                way: Some(b"land".as_slice().into()),
+                hook: Some(Box::from([b'f'; 64])),
                 title: title.as_bytes().into(),
                 body: body.as_bytes().into(),
                 finish: worker::FinishHook::Same,
@@ -328,6 +330,8 @@ mod tests {
         };
         assert_eq!(&*facts.title, &title.as_bytes()[..title_len]);
         assert_eq!(&*facts.body, &body.as_bytes()[..body_len]);
+        assert_eq!(facts.way.as_deref(), Some(b"land".as_slice()));
+        assert_eq!(facts.hook.as_deref(), Some([b'f'; 64].as_slice()));
     }
 
     fn items_with_access(access: v1::Access) -> v1::Items {

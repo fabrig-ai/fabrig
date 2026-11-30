@@ -15,6 +15,9 @@ fn form_usage(tool: &Tool, form: &[Argument], out: &mut Writer) -> Result<(), Ov
     if tool.name == b"change open" {
         return out.put(b"change open --project PROJECT [--repository OWNER/NAME] --branch BRANCH [--at COMMIT] [--into BRANCH] --title TEXT [--body TEXT] (--budget AMOUNT | --as-allowed) --key KEY\n");
     }
+    if tool.name == b"task accept" {
+        return out.put(b"task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)\n");
+    }
     if tool.name == super::rows::HELP.name {
         return out.put(b"help [GROUP [VERB]]\n");
     }

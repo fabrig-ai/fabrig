@@ -18,7 +18,11 @@ fn large_host_charter(instructions: &[u8]) -> Charter {
     selected.outcome.report = Some(crate::outcome::TextSpec {
         max: 32,
         fields: (0_u32..20)
-            .map(|index| FieldRule { name: format!("long_contract_field_{index:02}").into_bytes().into(), max: 32 })
+            .map(|index| FieldRule {
+                optional: false,
+                name: format!("long_contract_field_{index:02}").into_bytes().into(),
+                max: 32,
+            })
             .collect::<Vec<_>>()
             .into_boxed_slice(),
     });

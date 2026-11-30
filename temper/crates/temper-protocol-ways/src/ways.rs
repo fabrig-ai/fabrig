@@ -1,9 +1,11 @@
 //! The way and offer readers (temper/docs/design/protocol/way-file.md, 2, 7 and 9).
-use crate::way_checks::{agree, depth, find};
+use crate::way_checks::{agree, check_handed, depth, find};
 use crate::way_defaults::defaults;
+use crate::way_exits::read_takes;
 use crate::way_names::{Name as SchemaName, Place};
 use crate::way_reaches::reaches;
-use crate::way_recipe::tasks;
+use crate::way_recipe::{chat, tasks};
+use crate::way_stock::stock_chat;
 use crate::way_toml::{File, line, name_words, unknown};
 use crate::{Command, Defaults, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
@@ -41,6 +43,12 @@ pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
 
 /// Read a way at the file stage, retaining ordered faults for judgement.
 pub fn way(file: &mut File, name: &[u8]) -> Way {
+    if name == b"chat" {
+        file.faults.add(
+            0,
+            bytes::copy_of(b"`chat` names the chat's recipe, `[chat]` in ways.toml; give this way another name"),
+        );
+    }
     let root = file.doc.root();
     file.keys(root, Place::Way);
     let headline = if let Some(raw) = file.required(root, b"headline", 0) {
@@ -70,11 +78,28 @@ pub fn way(file: &mut File, name: &[u8]) -> Way {
         file.faults.add(file.at(root, b"start"), why);
     }
     let reaches = if let Some(raw) = file.value(root, b"reaches") { reaches(file, raw) } else { None };
-    let parsed = Way { name: bytes::copy_of(name), headline, line: description, start, tasks: recipes, reaches };
+    let mut parsed = Way {
+        name: bytes::copy_of(name),
+        headline,
+        line: description,
+        start,
+        tasks: recipes,
+        reaches,
+        takes: Box::default(),
+    };
+    let task_table = file.table_at(root, b"tasks");
     // Agreement uses complete recipes: a malformed member must not masquerade as an omission.
-    if complete && let Some(table) = file.table_at(root, b"tasks") {
+    if complete && let Some(table) = task_table {
         file.faults.next_phase();
         agree(file, &parsed, table);
+    }
+    file.faults.next_phase();
+    let before_takes = file.faults.count();
+    parsed.takes = read_takes(file, &parsed);
+    if complete && let Some(table) = task_table {
+        if before_takes == file.faults.count() {
+            check_handed(file, &parsed, table);
+        }
         file.faults.next_phase();
         depth(file, &parsed);
     }
@@ -115,7 +140,8 @@ pub fn offers(file: &mut File, offered: Box<[Name]>) -> WaysToml {
     } else {
         Defaults::empty()
     };
-    WaysToml { offer: offered, default, defaults, tasks: recipes }
+    let chat = if let Some(raw) = file.value(root, b"chat") { chat(file, raw) } else { stock_chat() };
+    WaysToml { offer: offered, default, defaults, tasks: recipes, chat }
 }
 
 fn read_offer(file: &mut File, raw: Value) -> Option<Box<[Name]>> {
@@ -130,7 +156,7 @@ fn read_offer(file: &mut File, raw: Value) -> Option<Box<[Name]>> {
 
 fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(Command, Name)]>> {
     let table = file.table(raw, b"default", b"a table of start commands")?;
-    let mut result = List::with_capacity(4);
+    let mut result = List::with_capacity(3);
     let mut names = Set::with_capacity(u32::try_from(offered.len()).expect("the input bounds the offer"));
     for name in offered {
         names.insert(name.as_ref()).expect("a slot per offered name");
@@ -138,6 +164,11 @@ fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(
     for index in file.entries(table) {
         let entry = file.entry(table, index);
         let key = file.key(entry);
+        if key == b"chat" {
+            file.faults
+                .add(line(entry.line), bytes::copy_of(b"`default.chat`: a chat names no way; its recipe is `[chat]`"));
+            continue;
+        }
         let command = match Place::Command.named(key) {
             Some(SchemaName::Command(command)) => command,
             Some(SchemaName::Key(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_) | SchemaName::GrantValue(_)) => {
@@ -152,7 +183,7 @@ fn read_commands(file: &mut File, raw: Value, offered: &[Name]) -> Option<Box<[(
         let dotted = bytes::concat(&[b"default.", key]);
         if let Some(name) = file.name(entry.value, &dotted, b"a way name") {
             if names.contains(name.as_ref()) {
-                result.push((command, name)).expect("TOML allows each of the four commands once");
+                result.push((command, name)).expect("TOML allows each of the three commands once");
             } else {
                 file.faults.add(
                     line(entry.line),

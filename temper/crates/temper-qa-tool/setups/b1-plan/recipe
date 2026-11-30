@@ -2,7 +2,7 @@ recipe 1
 after "widget"
 forge commit forgejo playground/widget "CI: each pull request adds changes/<its number>.md" ".forgejo/workflows/ci.yml" "CONTRIBUTING.md" ".fake-forge/ci"
 forge checks forgejo playground/widget
-ctl chat start --project widget --key qa-b1-plan "Add CSV export to widget. Before anything is changed, have the work tell me its plan and wait for my go-ahead."
+ctl chat start --template chat --project widget --key qa-b1-plan "Add CSV export to widget. Before anything is changed, have the work tell me its plan and wait for my go-ahead."
 ctl inbox --until waiting
 ctl task show 1 --until phase:idle
 ctl chat show 1

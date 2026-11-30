@@ -16,7 +16,7 @@ pub(super) enum Step {
 }
 
 pub(super) fn checked(holding: &Holding, to: &To, repository: u32) -> bool {
-    if let To::Branches = to { nth(holding, repository).offer.is_some() } else { false }
+    if let To::Branches { .. } = to { nth(holding, repository).offer.is_some() } else { false }
 }
 
 pub(super) fn begin(
@@ -54,13 +54,13 @@ pub(super) fn after(
 ) -> State {
     let commit = tips(holding, repository).head;
     let landing = match (step, done) {
-        (Step::Hook, Done::FinishHook { finish }) => {
+        (Step::Hook, Done::FinishHook { finish, hook }) => {
             if asked == Asked::Nothing {
                 return admission::read(
                     holding,
                     id,
                     push,
-                    admission::Target::Offer { repository, finish },
+                    admission::Target::Offer { repository, finish, hook },
                     commit,
                     env,
                     out,

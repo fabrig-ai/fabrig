@@ -3,7 +3,7 @@ use super::*;
 use jig_domain_core::{documents, reads};
 
 fn delegated() -> (Driver, engine::Assignment, engine::Assignment) {
-    let (mut driver, director) = batch_fixture_with(2, 1);
+    let (mut driver, director) = report_batch_fixture(2, 1);
     let a = call_batch(&mut driver, &director, 940, Box::new([report_delegate(b"Own the scope", Box::new([]))]))[0];
     let a = assigned_task(&driver, a);
     driver.send(protocol::up(

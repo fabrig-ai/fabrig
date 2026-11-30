@@ -522,6 +522,8 @@ pub fn run(directory: &Path) {
                 ctl::Step::Run(ctl::Call::new(&[
                     "chat",
                     "start",
+                    "--template",
+                    "chat",
                     "--project",
                     "1",
                     "--model",

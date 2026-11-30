@@ -27,11 +27,13 @@ fn delegator(words: &[u8], spend: u64, depth: u32) -> engine::Delegate {
     member
 }
 
-fn family() -> (Driver, engine::Assignment, engine::Assignment, engine::Assignment, engine::Assignment) {
+fn family(
+    create: fn(&mut Driver, u8),
+) -> (Driver, engine::Assignment, engine::Assignment, engine::Assignment, engine::Assignment) {
     let (configuration, mut bounds) = batch_settings(TASKS, DEPTH, 500, false, false, false);
     bounds.call_records = CALLS;
     bounds.journal.writes = EXTENDED_BATCH_WRITES;
-    let (mut driver, director) = batch_driver(configuration, &bounds, TASKS);
+    let (mut driver, director) = batch_root(configuration, &bounds, TASKS, create);
     let mut owner = delegator(b"owner", OWNER_SPEND, 2);
     owner.authority.budget.deadline = Some(LATER);
     let owner = call_batch(&mut driver, &director, 701, Box::new([owner]))[0];
@@ -142,7 +144,7 @@ fn ended_attempts(driver: &Driver, task: u64) {
 
 #[test]
 fn a_running_delegate_finishes_across_its_parked_creators_wall() {
-    let (mut driver, _, _, subowner, a5) = family();
+    let (mut driver, _, _, subowner, a5) = family(chat);
     park_task(&mut driver, &subowner);
     let opening = activity(&driver, subowner.task);
     assert!(opening.iter().any(|row| matches!(row.line, tasks::Line::Turn { .. }) && row.at < WALL));
@@ -172,7 +174,7 @@ fn a_running_delegate_finishes_across_its_parked_creators_wall() {
 #[test]
 fn either_park_order_holds_once_without_a_late_turn() {
     for park_at in [MADE, PAST] {
-        let (mut driver, _, owner, subowner, _) = family();
+        let (mut driver, _, owner, subowner, _) = family(chat);
         held(&mut driver, &subowner, park_at);
         driver.fire_at(Duration::from_secs(12));
         driver.settle();
@@ -193,7 +195,7 @@ fn either_park_order_holds_once_without_a_late_turn() {
 
 #[test]
 fn a_deadline_hold_passes_from_owner_to_director_once() {
-    let (mut driver, director, owner, subowner, _) = family();
+    let (mut driver, director, owner, subowner, _) = family(chat);
     held(&mut driver, &subowner, MADE);
     pass(&mut driver, &owner, subowner.task);
     driver.fire_at(Duration::from_secs(12));
@@ -212,7 +214,7 @@ fn a_deadline_hold_passes_from_owner_to_director_once() {
 
 #[test]
 fn amending_then_releasing_a_deadline_hold_runs_the_split() {
-    let (mut driver, director, owner, subowner, a5) = family();
+    let (mut driver, director, owner, subowner, a5) = family(create_report);
     held(&mut driver, &subowner, MADE);
     pass(&mut driver, &owner, subowner.task);
     let mut authority = live(&driver, subowner.task).authority.clone();

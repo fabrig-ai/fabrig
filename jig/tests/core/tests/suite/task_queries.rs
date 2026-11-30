@@ -431,7 +431,7 @@ fn a_projectless_query_without_a_requester_keeps_the_asking_partys_tasks_alone()
 fn a_query_without_parts_reads_and_watches_empty_parts_and_the_ended_mark() {
     let mut world = world(1213);
     let ended = world.assigned.as_ref().expect("first chat").task;
-    jig_core_world::fixtures::finish_chat(&mut world, 0, b"ended chat");
+    crate::parking::finish_and_close(&mut world, 0, b"ended chat", 59);
     let next = jig_core_world::fixtures::chat(&world, 1, b"live chat".as_slice().into());
     request(&mut world, QUERY_REQUEST, next);
     let live_task = world.assigned.as_ref().expect("second chat").task;

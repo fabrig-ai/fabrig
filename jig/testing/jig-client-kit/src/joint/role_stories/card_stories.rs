@@ -120,8 +120,9 @@ fn a_real_completed_chat_result_offers_exactly_its_admitted_mark_read_act() {
             Script::Finish { report: b"the complete result".as_slice().into() },
         ])],
     );
-    let member = world.client_with(3, crate::stories::conversation(), receiving_limits(), client);
-    let mut steps = start(b"finish this chat");
+    start_report(&mut world, 2, b"finish this report task");
+    let member = world.client_with(3, crate::stories::inbox(), receiving_limits(), client);
+    let mut steps = sign_in();
     steps.push(Step::Pause { span: Duration::from_millis(200) });
     world.person(member, steps);
     let outcome = world.run(Until::Done);

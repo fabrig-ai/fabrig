@@ -34,7 +34,6 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         contract: None,
         labels: None,
         holds: None,
-        offers: None,
         conversation: None,
         delegates: None,
         wakes: None,
@@ -332,25 +331,19 @@ fn share_and_change_priority_read_as_written_or_omitted() {
 
 #[test]
 fn stock_compositions_hold_their_own_landing_and_attention() {
-    let [hand, mile, pair] = stock_ways() else { panic!("the stock offers precisely three ways") };
-    assert_eq!((hand.name, mile.name), (b"hand-it-over".as_slice(), b"milestone".as_slice()));
+    let [land, hand, mile] = stock_ways() else { panic!("the stock offers precisely three ways") };
+    assert_eq!([land.name, hand.name, mile.name], [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    let landing_exit = read_way(land.name, land.text).expect("stock landing exit reads");
     let hand = read_way(hand.name, hand.text).unwrap();
     let mile = read_way(mile.name, mile.text).unwrap();
-    let pair = read_way(pair.name, pair.text).unwrap();
-    assert_eq!(pair.name.as_ref(), b"pair");
-    assert_eq!(pair.start.as_ref(), b"pair");
-    let mut holder = bare(b"pair", agent(b"pair"));
-    holder.contract = Some(ContractKind::Report);
-    holder.conversation = Some(true);
-    holder.holds = Some(Holding::Copy);
-    holder.offers = Some(b"land".as_slice().into());
     let mut land = bare(b"land", Executor::Change);
     land.into = Some(Into::Base);
     land.producer = Some(ChangeProducer::Handed);
     land.gates = Some(Box::new([]));
     land.landing = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
-    assert_eq!(pair.tasks.as_ref(), [holder, land]);
-    let reaches = pair.reaches.expect("Pair names its own attention classes");
+    assert_eq!(landing_exit.start.as_ref(), b"land");
+    assert_eq!(landing_exit.tasks.as_ref(), core::slice::from_ref(&land));
+    let reaches = landing_exit.reaches.expect("Land names its own attention classes");
     assert!(reaches.sets.is_empty());
     assert_eq!(reaches.items.len(), 7);
     assert!(reaches.items.iter().all(|item| item.class == Class::AskAway && item.words.is_empty()));

@@ -65,7 +65,7 @@ fn saturated_observation_queues_change_no_walking_decision() {
 
 #[test]
 fn walking_story_also_settles_without_a_restart() {
-    let mut world = World::new(Settings { restart: false, ..Settings::calm(64) });
+    let mut world = World::conversation(Settings { restart: false, ..Settings::calm(64) });
     world.run();
     assert_eq!(world.restarts, 0);
     assert!(world.referee.done());

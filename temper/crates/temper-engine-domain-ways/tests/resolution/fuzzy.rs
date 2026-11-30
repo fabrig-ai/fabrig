@@ -5,7 +5,7 @@ mod recipe_choice;
 
 use super::*;
 use skein_lib::Rng;
-use temper_protocol_temper_dir::{WayRule, WaysToml, write_change};
+use temper_protocol_temper_dir::{CatchUp, WayRule, WaysToml, write_change};
 
 const SEEDS: u64 = 128;
 
@@ -17,16 +17,35 @@ fn judged_way_records_resolve_twice_and_round_trip() {
     for seed in 0..SEEDS {
         let case = generated_way(seed, false);
         let input = case.input(&room, &charter_names, &composed_keys);
-        let work = resolve(&input).expect("judged way with its charters resolves");
-        assert_eq!(resolve(&input), Ok(work.clone()), "seed {seed}");
-        let copy = recipe(&work, b"pair");
+        let work = resolve(&input, &case.way).expect("judged way with its charters resolves");
+        assert_eq!(resolve(&input, &case.way), Ok(work.clone()), "seed {seed}");
+        let chat =
+            temper_engine_domain_ways::resolve_chat(&Resolving { name: name(b"chat"), ..input }, &case.defaults.chat)
+                .expect("the project's chat resolves");
+        let copy = recipe(&chat, b"chat");
         assert_eq!(copy.template.flags.ended_by, EndedBy::Result, "seed {seed}");
-        if case.offers {
-            assert_eq!(text(&copy.parameters, RECIPE_OFFERS), b"land", "seed {seed}");
-            let handed = change(&work, b"land");
+        assert_eq!(chat.recipes.recipes.len(), 1, "seed {seed}");
+        assert!(copy.parameters.is_empty(), "seed {seed}");
+        if let Some(exit) = &case.exit {
+            let offer = temper_engine_domain_ways::capture_landing_exit(
+                &temper_engine_domain_ways::ChangeResolving {
+                    ways: input.ways,
+                    stock: input.stock,
+                    questions: input.questions,
+                    values: &WorkValues::EMPTY,
+                    charters: temper_engine_domain_ways::CharterNames {
+                        project: input.charters,
+                        composed: input.composed,
+                        deployment: input.deployment,
+                    },
+                },
+                exit,
+                input.revision,
+                input.text_bytes,
+            )
+            .expect("the exit's recipe resolves independently");
+            let handed = read_change(&offer.recipe).unwrap();
             assert!(handed.handed && handed.producer.is_none(), "seed {seed}");
-        } else {
-            assert!(copy.parameters.is_empty(), "seed {seed}");
         }
         let goal = case.way.tasks.iter().find(|row| row.name.as_ref() == b"goal").unwrap();
         let temper_protocol_temper_dir::Executor::Agent { llm: Some(expected), .. } = &goal.executor else {
@@ -57,7 +76,7 @@ struct Case {
     defaults: WaysToml,
     values: WorkValues,
     priority: Option<u32>,
-    offers: bool,
+    exit: Option<Way>,
     base: WayChange,
     parent: Option<WayChange>,
     held: WayChange,
@@ -70,7 +89,7 @@ impl Case {
             stock: false,
             charters,
             composed,
-            ..room.input(&self.way, &self.values)
+            ..room.input(&self.way.name, &self.values)
         }
     }
 }
@@ -129,11 +148,7 @@ fn generated_way(seed: u64, gathering: bool) -> Case {
     let later = if rng.chance(500) { ", later = { model = \"follow-up\", effort = \"low\" }" } else { "" };
     let executor = format!("executor = {{ agent = \"draft\", model = \"model-{seed}\"{effort}{pacing}{subs}{later} }}");
     let mut way_text = way_text.replace("executor = { agent = \"draft\" }", &executor);
-    let offers = rng.chance(500);
-    way_text.push_str("[tasks.pair]\nexecutor = { agent = \"draft\" }\nholds = [\"copy\"]\nconversation = true\n");
-    if offers {
-        way_text.push_str("offers = \"land\"\n[tasks.land]\nexecutor = \"change\"\nproducer = \"handed\"\n");
-    }
+    let exit = rng.chance(500).then(|| stock(b"land"));
     let milestone_catch_up = if gathering {
         let (catch_up, mode) = generated_catch_up(&mut rng);
         let gates = if way_members { "gates = ['way-review']\n" } else { "" };
@@ -167,7 +182,12 @@ gates = ["review"]
 [tasks.review]
 executor = {{ agent = "project-reviewer" }}
 contract = "verdict"
-{default_gate}"#
+{default_gate}
+[chat]
+executor = {{ agent = "draft" }}
+holds = ["copy"]
+conversation = true
+"#
     );
     let defaults = read_ways_toml(defaults.as_bytes()).expect("seed generates judged defaults");
     let values =
@@ -232,7 +252,7 @@ contract = "verdict"
         defaults,
         values,
         priority,
-        offers,
+        exit,
         base: expected(Into::Base, None, None, if gathering { None } else { branch_share.clone() }, milestone_catch_up),
         parent: gathering.then(|| expected(Into::Parent, None, None, branch_share, branch_catch_up)),
         held: expected(

@@ -105,7 +105,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
             verdicts: Box::new([]),
             report: Some(TextSpec {
                 max: 1024,
-                fields: Box::new([FieldRule { name: b"source".as_slice().into(), max: 128 }]),
+                fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
             }),
             failure: None,
         },
@@ -998,7 +998,7 @@ fn hooks_world(cue: &str, hooks: Option<run::Hooks>, turns: Box<[Turn]>, change:
         charter.reserve.time = settings.limits.run.check_timeout;
         charter.outcome.change = Some(run::outcome::ChangeSpec {
             checks_must_pass: true,
-            fields: Box::new([run::outcome::FieldRule { name: b"title".as_slice().into(), max: 128 }]),
+            fields: Box::new([run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 128 }]),
         });
     }
     let (mut disk, mounted) = workspace();

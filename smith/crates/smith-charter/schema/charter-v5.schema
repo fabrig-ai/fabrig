@@ -19,7 +19,7 @@ record HostTool {
 
 # Counts and text ceilings bound one declaration; run admission checks the
 # complete contract against Limits.run_bytes and Limits.verdicts.
-record FieldRule { name: text 64 max: u32 }
+record FieldRule { name: text 64 max: u32 optional: bool = false }
 record TextRule { max: u32 fields: list 32 FieldRule }
 record ItemKind { kind: text 64 fields: list 32 FieldRule }
 record VerdictRule {

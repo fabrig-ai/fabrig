@@ -387,9 +387,9 @@ fn landing_members_fall_through_independently_at_base_and_held() {
             stock: false,
             charters: &charter_names,
             composed: &composed_keys,
-            ..room.input(&way, &row.work)
+            ..room.input(&way.name, &row.work)
         };
-        let work = resolve(&input).unwrap();
+        let work = resolve(&input, &way).unwrap();
         let landing = change(&work, recipe_name).landing;
         let expected = row.expected.2.map(approval).into_iter().collect::<Box<[_]>>();
         assert_eq!(
@@ -473,9 +473,9 @@ fn project_gates_questions_path_rules_and_approvals_keep_their_layers() {
             questions: kind_six,
             revision: 42,
             source: name(b"acme/shop at 1a2b3c4d5e6f"),
-            ..room.input(&way, &WorkValues::EMPTY)
+            ..room.input(&way.name, &WorkValues::EMPTY)
         };
-        let work = resolve(&input).unwrap();
+        let work = resolve(&input, &way).unwrap();
         assert_eq!(work.recipes.revision, 42, "{case}");
         assert_eq!(work.recipes.source.as_ref(), b"acme/shop at 1a2b3c4d5e6f");
         assert_eq!(recipe(&work, b"build").template.executor, RecipeExecutor::Agent(RecipeCharter::Composed));

@@ -449,7 +449,7 @@ impl World {
         self.send(Event::Agent(FromAgent::Called {
             owner: self.owner.expect("assigned"),
             call: Box::from(Token::new(71).raw().to_be_bytes()),
-            ask: Ask::Deliver { title: Box::from(&b"title"[..]), body: Box::from(&b"body"[..]) },
+            ask: Ask::Deliver { title: Box::from(&b"title"[..]), body: Box::from(&b"body"[..]), context: None },
         }));
     }
 

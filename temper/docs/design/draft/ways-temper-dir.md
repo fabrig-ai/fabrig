@@ -1,18 +1,18 @@
 # A repository's .temper/
 
-Split from [ways.md](ways.md), its section 8, on 2026-11-27, and part of that draft: what a repository's `.temper/` holds, how temper reads and guards it, a new project's ways, and versioned files. Its status is its own, and its execution is [ways.execution.md](ways.execution.md)'s.
+Split from [ways.md](ways.md), its section 8, on 2026-11-27, and part of that draft: what a repository's `.temper/` holds, how temper reads and guards it, a new project's ways, and versioned files. Its status is its own, and its execution is [ways.execution.md](ways.execution.md)'s. On 2026-11-29 [one-door.md](one-door.md) gave `ways.toml` the chat's recipe, `[chat]`, and made `offer`'s ways that take something the chat's exits (its section 7), folded in here.
 
 ## 1. Its layout
 
 ```
 .temper/
-  ways.toml            which ways the project offers, in what order, and each command's default
+  ways.toml            which ways the project offers, in what order, each command's default, and the chat's recipe
   ways/<name>.toml     a way of the project's: new, or picked from the gallery
   charters/<name>.md   a charter of the project's, whole (6.2)
   hooks/               the repository's hooks and their timeouts (hooks.md)
 ```
 
-- **`ways.toml`:** `format` (8), `offer`, the ways' names in order, each a file in `ways/`; `[default]`, one offered way per start command (`change = "hand-it-over"`, `milestone = "milestone"`); and `[defaults]`, the project's defaults across its ways (`ways.md`, 5.3). Work already running keeps its way (`ways.md`, section 4).
+- **`ways.toml`:** `format` (8), `offer`, the ways' names in order, each a file in `ways/`, those with `takes` the chat's exits in that order ([one-door.md](one-door.md), 4.2); `[default]`, one offered way per direct start command (`change = "hand-it-over"`, `milestone = "milestone"`), none for a chat, which names no way; `[chat]`, the chat's recipe, an agent holding a copy in a conversation, the stock's where left out ([one-door.md](one-door.md), 7); and `[defaults]`, the project's defaults across its ways (`ways.md`, 5.3). Work already running keeps its way (`ways.md`, section 4).
 - **All or nothing** (the user, 2026-11-27): a repository with `ways.toml` offers its own ways alone, and the stock ways aren't offered there, so none of their names is reserved. One without `ways.toml` offers the stock ways, each the default for the command it fits. `ways.toml` is the switch, not `.temper/` itself, so that a repository with hooks alone still runs the stock ways.
 - **Ways and charters are the project's,** from its home repository, the repository its path is drawn over (`../domain/forge/change/branch-path.md`, section 1). Hooks and the guide are each repository's own. The landing check refuses `ways/`, `ways.toml` and `charters/` in another of the project's repositories, so that a project's method has one home. A context repository's `.temper/` is never read.
 - **What temper doesn't read leaves `.temper/`,** so that the directory says exactly what temper does.

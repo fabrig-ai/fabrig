@@ -12,27 +12,39 @@ moves running work to its way's newest revision. What a start does is
 
 ## 1. Starts
 
-- **`--way NAME`** on `chat start` on a repository, `goal start` and
+- **`--way NAME`** on `goal start` and
   `milestone new` (`areas-goals.md`, 1; `milestones.md`, 2), and on
   `change start` (below). The start is sent as temper's own request, a
   `StartWork` of the clients' wire (4), which the engine resolves at the
   project's repository revision (`../../domain/ways/README.md`, 2 and
   4). `--template` or `--charter` beside `--way` is refused before
   anything is sent: the way's recipes name them.
+- **`chat start --project PROJECT (--budget AMOUNT | --as-allowed)
+  WORDS`** starts the chat (`../../domain/copies/README.md`, 6): with no
+  `--template`, it is sent as a `StartWork` naming the `chat` command and
+  no way, whatever ways the project runs, and prints the chat's task,
+  `chat: SOURCE` and the line on its saves. With `--template` it runs as
+  today, a chat of that template with no copy. `--way` is refused before
+  anything is sent, ``temper ctl: chat start takes no --way: a chat's
+  exits are the project's ways``.
 - **`change start TEXT --project PROJECT [--repository OWNER/NAME]
   (--budget AMOUNT | --as-allowed) [--way NAME] [--after TASK ...]`:** a
   piece of work whose first task is a change its producer writes from
   TEXT, its first line the title, as `goal start`'s. `--repository` is
   needed where the project has more than one writable repository.
 - **With neither `--way` nor `--template`,** `temper ctl` reads the
-  project's ways first (2): where the project runs its own, it sends the
+  project's ways first (2), `chat start` too, which then sends its start
+  whether the project runs its own or the stock's (above):
+  where the project runs its own, it sends the
   start with no way and the engine takes the command's default; where it
-  runs the stock's, `chat start`, `goal start` and `milestone new` start
+  runs the stock's, `goal start` and `milestone new` start
   as today, and `change start` sends the start with no way, which takes
   Hand it over; where the project's `.temper/` is unread, it waits,
   saying ``waiting: PROJECT's .temper/ has not been read yet`` on stderr,
   and reads again within its wait (`tools-waiting.md`, 1); past it, exit
-  1 with that line.
+  1 with that line. Only the read waits: a start the engine answers
+  unread is that request's answer, kept under its key, and exits 1 with
+  that line.
 - **The work's own values** are the start's flags, over the way's
   (`../../domain/ways/README.md`, 3): `--budget` or `--as-allowed`,
   `--deadline` or `--no-deadline`, `--priority`, `--model`, `--effort`
@@ -144,7 +156,8 @@ temper's world.
   its own, with the stock's and unread; `--template` and `--charter`
   beside `--way` refused before sending; `change start` with and without
   `--repository`; the landing flags; the answer's `way:` and `ignored:`
-  lines.
+  lines; `chat start` sending `StartWork` with no template, its `chat:`
+  line, today's chat with one, and `--way` refused.
 - **`way list`,** each state, and `--json`; a way's and `ways.toml`'s
   ignored lines, each PART's words, a line cut at 480 bytes, and none
   for a way whose models all run.

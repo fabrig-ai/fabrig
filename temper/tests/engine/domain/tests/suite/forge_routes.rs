@@ -22,12 +22,16 @@ use temper_engine_forge_world::{self as forge_world, translate};
 const CANCEL_TICKS: u32 = 1000; // The forge world's bound for cancellation and hold release.
 
 fn cancel_task(world: &mut World, task: u64) {
+    cancel_task_with_key(world, task, 96);
+}
+
+fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(951)),
                 sign_in: world.signed_in.expect("owner signed in"),
-                key: [96; 16],
+                key: [key; 16],
             },
             jig_domain_contract::requests::ApplicationScope::Project(1),
             jig_domain_contract::ops::Op::Cancel { task, reason: b"stop the landing".as_slice().into(), grace: None },
@@ -63,6 +67,7 @@ mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
+pub(crate) use work::seeded_copy_accepts;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;

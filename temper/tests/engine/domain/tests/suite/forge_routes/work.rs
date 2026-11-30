@@ -324,8 +324,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     assert!(source.starts_with(b"org/repo at "));
     let mut gather = 0;
     for (key, command, name, recipe, marked) in [
-        (151, Command::Chat, b"talk".as_slice(), b"talk".as_slice(), true),
-        (152, Command::Change, b"give", b"change", true),
+        (152, Command::Change, b"give".as_slice(), b"change".as_slice(), true),
         (153, Command::Goal, b"grind", b"goal", false),
         (154, Command::Milestone, b"gather", b"milestone", true),
     ] {
@@ -369,7 +368,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     assert_eq!(own.offered[0].headline.as_ref(), b"Talk it through");
     assert_eq!(own.offered[0].line.as_deref(), Some(b"Ask about the code.".as_slice()));
     started(start(&mut world, 155, call(Command::Goal, None)), b"deliver");
-    started(start(&mut world, 156, call(Command::Chat, None)), b"talk");
+    assert_eq!((own.offered[0].command, own.offered[0].default), (None, false));
     let mut new_goal = call(Command::Goal, None);
     new_goal.milestone = Some(gather);
     let (goal, _, _) = started(start(&mut world, 157, new_goal), b"gather");
@@ -775,10 +774,12 @@ fn way_starts_refuse_late_or_missing_deadlines() {
     let mut goal = call(Command::Goal, None);
     goal.values.deadline =
         Some(WorkDeadline::At(Wall::from_nanos(ROLE_CEILING.as_nanos() + Duration::from_secs(1).as_nanos())));
+    let mut missing = call(Command::Goal, None);
+    missing.values.deadline = Some(WorkDeadline::None);
     let before = world.root.deployment().tasks;
     for (key, request, asks) in [
         (151, goal, "way `deliver`'s `goal` asks 2026-12-01T00:00:01Z"),
-        (152, call(Command::Chat, Some(b"talk")), "way `talk`'s `talk` asks no deadline"),
+        (152, missing, "way `deliver`'s `goal` asks no deadline"),
     ] {
         let words = format!(
             "deadline: {asks}, later than 2026-12-01T00:00:00Z, the latest your role allows; start it with --deadline no later than that"
@@ -849,20 +850,29 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
 #[test]
 fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
     const START_PRIORITY: u32 = 7;
-    let mut world = sharing_method(unadopted());
     let task_rows =
         |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
-    let before = task_rows(&world);
-    let mut request = call(Command::Chat, Some(b"talk"));
-    request.values.priority = Some(START_PRIORITY);
-    let answer = start(&mut world, 151, request);
-    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
-    assert_eq!(
-        words.as_ref(),
-        b"--priority: `talk`, the start of way `talk`, isn't tracked; only tracked work has a priority"
+    let assert_untracked = |mut world: World, mut request: StartWork, expected: &[u8]| {
+        let before = task_rows(&world);
+        request.values.priority = Some(START_PRIORITY);
+        let answer = start(&mut world, 151, request);
+        let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+        assert_eq!(words.as_ref(), expected);
+        assert_eq!(task_rows(&world), before);
+        world.close();
+    };
+    assert_untracked(
+        self::world(),
+        call(Command::Chat, None),
+        b"--priority: the chat isn't tracked; only tracked work has a priority",
     );
-    assert_eq!(task_rows(&world), before);
+    assert_untracked(
+        method_world(unadopted(), super::temper_dir::METHOD),
+        call(Command::Goal, Some(b"pair")),
+        b"--priority: `plan`, the start of way `pair`, isn't tracked; only tracked work has a priority",
+    );
 
+    let mut world = sharing_method(unadopted());
     let task = start_sharing_change(&mut world, 152, b"Use the flag", Some(START_PRIORITY));
     let row = recorded_change(&mut world, task);
     assert_eq!(row.way_policy.expect("recorded change's way").priority, Some(START_PRIORITY));
@@ -924,7 +934,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
     assert_eq!(
         available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"hand-it-over".as_slice(), b"milestone", b"pair"]
+        [b"land".as_slice(), b"hand-it-over", b"milestone"]
     );
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));
@@ -992,7 +1002,7 @@ fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
     let listed = ways(&mut world);
     assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
     assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
-    started(start(&mut world, 156, call(Command::Chat, Some(b"talk"))), b"talk");
+    started(start(&mut world, 156, call(Command::Change, None)), b"give");
     world.oracle_settle();
     let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
     let mut request = call(Command::Change, Some(b"give"));
@@ -1130,3 +1140,4 @@ mod use_tools;
 
 #[path = "work/copies.rs"]
 mod copies;
+pub(crate) use copies::seeded_copy_accepts;

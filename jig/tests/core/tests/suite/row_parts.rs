@@ -125,7 +125,7 @@ pub(super) fn close(world: &mut World, watcher: u64) {
 fn read_and_watch_parts_wait_for_each_connector_and_durability_in_query_order() {
     let mut w = world(1220);
     let ended = w.task();
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"live".as_slice().into());
     request(&mut w, 40, chat);
     let live = w.task();
@@ -192,7 +192,7 @@ fn all_rows(page: &reads::TaskPage) -> Vec<&d::TaskLine> {
 #[test]
 fn unknown_oversized_wrong_count_and_busy_parts_leave_every_row_whole() {
     let mut w = world(1221);
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"live".as_slice().into());
     request(&mut w, 40, chat);
     w.domain.script_parts();
@@ -557,7 +557,7 @@ fn a_read_keeps_the_mark_from_before_an_ending_its_store_snapshot_missed() {
     let mut snapshot = w.store.answers();
     assert_eq!(snapshot.len(), 1);
     let jig_test_store::Up::Root(answer) = snapshot.pop().expect("store snapshot") else { panic!("read terminal") };
-    fixtures::finish_chat(&mut w, 0, b"ended after the snapshot");
+    crate::parking::finish_and_close(&mut w, 0, b"ended after the snapshot", 59);
     w.send(answer);
     let reads::Answer::Tasks(page) = jig_core_world::reads::latest(&w) else { panic!("snapshot page") };
     assert_eq!(page.ended_mark, before);
@@ -597,10 +597,10 @@ fn ended_marks_cover_endings_between_deliveries_ended_inputs_and_restart() {
     open(&mut w, 600, query(&[1], false));
     let first = lines(&w, 600).ended_mark;
     let ended = w.task();
-    fixtures::finish_chat(&mut w, 0, b"ended");
+    crate::parking::finish_and_close(&mut w, 0, b"ended", 59);
     let chat = fixtures::chat(&w, 1, b"transient".as_slice().into());
     request(&mut w, 41, chat);
-    fixtures::finish_chat(&mut w, 0, b"ended between deliveries");
+    crate::parking::finish_and_close(&mut w, 0, b"ended between deliveries", 60);
     assert_eq!(count(&w, 600), 1, "changes coalesce behind the first delivery");
     ack(&mut w, 600);
     let ended_mark = lines(&w, 600).ended_mark;

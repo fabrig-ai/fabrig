@@ -350,6 +350,26 @@ fn each_command_s_arguments_are_git_md_s_vector() {
         );
     }
 }
+#[test]
+fn a_projected_head_push_adds_only_the_promisor_setting() {
+    let ordinary = fixtures::push_op(Some(fixtures::EXPECTED));
+    let mut head = ordinary.clone();
+    let git::Op::Push { lazy_blobs, remote, commit, branch, expected, .. } = &mut head else { panic!("push") };
+    *lazy_blobs = true;
+    let push = Command::Push { remote: remote.clone(), commit: *commit, branch: branch.clone(), expected: *expected };
+    let ordinary_args = invocation::arguments_for(&ordinary, &push);
+    let head_args = invocation::arguments_for(&head, &push);
+    let end = SETTINGS.len();
+    assert_eq!(head_args.get(..end), ordinary_args.get(..end));
+    let Some([flag, setting, push @ ..]) = head_args.get(end..) else { panic!("promisor setting before the push") };
+    assert_eq!(flag.as_ref(), b"-c");
+    assert_eq!(setting.as_ref(), b"remote.origin.promisor=true");
+    assert_eq!(Some(push), ordinary_args.get(end..));
+
+    let ancestor = Command::IsAncestor { expected: fixtures::EXPECTED, commit: fixtures::COMMIT };
+    assert_eq!(invocation::arguments_for(&head, &ancestor), invocation::arguments_for(&ordinary, &ancestor));
+}
+
 fn operation(command: &Command) -> git::Op {
     let at = git::Place { git: None, workspace: Token::new(0), repository: Box::from(b"fabrig".as_slice()) };
     if let Command::Format = command {

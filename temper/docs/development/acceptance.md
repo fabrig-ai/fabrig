@@ -467,7 +467,7 @@ under test.
    files and `main`'s head. Declare and verify the login as section 3 says.
 2. Start a chat through ctl in widget's project with a model and two sub-agent choices from
    `settings show charter 1`, two different choices if it offers two:
-   `chat start --project PROJECT --model MODEL --sub-agent MODEL_A[:EFFORT]
+   `chat start --project PROJECT --template chat --model MODEL --sub-agent MODEL_A[:EFFORT]
    --sub-agent MODEL_B[:EFFORT]`,
    as `temper ctl help chat start` names it. Its words are:
 

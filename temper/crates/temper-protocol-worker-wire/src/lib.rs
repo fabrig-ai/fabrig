@@ -98,6 +98,8 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         admit_branch: bounds.name_bytes,
         offer_facts_title: v1::CEILINGS.offer_facts_title,
         offer_facts_body: v1::CEILINGS.offer_facts_body,
+        offer_facts_way_some: v1::CEILINGS.offer_facts_way_some,
+        offer_facts_hook_some: v1::CEILINGS.offer_facts_hook_some,
         unadmitted_words: v1::CEILINGS.unadmitted_words,
     };
     match v1::check_limits(&limits) {

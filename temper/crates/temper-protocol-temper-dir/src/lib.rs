@@ -15,10 +15,10 @@ pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_c
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
-    Defaults, Edge, Executor, Fault, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer,
-    Questions, Recipe, ResolvedLanding, StockWay, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
-    read_change, read_classes, read_landing, read_llm, read_way, read_ways_toml, stock_defaults, stock_ways,
-    write_change, write_classes, write_landing, write_llm,
+    Defaults, Edge, Executor, Exit, ExitKind, Fault, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name,
+    Producer, Questions, Recipe, ResolvedLanding, STOCK_LAND, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm,
+    WayModel, WayRule, WaysToml, exit_kind, exits, read_change, read_classes, read_landing, read_llm, read_way,
+    read_ways_toml, stock_chat, stock_defaults, stock_ways, write_change, write_classes, write_landing, write_llm,
 };
 
 const ROOT: &[u8] = b".temper";

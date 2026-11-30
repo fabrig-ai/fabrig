@@ -98,7 +98,7 @@ fn a_copy_restarts_after_the_base_read_without_reading_a_new_tip() {
 }
 
 #[test]
-fn finishing_a_copy_deletes_even_an_already_absent_ref() {
+fn cancelling_a_copy_deletes_even_an_already_absent_ref() {
     let mut d = fresh_with_home_read();
     holders(&mut d);
     landing_tip(&mut d);
@@ -107,7 +107,7 @@ fn finishing_a_copy_deletes_even_an_already_absent_ref() {
     made_at(&mut d, OFFER_TAKING, OFFER);
     outputs(
         &mut d,
-        Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: CLOSING },
+        Event::Release { task: HOLDER, root: GOAL, ending: ReleaseEnding::Cancelled, reason: None, entry: CLOSING },
     );
     let call = committed_write(&mut d, CLOSING, Write::DeleteBranch { branch: OFFER.into() });
     fixtures::answer(&mut d, call, Err(Error::Missing));
@@ -191,6 +191,16 @@ fn copy_item(d: &Domain) -> items::Item {
     .expect("one copy item")
 }
 
+#[test]
+fn a_copy_item_delivers_to_its_copy_and_offer() {
+    let d = ready_copy(None);
+    let item = copy_item(&d);
+    assert!(item.delivers);
+    assert_eq!(item.push.as_deref(), Some(COPY));
+    assert_eq!(item.copy.expect("offer target").offer.as_ref(), OFFER);
+    assert_eq!(item.landing, None);
+}
+
 fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
     outputs(
         d,
@@ -207,6 +217,8 @@ fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
 
 fn facts() -> OfferFacts {
     OfferFacts {
+        way: None,
+        hook: None,
         title: b"A proofread copy".as_slice().into(),
         body: b"Checked words".as_slice().into(),
         finish: FinishHook::Other,
@@ -240,12 +252,12 @@ fn the_copy_accepts_its_live_holder_and_settles_only_its_own_head() {
 fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);
-    let offer = CopyPush { offer: Some(facts()), rewind: false };
+    let offer = CopyPush { offer: Some(facts()), rewind: false, exit: None };
     admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
     let row = d.copy(HOLDER).unwrap();
-    let OfferFacts { title, body, finish } = facts();
+    let OfferFacts { title, body, finish, .. } = facts();
     assert_eq!(
         row.offer,
         Some(CopyOffer {
@@ -257,6 +269,12 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
             finish,
             repairs: None,
             state: CopyOfferState::Standing,
+            way: None,
+            revision: 0,
+            recipe: Box::new([]),
+            spend: None,
+            prompt: Box::new([]),
+            hook: None,
         })
     );
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
@@ -276,17 +294,17 @@ fn an_offer_ref_refuses_missing_delivery_facts() {
 
 #[test]
 fn a_copy_ref_refuses_offer_facts() {
-    refused_push(COPY, CopyPush { offer: Some(facts()), rewind: false }, b"belong to the offer");
+    refused_push(COPY, CopyPush { offer: Some(facts()), rewind: false, exit: None }, b"belong to the offer");
 }
 
 #[test]
 fn an_offer_ref_refuses_rewinds() {
-    refused_push(OFFER, CopyPush { offer: Some(facts()), rewind: true }, b"only the copy ref");
+    refused_push(OFFER, CopyPush { offer: Some(facts()), rewind: true, exit: None }, b"only the copy ref");
 }
 
 #[test]
 fn an_attempt_without_a_replay_cannot_rewind_the_copy() {
-    refused_push(COPY, CopyPush { offer: None, rewind: true }, b"didn't start with a replay");
+    refused_push(COPY, CopyPush { offer: None, rewind: true, exit: None }, b"didn't start with a replay");
 }
 
 #[test]
@@ -295,8 +313,9 @@ fn another_task_and_an_old_holder_attempt_cannot_push_either_ref() {
     claim_copy(&mut d, ATTEMPT, None);
     for (branch, facts) in [(COPY, None), (OFFER, Some(facts()))] {
         for (task, attempt) in [(HOLDER + 1, ATTEMPT), (HOLDER, ATTEMPT - 1)] {
-            let words = admit_copy(&mut d, branch, task, attempt, CopyPush { offer: facts.clone(), rewind: false })
-                .unwrap_err();
+            let words =
+                admit_copy(&mut d, branch, task, attempt, CopyPush { offer: facts.clone(), rewind: false, exit: None })
+                    .unwrap_err();
             assert!(skein_lib::bytes::find(&words, b"holder's live attempt").is_some());
         }
     }
@@ -309,7 +328,7 @@ fn a_replay_starts_at_due_and_only_its_settled_rewind_moves_the_base() {
     let item = copy_item(&d);
     assert_eq!(item.start, items::Start::Replay { branch: COPY.into(), from: TIP, onto: ONTO });
     claim_copy(&mut d, ATTEMPT, due);
-    admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush { rewind: true, offer: None }).unwrap();
+    admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush { rewind: true, offer: None, exit: None }).unwrap();
     assert_eq!(d.copy(HOLDER).unwrap().due, due);
     d.observe(&name(COPY), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
     let row = d.copy(HOLDER).unwrap();
@@ -354,7 +373,7 @@ fn a_repair_offer_names_the_change_and_head_assigned_to_its_turn() {
     assert_eq!(copy_item(&d).start, merge, "preparing another attempt does not consume a repair");
     claim_copy(&mut d, ATTEMPT, due);
     d.copies.get_mut(&HOLDER).unwrap().due = None;
-    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, CopyPush { rewind: false, offer: Some(facts()) }).unwrap();
+    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, CopyPush { rewind: false, offer: Some(facts()), exit: None }).unwrap();
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, &mut Queue::uncapped());
     assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().repairs, Some(repair));
 }
@@ -450,6 +469,12 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             finish: FinishHook::Same,
             repairs: None,
             state: CopyOfferState::Standing,
+            way: None,
+            revision: 0,
+            recipe: Box::new([]),
+            spend: None,
+            prompt: Box::new([]),
+            hook: None,
         });
         row.next_offer = 2;
         let tag = row.repository;
@@ -513,7 +538,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             Some(TIP),
             NEXT,
             Sender::Attempt { task: HOLDER, attempt },
-            CopyPush { offer: Some(facts()), rewind: false },
+            CopyPush { offer: Some(facts()), rewind: false, exit: None },
             &mut Queue::uncapped(),
         )
         .unwrap();

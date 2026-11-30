@@ -11,7 +11,7 @@ pub enum Seed {
     TwoProjects { party: u64 },
     /// Project and deployment facts for the configured first owner.
     Profile,
-    /// The next conversation completes with this retained report.
+    /// The next conversation replies with these words, then parks.
     ChatResult { report: Box<[u8]> },
     /// A pending worker proposal for a tracked goal, visible to its owner.
     PendingGoal { words: Box<[u8]>, budget: u64 },
@@ -32,8 +32,13 @@ pub fn seed_core(driver: &mut Driver, now: Time, wall: Wall, seed: Seed) {
         return;
     }
     if let Seed::ChatResult { report } = seed {
-        driver.world.peers.as_mut().expect("ordinary core peers").workers =
-            vec![jig_fake_workers::Worker::new(1, 1, vec![Box::new([jig_fake_workers::Script::Finish { report }])])];
+        use jig_fake_workers::{Script, Worker};
+        let body = crate::joint::reply_turn(&report);
+        driver.world.peers.as_mut().expect("ordinary core peers").workers = vec![Worker::new(
+            1,
+            1,
+            vec![Box::new([Script::Turn { body, cost: 1, read: None }, Script::Finish { report }])],
+        )];
         return;
     }
     if let Seed::PendingGoal { words, budget } = seed {

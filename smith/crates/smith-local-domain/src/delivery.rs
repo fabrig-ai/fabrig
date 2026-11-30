@@ -150,8 +150,8 @@ mod tests {
             ]),
         };
         let rules = [
-            FieldRule { name: b"title".as_slice().into(), max: 32 },
-            FieldRule { name: b"body".as_slice().into(), max: 32 },
+            FieldRule { optional: false, name: b"title".as_slice().into(), max: 32 },
+            FieldRule { optional: false, name: b"body".as_slice().into(), max: 32 },
         ];
         assert_eq!(commit_message(&change, b"title", &rules).as_deref(), Some(b"First\n\nSecond\n\nThird".as_slice()));
         assert_eq!(commit_message(&change, b"missing", &rules), None);

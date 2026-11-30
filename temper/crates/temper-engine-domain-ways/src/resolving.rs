@@ -1,6 +1,8 @@
 //! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
 pub(crate) mod landing;
-pub use landing::loosens;
+pub use landing::{ChangeResolving, CharterNames, loosens};
+mod offer;
+pub use offer::{capture_landing_exit, landing_offer_prompt};
 mod template;
 pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE, gate_charter};
 
@@ -10,8 +12,8 @@ use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBud
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
-    Approval, Executor, Holding, Landing, Name, Questions, Way, WaysToml, stock_defaults, write_change, write_classes,
-    write_landing, write_llm,
+    Approval, Executor, Holding, Landing, Name, Questions, Recipe, Way, WaysToml, stock_defaults, write_change,
+    write_classes, write_landing, write_llm,
 };
 
 pub const WORK_CLASSES: u32 = 1;
@@ -22,7 +24,6 @@ pub const RECIPE_OFFERS: u32 = 3;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
-    pub way: &'a Way,
     pub ways: Option<&'a WaysToml>,
     pub stock: bool,
     pub name: Name,
@@ -40,6 +41,22 @@ pub struct Resolving<'a> {
     pub text_bytes: u32,
     pub requester: PersonAddress,
     pub forge: u16,
+}
+
+impl Resolving<'_> {
+    fn charter_names(&self) -> CharterNames<'_> {
+        CharterNames { project: self.charters, composed: self.composed, deployment: self.deployment }
+    }
+
+    fn change(&self) -> ChangeResolving<'_> {
+        ChangeResolving {
+            ways: self.ways,
+            stock: self.stock,
+            questions: self.questions,
+            values: self.values,
+            charters: self.charter_names(),
+        }
+    }
 }
 
 /// A start's deadline override. Absolute walls belong to task authority, not to a recipe's defaults.
@@ -89,28 +106,22 @@ pub enum Unresolved {
 ///
 /// # Panics
 /// The deployment must have supplied shapes 1, 2 and 8, each with its result-byte bound.
-pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
+pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved> {
     let (stock, stock_tasks) = stock_defaults();
-    let landings = landing::Inputs {
-        way: input.way,
-        ways: input.ways,
-        stock_way: input.stock,
-        values: input.values,
-        questions: input.questions,
-        bindings: Some(input),
-    };
     let landing =
         Landing { ci: input.values.ci, up_to_date: input.values.up_to_date, approvals: input.values.approvals.clone() };
     check_approvals(landing.approvals.as_deref().unwrap_or_default())?;
-    let parameters =
-        Box::new([text(input, WORK_CLASSES, classes(input)?)?, text(input, WORK_LANDING, write_landing(&landing))?]);
+    let parameters = Box::new([
+        text(input, WORK_CLASSES, classes(input, way)?)?,
+        text(input, WORK_LANDING, write_landing(&landing))?,
+    ]);
     let mut recipes = List::with_capacity(8);
     let mut approvals = List::with_capacity(8 * 9 * 4);
-    for row in &input.way.tasks {
-        let template = template::resolve(input, row)?;
+    for row in &way.tasks {
+        let template = template::resolve(input, row, row.name == way.start)?;
         let mut recipe_parameters = List::with_capacity(2);
         if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
-            let change = landing::resolve(&landings, row, &stock, &stock_tasks)?;
+            let change = landing::resolve(&input.change(), way, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
             for rule in &change.rules {
                 collect(&mut approvals, &rule.approvals);
@@ -119,9 +130,6 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
         }
         if let Executor::Agent { llm: Some(llm), .. } = &row.executor {
             recipe_parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
-        }
-        if let Some(offers) = &row.offers {
-            recipe_parameters.push(text(input, RECIPE_OFFERS, offers.clone())?).expect("one offer text");
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {
@@ -146,13 +154,48 @@ pub fn resolve(input: &Resolving<'_>) -> Result<Resolved, Unresolved> {
             parameters,
             recipes: recipes.into_boxed(),
         },
-        start: input.way.start.clone(),
+        start: way.start.clone(),
         approvals: approvals.into_boxed(),
     })
 }
 
-fn classes(input: &Resolving<'_>) -> Result<Box<[u8]>, Unresolved> {
-    if let Some(classes) = &input.way.reaches {
+/// Resolve the chat's own recipe. Its classes ask on every decision.
+///
+/// # Errors
+/// A charter is missing or text does not fit the record.
+///
+/// # Panics
+/// The deployment must have supplied shapes 1 and 2, each with its result-byte bound.
+pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Unresolved> {
+    let template = template::resolve(input, chat, true)?;
+    let parameters: Box<[Parameter]> = match &chat.executor {
+        Executor::Agent { llm: Some(llm), .. } => Box::new([text(input, RECIPE_LLM, write_llm(llm))?]),
+        Executor::Agent { llm: None, .. } | Executor::Person | Executor::Gathering | Executor::Change => {
+            Box::<[Parameter]>::default()
+        }
+    };
+    let classes = write_classes(&Classes { items: Box::default(), sets: Box::default() });
+    Ok(Resolved {
+        recipes: Recipes {
+            name: chat.name.clone(),
+            source: input.source.clone(),
+            revision: input.revision,
+            parameters: Box::new([text(input, WORK_CLASSES, classes)?]),
+            recipes: Box::new([jig_domain_tasks::Recipe {
+                name: chat.name.clone(),
+                template,
+                delegates: Box::default(),
+                gathers: None,
+                parameters,
+            }]),
+        },
+        start: chat.name.clone(),
+        approvals: Box::default(),
+    })
+}
+
+fn classes(input: &Resolving<'_>, way: &Way) -> Result<Box<[u8]>, Unresolved> {
+    if let Some(classes) = &way.reaches {
         return Ok(write_classes(classes));
     }
     if let Some(ways) = input.ways

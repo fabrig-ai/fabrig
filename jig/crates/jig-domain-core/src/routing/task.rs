@@ -101,6 +101,20 @@ fn bind_creation(
         ..
     } = event
     {
+        if let Some(row) = core.tasks.task(*task)
+            && row.flags.result_conversation()
+        {
+            match row.phase {
+                tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => {
+                    // The tasks child takes the finish as a park, not a new batch.
+                    return Ok(Box::new([]));
+                }
+                tasks::Phase::Waiting
+                | tasks::Phase::Closing(_)
+                | tasks::Phase::Ended(_)
+                | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Closing(_), .. } => {}
+            }
+        }
         (tasks::Party::Task(*task), tasks::RecipeOrigin::Delegate, batch)
     } else {
         return Ok(Box::new([]));

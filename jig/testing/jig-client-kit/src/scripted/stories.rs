@@ -65,23 +65,74 @@ pub(super) fn profile(front: &mut Scripted) {
     }
 }
 
-pub(super) fn ended(task: Task, report: &[u8]) -> ReadValue {
-    let mut document = fixture::reported(task, report);
+pub(super) fn park_with_reply(task: &mut Task, party: u64, reply: &[u8]) -> Change {
+    task.chip.phase = Phase::Idle;
+    task.chip.details.phase = ChipPhase::Active(RunStage::Idle);
+    task.context.as_mut().expect("chat context").runtime = Runtime::Idle;
+    let turn = Turn {
+        messages: list([Message { speaker: Speaker::Assistant, blocks: list([Block::Text(fixture::text(reply))]) }]),
+        used: Usage { input: 1, output: 1, cached: 0, cache_written: 0 },
+        spent: 1,
+        read_through: None,
+        cut: false,
+        llm: None,
+    };
+    Change::Source(Source {
+        party,
+        read: Read::Activity { task: task.chip.task, before: None },
+        rows: Rows::Activity(vec![fixture::turn_event(
+            task.chip.task,
+            1,
+            TurnName { attempt: 1, number: 1 },
+            TurnRead::Decoded(turn),
+        )]),
+    })
+}
+
+pub(super) fn cancel_replied_chat(front: &mut Scripted, party: u64, wall: Wall, ask: &Ask) -> bool {
+    let Ask::Cancel { task, project, reason, .. } = ask else { return false };
+    let key = ObjectKey::Task(*task);
+    let Some(ReadValue::Task(document)) = front.engine.truth().objects.get(&key) else { return false };
+    let mut document = document.clone();
+    let ending = ChipEnding::Cancelled {
+        reason: DocumentText::complete(reason.clone()),
+        result: None,
+        by: Requester::Person(party),
+        at: wall,
+    };
+    document.chip.phase = Phase::Ended;
+    document.chip.details.phase = ChipPhase::Ended;
+    document.chip.details.details.ending = Some(ending.clone());
+    document.chip.details.details.ended_at = Some(wall);
+    document.result = Some(jig_client_domain::contract::TaskResult::Ending(Box::new(ending.clone())));
     document.acts.clear();
     let result = Result {
         task: document.chip.clone(),
-        ending: Ending::Done,
-        value: Some(ResultValue::Report(DocumentText::complete(fixture::text(report)))),
-        at: Some(Wall::EPOCH),
+        ending: Ending::Task(Box::new(ending)),
+        value: None,
+        at: Some(wall),
         acts: list([]),
         details: None,
     };
-    ReadValue::Ended(Box::new(Ended {
-        key: ObjectKey::Task(document.chip.task),
-        value: EndedValue::Task { document: Box::new(document), result: Box::new(result) },
-        at: Some(Wall::EPOCH),
-        by: None,
-    }))
+    front
+        .engine
+        .script(Rule {
+            party: Some(party),
+            ask: ask.clone(),
+            answer: Answer::Done(Outcome::Document(DocumentOutcome::Cancelled { task: *task })),
+            changes: vec![Change::Object {
+                project: *project,
+                key,
+                value: ReadValue::Ended(Box::new(Ended {
+                    key,
+                    value: EndedValue::Task { document, result: Box::new(result) },
+                    at: Some(wall),
+                    by: None,
+                })),
+            }],
+        })
+        .expect("ended conversation fits");
+    true
 }
 
 pub(super) fn request(front: &mut Scripted, party: u64, ask: &Ask, wall: Wall) {

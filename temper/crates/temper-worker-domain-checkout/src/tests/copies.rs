@@ -110,18 +110,19 @@ fn an_unchanged_copy_parks_without_a_push() {
     );
 }
 
-fn checked(h: &mut Harness, hold: Token) -> Op {
-    io(h.one(Event::Push { hold, message: message() }), hold)
+fn checked(h: &mut Harness, hold: Token, way: Option<Box<[u8]>>) -> Op {
+    io(h.one(Event::Push { way, hold, message: message() }), hold)
 }
 
-fn to_offer(h: &mut Harness, hold: Token, hook: Op, commit: Commit) {
-    let Op::FinishHook { commit: checked_commit, .. } = hook else { panic!("read the checked tree: {hook:?}") };
+fn to_offer(h: &mut Harness, hold: Token, op: Op, commit: Commit, way: Option<Box<[u8]>>) {
+    let Op::FinishHook { commit: checked_commit, .. } = op else { panic!("read the checked tree: {op:?}") };
     assert_eq!(checked_commit, commit);
     let finish = crate::FinishHook::Other;
-    branch_read(h.next(hold, Done::FinishHook { finish }), OFFER);
+    let hook = Some(b"cbb0a331444b0829194f6796e949bb088658d6f6".as_slice().into());
+    branch_read(h.next(hold, Done::FinishHook { finish, hook: hook.clone() }), OFFER);
     assert_eq!(
         end(h, hold, Done::Fetched { commit: OFFERED }),
-        question(hold, OFFER, OFFERED, commit, crate::Admission::Offer { message: message(), finish })
+        question(hold, OFFER, OFFERED, commit, crate::Admission::Offer { message: message(), finish, way, hook })
     );
     push_of(grant(h, hold), OFFER, OFFERED, commit, false);
     assert_eq!(
@@ -137,7 +138,8 @@ fn to_offer(h: &mut Harness, hold: Token, hook: Op, commit: Commit) {
 fn a_checked_copy_lands_one_commit_on_copy_then_offer() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(CLIENT.raw(), saved());
-    checked(&mut h, hold);
+    let way = Some(b"land".as_slice().into());
+    checked(&mut h, hold, way.clone());
     branch_read(h.next(hold, Done::Committed { commit: NEXT }), COPY);
     assert_eq!(
         end(&mut h, hold, Done::Fetched { commit: OLD }),
@@ -145,7 +147,7 @@ fn a_checked_copy_lands_one_commit_on_copy_then_offer() {
     );
     push_of(grant(&mut h, hold), COPY, OLD, NEXT, false);
     let hook = h.next(hold, Done::Succeeded);
-    to_offer(&mut h, hold, hook, NEXT);
+    to_offer(&mut h, hold, hook, NEXT, way);
 }
 
 #[test]
@@ -159,9 +161,11 @@ fn the_saved_copy_is_offered_without_making_another_commit() {
     end(&mut h, hold, Done::Fetched { commit: OLD });
     grant(&mut h, hold);
     end(&mut h, hold, Done::Succeeded);
-    let Op::Commit { always: false, .. } = checked(&mut h, hold) else { panic!("a copy never forces a new commit") };
+    let Op::Commit { always: false, .. } = checked(&mut h, hold, None) else {
+        panic!("a copy never forces a new commit")
+    };
     let hook = h.next(hold, Done::Unchanged);
-    to_offer(&mut h, hold, hook, NEXT);
+    to_offer(&mut h, hold, hook, NEXT, None);
 }
 
 fn applying(h: &mut Harness) -> Token {

@@ -76,10 +76,12 @@ pub(crate) fn start(
         let (offer, rewind) = match admission {
             checkout::Admission::Ordinary => (None, false),
             checkout::Admission::Rewind => (None, true),
-            checkout::Admission::Offer { message, finish } => (
+            checkout::Admission::Offer { message, finish, way, hook } => (
                 Some(wire::OfferFacts {
                     title: message.title,
                     body: message.body,
+                    way,
+                    hook,
                     finish: match finish {
                         checkout::FinishHook::Same => wire::FinishHook::Same,
                         checkout::FinishHook::None => wire::FinishHook::None,

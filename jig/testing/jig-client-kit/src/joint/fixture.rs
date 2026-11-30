@@ -16,9 +16,13 @@ pub(super) fn clock(now: Time) -> Wall {
 }
 
 pub(super) fn turn() -> Box<[u8]> {
+    reply_turn(b"abc")
+}
+
+pub(crate) fn reply_turn(words: &[u8]) -> Box<[u8]> {
     use smith_transcript::v8 as source;
 
-    let text = source::Text { text: b"abc".as_slice().into(), replay: None };
+    let text = source::Text { text: words.into(), replay: None };
     let blocks = crate::test::list([source::Block::Text(text)]);
     let message = source::Message { role: source::Role::Assistant, blocks };
     let usage =

@@ -74,7 +74,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
             verdicts: Box::new([]),
             report: Some(TextSpec {
                 max: 1024,
-                fields: Box::new([FieldRule { name: b"source".as_slice().into(), max: 128 }]),
+                fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
             }),
             failure: None,
         },

@@ -47,6 +47,8 @@ pub enum BriefSource {
     Pull { item: BriefItem, head: BriefCommit },
     /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal },
+    /// The chat's exits from the project's newest good ways revision.
+    Exits { project: u32 },
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -802,16 +804,16 @@ pub enum OpenRefusal {
     NamePast { bound: u32 },
     CopyRef { branch: Box<[u8]> },
 }
-/// Land this (temper/docs/design/domain/copies/offers.md, 3).
+/// Accept a chat's offer (temper/docs/design/domain/copies/offers.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct LandOffer {
+pub struct AcceptOffer {
     pub project: u32,
     pub task: u64,
     pub offer: u32,
     pub budget: OpenBudget,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum LandRefusal {
     NoCopy,
     Ended,
@@ -822,6 +824,8 @@ pub enum LandRefusal {
     Landed,
     Busy { change: u64 },
     HeadMoved { change: u64 },
+    WayNotExit { way: Box<[u8]>, exits: Box<[Box<[u8]>]>, again: Option<u32> },
+    RecipeChanged { way: Box<[u8]>, offered_revision: u64, current_revision: u64, again: Option<u32> },
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).

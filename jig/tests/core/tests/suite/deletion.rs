@@ -136,7 +136,7 @@ fn deleted_world(seed: u64) -> World {
             jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: ended, through: 1 } },
         ),
     );
-    fixtures::finish_chat(&mut world, 7, b"retained result");
+    crate::parking::finish_and_close(&mut world, 7, b"retained result", 59);
     world.send(root::Event::Core(core::Event::Period { project: PROJECT, period: 2, budget: 1000, next: None }));
     let next = fixtures::chat(&world, PROJECT, b"live conversation".as_slice().into());
     world.assignments.clear();
@@ -449,7 +449,7 @@ fn an_owner_ends_live_work_then_removes_under_a_new_key() {
     request(&mut world, REMOVE, ask.clone());
     assert_eq!(world.people_answers.last(), Some(&refused));
     assert!(!world.store.rows.contains_key(&deletion()));
-    fixtures::finish_chat(&mut world, 7, b"ended before deletion");
+    crate::parking::finish_and_close(&mut world, 7, b"ended before deletion", 59);
     request(&mut world, REMOVE, ask.clone());
     assert_eq!(world.people_answers.last(), Some(&refused), "a refused key keeps its answer");
     request(&mut world, REMOVE_GRACED, ask);

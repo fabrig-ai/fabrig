@@ -922,18 +922,18 @@ fn a_chat_reply_is_identified_by_its_task_in_the_native_inbox() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
 
-    fixtures::finish_replied_chat(world.front(), task);
+    fixtures::cancel_replied_chat(world.front(), task);
     world.person(
         person,
         vec![
-            Step::See { find: Find::named(Role::Status, b"Done"), within: fixtures::WITHIN },
+            Step::See { find: Find::named(Role::Status, b"Cancelled"), within: fixtures::WITHIN },
             Step::See { find: Find::named(Role::Heading { level: 3 }, b"replied"), within: fixtures::WITHIN },
         ],
     );
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
     let tree = world.tree(person);
     for (object, heading, name) in [
-        (jig_client::contract::ObjectKey::Result(task), format!("T{task} Hello is done").as_bytes(), entry("Updates")),
+        (jig_client::contract::ObjectKey::Result(task), format!("T{task} Hello ended").as_bytes(), entry("Updates")),
         (jig_client::contract::ObjectKey::Task(task), format!("T{task} Hello replied").as_bytes(), entry("Reply")),
     ] {
         let item = tree

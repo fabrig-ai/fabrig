@@ -842,7 +842,7 @@ impl World {
                     self.queue(
                         engine::Event::Party(engine::PartyInput::Act {
                             act: Box::new({
-                                let intent = crate::walking::chat(1, QUESTION);
+                                let intent = walking::as_report(walking::chat(1, QUESTION));
                                 jig_domain_contract::ops::Act {
                                     by: jig_domain_contract::ops::Actor::Party {
                                         reply: ReplyTo::new(Token::new(103)),

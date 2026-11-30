@@ -618,6 +618,7 @@ impl Person {
                 },
                 Step::Press { find: Find::named(skein_ui::Role::Button, b"Send") },
                 Step::See { find: Find::text(fixtures::ANSWER), within: CHAT_WITHIN },
+                Step::See { find: Find::text(b"waiting on your words"), within: CHAT_WITHIN },
             ],
             Story::ModelsList => vec![
                 Step::Go { address: temper_client_domain::Address::Models { project: fixtures::PROJECT } },
@@ -1538,7 +1539,7 @@ pub(crate) fn try_run_phase(
     let chats_answered = if matches!(scenario, Story::ChatReadThenWait { .. }) {
         u32::from(referee::chat_waited(&store.borrow()))
     } else {
-        referee::terminals(&store.borrow())
+        referee::answered_chats(&store.borrow())
     };
     let adopted = stories::adopted(&store.borrow().rows);
     if matches!(phase, Phase::Fault { .. }) {

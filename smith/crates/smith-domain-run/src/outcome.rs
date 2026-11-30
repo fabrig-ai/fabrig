@@ -27,13 +27,15 @@ pub struct OutcomeSpec {
     pub failure: Option<TextSpec>,
 }
 
-/// One required field chosen by the host; the run compares its name exactly and applies its byte bound.
+/// One field chosen by the host; the run compares its name exactly and applies its byte bound.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FieldRule {
-    /// Nonempty required byte name, unique within this rule list. Box and name count against `Limits`.`run_bytes`.
+    /// Nonempty byte name, unique within this rule list. Box and name count against `Limits`.`run_bytes`.
     pub name: Box<[u8]>,
-    /// Positive largest accepted value byte length. The required value must be present exactly once and nonempty; all fields also share the aggregate outcome cap.
+    /// Positive largest accepted value byte length. A supplied value must be nonempty; all fields also share the aggregate outcome cap.
     pub max: u32,
+    /// Whether the field may be omitted entirely.
+    pub optional: bool,
 }
 
 /// Host field contract for a final Change or separately granted mid-run delivery.
@@ -368,7 +370,8 @@ fn judge_fields(rules: &[FieldRule], fields: &[Field], item: Option<u32>, found:
             None => None,
         };
         match given {
-            None => found.field(item, &rule.name, FieldProblem::Missing),
+            None if !rule.optional => found.field(item, &rule.name, FieldProblem::Missing),
+            None => (),
             Some(field) => {
                 if field.value.is_empty() {
                     found.field(item, &rule.name, FieldProblem::Empty);
@@ -519,7 +522,9 @@ fn min_fields(rules: &[FieldRule]) -> Option<u64> {
     let fixed = u64::try_from(size_of::<Field>()).ok()?;
     let mut cost: u64 = 0;
     for rule in rules {
-        cost = cost.checked_add(fixed)?.checked_add(len(&rule.name)?)?.checked_add(1)?;
+        if !rule.optional {
+            cost = cost.checked_add(fixed)?.checked_add(len(&rule.name)?)?.checked_add(1)?;
+        }
     }
     Some(cost)
 }
@@ -630,7 +635,7 @@ mod tests {
     use core::mem::size_of;
 
     fn rules(name: &[u8], max: u32) -> Box<[FieldRule]> {
-        Box::new([FieldRule { name: name.into(), max }])
+        Box::new([FieldRule { optional: false, name: name.into(), max }])
     }
 
     fn fields(name: &[u8], value: &[u8]) -> Box<[Field]> {
@@ -779,6 +784,36 @@ mod tests {
     }
 
     #[test]
+    fn optional_fields_cost_no_minimum_and_are_judged_when_supplied() {
+        let mut spec = specification();
+        spec.change = None;
+        spec.verdicts = Box::new([]);
+        spec.failure = None;
+        spec.report.as_mut().unwrap().fields[0].optional = true;
+        assert!(is_valid(&spec, &Limits { outcome_bytes: 0, ..LIMITS }));
+        for (given, expected) in [
+            (None, Ok(())),
+            (Some(b"abc".as_slice()), Ok(())),
+            (Some(b"".as_slice()), Err(Problem::EmptyField { item: None, field: b"source".as_slice().into() })),
+            (
+                Some("éé".as_bytes()),
+                Err(Problem::FieldTooLarge { item: None, field: b"source".as_slice().into(), max: 3 }),
+            ),
+        ] {
+            let fields = match given {
+                Some(value) => fields(b"source", value),
+                None => Box::new([]),
+            };
+            let outcome = Declared::Report(Report { text: Box::new([]), fields });
+            let judged = match judge(&spec, &outcome) {
+                Ok(()) => Ok(()),
+                Err(problems) => Err(problems.listed[0].clone()),
+            };
+            assert_eq!(judged, expected);
+        }
+    }
+
+    #[test]
     fn admission_prices_minimum_item_storage_and_rejects_malformed_names() {
         let mut spec = specification();
         spec.change = None;
@@ -810,7 +845,9 @@ mod tests {
     fn feedback_is_bounded_even_with_many_missing_fields() {
         let mut rules = List::with_capacity(20);
         for index in 1..=20_u8 {
-            rules.push(FieldRule { name: Box::new([index]), max: 1 }).expect("room for twenty distinct rules");
+            rules
+                .push(FieldRule { optional: false, name: Box::new([index]), max: 1 })
+                .expect("room for twenty distinct rules");
         }
         let spec = OutcomeSpec {
             change: Some(ChangeSpec { checks_must_pass: true, fields: rules.into_boxed() }),
@@ -866,8 +903,8 @@ mod tests {
         assert!(!is_valid(&spec, &LIMITS));
         let mut spec = specification();
         spec.report.as_mut().unwrap().fields = Box::new([
-            FieldRule { name: b"x".as_slice().into(), max: 1 },
-            FieldRule { name: b"x".as_slice().into(), max: 2 },
+            FieldRule { optional: false, name: b"x".as_slice().into(), max: 1 },
+            FieldRule { optional: false, name: b"x".as_slice().into(), max: 2 },
         ]);
         assert!(!is_valid(&spec, &LIMITS));
     }

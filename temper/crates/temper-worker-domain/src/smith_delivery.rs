@@ -14,17 +14,20 @@ use crate::{Domain, checkout, wire, workspace};
 pub(crate) struct Fields {
     pub(crate) title: Box<[u8]>,
     pub(crate) body: Box<[u8]>,
+    pub(crate) way: Option<Box<[u8]>>,
 }
 
-/// A delivery's commit message: exactly a title and a body, the title not
-/// empty, the two within `limit` bytes; nothing otherwise.
+/// A delivery's commit message and optional exit. The title is nonempty,
+/// the message fits `limit`, and a supplied exit has 1 to 32 bytes.
 pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Option<Fields> {
     let mut title = None;
     let mut body = None;
+    let mut way = None;
     for field in fields.into_value().fields {
         match field.name.as_ref() {
             b"title" if title.is_none() => title = Some(field.value),
             b"body" if body.is_none() => body = Some(field.value),
+            b"way" if way.is_none() && !field.value.is_empty() && field.value.len() <= 32 => way = Some(field.value),
             _ => return None,
         }
     }
@@ -34,7 +37,7 @@ pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Option<Fields> {
     if bytes > limit || title.is_empty() {
         return None;
     }
-    Some(Fields { title, body })
+    Some(Fields { title, body, way })
 }
 
 /// The hub's reply to a call, as smith takes it: a delivery's terminal is the

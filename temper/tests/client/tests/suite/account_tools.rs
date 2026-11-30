@@ -117,7 +117,19 @@ fn a_tools_chat_choice_reaches_its_task_document() {
         &mut front,
         &mut root,
         1,
-        &[b"chat", b"start", b"--project", b"1", b"--model", b"scripted", b"--key", b"choice", b"Hello"],
+        &[
+            b"chat",
+            b"start",
+            b"--template",
+            b"chat",
+            b"--project",
+            b"1",
+            b"--model",
+            b"scripted",
+            b"--key",
+            b"choice",
+            b"Hello",
+        ],
         None,
     );
     let task = fixtures::done_task(root.agent().printed(1).expect("created chat"));
@@ -137,6 +149,8 @@ fn a_tools_chat_effort_reaches_its_task_document() {
         &[
             b"chat",
             b"start",
+            b"--template",
+            b"chat",
             b"--project",
             b"1",
             b"--model",

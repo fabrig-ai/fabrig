@@ -12,6 +12,10 @@ use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
 mod attention;
 
 fn fixture() -> (Driver, engine::Assignment) {
+    fixture_with(chat)
+}
+
+fn fixture_with(create: fn(&mut Driver, u8)) -> (Driver, engine::Assignment) {
     let mut configs = [note_config(), note_config()];
     for config in &mut configs {
         config.core.parts = temper_engine_domain_forge::parts::kinds(0);
@@ -25,7 +29,7 @@ fn fixture() -> (Driver, engine::Assignment) {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    chat(&mut driver, 12);
+    create(&mut driver, 12);
     driver.settle();
     let run = assigned(&driver);
     (driver, run)

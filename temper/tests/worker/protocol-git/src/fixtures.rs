@@ -347,6 +347,7 @@ pub fn push(lease: bool) -> Scenario {
     scenario(
         git::Op::Push {
             rewind: false,
+            lazy_blobs: false,
             at: at(),
             remote: remote(),
             commit: TWO,

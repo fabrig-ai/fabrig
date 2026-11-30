@@ -72,6 +72,7 @@ pub fn commit_op(merging: Option<git::Commit>) -> git::Op {
 pub fn push_op(expected: Option<git::Commit>) -> git::Op {
     git::Op::Push {
         rewind: false,
+        lazy_blobs: false,
         at: at(),
         remote: Box::from(REMOTE),
         commit: COMMIT,

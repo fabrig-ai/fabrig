@@ -51,7 +51,7 @@ record CopySave { at: u64 outcome: CopyLanding }
 enum FinishHook { same, other, none }
 record CopyRepair { change: u64 head: fixed 32 }
 enum CopyOfferState { standing, superseded, landed, retired }
-record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState }
+record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 512 = 0x hook: option bytes 64 = none }
 record CopyChange { task: u64 offer: u32 landed: bool = false onto: option fixed 32 commit: option fixed 32 = none }
 record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
@@ -308,7 +308,9 @@ record OfferLanding { task: u64 }
 record OfferRequester { person: u64 }
 record SupersededOffer { newest: u32 }
 record CopyBusy { change: u64 }
-enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy }
+record WayNotExit { way: text 32 exits: list 64 text 32 again: option u32 }
+record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 again: option u32 }
+enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
@@ -755,8 +757,9 @@ record WriteAttempt { task: u64 attempt: u64 }
 record WriteEntry { task: u64 entry: u64 }
 enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
-record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook }
-record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair }
+record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
+record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 512 }
+record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
 enum CopyWrite { offer: CopyWriteOffer, rewind: CopyReplay }
 record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }

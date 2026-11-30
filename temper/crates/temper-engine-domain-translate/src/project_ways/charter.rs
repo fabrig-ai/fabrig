@@ -1,14 +1,22 @@
 //! A charter card reads its order and wake policy (temper/docs/design/client/pages/chat/conversation.md, 3).
-use super::{fact, not_drawn};
-use crate::{Domain, ways};
+use super::{Core, fact, forge, inputs, not_drawn, ways};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};
 
-pub(super) fn draw(domain: &Domain, project: u32, party: u64, number: u32) -> ways::View {
-    let Some(charter) = domain.engine.core().current.charter(number) else {
+/// Draw the charter's capabilities, models and wake policy.
+#[must_use]
+pub fn charter_card(
+    core: &Core,
+    forge: &forge::Domain,
+    connector: u16,
+    project: u32,
+    party: u64,
+    number: u32,
+) -> ways::View {
+    let Some(charter) = core.current.charter(number) else {
         return not_drawn(&[b"no charter ", Decimal::of(u64::from(number)).as_bytes(), b"."]);
     };
-    let inputs = super::super::inputs(domain, project, party, &[], None, None);
+    let inputs = inputs(core, forge, connector, project, party, &[], None, None);
     let path = ways::derive(&inputs);
     let mut name = bytes::concat(&[b"charter ", Decimal::of(u64::from(number)).as_bytes()]);
     for stop in &path.stops {
@@ -34,7 +42,7 @@ pub(super) fn draw(domain: &Domain, project: u32, party: u64, number: u32) -> wa
             who: b"an agent".as_slice().into(),
             name,
             facts: Box::new([
-                fact(b"Models", &models(domain, charter)),
+                fact(b"Models", &models(core, charter)),
                 fact(
                     b"Can",
                     ways::can(
@@ -55,14 +63,14 @@ pub(super) fn draw(domain: &Domain, project: u32, party: u64, number: u32) -> wa
     }
 }
 
-fn models(domain: &Domain, charter: &jig_domain_core::Charter) -> Box<[u8]> {
+fn models(core: &Core, charter: &jig_domain_core::Charter) -> Box<[u8]> {
     let mut words = Box::from(b"".as_slice());
     for model in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
         let mut name = model.name.clone();
-        for (at, configured) in domain.engine.core().settings.models.iter().enumerate() {
+        for (at, configured) in core.settings.models.iter().enumerate() {
             if configured.name == model.name {
                 let number = u32::try_from(at).expect("model index").checked_add(1).expect("model number");
-                match domain.engine.core().current.value(jig_domain_core::settings::Setting::Model(number)) {
+                match core.current.value(jig_domain_core::settings::Setting::Model(number)) {
                     Some(jig_domain_core::settings::Value::Model(row)) => {
                         if let Some(shown) = &row.shown {
                             name.clone_from(shown);

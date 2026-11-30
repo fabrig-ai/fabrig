@@ -158,6 +158,7 @@ pub(super) fn encode(
     reading: &Reading,
     me: Option<&c::Me>,
     limits: &Limits,
+    vocabulary: &dyn crate::jig::render::Parts,
     wall: Wall,
     out: &mut Encoder,
     budget: &mut Cut,
@@ -217,7 +218,8 @@ pub(super) fn encode(
                 if compound {
                     out.key(b"task");
                 }
-                super::subjects::encode(&super::super::Part::Task(task), limits, true, out);
+                let digest = crate::jig::digest::part(&super::super::Part::Task(task), limits);
+                super::subjects::task_read(task, limits, Some(digest), vocabulary, reading.task_details.as_ref(), out);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value)))
                 if super::super::ended_proposal(value).is_some() =>

@@ -22,3 +22,9 @@ class = "decide"
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"
+
+[chat]
+executor = { agent = "chat" }
+contract = "report"
+holds = ["copy"]
+conversation = true

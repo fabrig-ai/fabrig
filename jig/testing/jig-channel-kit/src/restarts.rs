@@ -221,8 +221,8 @@ pub(crate) fn worker(root: kernel::Fd) -> Proc {
         Some(smith_domain::run::outcome::ChangeSpec {
             checks_must_pass: true,
             fields: Box::new([
-                smith_domain::run::outcome::FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                smith_domain::run::outcome::FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                smith_domain::run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
+                smith_domain::run::outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
             ]),
         }),
     );

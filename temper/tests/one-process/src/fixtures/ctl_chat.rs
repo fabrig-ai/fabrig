@@ -96,7 +96,7 @@ impl Start {
             command(caller, &[b"settings", b"show", b"--json"]);
         }
         let name = if matches!(self, Self::FileKey) { b"key-chat".as_slice() } else { b"kept" };
-        command(caller, &[b"chat", b"start", b"--project", b"1", WORDS, b"--key", name]);
+        command(caller, &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", WORDS, b"--key", name]);
     }
 }
 

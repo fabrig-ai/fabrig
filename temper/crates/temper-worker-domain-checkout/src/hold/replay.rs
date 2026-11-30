@@ -61,6 +61,7 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             branch: branch.clone(),
             expected: Some(old),
             rewind: true,
+            lazy_blobs: false,
             identity,
             account,
         },

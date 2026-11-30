@@ -189,8 +189,8 @@ fn charters_beyond_the_limits_are_refused_as_invalid() {
                 change: Some(ChangeSpec {
                     checks_must_pass: true,
                     fields: Box::new([
-                        FieldRule { name: b"title".as_slice().into(), max: 1024 },
-                        FieldRule { name: b"body".as_slice().into(), max: 1024 },
+                        FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
+                        FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
                     ]),
                 }),
                 verdicts: Box::new([]),

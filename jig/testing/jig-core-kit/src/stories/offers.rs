@@ -60,6 +60,15 @@ pub fn world_with_policy(
     role: Option<people::Role>,
     edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
 ) -> World {
+    world_with_policy_and_initial(seed, role, edit, None)
+}
+
+pub fn world_with_policy_and_initial(
+    seed: u64,
+    role: Option<people::Role>,
+    edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
+    initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
+) -> World {
     let (mut configuration, mut limits) = fixture(seed, false);
     if let Some(held) = role {
         limits.core.authority.roles = 2;
@@ -100,7 +109,11 @@ pub fn world_with_policy(
     let room = limits.core.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two connectors");
     limits.journal.writes = limits.journal.writes.max(room.checked_add(connectors).expect("writes"));
-    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    let initial = initial.map(|edit| {
+        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+        edit(jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"make an effect".as_slice().into()))
+    });
+    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, initial, ..Setup::default() });
     let person = world
         .people_answers
         .iter()
