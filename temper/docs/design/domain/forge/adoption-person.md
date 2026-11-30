@@ -196,8 +196,10 @@ themselves with a code only that browser showed.
   deployment keeps today, a callback address on the App and a read of
   the user with the person's token; or an owner's "that's me" on a
   review the panel names as unknown (`../../draft/forge-identity.md`,
-  section 12). Default: `LinkAccount` on GitHub refused, not offered;
-  a box's GitHub link as section 1 has it, and adoption's seeds.
+  section 12). Default: `LinkAccount` on GitHub refused, not offered,
+  in words saying so for that forge yet; a box's GitHub link as section
+  1 has it, and adoption's seeds. draft-8 chose it, 2026-11-30, leaving
+  GitHub's link for later.
 - **Linking from a page** (`adoption-person.md`, 4): the return's page
   hands its code to `temper ctl`. A page of temper's at the redirect
   address could send it itself, signed in by its own exchanges, as the
