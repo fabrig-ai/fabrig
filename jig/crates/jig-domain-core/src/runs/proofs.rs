@@ -27,11 +27,15 @@ impl Core {
 
     pub(crate) fn tell_restored_proofs(&self, out: &mut Queue<Output>) {
         for (&task, proof) in &self.proofs {
-            let executor = self.tasks.task(task).expect("linked proof has a live task").executor;
+            let row = self.tasks.task(task).expect("linked proof has a live task");
             out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::ProofRestored {
                 task,
                 attempt: proof.attempt,
-                tools: self.call_tools(executor),
+                tools: self.call_tools(row.executor),
+                project: row.project,
+                requester: row.requester,
+                executor: row.executor,
+                contract: row.contract.clone(),
             }))));
         }
     }

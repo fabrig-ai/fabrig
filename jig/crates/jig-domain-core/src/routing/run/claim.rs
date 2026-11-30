@@ -268,12 +268,12 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
             }),
         )));
     }
-    let requester = row.requester;
     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
         task,
         attempt,
+        project: row.project,
         workspace,
-        requester,
+        requester: row.requester,
         run,
     }))))));
 }

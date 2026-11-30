@@ -313,6 +313,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 let Claimed {
                     task: 1,
                     attempt: named,
+                    project: 1,
                     run: ClaimedRun::Job { kind, spec, deadline, result, grants },
                     workspace,
                     requester,

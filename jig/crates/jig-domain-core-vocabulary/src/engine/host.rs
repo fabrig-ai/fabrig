@@ -132,7 +132,7 @@ pub struct AdmissionRefusal {
 
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum AdmissionDetail {
-    Tool,
+    Tool(crate::ToolFamily),
     Note(ops::notes::Scope),
     Read,
     RunWrite,
@@ -259,6 +259,10 @@ pub enum Assemble {
         task: u64,
         attempt: u64,
         tools: tasks::Tools,
+        project: u32,
+        requester: tasks::Party,
+        executor: tasks::Executor,
+        contract: tasks::Contract,
     },
     /// The engine no longer keeps this attempt's proof.
     ProofDropped {
@@ -270,6 +274,8 @@ pub enum Assemble {
         to: ReplyTo,
         key: CallKey,
         part: CallPart,
+        /// Named executor findings of a fresh delegation refusal, in check order. Never recorded.
+        executors: Box<[authority::ExecutorFinding]>,
     },
     /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
     Read {

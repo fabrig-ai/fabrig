@@ -1,11 +1,11 @@
 //! Jig's checks on the decoded description, before its connector gets the call.
 
 use crate::engine::host::{AdmissionDetail, AdmissionRefusal, CallCheck};
-use crate::{CallKey, CallPart, Core, Limits, translate};
+use crate::{CallKey, CallPart, Core, Limits};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{ops, requests::Caller};
-use skein_lib::{Env, List, Queue};
+use skein_lib::{Env, Queue};
 
 pub(super) fn judge(
     core: &Core,
@@ -32,9 +32,10 @@ fn check_call(
     let mut findings = Queue::uncapped();
     let (answer, detail) = match check {
         CallCheck::Tool(kind) => {
+            let family = kind.family();
             let part = core.authorize_tool(key, kind)?;
             let CallPart::ToolDenied { answer, findings } = part else { unreachable!("tool authority denial") };
-            return Some(refused(ops::Why::Denied { answer, findings }, AdmissionDetail::Tool));
+            return Some(refused(ops::Why::Denied { answer, findings }, AdmissionDetail::Tool(family)));
         }
         CallCheck::Note(scope) => {
             if core.note_readable(key.task, &scope) {
@@ -61,37 +62,21 @@ fn check_call(
 }
 
 fn delegation(core: &Core, caller: &Caller, tasks: Box<[authority::Delegate]>) -> Option<AdmissionRefusal> {
-    let snapshot = &caller.delegation;
-    let ask = authority::BatchAsk {
-        project: snapshot.project,
-        creator: translate::tasks_authority(&snapshot.authority),
-        numbers: translate::authority_numbers(snapshot.numbers),
-        tasks_left: snapshot.tasks_left,
-        tasks,
-    };
     let mut findings = Queue::uncapped();
     let mut names = Queue::uncapped();
-    let checked = authority::check_named_batch(&core.authority, &ask, &mut findings, &mut names);
-    let mut executors = List::with_capacity(names.len());
-    for _ in 0..names.len() {
-        executors.push(names.pop().expect("name count")).expect("name room");
-    }
-    denied(checked.answer, findings, AdmissionDetail::Delegation(executors.into_boxed()))
+    let checked = core.check_named_delegation(&caller.delegation, tasks, &mut findings, &mut names);
+    denied(checked.answer, findings, AdmissionDetail::Delegation(names.into_boxed()))
 }
 
 fn denied(
     answer: authority::Answer,
-    mut findings: Queue<authority::Finding>,
+    findings: Queue<authority::Finding>,
     detail: AdmissionDetail,
 ) -> Option<AdmissionRefusal> {
     if answer == authority::Answer::Allow {
         return None;
     }
-    let mut kept = List::with_capacity(findings.len());
-    for _ in 0..findings.len() {
-        kept.push(findings.pop().expect("finding count")).expect("finding room");
-    }
-    Some(refused(ops::Why::Denied { answer, findings: kept.into_boxed() }, detail))
+    Some(refused(ops::Why::Denied { answer, findings: findings.into_boxed() }, detail))
 }
 
 fn refused(why: ops::Why, detail: AdmissionDetail) -> AdmissionRefusal {

@@ -126,7 +126,7 @@ fn a_stale_reply_cannot_continue_the_flight_that_reuses_its_slot() {
     let mut out = outputs(&mut core, &limits, tasks::Request::Done { reply_to: ReplyTo::new(current) });
     assert_eq!(kept_call(&mut out).part, CallPart::Introduced);
     let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("named answer") };
-    let Peer::Hosting(Assemble::Answer { to, key: named, part }) = held else { panic!("call continuation") };
+    let Peer::Hosting(Assemble::Answer { to, key: named, part, .. }) = held else { panic!("call continuation") };
     assert_eq!(to, ReplyTo::new(Token::new(99)));
     assert_eq!(named, key());
     assert_eq!(part, CallPart::Introduced);

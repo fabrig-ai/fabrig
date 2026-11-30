@@ -30,6 +30,17 @@ fn connector_topic(kind: tasks::SubscriptionKind) -> Option<(u16, u64)> {
 }
 
 pub(crate) fn call_decision(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey, part: CallPart) {
+    call_decision_with_executors(core, out, to, key, part, Box::new([]));
+}
+
+pub(super) fn call_decision_with_executors(
+    core: &mut Core,
+    out: &mut Queue<Output>,
+    to: ReplyTo,
+    key: CallKey,
+    part: CallPart,
+    executors: Box<[authority::ExecutorFinding]>,
+) {
     if !core.decide_pending_call(key, part.clone()) {
         return;
     }
@@ -38,7 +49,7 @@ pub(crate) fn call_decision(core: &mut Core, out: &mut Queue<Output>, to: ReplyT
         part: part.clone(),
         settled: core.call_settled.get(&key).cloned(),
     }))))));
-    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part }))));
+    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part, executors }))));
 }
 
 pub(crate) fn admit_named_call(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey) -> Option<ReplyTo> {
@@ -46,7 +57,12 @@ pub(crate) fn admit_named_call(core: &mut Core, out: &mut Queue<Output>, to: Rep
         return None;
     }
     if let Some(part) = core.call_parts.get(&key) {
-        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+            to,
+            key,
+            part: part.clone(),
+            executors: Box::new([]),
+        }))));
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {

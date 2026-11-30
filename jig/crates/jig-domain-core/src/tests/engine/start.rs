@@ -324,6 +324,15 @@ fn live_rows_with_executors(
     fixture: crate::Config,
     executors: &[(u64, tasks::Executor)],
 ) -> Box<[Record]> {
+    live_rows_with_tasks(env, fixture, executors, None)
+}
+
+fn live_rows_with_tasks(
+    env: &Env<Limits>,
+    fixture: crate::Config,
+    executors: &[(u64, tasks::Executor)],
+    delegate: Option<(u64, tasks::Contract)>,
+) -> Box<[Record]> {
     let declarations = empty_declarations(&fixture);
     let mut core = Core::new(fixture, &declarations, &env.limits).expect("fixture configuration");
     let mut first = finish_start(&mut core, env);
@@ -342,7 +351,6 @@ fn live_rows_with_executors(
     let count = 5_u32.checked_add(u32::try_from(executors.len()).unwrap()).unwrap();
     let mut rows = List::with_capacity(count);
     for row in [
-        Record::Tasks(tasks::Stored::Live(Box::new(task.clone()))),
         policy.expect("first start saves the seeded project"),
         Record::People(people::Stored::Person { number: 1, identity: fixtures::newcomer() }),
     ] {
@@ -351,7 +359,15 @@ fn live_rows_with_executors(
     for &(number, executor) in executors {
         let mut new = new_row(&core, number, task.funder, None);
         new.executor = executor;
-        fixtures::make_batch(&mut core, &env.limits, tasks::Party::Person(1), Box::new([new]));
+        let requester = match &delegate {
+            Some((child, contract)) if *child == number => {
+                new.funder = tasks::Funder::Task(1);
+                new.contract = contract.clone();
+                tasks::Party::Task(1)
+            }
+            _ => tasks::Party::Person(1),
+        };
+        fixtures::make_batch(&mut core, &env.limits, requester, Box::new([new]));
         let row = core.tasks.task(number).expect("made task");
         rows.push(Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))).expect("fixture row room");
     }
@@ -359,6 +375,8 @@ fn live_rows_with_executors(
         let Record::Core(CoreRecord::Deployment(header)) = &mut deployment else { panic!("deployment header") };
         header.tasks = number;
     }
+    let parent = core.tasks.task(1).expect("saved parent after creating delegates");
+    rows.push(Record::Tasks(tasks::Stored::Live(Box::new(parent.clone())))).expect("fixture row room");
     rows.push(deployment).expect("fixture row room");
     rows.push(Record::Tasks(tasks::Stored::Ledger(*core.tasks.funding(task.funder).expect("saved funding"))))
         .expect("fixture row room");

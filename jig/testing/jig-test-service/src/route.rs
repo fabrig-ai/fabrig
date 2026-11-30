@@ -284,7 +284,7 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
 
 fn assemble(engine: &mut Engine, value: Assemble) {
     match value {
-        Assemble::Answer { to, key, part } => {
+        Assemble::Answer { to, key, part, .. } => {
             if let Some(event) = engine.tools.render(to, key, &part, true) {
                 engine.events.push(event);
             }

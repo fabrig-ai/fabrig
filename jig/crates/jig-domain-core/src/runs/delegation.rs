@@ -163,6 +163,17 @@ impl Core {
         batch: &[Delegate],
         decision: Wall,
     ) -> Result<Box<[tasks::Executor]>, Box<CallPart>> {
+        self.delegate_preflight_named(limits, key, batch, decision, &mut Queue::uncapped())
+    }
+
+    pub(crate) fn delegate_preflight_named(
+        &self,
+        limits: &Limits,
+        key: CallKey,
+        batch: &[Delegate],
+        decision: Wall,
+        executors_refused: &mut Queue<authority::ExecutorFinding>,
+    ) -> Result<Box<[tasks::Executor]>, Box<CallPart>> {
         if !self.current_proof(key.task, key.attempt) {
             return Err(Box::new(delegate_refused(Some(key.task), tasks::Refusal::State)));
         }
@@ -171,7 +182,7 @@ impl Core {
             Err(why) => return Err(Box::new(delegate_refused(None, why))),
         };
         self.delegate_check_recipes(&limits.tasks, key.task, batch, &executors)?;
-        self.delegate_preflight_bound(&limits.tasks, key, batch, &executors, decision)?;
+        self.delegate_preflight_bound(&limits.tasks, key, batch, &executors, decision, executors_refused)?;
         Ok(executors)
     }
 
@@ -258,6 +269,7 @@ impl Core {
         batch: &[Delegate],
         executors: &[tasks::Executor],
         decision: Wall,
+        executors_refused: &mut Queue<authority::ExecutorFinding>,
     ) -> Result<(), Box<CallPart>> {
         let Some(context) = self.tasks.delegation(key.task) else {
             return Err(Box::new(delegate_refused(Some(key.task), tasks::Refusal::Unknown)));
@@ -266,8 +278,13 @@ impl Core {
             return Err(Box::new(delegate_refused(None, tasks::Refusal::Batch)));
         }
         let mut asked = List::with_capacity(limits.batch);
-        for (member, &effective) in batch.iter().zip(executors) {
-            if missing_closer(member.flags, &member.authority).is_some() {
+        for (at, (member, &effective)) in batch.iter().zip(executors).enumerate() {
+            if let Some(closer) = missing_closer(member.flags, &member.authority) {
+                executors_refused.push(authority::ExecutorFinding {
+                    member: u32::try_from(at).expect("bounded delegation batch"),
+                    executor: authority::Executor::Procedure(closer.code),
+                    source: authority::Source::Task,
+                });
                 return Err(Box::new(CallPart::DelegationDenied {
                     answer: authority::Answer::Refuse,
                     findings: Box::new([authority::Finding::Executor { source: authority::Source::Task }]),
@@ -308,22 +325,31 @@ impl Core {
             asked.push(authority::Delegate { executor, authority, symbolic }).expect("bounded delegation request");
         }
         let mut findings = Queue::uncapped();
-        let checked = self.connector_batch_admit(
-            context.project,
-            &context.authority,
-            context.numbers,
-            context.tasks_left,
-            asked.into_boxed(),
-            &mut findings,
-        );
+        let checked = self.check_named_delegation(&context, asked.into_boxed(), &mut findings, executors_refused);
         if checked.answer != authority::Answer::Allow {
-            let mut found = List::with_capacity(findings.len());
-            for _ in 0..findings.len() {
-                found.push(findings.pop().expect("finding count")).expect("finding bound");
-            }
-            return Err(Box::new(CallPart::DelegationDenied { answer: checked.answer, findings: found.into_boxed() }));
+            return Err(Box::new(CallPart::DelegationDenied {
+                answer: checked.answer,
+                findings: findings.into_boxed(),
+            }));
         }
         Ok(())
+    }
+
+    pub(crate) fn check_named_delegation(
+        &self,
+        context: &tasks::DelegationContext,
+        members: Box<[authority::Delegate]>,
+        findings: &mut Queue<authority::Finding>,
+        executors: &mut Queue<authority::ExecutorFinding>,
+    ) -> authority::Checked {
+        let ask = authority::BatchAsk {
+            project: context.project,
+            creator: translate::tasks_authority(&context.authority),
+            numbers: translate::authority_numbers(context.numbers),
+            tasks_left: context.tasks_left,
+            tasks: members,
+        };
+        authority::check_named_batch(&self.authority, &ask, findings, executors)
     }
 
     /// Name each retained input once before starting bounded result loads.

@@ -89,7 +89,7 @@ pub use crate::{
     translate::{authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority},
     vocabulary::{
         Assignment, Carried, Carrying, CoreBriefBudgets, HoldingsRefusal, Limits, PublicIndexLimits, RetentionLimits,
-        Timer, ToolKind, WatchRefusal, Write,
+        Timer, ToolFamily, ToolKind, WatchRefusal, Write,
     },
     waits::{
         AtBound, Bound, Figures, Nearest, ReportRefusal, Reported, ReportedBound, Thing, Unbounded, Wait, WaitKind,

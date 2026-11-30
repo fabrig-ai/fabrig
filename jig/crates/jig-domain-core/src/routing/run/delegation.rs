@@ -15,7 +15,7 @@ use crate::{
     ProcedureStep, ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
-        run::calls::{call_decision, named_propose, proposal_refused},
+        run::calls::{call_decision, call_decision_with_executors, named_propose, proposal_refused},
     },
 };
 use alloc::boxed::Box;
@@ -57,10 +57,11 @@ pub(super) fn delegate(
     batch: Box<[Delegate]>,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let checked = match core.delegate_preflight(&env.limits, key, &batch, env.wall) {
+    let mut executors = Queue::uncapped();
+    let checked = match core.delegate_preflight_named(&env.limits, key, &batch, env.wall, &mut executors) {
         Ok(checked) => checked,
         Err(part) => {
-            call_decision(core, &mut out, to, key, *part);
+            call_decision_with_executors(core, &mut out, to, key, *part, executors.into_boxed());
             return out;
         }
     };
@@ -171,9 +172,11 @@ fn delegate_validated(
     if let Err(why) = core.task_as_allowed(key.task, &mut batch) {
         return delegate_refused(core, to, key, None, why);
     }
-    if let Err(part) = core.delegate_preflight_bound(&env.limits.tasks, key, &batch, &checked, env.wall) {
+    let mut executors = Queue::uncapped();
+    if let Err(part) = core.delegate_preflight_bound(&env.limits.tasks, key, &batch, &checked, env.wall, &mut executors)
+    {
         let mut out = Queue::uncapped();
-        call_decision(core, &mut out, to, key, *part);
+        call_decision_with_executors(core, &mut out, to, key, *part, executors.into_boxed());
         return out;
     }
     let context = core.tasks.delegation(key.task).expect("preflighted delegator");

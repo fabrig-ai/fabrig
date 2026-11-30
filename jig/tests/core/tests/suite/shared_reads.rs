@@ -227,7 +227,7 @@ fn recall_replays_the_record_without_loading_notes_again() {
             read: Read::Recall { by: notes::Recall::Name { name }, page: 0 },
         }),
     );
-    let Some(core::Request::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay }))) =
+    let Some(core::Request::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay, .. }))) =
         out.pop()
     else {
         panic!("replayed answer, not a notes load");

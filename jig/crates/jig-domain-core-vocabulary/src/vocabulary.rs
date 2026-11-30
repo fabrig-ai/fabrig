@@ -47,6 +47,7 @@ pub struct Assignment {
 pub struct Claimed {
     pub task: u64,
     pub attempt: u64,
+    pub project: u32,
     pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
     pub requester: tasks::Party,
     pub run: ClaimedRun,
@@ -231,6 +232,46 @@ pub enum ToolKind {
     },
     Read,
 }
+
+/// A tool's family without the operands used to check it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ToolFamily {
+    Settings,
+    Ask,
+    Delegate,
+    Message,
+    Control,
+    Decide,
+    Propose,
+    Subscribe,
+    Effect,
+    Note,
+    Recall,
+    Read,
+}
+
+impl ToolKind {
+    #[must_use]
+    pub const fn family(&self) -> ToolFamily {
+        match self {
+            Self::Settings => ToolFamily::Settings,
+            Self::Ask => ToolFamily::Ask,
+            Self::Delegate => ToolFamily::Delegate,
+            Self::Message { .. } | Self::AnswerQuestion { .. } | Self::DeferQuestion { .. } | Self::MarkRead => {
+                ToolFamily::Message
+            }
+            Self::Control => ToolFamily::Control,
+            Self::Decide => ToolFamily::Decide,
+            Self::Propose => ToolFamily::Propose,
+            Self::Subscribe => ToolFamily::Subscribe,
+            Self::Effect => ToolFamily::Effect,
+            Self::Note { .. } => ToolFamily::Note,
+            Self::Recall { .. } => ToolFamily::Recall,
+            Self::Read => ToolFamily::Read,
+        }
+    }
+}
+
 /// One due engine timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {

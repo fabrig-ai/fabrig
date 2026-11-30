@@ -821,7 +821,8 @@ fn assert_subscription_answer(
         panic!("{part:?} is recorded without further input: {out:?}");
     };
     assert_eq!((row.key, &row.part, &row.settled), (key, part, &None));
-    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = outputs.pop() else {
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer, .. }))) = outputs.pop()
+    else {
         panic!("held {part:?}: {out:?}")
     };
     assert_eq!((to, *answered, answer), (&ReplyTo::new(OWNER), key, part));

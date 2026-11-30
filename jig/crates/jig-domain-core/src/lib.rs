@@ -116,7 +116,7 @@ pub use crate::{
     },
     vocabulary::{
         Assignment, Carried, Carrying, Claimed, ClaimedRun, CoreBriefBudgets, HoldingsRefusal, Limits,
-        PublicIndexLimits, RetentionLimits, Timer, ToolKind, WatchRefusal, Write,
+        PublicIndexLimits, RetentionLimits, Timer, ToolFamily, ToolKind, WatchRefusal, Write,
     },
 };
 

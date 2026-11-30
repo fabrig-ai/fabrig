@@ -323,7 +323,7 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
             assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
                 core::Request::Held(held) => {
-                    if let Peer::Hosting(Assemble::Answer { to, key, part }) = held {
+                    if let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held {
                         (to.into_token().raw(), key, part)
                     } else {
                         panic!("the deadline emits only retained call answers")
@@ -436,7 +436,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
     let made_answers: Vec<_> = made
         .into_iter()
         .filter_map(|row| {
-            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part })) = row {
+            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part, .. })) = row {
                 Some((to.into_token().raw(), key, part))
             } else {
                 None

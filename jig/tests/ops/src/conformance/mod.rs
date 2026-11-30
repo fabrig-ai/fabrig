@@ -673,7 +673,7 @@ impl Application for Ops {
                     Input::Event(root::Event::Observability(obs::Event::System(event)))
                 })
                 .collect(),
-            root::Output::Assemble(Assemble::Answer { to, key, part }) => {
+            root::Output::Assemble(Assemble::Answer { to, key, part, .. }) => {
                 if peers.scenario.is_some() {
                     return Ok(Vec::new());
                 }

@@ -192,7 +192,7 @@ impl Harness {
                 | application::Out::FundingPeriod { .. }
                 | application::Out::CaughtUp { .. },
             )) => {}
-            core::Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools })) => {
+            core::Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools, .. })) => {
                 assert!(self.wires, "the host learns restored proofs after durable Wires");
                 assert_eq!(task, self.task);
                 assert!(self.engine.core().current_proof(task, attempt));

@@ -22,7 +22,7 @@ fn make_below(core: &mut Core, limits: &Limits, parent: u64, number: u64, tracke
     assert!(core.tasks.task(number).is_some(), "made delegate {number}");
 }
 
-fn notes_tree() -> (Core, Limits) {
+pub(in crate::tests) fn notes_tree() -> (Core, Limits) {
     let (mut core, limits) = tree_core();
     let mut rules = core.authority.rules().clone();
     rules.ceiling.notes = authority::Scopes::GOAL;

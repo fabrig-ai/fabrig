@@ -159,7 +159,7 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     }
     let out = watch_outputs(&mut core, &limits, action(ROOM_CALL));
     let [Output::Port(Request::Held(held))] = out.as_ref() else { panic!("replay with no writes: {out:?}") };
-    let Peer::Hosting(Assemble::Answer { to, key, part }) = held else { panic!("retained call answer") };
+    let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held else { panic!("retained call answer") };
     assert_eq!((*key, part), (ROOM_CALL, &CallPart::Controlled));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     assert_eq!(core.pending_calls.len(), 1);

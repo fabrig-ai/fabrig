@@ -107,7 +107,12 @@ fn answer(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey, p
     }
     if core.decide_pending_call(key, part.clone()) {
         save(core, out, key, part.clone());
-        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+            to,
+            key,
+            part,
+            executors: Box::new([]),
+        }))));
     }
 }
 
@@ -220,7 +225,7 @@ pub(crate) fn start(
                     return out;
                 }
                 Some(part) => {
-                    let answer = Assemble::Answer { to, key, part: part.clone() };
+                    let answer = Assemble::Answer { to, key, part: part.clone(), executors: Box::new([]) };
                     out.push(Output::Port(Request::Held(Peer::Hosting(answer))));
                     drop_staged(core, &mut out, number, owner, key.task);
                     return out;
@@ -308,7 +313,12 @@ fn propose_start(core: &mut Core, env: &Env<Limits>, owner: Token, number: u16, 
         return out;
     }
     if let Some(part) = core.call_parts.get(&key) {
-        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
+        out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+            to,
+            key,
+            part: part.clone(),
+            executors: Box::new([]),
+        }))));
         drop_staged(core, &mut out, number, owner, key.task);
         return out;
     }
@@ -1512,7 +1522,12 @@ fn settled(
                 if let Some(reply) = core.effect_replies.remove(&entry)
                     && claim_current(core, reply.key)
                 {
-                    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer { to: reply.to, key, part }))));
+                    out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Answer {
+                        to: reply.to,
+                        key,
+                        part,
+                        executors: Box::new([]),
+                    }))));
                 }
             }
             connector::OutboxOutcome::Uncertain | connector::OutboxOutcome::Held { .. } => {}
@@ -1579,6 +1594,7 @@ pub(crate) fn deadline(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
                 to: waiting.to,
                 key: waiting.key,
                 part: part.clone(),
+                executors: Box::new([]),
             }))));
         }
     }

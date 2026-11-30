@@ -738,7 +738,7 @@ impl Application for Testing {
                 store.ask(StoreOut::ConnectorLoad { number, after });
                 Vec::new()
             }
-            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part, .. }) => {
                 let answer = peers.peers.protocol.answer(to.into_token(), key, &part, true);
                 peers.calls.push(part);
                 answer.into_iter().map(Input::Event).collect()

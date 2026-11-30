@@ -1,20 +1,22 @@
 //! The host's recorded-call fence and the typed checks ahead of connector take-up.
 use super::{
-    CONNECTOR, FIRST, OWNER, RUN, admit_staged, assert_refused, assigned, call, call_key, host, retain_part, staged,
-    step, terminal,
+    CONNECTOR, FIRST, OWNER, RUN, admit_staged, assert_refused, assign, assigned, call, call_key, claim, host,
+    retain_part, staged, step, terminal,
 };
 use crate::engine::{
     Engine, Event, Peer, Request,
-    host::{AdmissionDetail, AdmissionRefusal, Assemble, CallCheck, Decoded, Down, Hosting},
+    host::{AdmissionDetail, AdmissionRefusal, Assemble, Assembled, CallCheck, Decoded, Down, Hosting},
 };
-use crate::{CallPart, CoreRecord, Limits, Record, ToolKind, Write};
+use crate::tests::{self, fixtures::CurrentFixtures};
+use crate::{CallPart, Core, CoreRecord, Limits, Record, ToolFamilies, ToolFamily, ToolKind, Write};
 use jig_domain_authority as authority;
 use jig_domain_contract::{
     Ask,
     ops::{self, notes},
     requests,
 };
-use skein_lib::{Env, Token, Wall};
+use jig_domain_tasks as tasks;
+use skein_lib::{Env, List, ReplyTo, Token, Wall};
 
 #[test]
 fn a_current_fleet_attempt_without_its_proof_drops_the_call() {
@@ -90,6 +92,15 @@ fn take_up_of_a_kept_effect_names_its_unrendered_part() {
 }
 
 fn refuse(engine: &mut Engine, env: &Env<Limits>, attempt: Token, check: CallCheck) -> Box<AdmissionRefusal> {
+    refuse_checks(engine, env, attempt, Box::new([check]))
+}
+
+fn refuse_checks(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    attempt: Token,
+    checks: Box<[CallCheck]>,
+) -> Box<AdmissionRefusal> {
     let input = call(
         attempt,
         b"n1",
@@ -100,7 +111,7 @@ fn refuse(engine: &mut Engine, env: &Env<Limits>, attempt: Token, check: CallChe
             connector: CONNECTOR,
             owner: OWNER,
             recorded: false,
-            checks: Box::new([check]),
+            checks,
             named_tasks: Box::new([]),
         },
     );
@@ -123,10 +134,47 @@ fn a_tool_outside_the_grant_is_refused_before_take_up() {
     let (mut engine, env, attempt) = assigned();
     engine.core.settings.tools.message = authority::Tools(1_u64 << 63);
     let why = refuse(&mut engine, &env, attempt, CallCheck::Tool(ToolKind::MarkRead));
-    assert_eq!(why.detail, AdmissionDetail::Tool);
+    assert_eq!(why.detail, AdmissionDetail::Tool(ToolFamily::Message));
     let ops::Why::Denied { answer, findings } = why.refused.why else { panic!("authority's tool refusal") };
     assert_ne!(answer, authority::Answer::Allow);
     assert!(findings.contains(&authority::Finding::Tool), "{findings:?}");
+}
+
+const PROJECT: u32 = 1;
+const GOAL: u64 = 1;
+const REQUESTER: u64 = 1;
+
+fn assigned_below_goal(mut core: Core, limits: &Limits, authority: tasks::Authority) -> (Engine, Env<Limits>, Token) {
+    let goal = tests::new_row(&core, GOAL, tasks::Funder::Period { project: PROJECT, period: 1 }, Some(1));
+    let mut run = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None);
+    run.authority = authority;
+    tests::fixtures::make_batch(&mut core, limits, tasks::Party::Person(REQUESTER), Box::new([goal]));
+    tests::fixtures::make_batch(&mut core, limits, tasks::Party::Task(GOAL), Box::new([run]));
+    let (engine, env, claimed) = claim(core, limits, 0);
+    let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("agent claim") };
+    assign(engine, env, Assembled::Run { assignment, workstream: RUN.raw(), kinds, version })
+}
+
+#[test]
+fn a_staged_tool_refusal_names_the_first_ungranted_family() {
+    for (tools, refused) in [(ToolFamilies::JIG.recall.0, ToolFamily::Note), (0, ToolFamily::Recall)] {
+        let (mut core, limits) = tests::admission::goal_of::notes_tree();
+        let mut authority = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None).authority;
+        core.current.test_charter_mut(1).policy.tools = tasks::Tools(tools);
+        authority.tools = tasks::Tools(tools);
+        let (mut engine, env, attempt) = assigned_below_goal(core, &limits, authority);
+        let scope = notes::Scope::Goal { project: PROJECT, goal: GOAL };
+        let mut scopes = List::with_capacity(1);
+        scopes.push(scope.clone()).unwrap();
+        let by = jig_domain_notes::Recall::Search { scopes, query: Box::new([]) };
+        let checks = Box::new([CallCheck::Tool(ToolKind::Recall { by }), CallCheck::Tool(ToolKind::Note { scope })]);
+        let why = refuse_checks(&mut engine, &env, attempt, checks);
+        assert_eq!(why.detail, AdmissionDetail::Tool(refused));
+        assert_eq!(
+            why.refused.why,
+            ops::Why::Denied { answer: authority::Answer::Propose, findings: Box::new([authority::Finding::Tool]) },
+        );
+    }
 }
 
 #[test]
@@ -223,4 +271,146 @@ fn a_delegation_refusal_names_the_role_and_its_ceiling() {
         assert!(findings.contains(&authority::Finding::Executor { source }), "{findings:?}");
         assert!(names.contains(&authority::ExecutorFinding { member: 0, executor: role, source }), "{names:?}");
     }
+}
+
+fn delegate(executor: tasks::Executor, contract: tasks::Contract, authority: tasks::Authority) -> crate::Delegate {
+    crate::Delegate {
+        charter: None,
+        recipe: None,
+        recipes: None,
+        executor,
+        charter_scope: tasks::CharterScope::Project,
+        spec: tasks::Spec {
+            job: None,
+            asks: false,
+            words: b"Deliver the change".as_slice().into(),
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+        },
+        contract,
+        authority,
+        deadline: tasks::Deadline::Named,
+        llm: None,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: None,
+        tracked: None,
+        label: 0,
+        flags: tasks::Flags::PLAIN,
+        budget: crate::people::Budget::Named,
+    }
+}
+
+#[test]
+fn a_fresh_delegation_denial_names_executors_without_recording_them() {
+    let (mut core, mut limits) = tests::tree_core();
+    limits.authority.batch = 2;
+    let rules = core.authority.rules().clone();
+    let policy = core.authority.policy(PROJECT).unwrap().clone();
+    core.authority = authority::Domain::new(rules, limits.authority).unwrap();
+    let mut policies = skein_lib::Queue::uncapped();
+    authority::step(&mut core.authority, authority::Event::Policy { project: PROJECT, policy }, &mut policies);
+    assert_eq!(policies.pop(), Some(authority::PolicyFact::Added { project: PROJECT }));
+    let mut creator = tests::new_row(&core, RUN.raw(), tasks::Funder::Task(GOAL), None).authority;
+    creator.delegation.kinds = Box::new([]);
+    let mut offered = creator.clone();
+    offered.delegation.tasks = 0;
+    offered.delegation.depth = 0;
+    offered.budget.spend = 0; // The check is about executor ceilings, not the active run's held spend.
+    let (mut engine, env, attempt) = assigned_below_goal(core, &limits, creator);
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"change");
+    let reply = to.into_token();
+    let charter = 1;
+    let role = u32::MAX;
+    let op = ops::Op::Create {
+        batch: ops::Batch::Tasks(Box::new([
+            delegate(
+                tasks::Executor::Agent { charter },
+                tasks::Contract::Change { connector: CONNECTOR.0, kind: 1, words: 32, choices: Box::new([]) },
+                offered.clone(),
+            ),
+            delegate(
+                tasks::Executor::Person(tasks::PersonAddress::Role(role)),
+                tasks::Contract::Report { words: 32 },
+                offered,
+            ),
+        ])),
+    };
+    let act = engine.core().run_act(key, ReplyTo::new(reply), op, None).unwrap();
+    let mut out = step(&mut engine, &env, Event::Hosting(act));
+    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
+        panic!("save the decision before its render request: {out:?}");
+    };
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part, executors }))) = out.pop() else {
+        panic!("the root gets the fresh refusal: {out:?}");
+    };
+    assert!(out.is_empty());
+    assert_eq!((answered, to.into_token()), (key, reply));
+    assert_eq!(
+        executors.as_ref(),
+        &[
+            authority::ExecutorFinding {
+                member: 0,
+                executor: authority::Executor::Charter(charter),
+                source: authority::Source::Task
+            },
+            authority::ExecutorFinding {
+                member: 1,
+                executor: authority::Executor::Role(role),
+                source: authority::Source::Task
+            },
+            authority::ExecutorFinding {
+                member: 1,
+                executor: authority::Executor::Role(role),
+                source: authority::Source::Project
+            },
+            authority::ExecutorFinding {
+                member: 1,
+                executor: authority::Executor::Role(role),
+                source: authority::Source::Deployment
+            },
+        ],
+    );
+    let expected = CallPart::DelegationDenied {
+        answer: authority::Answer::Refuse,
+        findings: Box::new([
+            authority::Finding::Executor { source: authority::Source::Task },
+            authority::Finding::Executor { source: authority::Source::Task },
+            authority::Finding::Executor { source: authority::Source::Project },
+            authority::Finding::Executor { source: authority::Source::Deployment },
+        ]),
+    };
+    assert_eq!(part, expected);
+    assert_eq!((row.key, row.part, row.settled), (key, expected, None));
+    assert_settled_delegation_replays(&mut engine, &env, attempt, ReplyTo::new(reply));
+}
+
+fn assert_settled_delegation_replays(engine: &mut Engine, env: &Env<Limits>, attempt: Token, to: ReplyTo) {
+    let mut rendered = step(
+        engine,
+        env,
+        Event::Hosting(Hosting::Rendered { to, key: call_key(attempt), call: terminal(true, b"denied") }),
+    );
+    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::Call(row))))) = rendered.pop() else {
+        panic!("the rendered refusal is kept: {rendered:?}");
+    };
+    let Some(Request::Held(Peer::Resume(first))) = rendered.pop() else { panic!("held first delivery") };
+    assert!(rendered.is_empty());
+    let out = step(engine, env, Event::Resume(first)).into_boxed();
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { .. }))] = out.as_ref() else {
+        panic!("the first rendered refusal is relayed: {out:?}");
+    };
+    crate::engine::reclaim(engine);
+
+    let mut replay = host(engine, env, FIRST, staged(attempt, b"change"));
+    let Some(Request::Held(Peer::Resume(again))) = replay.pop() else { panic!("held replay") };
+    let Some(Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Drop { owner: OWNER }))) = replay.pop() else {
+        panic!("a settled replay drops the staged request: {replay:?}");
+    };
+    assert!(replay.is_empty(), "replay does not ask the root to render again");
+    let out = step(engine, env, Event::Resume(again)).into_boxed();
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { answer, .. }))] = out.as_ref() else {
+        panic!("only the relayed answer leaves on replay: {out:?}");
+    };
+    assert_eq!(*answer, row.settled);
 }

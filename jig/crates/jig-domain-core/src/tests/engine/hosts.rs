@@ -228,7 +228,11 @@ pub(super) fn assigned() -> (Engine, Env<Limits>, Token) {
 }
 
 fn assigned_with_guides(guide_limit: u32) -> (Engine, Env<Limits>, Token) {
-    let (mut engine, env, assembled) = committed_claim(guide_limit);
+    let (engine, env, assembled) = committed_claim(guide_limit);
+    assign(engine, env, assembled)
+}
+
+fn assign(mut engine: Engine, env: Env<Limits>, assembled: Assembled) -> (Engine, Env<Limits>, Token) {
     let Assembled::Run { assignment, .. } = &assembled else { panic!("an agent claim") };
     let attempt = Token::new(assignment.attempt);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -285,6 +289,7 @@ fn a_claimed_review_names_its_requester_executor_and_contract() {
     fixtures::make_batch(&mut core, &limits, tasks::Party::Task(1), Box::new([review]));
 
     let (_, _, claimed) = claim(core, &limits, 0);
+    assert_eq!(claimed.project, 1);
     assert_eq!(claimed.requester, tasks::Party::Task(1));
     let crate::ClaimedRun::Agent { assignment, .. } = claimed.run else { panic!("agent review claim") };
     assert_eq!(assignment.charter, 1);
@@ -928,7 +933,7 @@ fn a_root_decides_a_named_call_and_gets_its_held_render_request() {
         panic!("record the decision before asking for its rendering");
     };
     assert_eq!((row.key, row.part, row.settled), (key, part.clone(), None));
-    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer, .. }))) = out.pop() else {
         panic!("the recorded answer is held on the hosting port");
     };
     assert_eq!((to.into_token(), answered, answer), (reply, key, part));
@@ -1174,7 +1179,8 @@ fn a_wall_due_effect_answer_is_held_under_both_admissions() {
         assert_eq!(engine::due(&engine, env.now, env.wall, admit), Some(Timer::Answers));
         let mut out = Queue::uncapped();
         engine::fire(&mut engine, &env, Timer::Answers, &mut out);
-        let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = out.pop() else {
+        let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer, .. }))) = out.pop()
+        else {
             panic!("the effect's deadline releases its retained answer through the journal");
         };
         assert_eq!((to.into_token(), answered, answer), (reply, key, part));

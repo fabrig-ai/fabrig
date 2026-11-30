@@ -476,6 +476,7 @@ fn agent_claim(
     core::Claimed {
         task: assignment.task,
         attempt: assignment.attempt,
+        project: 1,
         workspace,
         requester: jig_domain_tasks::Party::Person(1),
         run: core::ClaimedRun::Agent {

@@ -264,7 +264,7 @@ impl World {
                     models: Box::new([]),
                 })));
             }
-            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part, .. }) => {
                 let token = to.into_token();
                 assert!(
                     self.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Call(key)))),

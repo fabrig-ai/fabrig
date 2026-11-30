@@ -298,22 +298,20 @@ impl Core {
     }
 
     fn tool_family(&self, kind: &ToolKind) -> authority::Tools {
-        match kind {
-            ToolKind::Delegate => self.settings.tools.delegate,
-            ToolKind::Message { .. }
-            | ToolKind::AnswerQuestion { .. }
-            | ToolKind::DeferQuestion { .. }
-            | ToolKind::MarkRead => self.settings.tools.message,
-            ToolKind::Control => self.settings.tools.control,
-            ToolKind::Decide => self.settings.tools.decide,
-            ToolKind::Propose => self.settings.tools.propose,
-            ToolKind::Subscribe => self.settings.tools.subscribe,
-            ToolKind::Effect => self.settings.tools.effect,
-            ToolKind::Note { .. } => self.settings.tools.note,
-            ToolKind::Recall { .. } => self.settings.tools.recall,
-            ToolKind::Read => self.settings.tools.read,
-            ToolKind::Settings => authority::Tools(self.settings.tools.settings),
-            ToolKind::Ask => self.settings.tools.ask,
+        use crate::ToolFamily;
+        match kind.family() {
+            ToolFamily::Delegate => self.settings.tools.delegate,
+            ToolFamily::Message => self.settings.tools.message,
+            ToolFamily::Control => self.settings.tools.control,
+            ToolFamily::Decide => self.settings.tools.decide,
+            ToolFamily::Propose => self.settings.tools.propose,
+            ToolFamily::Subscribe => self.settings.tools.subscribe,
+            ToolFamily::Effect => self.settings.tools.effect,
+            ToolFamily::Note => self.settings.tools.note,
+            ToolFamily::Recall => self.settings.tools.recall,
+            ToolFamily::Read => self.settings.tools.read,
+            ToolFamily::Settings => authority::Tools(self.settings.tools.settings),
+            ToolFamily::Ask => self.settings.tools.ask,
         }
     }
 

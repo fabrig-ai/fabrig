@@ -372,6 +372,7 @@ fn route_claim(
         one_output(core::Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
+            project: 1,
             workspace,
             requester: jig_domain_tasks::Party::Person(1),
             run,

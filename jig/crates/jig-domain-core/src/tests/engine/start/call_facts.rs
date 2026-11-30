@@ -1,7 +1,7 @@
 //! The run facts a connector sees through the engine ports after restoration.
 use super::{
     CoreRecord, Event, Peer, Record, Request, Resume, SEED, World, config, empty_declarations, environment,
-    live_rows_with_executors, tasks,
+    live_rows_with_tasks, tasks,
 };
 use crate::engine::host::{self, Assemble, Channel};
 use crate::{CoreEvent, RunProof, ToolFamilies};
@@ -20,6 +20,10 @@ const READ: u64 = ToolFamilies::JIG.read.0;
 const RUNS: [(u64, u64, tasks::Tools); 2] = [(1, 7, tasks::Tools(ASK | READ)), (2, 8, tasks::Tools(READ))];
 
 fn claimed_world() -> World {
+    claimed_world_with_delegate(None)
+}
+
+fn claimed_world_with_delegate(contract: Option<tasks::Contract>) -> World {
     let mut env = environment();
     env.limits.tasks.tasks = 4;
     env.limits.tasks.project_tasks = 4;
@@ -33,7 +37,11 @@ fn claimed_world() -> World {
     other.number = 2;
     other.policy.tools = RUNS[1].2;
     config.defaults.charters = Box::new([config.defaults.charters[0].clone(), other]);
-    let rows = live_rows_with_executors(&env, config.clone(), &[(2, tasks::Executor::Agent { charter: 2 })]);
+    let delegate = match contract {
+        Some(contract) => Some((2, contract)),
+        None => None,
+    };
+    let rows = live_rows_with_tasks(&env, config.clone(), &[(2, tasks::Executor::Agent { charter: 2 })], delegate);
     let room = u32::try_from(rows.len()).unwrap().checked_add(5).unwrap();
     let mut store = List::with_capacity(room);
     for mut row in rows {
@@ -163,7 +171,7 @@ fn restored_notices(world: &mut World) -> List<(u64, u64, tasks::Tools)> {
     world.phase(crate::start::Phase::AdoptRuns);
     let mut proofs = List::with_capacity(2);
     while let Some(Request::Now(Peer::Hosting(Assemble::ProofRestored { .. }))) = world.out.iter().next() {
-        let Some(Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools }))) = world.out.pop()
+        let Some(Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools, .. }))) = world.out.pop()
         else {
             panic!("the inspected proof notice");
         };
@@ -206,6 +214,35 @@ fn each_restored_proof_reaches_the_root_before_any_call() {
     world.out = skein_lib::Queue::uncapped();
     assert_eq!(open(&mut world, resume).as_slice(), &RUNS);
     let _caller = caller(&mut world, RUNS[0].0, RUNS[0].1, 1);
+}
+
+#[test]
+fn restored_proofs_name_the_live_tasks_project_requester_executor_and_contract() {
+    let change = tasks::Contract::Change { connector: 1, kind: 2, words: 32, choices: Box::new([]) };
+    let mut world = claimed_world_with_delegate(Some(change.clone()));
+    let resume = world.continuation();
+    world.step(Event::Resume(resume));
+    world.phase(crate::start::Phase::AdoptRuns);
+    for ((task, attempt, tools), (requester, executor, contract)) in RUNS.into_iter().zip([
+        (tasks::Party::Person(1), tasks::Executor::Agent { charter: 1 }, tasks::Contract::Report { words: 64 }),
+        (tasks::Party::Task(1), tasks::Executor::Agent { charter: 2 }, change),
+    ]) {
+        let Some(Request::Now(Peer::Hosting(Assemble::ProofRestored {
+            task: restored,
+            attempt: fence,
+            tools: families,
+            project,
+            requester: by,
+            executor: executes,
+            contract: result,
+        }))) = world.out.pop()
+        else {
+            panic!("one restoration notice for task {task}: {:?}", world.out);
+        };
+        assert_eq!((restored, fence, families), (task, attempt, tools));
+        assert_eq!((project, by, executes, result), (PROJECT, requester, executor, contract));
+    }
+    world.opened_after_adopt();
 }
 
 fn roster_facts(caller: &requests::Caller) -> List<(u64, people::Kind, people::Role)> {

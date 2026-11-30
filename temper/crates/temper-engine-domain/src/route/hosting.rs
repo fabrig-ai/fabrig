@@ -9,7 +9,7 @@ use jig_domain_core::{
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, value: Assemble) {
     match value {
-        Assemble::Answer { to, key, part } => {
+        Assemble::Answer { to, key, part, .. } => {
             let to = super::host_route::bind_jig(domain, to, key);
             let answer = forge_route::effect_answer(domain, key, &part);
             relay_call(domain, &env.limits, decision, to, answer);
@@ -77,7 +77,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
-        Assemble::ProofRestored { task, attempt, tools } => {
+        Assemble::ProofRestored { task, attempt, tools, .. } => {
             super::settings_parts::restored(domain, task, attempt, tools);
         }
         Assemble::ProofDropped { task, attempt } => super::settings_parts::dropped(domain, task, attempt),
