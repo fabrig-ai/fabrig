@@ -18,6 +18,7 @@ enum RunKind {
 pub(crate) struct State {
     pub(crate) answers: Map<Token, Answered>,
     pending: Map<Token, Token>,
+    pub(crate) links: Map<Token, crate::link_account::Pending>,
     running: Map<u16, (Token, Option<Carried>, RunKind)>,
     reading: Map<u16, Token>,
     previous: Map<u16, (Connection, Option<crate::FailedStep>)>,
@@ -27,6 +28,7 @@ impl State {
         Self {
             answers: Map::with_capacity(bound),
             pending: Map::with_capacity(bound),
+            links: Map::with_capacity(bound),
             running: Map::with_capacity(bound),
             reading: Map::with_capacity(bound),
             previous: Map::with_capacity(bound),
@@ -41,6 +43,13 @@ impl State {
         out.push(Request::ApplicationDone { request, token });
     }
 }
+impl Domain {
+    /// Retain a terminal answer decided at the root rather than a child event.
+    pub fn answer_application(&mut self, request: Token, token: Token, answer: Answered, out: &mut Queue<Request>) {
+        self.connect.answer(request, token, answer, out);
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one admission dispatcher checks each public connect request")]
 pub(crate) fn start(
     d: &mut Domain,
@@ -70,6 +79,7 @@ pub(crate) fn start(
         | Ask::Adopt(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
+        | Ask::LinkClient { .. }
         | Ask::Accept { .. }
         | Ask::Reachable { .. } => None,
     };
@@ -105,6 +115,7 @@ pub(crate) fn start(
         Ask::Connect { forge: crate::Making::New(_), .. }
         | Ask::Connect { how: crate::How::ForgejoAdmin { .. }, .. }
         | Ask::Reachable { .. }
+        | Ask::LinkClient { .. }
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::SetDraft(_)
@@ -200,6 +211,7 @@ fn resolve(
         | Ask::Adopt(_)
         | Ask::SetUp { .. }
         | Ask::Install { .. }
+        | Ask::LinkClient { .. }
         | Ask::Accept { .. }
         | Ask::Reachable { .. }
         | Ask::Replace { .. }) => Ok(ask),
@@ -350,6 +362,7 @@ fn send(d: &mut Domain, request: Token, forge: u16, ask: Ask, carried: Option<Ca
         }
         Ask::Connect { how: crate::How::ForgejoAdmin { .. }, .. }
         | Ask::Reachable { .. }
+        | Ask::LinkClient { .. }
         | Ask::DismissMaking { .. }
         | Ask::MakeRepository { .. }
         | Ask::SetDraft(_)

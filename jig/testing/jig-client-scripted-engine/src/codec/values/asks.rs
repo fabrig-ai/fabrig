@@ -11,6 +11,9 @@ pub(in crate::codec) fn wire_address_change(value: &c::AddressChange) -> w::Addr
 pub(in crate::codec) fn wire_seen_through(value: &c::SeenThrough) -> w::SeenThrough {
     match value {
         c::SeenThrough::Results { through } => w::SeenThrough::Results(w::SeenResults { through: *(through) }),
+        c::SeenThrough::Words { task, through } => {
+            w::SeenThrough::Words(w::SeenWords { task: *task, through: *through })
+        }
         c::SeenThrough::Conversation { task, through } => {
             w::SeenThrough::Conversation(w::SeenConversation { task: *(task), through: *(through) })
         }

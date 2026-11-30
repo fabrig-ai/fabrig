@@ -198,7 +198,7 @@ pub fn me(names: &[&[u8]]) -> c::Me {
             name: DocumentText::complete(c::Text::new(Box::from(*b"Owner"), 32).expect("name fits")),
         },
         projects,
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,

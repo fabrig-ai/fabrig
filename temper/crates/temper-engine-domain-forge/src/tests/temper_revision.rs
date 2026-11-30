@@ -643,12 +643,17 @@ fn too_many_ci_gates_leave_the_last_good_home_revision() {
 }
 
 #[test]
-fn a_charter_settings_change_waits_for_the_next_home_read() {
+fn an_admitted_charter_settings_change_keeps_the_next_home_read_passing() {
     const CHARTER: &[u8] = b".temper/charters/careful.md";
     let mut w = World::new(17, vec![file(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the brief.\n")]);
     w.d.give_deployment_charters(DeploymentCharters {
         reviewer: None,
-        offered: Box::new([CharterRoom { name: b"careful-impl".as_slice().into(), bytes: Some(100), parts: 8 }]),
+        offered: Box::new([CharterRoom {
+            name: b"careful-impl".as_slice().into(),
+            bytes: Some(100),
+            parts: 8,
+            wakes: WakeRoom::UNBOUNDED,
+        }]),
         limit: 32,
     });
     w.restore_home();
@@ -658,25 +663,35 @@ fn a_charter_settings_change_waits_for_the_next_home_read() {
     assert_eq!((good.number, good.commit, good.refused.as_ref()), (1, Some(w.tip()), None));
     let reads = w.root_reads();
     let saves = w.saved.len();
-    w.d.give_deployment_charters(DeploymentCharters {
+    let mut wakes = WakeRoom::UNBOUNDED;
+    wakes[0].bytes = Some(17); // Exactly "Follow the brief." on the first wake.
+    let narrowed = DeploymentCharters {
         reviewer: None,
-        offered: Box::new([CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(100), parts: 8 }]),
+        offered: Box::new([CharterRoom { name: b"careful-impl".as_slice().into(), bytes: Some(100), parts: 8, wakes }]),
         limit: 32,
-    });
+    };
+    // The settings entrance only sends bounds that leave this good revision passing.
+    assert!(w.d.judge_temper_revision(&good, &narrowed).faults.is_empty());
+    w.d.give_deployment_charters(narrowed);
     w.tick(w.env.limits.client.backoff);
     w.settle();
     assert_eq!((w.root_reads(), w.saved.len(), w.revision()), (reads, saves, &good));
 
-    let changed = w.advance(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the new brief.\n");
-    w.trigger(Some(changed));
+    let same_words = w.advance(CHARTER, b"+++\nformat = 1\nsettings = 'careful-impl'\n+++\nFollow the brief.\n");
+    w.trigger(Some(same_words));
+    w.settle();
+    assert_eq!((w.revision().number, w.revision().commit, w.revision().refused.as_ref()), (2, Some(same_words), None));
+
+    let longer = w.advance(CHARTER, b"+++\nsettings = 'careful-impl'\n+++\nFollow the briefs.\n");
+    w.trigger(Some(longer));
     w.settle();
     let revision = w.revision();
-    assert_eq!((revision.number, revision.commit, &revision.files), (good.number, good.commit, &good.files));
+    assert_eq!(revision.commit, Some(same_words));
     let refusal = revision.refused.as_ref().expect("the next read judges against the new settings");
-    assert_eq!(refusal.commit, Some(changed));
+    assert_eq!(refusal.commit, Some(longer));
     assert_eq!(
         refusal.words.as_ref(),
-        b".temper/charters/careful.md:2: `settings` names `careful-impl`, which this deployment's settings don't offer"
+        b".temper/charters/careful.md: on a first wake its words take 18 bytes owned; charter `careful-impl` leaves them 17"
     );
 }
 

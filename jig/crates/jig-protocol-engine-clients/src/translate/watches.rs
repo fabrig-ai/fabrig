@@ -131,6 +131,7 @@ pub(crate) fn delivery(
         // The component translates me with the watching sign-in's expiry.
         d::Document::Frame(_)
         | d::Document::Escalation(_)
+        | d::Document::Words(_)
         | d::Document::Question(_)
         | d::Document::PersonTask(_)
         | d::Document::Result(_)
@@ -169,6 +170,7 @@ pub(crate) fn prepared(
             | d::Document::Tree(_)
             | d::Document::Proposal(_)
             | d::Document::Escalation(_)
+            | d::Document::Words(_)
             | d::Document::Question(_)
             | d::Document::PersonTask(_)
             | d::Document::Result(_)

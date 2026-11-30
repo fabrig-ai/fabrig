@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x90, 0x86, 0x9c, 0x93, 0x03, 0x50, 0x26, 0x38, 0x72, 0x87, 0x43, 0x84, 0x45, 0x41, 0xe1, 0x38, 0x13, 0x45, 0x48,
-    0x5f, 0x45, 0xc5, 0xaf, 0x0a, 0xa5, 0xe7, 0x2d, 0xf7, 0xc8, 0xef, 0xf6, 0x34,
+    0x20, 0xd3, 0x4e, 0xe2, 0x97, 0xae, 0x69, 0xf0, 0x65, 0x5b, 0xa8, 0x4e, 0xe1, 0xad, 0x54, 0x8a, 0xe1, 0x8e, 0xc2,
+    0x96, 0x39, 0x2e, 0x84, 0x92, 0x59, 0x5f, 0xdc, 0x13, 0x1b, 0x71, 0x9f, 0x50,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -261,6 +261,7 @@ pub struct Limits {
     pub copy_intent_addresses: u32,
     pub copy_intent_addresses_item: u32,
     pub forge_git_program_some: u32,
+    pub forge_link_client_some: u32,
     pub rule_pattern_segments: u32,
     pub landing_rule_gates: u32,
     pub landing_rule_approvals: u32,
@@ -718,6 +719,7 @@ pub const CEILINGS: Limits = Limits {
     copy_intent_addresses: 16,
     copy_intent_addresses_item: 512,
     forge_git_program_some: 4_096,
+    forge_link_client_some: 255,
     rule_pattern_segments: 65_536,
     landing_rule_gates: 64,
     landing_rule_approvals: 64,
@@ -1175,6 +1177,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_intent_addresses",
     "copy_intent_addresses_item",
     "forge_git_program_some",
+    "forge_link_client_some",
     "rule_pattern_segments",
     "landing_rule_gates",
     "landing_rule_approvals",
@@ -1636,6 +1639,7 @@ impl Limits {
             self.copy_intent_addresses,
             self.copy_intent_addresses_item,
             self.forge_git_program_some,
+            self.forge_link_client_some,
             self.rule_pattern_segments,
             self.landing_rule_gates,
             self.landing_rule_approvals,
@@ -2098,6 +2102,7 @@ impl Limits {
             copy_intent_addresses: self.copy_intent_addresses.min(most),
             copy_intent_addresses_item: self.copy_intent_addresses_item.min(most),
             forge_git_program_some: self.forge_git_program_some.min(most),
+            forge_link_client_some: self.forge_link_client_some.min(most),
             rule_pattern_segments: self.rule_pattern_segments.min(most),
             landing_rule_gates: self.landing_rule_gates.min(most),
             landing_rule_approvals: self.landing_rule_approvals.min(most),
@@ -2557,6 +2562,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_INTENT_ADDRESSES,
     paths::COPY_INTENT_ADDRESSES,
     paths::FORGE_GIT_PROGRAM,
+    paths::FORGE_LINK_CLIENT,
     paths::RULE_PATTERN_SEGMENTS,
     paths::LANDING_RULE_GATES,
     paths::LANDING_RULE_APPROVALS,
@@ -3794,6 +3800,9 @@ pub mod paths {
     pub const LANDING_BLAMED_RED: Path = Path::new("LandingBlamed.red");
     pub const LANDING_BLAMED_GREEN: Path = Path::new("LandingBlamed.green");
     pub const LANDING_BLAMED_TAIL: Path = Path::new("LandingBlamed (tail)");
+    pub const LANDING_TEMPER_DIR_RED: Path = Path::new("LandingTemperDir.red");
+    pub const LANDING_TEMPER_DIR_GREEN: Path = Path::new("LandingTemperDir.green");
+    pub const LANDING_TEMPER_DIR_TAIL: Path = Path::new("LandingTemperDir (tail)");
     pub const LANDING_LEAVE_TAG: Path = Path::new("LandingLeave (tag)");
     pub const LANDING_COMBINE_TAG: Path = Path::new("LandingCombine (tag)");
     pub const LANDING_MEMBER_ROUND: Path = Path::new("LandingMember.round");
@@ -4171,6 +4180,7 @@ pub mod paths {
     pub const FORGE_ASKED: Path = Path::new("Forge.asked");
     pub const FORGE_FIRST: Path = Path::new("Forge.first");
     pub const FORGE_PERSON: Path = Path::new("Forge.person");
+    pub const FORGE_LINK_CLIENT: Path = Path::new("Forge.link_client");
     pub const FORGE_TAIL: Path = Path::new("Forge (tail)");
     pub const FORGE_NUMBER_LAST: Path = Path::new("ForgeNumber.last");
     pub const FORGE_NUMBER_TAIL: Path = Path::new("ForgeNumber (tail)");
@@ -5272,6 +5282,11 @@ pub mod paths {
     pub const KEPT_DOCUMENTS_COMMIT: Path = Path::new("KeptDocuments.commit");
     pub const KEPT_DOCUMENTS_STATE: Path = Path::new("KeptDocuments.state");
     pub const KEPT_DOCUMENTS_TAIL: Path = Path::new("KeptDocuments (tail)");
+    pub const PERSON_LINK_FORGE: Path = Path::new("PersonLink.forge");
+    pub const PERSON_LINK_PERSON: Path = Path::new("PersonLink.person");
+    pub const PERSON_LINK_USER: Path = Path::new("PersonLink.user");
+    pub const PERSON_LINK_AT: Path = Path::new("PersonLink.at");
+    pub const PERSON_LINK_TAIL: Path = Path::new("PersonLink (tail)");
     pub const VALUE_TAG: Path = Path::new("Value (tag)");
     pub const ROW_VALUE: Path = Path::new("Row.value");
     pub const ROW_VERSION: Path = Path::new("Row (version)");
@@ -23951,6 +23966,60 @@ impl Record for LandingBlamed {
     }
 }
 
+// Type: LandingTemperDir.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingTemperDir {
+    pub red: [u8; 32],
+    pub green: [u8; 32],
+}
+
+// Record: LandingTemperDir.
+impl LandingTemperDir {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 64;
+}
+
+impl Record for LandingTemperDir {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_TEMPER_DIR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingTemperDir")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingTemperDir")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.red, limits, out, paths::LANDING_TEMPER_DIR_RED)?;
+        field::write(field::Fixed::<32>, &self.green, limits, out, paths::LANDING_TEMPER_DIR_GREEN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            red: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_TEMPER_DIR_RED)?,
+            green: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_TEMPER_DIR_GREEN)?,
+        })
+    }
+}
+
 // Type: LandingLeave.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandingLeave {
@@ -23965,6 +24034,7 @@ pub enum LandingLeave {
     Dependency(LandingLeftChange),
     Fallback(LandingFallback),
     Blamed(LandingBlamed),
+    TemperDir(LandingTemperDir),
 }
 
 // Record: LandingLeave.
@@ -23981,7 +24051,8 @@ impl LandingLeave {
         skein_codec::bounds::Node::Named("LandingLeftChange"),
         skein_codec::bounds::Node::Named("LandingFallback"),
         skein_codec::bounds::Node::Named("LandingBlamed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        skein_codec::bounds::Node::Named("LandingTemperDir"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -24022,6 +24093,7 @@ impl Record for LandingLeave {
             Self::Dependency(value) => { field::put(out, &[8], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
             Self::Fallback(value) => { field::put(out, &[9], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
             Self::Blamed(value) => { field::put(out, &[10], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
+            Self::TemperDir(value) => { field::put(out, &[11], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -24039,7 +24111,8 @@ impl Record for LandingLeave {
             8 => Ok(Self::Dependency(LandingLeftChange::read(limits, reader)?)),
             9 => Ok(Self::Fallback(LandingFallback::read(limits, reader)?)),
             10 => Ok(Self::Blamed(LandingBlamed::read(limits, reader)?)),
-            11..=u8::MAX => Err(Problem { path: paths::LANDING_LEAVE_TAG, reason: skein_codec::Reason::Tag }),
+            11 => Ok(Self::TemperDir(LandingTemperDir::read(limits, reader)?)),
+            12..=u8::MAX => Err(Problem { path: paths::LANDING_LEAVE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -30230,6 +30303,7 @@ pub struct Forge {
     pub asked: bool,
     pub first: Option<FirstIntent>,
     pub person: Option<ForgeLink>,
+    pub link_client: Option<Box<[u8]>>,
 }
 
 // Record: Forge.
@@ -30249,11 +30323,13 @@ impl Forge {
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("ForgeLink"),
         skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, forge_link_client_some) },
+        skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 79;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for Forge {
@@ -30289,6 +30365,7 @@ impl Record for Forge {
         field::write(field::Boolean, &self.asked, limits, out, paths::FORGE_ASKED)?;
         field::write(field::Optional { item: field::Nested }, &self.first, limits, out, paths::FORGE_FIRST)?;
         field::write(field::Optional { item: field::Nested }, &self.person, limits, out, paths::FORGE_PERSON)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.forge_link_client_some.min(CEILINGS.forge_link_client_some) } }, &self.link_client, limits, out, paths::FORGE_LINK_CLIENT)?;
         Ok(())
     }
 
@@ -30305,6 +30382,7 @@ impl Record for Forge {
             asked: field::read(field::Boolean, limits, reader, paths::FORGE_ASKED)?,
             first: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_FIRST)?,
             person: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_PERSON)?,
+            link_client: field::read(field::Optional { item: field::Bytes { limit: limits.forge_link_client_some.min(CEILINGS.forge_link_client_some) } }, limits, reader, paths::FORGE_LINK_CLIENT)?,
         })
     }
 }
@@ -48358,6 +48436,68 @@ impl Record for KeptDocuments {
     }
 }
 
+// Type: PersonLink.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PersonLink {
+    pub forge: u16,
+    pub person: u64,
+    pub user: u64,
+    pub at: u64,
+}
+
+// Record: PersonLink.
+impl PersonLink {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 26;
+}
+
+impl Record for PersonLink {
+    type Limits = Limits;
+    const TAIL: Path = paths::PERSON_LINK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PersonLink")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PersonLink")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U16, &self.forge, limits, out, paths::PERSON_LINK_FORGE)?;
+        field::write(field::U64, &self.person, limits, out, paths::PERSON_LINK_PERSON)?;
+        field::write(field::U64, &self.user, limits, out, paths::PERSON_LINK_USER)?;
+        field::write(field::U64, &self.at, limits, out, paths::PERSON_LINK_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            forge: field::read(field::U16, limits, reader, paths::PERSON_LINK_FORGE)?,
+            person: field::read(field::U64, limits, reader, paths::PERSON_LINK_PERSON)?,
+            user: field::read(field::U64, limits, reader, paths::PERSON_LINK_USER)?,
+            at: field::read(field::U64, limits, reader, paths::PERSON_LINK_AT)?,
+        })
+    }
+}
+
 // Type: Value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Value {
@@ -48421,6 +48561,7 @@ pub enum Value {
     PendingOfferDocuments(PendingOfferDocuments),
     Escalation(Escalation),
     RepositoryRevision(RepositoryRevision),
+    PersonLink(PersonLink),
 }
 
 // Record: Value.
@@ -48493,7 +48634,8 @@ impl Value {
         skein_codec::bounds::Node::Named("PendingOfferDocuments"),
         skein_codec::bounds::Node::Named("Escalation"),
         skein_codec::bounds::Node::Named("RepositoryRevision"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66] },
+        skein_codec::bounds::Node::Named("PersonLink"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -48583,6 +48725,7 @@ impl Record for Value {
             Self::PendingOfferDocuments(value) => { field::put(out, &[57], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::Escalation(value) => { field::put(out, &[58], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::RepositoryRevision(value) => { field::put(out, &[59], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::PersonLink(value) => { field::put(out, &[60], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -48649,7 +48792,8 @@ impl Record for Value {
             57 => Ok(Self::PendingOfferDocuments(PendingOfferDocuments::read(limits, reader)?)),
             58 => Ok(Self::Escalation(Escalation::read(limits, reader)?)),
             59 => Ok(Self::RepositoryRevision(RepositoryRevision::read(limits, reader)?)),
-            60..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            60 => Ok(Self::PersonLink(PersonLink::read(limits, reader)?)),
+            61..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -49096,6 +49240,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingStuckMember", nodes: LandingStuckMember::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckTrain", nodes: LandingStuckTrain::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckWake", nodes: LandingStuckWake::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingTemperDir", nodes: LandingTemperDir::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingTimeout", nodes: LandingTimeout::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingWaitGate", nodes: LandingWaitGate::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingWaitMember", nodes: LandingWaitMember::SHAPE },
@@ -49177,6 +49322,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PermissionValue", nodes: PermissionValue::SHAPE },
     skein_codec::bounds::Declaration { name: "PersonBrief", nodes: PersonBrief::SHAPE },
     skein_codec::bounds::Declaration { name: "PersonFact", nodes: PersonFact::SHAPE },
+    skein_codec::bounds::Declaration { name: "PersonLink", nodes: PersonLink::SHAPE },
     skein_codec::bounds::Declaration { name: "Phase", nodes: Phase::SHAPE },
     skein_codec::bounds::Declaration { name: "Place", nodes: Place::SHAPE },
     skein_codec::bounds::Declaration { name: "PlanItem", nodes: PlanItem::SHAPE },
@@ -49643,6 +49789,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_intent_addresses,
     CEILINGS.copy_intent_addresses_item,
     CEILINGS.forge_git_program_some,
+    CEILINGS.forge_link_client_some,
     CEILINGS.rule_pattern_segments,
     CEILINGS.landing_rule_gates,
     CEILINGS.landing_rule_approvals,

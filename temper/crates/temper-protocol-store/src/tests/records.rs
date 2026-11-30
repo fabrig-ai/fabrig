@@ -2175,6 +2175,54 @@ fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -
 }
 
 #[test]
+fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
+    use forge::history as h;
+    use temper_engine_domain_forge_landing as l;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let why = l::Leave::TemperDir { red: [7; 32], green: [2; 32] };
+    let forge::Stored::Landing(mut row) = landing_with_clock(None) else { panic!("landing fixture") };
+    row.landing.members = Box::new([l::Member {
+        round: Some(1),
+        unit: 0,
+        branch: b"temper/1/l61".as_slice().into(),
+        combined: Some(l::Combine::Merge),
+        recorded: false,
+        told: false,
+        judging: false,
+        leave_told: true,
+        left: Some(why),
+        change: 51,
+        repository: l::Repository { forge: 1, repository: 2 },
+        pull: 7,
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        candidate: Some([7; 32]),
+        gates: Box::new([]),
+        asked: None,
+        landed: None,
+    }]);
+    row.landing.last_left = Some(0);
+    let event = forge::Stored::HistoryEvent(h::Event {
+        project: 5,
+        number: 9,
+        at: Wall::from_nanos(17),
+        source_at: None,
+        change: 51,
+        repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+        landing: Some(h::InLanding { task: 61, round: 1, unit: 0 }),
+        head: Some([1; 32]),
+        base: None,
+        operation: 61,
+        attempt: 1,
+        what: h::What::Departed { line: h::Line::Landing, cause: h::Departure::Landing(why) },
+    });
+    for row in [forge::Stored::Landing(row), event] {
+        let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).expect("stored key");
+        assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+    }
+}
+
+#[test]
 fn landing_own_holds_keep_their_exact_reasons() {
     use temper_engine_domain_forge_landing as l;
     type HoldCase = (l::Hold, Option<&'static [u8]>, Option<&'static [u8]>, Option<&'static [u8]>);
@@ -2656,6 +2704,43 @@ fn forge_record_round_trips_every_mode_and_state() {
             }
         }
     }
+}
+
+#[test]
+fn person_link_round_trips_and_requires_a_person_and_user() {
+    use crate::v25 as w;
+    let row = forge::PersonLink { forge: 1, person: 4, user: 7, at: u64::MAX };
+    new_family_round_trip(&forge::Stored::PersonLink(row));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    for (person, user) in [(0, 7), (4, 0)] {
+        let bytes = w::Row { value: w::Value::PersonLink(w::PersonLink { forge: 1, person, user, at: 0 }) }
+            .encode(&w::CEILINGS)
+            .expect("wire permits any u64");
+        assert_eq!(records::decode(&bytes, &bounds), Err(crate::Undecodable::Malformed));
+    }
+}
+
+#[test]
+fn a_forge_link_client_must_be_one_to_255_printable_non_space_ascii_bytes() {
+    use crate::v25 as w;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let mut row = fixtures::forge_record();
+    let valid = [b'~'; 255];
+    for client in [None, Some(b"!".as_slice()), Some(valid.as_slice())] {
+        row.link_client = match client {
+            Some(client) => Some(Box::from(client)),
+            None => None,
+        };
+        new_family_round_trip(&forge::Stored::Forge(row.clone()));
+    }
+    for client in [b"".as_slice(), b"a b", b"a\t", b"a\x7f", b"a\x80"] {
+        row.link_client = Some(client.into());
+        let bytes = records::encode(&forge::Stored::Forge(row.clone()));
+        assert_eq!(records::decode(&bytes, &bounds), Err(crate::Undecodable::Malformed), "{client:?}");
+    }
+    let mut wire = crate::generated::store::forge_to_record(&row).expect("fixture");
+    wire.link_client = Some(Box::new([b'~'; 256]));
+    (w::Row { value: w::Value::Forge(wire) }).encode(&w::CEILINGS).expect_err("client past 255 bytes");
 }
 
 #[test]
@@ -3152,7 +3237,7 @@ fn each_setup_intent_round_trips_in_its_forge_record() {
 }
 
 #[test]
-fn a_forge_written_without_sample_decodes_with_false() {
+fn a_forge_written_without_sample_or_link_client_decodes_with_defaults() {
     let mut family = None;
     for candidate in crate::OWNER_SET.families {
         if candidate.name == "temper-store" {
@@ -3160,13 +3245,15 @@ fn a_forge_written_without_sample_decodes_with_false() {
         }
     }
     let family = family.unwrap();
-    let before = family.current.replace(" sample: bool = false", "");
+    let before =
+        family.current.replace(" sample: bool = false", "").replace(" link_client: option bytes 255 = none", "");
     assert_ne!(before, family.current);
     let old = skein_codec::schema::parse(before.as_bytes()).unwrap();
     let new = skein_codec::schema::parse(family.current.as_bytes()).unwrap();
     let mut row = fixtures::forge_record();
     let Some(forge::FirstIntent::Empty(first)) = &mut row.first else { panic!("empty fixture intent") };
     first.sample = true;
+    row.link_client = Some(b"client".as_slice().into());
     let mut bytes = records::encode(&forge::Stored::Forge(row.clone()));
     let mut work = skein_codec::layout::Workspace::new();
     // Removing the sample flag and defaulting it to false cannot grow the row.
@@ -3187,6 +3274,7 @@ fn a_forge_written_without_sample_decodes_with_false() {
     }
     let Some(forge::FirstIntent::Empty(first)) = &mut row.first else { panic!("empty fixture intent") };
     first.sample = false;
+    row.link_client = None;
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     assert_eq!(records::decode(&bytes, &bounds), Ok(forge::Stored::Forge(row)));
 }

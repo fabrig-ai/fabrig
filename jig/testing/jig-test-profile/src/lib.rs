@@ -375,6 +375,7 @@ pub fn config(seed: u64) -> root::Config {
             charter_capabilities: None,
             charter_room: None,
             kept_starts: Box::new([]),
+            procedure_takes: Box::new([]),
             person_answers: false,
 
             deployment: [31; 16],

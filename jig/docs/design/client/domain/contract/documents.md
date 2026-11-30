@@ -20,7 +20,7 @@
     8), their role there and their pool, and `members`, a mark of the
     project's members and their roles that moves `me` when either changes;
     what waits for them, counted exactly (questions, proposals,
-    escalations, person tasks), and their updates unread, counted up to
+    escalations, person tasks, words), and their updates unread, counted up to
     a limit; their read position over results; each project's merged
     templates (`requests.md`, 6), and for each with one a `resolved_default: LlmChoice`
     beside them (`defaults`, by the template's number), separate from its
@@ -86,7 +86,8 @@
     (`requests.md`, 2), to what fits; its fields
     (`requests.md`, 2): tracked and priority, label, flags, when it was made
     (`made`, its record's `created_at`), last activity, what it
-    waits on, and its waits with their count; the LLM choice its next run takes, what it was given or, given
+    waits on, and its waits with their count; its received questions with
+    their count (below, *Its waits*); the LLM choice its next run takes, what it was given or, given
     none, what its check would take now (`../../../domain/accounts-uses.md`, 1.3):
     its `later`, when present, as the choice's main and sub-agents with
     `later` none, once the task's reasons hold no `first` and its charter's
@@ -199,9 +200,18 @@
     (`../../../domain/engine/settings-proposals.md`, 1). `shows_in(project)` holds where `project` or
     `projects` names it; the `inbox` read's project filter is the same rule,
     and so is an inbox watched by project, whose rows carry their cards and
-    parts (`cards.md`);
-  - *a proposal, an escalation, a question, a person task, a result:* each
-    object whole, a proposal of settings naming its `projects`, empty for one of
+    parts (`cards.md`). Words for them are a need, `words`, naming the
+    task holding them and the message's number
+    (`../../../domain/people/README.md`, 5), marked read by a `Seen`
+    over that task's words (`requests.md`, 2). A client at an earlier
+    layout of jig's wire never meets one: its hello finds the engine's
+    layout another, and it is out of date, sending nothing until it
+    updates as its application says
+    (`../../../protocol/client/versions.md`, 1);
+  - *a proposal, an escalation, a question, a person task, words, a result:* each
+    object whole, words with their sender, the task they were addressed
+    to where they passed up, their time and their text cut as a
+    question's is, a proposal of settings naming its `projects`, empty for one of
     the deployment's (`../../../domain/engine/settings-proposals.md`, 1), with the acts the party may make on it and what each
     would do; a question's words within the document's text bound, cut
     at a character's boundary and saying so (3), their whole in the
@@ -327,6 +337,21 @@ result and the desired cleanup state. Bounded diagnostics say when cut.
   waits on is their summary, as the engine computes it. A party's entry
   names its kind and its number: the question's, the proposal's, the
   escalation's revision or the person task's own.
+  - *A deferral:* a wait for a question carries its holder's deferral,
+    `deferral: Option<WaitDeferral>`, `WaitDeferral { until: DeferUntil,
+    words: Text, since: Wall }`, `DeferUntil` one of `Answer { question
+    }`, `Task { task }` and `At { at }`, none where its holding keeps
+    none (`../../../domain/engine/waits.md`, 2). The wire's member is an
+    option with its default, none, so a record kept at the layout before
+    it reads as the wait without it. A client at that layout is refused
+    at its hello and reloads, as at every layout change
+    (`../../../protocol/client/versions.md`, 1): clients are not bridged
+    (its 2).
+  - *Received questions:* a task's document carries, apart from its own
+    waits, its askers' waits for the questions it holds, `received:
+    List<Wait>`, oldest first, within its lines, and `received_count`,
+    how many there are (`../../../domain/engine/waits.md`, 4). The wire's
+    members default to an empty list and 0.
 - **Its last activity** is when it last heard words, replied, or had a
   delegate end: a wall time, kept on every task, by which lists order.
 

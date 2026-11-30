@@ -50,6 +50,8 @@ pub enum EntryKind {
     Reply { message: u64 },
     /// A committed reply belonging to one conversation's independent read position.
     ChatReply { message: u64 },
+    /// A numbered message held for its person.
+    Words { message: u64 },
 }
 
 /// Immutable proposal maker identity (client/domain/contract/requests.md, section 2).
@@ -668,6 +670,10 @@ pub enum Refusal {
         tasks: Box<[u64]>,
         more: u32,
     },
+    /// The application's root refused a new or changed role for this party.
+    NotAPerson {
+        party: u64,
+    },
 }
 
 /// Why a batch member is not well formed.
@@ -1056,6 +1062,8 @@ pub enum Seen {
     Results { through: u64 },
     /// Replies of one conversation through this position.
     Conversation { task: u64, through: u64 },
+    /// Words held at one task, through this message number.
+    Words { task: u64, through: u64 },
 }
 
 /// The current revision of a changed decision subject.

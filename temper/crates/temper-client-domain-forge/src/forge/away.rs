@@ -284,6 +284,9 @@ fn answered(record: &Family, limits: Limits) -> Option<Answer> {
         | w::Outcome::Started(_)
         | w::Outcome::WorkRefused(_)
         | w::Outcome::Unread
+        | w::Outcome::LinkClientKept
+        | w::Outcome::Linked(_)
+        | w::Outcome::LinkRefused(_)
         | w::Outcome::WorkMoved(_)
         | w::Outcome::EndRefused(_)
         | w::Outcome::MakeKept

@@ -20,7 +20,9 @@ mod refusals;
 mod ways;
 mod work;
 pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
-pub(crate) use history::{history_cursor_to_domain, history_cursor_to_record, priority_to_record};
+pub(crate) use history::{
+    history_cursor_to_domain, history_cursor_to_record, history_departure_to_record, priority_to_record,
+};
 pub(crate) use landing_views::{prefix_gate_to_record, train_to_record};
 pub use ways::ways_panel;
 pub(crate) use ways::{
@@ -211,6 +213,7 @@ pub fn to_root(
                 value @ (w::Request::Connect(_)
                 | w::Request::Replace(_)
                 | w::Request::Install(_)
+                | w::Request::LinkClient(_)
                 | w::Request::Accept(_)) => {
                     let request = match value {
                         w::Request::Connect(value) => {
@@ -252,6 +255,9 @@ pub fn to_root(
                             }
                         }
                         w::Request::Replace(value) => forge::Ask::Replace { forge: value.forge },
+                        w::Request::LinkClient(value) => {
+                            forge::Ask::LinkClient { forge: value.forge, client: value.client }
+                        }
                         w::Request::Accept(value) => {
                             let Some(installation) = core::num::NonZeroU64::new(value.installation) else {
                                 return Err(Box::new(kit::Event::Application(kit::FromApplication::Undecodable {
@@ -288,6 +294,7 @@ pub fn to_root(
                         | w::Request::TryAccount(_)
                         | w::Request::Dismiss(_)
                         | w::Request::AddDevice(_)
+                        | w::Request::LinkAccount(_)
                         | w::Request::RemoveDevice(_)
                         | w::Request::SetAway(_)
                         | w::Request::Overturn(_)
@@ -444,6 +451,20 @@ pub fn to_root(
                         digest,
                         carried,
                         request: root::Application::Looked { project: value.project },
+                    }));
+                }
+                w::Request::LinkAccount(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::LinkAccount(forge::LinkAccount {
+                            forge: value.forge,
+                            code: value.code,
+                        }),
                     }));
                 }
                 w::Request::AddDevice(value) => {
@@ -1069,6 +1090,7 @@ pub fn answer(
             | root::ApplicationAnswer::Connect(forge::ConnectAnswer::Refused(why))
             | root::ApplicationAnswer::Install(forge::InstallAnswer::Refused(why)),
         ) => w::Outcome::ConnectRefused(w::ConnectRefused { why: maps::forge_refusal_to_record(&why) }),
+        Some(root::ApplicationAnswer::LinkAccount(answer)) => link_answer(answer),
         Some(root::ApplicationAnswer::StartPlayground(answer)) => start_answer(answer, limits)?,
         Some(root::ApplicationAnswer::RemoveForge(forge::RemoveAnswer::Removed)) => w::Outcome::Removed,
         Some(root::ApplicationAnswer::RemoveForge(forge::RemoveAnswer::Refused(why))) => {
@@ -1086,6 +1108,21 @@ pub fn answer(
     };
     let answer = w::Answer { outcome };
     answer.encode(limits).ok()
+}
+fn link_answer(answer: forge::LinkAccountAnswer) -> w::Outcome {
+    match answer {
+        forge::LinkAccountAnswer::ClientKept => w::Outcome::LinkClientKept,
+        forge::LinkAccountAnswer::Link(forge::LinkStartAddress(address)) => w::Outcome::Link(w::Link { address }),
+        forge::LinkAccountAnswer::Linked { forge, user, login, host, was, from } => {
+            w::Outcome::Linked(w::Linked { forge, user, login, host, was, from })
+        }
+        forge::LinkAccountAnswer::ForgeRefused(why) => {
+            w::Outcome::ConnectRefused(w::ConnectRefused { why: maps::forge_refusal_to_record(&why) })
+        }
+        forge::LinkAccountAnswer::Refused(why) => {
+            w::Outcome::LinkRefused(w::LinkRefused { why: maps::link_refusal_to_record(&why) })
+        }
+    }
 }
 fn start_answer(answer: forge::StartAnswer, limits: &w::Limits) -> Option<w::Outcome> {
     let value = match answer {

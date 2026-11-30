@@ -187,6 +187,7 @@ fn room(refusal: &Refusal) -> Option<CapacityCause> {
             | LimitKind::Service => None,
         },
         Refusal::NotRequester { .. }
+        | Refusal::NotAPerson { .. }
         | Refusal::Recipe { .. }
         | Refusal::Judged { .. }
         | Refusal::Forgotten { .. }

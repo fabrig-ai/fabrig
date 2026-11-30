@@ -405,6 +405,7 @@ fn entry(
 fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
     match group {
         InboxGroup::Proposals => (Word::Proposal, look::KIND_PROPOSAL),
+        InboxGroup::Words => (Word::Message, look::KIND_REPLY),
         InboxGroup::Questions => (Word::Question, look::KIND_QUESTION),
         InboxGroup::Escalations => (Word::Held, look::KIND_HELD),
         InboxGroup::PersonTasks => (Word::PersonTask, look::KIND_PERSON_TASK),
@@ -539,7 +540,8 @@ fn has_facts(page: &ReadValue) -> bool {
         ReadValue::Proposal(_) => true,
         ReadValue::Task(task) => task.hold.is_some(),
         ReadValue::Escalation(_) => return false,
-        ReadValue::Question(_)
+        ReadValue::Words(_)
+        | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
         | ReadValue::Settings(_)
@@ -574,6 +576,12 @@ fn title(b: &mut Builder, value: &[u8]) {
 }
 fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
     match page {
+        ReadValue::Words(message) => {
+            text(b, Role::Paragraph, message.words.bytes());
+            if message.words.cut {
+                crate::cards::status(b, words, crate::cards::P::Cut, &[]);
+            }
+        }
         ReadValue::Question(question) => {
             text(b, Role::Paragraph, &card_words(page));
             if question.words.cut {
@@ -633,9 +641,11 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words) {
 
 fn card_time(b: &mut Builder, card: &Card, row: Option<&InboxEntry>, words: &Words, times: &mut Times) {
     let (at, wait) = match card.group {
-        InboxGroup::Proposals | InboxGroup::Questions | InboxGroup::Escalations | InboxGroup::PersonTasks => {
-            (card_since(card, row), true)
-        }
+        InboxGroup::Words
+        | InboxGroup::Proposals
+        | InboxGroup::Questions
+        | InboxGroup::Escalations
+        | InboxGroup::PersonTasks => (card_since(card, row), true),
         InboxGroup::Results | InboxGroup::Replies => {
             let Some(page) = &card.page else { return };
             (arrival(page, card.group == InboxGroup::Replies), false)
@@ -752,6 +762,7 @@ fn arrival(page: &ReadValue, reply: bool) -> Option<skein_lib::Wall> {
         | ReadValue::Turn(_)
         | ReadValue::Proposal(_)
         | ReadValue::Escalation(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::EndedPage(_)
@@ -800,6 +811,7 @@ fn update_body(b: &mut Builder, card: &Card, page: &ReadValue, words: &Words, bi
         | ReadValue::Turn(_)
         | ReadValue::Proposal(_)
         | ReadValue::Escalation(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::EndedPage(_)

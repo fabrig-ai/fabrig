@@ -617,12 +617,25 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
                 name.forge, name.repository
             )
         }
+        temper_engine_service::Note::PersonLink { forge, person, note } => {
+            use temper_engine_domain_forge::PersonLinkNote;
+            let words = match note {
+                PersonLinkNote::Linked { user } => format!("linked to user {user}"),
+                PersonLinkNote::Replaced { was, user } => format!("replaced user {was} with user {user}"),
+                PersonLinkNote::Taken { from, user } => format!("took user {user} from party {from}"),
+                PersonLinkNote::Writer { user } => format!("refused user {user}, temper's writer"),
+                PersonLinkNote::Full { user } => format!("refused user {user}, links full"),
+            };
+            format!("forge {forge}, party {person}: {words}\n")
+        }
         temper_engine_service::Note::ForgeLink { forge, note } => {
             let words = match note {
                 temper_engine_domain_forge::LinkNote::Gone => "their account is gone, the link kept",
                 temper_engine_domain_forge::LinkNote::Writer => "refused, temper's writer",
                 temper_engine_domain_forge::LinkNote::Replaced => "replaced",
                 temper_engine_domain_forge::LinkNote::Cleared => "cleared",
+                temper_engine_domain_forge::LinkNote::StartUnclaimed => "dropped unclaimed LinkStarted",
+                temper_engine_domain_forge::LinkNote::FinishUnclaimed => "dropped unclaimed LinkFinished",
             };
             format!("forge {forge}'s person: {words}\n")
         }

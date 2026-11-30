@@ -73,7 +73,7 @@ The operations as the client sends them are
 | `Decide` | the proposal or escalation waiting for them, as the requester of its tree or in a role the policy names; for an escalation, its hold's revision; for a proposal of settings, whether running work moves | accepted, if their authority covers it, and funded from their pool (../authority.md, section 9: a batch's tasks, an effect's price, the task an amendment or a widening changes), or, for a proposal of settings, by an owner of each item it names, funding nothing (../engine/settings-proposals.md, 1); rejected, with a reason; or passed up (../tasks/proposals.md) |
 | `Answer` | addressed to them or their role; a person task's revision as they saw it; for a person task, none of its dependencies pending (`README.md`, section 7) | an answer to a question, or a person task's result (`README.md`, section 7) |
 | `Take`, `HandBack` | a person task addressed to a role they hold | held by them, so no other answers it; or back to the role (`README.md`, section 7) |
-| `Seen` | the party themselves | their read position moved over results, or over one conversation's turns (`README.md`, section 5) |
+| `Seen` | the party themselves; for words, words held for them at the task it names | their read position moved over results, or over one conversation's turns; or the words held for them at one task, through a message number, taken from its inbox, so that their entries leave every inbox showing them and their room returns (`README.md`, section 5; ../tasks/messages.md, 5) |
 | a compound request | one project; each operation's own needs; within operations per request | its operations made in one decision, or none of them (below) |
 | adopt a resource, as a home or not; rename the project; change the policy, roles or services | owner; a name no other project holds, in shape (../model.md, 6.1) | the project changed (2) |
 | `ReissueService`, a service by its party's number, in the deployment's scope | owner in the deployment, or owner of every project whose roster holds the service; never the service itself; never in a compound request | the service's sign-ins ended, its party, roles and history kept; a new credential answered once (below) |
@@ -290,6 +290,15 @@ the policy is the project's own record, applied as above, and is no
 setting: it has no default, follows no revision and is never pinned;
 the revision that set it records it whole and the policy it replaced,
 so that restoring a version can set it back (../engine/settings.md, 10).
+
+Its owners set its roles as one roster, whole (`SetRoles`). An
+application's root may judge one before the core decides it, as only
+its own state can (../engine/peers.md, 5): where a holding gives a
+party a role it didn't hold in the project, or another one, and the
+root holds that party no person there, the roster is refused *not a
+person*, naming the party (`../../client/domain/contract/answers.md`,
+1), and nothing of it is set. A holding kept as it was, and a party
+left out, are never refused so.
 
 A project made after the first start (`MakeProject`, 1) is made in
 the decision that admits the request, in one commit with its answer:

@@ -67,7 +67,7 @@ fn a_public_kind_above_the_ceiling_names_answer_bytes() {
         &config.jig,
         &config.clients,
         &crate::tests::fixtures::seeds(),
-        &config.limits.root.journal,
+        &config.limits,
         None,
         None,
         &[],

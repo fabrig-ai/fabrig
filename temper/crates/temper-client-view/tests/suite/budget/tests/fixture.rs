@@ -101,7 +101,7 @@ pub fn me() -> w::Me {
     me.deployment_role = Some(w::HeldRole::Owner);
     me.retention = Duration::from_secs(3600);
     me.needs_total = 1;
-    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1 };
+    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1, words: 0 };
     me.updates = w::Count { value: 0, limited: false };
     let templates = [
         template(jig_client::shapes::GOAL, "goal", GOALS, true),

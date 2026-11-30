@@ -794,7 +794,7 @@ fn question_story(answered: bool) {
             words: b"Keep the source behavior?".as_slice().into(),
         },
     );
-    let Some(engine::CallAnswer::Sent { message: q, deferred: false }) = world.answers.last().cloned() else {
+    let Some(engine::CallAnswer::Sent { message: q, deferred: false, .. }) = world.answers.last().cloned() else {
         panic!("question sent: {:?}", world.answers)
     };
     for _ in 0..TICKS {

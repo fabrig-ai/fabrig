@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Overflow, Writer, bytes};
 
 /// One fault, on a line from one or at zero for a whole path.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Fault {
     pub path: Box<[u8]>,
     pub line: u32,

@@ -114,8 +114,8 @@ pub use crate::{
     start::{Census, HeldLimit, Linked, ReadResults, Restore, RestoreRange, restore_cursor},
     stored::{
         CallKey, CallPart, CallRecord, CallRefusal, CallReplay, CoreKey, CoreRecord, CurrentWindow,
-        EscalationDecisionRecord, Key, Made, PartKey, PartRecord, ProposalDecisionRecord, Record, RefusalContext,
-        Restored, RunProof, TerminalRecord, TurnProof, TurnRecord,
+        EscalationDecisionRecord, Key, Made, MessagePass, PartKey, PartRecord, ProposalDecisionRecord, Record,
+        RefusalContext, Restored, RunProof, TerminalRecord, TurnProof, TurnRecord,
     },
     translate::{
         authority_to_people, pattern_to_people, people_authority, requirement_to_authority, task_authority,
@@ -134,7 +134,7 @@ use vocabulary::{CoreEvent, Output};
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
     PartFailure, PartInputs, PartsAsk, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart, RunSources,
-    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitKind, WaitObject, Waits,
+    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits,
 };
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,
@@ -558,6 +558,7 @@ impl Core {
                 )
                 .with_project_charter_capacity(limits.authority.projects);
                 tasks.set_kept_starts(config.kept_starts);
+                tasks.set_procedure_takes(admission::messages::with_builtin_procedures(config.procedure_takes));
                 tasks
             },
             project_charter_sets: Map::with_capacity(

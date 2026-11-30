@@ -152,6 +152,7 @@ pub use landing_log::LOGGED_TITLE_BYTES;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::limits;
 mod link;
+mod link_account;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod making;
 pub use making::{
@@ -187,7 +188,7 @@ pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
-pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, Signers};
+pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, Signers, WakeRoom};
 #[cfg(test)]
 mod fuzzy;
 #[cfg(test)]

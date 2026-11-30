@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_domain_core::Core;
 use jig_domain_people as people;
-use skein_lib::{Decimal, List};
+use skein_lib::{Decimal, List, Map};
 use temper_engine_domain_forge::{self as forge, Signers, settings};
 
 /// Who a forge's user is in a project: the one lookup, by forge and user
@@ -17,11 +17,9 @@ pub fn forge_person(
     forge: u16,
     user: u64,
 ) -> Option<(u64, people::Role)> {
-    if let Some(link) = connector.link(forge)
-        && link.user == user
-    {
-        let role = people.role(link.person, project)?;
-        return Some((link.person, role));
+    if let Some(person) = connector.linked_person(forge, user) {
+        let role = people.role(person, project)?;
+        return Some((person, role));
     }
     people.role_for_identity(forge::user_key(forge, user), project)
 }
@@ -35,9 +33,9 @@ pub fn person_forge_user(
     forge: u16,
     person: u64,
 ) -> Option<u64> {
-    let user = match connector.link(forge) {
-        Some(link) if link.person == person => link.user,
-        Some(_) | None => {
+    let user = match connector.linked_user(forge, person) {
+        Some(user) => user,
+        None => {
             let identity = people.identity(person)?;
             let (identity_forge, user) = forge::key_user(&identity.key)?;
             if identity_forge != forge {
@@ -248,9 +246,19 @@ fn fake_approval_words(project: u32) -> Box<[u8]> {
     words.into_boxed()
 }
 
-/// Why a writable forge cannot supply a project owner for sign-off, if any.
+/// Why a project's writable forge cannot supply an owner for sign-off, omitting signable pairs.
 #[must_use]
-pub fn unavailable_signers(
+pub fn signer_gaps(core: &Core, connector: &forge::Domain, pairs: &Map<(u32, u16), &[u8]>) -> Map<(u32, u16), Signers> {
+    let mut gaps = Map::with_capacity(pairs.len());
+    for (&(project, forge), &host) in pairs {
+        if let Some(reason) = unavailable_signers(&core.people, connector, project, forge, host) {
+            gaps.insert((project, forge), reason).expect("at most one reason per writable forge");
+        }
+    }
+    gaps
+}
+
+fn unavailable_signers(
     people: &people::Domain,
     connector: &forge::Domain,
     project: u32,
@@ -264,24 +272,4 @@ pub fn unavailable_signers(
     } else {
         None
     }
-}
-
-/// Refuse sign-off when a writable forge has no eligible project owner.
-#[must_use]
-pub fn sign_off_refusal(core: &Core, connector: &forge::Domain, project: u32) -> Option<Box<[u8]>> {
-    for (forge, host) in connector.writable_forges(project) {
-        match unavailable_signers(&core.people, connector, project, forge, host) {
-            Some(Signers::Playground) => {
-                return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
-            }
-            Some(Signers::NoOwner(host)) => {
-                return Some(skein_lib::bytes::concat(&[
-                    b"temper_dir_sign_off: no eligible project owner on forge ",
-                    &host,
-                ]));
-            }
-            Some(Signers::Owners) | None => {}
-        }
-    }
-    None
 }

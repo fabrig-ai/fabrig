@@ -15,6 +15,7 @@ pub struct Needs {
     pub proposals: u32,
     pub escalations: u32,
     pub person_tasks: u32,
+    pub words: u32,
 }
 
 /// A named task wherever a page mentions it.
@@ -90,6 +91,9 @@ pub struct Task {
     pub waits: List<super::Wait>,
     /// All of the task's waits, including those beyond the line limit.
     pub wait_count: u32,
+    /// The askers' waits for questions this task holds, within the document's lines.
+    pub received: List<super::Wait>,
+    pub received_count: u32,
     pub chip: Chip,
     /// The actual goal this task serves, including itself when it is a goal.
     pub goal: Option<u64>,
@@ -386,6 +390,16 @@ pub struct Question {
     pub ending: Option<Ending>,
 }
 
+/// A numbered words message held at `task`, addressed to `addressed`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Words {
+    pub task: u64,
+    pub message: u64,
+    pub addressed: u64,
+    pub from: super::Requester,
+    pub at: Wall,
+    pub words: DocumentText,
+}
 /// A numeric person identity with an optional supplied display name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TakenBy {
@@ -507,6 +521,8 @@ pub struct ImpactCounts {
 pub enum InboxGroup {
     /// Questions.
     Questions,
+    /// Words held for the person.
+    Words,
     /// Proposals.
     Proposals,
     /// Held tasks.

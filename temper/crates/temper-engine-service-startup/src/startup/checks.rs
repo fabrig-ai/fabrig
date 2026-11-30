@@ -20,11 +20,15 @@ fn charter_path(engine: &config::Engine, index: usize) -> Path {
     name.put(number.as_bytes()).expect("setting number counted");
     Path::root().member(&name.finish())
 }
-/// Each default charter passes both room checks before the core admits work
-/// (temper/docs/design/domain/agent/room.md, 4.1).
-pub fn room(engine: &config::Engine, host: domain::room::HostPart, problems: &mut Problems) {
+/// Each default charter passes both room checks with its resolved models before
+/// the core admits work (temper/docs/design/domain/agent/room.md, 4.1).
+pub fn room(engine: &config::Engine, run_bytes: u32, host: domain::room::HostPart, problems: &mut Problems) {
+    // Temper supplies the core's run_bytes from its journal carrier.
+    let limits = jig_domain_core::Limits { run_bytes, ..engine.limits.core };
     for (index, charter) in engine.charters.iter().enumerate() {
-        if let Err(refusal) = host.check(charter) {
+        if let Some(charter) = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits)
+            && let Err(refusal) = host.check(&charter)
+        {
             problems.push(charter_path(engine, index), What::Half(crate::startup::EngineWhat::Room(refusal)));
         }
     }
@@ -967,6 +971,7 @@ fn map_value(refused: crate::store::Refusal) -> Option<(u32, u32)> {
 fn task_store_refusal(engine: &config::Engine, refused: crate::store::Refusal) -> Problems {
     if let Some((needs, has)) = map_value(refused)
         && let Some(codec) = jig_protocol_store::codec::tasks::limits(&engine.limits.core.tasks)
+        && let codec = jig_protocol_store::codec::tasks::admitted_limits(&codec)
         && jig_protocol_store::tasks_v13::Row::encoded_bound(&codec) == Some(u64::from(needs))
         && task_record_binds(&codec)
     {

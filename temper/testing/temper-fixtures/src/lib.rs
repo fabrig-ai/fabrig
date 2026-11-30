@@ -8,6 +8,7 @@ pub mod landing_story;
 pub mod memory_literal;
 pub mod milestones;
 pub mod ports;
+pub mod tool_documents;
 
 #[doc(hidden)]
 pub mod testing {

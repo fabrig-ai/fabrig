@@ -667,6 +667,7 @@ fn decide_act(
                         at: env.wall,
                         hits: 1,
                         eligible: false,
+                        passed: None,
                     },
                 },
             })));
@@ -800,6 +801,7 @@ fn decide_act(
                         }
                         jig_domain_people::Refusal::Forgotten { .. }
                         | jig_domain_people::Refusal::NotRequester { .. }
+                        | jig_domain_people::Refusal::NotAPerson { .. }
                         | jig_domain_people::Refusal::Recipe { .. }
                         | jig_domain_people::Refusal::Judged { .. }
                         | jig_domain_people::Refusal::Stale { .. }

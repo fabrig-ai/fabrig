@@ -446,6 +446,7 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });

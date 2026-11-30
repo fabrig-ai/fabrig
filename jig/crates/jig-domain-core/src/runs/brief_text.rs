@@ -212,17 +212,30 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
 }
 
 const WAITING_OPENING: &[u8] = b"Questions asked of you, still open, oldest first:\n";
+const ANSWERS_OPENING: &[u8] = b"Answers to your questions, not yet recorded, oldest first:\n";
 const WORDS_OPENING: &[u8] = b"Words sent to you, not yet recorded, oldest first:\n";
 
-fn question_heading(question: &tasks::WaitingQuestion) -> Box<[u8]> {
+fn question_heading(core: &Core, question: &tasks::WaitingQuestion) -> Box<[u8]> {
     let asker = Decimal::of(question.open.asker);
     let number = Decimal::of(question.open.number);
     let label = if question.passed_up { b" asks (passed-up question ".as_slice() } else { b" asks (question " };
+    let pass = match core.tasks.question_ticket(question.open.asker, question.open.number) {
+        Some(ticket) => ticket.passed,
+        None => None,
+    };
+    let addressed = Decimal::of(if let Some(passed) = pass { passed.task } else { 0 });
+    let (pass, addressed) = if pass.is_some() {
+        (b", passed from task ".as_slice(), addressed.as_bytes())
+    } else {
+        (b"".as_slice(), b"".as_slice())
+    };
     let heading = [
         b"Task ".as_slice(),
         asker.as_bytes(),
         label,
         number.as_bytes(),
+        pass,
+        addressed,
         b"); answer with message target=",
         asker.as_bytes(),
         b", form=answer, question=",
@@ -264,34 +277,41 @@ fn deferral_line(writer: &mut Writer, prefix: &[u8], deferral: &tasks::QuestionD
     }
 }
 
-fn words_heading(word: &tasks::Word) -> Box<[u8]> {
+fn kept_message(text: &mut WaitingText, word: &tasks::Word, question: Option<u64>) {
     let (label, sender) = match word.from {
         tasks::Party::Person(number) => (b"Person ".as_slice(), number),
         tasks::Party::Task(number) => (b"Task ".as_slice(), number),
-        tasks::Party::Deployment { .. } => unreachable!("deployment words are never kept unrecorded"),
+        tasks::Party::Deployment { .. } => unreachable!("deployment sends neither directing words nor answers"),
     };
-    let sender = Decimal::of(sender);
+    text.put(label);
+    text.put(Decimal::of(sender).as_bytes());
+    if let Some(question) = question {
+        text.put(b" answered your question ");
+        text.put(Decimal::of(question).as_bytes());
+    } else {
+        text.put(b" wrote");
+    }
     let number = Decimal::of(word.number);
-    let parts = [
-        label,
-        sender.as_bytes(),
-        b" wrote (message ",
+    let addressed = Decimal::of(if let Some(passed) = word.passed { passed.task } else { 0 });
+    let (pass, name) = if word.passed.is_some() {
+        (b", passed from task ".as_slice(), addressed.as_bytes())
+    } else {
+        (b"".as_slice(), b"".as_slice())
+    };
+    for part in [
+        b" (message ".as_slice(),
         number.as_bytes(),
+        pass,
+        name,
         b"); once it is in a spec or a note, mark_read messages=[",
         number.as_bytes(),
         b"], or name ",
         number.as_bytes(),
         b" in that note's records:\n",
-    ];
-    let mut length = 0_usize;
-    for part in parts {
-        length = length.checked_add(part.len()).expect("bounded words heading");
+    ] {
+        text.put(part);
     }
-    let mut writer = Writer::new(length);
-    for part in parts {
-        writer.put(part).expect("measured words heading");
-    }
-    writer.finish()
+    text.line(&word.words);
 }
 
 fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
@@ -323,94 +343,93 @@ fn waiting_text(
     if questions.is_empty() && unrecorded.is_empty() {
         return BriefRead::Got(Box::new([]));
     }
-    let opening = if questions.is_empty() { b"".as_slice() } else { WAITING_OPENING };
-    let separator = if questions.is_empty() || unrecorded.is_empty() { b"".as_slice() } else { b"\n" };
-    let words_opening = if unrecorded.is_empty() { b"".as_slice() } else { WORDS_OPENING };
-    let mut length = opening.len();
-    for question in questions {
-        let Some(words) = core.open_question_words(question.open) else { return BriefRead::Failed };
-        length = length
-            .checked_add(question_heading(question).len())
-            .expect("bounded headings")
-            .checked_add(words.len())
-            .expect("bounded question words")
-            .checked_add(usize::from(!words.ends_with(b"\n")))
-            .expect("question newline");
+    let mut measure = WaitingText { prefix: Writer::measure(skein_lib::usize_of(bytes)), left: 0 };
+    if render_waiting(core, questions, unrecorded, &mut measure).is_none() {
+        return BriefRead::Failed;
     }
-    length = length
-        .checked_add(separator.len())
-        .expect("waiting separator")
-        .checked_add(words_opening.len())
-        .expect("bounded words opening");
+    let mut exact = WaitingText { prefix: Writer::new(measure.prefix.written()), left: 0 };
+    render_waiting(core, questions, unrecorded, &mut exact).expect("measured waiting text");
+    BriefRead::Got(Box::new([BriefFragment { bytes: exact.prefix.finish(), left: measure.left }]))
+}
+
+struct WaitingText {
+    prefix: Writer,
+    left: u64,
+}
+
+impl WaitingText {
+    fn put(&mut self, bytes: &[u8]) {
+        // Once any byte is cut, do not fill the gap with bytes from a later part.
+        let kept = if self.left == 0 {
+            let prefix = skein_lib::bytes::utf8_prefix(bytes, self.prefix.room());
+            self.prefix.put(prefix).expect("waiting prefix fits");
+            prefix.len()
+        } else {
+            0
+        };
+        let cut = bytes.len().checked_sub(kept).expect("kept prefix of this part");
+        self.left = self.left.checked_add(u64::try_from(cut).expect("usize fits u64")).expect("bounded waiting text");
+    }
+
+    fn line(&mut self, words: &[u8]) {
+        self.put(words);
+        if !words.ends_with(b"\n") {
+            self.put(b"\n");
+        }
+    }
+
+    fn open(&mut self, opening: &[u8]) {
+        if self.prefix.written() > 0 || self.left > 0 {
+            self.put(b"\n");
+        }
+        self.put(opening);
+    }
+}
+
+fn render_waiting(
+    core: &Core,
+    questions: &List<tasks::WaitingQuestion>,
+    unrecorded: &[tasks::Word],
+    text: &mut WaitingText,
+) -> Option<()> {
+    if !questions.is_empty() {
+        text.open(WAITING_OPENING);
+        for question in questions {
+            let words = core.open_question_words(question.open)?;
+            text.put(&question_heading(core, question));
+            text.line(words);
+        }
+    }
+    let mut answers_open = false;
     for word in unrecorded {
-        length = length
-            .checked_add(words_heading(word).len())
-            .expect("bounded words headings")
-            .checked_add(word.words.len())
-            .expect("bounded unrecorded words")
-            .checked_add(usize::from(!word.words.ends_with(b"\n")))
-            .expect("words newline");
-    }
-    let bound = length.min(skein_lib::usize_of(bytes));
-    let mut kept = skein_lib::bytes::utf8_prefix(opening, bound).len();
-    let mut cut = kept < opening.len();
-    for question in questions {
-        let words = core.open_question_words(question.open).expect("measured question words");
-        let heading = question_heading(question);
-        let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
-        for part in [heading.as_ref(), words, newline] {
-            if cut {
-                break;
+        use tasks::{MessageFamily, Spoken};
+        match tasks::message_family(&word.kind) {
+            MessageFamily::Spoken(Spoken::Answer { question }) => {
+                if !answers_open {
+                    text.open(ANSWERS_OPENING);
+                    answers_open = true;
+                }
+                kept_message(text, word, Some(question));
             }
-            let prefix = skein_lib::bytes::utf8_prefix(part, bound.checked_sub(kept).expect("bounded waiting text"));
-            kept = kept.checked_add(prefix.len()).expect("bounded waiting prefix");
-            cut = prefix.len() < part.len();
+            MessageFamily::Spoken(Spoken::Question | Spoken::Words)
+            | MessageFamily::Hint(_)
+            | MessageFamily::Slot(_)
+            | MessageFamily::Separate(_)
+            | MessageFamily::Result
+            | MessageFamily::Virtual => {}
         }
     }
-    for part in [separator, words_opening] {
-        if cut {
-            break;
-        }
-        let prefix = skein_lib::bytes::utf8_prefix(part, bound.checked_sub(kept).expect("bounded waiting text"));
-        kept = kept.checked_add(prefix.len()).expect("bounded waiting prefix");
-        cut = prefix.len() < part.len();
-    }
+    let mut words_open = false;
     for word in unrecorded {
-        let heading = words_heading(word);
-        let newline = if word.words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
-        for part in [heading.as_ref(), word.words.as_ref(), newline] {
-            if cut {
-                break;
+        if word.kind == tasks::MessageKind::Words {
+            if !words_open {
+                text.open(WORDS_OPENING);
+                words_open = true;
             }
-            let prefix = skein_lib::bytes::utf8_prefix(part, bound.checked_sub(kept).expect("bounded waiting text"));
-            kept = kept.checked_add(prefix.len()).expect("bounded waiting prefix");
-            cut = prefix.len() < part.len();
+            kept_message(text, word, None);
         }
     }
-    let mut exact = Writer::new(kept);
-    exact.put(skein_lib::bytes::utf8_prefix(opening, exact.room())).expect("bounded opening");
-    for question in questions {
-        let heading = question_heading(question);
-        let words = core.open_question_words(question.open).expect("measured words");
-        let newline = if words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
-        for part in [heading.as_ref(), words, newline] {
-            exact.put(skein_lib::bytes::utf8_prefix(part, exact.room())).expect("measured waiting text");
-        }
-    }
-    for part in [separator, words_opening] {
-        exact.put(skein_lib::bytes::utf8_prefix(part, exact.room())).expect("measured words opening");
-    }
-    for word in unrecorded {
-        let heading = words_heading(word);
-        let newline = if word.words.ends_with(b"\n") { b"".as_slice() } else { b"\n".as_slice() };
-        for part in [heading.as_ref(), word.words.as_ref(), newline] {
-            exact.put(skein_lib::bytes::utf8_prefix(part, exact.room())).expect("measured unrecorded words");
-        }
-    }
-    BriefRead::Got(Box::new([BriefFragment {
-        bytes: exact.finish(),
-        left: u64::try_from(length.checked_sub(kept).expect("waiting prefix")).expect("usize fits u64"),
-    }]))
+    Some(())
 }
 
 fn attempt_read(tries: tasks::Tries, invalid: Option<tasks::InvalidResult>, bytes: u32) -> BriefRead {
@@ -890,6 +909,7 @@ mod tests {
                         asked: tasks::Party::Task(first_holder),
                         line: row.activity,
                         offer: offer.take(),
+                        passed: None,
                     }]);
                 }
             } else {
@@ -906,6 +926,7 @@ mod tests {
                         at: Wall::from_nanos(1),
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                     tasks::Word {
                         number: 78,
@@ -915,6 +936,7 @@ mod tests {
                         at: Wall::from_nanos(2),
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                 ]);
             }

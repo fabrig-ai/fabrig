@@ -678,6 +678,7 @@ fn party_refusal(why: people::Refusal) -> parties::Refusal {
         | people::Refusal::Provider
         | people::Refusal::Recipe { .. }
         | people::Refusal::NotRequester { .. }
+        | people::Refusal::NotAPerson { .. }
         | people::Refusal::NotOffered
         | people::Refusal::NoEscalationHolder => parties::Refusal::NotOffered,
         people::Refusal::KeyConflict => parties::Refusal::KeyConflict,

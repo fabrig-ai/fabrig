@@ -3,7 +3,7 @@
 //! (testing-strategy.md, section 8).
 
 use std::collections::BTreeSet;
-use temper_engine_domain_world::roles::{Base, Settings, reroute_replayed};
+use temper_engine_domain_world::roles::{Base, NonPeople, Settings, reroute_replayed};
 
 #[test]
 fn twelve_small_role_histories_cover_each_holder_owner_order_and_atomic_cut() {
@@ -18,6 +18,7 @@ fn twelve_small_role_histories_cover_each_holder_owner_order_and_atomic_cut() {
             commit_delay: u32::try_from(seed % 3).expect("tiny store delay"),
             page_delay: u32::try_from((seed / 3) % 2).expect("tiny page delay"),
             facts: seed.is_multiple_of(2),
+            non_people: Some(NonPeople::Unheld),
             ..Settings::calm(9400 + seed, bases[base])
         };
         let world = reroute_replayed(settings, winner);

@@ -60,6 +60,7 @@ fn kept(client: &Borrowed<'_>, task: u64) -> Option<Chip> {
             Body::Ended(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)

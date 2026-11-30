@@ -185,7 +185,8 @@ pub fn need_words(need: &needs::Need<'_>, w: &Words) -> (Box<[u8]>, Box<[u8]>, c
             let title = if card.page.is_none() { super::ask::need_title(card, w) } else { asked.title };
             let kind = match asked.kind {
                 super::ask::Kind::Question => crate::shared::NeedKind::Question,
-                super::ask::Kind::Proposal
+                super::ask::Kind::Words
+                | super::ask::Kind::Proposal
                 | super::ask::Kind::Held
                 | super::ask::Kind::Funds { .. }
                 | super::ask::Kind::PersonTask => crate::shared::NeedKind::Other,

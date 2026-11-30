@@ -378,6 +378,7 @@ fn refusal(key: &Key, why: &Refusal) -> Result<(), RestoreCause> {
         }
         Refusal::Kept { pending } => within(key, RestoreBound::KeptPending, pending.len(), 64),
         Refusal::NotRequester { .. }
+        | Refusal::NotAPerson { .. }
         | Refusal::Recipe { .. }
         | Refusal::Judged { .. }
         | Refusal::SignInRedirect { .. }

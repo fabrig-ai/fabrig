@@ -476,6 +476,7 @@ fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 

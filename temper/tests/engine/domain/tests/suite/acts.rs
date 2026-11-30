@@ -56,6 +56,7 @@ fn moment(store: &mut Store, when: When) {
                 asked: tasks::Party::Task(7),
                 line: 1,
                 offer: None,
+                passed: None,
             }]);
         }
         let row = if when == When::ProducerEnded {

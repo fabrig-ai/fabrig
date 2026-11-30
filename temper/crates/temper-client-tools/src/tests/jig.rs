@@ -53,6 +53,7 @@ mod role;
 mod start_model;
 
 mod project_delete;
+pub(super) mod project_role;
 mod visibility;
 
 fn malformed_setting(

@@ -351,6 +351,7 @@ record LandingGateFailed
 record LandingLeftChange
 record LandingFallback
 record LandingBlamed
+record LandingTemperDir
 enum LandingLeave by hand
 enum LandingCombine = l::Combine
 record LandingMember by hand
@@ -731,5 +732,6 @@ record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
 record RepositoryRevision = d::RepositoryRevision { files slice }
 record DocumentFile = d::DocumentFile
+record PersonLink = d::PersonLink
 enum Value by hand
 record Row by hand

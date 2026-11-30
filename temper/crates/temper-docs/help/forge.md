@@ -94,7 +94,9 @@ A forge is where repositories live, GitHub or Forgejo, numbered when it is set u
   installations; `forge setup` sets up a box's Forgejo; `forge
   connect` connects GitHub or a managed Forgejo; `forge install`
   prints a link that installs the App; `forge accept` accepts an
-  installation made already; `forge repositories` lists what a forge
+  installation made already; `forge link-client` keeps or clears a
+  Forgejo’s public OAuth2 client ID; `forge link` links your own
+  Forgejo account; `forge repositories` lists what a forge
   reaches; `forge remove` removes one. Each verb's arguments are its
   help: `temper ctl help forge`.
 - **temper's runs** read adopted repositories with the forge reads,

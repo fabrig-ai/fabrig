@@ -399,6 +399,23 @@ fn live_task_refusals_round_trip_the_client_wire() {
 }
 
 #[test]
+fn a_roster_refusal_carries_the_party_through_the_client_wire() {
+    use jig_client_domain::contract as c;
+    const PARTY: u64 = 0x0123_4567_89ab_cdef;
+    let refusal = w::Refusal::NotAPerson(w::RefusalNotAPerson { party: PARTY });
+    let limits = f::wire();
+    assert_eq!(refusal.encode(&limits).unwrap().as_ref(), b"\x24\x01\x23\x45\x67\x89\xab\xcd\xef");
+    let reply = p::Reply::Refused(p::Refusal::NotAPerson { party: PARTY });
+    let wire = crate::translate::answers::answer(&reply, &[], &limits).unwrap();
+    let bytes = wire.encode(&limits).unwrap();
+    let record = w::KeyedAnswer::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+    assert_eq!(
+        jig_client_protocol_link::translate::answers::answer(record, &f::client_limits()),
+        Ok(c::Answer::Refused { refusal: c::Refusal::NotAPerson { party: PARTY }, at: None })
+    );
+}
+
+#[test]
 fn project_outcomes_keep_the_project_number() {
     let limits = f::wire();
     for (outcome, expected) in [

@@ -382,6 +382,7 @@ pub fn stored_key(row: &Stored) -> Key {
         }
         Stored::HistoryLast(row) => Key::HistoryLast { project: row.project, number: row.number, change: row.change },
         Stored::Forge(row) => Key::Forge(row.number),
+        Stored::PersonLink(row) => Key::PersonLink { forge: row.forge, person: row.person },
         Stored::ForgeNumber { .. } => Key::ForgeNumber,
         Stored::Red(row) => Key::Red { goal: row.goal, key: row.key.clone() },
         Stored::RedNumber { .. } => Key::RedNumber,
@@ -556,6 +557,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 .checked_add(bytes(&row.bot.login))?
                 .checked_add(bytes(&row.bot.name))?
                 .checked_add(bytes(&row.bot.email))?;
+            if let Some(client) = &row.link_client {
+                held = held.checked_add(bytes(client))?;
+            }
             if let Some(program) = &row.git_program {
                 held = held.checked_add(bytes(program))?;
             }
@@ -982,6 +986,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::ProjectFacts(_)
         | Stored::Looked(_)
         | Stored::Dismissed { .. }
+        | Stored::PersonLink(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Ci(_)

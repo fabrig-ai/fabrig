@@ -29,10 +29,15 @@ pub(super) fn credit_for(domain: &Domain, asker: u64, question: u64) -> Option<&
     None
 }
 
-pub(super) fn first_asker(domain: &Domain, holder: u64, question: u64) -> Option<u64> {
+fn first_credit(domain: &Domain, holder: u64, question: u64) -> Option<(u64, &QuestionCredit)> {
     let asker = *domain.question_owners.get(&question)?;
     let credit = credit_for(domain, asker, question)?;
-    if credit.offer.is_none() && credit.answerer == Party::Task(holder) { Some(asker) } else { None }
+    if credit.offer.is_none() && credit.answerer == Party::Task(holder) { Some((asker, credit)) } else { None }
+}
+
+pub(super) fn first_asker(domain: &Domain, holder: u64, question: u64) -> Option<u64> {
+    let (asker, _) = first_credit(domain, holder, question)?;
+    Some(asker)
 }
 
 fn seen(holding: Option<&QuestionHolding>) -> bool {
@@ -48,6 +53,27 @@ fn remindable(holding: Option<&QuestionHolding>) -> bool {
 }
 
 impl Domain {
+    /// Questions currently held by this task, whether or not it has seen them.
+    #[must_use]
+    pub fn held_questions(&self, holder: u64) -> List<OpenQuestion> {
+        let Some(row) = record(self, holder) else { return List::with_capacity(0) };
+        let mut questions = List::uncapped();
+        for position in &row.question_lines {
+            if position.answer.is_none()
+                && let Some((asker, credit)) = first_credit(self, holder, position.message)
+            {
+                questions
+                    .push(OpenQuestion { asker, number: credit.number, line: credit.line })
+                    .expect("bounded first holdings");
+            }
+        }
+        for (&(_, number), &asker) in self.passed_questions.range((holder, 0)..=(holder, u64::MAX)) {
+            let credit = credit_for(self, asker, number).expect("indexed passed question");
+            questions.push(OpenQuestion { asker, number, line: credit.line }).expect("bounded passed holdings");
+        }
+        questions
+    }
+
     /// First positions stay visible even after passing on, then seen passed-up questions follow.
     #[must_use]
     pub fn waiting_questions(&self, holder: u64) -> List<WaitingQuestion> {
@@ -434,7 +460,7 @@ fn entry_word(asker: u64, question: u64, number: u64, kind: HoldingEntryKind, ho
             )
         }
     };
-    Word { number, from: Party::Task(asker), kind, words, at, hits: 1, eligible: true }
+    Word { number, from: Party::Task(asker), kind, words, at, hits: 1, eligible: true, passed: None }
 }
 
 fn met_cause(until: DeferUntil) -> Box<[u8]> {

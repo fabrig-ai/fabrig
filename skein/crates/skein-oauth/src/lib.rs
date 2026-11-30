@@ -13,6 +13,7 @@ mod jwt;
 mod keys;
 mod machine;
 mod pkce;
+mod public_code;
 mod record;
 mod redirect;
 pub use common::{Check, DecodeError, Failure, Limits, classify};
@@ -27,6 +28,7 @@ pub use machine::{
     Request, WireFormat, client_valid,
 };
 pub use pkce::challenge;
+pub use public_code::{CheckIdentity, Identity, PublicCode, SigningKeys, discovery_issuer};
 pub use record::{ClaimSelector, RefreshState, SavedToken, decode_record, encode_record, rotate, secret_ref};
 pub use redirect::{
     OpenId, Parameter, Profile, ProfileClaims, Sent, Terms, missing_scopes, redirect_address, validate_registration,

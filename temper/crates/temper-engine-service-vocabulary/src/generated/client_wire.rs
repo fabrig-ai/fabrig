@@ -1757,38 +1757,6 @@ pub fn history_update_style_to_record(value: &skein_forge::api::UpdateStyle) -> 
 }
 
 #[must_use]
-pub fn history_leave_to_record(value: &temper_engine_domain_forge::LandingLeave) -> temper_client_protocol_wire::v1::HistoryLeave {
-    match value {
-        temper_engine_domain_forge::LandingLeave::Conflict => temper_client_protocol_wire::v1::HistoryLeave::Conflict,
-        temper_engine_domain_forge::LandingLeave::HeadMoved { head: field_000000 } => temper_client_protocol_wire::v1::HistoryLeave::HeadMoved(temper_client_protocol_wire::v1::HistoryCommit {
-            commit: *field_000000
-        }),
-        temper_engine_domain_forge::LandingLeave::Cancelled => temper_client_protocol_wire::v1::HistoryLeave::Cancelled,
-        temper_engine_domain_forge::LandingLeave::Held => temper_client_protocol_wire::v1::HistoryLeave::Held,
-        temper_engine_domain_forge::LandingLeave::Refused { gate: field_000000 } => temper_client_protocol_wire::v1::HistoryLeave::Refused(temper_client_protocol_wire::v1::HistoryGateRefused {
-            gate: *field_000000
-        }),
-        temper_engine_domain_forge::LandingLeave::Failed { gate: field_000000, run: field_000001 } => temper_client_protocol_wire::v1::HistoryLeave::Failed(temper_client_protocol_wire::v1::HistoryGateFailed {
-            gate: *field_000000,
-            run: *field_000001
-        }),
-        temper_engine_domain_forge::LandingLeave::EarlierConflict => temper_client_protocol_wire::v1::HistoryLeave::EarlierConflict,
-        temper_engine_domain_forge::LandingLeave::Unit { change: field_000000 } => temper_client_protocol_wire::v1::HistoryLeave::Unit(temper_client_protocol_wire::v1::HistoryLeftChange {
-            change: *field_000000
-        }),
-        temper_engine_domain_forge::LandingLeave::Dependency { change: field_000000 } => temper_client_protocol_wire::v1::HistoryLeave::Dependency(temper_client_protocol_wire::v1::HistoryLeftChange {
-            change: *field_000000
-        }),
-        temper_engine_domain_forge::LandingLeave::Blamed { gate: field_000000, run: field_000001, red: field_000002, green: field_000003 } => temper_client_protocol_wire::v1::HistoryLeave::Blamed(temper_client_protocol_wire::v1::HistoryBlamed {
-            gate: *field_000000,
-            run: *field_000001,
-            red: *field_000002,
-            green: *field_000003
-        }),
-    }
-}
-
-#[must_use]
 pub fn history_of_to_domain(record: temper_client_protocol_wire::v1::HistoryOf) -> temper_engine_domain_forge::history::Of {
     match record {
         temper_client_protocol_wire::v1::HistoryOf::Project => temper_engine_domain_forge::history::Of::Project,
@@ -1861,17 +1829,6 @@ pub fn history_line_to_record(value: &temper_engine_domain_forge::history::Line)
         temper_engine_domain_forge::history::Line::Queue => temper_client_protocol_wire::v1::HistoryLine::Queue,
         temper_engine_domain_forge::history::Line::Landing => temper_client_protocol_wire::v1::HistoryLine::Landing,
         temper_engine_domain_forge::history::Line::ForgeQueue => temper_client_protocol_wire::v1::HistoryLine::ForgeQueue,
-    }
-}
-
-#[must_use]
-pub fn history_departure_to_record(value: &temper_engine_domain_forge::history::Departure) -> temper_client_protocol_wire::v1::HistoryDeparture {
-    match value {
-        temper_engine_domain_forge::history::Departure::Landing(held) => temper_client_protocol_wire::v1::HistoryDeparture::Landing(temper_client_protocol_wire::v1::HistoryLandingDeparture { cause: history_leave_to_record(held) }),
-        temper_engine_domain_forge::history::Departure::Unready => temper_client_protocol_wire::v1::HistoryDeparture::Unready,
-        temper_engine_domain_forge::history::Departure::Conflict => temper_client_protocol_wire::v1::HistoryDeparture::Conflict,
-        temper_engine_domain_forge::history::Departure::Repair => temper_client_protocol_wire::v1::HistoryDeparture::Repair,
-        temper_engine_domain_forge::history::Departure::Ejected => temper_client_protocol_wire::v1::HistoryDeparture::Ejected,
     }
 }
 
@@ -2080,7 +2037,7 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
         }),
         temper_engine_domain_forge::history::What::Departed { line: field_000000, cause: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Departed(temper_client_protocol_wire::v1::HistoryDeparted {
             line: history_line_to_record(field_000000),
-            cause: history_departure_to_record(field_000001)
+            cause: crate::family::history_departure_to_record(field_000001)
         }),
         temper_engine_domain_forge::history::What::Selected => temper_client_protocol_wire::v1::HistoryWhat::Selected,
         temper_engine_domain_forge::history::What::Update { style: field_000000, forge_base: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Update(temper_client_protocol_wire::v1::HistoryUpdate {
@@ -3591,6 +3548,21 @@ pub fn forge_refusal_to_record(value: &temper_engine_domain_forge::ForgeRefusal)
         temper_engine_domain_forge::ForgeRefusal::NoKey => temper_client_protocol_wire::v1::ForgeRefusal::NoKey,
         temper_engine_domain_forge::ForgeRefusal::FirstIsBot => temper_client_protocol_wire::v1::ForgeRefusal::FirstIsBot,
         temper_engine_domain_forge::ForgeRefusal::Full(held) => temper_client_protocol_wire::v1::ForgeRefusal::Full(forge_full_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn link_refusal_to_record(value: &temper_engine_domain_forge::LinkRefusal) -> temper_client_protocol_wire::v1::LinkRefusal {
+    match value {
+        temper_engine_domain_forge::LinkRefusal::NotAPerson => temper_client_protocol_wire::v1::LinkRefusal::NotAPerson,
+        temper_engine_domain_forge::LinkRefusal::NotOffered => temper_client_protocol_wire::v1::LinkRefusal::NotOffered,
+        temper_engine_domain_forge::LinkRefusal::InvalidClient => temper_client_protocol_wire::v1::LinkRefusal::InvalidClient,
+        temper_engine_domain_forge::LinkRefusal::NoClient => temper_client_protocol_wire::v1::LinkRefusal::NoClient,
+        temper_engine_domain_forge::LinkRefusal::NoWeb => temper_client_protocol_wire::v1::LinkRefusal::NoWeb,
+        temper_engine_domain_forge::LinkRefusal::Busy => temper_client_protocol_wire::v1::LinkRefusal::Busy,
+        temper_engine_domain_forge::LinkRefusal::UnknownCode => temper_client_protocol_wire::v1::LinkRefusal::UnknownCode,
+        temper_engine_domain_forge::LinkRefusal::Writer => temper_client_protocol_wire::v1::LinkRefusal::Writer,
+        temper_engine_domain_forge::LinkRefusal::Full => temper_client_protocol_wire::v1::LinkRefusal::Full,
     }
 }
 

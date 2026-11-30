@@ -3,6 +3,7 @@ use super::{bound_problem, fixtures, saved_tasks, tasks_limits};
 use crate::{codec::tasks, tasks_v13 as wire};
 use jig_domain_contract::ops::{Batch, Op, Proposed};
 use jig_domain_tasks as domain;
+use skein_codec::Record as _;
 use skein_lib::{Duration, Token, Wall};
 
 const PROJECT_INDEX_TASK: u64 = 17;
@@ -27,11 +28,77 @@ fn current_record() -> domain::TaskRecord {
 }
 
 #[test]
+fn task_records_store_kept_answers_apart_and_read_them_in_number_order() {
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = tasks_limits();
+    let words = |number| domain::Word { from: domain::Party::Person(3), ..fixtures::task_word(number) };
+    let mut record = current_record();
+    record.questions = Box::new([]);
+    record.unrecorded = Box::new([
+        words(7),
+        domain::Word {
+            from: domain::Party::Task(2),
+            kind: domain::MessageKind::Answer { question: 5 },
+            words: b"The answer".as_slice().into(),
+            at: Wall::from_nanos(63),
+            hits: 0,
+            eligible: false,
+            ..fixtures::task_word(9)
+        },
+        words(12),
+    ]);
+    record.last_message = 12;
+    record.words_woken = 9;
+    let live = live_record(record.clone());
+    record.phase =
+        domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
+    let ended = domain::Stored::Ended(Box::new(record));
+    for stored in [live, ended] {
+        let bytes = tasks::encode(&stored, &limits, &names).expect("task fits");
+        let row = wire::Row::decode(&limits, &mut skein_lib::Reader::new(&bytes)).expect("task row");
+        let interests = if let wire::Value::LiveHot(hot) = &row.value {
+            &hot.interests
+        } else if let wire::Value::EndedTalk(ended) = &row.value {
+            &ended.record.interests
+        } else {
+            panic!("live or ended task record")
+        };
+        let [wire::InboxItem::Word(_), wire::InboxItem::Unrecorded(first), wire::InboxItem::Unrecorded(last)] =
+            interests.inbox.as_slice()
+        else {
+            panic!("only words use InboxItem::Unrecorded: {:?}", interests.inbox);
+        };
+        assert_eq!([first.number, last.number], [7, 12]);
+        let [answer] = interests.unrecorded_answers.as_slice() else { panic!("one kept answer") };
+        assert_eq!(answer.number, 9);
+        if let wire::Value::EndedTalk(ended) = row.value {
+            // The Ended tag holds BeforeTalk directly.
+            let ended_row = wire::Row { value: wire::Value::Ended(ended.record), models: row.models };
+            let bytes = ended_row.encode(&limits).expect("ended task without talk fits");
+            assert_eq!(tasks::decode(&bytes, &limits, &names), Ok(stored.clone()));
+        }
+        assert_eq!(saved_tasks(&stored), Ok(stored));
+    }
+}
+
+#[test]
 fn a_live_task_round_trips_its_news_wait() {
     let mut record = current_record();
     record.phase = domain::Phase::Active(domain::Active::Idle);
     record.phase_since = Wall::from_nanos(80);
     record.news_wait = Some(domain::NewsWait { since: Wall::from_nanos(41), quiet_wakes: 3 });
+    let row = live_record(record);
+    assert_eq!(saved_tasks(&row), Ok(row));
+}
+
+#[test]
+fn a_task_inbox_round_trips_passed_and_ordinary_words() {
+    let mut record = current_record();
+    record.inbox = Box::new([
+        domain::Word { passed: Some(domain::Passed { task: 7, requester: true }), ..fixtures::task_word(5) },
+        domain::Word { passed: Some(domain::Passed { task: 9, requester: false }), ..fixtures::task_word(7) },
+        fixtures::task_word(11),
+    ]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
@@ -70,6 +137,7 @@ fn question_positions_and_offers_round_trip_their_holdings_and_context() {
             answerer: domain::Party::Task(HOLDER),
             asked: domain::Party::Task(HOLDER),
             line: 11,
+            passed: Some(domain::Passed { task: 6, requester: false }),
             offer: Some(domain::QuestionOffer {
                 holder: domain::EscalationHolder::Task(COVER),
                 since: SINCE,
@@ -478,6 +546,23 @@ fn a_task_record_at_its_inbox_bound_reads_back() {
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
 }
+#[test]
+fn kept_answers_still_share_the_inbox_count() {
+    let limits = tasks_limits();
+    let wider = wire::Limits { task_interests_inbox: 5, ..limits };
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let mut record = current_record();
+    record.inbox = Box::new([fixtures::task_word(5), fixtures::task_word(7), fixtures::task_word(11)]);
+    // Three waiting words, the fixture's credit and one kept answer need five slots.
+    record.unrecorded =
+        Box::new([domain::Word { kind: domain::MessageKind::Answer { question: 3 }, ..fixtures::task_word(9) }]);
+    let row = domain::Stored::Ended(Box::new(record));
+    let bound = bound_problem(wire::paths::TASK_INTERESTS_INBOX);
+    let bytes = tasks::encode(&row, &wider, &names).expect("within wider count");
+    assert_eq!(tasks::encode(&row, &limits, &names), Err(bound));
+    assert_eq!(tasks::decode(&bytes, &limits, &names), Err(bound));
+}
+
 #[test]
 fn a_task_record_past_its_inbox_count_is_refused() {
     let mut record = fixtures::task_record();

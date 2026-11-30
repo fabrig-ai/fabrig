@@ -6,6 +6,7 @@ use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owne
 use jig_domain_tasks::{REASON_NAMES, Reasons};
 use skein_lib::{Decimal, List, Writer, bytes, len_u64};
 use temper_charter_set::FormatFault;
+use temper_engine_domain_room::WakeRoom;
 
 /// Room left for a project charter by one named settings charter.
 #[derive(Debug, Hash, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct CharterRoom {
     /// None if even a charter with no project words cannot fit.
     pub bytes: Option<u64>,
     pub parts: u32,
+    /// First, then later (the room crate's order).
+    pub wakes: [WakeRoom; 2],
 }
 
 /// The root's newest named settings charters and the bound on a project's set.
@@ -66,13 +69,18 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
             let word_bytes = len_u64(file.instructions.len())
                 .checked_add(parts_owned_bytes(&made).expect("bounded file and parts"))
                 .expect("bounded words");
-            if let Some(bound) = room.bytes
-                && word_bytes <= bound
-                && parts <= room.parts
-            {
+            // None ranks below any populated room: even an empty file cannot fit.
+            if room.bytes < Some(word_bytes) || parts > room.parts {
+                report.add(path, 0, whole_words(room, word_bytes, parts));
                 return;
             }
-            report.add(path, 0, room_words(room, word_bytes, parts));
+            for wake in room.wakes {
+                let word_bytes = wake.wake.word_bytes(file.instructions.as_bytes(), &made);
+                if wake.bytes < Some(word_bytes) {
+                    report.add(path, 0, wake_words(&room.name, wake, word_bytes));
+                    return;
+                }
+            }
             return;
         }
     }
@@ -141,19 +149,34 @@ pub(crate) fn check_count(count: u32, deployment: &DeploymentCharters, report: &
     }
 }
 
-fn room_words(room: &CharterRoom, bytes: u64, parts: u32) -> Box<[u8]> {
+fn whole_words(room: &CharterRoom, bytes: u64, parts: u32) -> Box<[u8]> {
     bytes::concat(&[
         b"its words take ",
         &grouped(bytes),
         b" bytes and ",
         &grouped(u64::from(parts)),
-        b" parts; charter `",
+        b" parts on every wake, as jig counts a run's; charter `",
         &room.name,
         b"` leaves them ",
         &grouped(room.bytes.unwrap_or(0)),
         b" bytes and ",
         &grouped(u64::from(room.parts)),
         b" parts",
+    ])
+}
+
+fn wake_words(charter: &[u8], wake: WakeRoom, bytes: u64) -> Box<[u8]> {
+    bytes::concat(&[
+        b"on a ",
+        wake.wake.name(),
+        b" wake its words take ",
+        &grouped(bytes),
+        b" bytes ",
+        wake.measure.name(),
+        b"; charter `",
+        charter,
+        b"` leaves them ",
+        &grouped(wake.bytes.unwrap_or(0)),
     ])
 }
 

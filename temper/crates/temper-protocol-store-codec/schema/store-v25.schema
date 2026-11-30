@@ -338,7 +338,8 @@ record LandingGateFailed { gate: u16 run: u64 }
 record LandingLeftChange { change: u64 }
 record LandingFallback { units: u16 top: fixed 32 }
 record LandingBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
-enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed }
+record LandingTemperDir { red: fixed 32 green: fixed 32 }
+enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed, temper_dir: LandingTemperDir }
 enum LandingCombine { merge, squash }
 record LandingMember { round: option u16 change: u64 repository: Repository pull: u64 head: option fixed 32 base: option fixed 32 candidate: option fixed 32 gates: list 64 GateProof asked: option u16 landed: option fixed 32 left: option LandingLeave unit: u16 branch: bytes 4096 combined: option LandingCombine recorded: bool told: bool judging: bool leave_told: bool }
 enum LandingRoundEnd { stale, leave, conflict, cut }
@@ -443,7 +444,7 @@ enum FirstIntent { empty: EmptyIntent, copies: CopyIntent, nothing }
 record EndedForge { secrets_erased: bool box_removed: bool }
 enum ForgeState { kept, ended: EndedForge }
 record ForgeLink { user: u64 person: u64 }
-record Forge { number: u16 kind: ForgeKind mode: ForgeMode state: ForgeState place: Place git_program: option bytes 4096 read_only: bool bot: Bot asked: bool first: option FirstIntent person: option ForgeLink }
+record Forge { number: u16 kind: ForgeKind mode: ForgeMode state: ForgeState place: Place git_program: option bytes 4096 read_only: bool bot: Bot asked: bool first: option FirstIntent person: option ForgeLink link_client: option bytes 255 = none }
 record ForgeNumber { last: u16 }
 enum ResetStep { project, forge, account }
 record Resetting { step: ResetStep }
@@ -469,7 +470,7 @@ record NamedLater { main: NamedModel subagents: list 64 NamedModel }
 record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
 record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
 record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
-record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine merge_job: option bytes 4096 close_job: option bytes 4096 landing_attempts: u8 check_timeout_ms: option u64 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait = cleared repairs: option RepairSettings = none flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = false copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
+record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine merge_job: option bytes 4096 close_job: option bytes 4096 landing_attempts: u8 check_timeout_ms: option u64 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait = cleared repairs: option RepairSettings = none flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
     artifact: bytes 32
@@ -788,6 +789,8 @@ record KeptFiles was KeptGoalPlan { files: bytes 266624 pieces DocumentFile left
 enum KeptState was GoalPlanState { reading, kept: KeptFiles }
 record KeptDocuments was GoalPlan { work was goal: u64 repository: Repository commit: fixed 32 state: KeptState }
 
-enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation, repository_revision: RepositoryRevision }
+record PersonLink { forge: u16 person: u64 user: u64 at: u64 }
+
+enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation, repository_revision: RepositoryRevision, person_link: PersonLink }
 
 versioned record Row { value: Value }

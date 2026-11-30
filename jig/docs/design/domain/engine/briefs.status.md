@@ -1,7 +1,15 @@
 # briefs: status
 
-2026-11-28. Where the tree's code lags or departs from [briefs.md](briefs.md).
+2026-11-30. Where the tree's code lags or departs from [briefs.md](briefs.md).
 
+- **Design departs:** 1.3, *Not the question's words*: the request
+  that answers stay until recorded (draft-3's, approved by the user on
+  2026-11-30) asks
+  that each brief show a kept answer with the question it answers; the
+  brief names that question by its number, the one `message` answered
+  when the task asked, not by its words, for the reason 1.3 gives. The
+  run finds the question wherever its asking run wrote it down. Decided
+  by the goal's designer, 2026-11-30.
 
 - **Design departs:** 1.4 departs from `temper/docs/design/draft/jig-domain-api.md`, 6.3 and 6.6,
   in three places, each with its reason in 1.4: a brief's plan is an operation that ends later,

@@ -3,6 +3,7 @@
 
 use super::{assignment, copy_assignment, engine, run, tasks};
 use crate::{charter, room::host_part as measure_host_part};
+use temper_engine_domain::room::{WAKES, Wake};
 
 fn endpoints() -> smith_protocol_translate::Endpoints {
     let mut entries = skein_lib::List::with_capacity(2);
@@ -96,7 +97,7 @@ fn the_table_is_smiths_measure() {
                     policy.agents = families & 8 != 0;
                     policy.tools = tools;
                     policy.instructions = instructions;
-                    let expected = table.non_brief(&configured(policy));
+                    let expected = table.non_brief(&configured(policy), Wake::First.reasons());
                     let change = charter(&assignment);
                     assert!(change.grants.deliver.is_some());
                     let measured = non_brief(&change, &limits);
@@ -127,10 +128,10 @@ fn a_charter_naming_settings_pays_for_its_tools() {
     let table = host_part(&limits);
     let mut assignment = largest();
     assignment.run.policy.tools = tasks::Tools(513);
-    let without = table.non_brief(&configured(&assignment.run.policy));
+    let without = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
     let without_smith = non_brief(&charter(&assignment), &limits);
     assignment.run.policy.tools = tasks::Tools(1_537);
-    let with = table.non_brief(&configured(&assignment.run.policy));
+    let with = table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons());
     let with_smith = non_brief(&charter(&assignment), &limits);
     assert!(table.families[10].rendered > 0);
     assert_eq!(with - without, table.families[10].rendered);
@@ -166,7 +167,7 @@ fn policy_text_is_counted_as_smith_renders_it() {
                 assignment.run.policy.alternatives = models.into_boxed();
                 assignment.run.sources = sources.into_boxed();
                 assert_eq!(
-                    table.non_brief(&configured(&assignment.run.policy)),
+                    table.non_brief(&configured(&assignment.run.policy), Wake::First.reasons()),
                     non_brief(&charter(&assignment), &limits)
                 );
             }
@@ -197,7 +198,7 @@ fn all_parts_are_counted_as_smith_renders_them() {
             joined.put(text).unwrap();
         }
         assignment.run.policy.instructions = joined.finish();
-        assert_eq!(table.non_brief(&source), non_brief(&charter(&assignment), &limits));
+        assert_eq!(table.non_brief(&source, Wake::First.reasons()), non_brief(&charter(&assignment), &limits));
     }
 }
 
@@ -259,8 +260,9 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             model.endpoint = 2;
             model.dialect = 3;
         }
-        for name in tasks::REASON_NAMES {
-            let wake = tasks::Reasons::named(name).unwrap();
+        assert_eq!(table.check(&stock), Ok(()), "charter {}", stock.number);
+        for wake in WAKES {
+            let reasons = wake.reasons();
             let mut assignment = largest();
             // The frame includes the project's optional delivery-check bound at its largest.
             assignment.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
@@ -268,14 +270,14 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             assignment.run.policy = stock.policy.clone();
             let mut length = stock.policy.instructions.len();
             for part in &stock.parts {
-                if part.on.meets(wake) {
+                if part.on.meets(reasons) {
                     length = length.checked_add(2).unwrap().checked_add(part.instructions.len()).unwrap();
                 }
             }
             let mut instructions = skein_lib::Writer::new(length);
             instructions.put(&stock.policy.instructions).unwrap();
             for part in &stock.parts {
-                if part.on.meets(wake) {
+                if part.on.meets(reasons) {
                     instructions.put(b"\n\n").unwrap();
                     instructions.put(&part.instructions).unwrap();
                 }
@@ -284,9 +286,9 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             assignment.run.sources = vec![Some(1); 1 + stock.policy.alternatives.len()].into_boxed_slice();
             let mut measured = charter(&assignment);
             measured.brief.sections = Box::new([]);
-            let cost = table.on_wake(&stock, wake);
-            assert_eq!(cost.owned, measured.owned_bytes().unwrap(), "charter {} {name:?}", stock.number);
-            assert!(cost.encoded >= encoded(&measured, &endpoints), "charter {} {name:?}", stock.number);
+            let cost = table.on_wake(&stock, reasons);
+            assert_eq!(cost.owned, measured.owned_bytes().unwrap(), "charter {} {wake:?}", stock.number);
+            assert!(cost.encoded >= encoded(&measured, &endpoints), "charter {} {wake:?}", stock.number);
             // Match the table's largest optional framing, retaining the stock's payload bytes.
             for model in core::iter::once(&mut measured.llm).chain(&mut measured.models) {
                 model.account = Some(1);
@@ -295,7 +297,7 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
                     model.effort = Some(Box::new([]));
                 }
             }
-            assert_eq!(cost.encoded, encoded(&measured, &endpoints), "charter {} {name:?}", stock.number);
+            assert_eq!(cost.encoded, encoded(&measured, &endpoints), "charter {} {wake:?}", stock.number);
         }
     }
 }

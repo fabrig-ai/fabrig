@@ -60,6 +60,8 @@ refuses h::history_line_to_domain
 with context h::history_line_to_domain
 refuses h::chip_ending_to_domain
 with context h::chip_ending_to_domain
+refuses h::wait_deferral_to_domain
+with context h::wait_deferral_to_domain
 refuses h::wait_resource_name_to_domain
 with context h::wait_resource_name_to_domain
 refuses h::task_line_to_domain
@@ -257,6 +259,7 @@ enum Tracking = c::Tracking both ways
 record Amendment by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum SeenThrough = c::SeenThrough both ways
 enum NoteScope by hand
 record PolicyEditRole by hand
@@ -365,6 +368,7 @@ record ReadTask
 record ReadProposal
 record ReadEscalation
 record ReadQuestion
+record ReadWords
 record ReadPersonTask
 record ReadResult
 record ReadEnded
@@ -453,6 +457,7 @@ record ObjectKeyTask stands for value
 record ObjectKeyProposal stands for value
 record ObjectKeyEscalation stands for value
 record ObjectKeyQuestion
+record ObjectKeyWords
 record ObjectKeyPersonTask stands for value
 record ObjectKeyResult stands for value
 record ObjectKeyNote
@@ -565,6 +570,11 @@ enum Unbounded = c::Unbounded { behind tuple }
 record WaitAtBound
 record WaitNoBound stands for reason
 enum WaitBound = c::waits::Bound { at { at via s::wall }, none tuple }
+record WaitUntilAnswer
+record WaitUntilTask
+record WaitUntilAt
+enum WaitUntil = c::DeferUntil { at { at via s::wall } }
+record WaitDeferral by hand
 record Wait = c::Wait { since via s::wall }
 record Nearest = c::Nearest { at via s::wall }
 # Check row part envelopes before the chip and structured wait.
@@ -577,6 +587,7 @@ record NotePage by hand
 record EndedDelegate = c::EndedDelegate { at via s::wall }
 record EndedPage by hand
 record InboxObjectQuestion
+record InboxObjectWords
 record InboxObjectProposal
 record InboxObjectEscalation
 record InboxObjectTurn
@@ -639,6 +650,7 @@ record FundingOffer = c::FundingOffer
 record Proposal by hand
 record Escalation by hand
 record Question by hand
+record Words by hand
 # Check the result before its task link.
 record ShownResult by hand
 record PersonTask by hand

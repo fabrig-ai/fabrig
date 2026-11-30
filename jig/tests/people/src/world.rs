@@ -752,6 +752,9 @@ impl World {
                                         .durable_tasks
                                         .iter()
                                         .any(|(key, number)| key.person == person && *number == task),
+                                    people::Seen::Words { task, .. } => self.inbox(person).iter().any(|entry| {
+                                        entry.task == task && matches!(entry.kind, people::EntryKind::Words { .. })
+                                    }),
                                 };
                                 let outcome = if allowed {
                                     Outcome::MarkedSeen { seen }

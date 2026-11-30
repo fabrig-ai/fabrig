@@ -408,11 +408,11 @@ fn byte_and_entry_figures_group_in_threes() {
 }
 
 const FIXED_ROOM_ENDING: (Option<End>, bool, &str, u8) = {
-    use temper_engine_domain::room::{Measure, Refusal, Unfit};
+    use temper_engine_domain::room::{Measure, Refusal, Unfit, Wake};
     (
         Some(End::Stopped(Stop::Room(Refusal::Fixed(Unfit {
             charter: 1,
-            wake: jig_domain_tasks::Reasons::FIRST,
+            wake: Wake::First,
             measure: Measure::Owned,
             bytes: 1_108,
             allowance: 1_024,
@@ -426,7 +426,7 @@ const FIXED_ROOM_ENDING: (Option<End>, bool, &str, u8) = {
 
 #[test]
 fn other_endings_keep_their_exit_behavior() {
-    use temper_engine_domain::room::{Refusal, Short};
+    use temper_engine_domain::room::{Refusal, Short, Wake};
     let arguments =
         [b"--config".as_slice(), b"/configuration", b"--data", b"/data", b"--cache", b"/cache"].map(Box::from);
     let (directories, _) = temper_shell::directories::resolve(&arguments, &[], b"/").expect("resolved directories");
@@ -444,9 +444,14 @@ fn other_endings_keep_their_exit_behavior() {
         ),
         (Some(End::Stopped(Stop::Start(problems))), false, "temper serve: deployment: unknown reference\n", 1),
         (
-            Some(End::Stopped(Stop::Room(Refusal::Rendered(Short { charter: 3, room: 2_047, bound: 51_717 })))),
+            Some(End::Stopped(Stop::Room(Refusal::Rendered(Short {
+                charter: 3,
+                wake: Wake::First,
+                room: 2_047,
+                bound: 51_717,
+            })))),
             false,
-            "temper serve: restart refused: charter 3 leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048\n",
+            "temper serve: restart refused: charter 3 on a first wake leaves its brief 2,047 bytes of its host part's 51,717; it needs at least 2,048\n",
             1,
         ),
         FIXED_ROOM_ENDING,
@@ -1290,7 +1295,7 @@ fn restore_history_failures_name_the_task_check_and_place() {
 
 #[test]
 fn refusal_lines_name_the_task_attempt_tool_layer_and_reason() {
-    use temper_engine_domain_forge::LinkNote;
+    use temper_engine_domain_forge::{LinkNote, PersonLinkNote};
     use temper_engine_service::Note;
     for (note, expected) in [
         (
@@ -1310,6 +1315,26 @@ fn refusal_lines_name_the_task_attempt_tool_layer_and_reason() {
         (Note::ForgeLink { forge: 7, note: LinkNote::Writer }, "forge 7's person: refused, temper's writer\n"),
         (Note::ForgeLink { forge: 7, note: LinkNote::Replaced }, "forge 7's person: replaced\n"),
         (Note::ForgeLink { forge: 7, note: LinkNote::Cleared }, "forge 7's person: cleared\n"),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Linked { user: 8 } },
+            "forge 7, party 4: linked to user 8\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Replaced { was: 8, user: 9 } },
+            "forge 7, party 4: replaced user 8 with user 9\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Taken { from: 5, user: 8 } },
+            "forge 7, party 4: took user 8 from party 5\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Writer { user: 8 } },
+            "forge 7, party 4: refused user 8, temper's writer\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Full { user: 8 } },
+            "forge 7, party 4: refused user 8, links full\n",
+        ),
     ] {
         assert_eq!(note_line("temper", note), expected);
     }

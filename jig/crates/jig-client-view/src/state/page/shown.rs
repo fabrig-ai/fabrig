@@ -24,6 +24,7 @@ impl Ui {
                             | Body::Chip(_)
                             | Body::Proposal(_)
                             | Body::Escalation(_)
+                            | Body::Words(_)
                             | Body::Question(_)
                             | Body::PersonTask(_)
                             | Body::Result(_)
@@ -415,6 +416,7 @@ pub(crate) fn context_read(domain: &mut Ui, what: &jig_client::contract::Read) {
         | Read::Me
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::Result { .. } => None,
     };

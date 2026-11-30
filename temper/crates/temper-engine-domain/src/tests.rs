@@ -14,6 +14,7 @@ use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, bytes, turn};
 
 temper_engine_step_kit::journal_fixture!(crate);
 temper_engine_step_kit::start_fixture!(crate);
+temper_engine_step_kit::room_fixture!(crate);
 temper_engine_step_kit::project_charter_fixture!(crate, super::step_start_fixture);
 pub(crate) use temper_engine_step_kit::project_charters::owned_repository;
 
@@ -528,7 +529,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         tool: b"unavailable".as_slice().into(),
         answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
     };
-    let pending = core::CallPart::Sent { message: 7, deferred: false };
+    let pending = core::CallPart::Sent { message: 7, deferred: false, passed: None };
     let core = test_access::core_mut(&mut domain.engine);
     core.call_parts.insert(rendered, core::CallPart::Unavailable).unwrap();
     core.call_parts.insert(unrendered, pending.clone()).unwrap();
@@ -544,7 +545,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         &[
             crate::CallRecord {
                 key: unrendered,
-                answer: crate::CallAnswer::Sent { message: 7, deferred: false },
+                answer: crate::CallAnswer::Sent { message: 7, deferred: false, passed: None },
                 settled: None
             },
             crate::CallRecord { key: rendered, answer: crate::CallAnswer::Unavailable, settled: Some(call.clone()) },

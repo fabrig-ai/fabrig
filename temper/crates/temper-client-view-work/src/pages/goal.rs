@@ -143,12 +143,12 @@ pub(crate) fn band_named(
     let mut asked = if first { ask::read(card, w) } else { ask::bounded(card, w) };
     let kind = match asked.kind {
         Kind::Funds { .. } => Word::NeedsKindFunds,
-        Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => ask::card_kind(card),
+        Kind::Words | Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => ask::card_kind(card),
     };
     let question = match asked.kind {
         Kind::Funds { spent, limit } => w.say(Word::NeedsFundsUsed, &[Hole::Number(spent), Hole::Number(limit)]),
         Kind::Question if first => asked.parsed.as_ref().expect("question parsed").question.clone(),
-        Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => asked.short.clone(),
+        Kind::Words | Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => asked.short.clone(),
     };
     b.open(Role::Region);
     b.style(look::GOAL_BAND);
@@ -212,7 +212,7 @@ fn band_controls(
     } else {
         let word = match asked.kind {
             Kind::Question | Kind::PersonTask => Word::Answer,
-            Kind::Proposal | Kind::Held | Kind::Funds { .. } => Word::HomeOpen,
+            Kind::Words | Kind::Proposal | Kind::Held | Kind::Funds { .. } => Word::HomeOpen,
         };
         let name = w.say(word, &[]);
         crate::bindings::link(
@@ -239,7 +239,7 @@ fn band_controls(
 fn funds_offered(asked: &ask::Asked<'_>) -> bool {
     match asked.kind {
         Kind::Funds { .. } => {}
-        Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => return false,
+        Kind::Words | Kind::Question | Kind::Proposal | Kind::Held | Kind::PersonTask => return false,
     }
     let Some(page) = &asked.card.page else { return false };
     let offers = temper_client_domain::acts::offers(page);

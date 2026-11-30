@@ -161,7 +161,7 @@ pub enum Ask {
     /// Notification: start a procedure task with this context; no answer.
     Start { context: Box<RunContext>, step: u64, chat: Option<u64> },
     /// Notification: the step committed with these spec revisions; no answer.
-    StepMade { task: u64, step: u64, first: Option<u64>, revisions: Box<[(u64, u64)]> },
+    StepMade { task: u64, step: u64, first: Option<u64>, revisions: Box<[(u64, u64)]>, passed: Box<[(u32, Party)]> },
     /// Notification: no part of the step committed; no answer.
     StepRefused { task: u64, step: u64, why: Refused },
     /// Notification: the waits report was refused independently of the step; no answer.

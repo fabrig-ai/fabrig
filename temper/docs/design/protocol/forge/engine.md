@@ -131,6 +131,11 @@ skein-io socket
   - its link to a box's person, or none: the forge's user who is the box's
     one person, and that person's party, `{ user, person }`, each never 0
     (`../../domain/forge/adoption-person.md`, 1);
+  - its link client, or none: the client ID of the OAuth2 application an
+    owner made on a Forgejo for people's own links, 1 to 255 printable
+    bytes, set by `LinkClient` (`../../domain/forge/adoption-person.md`, 4);
+    people's links themselves are a family of their own
+    (`../store.md`, 2);
   - its state: kept, or ended, with whether its secrets are erased and
     its box group removed (3).
 
@@ -356,6 +361,9 @@ skein-io socket
   - **its writer and its flights** go in the decision itself: the
     writer's row erased, and its writes in flight withdrawn
     (`../../domain/forge/adoption-connection.md`, 1);
+  - **people's links on it** go in the decision itself too: each of its
+    `PersonLink` rows erased (`../../domain/forge/adoption-person.md`, 2),
+    so no lookup answers a link on an ended forge;
   - **its box group removed:** an owned or fake forge's, by `remove
     FORGE` on the box's link (8), the step done at `removed FORGE`; a
     connected or managed forge has none, and the step reads done in the

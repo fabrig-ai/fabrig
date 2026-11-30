@@ -210,6 +210,7 @@ fn a_live_met_leaves_all_ordinary_sender_room_available() {
             at: world.env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         };
         assert_eq!(
             response(&mut world, |reply_to| Event::Message {

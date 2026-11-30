@@ -306,6 +306,7 @@ pub(super) fn encode_leave(why: d::Leave) -> w::LandingLeave {
         d::Leave::Blamed { gate, run, red, green } => {
             w::LandingLeave::Blamed(w::LandingBlamed { gate, run, red, green })
         }
+        d::Leave::TemperDir { red, green } => w::LandingLeave::TemperDir(w::LandingTemperDir { red, green }),
         d::Leave::HeadMoved { head } => w::LandingLeave::HeadMoved(w::Commit { commit: head }),
         d::Leave::Cancelled => w::LandingLeave::Cancelled,
         d::Leave::Held => w::LandingLeave::Held,
@@ -323,6 +324,7 @@ pub(super) fn decode_leave(why: w::LandingLeave) -> d::Leave {
         w::LandingLeave::Blamed(value) => {
             d::Leave::Blamed { gate: value.gate, run: value.run, red: value.red, green: value.green }
         }
+        w::LandingLeave::TemperDir(value) => d::Leave::TemperDir { red: value.red, green: value.green },
         w::LandingLeave::HeadMoved(value) => d::Leave::HeadMoved { head: value.commit },
         w::LandingLeave::Cancelled => d::Leave::Cancelled,
         w::LandingLeave::Refused(value) => d::Leave::Refused { gate: value.gate },

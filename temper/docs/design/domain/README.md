@@ -30,7 +30,7 @@ all. Then temper's:
    - `forge/updates.md`: lazy, mechanical updates.
    - `forge/adoption.md`: adopting repositories, rules, workflows and landing branches.
    - `forge/adoption-connection.md`: a forge's connection, access state and removal.
-   - `forge/adoption-person.md`: a box's person on its forges.
+   - `forge/adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
    - `forge/change/README.md`: the change procedure and its documents.
    - `forge/change/drift.md`: a change's drift and its own writes.
    - `forge/change/panel.md`: a change's panel.

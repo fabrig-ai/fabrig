@@ -22,6 +22,23 @@ pub(crate) fn document_text_to_domain(record: w::DocumentText, limits: &Limits) 
     }
 }
 
+pub(crate) fn wait_deferral_to_domain(record: w::WaitDeferral, limits: &Limits) -> Result<c::WaitDeferral, w::Problem> {
+    let w::WaitDeferral { until, words, since } = record;
+    let path = w::paths::WAIT_DEFERRAL_WORDS;
+    let bound = limits.receiving().wait_deferral_words;
+    if words.len() > skein_lib::length::usize_of(bound) {
+        return Err(path.problem(skein_codec::Reason::Bound));
+    }
+    let Ok(words) = c::Text::new(words, bound) else {
+        return Err(path.problem(skein_codec::Reason::Malformed));
+    };
+    Ok(c::WaitDeferral {
+        until: crate::generated::client::wait_until_to_domain(until),
+        words,
+        since: skein_lib::Wall::from_nanos(since),
+    })
+}
+
 pub(crate) fn hold_reason_to_domain(record: w::HoldReason, limits: &Limits) -> Result<c::HoldReason, w::Problem> {
     facts::hold_reason(&record, limits)
 }
@@ -232,9 +249,21 @@ pub(crate) fn row_part_to_domain(record: w::RowPart) -> Result<c::RowPart, w::Pr
     })
 }
 
+pub(crate) fn words_to_domain(record: w::Words, limits: &Limits) -> Result<c::Words, w::Problem> {
+    Ok(c::Words {
+        task: record.task,
+        message: record.message,
+        addressed: record.addressed,
+        from: facts::requester(&record.from),
+        at: skein_lib::Wall::from_nanos(record.at),
+        words: document_text_to_domain(record.words, limits)?,
+    })
+}
+
 pub(crate) fn card_to_domain(record: w::Card, limits: &Limits) -> Result<c::Card, w::Problem> {
     use super::pages;
     Ok(match record {
+        w::Card::Words(value) => c::Card::Words(Box::new(words_to_domain(*value, limits)?)),
         w::Card::Question(value) => c::Card::Question(Box::new(pages::question_fields(&value, limits)?)),
         w::Card::Proposal(value) => c::Card::Proposal(Box::new(pages::proposal_fields(&value, limits)?)),
         w::Card::Escalation(value) => c::Card::Escalation(Box::new(pages::escalation_from_record(*value, limits)?)),

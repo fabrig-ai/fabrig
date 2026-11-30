@@ -98,6 +98,10 @@ fn wait(value: &d::Wait) -> Result<w::Wait, w::Problem> {
             Some(holder) => Some(chips::holder(holder)),
             None => None,
         },
+        deferral: match &value.deferral {
+            Some(deferral) => Some(mapped::wait_deferral_to_record(deferral)),
+            None => None,
+        },
     })
 }
 
@@ -105,6 +109,7 @@ fn object(value: &d::WaitObject, task: u64) -> Result<w::WaitObject, w::Problem>
     Ok(match value {
         d::WaitObject::Entry { kind, at } => {
             let (kind, number) = match *kind {
+                EntryKind::Words { message } => (w::WaitedFor::Words, message),
                 EntryKind::Question { message } => (w::WaitedFor::Question, message),
                 EntryKind::Proposal { number, .. } => (w::WaitedFor::Proposal, number),
                 EntryKind::Escalation { revision } => (w::WaitedFor::Escalation, revision),

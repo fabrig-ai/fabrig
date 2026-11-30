@@ -11,9 +11,8 @@ use temper_client_protocol_wire::waits::{
 pub(super) const DESCENDANT_JSON: &[u8] = br#""wait":{"task":44,"kind":"party","object":{"entry":{"kind":"question","number":3,"at":{"person":73}}},"since":1792854120000000000,"bound":{"at":1792882920000000000,"then":"pass_up"},"hears":{"person":73}}"#;
 const SOONER: Wall = Wall::from_nanos(1_792_868_520_000_000_000);
 
-// The sample in client/ctl/results.md, 1 supplies the first three numbers.
-const OWN_QUESTION: u64 = 228_316;
-const ANSWERER: u64 = 34;
+// The answerer and dependency in the sample in client/ctl/results.md, 1.
+const ANSWERER: u64 = f::QUESTION_ANSWERER;
 const DEPENDENCY: u64 = 17;
 const RESOURCE_HOLDER: u64 = 7;
 const DELEGATE: u64 = 22;
@@ -38,15 +37,9 @@ fn task_summary_uses_the_supplied_nearest_even_if_its_wait_is_not_listed() {
 
 #[test]
 fn a_task_waits_block_prints_waits_in_document_order() {
-    let mut task = f::goal(f::TASK, c::WaitsOn::Question { number: OWN_QUESTION });
-    let at = Wall::from_nanos(1_795_507_620_000_000_000);
-    let mut question = wait(
-        Kind::Question,
-        Object::Question { number: OWN_QUESTION, answerer: ANSWERER },
-        Bound::At { at, then: AtBound::PassUp },
-        Some(Holder::Task(ANSWERER)),
-    );
-    question.since = Wall::from_nanos(1_795_500_420_000_000_000);
+    let question = f::question_to_task(f::TASK);
+    let mut task = task_showing_question(&question);
+    let at = f::OWN_QUESTION_BOUND;
     let mut dependency = wait(
         Kind::Dependency,
         Object::Task(DEPENDENCY),
@@ -54,8 +47,6 @@ fn a_task_waits_block_prints_waits_in_document_order() {
         Some(Holder::Task(ANSWERER)),
     );
     dependency.since = Wall::from_nanos(1_795_499_400_000_000_000);
-    task.wait = Some(question.clone());
-    task.nearest = Some(c::Nearest { at, then: AtBound::PassUp, kind: Kind::Question });
     let room = wait(
         Kind::Room,
         Object::Procedure {
@@ -80,6 +71,158 @@ fn a_task_waits_block_prints_waits_in_document_order() {
     let json = read(task, true);
     let expected = br#""waits":[{"task":41,"kind":"question","object":{"question":{"number":228316,"answerer":34}},"since":1795500420000000000,"bound":{"at":1795507620000000000,"then":"pass_up"},"hears":{"task":34}},{"task":41,"kind":"dependency","object":{"task":17},"since":1795499400000000000,"bound":{"none":"no_deadline"},"hears":{"task":34}},{"task":41,"kind":"room","object":{"procedure":{"step":106,"things":[{"what":1,"number":7,"owner":51}]}},"since":1792854120000000000,"bound":{"none":{"behind":51}},"hears":null},{"task":41,"kind":"step","object":{"procedure":{"step":210,"things":[{"what":2,"number":15090,"owner":null}]}},"since":1792854120000000000,"bound":{"at":1795507620000000000,"then":"hold"},"hears":null}],"wait_count":4"#;
     assert!(f::has(&json, expected), "{json:?}");
+}
+
+// The holder, asker and walls from the received example in client/ctl/results.md, 1.
+const RECEIVER: u64 = 21_405;
+const ASKER: u64 = 24_170;
+const RECEIVED_QUESTION: u64 = 248_985;
+const OTHER_QUESTION: u64 = 248_984;
+const RECEIVED_TOTAL: u32 = 4; // Two rows fit; two more are outside the document's lines.
+
+#[test]
+fn held_questions_follow_own_waits_in_document_order() {
+    let mut task = task_with_received_questions();
+    let own = f::question_to_task(RECEIVER);
+    task.waits_on = c::WaitsOn::Question { number: f::OWN_QUESTION };
+    task.wait = Some(own.clone());
+    task.nearest = Some(c::Nearest { at: f::OWN_QUESTION_BOUND, then: AtBound::PassUp, kind: Kind::Question });
+    task.waits = list([own]);
+    task.wait_count = task.waits.len();
+    let text = read_receiver(task, false);
+    let received = concat!(
+        "\nreceived: 2\n",
+        "  question 248985 from task 24170 · since 2026-11-29 09:02 UTC · passes up at 2026-11-29 11:02 UTC · hears task 21405 · deferred since 2026-11-29 09:20 UTC: waiting for the answer to question 248962, because the user rules on the budget\n",
+        "  question 248984 from task 41 · since 2026-11-29 09:12 UTC · passes up at 2026-11-29 11:12 UTC · hears task 21405\n",
+    );
+    let expected = skein_lib::bytes::concat(&[b"\nwaits: 1\n", OWN_QUESTION_ROW.as_bytes(), received.as_bytes()]);
+    assert!(f::has(&text, &expected), "{text:?}");
+}
+
+#[test]
+fn held_questions_end_with_the_number_not_listed() {
+    let mut task = task_with_received_questions();
+    task.received_count = RECEIVED_TOTAL;
+    let text = read_receiver(task, false);
+    assert!(f::has(&text, b"\nwaiting on: Nothing awaited\nreceived: 4\n"), "{text:?}");
+    assert!(f::has(&text, " · hears task 21405\n  … 2 more\n".as_bytes()), "{text:?}");
+}
+
+#[test]
+fn held_questions_are_json_waits_with_the_total_count() {
+    let mut task = task_with_received_questions();
+    task.received_count = RECEIVED_TOTAL;
+    let json = read_receiver(task, true);
+    f::unique_keys(&json.stdout).expect("valid task JSON");
+    let expected = br#""wait":null,"nearest":null,"waits":[],"wait_count":0,"received":[{"task":24170,"kind":"question","object":{"question":{"number":248985,"answerer":21405}},"since":1795942920000000000,"bound":{"at":1795950120000000000,"then":"pass_up"},"hears":{"task":21405},"deferral":{"until":{"answer":248962},"words":"the user rules on the budget","since":1795944000000000000}},{"task":41,"kind":"question","object":{"question":{"number":248984,"answerer":21405}},"since":1795943520000000000,"bound":{"at":1795950720000000000,"then":"pass_up"},"hears":{"task":21405}}],"received_count":4"#;
+    assert!(f::has(&json, expected), "{json:?}");
+}
+
+fn task_with_received_questions() -> c::Task {
+    let mut task = f::goal(RECEIVER, c::WaitsOn::Nothing);
+    let ask = |task, number, since, at| c::Wait {
+        task,
+        kind: Kind::Question,
+        object: Object::Question { number, answerer: RECEIVER },
+        since: Wall::from_nanos(since),
+        bound: Bound::At { at: Wall::from_nanos(at), then: AtBound::PassUp },
+        hears: Some(Holder::Task(RECEIVER)),
+        deferral: None,
+    };
+    let mut deferred = ask(ASKER, RECEIVED_QUESTION, 1_795_942_920_000_000_000, 1_795_950_120_000_000_000);
+    let mut deferral = f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION });
+    deferral.since = Wall::from_nanos(1_795_944_000_000_000_000);
+    deferred.deferral = Some(deferral);
+    let other = ask(f::TASK, OTHER_QUESTION, 1_795_943_520_000_000_000, 1_795_950_720_000_000_000);
+    task.received = list([deferred, other]);
+    task.received_count = task.received.len();
+    task
+}
+
+fn read_receiver(task: c::Task, json: bool) -> crate::jig::Printed {
+    let argv = f::extended(&["task", "show", "21405"], if json { &["--json"] } else { &[] });
+    f::read_answer(argv.as_slice(), f::task_result(task))
+}
+
+const FIRST_QUESTION: &str = "waiting on: Waiting for an answer to its question 228316 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC";
+const OWN_QUESTION_ROW: &str =
+    "  question 228316 to task 34 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC · hears task 34";
+const REVIEW_TASK: u64 = 17;
+const REVIEW_AT: Wall = Wall::from_nanos(1_795_511_220_000_000_000);
+
+#[test]
+fn a_deferral_ends_the_first_wait_and_its_row() {
+    for (until, when) in [
+        (c::DeferUntil::Answer { question: f::BUDGET_QUESTION }, "waiting for the answer to question 248962"),
+        (c::DeferUntil::Task { task: REVIEW_TASK }, "waiting for task 17 to end"),
+        (c::DeferUntil::At { at: REVIEW_AT }, "waiting until 2026-11-24 09:07 UTC"),
+    ] {
+        let text = read(task_with_deferral(f::budget_deferral(until)), false);
+        let tail = skein_lib::bytes::concat(&[
+            " · deferred since 2026-11-24 06:19 UTC: ".as_bytes(),
+            when.as_bytes(),
+            b", because the user rules on the budget\n",
+        ]);
+        let expected = skein_lib::bytes::concat(&[
+            b"\n",
+            FIRST_QUESTION.as_bytes(),
+            &tail,
+            b"waits: 1\n",
+            OWN_QUESTION_ROW.as_bytes(),
+            &tail,
+        ]);
+        assert!(f::has(&text, &expected), "{text:?}");
+    }
+}
+
+#[test]
+fn a_deferral_is_json_on_both_task_wait_fields() {
+    const WAIT: &[u8] = br#"{"task":41,"kind":"question","object":{"question":{"number":228316,"answerer":34}},"since":1795500420000000000,"bound":{"at":1795507620000000000,"then":"pass_up"},"hears":{"task":34}"#;
+    for (until, deferral) in [
+        (c::DeferUntil::Answer { question: f::BUDGET_QUESTION }, f::ANSWER_DEFERRAL_JSON),
+        (
+            c::DeferUntil::Task { task: REVIEW_TASK },
+            br#""deferral":{"until":{"task":17},"words":"the user rules on the budget","since":1795501140000000000}"#,
+        ),
+        (
+            c::DeferUntil::At { at: REVIEW_AT },
+            br#""deferral":{"until":{"at":1795511220000000000},"words":"the user rules on the budget","since":1795501140000000000}"#,
+        ),
+    ] {
+        let json = read(task_with_deferral(f::budget_deferral(until)), true);
+        f::unique_keys(&json.stdout).expect("valid task JSON");
+        let wait = skein_lib::bytes::concat(&[WAIT, b",", deferral, b"}"]);
+        for (before, after) in [(br#""wait":"#.as_slice(), b"".as_slice()), (br#""waits":["#, b"]")] {
+            let field = skein_lib::bytes::concat(&[before, &wait, after]);
+            assert!(f::has(&json, &field), "{json:?}");
+        }
+    }
+}
+
+#[test]
+fn ctl_flattens_deferral_control_bytes_only_in_text() {
+    const WORDS: &[u8] = b"the user rules\ton the budget";
+    let mut deferral = f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION });
+    deferral.words = c::Text::new(WORDS.into(), u32::try_from(WORDS.len()).unwrap()).unwrap();
+    let task = task_with_deferral(deferral);
+    assert!(f::has(&read(task.clone(), false), b", because the user rules on the budget\n"));
+    assert!(f::has(&read(task, true), br#""words":"the user rules\ton the budget""#));
+}
+
+fn task_showing_question(question: &c::Wait) -> c::Task {
+    let mut task = f::goal(f::TASK, c::WaitsOn::Question { number: f::OWN_QUESTION });
+    task.wait = Some(question.clone());
+    task.nearest = Some(c::Nearest { at: f::OWN_QUESTION_BOUND, then: AtBound::PassUp, kind: Kind::Question });
+    task
+}
+
+fn task_with_deferral(deferral: c::WaitDeferral) -> c::Task {
+    let mut question = f::question_to_task(f::TASK);
+    question.deferral = Some(deferral);
+    let mut task = task_showing_question(&question);
+    task.waits = list([question]);
+    task.wait_count = task.waits.len();
+    task
 }
 
 #[test]
@@ -145,6 +288,7 @@ fn task_show_names_the_held_answer_and_its_blocker() {
         since: f::QUESTION_SINCE,
         bound: Bound::None(reason),
         hears: None,
+        deferral: None,
     };
     let dependency = c::Wait {
         task: CHANGE,
@@ -194,6 +338,7 @@ pub(super) fn refused_train_wait(task: u64) -> c::Wait {
         since: f::QUESTION_SINCE,
         bound: Bound::None(Unbounded::NoDeadline),
         hears: None,
+        deferral: None,
     }
 }
 
@@ -406,7 +551,7 @@ fn thing(owner: Option<u64>) -> Object {
     Object::Procedure { step: 5, things: list([c::Thing { what: 7, number: 51, owner }]) }
 }
 fn wait(kind: Kind, object: Object, bound: Bound, hears: Option<Holder>) -> c::Wait {
-    c::Wait { task: f::TASK, kind, object, since: f::QUESTION_SINCE, bound, hears }
+    c::Wait { task: f::TASK, kind, object, since: f::QUESTION_SINCE, bound, hears, deferral: None }
 }
 fn list<T, const N: usize>(rows: [T; N]) -> List<T> {
     let mut list = List::with_capacity(u32::try_from(N).expect("fixture size"));

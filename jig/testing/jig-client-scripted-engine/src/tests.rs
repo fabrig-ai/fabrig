@@ -59,7 +59,7 @@ fn frame(number: u64) -> Me {
                 next: None,
             }),
         }]),
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         results_seen: 0,
         cut: false,
@@ -270,6 +270,8 @@ fn task() -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: Chip {
             task: 8,
             title: DocumentText::complete(text(b"chat")),
@@ -696,6 +698,7 @@ fn specification(words: jig_client_domain::contract::Text) -> jig_client_domain:
 fn cursor_inbox_entry(number: u64, kind: InboxGroup, at: u64, _goal: Option<u64>) -> InboxEntry {
     inbox_entry(
         match kind {
+            InboxGroup::Words => ObjectKey::Words { task: number, message: 1 },
             InboxGroup::Questions => ObjectKey::Question { task: number, message: 1 },
             InboxGroup::Results => ObjectKey::Result(number),
             InboxGroup::PersonTasks => ObjectKey::PersonTask(number),
@@ -1083,6 +1086,7 @@ fn inbox_entry(
     reply: Option<Box<TaskLine>>,
 ) -> InboxEntry {
     let (task, object) = match object {
+        ObjectKey::Words { task, message } => (task, InboxObject::Words { message }),
         ObjectKey::Question { task, message } => (task, InboxObject::Question { message }),
         ObjectKey::Proposal(key) => (
             match key.proposer {

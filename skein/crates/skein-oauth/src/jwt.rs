@@ -90,6 +90,15 @@ pub(crate) fn verify_id_token(
     skew: Duration,
     limits: &Limits,
 ) -> Result<Verified, crate::Check> {
+    let payload = signed_payload(token, keys, limits)?;
+    check_claims(&payload, expected, wanted, wall, skew, limits)
+}
+
+pub(crate) fn signed_payload(
+    token: &[u8],
+    keys: &[crate::keys::Key],
+    limits: &Limits,
+) -> Result<Box<[u8]>, crate::Check> {
     use crate::Check;
     let first = bytes::find(token, b".").ok_or(Check::Signature)?;
     let header = token.get(..first).ok_or(Check::Signature)?;
@@ -116,8 +125,7 @@ pub(crate) fn verify_id_token(
     if !skein_tls::verify_rs256(&key.modulus, &key.exponent, input, &signature) {
         return Err(Check::Signature);
     }
-    let payload = base64::decode(base64::Alphabet::Url, payload, limits.document_bytes).or(Err(Check::Issuer))?;
-    check_claims(&payload, expected, wanted, wall, skew, limits)
+    base64::decode(base64::Alphabet::Url, payload, limits.document_bytes).or(Err(Check::Issuer))
 }
 
 pub(crate) fn pick_key<'k>(
@@ -144,9 +152,20 @@ pub(crate) fn check_claims(
     skew: Duration,
     limits: &Limits,
 ) -> Result<Verified, crate::Check> {
-    use crate::Check;
-    let value = Json::from_bytes(payload, limits).or(Err(Check::Issuer))?;
+    let value = Json::from_bytes(payload, limits).or(Err(crate::Check::Issuer))?;
     let tokens = value.as_tokens();
+    let subject = checked_subject(tokens, expected, wall, skew, limits)?;
+    Ok(Verified { subject: bytes::copy_of(subject), profile: profile_claims(tokens, wanted) })
+}
+
+pub(crate) fn checked_subject<'a>(
+    tokens: &'a [skein_json::Token],
+    expected: &Expected<'_>,
+    wall: Wall,
+    skew: Duration,
+    limits: &Limits,
+) -> Result<&'a [u8], crate::Check> {
+    use crate::Check;
     check_common(tokens, expected.issuer, expected.client_id, wall, skew)?;
     let nonce = claim_text(tokens, b"nonce").or(Err(Check::Nonce))?;
     if !skein_lib::sha256::equal(nonce, expected.nonce) {
@@ -156,10 +175,10 @@ pub(crate) fn check_claims(
     if subject.is_empty() || subject.len() > usize_of(limits.subject_bytes) {
         return Err(Check::Missing);
     }
-    Ok(Verified { subject: bytes::copy_of(subject), profile: profile_claims(tokens, wanted) })
+    Ok(subject)
 }
 
-fn claim_text<'a>(tokens: &'a [skein_json::Token], name: &[u8]) -> Result<&'a [u8], DecodeError> {
+pub(crate) fn claim_text<'a>(tokens: &'a [skein_json::Token], name: &[u8]) -> Result<&'a [u8], DecodeError> {
     json::text_ref(json::value_at(tokens, json::required(tokens, name)?)?)
 }
 

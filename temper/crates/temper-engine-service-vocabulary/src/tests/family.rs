@@ -1581,6 +1581,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::Looked { .. }
                         | root::Application::SetAway { .. }
                         | root::Application::AddDevice(_)
+                        | root::Application::LinkAccount(_)
                         | root::Application::RemoveDevice { .. }
                         | root::Application::Overturn { .. }
                         | root::Application::FileFinding(_)
@@ -1952,6 +1953,19 @@ fn a_later_search_keeps_its_base_after_a_prior_turn_and_a_cut() {
         assert_eq!(&search.green.prefix, &[0x22; 32]);
         assert_eq!(&search.red.prefix, &[0x33; 32]);
     }
+}
+
+#[test]
+fn client_history_projects_a_temper_dir_departure_as_repair() {
+    use forge::history::{Departure, Line, What};
+    let value = crate::generated::client_wire::history_what_to_record(&What::Departed {
+        line: Line::Landing,
+        cause: Departure::Landing(forge::LandingLeave::TemperDir { red: [7; 32], green: [2; 32] }),
+    })
+    .unwrap();
+    let w::HistoryWhat::Departed(value) = value else { panic!("history departure") };
+    assert_eq!(value.line, w::HistoryLine::Landing);
+    assert_eq!(value.cause, w::HistoryDeparture::Repair);
 }
 
 #[test]

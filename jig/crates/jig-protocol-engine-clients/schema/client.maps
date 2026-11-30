@@ -214,6 +214,7 @@ enum Tracking = p::Tracking to domain
 record Amendment by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum SeenThrough = p::Seen both ways
 enum NoteScope by hand
 record PolicyEditRole by hand
@@ -460,6 +461,11 @@ enum Unbounded = waits::Unbounded { behind tuple }
 record WaitAtBound
 record WaitNoBound stands for reason
 enum WaitBound = waits::Bound { at { at via s::wall }, none tuple }
+record WaitUntilAnswer
+record WaitUntilTask
+record WaitUntilAt
+enum WaitUntil = t::DeferUntil { at { at via s::wall } }
+record WaitDeferral = waits::WaitDeferral { since via s::wall }
 record Wait by hand
 record Nearest = waits::Nearest { at via s::wall }
 record TaskLine by hand
@@ -471,6 +477,7 @@ record NotePage by hand
 record EndedDelegate = d::EndedDelegate { at via s::wall }
 record EndedPage by hand
 record InboxObjectQuestion
+record InboxObjectWords
 record InboxObjectProposal
 record InboxObjectEscalation
 record InboxObjectTurn
@@ -525,6 +532,7 @@ record FundingOffer = d::FundingOffer
 record Proposal by hand
 record Escalation by hand
 record Question by hand
+record Words by hand
 record ShownResult = d::ShownResult
 record PersonTask by hand
 enum Card by hand

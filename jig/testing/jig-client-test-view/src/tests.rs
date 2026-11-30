@@ -87,7 +87,7 @@ fn ready() -> Domain {
                             name: DocumentText::complete(text(b"Pat")),
                         },
                         projects: List::with_capacity(0),
-                        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+                        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
                         needs_total: 0,
                         results_seen: 0,
                         cut: false,
@@ -182,6 +182,7 @@ fn owner_authority() -> AuthorityDocument {
         cut: false,
     }
 }
+#[expect(clippy::too_many_lines, reason = "one complete Task literal exercises the view")]
 fn task() -> Task {
     Task {
         work: 0,
@@ -206,6 +207,8 @@ fn task() -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: Chip {
             task: 9,
             title: DocumentText::complete(text(&[b't'; 32])),

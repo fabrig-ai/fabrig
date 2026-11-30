@@ -103,6 +103,7 @@ pub(crate) fn setup(
         | Ask::SetDraft(_)
         | Ask::Adopt(_)
         | Ask::Install { .. }
+        | Ask::LinkClient { .. }
         | Ask::Accept { .. }
         | Ask::Reachable { .. } => unreachable!("setup routing"),
     };

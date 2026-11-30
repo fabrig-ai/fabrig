@@ -215,6 +215,7 @@ pub(crate) fn restore_page(
     }
     super::kinds::restored_figures(domain, env, decision);
     super::kinds::restored_repairs(domain, env.limits.tasks.spec_bytes);
+    super::kinds::restored_temper_dir_owner_signers(domain);
 }
 
 /// The project's role for a collaborator's forge permission (domain/forge/adoption.md).
@@ -1061,9 +1062,10 @@ fn goal_members(
             }
         }
     }
-    for view in domain.engine.core().tasks.view_tasks() {
-        let Some(task) = domain.engine.core().tasks.task(view.number) else { continue };
-        if !in_subtree(&domain.engine.core().tasks, task, goal) {
+    let tasks = &domain.engine.core().tasks;
+    for view in tasks.view_tasks() {
+        let Some(task) = tasks.task(view.number) else { continue };
+        if !in_subtree(tasks, task, goal) {
             continue;
         }
         match task.executor {
@@ -4042,6 +4044,9 @@ fn outputs_judging(
             forge::Request::LinkNoted { forge, note } => {
                 super::diagnostics::emit(domain, crate::Fact::ForgeLink { forge, note });
             }
+            forge::Request::PersonLinkNoted { forge, person, note } => {
+                super::diagnostics::emit(domain, crate::Fact::PersonLink { forge, person, note });
+            }
             forge::Request::Decided { to, key, took, reach } => {
                 decide_call(domain, env, decision, to, core_call(key), CallAnswer::Decided { took, reach });
             }
@@ -4082,6 +4087,15 @@ fn outputs_judging(
             }
             forge::Request::Install { forge, request, back } => {
                 assert!(super::now(domain, Request::Install { forge, request, back }), "install door");
+            }
+            forge::Request::LinkStart { forge, person, request, client, place } => {
+                assert!(
+                    super::now(domain, Request::LinkStart { forge, person, request, client, place }),
+                    "link start door"
+                );
+            }
+            forge::Request::LinkFinish { forge, person, request, code } => {
+                assert!(super::now(domain, Request::LinkFinish { forge, person, request, code }), "link finish door");
             }
             forge::Request::Bound { request, answer } => {
                 emit(decision, &env.limits, Delivery::Bound { request, answer });
@@ -4280,7 +4294,11 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
-                if let forge::Stored::Forge(_) | forge::Stored::Repository(_) | forge::Stored::Writer(_) = &record {
+                if let forge::Stored::Forge(_)
+                | forge::Stored::Repository(_)
+                | forge::Stored::Writer(_)
+                | forge::Stored::PersonLink(_) = &record
+                {
                     domain.give_signers();
                 }
                 if let forge::Stored::Entry { entry, .. } = &record {

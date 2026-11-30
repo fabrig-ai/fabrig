@@ -60,6 +60,7 @@ mod restart_wait;
 mod restore;
 mod room;
 pub(crate) mod temper_dir;
+pub(crate) use restore::room as restore_room;
 pub use restore::{RestoreFit, RestoreRow, RestoreSet, StartLink, adoption_up};
 #[path = "design.rs"]
 mod design;
@@ -426,6 +427,7 @@ pub struct Domain {
     pub(crate) adoptions: Map<Token, adoption::PendingAdoption>,
     pub(crate) application: adoption::State,
     pub(crate) writers: Map<u16, u64>,
+    pub(crate) person_links: crate::link::PersonLinks,
     /// Each forge's git identity, the application credential its runs push
     /// and fetch with (protocol/credentials.md).
     pub(crate) identities: Map<u16, u32>,
@@ -451,6 +453,7 @@ pub struct Domain {
     pub(crate) held_charters: crate::ForgeCharters,
     pub(crate) signers: Map<(u32, u16), crate::Signers>,
     pub(crate) deployment_charters: Box<crate::DeploymentCharters>,
+    pub(crate) charter_revision: u64,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
     pub(crate) verifications: Map<(skein_forge::api::Repository, skein_forge::api::Commit), crate::Verification>,
     /// Restored timers stay passive until the scripted fresh-read stage (domain/root-restart.md, 1.1).
@@ -1310,6 +1313,7 @@ impl Domain {
             repository_revisions: crate::repository_revision::State::new(l),
             goal_plans: crate::goal_plan::State::new(l.tasks),
             writers,
+            person_links: crate::link::PersonLinks::new(l.forges, l.bindings),
             identities: credentials,
             stopping: false,
             landing: crate::landing::State::new(l),
@@ -1332,6 +1336,7 @@ impl Domain {
             setting_stock: None,
             held_rules: empty_rules(l),
             held_charters: crate::ForgeCharters { change: 0, review: 0 },
+            charter_revision: 0,
             signers: Map::uncapped(),
             deployment_charters: Box::new(crate::DeploymentCharters {
                 reviewer: None,
@@ -2317,6 +2322,12 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::InstallAnswered { forge, request, answer, stopped } => {
             crate::connect::installed(d, forge, request, answer, stopped, out);
         }
+        Event::LinkStarted { forge, request, answer } => {
+            crate::link_account::started(d, forge, request, answer, out);
+        }
+        Event::LinkFinished { forge, request, answer } => {
+            crate::link_account::finished(d, env.wall, forge, request, answer, out);
+        }
         Event::WayEnded { forge, why } => crate::connect::way_ended(d, forge, &why, out),
         Event::Owner { party } => crate::link::owner(d, party, out),
         Event::PersonOf { forge, answer } => crate::link::person_of(d, forge, answer, out),
@@ -2452,7 +2463,16 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             d.owned_people.insert(forge, login).expect("kept owned person");
         }
         Event::PlaceChosen { request, place, git_program } => make::chosen(d, env, request, place, git_program, out),
+        Event::LinkAccount { request, token, person, call } => {
+            crate::link_account::asked(d, request, token, person, call, out);
+        }
         Event::Application { request, token, retention, ask, role, carried } => match ask {
+            crate::Ask::LinkClient { forge, client } => {
+                if let Some(value) = carried {
+                    out.push(Request::CarriedUnused { number: value.number });
+                }
+                crate::link_account::keep(d, request, token, role, forge, client, out);
+            }
             crate::Ask::RemoveForge { forge } => {
                 if let Some(value) = carried {
                     out.push(Request::CarriedUnused { number: value.number });
@@ -7056,6 +7076,52 @@ pub(crate) fn hold_candidate_member(
     let change::State::Held { hold, .. } = &mut row.change.state else { unreachable!("held member") };
     hold.words = Box::from(words);
     row.change.released = None;
+    save_candidate_member(d, env, row, before, out);
+    emit(
+        out,
+        Request::ChangeDecision {
+            task,
+            decision: change::Decision::Hold(cause),
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+}
+
+pub(crate) fn repair_candidate_member(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    head: Option<skein_forge::api::Commit>,
+    words: &[u8],
+    out: &mut Queue<Request>,
+) {
+    let Some(mut row) = d.changes.get(&task).cloned() else { return };
+    let Some(head) = head else { return };
+    if row.change.last_head != Some(head) || row.terminal() || matches_held(&row.change.state) {
+        return;
+    }
+    let before = crate::panel::ready(&row);
+    // Keep the repair owed in the change row. Its own step takes it, fences
+    // the head and applies the normal repair count and delegation limits.
+    row.change.state = change::State::Repairing { requested: false, why: change::Repair::TemperDir { head } };
+    row.change.since = env.wall;
+    row.change.released = None;
+    row.temper_dir_fault = Some(Box::from(words));
+    save_candidate_member(d, env, row, before, out);
+    emit(out, Request::WakeProcedure { task });
+}
+
+fn save_candidate_member(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut row: ChangeRow,
+    before: Option<change::Ready>,
+    out: &mut Queue<Request>,
+) {
+    let task = row.task;
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
     if let Some(owner) = step_owner(d, task) {
@@ -7071,17 +7137,6 @@ pub(crate) fn hold_candidate_member(
     crate::room::pass(d, task);
     wake_after_turn(d, &row, owned);
     save_queue_change(d, env, before, row, out);
-    emit(
-        out,
-        Request::ChangeDecision {
-            task,
-            decision: change::Decision::Hold(cause),
-            entry: None,
-            evidence: None,
-            close_at: None,
-            close_refusal: None,
-        },
-    );
 }
 
 pub(super) fn hold_room_change(
@@ -7461,6 +7516,12 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             None
         };
         row.change = stepped.change;
+        if facts.temper_dir == change::TemperDir::Inherited
+            && stepped.decision == change::Decision::Hold(change::Cause::Failed)
+            && let change::State::Held { hold, .. } = &mut row.change.state
+        {
+            hold.words = pending.temper_dir.fault.take().expect("inherited fault account");
+        }
         if let Some(cause) = released
             && (stepped.decision == change::Decision::EndHold || effect_prior.released.is_some())
             && !matches_held(&row.change.state)
@@ -7517,8 +7578,11 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             };
         }
         if let change::Decision::Delegate(change::Delegate::Repair(why)) = stepped.decision {
-            row.temper_dir_fault =
-                if let change::Repair::TemperDir { .. } = why { pending.temper_dir.fault.take() } else { None };
+            row.temper_dir_fault = if let change::Repair::TemperDir { .. } = why {
+                pending.temper_dir.fault.take().or(row.temper_dir_fault.take())
+            } else {
+                None
+            };
             row.regate = None;
             row.ci_recheck = None;
         }
@@ -11698,6 +11762,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             };
             d.repository_makings.insert(row.key.clone(), row).expect("restored making within limits");
         }
+        Stored::PersonLink(row) => d.person_links.restore(row),
         Stored::Forge(record) => {
             make::restore_first(d, &record);
             d.identities.insert(record.number, u32::from(record.number)).expect("restored forge credential fits");
@@ -12968,6 +13033,7 @@ impl Domain {
             }
             RecordKind::RedNumber
             | RecordKind::Forge
+            | RecordKind::PersonLink
             | RecordKind::Landed
             | RecordKind::Binding
             | RecordKind::Setting

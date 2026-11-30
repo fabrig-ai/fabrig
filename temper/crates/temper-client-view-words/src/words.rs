@@ -148,6 +148,10 @@ pub enum Word {
     WaitsKindTurn,
     WaitsKindSignOff,
     WaitSince,
+    WaitDeferred,
+    WaitForAnswer,
+    WaitForTaskEnd,
+    WaitUntil,
     WaitPassesUpIn,
     WaitHoldsIn,
     WaitOverdueIn,
@@ -2430,7 +2434,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3005;
+const PHRASES: u32 = 3010;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2460,10 +2464,10 @@ const PHRASES: u32 = 3005;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5618;
+const SEGMENTS: u32 = 5637;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69903;
-const ALL: [Word; 2250] = [
+const ENGLISH_BYTES: u32 = 70047;
+const ALL: [Word; 2254] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -2565,6 +2569,10 @@ const ALL: [Word; 2250] = [
     Word::WaitsKindTurn,
     Word::WaitsKindSignOff,
     Word::WaitSince,
+    Word::WaitDeferred,
+    Word::WaitForAnswer,
+    Word::WaitForTaskEnd,
+    Word::WaitUntil,
     Word::WaitPassesUpIn,
     Word::WaitHoldsIn,
     Word::WaitOverdueIn,
@@ -4728,12 +4736,12 @@ impl Word {
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
-            Self::FollowNeedKind => 10162,
-            Self::FollowNeedQuestion => 10163,
-            Self::FollowNeedEnded => 10164,
-            Self::FollowNeedOneMore => 10165,
-            Self::FollowNeedMore => 10166,
-            Self::FollowNeedCommands => 10167,
+            Self::FollowNeedKind => 10166,
+            Self::FollowNeedQuestion => 10167,
+            Self::FollowNeedEnded => 10168,
+            Self::FollowNeedOneMore => 10169,
+            Self::FollowNeedMore => 10170,
+            Self::FollowNeedCommands => 10171,
             Self::ApprovalKind => 4121,
             Self::ApprovalQuestion => 4122,
             Self::ApprovalForgejo => 4123,
@@ -5693,6 +5701,10 @@ impl Word {
             Self::WaitsKindTurn => 10156,
             Self::WaitsKindSignOff => 10157,
             Self::WaitSince => 10109,
+            Self::WaitDeferred => 10162,
+            Self::WaitForAnswer => 10163,
+            Self::WaitForTaskEnd => 10164,
+            Self::WaitUntil => 10165,
             Self::WaitPassesUpIn => 10110,
             Self::WaitHoldsIn => 10111,
             Self::WaitOverdueIn => 10112,
@@ -7078,6 +7090,10 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     if word == Word::AttentionHeld && kind == HoleKind::Name && last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
     }
+    // The deferral's reason has its own wire bound, not the view's name bound.
+    if word == Word::WaitDeferred && kind == HoleKind::Name && last {
+        return Ok(200);
+    }
     // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
     if word == Word::HomeLandedMany && kind == HoleKind::Name {
         return Ok(20);
@@ -8137,6 +8153,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitsKindTurn => (&[b"Turn"], &[]),
         Word::WaitsKindSignOff => (&[b"Sign-off"], &[]),
         Word::WaitSince => (&[b"waiting ", b""], &[Name]),
+        Word::WaitDeferred => (&[b"deferred ", b" ago: ", b", because ", b""], &[Name, Name, Name]),
+        Word::WaitForAnswer => (&[b"waiting for the answer to question ", b""], &[Number]),
+        Word::WaitForTaskEnd => (&[b"waiting for task ", b" to end"], &[Number]),
+        Word::WaitUntil => (&[b"waiting until ", b""], &[Name]),
         Word::WaitPassesUpIn => (&[b"passes up in ", b""], &[Name]),
         Word::WaitHoldsIn => (&[b"holds in ", b""], &[Name]),
         Word::WaitOverdueIn => (&[b"is overdue in ", b""], &[Name]),

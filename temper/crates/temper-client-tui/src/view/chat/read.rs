@@ -208,6 +208,7 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
                         c::ObjectKey::Proposal(key) => key.number == proposal.number,
                         c::ObjectKey::Task(_)
                         | c::ObjectKey::Escalation(_)
+                        | c::ObjectKey::Words { .. }
                         | c::ObjectKey::Question { .. }
                         | c::ObjectKey::PersonTask(_)
                         | c::ObjectKey::Result(_)

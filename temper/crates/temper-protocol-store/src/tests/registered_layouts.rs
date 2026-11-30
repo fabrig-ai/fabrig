@@ -134,8 +134,9 @@ fn a_landing_layout_without_hook_ceiling_defaults_to_an_hour() {
     landing_layout_defaults(" hook_timeout_max_seconds: u32 = 3600");
 }
 #[test]
-fn a_landing_layout_without_temper_dir_sign_off_defaults_to_off() {
-    landing_layout_defaults(" temper_dir_sign_off: bool = false");
+fn a_landing_layout_without_temper_dir_sign_off_defaults_to_on() {
+    assert!(temper_engine_domain_forge_vocabulary::settings::ProjectLanding::default().temper_dir_sign_off);
+    landing_layout_defaults(" temper_dir_sign_off: bool = true");
 }
 #[test]
 fn a_landing_layout_without_copy_bounds_reads_the_defaults() {
@@ -1443,6 +1444,8 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
         .replace(", documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments", "")
         .replace(", escalation: Escalation", "")
         .replace(", repository_revision: RepositoryRevision", "")
+        .replace(", person_link: PersonLink", "")
+        .replace(" link_client: option bytes 255 = none", "")
         .replace("kept_documents was goal_plan: KeptDocuments", "goal_plan: GoalPlan")
         .replace("KeptDocuments was GoalPlan", "GoalPlan")
         .replace("work was goal: u64", "goal: u64")
