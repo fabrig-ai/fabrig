@@ -848,7 +848,7 @@ fn shape_endings(observed: &Observed, misses: &mut Vec<Miss>) {
     step_check(
         misses,
         "5.3",
-        finish_reply(report, SHAPE, SHAPE_REPORT)
+        calls::finish_reply(report, SHAPE, SHAPE_REPORT)
             && number(parked, "/chip/task") == Some(SHAPE)
             && number(parked, "/project") == Some(PROJECT)
             && text(parked, "/chip/phase") == "idle",
@@ -865,22 +865,6 @@ fn shape_endings(observed: &Observed, misses: &mut Vec<Miss>) {
         SHAPE_ENDINGS,
         "the original chat must end in the project only after cancel",
     );
-}
-
-// A conversation's accepted finish publishes the report in its own settled turn.
-fn finish_reply(document: &Value, task: u64, words: &str) -> bool {
-    document.pointer("/activity/rows").and_then(Value::as_array).into_iter().flatten().any(|row| {
-        let Some(turn) = row.pointer("/event/owner/decoded") else { return false };
-        number(turn, "/task") == Some(task)
-            && turn
-                .pointer("/turn/decoded/messages")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter(|message| text(message, "/speaker") == "assistant")
-                .flat_map(|message| message.get("blocks").and_then(Value::as_array).into_iter().flatten())
-                .any(|block| text(block, "/text/text") == words)
-    })
 }
 
 #[cfg(test)]

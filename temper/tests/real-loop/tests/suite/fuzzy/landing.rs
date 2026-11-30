@@ -5,10 +5,10 @@ use temper_real_loop_world::landing;
 
 #[test]
 fn a_chat_keeps_its_live_delegate_until_the_change_lands() {
-    use landing::kept::{A3, E1};
+    use landing::kept::{A3, E1, REPLY};
     use temper_real_loop_world::{
         argv,
-        calls::{D1, call, number, sign_in, task},
+        calls::{D1, call, number, parked_chat, sign_in, task},
         forge, run_forge,
     };
     const ONE_RUN: usize = 1;
@@ -55,8 +55,8 @@ fn a_chat_keeps_its_live_delegate_until_the_change_lands() {
                 call(D1, argv!["task", "show", task(CHAT), "--until", "replied"]),
                 call(D1, argv!["task", "show", number(E1), "--until", "ended", "--json"]),
                 call(D1, argv!["task", "show", number(A3), "--until", "ended", "--json"]),
-                // Drain the chat before teardown; its scripted reply is not an oracle.
-                call(D1, argv!["task", "show", task(CHAT), "--until", "ended"]),
+                // Join the park after the delegates, not the initial wait.
+                parked_chat(D1, task(CHAT), REPLY),
             ]
         },
     );
