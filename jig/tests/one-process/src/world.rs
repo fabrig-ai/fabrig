@@ -162,7 +162,7 @@ fn service_chat(inherited: &Inherited, chat: fixtures::Chat) -> Proc {
         fixtures::Chat::Finite | fixtures::Chat::OpenText | fixtures::Chat::FiniteText => channel::agent(),
     };
     let mut host =
-        start_service_with_agent(root, worker, Some(inherited.signal), &fixtures::document(chat), None, &agent);
+        start_service_with_agent(root, worker, Some(inherited.signal), fixtures::prepared(chat), None, &agent);
     if chat == fixtures::Chat::DelegateWait {
         host.wire = crate::referee::agent::Wire::for_park();
     }
@@ -172,31 +172,31 @@ pub(super) fn start_service(
     root: skein_io::kernel::Fd,
     worker: skein_io::kernel::Fd,
     signal: Option<skein_io::kernel::Fd>,
-    document: &[u8],
+    prepared: &jig_test_service::Prepared,
     accounts: Option<jig_test_service::AccountsRuntime>,
 ) -> ServiceHost {
-    start_service_with_agent(root, worker, signal, document, accounts, &channel::agent())
+    start_service_with_agent(root, worker, signal, prepared, accounts, &channel::agent())
 }
 fn start_service_with_agent(
     root: skein_io::kernel::Fd,
     worker: skein_io::kernel::Fd,
     signal: Option<skein_io::kernel::Fd>,
-    document: &[u8],
+    prepared: &jig_test_service::Prepared,
     accounts: Option<jig_test_service::AccountsRuntime>,
     agent: &jig_test_service::Agent,
 ) -> ServiceHost {
     let mut roots = List::with_capacity(1);
     roots.push(worker).expect("worker root");
-    let mut service = jig_test_service::startup_with_workers(
-        document,
-        &fixtures::files(),
-        Some(agent),
-        &channel::seeds(),
-        accounts,
-        Some(jig_test_service::WorkerRuntime { roots }),
-        channel::workers(),
-    )
-    .expect("one-process startup");
+    let mut service = prepared
+        .startup_with_workers(
+            &fixtures::files(),
+            Some(agent),
+            &channel::seeds(),
+            accounts,
+            Some(jig_test_service::WorkerRuntime { roots }),
+            channel::workers(),
+        )
+        .expect("one-process startup");
     service.adopt_store(root, 1000).expect("actual deployment store");
     if let Some(signal) = signal {
         service.adopt_signals(signal).expect("service signals");
