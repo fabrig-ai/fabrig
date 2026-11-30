@@ -356,7 +356,8 @@ fn check_counts(checks: &temper_engine_domain_forge::RepositoryGates) -> Box<[u8
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "each address text shares the renderer's refusal result")]
-fn gates_text(repository: &engine::SeeRepository) -> Result<Box<[u8]>, &'static [u8]> {
+fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
+    let repository = &gates.repository;
     let mut parts = List::uncapped();
     parts.push(join(&[b"gates of ", &repository.name, b":\n"])).expect("admitted gates text");
     if repository.checks.gates.is_empty() {
@@ -405,6 +406,20 @@ fn gates_text(repository: &engine::SeeRepository) -> Result<Box<[u8]>, &'static 
                 b"\n",
             ]))
             .expect("admitted tier text");
+    }
+    match &gates.source {
+        engine::SeeChecks::File(commit) => {
+            let hex = engine::commit_text(commit);
+            parts
+                .push(join(&[b"from .temper/ci.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]))
+                .expect("CI file source");
+        }
+        engine::SeeChecks::Settings(file) => {
+            parts.push(b"\n.temper/ci.toml to propose:\n```toml\n".as_slice().into()).expect("CI file heading");
+            parts.push(file.clone()).expect("admitted CI file");
+            parts.push(b"```\n\n".as_slice().into()).expect("CI file end");
+        }
+        engine::SeeChecks::None => {}
     }
     parts.push(NOT_SETTING.into()).expect("admitted gates text");
     Ok(join_parts(&parts))

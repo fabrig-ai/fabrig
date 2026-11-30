@@ -688,6 +688,16 @@ impl Domain {
     pub fn repository_gates(&self, project: u32, repository: api::Repository) -> Option<&RepositoryGates> {
         self.landing.repository_gates(project, repository)
     }
+    /// Write out the kind 5 entry in force with this start's kind 4 tries.
+    #[must_use]
+    pub fn repository_ci(&self, project: u32, repository: api::Repository) -> Option<Box<[u8]>> {
+        if self.landing.file_checks(project, repository).is_some() {
+            return None;
+        }
+        let checks = self.repository_gates(project, repository)?;
+        let file = crate::ci_checks::settings_ci(checks, self.landing_settings(project));
+        Some(temper_protocol_temper_dir::write_ci(&file))
+    }
     /// The revision whose CI file supplied this start's gates and tiers.
     #[must_use]
     pub fn checks_revision(&self, repository: api::Repository) -> Option<crate::ChecksRevision> {
