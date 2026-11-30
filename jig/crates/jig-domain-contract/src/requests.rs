@@ -92,6 +92,16 @@ pub struct Caller {
     pub tools: Tools,
     /// The calling task's project roster in this decision.
     pub roster: crate::settings::Roster,
+    /// Priority for a new tracked goal at the tail of this project.
+    pub tail_priority: u32,
+}
+
+/// A task named by a staged request. These facts are for the connector, not a party's answer.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct NamedTask {
+    pub task: u64,
+    /// `None` when there is no live task with this number.
+    pub context: Option<Box<RunContext>>,
 }
 
 /// What remains for a connector to do with a call. A settled answer goes
@@ -137,14 +147,31 @@ pub enum Ask {
         scope: ApplicationScope,
         role: Option<Role>,
         facts: PartyFacts,
+        named_tasks: Box<[NamedTask]>,
         retention: Duration,
     },
     /// Operation that ends later: take up the admitted call under `owner`.
     /// Answer through the hosts' port or through the work it makes.
-    Call { owner: Token, to: ReplyTo, key: CallKey, deadline: Wall, caller: Box<Caller>, disposition: Disposition },
+    Call {
+        owner: Token,
+        to: ReplyTo,
+        key: CallKey,
+        deadline: Wall,
+        caller: Box<Caller>,
+        disposition: Disposition,
+        named_tasks: Box<[NamedTask]>,
+    },
     /// Operation that ends later: take up the admitted ask under `owner`.
     /// Answer through `Hosting::Asked`.
-    Asked { owner: Token, channel: Token, run: Token, attempt: Token, number: u64, caller: Box<Caller> },
+    Asked {
+        owner: Token,
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        number: u64,
+        caller: Box<Caller>,
+        named_tasks: Box<[NamedTask]>,
+    },
     /// Notification: drop the prepared request; no answer.
     Drop { owner: Token },
     /// Notification: the request's core part completed; no answer to the notification.

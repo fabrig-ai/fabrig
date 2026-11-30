@@ -354,7 +354,15 @@ fn stage(domain: &mut Domain, name: &[u8], tool: &[u8], body: Call) -> host::Dec
         .staged_calls
         .insert(owner, Staged { name: name.into(), tool: tool.into(), body })
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position, recorded, checks: Box::new([]) }
+    host::Decoded::Staged {
+        owner,
+        connector,
+        completion,
+        position,
+        recorded,
+        checks: Box::new([]),
+        named_tasks: Box::new([]),
+    }
 }
 
 pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {

@@ -472,7 +472,7 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
                 people::ApplicationScope::Own,
                 ops::Op::Application { connector: 1, digest: [3; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );

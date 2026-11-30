@@ -43,11 +43,20 @@ pub(crate) fn start(
         (Some(Carrying::Key(carried)), Some(Op::AccountChange { .. })) => {
             super::key_routes::start(core, env, work, act, models, carried)
         }
-        (Some(Carrying::Application { owner, carried }), Some(Op::Application { connector, .. })) => {
+        (Some(Carrying::Application { owner, carried, named_tasks }), Some(Op::Application { connector, .. })) => {
+            if !crate::request_context::fits(&env.limits, &named_tasks) {
+                return rejected(
+                    core,
+                    *act,
+                    Some(Carrying::Application { owner, carried, named_tasks }),
+                    people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Inputs }),
+                );
+            }
             let input = application_routes::Input {
                 connector: *connector,
                 owner,
                 carried: application_routes::number(carried),
+                named_tasks,
             };
             application_routes::start(core, env, work, act, models, input)
         }
@@ -86,7 +95,7 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
     let request = answer(to, reply);
     match carrying {
         Some(Carrying::Key(carried)) => application_routes::first(Some(carried.number), request),
-        Some(Carrying::Application { owner, carried }) => {
+        Some(Carrying::Application { owner, carried, .. }) => {
             let mut out = application_routes::first(application_routes::number(carried), request);
             for op in &act.ops {
                 if let Op::Application { connector, .. } = op

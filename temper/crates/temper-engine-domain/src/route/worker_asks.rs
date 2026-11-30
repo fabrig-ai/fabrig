@@ -21,7 +21,7 @@ pub(super) fn arrival(
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
             domain.staged_asks.insert(owner, ask).expect("the staged ask lives only through its fence");
-            host::Asked::Staged { owner, connector }
+            host::Asked::Staged { owner, connector, named_tasks: Box::new([]) }
         }
         None => host::Asked::Answered(AskAnswer::Refused),
     };

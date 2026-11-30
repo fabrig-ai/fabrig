@@ -1710,6 +1710,7 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
         requests.push(jig_domain_core::Request::Ask(
             jig_domain_contract::Connector(domain.config.forge_connector),
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                named_tasks: Box::new([]),
                 request: Token::new(21),
                 token: Token::new(22),
                 owner: OWNER,
@@ -2116,6 +2117,7 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
         requests.push(jig_domain_core::Request::Ask(
             jig_domain_contract::Connector(domain.config.forge_connector),
             jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                named_tasks: Box::new([]),
                 request: Token::new(21),
                 token: Token::new(22),
                 owner: OWNER,

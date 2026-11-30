@@ -181,6 +181,7 @@ impl Stand {
             owner,
             recorded: true,
             checks: Box::new([]),
+            named_tasks: Box::new([]),
         }
     }
 

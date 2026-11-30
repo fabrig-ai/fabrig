@@ -113,7 +113,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             }
         }
         Event::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
-        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
+        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, &env.limits, channel, *ask, out),
         Event::Host(channel, host::In::Guides { run, attempt, guides }) => {
             if engine.core.fleet.owns_attempt(channel.0, run, attempt) {
                 let event = CoreEvent::Tasks(jig_domain_tasks::Event::RunGuides {

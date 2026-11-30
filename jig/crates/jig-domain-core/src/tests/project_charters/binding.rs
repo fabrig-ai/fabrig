@@ -785,7 +785,7 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
                 people::ApplicationScope::Project(PROJECT),
                 jig_domain_contract::ops::Op::Application { connector: 1, digest: [5; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(93), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(93), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );

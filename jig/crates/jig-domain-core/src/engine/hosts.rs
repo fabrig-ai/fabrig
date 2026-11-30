@@ -175,20 +175,30 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
 }
 
 /// Fence the decoded ask without retaining a call or making a decision.
-pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out: &mut Queue<Request>) {
+pub(super) fn ask(core: &mut Core, limits: &Limits, channel: Channel, ask: super::host::Ask, out: &mut Queue<Request>) {
     use super::host::Asked;
 
     core.start_input();
     let super::host::Ask { run, attempt, number, decoded } = ask;
     if core.start_failure().is_none() && core.fleet.owns_attempt(channel.0, run, attempt) {
         match decoded {
-            Asked::Staged { connector, owner } => {
+            Asked::Staged { connector, owner, named_tasks } => {
                 if core.current_proof(run.raw(), attempt.raw())
+                    && crate::request_context::fits(limits, &named_tasks)
                     && let Some(caller) = calls::caller(core, run.raw())
                 {
+                    let named_tasks = crate::request_context::read(core, &named_tasks);
                     out.push(Request::Ask(
                         connector,
-                        Ask::Requests(requests::Ask::Asked { owner, channel: channel.0, run, attempt, number, caller }),
+                        Ask::Requests(requests::Ask::Asked {
+                            owner,
+                            channel: channel.0,
+                            run,
+                            attempt,
+                            number,
+                            caller,
+                            named_tasks,
+                        }),
                     ));
                 } else {
                     send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
@@ -201,7 +211,7 @@ pub(super) fn ask(core: &mut Core, channel: Channel, ask: super::host::Ask, out:
     }
     send_asked(channel, run, attempt, number, wire::AskAnswer::Refused, out);
     match decoded {
-        Asked::Staged { connector, owner } => {
+        Asked::Staged { connector, owner, .. } => {
             out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
         }
         Asked::Answered(_) => {}

@@ -276,6 +276,8 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
             words: goal_words,
             executor: ExecutorKind::Agent,
             ended_by: GOAL_END,
+            phase: core.tasks.task(GOAL).unwrap().phase.clone(),
+            parked_result: None,
             closer: None,
         })
     );
