@@ -88,6 +88,8 @@ impl PartyIntent {
 pub struct Caller {
     pub context: Box<RunContext>,
     pub delegation: DelegationContext,
+    /// Whether the calling task's project still takes requests in this decision.
+    pub project_open: bool,
     /// Tool families in the executor's current charter, or none without one.
     pub tools: Tools,
     /// Deployment settings' masks for each tool family, independent of the charter's tools.

@@ -167,6 +167,7 @@ fn tool_call(
     let caller = jig_domain_contract::requests::Caller {
         context: domain.engine.core().tasks.run_context(task).unwrap(),
         delegation: domain.engine.core().tasks.delegation(task).unwrap(),
+        project_open: true,
         tools: jig_domain_tasks::Tools(0),
         tool_families: jig_domain_core::ToolFamilies::JIG,
         creating_offer: None,

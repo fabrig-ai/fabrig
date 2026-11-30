@@ -165,6 +165,7 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
     Some(Box::new(requests::Caller {
         context,
         delegation,
+        project_open: core.open_project(project),
         tools,
         tool_families,
         creating_offer,

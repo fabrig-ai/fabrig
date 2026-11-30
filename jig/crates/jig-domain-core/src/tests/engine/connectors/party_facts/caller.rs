@@ -12,26 +12,40 @@ const RUN: Token = Token::new(2);
 const FIRST_CALL: u32 = 1;
 const NEXT_CALL: u32 = 2;
 
-fn make(core: &mut Core, env: &Env<Limits>, requester: tasks::Party, task: u64, funder: tasks::Funder) {
+fn local_task(core: &Core, task: u64, funder: tasks::Funder) -> tasks::New {
     let mut row = crate::tests::new_row(core, task, funder, None);
     row.project = LOCAL_PROJECT;
-    fixtures::make_batch(core, &env.limits, requester, Box::new([row]));
+    row
 }
 
 fn calling(requester: tasks::Party) -> (Engine, Env<Limits>) {
+    hosted_calling(requester, tasks::Flags::PLAIN)
+}
+
+fn calling_chat() -> (Engine, Env<Limits>) {
+    hosted_calling(
+        tasks::Party::Person(PROJECT_OWNER),
+        tasks::Flags { conversation: true, ended_by: tasks::EndedBy::Requester, ..tasks::Flags::PLAIN },
+    )
+}
+
+fn hosted_calling(requester: tasks::Party, flags: tasks::Flags) -> (Engine, Env<Limits>) {
     const RUN_SPEND: u64 = 10; // The fixture's delegated task budget also covers a run.
     let (mut engine, env, _) = local_project_engine(Box::new([]));
     let period = open_period(&mut engine.core, &env, LOCAL_PROJECT);
     let funder = match requester {
         tasks::Party::Task(parent) => {
-            make(&mut engine.core, &env, tasks::Party::Person(PROJECT_OWNER), parent, period);
+            let row = local_task(&engine.core, parent, period);
+            fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(PROJECT_OWNER), Box::new([row]));
             tasks::Funder::Task(parent)
         }
         tasks::Party::Person(_) | tasks::Party::Deployment { .. } => period,
     };
     let task = RUN.raw();
     let attempt = ATTEMPT.raw();
-    make(&mut engine.core, &env, requester, task, funder);
+    let mut row = local_task(&engine.core, task, funder);
+    row.flags = flags;
+    fixtures::make_batch(&mut engine.core, &env.limits, requester, Box::new([row]));
     for event in [
         tasks::Event::Prepare { reply_to: ReplyTo::new(OWNER), task },
         tasks::Event::Claim {
@@ -128,6 +142,73 @@ fn take_up(engine: &mut Engine, env: &Env<Limits>, position: u32) -> Box<request
     engine::step(engine, env, Event::Hosting(Hosting::Answered { to, answer: None }), &mut out);
     engine::reclaim(engine);
     caller
+}
+
+fn take_up_ask(engine: &mut Engine, env: &Env<Limits>, number: u64) -> Box<requests::Caller> {
+    let mut out = Queue::uncapped();
+    engine::step(
+        engine,
+        env,
+        Event::Host(
+            CHANNEL,
+            host::In::Ask(Box::new(host::Ask {
+                run: RUN,
+                attempt: ATTEMPT,
+                number,
+                decoded: host::Asked::Staged { connector: DECLARER, owner: OWNER, named_tasks: Box::new([]) },
+            })),
+        ),
+        &mut out,
+    );
+    let Some(Request::Ask(DECLARER, contract::Ask::Requests(requests::Ask::Asked { caller, .. }))) = out.pop() else {
+        panic!("the hosted ask is taken up: {out:?}");
+    };
+    engine::step(
+        engine,
+        env,
+        Event::Hosting(Hosting::Asked {
+            channel: CHANNEL,
+            run: RUN,
+            attempt: ATTEMPT,
+            number,
+            answer: link::AskAnswer::Refused,
+        }),
+        &mut out,
+    );
+    caller
+}
+
+fn begin_deletion(engine: &mut Engine, env: &Env<Limits>) {
+    crate::admission::deletion::begin(
+        &mut engine.core,
+        env,
+        &mut Queue::uncapped(),
+        &mut Queue::uncapped(),
+        OWNER,
+        LOCAL_PROJECT,
+        Some(env.limits.tasks.grace),
+    )
+    .expect("the deployment can delete the live chat's project");
+    let chat = engine.core.tasks.task(RUN.raw()).expect("the chat is still live");
+    assert!(chat.grace.is_some(), "the chat has time to finish");
+}
+
+#[test]
+fn calls_carry_project_openness_during_the_deletion_grace() {
+    let (mut engine, env) = calling_chat();
+    assert!(take_up(&mut engine, &env, FIRST_CALL).project_open);
+    begin_deletion(&mut engine, &env);
+    assert!(!take_up(&mut engine, &env, NEXT_CALL).project_open);
+}
+
+#[test]
+fn asks_carry_project_openness_during_the_deletion_grace() {
+    const FIRST_ASK: u64 = 1;
+    const NEXT_ASK: u64 = 2;
+    let (mut engine, env) = calling_chat();
+    assert!(take_up_ask(&mut engine, &env, FIRST_ASK).project_open);
+    begin_deletion(&mut engine, &env);
+    assert!(!take_up_ask(&mut engine, &env, NEXT_ASK).project_open);
 }
 
 #[test]
