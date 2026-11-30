@@ -35,6 +35,7 @@ pub(crate) struct Operation {
     pub(crate) view_done: Option<Box<git::Done>>,
     pub(crate) file: Option<crate::files::Task>,
     pub(crate) scan_index: Option<Box<[u8]>>,
+    pub(crate) check_merge: Option<invocation::MergeParents>,
     phase: Phase,
 }
 #[derive(Debug)]
@@ -100,6 +101,7 @@ impl Operation {
             viewed: false,
             view_done: None,
             scan_index: None,
+            check_merge: None,
             phase: Phase::Settled,
         }
     }
@@ -293,6 +295,7 @@ impl Operation {
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
             | Command::Origin { .. }
@@ -357,6 +360,7 @@ impl Operation {
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Origin { .. }
             | Command::Version
@@ -418,6 +422,7 @@ impl Operation {
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Origin { .. }
             | Command::Version
@@ -571,6 +576,16 @@ impl Operation {
                 None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
             };
         }
+        if let Command::SnapshotCheck(check @ invocation::SnapshotCheck::Drops { .. }) = self.command
+            && child.dropped != 0
+            && child.exited == Some(kernel::Exit::Code(0))
+        {
+            let op = self.op.as_ref().expect("snapshot operation");
+            return match crate::snapshot::drops(op, check, stdout, true, checkout) {
+                Some(next) => next,
+                None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
+            };
+        }
         // A changed answer names a bounded prefix; a cut listing cannot be used to pass a hook.
         let prefix_listing = if let Command::Tracked { .. } = self.command {
             true
@@ -634,6 +649,7 @@ impl Operation {
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
             | Command::Origin { .. }
@@ -718,13 +734,24 @@ impl Operation {
     fn delimiter(&self) -> u8 {
         match &self.command {
             Command::Project(step) => step.delimiter(),
-            Command::Unmerged | Command::DiffPaths { .. } | Command::GoalTree { .. } | Command::Tracked { .. } => 0,
+            Command::Unmerged
+            | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
+            | Command::Tracked { .. }
+            | Command::SnapshotCheck(invocation::SnapshotCheck::Drops { .. }) => 0,
             Command::Copy(command) => command.delimiter(),
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
             | Command::SnapshotReachable { .. }
+            | Command::SnapshotCheck(
+                invocation::SnapshotCheck::Stage { .. }
+                | invocation::SnapshotCheck::Tree { .. }
+                | invocation::SnapshotCheck::Bases { .. }
+                | invocation::SnapshotCheck::Read { .. }
+                | invocation::SnapshotCheck::Changed { .. },
+            )
             | Command::SnapshotReset { .. }
             | Command::Origin { .. }
             | Command::Documents(_)

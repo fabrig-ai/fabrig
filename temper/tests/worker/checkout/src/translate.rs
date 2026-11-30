@@ -7,6 +7,7 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
+use temper_fake_git::merge_kept;
 use temper_worker_domain_checkout::{
     git::{Commit, Done, Fault, Missing, Op, Place, Trees},
     goal_plan::{Compare, Compared, Entry, Scan},
@@ -318,13 +319,23 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                     always = false;
                 }
                 parent = head;
-                if let Some(second) = merging.map(fake).or_else(|| forge.merge_parent(fake(head))) {
+                let parents = if let Some(second) = merging {
+                    Some((fake(head), fake(second)))
+                } else {
+                    forge
+                        .merge_parent(fake(head))
+                        .map(|second| (forge.parent(fake(head)).expect("merge first parent"), second))
+                };
+                if let Some((first, second)) = parents {
                     let heads = match forge.heads(&snapshot.remote) {
                         Ok(heads) => heads,
                         Err(fault) => return failed(fault),
                     };
                     if !heads.iter().any(|head| contains(forge, second, *head)) {
                         return Done::ParentUnreachable { head, merging, parent: commit(second) };
+                    }
+                    if let Some(done) = snapshot_merge(forge, disk, &at, merging.is_some(), first, second) {
+                        return done;
                     }
                 }
             }
@@ -524,6 +535,58 @@ pub fn perform_within_capacity(
         }
         done => done,
     }
+}
+
+fn snapshot_merge(
+    forge: &impl Remote,
+    disk: &Checkout,
+    at: &Place,
+    in_progress: bool,
+    first: u64,
+    second: u64,
+) -> Option<Done> {
+    let at = path(at);
+    if in_progress {
+        let conflicts = [git::directory(disk, &at).as_slice(), b"/temper-conflicts"].concat();
+        let files: Box<[_]> = disk
+            .tree(&conflicts)
+            .into_values()
+            .filter(|path| {
+                disk.content(&[at.as_slice(), b"/", path].concat()).is_some_and(|contents| {
+                    contents.split(|byte| *byte == b'\n').any(|line| {
+                        let line = line.strip_suffix(b"\r").unwrap_or(line);
+                        line.starts_with(b"<<<<<<< ") || line == b"=======" || line.starts_with(b">>>>>>> ")
+                    })
+                })
+            })
+            .map(Vec::into_boxed_slice)
+            .collect();
+        if !files.is_empty() {
+            return Some(Done::Conflicted { files, cut: false });
+        }
+    }
+    let base = merge_kept::one_base(forge, first, second)?;
+    let files = merge_kept::drops(&forge.tree(base), &forge.tree(second), &disk.tree(&at));
+    let [file, others @ ..] = files.as_slice() else { return None };
+    let second = temper_fake_git::id::id(second);
+    let message = [
+        b"delivery drops what merging ".as_slice(),
+        &second,
+        b" brings: ",
+        file,
+        b" is as their merge base ",
+        &temper_fake_git::id::id(base),
+        b" has it",
+        if others.is_empty() { b"" } else { b", as are others" },
+        b"; take ",
+        &second,
+        b"'s side of each and deliver again",
+    ]
+    .concat();
+    Some(Done::FailedWithOutput {
+        fault: Fault::Refused,
+        diagnostic: temper_worker_domain_checkout::git::PushDiagnostic::new(&message, 0).named(b"diff-index"),
+    })
 }
 
 fn goal_path(path: &[u8]) -> bool {

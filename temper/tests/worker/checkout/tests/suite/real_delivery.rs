@@ -1162,6 +1162,133 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     instance.stop().expect("stopped");
 }
 
+// temper/docs/design/protocol/git-operations.md, 1.7; temper/docs/design/domain/landing-prepare.md, 1.2.
+#[test]
+fn delivery_cannot_drop_the_base_then_land_its_own_tree() {
+    let (_scratch, instance, mut world, remote) = view_fixture_with("kept-merge", Init::Empty);
+    let (b0, b1, first, topic) = seed_kept_merge(&world, &remote);
+    let (workspace, conflicts) =
+        world.prepare_view(checkout::Start::Merge { branch: b"topic".as_slice().into(), base: b1 }, b"topic", &remote);
+    let [conflict] = conflicts.as_ref() else { panic!("shared.txt conflicts: {conflicts:?}") };
+    assert_eq!(&*conflict.files, &[Box::<[u8]>::from(b"shared.txt".as_slice())]);
+    let directory = format!("workspaces/{}/specimen", workspace.raw());
+    let index = world.root.join(format!("gitdirs/{}/specimen/index", workspace.raw()));
+    let unmerged = fs::read(&index).expect("unmerged worker index");
+    world.run_git(&directory, &["checkout", "HEAD", "--", "kept.txt"]);
+    fs::write(world.root.join(&directory).join("shared.txt"), b"settled\n").expect("resolved shared.txt");
+    world.run_git(&directory, &["add", "--", "shared.txt"]);
+    let answer = world.finish(checkout::Event::Push {
+        way: None,
+        hold: world.hold.expect("held"),
+        message: checkout::Message { title: b"Dropped file".as_slice().into(), body: Box::default() },
+    });
+    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
+        panic!("delivery should explain the dropped file: {answer:?}")
+    };
+    let [checkout::Landing::Explained { fault: git::Fault::Refused, diagnostic }] = landings.as_ref() else {
+        panic!("delivery should refuse: {landings:?}")
+    };
+    let base = id_string(b1);
+    let ancestor = id_string(b0);
+    assert_eq!(diagnostic.output(), format!(
+        "delivery drops what merging {base} brings: kept.txt is as their merge base {ancestor} has it; take {base}'s side of each and deliver again"
+    ).as_bytes());
+    assert_eq!(world.topic_head(workspace, &remote), topic);
+    assert_eq!(
+        world.worker(&directory, &["rev-parse", "HEAD", "MERGE_HEAD"]),
+        format!("{}\n{base}\n", id_string(topic))
+    );
+    assert_eq!(fs::read(&index).expect("unmerged worker index"), unmerged);
+    assert!(!index.with_file_name("temper-scan").exists());
+
+    world.run_git(&directory, &["checkout", "MERGE_HEAD", "--", "kept.txt"]);
+    let head = world.push_view();
+    assert_eq!(world.topic_head(workspace, &remote), head);
+    assert_eq!(
+        world.inspect(&directory, &["show", "-s", "--format=%P", "HEAD"]),
+        format!("{} {base}\n", id_string(topic))
+    );
+    assert_kept_tree(&world, &directory, "settled\n");
+    world.release();
+
+    for (head, branch, shared) in [(head, b"round/kept".as_slice(), "settled\n"), (first, b"round/first", "theirs\n")] {
+        squash_kept_merge(&mut world, &remote, branch, b1, head, shared);
+    }
+    world.git.borrow_mut().close();
+    instance.stop().expect("stopped");
+}
+
+fn seed_kept_merge(world: &World, remote: &[u8]) -> (git::Commit, git::Commit, git::Commit, git::Commit) {
+    let seed = world.root.join("seed");
+    fs::create_dir_all(&seed).expect("seed directory");
+    world.run_git("seed", &["init", "--initial-branch=main"]);
+    let commit = |message| {
+        world.run_git("seed", &["add", "--all"]);
+        world.run_git("seed", &["commit", "-m", message]);
+        invocation::object(world.run_git("seed", &["rev-parse", "HEAD"]).trim_ascii()).expect("seed commit")
+    };
+    fs::write(seed.join("kept.txt"), b"old\n").expect("kept.txt at B0");
+    fs::write(seed.join("shared.txt"), b"common\n").expect("shared.txt at B0");
+    let b0 = commit("B0");
+    world.run_git("seed", &["checkout", "-b", "topic"]);
+    fs::write(seed.join("work.txt"), b"work\n").expect("topic's work");
+    let first = commit("Work before either side changes shared.txt");
+    fs::write(seed.join("shared.txt"), b"ours\n").expect("topic edits shared.txt");
+    let topic = commit("Topic edits shared.txt");
+    world.run_git("seed", &["checkout", "main"]);
+    fs::write(seed.join("kept.txt"), b"base work\n").expect("kept.txt at B1");
+    fs::write(seed.join("shared.txt"), b"theirs\n").expect("shared.txt at B1");
+    let b1 = commit("B1");
+    world.run_git("seed", &["push", std::str::from_utf8(remote).expect("fixture remote"), "main", "topic"]);
+    (b0, b1, first, topic)
+}
+
+fn squash_kept_merge(
+    world: &mut World,
+    remote: &[u8],
+    branch: &[u8],
+    base: git::Commit,
+    head: git::Commit,
+    shared: &str,
+) {
+    let start = checkout::Start::Prepare {
+        request: Box::new(checkout::CandidateSpec {
+            base,
+            from: base,
+            upstream: None,
+            members: Box::new([checkout::CandidateMember {
+                number: 1,
+                head,
+                message: b"Merge".as_slice().into(),
+                squash_message: b"Squash".as_slice().into(),
+                squash: true,
+                head_trailers: false,
+            }]),
+        }),
+    };
+    let mut spec = delivery_spec(remote, branch, start);
+    spec.repositories[0].landing = None;
+    let prepared = world.finish(checkout::Event::Prepare { client: Token::new(1), spec });
+    let checkout::Request::Prepared { prepared: checkout::Prepared::Candidate { workspace, outcome }, .. } = prepared
+    else {
+        panic!("prepared squash: {prepared:?}")
+    };
+    let [checkout::Combination::Combined { commit, squash: true, .. }] = outcome.members.as_ref() else {
+        panic!("prepared squash: {outcome:?}")
+    };
+    let directory = format!("workspaces/{}/specimen", workspace.raw());
+    assert_eq!(world.push_view(), *commit);
+    assert_eq!(world.inspect(&directory, &["show", "-s", "--format=%P", "HEAD"]), format!("{}\n", id_string(base)));
+    assert_kept_tree(world, &directory, shared);
+    world.release();
+}
+
+fn assert_kept_tree(world: &World, directory: &str, shared: &str) {
+    for (path, content) in [("kept.txt", "base work\n"), ("work.txt", "work\n"), ("shared.txt", shared)] {
+        assert_eq!(world.inspect(directory, &["show", &format!("HEAD:{path}")]), content, "{path}");
+    }
+}
+
 // temper/docs/design/protocol/git-operations.md, 1.6 and 1.15.
 const MOVED: &str = "## Section\nold text\n";
 const HEAD_EDIT: &str = "## Section\nhead edit\n";
