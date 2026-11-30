@@ -1,6 +1,6 @@
 # own-files: execution
 
-The goals that carry [own-files.md](own-files.md) into the design and the code, in two milestones. The first milestone's goals start on the user's approval of 2026-11-29; the second's waits for its own. Each goal is a bug fix in size: moves, exports and checks that already exist, run where they belong, with no check or step longer than today.
+The goals that carry [own-files.md](own-files.md) into the design and the code, in two milestones. The first milestone's goals started on the user's approval of 2026-11-29, the second's on the user's approval of 2026-11-30. Both are done. Each goal is a bug fix in size: moves, exports and checks that already exist, run where they belong, with no check or step longer than today.
 
 ## 1. The goals
 
@@ -17,7 +17,7 @@ The goals that carry [own-files.md](own-files.md) into the design and the code, 
 
 ### 1.2 The second milestone: every other read
 
-One goal per tree, each taking its tree's reads from the survey of 2026-11-29 and the guard's counts, by the fixes of [own-files.md](own-files.md), section 3, until the tree's counts are zero and its run-time reads are gone, with the lists' entries they needed: hearth (33 sites or groups, 8 packages), jig (93, 20), skein (64, 28), smith (105, 12) and temper (338, 56, which may split by area). It needs the first milestone. temper's crates, `temper/crates/`, are done, but for the departures and the loose shared test sources of [own-files.status.md](own-files.status.md).
+One goal per tree, each taking its tree's reads from the survey of 2026-11-29 and the guard's counts, by the fixes of [own-files.md](own-files.md), section 3, until the tree's counts are zero and its run-time reads are gone, with the lists' entries they needed: hearth (33 sites or groups, 8 packages), jig (93, 20), skein (64, 28), smith (105, 12) and temper (338, 56, which may split by area). It needs the first milestone. Done, 2026-11-30: one goal each for hearth, jig, skein and smith, and temper's split in two, its crates and its worlds and kits. The guard counts one read, a recorded departure, and what the goals left is in [own-files.status.md](own-files.status.md).
 
 ## 2. Order
 
