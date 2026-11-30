@@ -190,6 +190,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,

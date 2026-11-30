@@ -1204,6 +1204,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,

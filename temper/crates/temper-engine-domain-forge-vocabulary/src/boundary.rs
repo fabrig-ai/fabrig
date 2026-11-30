@@ -47,10 +47,25 @@ pub enum BriefSource {
     Pull { item: BriefItem, head: BriefCommit },
     /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
-    /// The copy's own documents, or a change's read-only snapshot of its goal's plan.
-    Documents { directory: u64, head: Option<BriefCommit> },
+    /// The documents appearing in this workspace.
+    Documents { directory: u64, from: DocumentsBrief },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentsBrief {
+    Chat,
+    Work,
+    Goal(BriefCommit),
+    Handed(HandedDocuments),
+}
+
+/// The immutable offer snapshot named by the change's bytes parameter.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HandedDocuments {
+    pub task: u64,
+    pub commit: skein_forge::api::Commit,
 }
 
 /// The connector's bounded section, or a failed gather.
@@ -1173,6 +1188,7 @@ pub struct ChangeRow {
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
     pub opened_source: Option<ChangeSource>,
+    pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
@@ -1301,6 +1317,7 @@ pub struct CiRecheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
     pub opened_source: Option<ChangeSource>,
+    pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     pub task: u64,
@@ -1401,6 +1418,7 @@ impl ChangeRow {
             behind_wait,
             room,
             opened_source,
+            handed_documents,
             source,
             source_head,
             prepared_base,
@@ -1473,6 +1491,7 @@ impl ChangeRow {
         (
             ChangeCold {
                 opened_source,
+                handed_documents,
                 source,
                 way_policy,
                 task,
@@ -1556,6 +1575,7 @@ impl ChangeRow {
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
             opened_source,
+            handed_documents,
             source,
             way_policy,
             task: cold_task,
@@ -1637,6 +1657,7 @@ impl ChangeRow {
             behind_wait,
             room,
             opened_source,
+            handed_documents,
             source,
             source_head,
             prepared_base,
@@ -2175,6 +2196,8 @@ pub struct Documents {
     pub reference: Box<[u8]>,
     pub head: Option<skein_forge::api::Commit>,
     pub saved: Option<crate::CopySave>,
+    /// The offering task until the work has a ref of its own.
+    pub source: Option<u64>,
 }
 
 /// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
@@ -2970,6 +2993,12 @@ pub enum Event {
         task: u64,
         attempt: u64,
         work: Box<crate::CopyWork>,
+    },
+    /// Seed new work at the documents commit of an accepted offer.
+    StartDocuments {
+        task: u64,
+        source: u64,
+        commit: skein_forge::api::Commit,
     },
     /// The final save of a writable documents item, from its fenced attempt.
     DocumentsAnswered {

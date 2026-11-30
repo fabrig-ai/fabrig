@@ -14,7 +14,7 @@ record Writable { push: bytes 1024 expected: option fixed 32 landing: option byt
 record Prefixes { branches: list 5 bytes 1024 }
 enum Access { writable: Writable, read_only, prefixes: Prefixes }
 record Repository { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 start: Start access: Access identity: u32 account: option u64 save: option bytes 1024 admit: bool = false copy: bool = false }
-record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 identity: u32 account: option u64 reference: bytes 1024 start: option fixed 32 writable: bool }
+record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 identity: u32 account: option u64 reference: bytes 1024 start: option fixed 32 writable: bool droppable destination: option bytes 1024 = none }
 versioned record Items { repositories: list 64 Repository rerun: option u32 = none droppable hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
@@ -62,7 +62,7 @@ record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: o
 enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
-record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none }
+record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none documents_parent: option fixed 32 = none }
 enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed }
 record DocumentsEnd { landing: DocumentsLanding }
 enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd }

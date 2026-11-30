@@ -948,6 +948,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         behind_wait: None,
         room: None,
         opened_source: None,
+        handed_documents: None,
         source: None,
         source_head: None,
         prepared_base: None,

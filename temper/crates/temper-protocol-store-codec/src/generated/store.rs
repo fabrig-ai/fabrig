@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x06, 0x88, 0x58, 0xf0, 0xfc, 0xee, 0xde, 0x45, 0xe7, 0x13, 0xf4, 0xa0, 0xa6, 0x1c, 0xfd, 0x48, 0xa5, 0xf1, 0x07,
-    0x21, 0x38, 0x31, 0xf6, 0x13, 0xaf, 0x02, 0xe9, 0x7c, 0xee, 0x0b, 0x48, 0xb9,
+    0xeb, 0x64, 0xf5, 0x87, 0xd1, 0x6e, 0x52, 0x46, 0xf9, 0x0a, 0x62, 0xd1, 0x5d, 0x2d, 0x55, 0x15, 0xf8, 0x49, 0xc2,
+    0x92, 0xd8, 0x84, 0x79, 0x29, 0x6e, 0x10, 0x37, 0x42, 0x81, 0xf8, 0x5b, 0x69,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2894,6 +2894,7 @@ pub mod paths {
     pub const DOCUMENTS_REFERENCE: Path = Path::new("Documents.reference");
     pub const DOCUMENTS_HEAD: Path = Path::new("Documents.head");
     pub const DOCUMENTS_SAVED: Path = Path::new("Documents.saved");
+    pub const DOCUMENTS_SOURCE: Path = Path::new("Documents.source");
     pub const DOCUMENTS_TAIL: Path = Path::new("Documents (tail)");
     pub const COPY_OFFER_NUMBER: Path = Path::new("CopyOffer.number");
     pub const COPY_OFFER_COMMIT: Path = Path::new("CopyOffer.commit");
@@ -4771,6 +4772,9 @@ pub mod paths {
     pub const CHANGE_WAY_PRIORITY: Path = Path::new("ChangeWay.priority");
     pub const CHANGE_WAY_SHARE: Path = Path::new("ChangeWay.share");
     pub const CHANGE_WAY_TAIL: Path = Path::new("ChangeWay (tail)");
+    pub const HANDED_DOCUMENTS_TASK: Path = Path::new("HandedDocuments.task");
+    pub const HANDED_DOCUMENTS_COMMIT: Path = Path::new("HandedDocuments.commit");
+    pub const HANDED_DOCUMENTS_TAIL: Path = Path::new("HandedDocuments (tail)");
     pub const CHANGE_COLD_PREPARED_SOURCE: Path = Path::new("ChangeCold.prepared_source");
     pub const CHANGE_COLD_WAY_POLICY: Path = Path::new("ChangeCold.way_policy");
     pub const CHANGE_COLD_PERSON: Path = Path::new("ChangeCold.person");
@@ -4795,6 +4799,7 @@ pub mod paths {
     pub const CHANGE_COLD_FOLLOWS: Path = Path::new("ChangeCold.follows");
     pub const CHANGE_COLD_CATCH_UP: Path = Path::new("ChangeCold.catch_up");
     pub const CHANGE_COLD_CLOSE: Path = Path::new("ChangeCold.close");
+    pub const CHANGE_COLD_HANDED_DOCUMENTS: Path = Path::new("ChangeCold.handed_documents");
     pub const CHANGE_COLD_TAIL: Path = Path::new("ChangeCold (tail)");
     pub const REGATE_RECEIPT: Path = Path::new("Regate.receipt");
     pub const REGATE_RUN: Path = Path::new("Regate.run");
@@ -7867,6 +7872,7 @@ pub struct Documents {
     pub reference: Box<[u8]>,
     pub head: Option<[u8; 32]>,
     pub saved: Option<CopySave>,
+    pub source: Option<u64>,
 }
 
 // Record: Documents.
@@ -7879,11 +7885,13 @@ impl Documents {
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Named("CopySave"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 93;
+    pub const ENCODED_AT_ZERO: u64 = 102;
 }
 
 impl Record for Documents {
@@ -7913,6 +7921,7 @@ impl Record for Documents {
         field::write(field::Bytes { limit: limits.documents_reference.min(CEILINGS.documents_reference) }, &self.reference, limits, out, paths::DOCUMENTS_REFERENCE)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::DOCUMENTS_HEAD)?;
         field::write(field::Optional { item: field::Nested }, &self.saved, limits, out, paths::DOCUMENTS_SAVED)?;
+        field::write(field::Optional { item: field::U64 }, &self.source, limits, out, paths::DOCUMENTS_SOURCE)?;
         Ok(())
     }
 
@@ -7923,6 +7932,7 @@ impl Record for Documents {
             reference: field::read(field::Bytes { limit: limits.documents_reference.min(CEILINGS.documents_reference) }, limits, reader, paths::DOCUMENTS_REFERENCE)?,
             head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::DOCUMENTS_HEAD)?,
             saved: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_SAVED)?,
+            source: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DOCUMENTS_SOURCE)?,
         })
     }
 }
@@ -40908,6 +40918,60 @@ impl Record for ChangeWay {
     }
 }
 
+// Type: HandedDocuments.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HandedDocuments {
+    pub task: u64,
+    pub commit: [u8; 32],
+}
+
+// Record: HandedDocuments.
+impl HandedDocuments {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for HandedDocuments {
+    type Limits = Limits;
+    const TAIL: Path = paths::HANDED_DOCUMENTS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HandedDocuments")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HandedDocuments")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::HANDED_DOCUMENTS_TASK)?;
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::HANDED_DOCUMENTS_COMMIT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::HANDED_DOCUMENTS_TASK)?,
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::HANDED_DOCUMENTS_COMMIT)?,
+        })
+    }
+}
+
 // Type: ChangeCold.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangeCold {
@@ -40935,6 +40999,7 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub catch_up: Option<[u8; 32]>,
     pub close: Option<Box<[u8]>>,
+    pub handed_documents: Option<HandedDocuments>,
 }
 
 // Record: ChangeCold.
@@ -40978,11 +41043,13 @@ impl ChangeCold {
         skein_codec::bounds::Node::Option { item: 34 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_cold_close_some) },
         skein_codec::bounds::Node::Option { item: 36 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37] },
+        skein_codec::bounds::Node::Named("HandedDocuments"),
+        skein_codec::bounds::Node::Option { item: 38 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 319;
+    pub const ENCODED_AT_ZERO: u64 = 360;
 }
 
 impl Record for ChangeCold {
@@ -41031,6 +41098,7 @@ impl Record for ChangeCold {
         field::write(field::Optional { item: field::Nested }, &self.follows, limits, out, paths::CHANGE_COLD_FOLLOWS)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.catch_up, limits, out, paths::CHANGE_COLD_CATCH_UP)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, &self.close, limits, out, paths::CHANGE_COLD_CLOSE)?;
+        field::write(field::Optional { item: field::Nested }, &self.handed_documents, limits, out, paths::CHANGE_COLD_HANDED_DOCUMENTS)?;
         Ok(())
     }
 
@@ -41060,6 +41128,7 @@ impl Record for ChangeCold {
             follows: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_FOLLOWS)?,
             catch_up: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_COLD_CATCH_UP)?,
             close: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, limits, reader, paths::CHANGE_COLD_CLOSE)?,
+            handed_documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_HANDED_DOCUMENTS)?,
         })
     }
 }
@@ -48598,6 +48667,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Gating", nodes: Gating::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalView", nodes: GoalView::SHAPE },
+    skein_codec::bounds::Declaration { name: "HandedDocuments", nodes: HandedDocuments::SHAPE },
     skein_codec::bounds::Declaration { name: "HeadBeside", nodes: HeadBeside::SHAPE },
     skein_codec::bounds::Declaration { name: "Held", nodes: Held::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryAfter", nodes: HistoryAfter::SHAPE },

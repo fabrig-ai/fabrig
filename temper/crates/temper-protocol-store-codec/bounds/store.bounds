@@ -50,7 +50,7 @@ CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=
 CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153 decoded=233
 Change: ceilings encoded=134895 decoded=142720; at_most(3) encoded=1018 decoded=555
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-ChangeCold: ceilings encoded=3301947 decoded=3329016; at_most(3) encoded=1090 decoded=1902
+ChangeCold: ceilings encoded=3301988 decoded=3329016; at_most(3) encoded=1131 decoded=1902
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
@@ -149,7 +149,7 @@ DispatchWrite: ceilings encoded=10492753 decoded=10492981; at_most(3) encoded=60
 DispatchedKey: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 DocumentEdit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 DocumentFile: ceilings encoded=65672 decoded=65664; at_most(3) encoded=14 decoded=6
-Documents: ceilings encoded=4199489 decoded=4211712; at_most(3) encoded=96 decoded=60
+Documents: ceilings encoded=4199498 decoded=4211712; at_most(3) encoded=105 decoded=60
 DocumentsChange: ceilings encoded=24912 decoded=26112; at_most(3) encoded=43 decoded=84
 DocumentsTopic: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 DotGoal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -251,6 +251,7 @@ GateReport: ceilings encoded=49 decoded=0; at_most(3) encoded=49 decoded=0
 Gating: ceilings encoded=8228 decoded=8192; at_most(3) encoded=60 decoded=24
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 GoalView: ceilings encoded=134440998 decoded=134479872; at_most(3) encoded=143 decoded=219
+HandedDocuments: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 HeadBeside: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 Held: ceilings encoded=262174 decoded=262144; at_most(3) encoded=33 decoded=3
 HistoryAfter: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

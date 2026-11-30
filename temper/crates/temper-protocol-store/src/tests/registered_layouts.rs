@@ -1390,3 +1390,60 @@ fn goal_plan_and_hold_from_the_previous_layout_keep_their_keys_and_values() {
     let key = writer.finish().unwrap();
     assert_eq!(crate::keys::decode(&key, &fixtures::LIMITS), Some(d::Key::KeptDocuments { work: 7 }));
 }
+
+#[test]
+fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_or_pin() {
+    use super::fixtures;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_change as c;
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let documents = current.lines().find(|line| line.starts_with("record Documents {")).unwrap();
+    let prior = current
+        .replace(documents, &documents.replace(" source: option u64 = none", ""))
+        .replace(" handed_documents: option HandedDocuments = none", "")
+        .replace("record HandedDocuments { task: u64 commit: fixed 32 }\n", "");
+    let old = skein_codec::schema::parse(prior.as_bytes()).unwrap();
+    let new = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let (cold, _) = fixtures::change_row(c::State::Opening { requested: false }).split();
+    let documents = d::Documents {
+        work: cold.task,
+        repository: cold.repository,
+        reference: b"refs/temper/7/d7".as_slice().into(),
+        head: Some([4; 32]),
+        source: None,
+        saved: None,
+    };
+    for (variant, row, seeded) in [
+        (
+            b"documents".as_slice(),
+            d::Stored::Documents(documents.clone()),
+            d::Stored::Documents(d::Documents { source: Some(10), ..documents }),
+        ),
+        (
+            b"change_cold".as_slice(),
+            d::Stored::ChangeCold(Box::new(cold.clone())),
+            d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
+                ..cold
+            })),
+        ),
+    ] {
+        let before = old.root(b"Row", Some(variant)).unwrap();
+        let after = new.root(b"Row", Some(variant)).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &new, after, &[]).expect("old records upgrade");
+        let write_old = Plan::between(Mode::Read, &new, after, &[], &old, before, &[]).unwrap();
+        let mut work = Workspace::new();
+        let mut prior_bytes = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&write_old));
+        write_old.convert(&crate::records::encode(&row), &mut prior_bytes, &mut work).unwrap();
+        let mut restored = skein_lib::Buffer::with_capacity(4096);
+        assert!(work.fit(&upgrade));
+        upgrade.convert(prior_bytes.as_slice(), &mut restored, &mut work).unwrap();
+        assert_eq!(crate::records::decode(restored.as_slice(), &bounds), Ok(row));
+        let bytes = crate::records::encode(&seeded);
+        assert_eq!(crate::records::decode(&bytes, &bounds), Ok(seeded));
+    }
+}

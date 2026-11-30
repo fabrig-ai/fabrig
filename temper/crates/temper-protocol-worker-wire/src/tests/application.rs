@@ -397,6 +397,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     let mut peer = peer(&worker);
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         documents: None,
         tag: 4,
         branch: b"offer".as_slice().into(),
@@ -433,6 +434,7 @@ fn admission_ask_and_answers_round_trip() {
         [(None, None, false), (Some([2; 32]), Some(facts), false), (Some([2; 32]), None, true)]
     {
         let ask = v1::Ask::Admit(v1::Admit {
+            documents_parent: None,
             documents: None,
             offer,
             rewind,
@@ -634,6 +636,40 @@ fn before_documents() -> skein_codec::schema::Schema {
 }
 
 #[test]
+fn an_older_worker_keeps_the_source_ref_and_the_pinned_start() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let previous = wire::TEXT
+        .replace(" droppable destination:", " destination:")
+        .replace(" destination: option bytes 1024 = none", "")
+        .replace(" documents_parent: option fixed 32 = none", "");
+    let worker = parse(previous.as_bytes()).unwrap();
+    let mut value = fixtures::items(1);
+    value.documents = Some(v1::DocumentsItem {
+        tag: 7,
+        name: b"documents".as_slice().into(),
+        remote: b"org/shop.git".as_slice().into(),
+        git: None,
+        identity: 1,
+        account: None,
+        reference: b"refs/temper/7/d7".as_slice().into(),
+        start: Some([4; 32]),
+        writable: true,
+        destination: Some(b"refs/temper/7/d8".as_slice().into()),
+    });
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker)
+        .down(Nested::Carried(Carried::Items), &crate::items(&value), &mut out)
+        .expect("only the new write destination is droppable");
+    let bytes = transcode(Mode::Read, &worker, &engine, "Items", out.as_slice());
+    let mut reader = skein_lib::Reader::new(&bytes);
+    value.documents.as_mut().unwrap().destination = None;
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), value);
+    assert!(reader.is_empty());
+}
+
+#[test]
 fn an_older_worker_drops_only_the_documents_item() {
     use jig_protocol_worker_wire::layouts::Nested;
     use skein_codec::{layout::Mode, schema::parse};
@@ -644,6 +680,7 @@ fn an_older_worker_drops_only_the_documents_item() {
     value.hook_timeout_max_seconds = 1_800;
     let kept = value.clone();
     value.documents = Some(v1::DocumentsItem {
+        destination: None,
         tag: 7,
         name: b"documents".as_slice().into(),
         remote: b"org/shop.git".as_slice().into(),
@@ -676,6 +713,7 @@ fn older_saved_and_admit_read_with_no_documents() {
     repositories.push(v1::SavedRepository { tag: 7, from_saved: false, landing: v1::Landing::Moved }).unwrap();
     let saved = v1::Saved { repositories, documents: None };
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         tag: 7,
         branch: b"change/7".as_slice().into(),
         expected: Some([4; 32]),
@@ -721,6 +759,7 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
     let worker = parse(before_documents_end().as_bytes()).unwrap();
     let ask = v1::Ask::Admit(v1::Admit {
+        documents_parent: None,
         tag: 7,
         branch: b"refs/temper/7/d7".as_slice().into(),
         expected: Some([4; 32]),

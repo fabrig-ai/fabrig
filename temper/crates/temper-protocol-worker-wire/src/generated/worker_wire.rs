@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xee, 0x06, 0x03, 0x59, 0x8f, 0x15, 0x8e, 0xcc, 0x09, 0x90, 0x1e, 0xad, 0x85, 0x63, 0xb1, 0x3b, 0xfb, 0xd5, 0xcc,
-    0x4c, 0x52, 0xa5, 0xc6, 0x30, 0x0a, 0x97, 0x92, 0x64, 0x0f, 0xff, 0x30, 0x57,
+    0x11, 0x7b, 0xa6, 0x83, 0xa0, 0xba, 0x31, 0x98, 0x18, 0x7a, 0x7e, 0x65, 0x95, 0x42, 0x5f, 0xcc, 0x43, 0x45, 0xeb,
+    0x38, 0x08, 0x69, 0x15, 0x25, 0xc0, 0x7d, 0xe8, 0x71, 0x13, 0xdb, 0x01, 0xc3,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -35,6 +35,7 @@ pub struct Limits {
     pub documents_item_remote: u32,
     pub documents_item_git_some: u32,
     pub documents_item_reference: u32,
+    pub documents_item_destination_some: u32,
     pub items_repositories: u32,
     pub job_spec_command: u32,
     pub job_spec_request: u32,
@@ -98,6 +99,7 @@ pub const CEILINGS: Limits = Limits {
     documents_item_remote: 1_024,
     documents_item_git_some: 4_096,
     documents_item_reference: 1_024,
+    documents_item_destination_some: 1_024,
     items_repositories: 64,
     job_spec_command: 4_096,
     job_spec_request: 1_048_576,
@@ -161,6 +163,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "documents_item_remote",
     "documents_item_git_some",
     "documents_item_reference",
+    "documents_item_destination_some",
     "items_repositories",
     "job_spec_command",
     "job_spec_request",
@@ -227,6 +230,7 @@ impl Limits {
             self.documents_item_remote,
             self.documents_item_git_some,
             self.documents_item_reference,
+            self.documents_item_destination_some,
             self.items_repositories,
             self.job_spec_command,
             self.job_spec_request,
@@ -294,6 +298,7 @@ impl Limits {
             documents_item_remote: self.documents_item_remote.min(most),
             documents_item_git_some: self.documents_item_git_some.min(most),
             documents_item_reference: self.documents_item_reference.min(most),
+            documents_item_destination_some: self.documents_item_destination_some.min(most),
             items_repositories: self.items_repositories.min(most),
             job_spec_command: self.job_spec_command.min(most),
             job_spec_request: self.job_spec_request.min(most),
@@ -359,6 +364,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOCUMENTS_ITEM_REMOTE,
     paths::DOCUMENTS_ITEM_GIT,
     paths::DOCUMENTS_ITEM_REFERENCE,
+    paths::DOCUMENTS_ITEM_DESTINATION,
     paths::ITEMS_REPOSITORIES,
     paths::JOB_SPEC_COMMAND,
     paths::JOB_SPEC_REQUEST,
@@ -464,6 +470,7 @@ pub mod paths {
     pub const DOCUMENTS_ITEM_REFERENCE: Path = Path::new("DocumentsItem.reference");
     pub const DOCUMENTS_ITEM_START: Path = Path::new("DocumentsItem.start");
     pub const DOCUMENTS_ITEM_WRITABLE: Path = Path::new("DocumentsItem.writable");
+    pub const DOCUMENTS_ITEM_DESTINATION: Path = Path::new("DocumentsItem.destination");
     pub const DOCUMENTS_ITEM_TAIL: Path = Path::new("DocumentsItem (tail)");
     pub const ITEMS_REPOSITORIES: Path = Path::new("Items.repositories");
     pub const ITEMS_RERUN: Path = Path::new("Items.rerun");
@@ -577,6 +584,7 @@ pub mod paths {
     pub const ADMIT_OFFER: Path = Path::new("Admit.offer");
     pub const ADMIT_REWIND: Path = Path::new("Admit.rewind");
     pub const ADMIT_DOCUMENTS: Path = Path::new("Admit.documents");
+    pub const ADMIT_DOCUMENTS_PARENT: Path = Path::new("Admit.documents_parent");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
     pub const DOCUMENTS_LANDING_TAG: Path = Path::new("DocumentsLanding (tag)");
     pub const DOCUMENTS_END_LANDING: Path = Path::new("DocumentsEnd.landing");
@@ -1289,6 +1297,7 @@ pub struct DocumentsItem {
     pub reference: Box<[u8]>,
     pub start: Option<[u8; 32]>,
     pub writable: bool,
+    pub destination: Option<Box<[u8]>>,
 }
 
 // Record: DocumentsItem.
@@ -1306,11 +1315,13 @@ impl DocumentsItem {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 10, 11] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, documents_item_destination_some) },
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 10, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 72;
+    pub const ENCODED_AT_ZERO: u64 = 77;
 }
 
 impl Record for DocumentsItem {
@@ -1344,6 +1355,7 @@ impl Record for DocumentsItem {
         field::write(field::Bytes { limit: limits.documents_item_reference.min(CEILINGS.documents_item_reference) }, &self.reference, limits, out, paths::DOCUMENTS_ITEM_REFERENCE)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.start, limits, out, paths::DOCUMENTS_ITEM_START)?;
         field::write(field::Boolean, &self.writable, limits, out, paths::DOCUMENTS_ITEM_WRITABLE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.documents_item_destination_some.min(CEILINGS.documents_item_destination_some) } }, &self.destination, limits, out, paths::DOCUMENTS_ITEM_DESTINATION)?;
         Ok(())
     }
 
@@ -1358,6 +1370,7 @@ impl Record for DocumentsItem {
             reference: field::read(field::Bytes { limit: limits.documents_item_reference.min(CEILINGS.documents_item_reference) }, limits, reader, paths::DOCUMENTS_ITEM_REFERENCE)?,
             start: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::DOCUMENTS_ITEM_START)?,
             writable: field::read(field::Boolean, limits, reader, paths::DOCUMENTS_ITEM_WRITABLE)?,
+            destination: field::read(field::Optional { item: field::Bytes { limit: limits.documents_item_destination_some.min(CEILINGS.documents_item_destination_some) } }, limits, reader, paths::DOCUMENTS_ITEM_DESTINATION)?,
         })
     }
 }
@@ -1385,7 +1398,7 @@ impl Items {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 88;
+    pub const ENCODED_AT_ZERO: u64 = 93;
 }
 
 impl Record for Items {
@@ -3366,6 +3379,7 @@ pub struct Admit {
     pub offer: Option<OfferFacts>,
     pub rewind: bool,
     pub documents: Option<DocumentsChange>,
+    pub documents_parent: Option<[u8; 32]>,
 }
 
 // Record: Admit.
@@ -3381,11 +3395,13 @@ impl Admit {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("DocumentsChange"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 115;
+    pub const ENCODED_AT_ZERO: u64 = 148;
 }
 
 impl Record for Admit {
@@ -3417,6 +3433,7 @@ impl Record for Admit {
         field::write(field::Optional { item: field::Nested }, &self.offer, limits, out, paths::ADMIT_OFFER)?;
         field::write(field::Boolean, &self.rewind, limits, out, paths::ADMIT_REWIND)?;
         field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::ADMIT_DOCUMENTS)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.documents_parent, limits, out, paths::ADMIT_DOCUMENTS_PARENT)?;
         Ok(())
     }
 
@@ -3429,6 +3446,7 @@ impl Record for Admit {
             offer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_OFFER)?,
             rewind: field::read(field::Boolean, limits, reader, paths::ADMIT_REWIND)?,
             documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_DOCUMENTS)?,
+            documents_parent: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::ADMIT_DOCUMENTS_PARENT)?,
         })
     }
 }
@@ -3570,7 +3588,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 116;
+    pub const ENCODED_AT_ZERO: u64 = 149;
 }
 
 impl Record for Ask {
@@ -4094,6 +4112,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.documents_item_remote,
     CEILINGS.documents_item_git_some,
     CEILINGS.documents_item_reference,
+    CEILINGS.documents_item_destination_some,
     CEILINGS.items_repositories,
     CEILINGS.job_spec_command,
     CEILINGS.job_spec_request,

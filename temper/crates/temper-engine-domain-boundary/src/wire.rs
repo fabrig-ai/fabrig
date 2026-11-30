@@ -35,6 +35,7 @@ pub enum Verdict {
 }
 
 #[derive(PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the staged ask is already boxed at the boundary")]
 pub enum Ask {
     Reds,
     Results(CheckResults),
@@ -45,6 +46,7 @@ pub enum Ask {
         commit: [u8; 32],
         copy: temper_engine_domain_forge::CopyPush,
         documents: Option<crate::DocumentsChange>,
+        documents_parent: Option<[u8; 32]>,
     },
     Landed {
         head: [u8; 32],

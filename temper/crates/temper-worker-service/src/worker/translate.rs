@@ -360,6 +360,7 @@ mod tests {
         title.push('é');
         body.push('é');
         let ask = worker::Ask::Admit {
+            documents_parent: None,
             documents: None,
             tag: 17,
             branch: b"offer".as_slice().into(),

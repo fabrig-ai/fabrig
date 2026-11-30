@@ -43,7 +43,7 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Documents(v1::DocumentsEnd { landing }) => {
             engine::wire::Ask::Documents(worker_wire::documents_landing_to_domain(landing))
         }
-        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents }) => {
+        v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let offer = match offer {
                 Some(facts) => Some(forge::OfferFacts {
                     title: facts.title,
@@ -64,6 +64,7 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 expected,
                 commit,
                 copy: forge::CopyPush { offer, rewind, exit: None },
+                documents_parent,
                 documents: match documents {
                     Some(change) => Some(worker_wire::documents_change_to_domain(change)),
                     None => None,
@@ -238,6 +239,7 @@ fn documents_item(
             settings::Kind::Forgejo => None,
         },
         reference: item.reference.clone(),
+        destination: item.destination.clone(),
         start: item.start,
         writable: item.writable,
     })
@@ -469,6 +471,7 @@ mod tests {
         let way = Some(b"land".as_slice().into());
         let hook = Some(Box::<[u8]>::from([b'd'; 40]));
         let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
+            documents_parent: None,
             documents: None,
             tag: 4,
             branch: b"offer".as_slice().into(),

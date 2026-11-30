@@ -313,6 +313,28 @@ pub fn tree_branch(
     Some(bytes::concat(&parts))
 }
 
+const DOCUMENTS_REF_PREFIX: &[u8] = b"refs/temper/";
+
+/// A work's full ref in the project's home repository.
+pub fn documents_reference(home: &forge::Repository, root: u64, task: u64, bound: u32) -> Option<Box<[u8]>> {
+    let limit = bound.min(1024).checked_sub(u32::try_from(DOCUMENTS_REF_PREFIX.len()).ok()?)?;
+    let branch = tree_branch(home, root, b'd', task, None, limit)?;
+    Some(bytes::concat(&[DOCUMENTS_REF_PREFIX, &branch]))
+}
+
+/// Another documents ref in the same tree (domain/documents/README.md, 2).
+pub fn documents_sibling(reference: &[u8], task: u64, sibling: u64, bound: u32) -> Option<Box<[u8]>> {
+    let task = Decimal::of(task);
+    let tree = reference.strip_prefix(DOCUMENTS_REF_PREFIX)?.strip_suffix(task.as_bytes())?.strip_suffix(b"/d")?;
+    let number = Decimal::of(sibling);
+    let needed =
+        DOCUMENTS_REF_PREFIX.len().checked_add(tree.len())?.checked_add(2)?.checked_add(number.as_bytes().len())?;
+    if needed > skein_lib::usize_of(bound.min(1024)) {
+        return None;
+    }
+    Some(bytes::concat(&[DOCUMENTS_REF_PREFIX, tree, b"/d", number.as_bytes()]))
+}
+
 /// The directory for one assignment, numbered past its repository names.
 #[must_use]
 pub fn documents_directory(index: u64) -> Box<[u8]> {
@@ -595,6 +617,42 @@ pub use crate::change_way::WAY_CHANGE;
 
 /// The held goal branch projected by a prepared landing (temper/docs/design/domain/forge/goal-plan.md, 4).
 pub const PREPARED_SOURCE: u32 = 22;
+
+/// The documents snapshot given by an offer (temper/docs/design/domain/documents/README.md, 5).
+pub const HANDED_DOCUMENTS: u32 = 23;
+
+/// Parameter 23 did not hold one `TASK:COMMIT` value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MalformedHandedDocuments;
+
+/// The change's `TASK:COMMIT` pin, if its parameter is present and well formed.
+pub fn handed_documents(
+    parameters: &[tasks::Parameter],
+) -> Result<Option<forge::HandedDocuments>, MalformedHandedDocuments> {
+    let mut pin = None;
+    for parameter in parameters {
+        match parameter {
+            tasks::Parameter::Bytes { name: HANDED_DOCUMENTS, value } if pin.is_none() => {
+                pin = Some(documents_pin(value).ok_or(MalformedHandedDocuments)?);
+            }
+            tasks::Parameter::Bytes { name: HANDED_DOCUMENTS, .. }
+            | tasks::Parameter::Number { name: HANDED_DOCUMENTS, .. }
+            | tasks::Parameter::Resource { name: HANDED_DOCUMENTS, .. } => return Err(MalformedHandedDocuments),
+            tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
+        }
+    }
+    Ok(pin)
+}
+
+fn documents_pin(value: &[u8]) -> Option<forge::HandedDocuments> {
+    let colon = bytes::find(value, b":")?;
+    let task = task_number(value.get(..colon)?)?;
+    if task == 0 {
+        return None;
+    }
+    let commit = catch_up_commit(value.get(colon.checked_add(1)?..)?)?;
+    Some(forge::HandedDocuments { task, commit })
+}
 
 /// The code-2 procedure's repository and landing parameters, shared by chat
 /// changes and deployment queue repairs (domain/agent/tools-change.md, 1).
