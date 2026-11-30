@@ -5,4 +5,3 @@
 
 
 - **Not yet:** 2: a standing task: no `NothingAwaited` notice, a finish parked, its `standing` ending (`standing.md`, section 2).
-- **Not yet:** 2: a conversation ended by its result parked by its finishing run, done or failed [in flight: change 24473].
