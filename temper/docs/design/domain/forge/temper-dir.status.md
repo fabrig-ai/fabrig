@@ -4,6 +4,9 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
+- **Not yet:** 4 and 6: `.temper/areas.toml` among the method's paths a
+  change is covered by, and kept among a home revision's `files` [in
+  flight: change 27427].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next

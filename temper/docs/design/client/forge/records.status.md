@@ -106,6 +106,9 @@ and `tests/views.rs`, the fuzzy suite's
 `ask-ways-*` and `how` to `night-how` hold them. Their render check and
 the page's walk remain `../README.md`, section 5's after-landing work.
 
+- **Not yet:** 7: the findings document's `AreaRow.owner` an option, its `areas_from`, and its mark at a home revision that moves the areas [in flight: change 27447].
+- **Not yet:** 13, *A project's ways*: `SettingAnswer`'s `combine_from` and the `HeldAreas` and `HeldCombine` records [in flight: change 27437].
+- **Not yet:** 13, *A project's ways*: `SettingAnswer`'s `areas_from` filled on a newest read of kind 14 [in flight: change 27458].
 - **Not yet:** the subject `approvals`: `ApprovalRow`'s `size` and `ApprovalSize` on the wire [in flight: change 533].
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.

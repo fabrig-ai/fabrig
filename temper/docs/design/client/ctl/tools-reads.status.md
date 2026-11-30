@@ -7,6 +7,11 @@
 
 - **Not yet:** 1: `draft list`, `draft ready` and `draft not-ready`,
   absent from the table [in flight: change 665].
+- **Not yet:** 1: `settings show project-landing`'s `combine` line and
+  its `combine_from` [in flight: change 27437].
+- **Not yet:** 1: `settings show project-areas`' lines naming the file
+  and the entries it lacks, and its `areas_from` [in flight: change
+  27458].
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
   charter's text with its number and name, but does not say whether the text
   is the stock's or was set whole, when no project charter binds it, its number

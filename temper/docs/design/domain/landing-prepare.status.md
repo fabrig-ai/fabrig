@@ -4,6 +4,8 @@
 
 - **Not yet:** 1.3: the project's
   prepare and key commands, as jobs (`worker/jobs.md`).
+- **Not yet:** 1.2: the train's `combine` from the home's `[defaults]
+  combine` where it holds one [in flight: change 27437].
 - **Design departs:** 1.2, from the request "A landing reads a member's
   trailers from its own checkout" of 2026-11-27, its first item, decided
   by its plan's design: the job writes the head's trailers into the

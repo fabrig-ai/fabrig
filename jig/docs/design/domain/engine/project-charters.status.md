@@ -1,6 +1,8 @@
 # project-charters: status
 
-2026-11-28. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+2026-11-30. Where jig's code lags or departs from [project-charters.md](project-charters.md).
+
+- **Not yet:** 1, 2, 4, 6, 9 and 10: a set's followers, and a live standing task following its project's newest set [in flight: change 27439].
 
 - **Design departs:** 4 and 6: a binding refused (a `settings` naming
   no offered charter, or a composed charter past a bound) is answered
