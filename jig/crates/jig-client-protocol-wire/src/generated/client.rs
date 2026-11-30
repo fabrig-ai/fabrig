@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x43, 0x6a, 0xa0, 0xce, 0x5d, 0x7b, 0xe2, 0x88, 0x5a, 0x7d, 0xbe, 0xc4, 0x05, 0x52, 0xb1, 0x82, 0x6d, 0xb7, 0x6e,
-    0x68, 0xd2, 0xff, 0x67, 0x6e, 0x59, 0x38, 0x68, 0x77, 0xad, 0xbc, 0xe9, 0xf7,
+    0x99, 0x73, 0xda, 0x39, 0x0b, 0xb3, 0x3d, 0x2c, 0x4f, 0x75, 0xc7, 0x89, 0xef, 0xce, 0x97, 0x3e, 0xac, 0xc9, 0x17,
+    0x23, 0xe0, 0xc1, 0xd7, 0xeb, 0x02, 0x6c, 0xf6, 0x20, 0xdd, 0x1e, 0x16, 0xeb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2612,6 +2612,10 @@ pub mod paths {
     pub const ANSWERS_FULL_HELD: Path = Path::new("AnswersFull.held");
     pub const ANSWERS_FULL_ROOM_AT: Path = Path::new("AnswersFull.room_at");
     pub const ANSWERS_FULL_TAIL: Path = Path::new("AnswersFull (tail)");
+    pub const FULL_TABLE_TAG: Path = Path::new("FullTable (tag)");
+    pub const TABLE_FULL_TABLE: Path = Path::new("TableFull.table");
+    pub const TABLE_FULL_FIGURE: Path = Path::new("TableFull.figure");
+    pub const TABLE_FULL_TAIL: Path = Path::new("TableFull (tail)");
     pub const KEYED_ANSWER_TAG: Path = Path::new("KeyedAnswer (tag)");
     pub const LINK_SIGN_IN_SECRET: Path = Path::new("LinkSignIn.secret");
     pub const LINK_SIGN_IN_TAIL: Path = Path::new("LinkSignIn (tail)");
@@ -6563,6 +6567,145 @@ impl Record for AnswersFull {
     }
 }
 
+// Type: FullTable.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FullTable {
+    SignInExchanges,
+    Exchanges,
+    Carried,
+    Mints,
+    PendingKeys,
+    CreationFlights,
+    Waiters,
+    KeySources,
+    KeyAdoptions,
+}
+
+// Record: FullTable.
+impl FullTable {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for FullTable {
+    type Limits = Limits;
+    const TAIL: Path = paths::FULL_TABLE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FullTable")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FullTable")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::SignInExchanges => field::put(out, &[0], paths::FULL_TABLE_TAG),
+            Self::Exchanges => field::put(out, &[1], paths::FULL_TABLE_TAG),
+            Self::Carried => field::put(out, &[2], paths::FULL_TABLE_TAG),
+            Self::Mints => field::put(out, &[3], paths::FULL_TABLE_TAG),
+            Self::PendingKeys => field::put(out, &[4], paths::FULL_TABLE_TAG),
+            Self::CreationFlights => field::put(out, &[5], paths::FULL_TABLE_TAG),
+            Self::Waiters => field::put(out, &[6], paths::FULL_TABLE_TAG),
+            Self::KeySources => field::put(out, &[7], paths::FULL_TABLE_TAG),
+            Self::KeyAdoptions => field::put(out, &[8], paths::FULL_TABLE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FULL_TABLE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::SignInExchanges),
+            1 => Ok(Self::Exchanges),
+            2 => Ok(Self::Carried),
+            3 => Ok(Self::Mints),
+            4 => Ok(Self::PendingKeys),
+            5 => Ok(Self::CreationFlights),
+            6 => Ok(Self::Waiters),
+            7 => Ok(Self::KeySources),
+            8 => Ok(Self::KeyAdoptions),
+            9..=u8::MAX => Err(Problem { path: paths::FULL_TABLE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: TableFull.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TableFull {
+    pub table: FullTable,
+    pub figure: u32,
+}
+
+// Record: TableFull.
+impl TableFull {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FullTable"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for TableFull {
+    type Limits = Limits;
+    const TAIL: Path = paths::TABLE_FULL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TableFull")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TableFull")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.table, limits, out, paths::TABLE_FULL_TABLE)?;
+        field::write(field::U32, &self.figure, limits, out, paths::TABLE_FULL_FIGURE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            table: field::read(field::Nested, limits, reader, paths::TABLE_FULL_TABLE)?,
+            figure: field::read(field::U32, limits, reader, paths::TABLE_FULL_FIGURE)?,
+        })
+    }
+}
+
 // Type: KeyedAnswer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum KeyedAnswer {
@@ -6572,6 +6715,7 @@ pub enum KeyedAnswer {
     NotReady,
     SignedOut,
     AnswersFull(AnswersFull),
+    TableFull(TableFull),
 }
 
 // Record: KeyedAnswer.
@@ -6583,7 +6727,8 @@ impl KeyedAnswer {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("AnswersFull"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
+        skein_codec::bounds::Node::Named("TableFull"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -6619,6 +6764,7 @@ impl Record for KeyedAnswer {
             Self::NotReady => field::put(out, &[3], paths::KEYED_ANSWER_TAG),
             Self::SignedOut => field::put(out, &[4], paths::KEYED_ANSWER_TAG),
             Self::AnswersFull(value) => { field::put(out, &[5], paths::KEYED_ANSWER_TAG)?; value.write(limits, out) },
+            Self::TableFull(value) => { field::put(out, &[6], paths::KEYED_ANSWER_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -6631,7 +6777,8 @@ impl Record for KeyedAnswer {
             3 => Ok(Self::NotReady),
             4 => Ok(Self::SignedOut),
             5 => Ok(Self::AnswersFull(AnswersFull::read(limits, reader)?)),
-            6..=u8::MAX => Err(Problem { path: paths::KEYED_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::TableFull(TableFull::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::KEYED_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -75202,6 +75349,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FamilyRequest", nodes: FamilyRequest::SHAPE },
     skein_codec::bounds::Declaration { name: "FieldRule", nodes: FieldRule::SHAPE },
     skein_codec::bounds::Declaration { name: "Final", nodes: Final::SHAPE },
+    skein_codec::bounds::Declaration { name: "FullTable", nodes: FullTable::SHAPE },
     skein_codec::bounds::Declaration { name: "Funder", nodes: Funder::SHAPE },
     skein_codec::bounds::Declaration { name: "FunderPeriod", nodes: FunderPeriod::SHAPE },
     skein_codec::bounds::Declaration { name: "FunderPool", nodes: FunderPool::SHAPE },
@@ -75863,6 +76011,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "SuspendWhy", nodes: SuspendWhy::SHAPE },
     skein_codec::bounds::Declaration { name: "Symbol", nodes: Symbol::SHAPE },
     skein_codec::bounds::Declaration { name: "TableEntry", nodes: TableEntry::SHAPE },
+    skein_codec::bounds::Declaration { name: "TableFull", nodes: TableFull::SHAPE },
     skein_codec::bounds::Declaration { name: "Take", nodes: Take::SHAPE },
     skein_codec::bounds::Declaration { name: "TakenBy", nodes: TakenBy::SHAPE },
     skein_codec::bounds::Declaration { name: "Talk", nodes: Talk::SHAPE },

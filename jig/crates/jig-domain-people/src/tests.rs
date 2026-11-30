@@ -269,10 +269,16 @@ fn seen_and_ordinary_flights_use_independent_room_in_both_completion_orders() {
             assert_eq!(test.d.capacity_refusals().get(0).unwrap().cause, CapacityCause::Requests { limit: 1 });
             assert!(test.request(10, 1, mark.clone()).is_empty(), "the duplicate joins without routing");
             let last_waiter = test.serial;
-            assert_eq!(reply(&test.request(10, 1, mark.clone())), Reply::Again(Again::Busy));
+            assert_eq!(
+                reply(&test.request(10, 1, mark.clone())),
+                Reply::Again(Again::TableFull(TableFull { table: FullTable::Waiters, figure: LIMITS.waiters }))
+            );
             assert_eq!(test.d.capacity_refusals().get(0).unwrap().cause, CapacityCause::Waiters { limit: 2 });
             assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Refused(Refusal::KeyConflict));
-            assert_eq!(reply(&test.request(10, 4, mark)), Reply::Again(Again::Busy));
+            assert_eq!(
+                reply(&test.request(10, 4, mark)),
+                Reply::Again(Again::TableFull(TableFull { table: FullTable::PendingKeys, figure: LIMITS.pending }))
+            );
             assert_eq!(test.d.capacity_refusals().get(0).unwrap().cause, CapacityCause::Pending { limit: 2 });
             let decided = Event::Decided { request: ordinary_request, outcome: Outcome::refused(Refusal::Unknown) };
             if !finish_seen_first {
@@ -1495,11 +1501,18 @@ fn equal_keys_of_different_people_are_independent() {
 
 #[test]
 fn pending_capacity_refuses_before_routing_and_the_key_can_retry() {
-    let mut test = Test::new(Limits { pending: 1, ..LIMITS });
+    const PENDING_ROOM: u32 = 1; // One keyed flight in progress leaves no room.
+    let mut test = Test::new(Limits { pending: PENDING_ROOM, ..LIMITS });
     test.member();
     let first = route(&test.request(10, 1, ask(1)));
-    assert_eq!(reply(&test.request(10, 2, ask(1))), Reply::Again(Again::Busy));
-    assert_eq!(test.d.capacity_refusals().get(0).expect("pending pressure").cause, CapacityCause::Pending { limit: 1 });
+    assert_eq!(
+        reply(&test.request(10, 2, ask(1))),
+        Reply::Again(Again::TableFull(TableFull { table: FullTable::PendingKeys, figure: PENDING_ROOM }))
+    );
+    assert_eq!(
+        test.d.capacity_refusals().get(0).expect("pending pressure").cause,
+        CapacityCause::Pending { limit: PENDING_ROOM }
+    );
     test.send(Event::Decided {
         request: first,
         outcome: Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape }),
@@ -1509,7 +1522,11 @@ fn pending_capacity_refuses_before_routing_and_the_key_can_retry() {
 
 #[test]
 fn root_pressure_answers_every_waiter_and_releases_the_key_for_retry() {
-    for again in [Again::Busy, Again::NotReady] {
+    for again in [
+        Again::Busy,
+        Again::NotReady,
+        Again::TableFull(TableFull { table: FullTable::CreationFlights, figure: LIMITS.pending }),
+    ] {
         let mut test = Test::new(Limits { requests: 1, ..LIMITS });
         test.member();
         let first = route(&test.request(10, 1, ask(1)));
@@ -1964,7 +1981,10 @@ fn capacity_facts_keep_actual_times_replay_and_diagnostics_independent() {
     let request = route(&test.request(10, 1, ask(1)));
     assert_eq!(test.request(10, 1, ask(1)).len(), 0);
     test.env.wall = Wall::from_nanos(7);
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
+    assert_eq!(
+        reply(&test.request(10, 1, ask(1))),
+        Reply::Again(Again::TableFull(TableFull { table: FullTable::Waiters, figure: LIMITS.waiters }))
+    );
     let first = test.d.capacity_refusals();
     assert_eq!(first.len(), 1);
     assert_eq!(first.get(0).expect("waiter refusal").cause, CapacityCause::Waiters { limit: 2 });
@@ -2018,12 +2038,14 @@ fn capacity_facts_keep_actual_times_replay_and_diagnostics_independent() {
 
 #[test]
 fn zero_room_history_counts_omissions_without_changing_busy_or_key_admission() {
-    let mut test = Test::new(Limits { pending: 0, room_refusals: 0, ..LIMITS });
+    const DISABLED: u32 = 0; // No pending-key room and no diagnostic entries.
+    let mut test = Test::new(Limits { pending: DISABLED, room_refusals: DISABLED, ..LIMITS });
     test.member();
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
+    let full = Reply::Again(Again::TableFull(TableFull { table: FullTable::PendingKeys, figure: DISABLED }));
+    assert_eq!(reply(&test.request(10, 1, ask(1))), full);
     assert!(test.d.capacity_refusals().is_empty());
     assert_eq!(test.d.capacity_refusals_lost(), 1);
-    assert_eq!(reply(&test.request(10, 1, ask(1))), Reply::Again(Again::Busy));
+    assert_eq!(reply(&test.request(10, 1, ask(1))), full);
     assert_eq!(test.d.capacity_refusals_lost(), 2);
     assert!(!valid(&Limits { requests: u32::MAX, room_refusals: 1, ..LIMITS }));
     assert_eq!(capacity::permanent(&Outcome::refused(Refusal::Limit { which: LimitKind::Words })), None);
@@ -2037,7 +2059,8 @@ fn zero_room_history_counts_omissions_without_changing_busy_or_key_admission() {
 
 #[test]
 fn read_position_room_pressure_keeps_scoped_identity_without_a_project() {
-    let mut test = Test::new(Limits { pending: 0, room_refusals: 1, ..LIMITS });
+    const PENDING_ROOM: u32 = 0; // No slot in which to hold the read position.
+    let mut test = Test::new(Limits { pending: PENDING_ROOM, room_refusals: 1, ..LIMITS });
     test.member();
     let seen = Seen::Conversation { task: 91, through: 8 };
     test.env.wall = Wall::from_nanos(17);
@@ -2047,7 +2070,7 @@ fn read_position_room_pressure_keeps_scoped_identity_without_a_project() {
             3,
             PartyIntent::one(ApplicationScope::Own, jig_domain_contract::ops::Op::Seen { seen })
         )),
-        Reply::Again(Again::Busy)
+        Reply::Again(Again::TableFull(TableFull { table: FullTable::PendingKeys, figure: PENDING_ROOM }))
     );
     let facts = test.d.capacity_refusals();
     assert_eq!(facts.len(), 1);
@@ -2058,7 +2081,7 @@ fn read_position_room_pressure_keeps_scoped_identity_without_a_project() {
             project: None,
             action: CapacityAction::MarkSeen { seen },
             at: Wall::from_nanos(17),
-            cause: CapacityCause::Pending { limit: 0 },
+            cause: CapacityCause::Pending { limit: PENDING_ROOM },
         }
     );
     assert_eq!(capacity::permanent(&Outcome::MarkedSeen { seen }), None);

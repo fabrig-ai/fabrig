@@ -15,6 +15,54 @@ pub fn owner_to_domain(record: jig_client_protocol_wire::v44::Owner) -> jig_clie
 }
 
 #[must_use]
+pub fn full_table_to_record(value: &jig_client_domain::FullTable) -> jig_client_protocol_wire::v44::FullTable {
+    match value {
+        jig_client_domain::FullTable::SignInExchanges => jig_client_protocol_wire::v44::FullTable::SignInExchanges,
+        jig_client_domain::FullTable::Exchanges => jig_client_protocol_wire::v44::FullTable::Exchanges,
+        jig_client_domain::FullTable::Carried => jig_client_protocol_wire::v44::FullTable::Carried,
+        jig_client_domain::FullTable::Mints => jig_client_protocol_wire::v44::FullTable::Mints,
+        jig_client_domain::FullTable::PendingKeys => jig_client_protocol_wire::v44::FullTable::PendingKeys,
+        jig_client_domain::FullTable::CreationFlights => jig_client_protocol_wire::v44::FullTable::CreationFlights,
+        jig_client_domain::FullTable::Waiters => jig_client_protocol_wire::v44::FullTable::Waiters,
+        jig_client_domain::FullTable::KeySources => jig_client_protocol_wire::v44::FullTable::KeySources,
+        jig_client_domain::FullTable::KeyAdoptions => jig_client_protocol_wire::v44::FullTable::KeyAdoptions,
+    }
+}
+
+#[must_use]
+pub fn full_table_to_domain(record: jig_client_protocol_wire::v44::FullTable) -> jig_client_domain::FullTable {
+    match record {
+        jig_client_protocol_wire::v44::FullTable::SignInExchanges => jig_client_domain::FullTable::SignInExchanges,
+        jig_client_protocol_wire::v44::FullTable::Exchanges => jig_client_domain::FullTable::Exchanges,
+        jig_client_protocol_wire::v44::FullTable::Carried => jig_client_domain::FullTable::Carried,
+        jig_client_protocol_wire::v44::FullTable::Mints => jig_client_domain::FullTable::Mints,
+        jig_client_protocol_wire::v44::FullTable::PendingKeys => jig_client_domain::FullTable::PendingKeys,
+        jig_client_protocol_wire::v44::FullTable::CreationFlights => jig_client_domain::FullTable::CreationFlights,
+        jig_client_protocol_wire::v44::FullTable::Waiters => jig_client_domain::FullTable::Waiters,
+        jig_client_protocol_wire::v44::FullTable::KeySources => jig_client_domain::FullTable::KeySources,
+        jig_client_protocol_wire::v44::FullTable::KeyAdoptions => jig_client_domain::FullTable::KeyAdoptions,
+    }
+}
+
+#[must_use]
+pub fn table_full_to_record(value: &jig_client_domain::TableFull) -> jig_client_protocol_wire::v44::TableFull {
+    let jig_client_domain::TableFull { table: field_000000, figure: field_000001 } = value;
+    jig_client_protocol_wire::v44::TableFull {
+        table: full_table_to_record(field_000000),
+        figure: *field_000001
+    }
+}
+
+#[must_use]
+pub fn table_full_to_domain(record: jig_client_protocol_wire::v44::TableFull) -> jig_client_domain::TableFull {
+    let jig_client_protocol_wire::v44::TableFull { table: field_000000, figure: field_000001 } = record;
+    jig_client_domain::TableFull {
+        table: full_table_to_domain(field_000000),
+        figure: field_000001
+    }
+}
+
+#[must_use]
 pub fn approval_loopback_to_domain(record: jig_client_protocol_wire::v44::ApprovalLoopback) -> crate::Loopback {
     let jig_client_protocol_wire::v44::ApprovalLoopback { port: field_000000, grant: field_000001 } = record;
     crate::Loopback {

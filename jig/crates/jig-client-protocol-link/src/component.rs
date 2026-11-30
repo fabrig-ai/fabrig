@@ -357,6 +357,9 @@ impl Link {
         }
         let why = match &record {
             w::KeyedAnswer::Busy => Some(Retry::Busy),
+            w::KeyedAnswer::TableFull(value) => {
+                Some(Retry::TableFull(crate::generated::client::table_full_to_domain(value.clone())))
+            }
             w::KeyedAnswer::AnswersFull(value) => {
                 Some(Retry::Full { held: value.held, room_at: Wall::from_nanos(value.room_at) })
             }
@@ -366,7 +369,10 @@ impl Link {
         };
         let envelope = match record {
             w::KeyedAnswer::NotServed(_) => unreachable!("version refusal returned"),
-            w::KeyedAnswer::Busy | w::KeyedAnswer::NotReady | w::KeyedAnswer::AnswersFull(_) => RequestEnvelope::Again,
+            w::KeyedAnswer::Busy
+            | w::KeyedAnswer::NotReady
+            | w::KeyedAnswer::AnswersFull(_)
+            | w::KeyedAnswer::TableFull(_) => RequestEnvelope::Again,
             w::KeyedAnswer::SignedOut => RequestEnvelope::SignedOut,
             w::KeyedAnswer::FinalAnswer(record) => {
                 let credential = translate::answers::credential(&record, &self.limits);

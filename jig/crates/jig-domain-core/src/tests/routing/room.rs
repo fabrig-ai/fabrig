@@ -121,3 +121,78 @@ fn ending_a_procedure_releases_its_memory_only_wait_report() {
     assert!(core.tasks.task(1).is_none());
     assert!(core.reported_waits.is_empty(), "the ended task's report must not occupy a slot");
 }
+
+// One retained creation is enough to exhaust the configured people flight room.
+const CREATION_ROOM: u32 = 1;
+const FIRST_CREATION: Token = Token::new(100);
+const NEXT_CREATION: Token = Token::new(101);
+
+fn creation_room() -> (Core, Env<Limits>, crate::routing::party::dispatch::Routed) {
+    let mut limits = limits();
+    limits.people.pending = CREATION_ROOM;
+    (
+        core_with_limits(&limits),
+        Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+        crate::routing::party::dispatch::Routed::new(&mut Queue::uncapped()),
+    )
+}
+
+fn refuses_next_creation(routed: &mut crate::routing::party::dispatch::Routed) {
+    let Some(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome }))) = routed.work.pop() else {
+        panic!("expected a creation refusal")
+    };
+    assert_eq!(request, NEXT_CREATION);
+    assert_eq!(
+        outcome,
+        people::Outcome::Again(people::Again::TableFull(people::TableFull {
+            table: people::FullTable::CreationFlights,
+            figure: CREATION_ROOM,
+        }))
+    );
+}
+
+#[test]
+fn a_full_input_loading_table_names_creation_room() {
+    use crate::routing::party::inputs::{self, Inputs};
+    let (mut core, env, mut routed) = creation_room();
+    for (number, request) in [(2, FIRST_CREATION), (3, NEXT_CREATION)] {
+        let mut row = new_row(&core, number, tasks::Funder::Period { project: 1, period: 1 }, None);
+        row.spec.inputs = Box::new([1]);
+        let route = Inputs {
+            beneath: None,
+            person: 1,
+            project: 1,
+            role: people::Role::Owner,
+            executors: Box::new([row.executor]),
+            symbols: Box::new([Box::new([])]),
+            members: Box::new([row]),
+            given: None,
+            proposal: None,
+            ids: Box::new([]),
+            at: 0,
+            row: None,
+            stubs: List::with_capacity(0),
+        };
+        inputs::begin(&mut core, &env, &mut routed, route, request);
+    }
+    refuses_next_creation(&mut routed);
+}
+
+#[test]
+fn a_full_holdings_flight_table_names_creation_room() {
+    use crate::routing::{CreationKind, party::holdings::begin_creation};
+    let (mut core, env, mut routed) = creation_room();
+    core.connector_recipients.resources = Box::new([1]);
+    for (number, request) in [(2, FIRST_CREATION), (3, NEXT_CREATION)] {
+        let row = new_row(&core, number, tasks::Funder::Period { project: 1, period: 1 }, None);
+        let kind = CreationKind::Batch {
+            beneath: None,
+            person: 1,
+            given: None,
+            stubs: Box::new([]),
+            executors: Box::new([row.executor]),
+        };
+        begin_creation(&mut core, &env, &mut routed, request, kind, Box::new([row]), Box::new([Box::new([])]));
+    }
+    refuses_next_creation(&mut routed);
+}

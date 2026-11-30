@@ -1,8 +1,8 @@
 //! Keyed requests, shared answer reservations and terminal replies (domain/people/acts.md, 1).
 use super::{Domain, acts, admission, deadline, fact, mark_seen, role};
 use crate::{
-    Again, ApplicationScope, Fact, Key, Limits, Outcome, OutcomeFamily, PartyIntent, Refusal, Reply, Request,
-    RequestKey, Stored,
+    Again, ApplicationScope, Fact, FullTable, Key, Limits, Outcome, OutcomeFamily, PartyIntent, Refusal, Reply,
+    Request, RequestKey, Stored, TableFull,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
@@ -167,7 +167,11 @@ pub(super) fn admit_party(
         }
         if flight.replies.len() >= env.limits.waiters {
             room_pressure(domain, env, key, &intent, crate::CapacityCause::Waiters { limit: env.limits.waiters });
-            return again(to, Again::Busy, out);
+            return again(
+                to,
+                Again::TableFull(TableFull { table: FullTable::Waiters, figure: env.limits.waiters }),
+                out,
+            );
         }
         flight.replies.push(to).expect("bounded list room checked");
         return;
@@ -219,7 +223,11 @@ fn admit_new(
     }
     if written.is_none() && domain.pending.is_full() {
         room_pressure(domain, env, key, &intent, crate::CapacityCause::Pending { limit: env.limits.pending });
-        return again(to, Again::Busy, out);
+        return again(
+            to,
+            Again::TableFull(TableFull { table: FullTable::PendingKeys, figure: env.limits.pending }),
+            out,
+        );
     }
     let mut replies = List::with_capacity(env.limits.waiters);
     replies.push(to).expect("bounded list room checked");

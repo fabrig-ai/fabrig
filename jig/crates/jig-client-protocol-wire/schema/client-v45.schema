@@ -44,7 +44,9 @@ record Owned { owner: Owner version: u32 record: bytes 16777216 }
 record Served { owner: Owner first: u32 last: u32 }
 record NotServed { owner: Owner served: list 16 Served }
 record AnswersFull { held: u32, room_at: u64 }
-enum KeyedAnswer { not_served: NotServed, final_answer: Owned, busy, not_ready, signed_out, answers_full: AnswersFull }
+enum FullTable { sign_in_exchanges, exchanges, carried, mints, pending_keys, creation_flights, waiters, key_sources, key_adoptions }
+record TableFull { table: FullTable, figure: u32 }
+enum KeyedAnswer { not_served: NotServed, final_answer: Owned, busy, not_ready, signed_out, answers_full: AnswersFull, table_full: TableFull }
 record LinkSignIn { secret: secret 64 }
 record SignedIn { token: option secret 48 party: u64 expires: u64 }
 record SignInsFull { sign_ins: u32, earliest: u64, link_until: u64 }

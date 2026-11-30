@@ -582,6 +582,9 @@ impl Composition {
                 self.callbacks.push(match why {
                     clients::MintRefusal::NotReady => Incoming::SignInAgain { client, why: people::Again::NotReady },
                     clients::MintRefusal::Busy => Incoming::SignInAgain { client, why: people::Again::Busy },
+                    clients::MintRefusal::Full(full) => {
+                        Incoming::SignInAgain { client, why: people::Again::TableFull(full) }
+                    }
                     clients::MintRefusal::NotApplication | clients::MintRefusal::Bound => {
                         Incoming::SignInFailed { client, failure: SignInFailure::Capacity }
                     }

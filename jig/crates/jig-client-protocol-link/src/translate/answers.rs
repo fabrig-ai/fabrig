@@ -302,6 +302,7 @@ pub fn answer(record: w::KeyedAnswer, limits: &Limits) -> Result<c::Answer, supe
         w::KeyedAnswer::NotServed(_)
         | w::KeyedAnswer::Busy
         | w::KeyedAnswer::NotReady
+        | w::KeyedAnswer::TableFull(_)
         | w::KeyedAnswer::AnswersFull(_)
         | w::KeyedAnswer::SignedOut => {
             return Err(super::Undecodable::Malformed);

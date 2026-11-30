@@ -458,6 +458,24 @@ fn answers_full_carries_its_facts_on_the_current_wire() {
 }
 
 #[test]
+fn creation_flight_pressure_keeps_its_table_on_the_wire() {
+    const FLIGHT_ROOM: u32 = 3; // The people's pending limit bounds creation flights.
+    let mut exchange = Exchange::new();
+    let (owner, to) = exchange.ask();
+    exchange.reply(
+        to,
+        p::Reply::Again(p::Again::TableFull(p::TableFull {
+            table: p::FullTable::CreationFlights,
+            figure: FLIGHT_ROOM,
+        })),
+    );
+    assert_eq!(
+        exchange.answer(owner),
+        w::KeyedAnswer::TableFull(w::TableFull { table: w::FullTable::CreationFlights, figure: FLIGHT_ROOM })
+    );
+}
+
+#[test]
 fn project_removed_encodes_as_its_owner_outcome() {
     for project in [0, 3, u32::MAX] {
         let mut exchange = Exchange::new();

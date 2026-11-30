@@ -704,6 +704,7 @@ pub fn final_record(record: w::KeyedAnswer, limits: &w::Limits) -> w::Final {
         }
         other @ (w::KeyedAnswer::NotServed(_)
         | w::KeyedAnswer::Busy
+        | w::KeyedAnswer::TableFull(_)
         | w::KeyedAnswer::AnswersFull(_)
         | w::KeyedAnswer::NotReady
         | w::KeyedAnswer::SignedOut) => {

@@ -316,6 +316,7 @@ FamilyRecord: ceilings encoded=1049650 decoded=1049632; at_most(3) encoded=24 de
 FamilyRequest: ceilings encoded=1048585 decoded=1048576; at_most(3) encoded=12 decoded=3
 FieldRule: ceilings encoded=65544 decoded=65536; at_most(3) encoded=11 decoded=3
 Final: ceilings encoded=16777238 decoded=16777216; at_most(3) encoded=57 decoded=81
+FullTable: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Funder: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 FunderPeriod: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 FunderPool: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
@@ -977,6 +978,7 @@ Subscriptions: ceilings encoded=836 decoded=1024; at_most(3) encoded=82 decoded=
 SuspendWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Symbol: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TableEntry: ceilings encoded=1114328 decoded=1114240; at_most(3) encoded=91 decoded=3
+TableFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 Take: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 TakenBy: ceilings encoded=65549 decoded=65536; at_most(3) encoded=16 decoded=3
 Talk: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0

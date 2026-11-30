@@ -931,16 +931,7 @@ impl Composition {
                 self.link(client, link::Event::OpenStream);
                 self.callbacks.push(Incoming::Authenticated { client, person: transport.party(client), expires });
             }
-            Request::MintRefused { exchange, why } => {
-                let client = self.minting.remove(&exchange).expect("provider exchange");
-                self.callbacks.push(match why {
-                    clients::MintRefusal::NotReady => Incoming::SignInAgain { client, why: people::Again::NotReady },
-                    clients::MintRefusal::Busy => Incoming::SignInAgain { client, why: people::Again::Busy },
-                    clients::MintRefusal::NotApplication | clients::MintRefusal::Bound => {
-                        Incoming::SignInFailed { client, failure: SignInFailure::Capacity }
-                    }
-                });
-            }
+            Request::MintRefused { exchange, why } => self.mint_refused(exchange, why),
             Request::TakeMoved { exchange, source } => {
                 let _ = source;
                 let record = None;
@@ -957,6 +948,18 @@ impl Composition {
             Request::StreamFailed { .. } | Request::Closed => {}
             Request::Redeemed { .. } | Request::Claimed { .. } => panic!("world has no OAuth issuer"),
         }
+    }
+
+    fn mint_refused(&mut self, exchange: Token, why: clients::MintRefusal) {
+        let client = self.minting.remove(&exchange).expect("provider exchange");
+        self.callbacks.push(match why {
+            clients::MintRefusal::NotReady => Incoming::SignInAgain { client, why: people::Again::NotReady },
+            clients::MintRefusal::Busy => Incoming::SignInAgain { client, why: people::Again::Busy },
+            clients::MintRefusal::Full(full) => Incoming::SignInAgain { client, why: people::Again::TableFull(full) },
+            clients::MintRefusal::NotApplication | clients::MintRefusal::Bound => {
+                Incoming::SignInFailed { client, failure: SignInFailure::Capacity }
+            }
+        });
     }
 
     #[expect(clippy::too_many_lines, reason = "the joint transport translates each link request and signing result")]

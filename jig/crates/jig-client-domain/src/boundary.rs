@@ -178,10 +178,29 @@ pub enum Progress {
     Parked,
     Unknown,
 }
+/// A fixed table's admission refusal (client/domain/contract/answers.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TableFull {
+    pub table: FullTable,
+    pub figure: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FullTable {
+    SignInExchanges,
+    Exchanges,
+    Carried,
+    Mints,
+    PendingKeys,
+    CreationFlights,
+    Waiters,
+    KeySources,
+    KeyAdoptions,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Retry {
     Busy,
     Full { held: u32, room_at: skein_lib::Wall },
+    TableFull(TableFull),
     NotReady,
     Lost,
     Undecodable,

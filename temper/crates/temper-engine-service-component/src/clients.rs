@@ -720,9 +720,9 @@ impl Clients {
                     }
                 }
                 kit::Request::Minted { exchange, credential, expires } => {
-                    self.google_minted(exchange, Some((credential, expires)));
+                    self.google_minted(exchange, Ok((credential, expires)));
                 }
-                kit::Request::MintRefused { exchange, .. } => self.google_minted(exchange, None),
+                kit::Request::MintRefused { exchange, why } => self.google_minted(exchange, Err(why)),
                 kit::Request::Redeemed { exchange, answer } | kit::Request::Claimed { exchange, answer } => {
                     self.provider_answer(exchange, answer);
                 }

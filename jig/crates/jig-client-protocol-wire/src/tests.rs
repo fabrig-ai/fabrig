@@ -86,6 +86,7 @@ fn each_answer_kind_round_trips_unchanged() {
         KeyedAnswer::NotServed(fixtures::not_served()),
         KeyedAnswer::FinalAnswer(fixtures::owned()),
         KeyedAnswer::Busy,
+        KeyedAnswer::TableFull(TableFull { table: FullTable::KeyAdoptions, figure: u32::MAX }),
         KeyedAnswer::AnswersFull(AnswersFull { held: u32::MAX, room_at: u64::MAX }),
         KeyedAnswer::NotReady,
         KeyedAnswer::SignedOut,
