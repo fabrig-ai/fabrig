@@ -266,7 +266,9 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     a goal's its goal part's, a chat's its change part's, the chats' query
     naming `CHANGE_PART` beside `CHAT_PART` (below); its goal lines and
     change rows add nothing, their piece being the card's. A change's card
-    of no goal or chat has none from a part: no list holds its task's row;
+    of no goal or chat, which no list holds as a task row, takes its
+    `attending` row's `attention` from the changes' document
+    (`records.md`, *A project's changes*), none with no such row;
   - *waits on you,* the reader's own, from the needs the client holds,
     the needs Needs you merges (`../pages/needs-you.md`, 1): an inbox row
     of the project's needs watch names the card's piece where its

@@ -171,7 +171,11 @@
     - "In flight · N", "what needs attention first, then newest
       activity": a card for each live
       milestone drawn (`milestone.md`, 1) and for each live goal in none;
-      for each change on its way to landing that no listed goal or chat holds;
+      for each change on its way to landing that no listed goal or chat holds,
+      and each change of no goal and no chat held or repairing, by the
+      changes' `attending` rows (`../forge/records.md`, *A project's
+      changes*), one card a change, its attention that row's
+      (`../forge/parts.md`, 5);
       and for each chat with a change on its way, by the rules below; a
       milestone's card counts once in N and in the heading's "in flight";
     - "Drafts · N", "a goal starts from each": a card for each draft being
