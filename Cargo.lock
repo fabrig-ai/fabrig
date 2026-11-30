@@ -7909,6 +7909,7 @@ dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "serde_json",
  "skein-io",
  "skein-lib",
  "temper-client-protocol-wire",
