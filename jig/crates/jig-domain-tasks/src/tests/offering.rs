@@ -56,7 +56,7 @@ fn holder(wake: WakePolicy, ended_by: crate::EndedBy) -> Harness {
 }
 
 fn word(number: u64, kind: M, from: Party) -> Word {
-    Word { number, from, kind, words: Box::new([]), at: Wall::EPOCH, hits: 1, eligible: false }
+    Word { number, from, kind, words: Box::new([]), at: Wall::EPOCH, hits: 1, eligible: false, passed: None }
 }
 
 // Admission has already kept room and assigned the number; exercise the wake

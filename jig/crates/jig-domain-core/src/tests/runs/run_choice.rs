@@ -2744,6 +2744,7 @@ fn chat_stopped_for_its_next_choice() -> (Core, Env<Limits>) {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },

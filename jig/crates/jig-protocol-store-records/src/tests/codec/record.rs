@@ -37,6 +37,18 @@ fn a_live_task_round_trips_its_news_wait() {
 }
 
 #[test]
+fn a_task_inbox_round_trips_passed_and_ordinary_words() {
+    let mut record = current_record();
+    record.inbox = Box::new([
+        domain::Word { passed: Some(domain::Passed { task: 7, requester: true }), ..fixtures::task_word(5) },
+        domain::Word { passed: Some(domain::Passed { task: 9, requester: false }), ..fixtures::task_word(7) },
+        fixtures::task_word(11),
+    ]);
+    let row = live_record(record);
+    assert_eq!(saved_tasks(&row), Ok(row));
+}
+
+#[test]
 fn question_positions_and_offers_round_trip_their_holdings_and_context() {
     const QUESTION: u64 = 41;
     const HOLDER: u64 = 19;

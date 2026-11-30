@@ -227,6 +227,7 @@ pub(crate) fn met(
         at: env.wall,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("kept task has merged notice room");

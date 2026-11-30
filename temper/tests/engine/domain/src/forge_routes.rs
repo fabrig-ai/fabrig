@@ -3742,6 +3742,7 @@ impl World {
             at: self.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
         target.inbox = inbox.into_boxed_slice();
         target.last_message = question;

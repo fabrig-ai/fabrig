@@ -259,6 +259,7 @@ fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word
         at: offer.since,
         hits: 1,
         eligible: true,
+        passed: None,
     })
 }
 
@@ -526,6 +527,7 @@ fn notice_word(question: u64, by: QuestionAnswerer, notice: &QuestionAnswerNotic
         at: notice.at,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 
@@ -674,7 +676,16 @@ fn append_notice(
     if !crate::moving::mutable(&row.phase) {
         return None;
     }
-    let word = Word { number: message, from: Party::Task(from), words, kind, at: env.wall, hits: 1, eligible: true };
+    let word = Word {
+        number: message,
+        from: Party::Task(from),
+        words,
+        kind,
+        at: env.wall,
+        hits: 1,
+        eligible: true,
+        passed: None,
+    };
     let admission = if word.kind == MessageKind::QuestionOwed {
         crate::inbox::Admission::Merged
     } else {

@@ -10,6 +10,7 @@ fn word(number: u64, from: tasks::Party, words: &[u8]) -> tasks::Word {
         at: Wall::from_nanos(number.checked_mul(1_000_000_000).unwrap()),
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 

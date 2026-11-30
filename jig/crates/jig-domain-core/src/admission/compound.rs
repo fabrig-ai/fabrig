@@ -260,6 +260,7 @@ fn check(
                     at: env.wall,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 },
             }))
         }

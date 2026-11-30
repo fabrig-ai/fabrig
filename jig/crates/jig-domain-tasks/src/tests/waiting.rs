@@ -15,6 +15,7 @@ fn word(number: u64) -> Word {
         at: Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 

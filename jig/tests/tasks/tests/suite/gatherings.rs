@@ -70,7 +70,8 @@ fn a_gathering_is_active_but_never_due_for_a_step() {
                     words: b"wait".as_slice().into(),
                     at: Wall::EPOCH,
                     hits: 1,
-                    eligible: true
+                    eligible: true,
+                    passed: None,
                 }
             },
         }),

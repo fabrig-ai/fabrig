@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0xc5, 0x5a, 0x2f, 0x79, 0xf2, 0x76, 0x05, 0x06, 0x51, 0xea, 0x39, 0xca, 0x7a, 0xf0, 0x8c, 0x88, 0x28, 0x11, 0x01,
-    0x63, 0x8a, 0x84, 0x48, 0x8a, 0x65, 0xec, 0x30, 0xfc, 0xf0, 0x3f, 0xac, 0xe4,
+    0x41, 0x3c, 0xd2, 0x9f, 0x62, 0xe4, 0xda, 0x10, 0xea, 0x92, 0xd4, 0x95, 0x8d, 0xc8, 0xa2, 0x89, 0xa7, 0x0e, 0x91,
+    0x56, 0xec, 0xa7, 0xc4, 0x63, 0xc6, 0xa2, 0x41, 0x38, 0xac, 0xb0, 0x5a, 0x83,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1453,6 +1453,9 @@ pub mod paths {
     pub const MET_MESSAGE_REMOVED: Path = Path::new("MetMessage.removed");
     pub const MET_MESSAGE_TAIL: Path = Path::new("MetMessage (tail)");
     pub const MESSAGE_KIND_TAG: Path = Path::new("MessageKind (tag)");
+    pub const PASSED_TASK: Path = Path::new("Passed.task");
+    pub const PASSED_REQUESTER: Path = Path::new("Passed.requester");
+    pub const PASSED_TAIL: Path = Path::new("Passed (tail)");
     pub const WORD_NUMBER: Path = Path::new("Word.number");
     pub const WORD_FROM: Path = Path::new("Word.from");
     pub const WORD_KIND: Path = Path::new("Word.kind");
@@ -1460,6 +1463,7 @@ pub mod paths {
     pub const WORD_AT: Path = Path::new("Word.at");
     pub const WORD_HITS: Path = Path::new("Word.hits");
     pub const WORD_ELIGIBLE: Path = Path::new("Word.eligible");
+    pub const WORD_PASSED: Path = Path::new("Word.passed");
     pub const WORD_TAIL: Path = Path::new("Word (tail)");
     pub const INVALID_RESULT_TAG: Path = Path::new("InvalidResult (tag)");
     pub const FAILED_END_CLASS: Path = Path::new("FailedEnd.class");
@@ -14106,6 +14110,60 @@ impl Record for MessageKind {
     }
 }
 
+// Type: Passed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Passed {
+    pub task: u64,
+    pub requester: bool,
+}
+
+// Record: Passed.
+impl Passed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for Passed {
+    type Limits = Limits;
+    const TAIL: Path = paths::PASSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Passed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Passed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::PASSED_TASK)?;
+        field::write(field::Boolean, &self.requester, limits, out, paths::PASSED_REQUESTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::PASSED_TASK)?,
+            requester: field::read(field::Boolean, limits, reader, paths::PASSED_REQUESTER)?,
+        })
+    }
+}
+
 // Type: Word.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Word {
@@ -14116,6 +14174,7 @@ pub struct Word {
     pub at: u64,
     pub hits: u32,
     pub eligible: bool,
+    pub passed: Option<Passed>,
 }
 
 // Record: Word.
@@ -14128,11 +14187,13 @@ impl Word {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("Passed"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for Word {
@@ -14164,6 +14225,7 @@ impl Record for Word {
         field::write(field::U64, &self.at, limits, out, paths::WORD_AT)?;
         field::write(field::U32, &self.hits, limits, out, paths::WORD_HITS)?;
         field::write(field::Boolean, &self.eligible, limits, out, paths::WORD_ELIGIBLE)?;
+        field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::WORD_PASSED)?;
         Ok(())
     }
 
@@ -14176,6 +14238,7 @@ impl Record for Word {
             at: field::read(field::U64, limits, reader, paths::WORD_AT)?,
             hits: field::read(field::U32, limits, reader, paths::WORD_HITS)?,
             eligible: field::read(field::Boolean, limits, reader, paths::WORD_ELIGIBLE)?,
+            passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORD_PASSED)?,
         })
     }
 }
@@ -14922,7 +14985,7 @@ impl HeardMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 70;
 }
 
 impl Record for HeardMessage {
@@ -14974,7 +15037,7 @@ impl NotifiedMessage {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 69;
+    pub const ENCODED_AT_ZERO: u64 = 79;
 }
 
 impl Record for NotifiedMessage {
@@ -15871,7 +15934,7 @@ impl Line {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 70;
+    pub const ENCODED_AT_ZERO: u64 = 80;
 }
 
 impl Record for Line {
@@ -15956,7 +16019,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 94;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for ActivityLine {
@@ -25731,6 +25794,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PartPath", nodes: PartPath::SHAPE },
     skein_codec::bounds::Declaration { name: "PartSegment", nodes: PartSegment::SHAPE },
     skein_codec::bounds::Declaration { name: "Party", nodes: Party::SHAPE },
+    skein_codec::bounds::Declaration { name: "Passed", nodes: Passed::SHAPE },
     skein_codec::bounds::Declaration { name: "Pattern", nodes: Pattern::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingPersonProposal", nodes: PendingPersonProposal::SHAPE },
     skein_codec::bounds::Declaration { name: "PendingProposal", nodes: PendingProposal::SHAPE },

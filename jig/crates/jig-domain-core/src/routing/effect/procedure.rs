@@ -108,7 +108,7 @@ fn procedure_word(
     kind: tasks::MessageKind,
     words: Box<[u8]>,
 ) -> tasks::Word {
-    tasks::Word { number, from: tasks::Party::Task(task), kind, words, at, hits: 1, eligible: true }
+    tasks::Word { number, from: tasks::Party::Task(task), kind, words, at, hits: 1, eligible: true, passed: None }
 }
 
 pub(crate) fn apply(

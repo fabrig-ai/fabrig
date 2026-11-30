@@ -906,6 +906,7 @@ mod tests {
                         at: Wall::from_nanos(1),
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                     tasks::Word {
                         number: 78,
@@ -915,6 +916,7 @@ mod tests {
                         at: Wall::from_nanos(2),
                         hits: 1,
                         eligible: true,
+                        passed: None,
                     },
                 ]);
             }

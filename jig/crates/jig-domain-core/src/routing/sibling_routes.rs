@@ -105,6 +105,7 @@ impl Core {
             at,
             hits: 1,
             eligible: false,
+            passed: None,
         };
         if let Some(question) = question
             && let Some(ticket) = self.tasks.question_ticket(task, question)
@@ -525,6 +526,7 @@ impl Core {
                 at,
                 hits: 1,
                 eligible: false,
+                passed: None,
             },
         }
     }
@@ -543,6 +545,7 @@ impl Core {
                 at,
                 hits: 1,
                 eligible: false,
+                passed: None,
             },
         }
     }

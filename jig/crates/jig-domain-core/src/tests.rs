@@ -1894,6 +1894,7 @@ fn question_document(words: &[u8], bound: u32) -> Question {
                     at: Wall::from_nanos(9),
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },
@@ -1948,6 +1949,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
                     at: Wall::from_nanos(9),
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },
@@ -2026,6 +2028,7 @@ fn documents_question_words_are_bounded_and_answered_questions_end() {
                     at: Wall::from_nanos(10),
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },
@@ -3960,6 +3963,7 @@ fn stored_reply_reads_exact_child_activity_and_preserves_original_word_facts() {
         at: Wall::from_nanos(17),
         hits: 2,
         eligible: true,
+        passed: None,
     };
     let line = tasks::ActivityLine {
         task: 1,

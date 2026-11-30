@@ -225,6 +225,7 @@ fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             })]),
             ..ProcedureDecision::new(StepEnd::Wait)
@@ -270,6 +271,7 @@ fn words_questions_and_amendments_to_a_job_are_refused_as_its_executor() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         },
     });

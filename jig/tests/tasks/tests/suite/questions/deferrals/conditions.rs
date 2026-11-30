@@ -164,6 +164,7 @@ fn a_persons_inbox_answer_meets_a_deferral() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                passed: None,
             },
         }),
         Reply::Done

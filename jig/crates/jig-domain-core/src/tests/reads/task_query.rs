@@ -176,6 +176,7 @@ fn a_delegates_question_marks_a_query_listing_its_parent() {
                     at: Wall::EPOCH,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         },

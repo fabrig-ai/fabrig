@@ -205,6 +205,7 @@ fn restore_answer_with_earlier_words(world: &mut World, goal: u64, closer: u64, 
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
     }
     task.inbox = inbox.into_boxed_slice();

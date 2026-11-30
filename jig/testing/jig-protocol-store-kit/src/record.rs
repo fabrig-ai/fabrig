@@ -11,6 +11,7 @@ pub fn task_word(number: u64) -> jig_domain_tasks::Word {
         at: skein_lib::Wall::from_nanos(59),
         hits: 3,
         eligible: true,
+        passed: None,
     }
 }
 #[expect(clippy::too_many_lines, reason = "complete durable task fixture includes the optional room condition")]

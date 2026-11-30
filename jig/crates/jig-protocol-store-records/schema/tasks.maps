@@ -263,6 +263,7 @@ record NewsMessage
 record ResultMessage stands for kind
 record MetMessage
 enum MessageKind = d::MessageKind { result tuple }
+record Passed = d::Passed
 record Word = d::Word { at via s::wall }
 enum InvalidResult = d::InvalidResult
 record FailedEnd

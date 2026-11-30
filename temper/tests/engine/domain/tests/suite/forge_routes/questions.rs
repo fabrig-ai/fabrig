@@ -1485,6 +1485,7 @@ fn a_change_sends_batch_one_feedback_once_after_a_restart() {
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
     }
     task.inbox = inbox.into_boxed_slice();
@@ -1572,6 +1573,7 @@ pub(super) fn fill_requester_inbox(world: &mut World, requester: &engine::Assign
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
     }
     let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(mut proof)))) = world

@@ -3213,8 +3213,26 @@ pub fn message_kind_to_domain(record: crate::tasks_v13::MessageKind, context: &c
     })
 }
 
+#[must_use]
+pub fn passed_to_record(value: &jig_domain_tasks::Passed) -> crate::tasks_v13::Passed {
+    let jig_domain_tasks::Passed { task: field_000000, requester: field_000001 } = value;
+    crate::tasks_v13::Passed {
+        task: *field_000000,
+        requester: *field_000001
+    }
+}
+
+#[must_use]
+pub fn passed_to_domain(record: crate::tasks_v13::Passed) -> jig_domain_tasks::Passed {
+    let crate::tasks_v13::Passed { task: field_000000, requester: field_000001 } = record;
+    jig_domain_tasks::Passed {
+        task: field_000000,
+        requester: field_000001
+    }
+}
+
 pub fn word_to_record(value: &jig_domain_tasks::Word, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Word, crate::tasks_v13::Problem> {
-    let jig_domain_tasks::Word { number: field_000000, from: field_000001, kind: field_000002, words: field_000003, at: field_000004, hits: field_000005, eligible: field_000006 } = value;
+    let jig_domain_tasks::Word { number: field_000000, from: field_000001, kind: field_000002, words: field_000003, at: field_000004, hits: field_000005, eligible: field_000006, passed: field_000007 } = value;
     Ok(crate::tasks_v13::Word {
         number: *field_000000,
         from: party_to_record(field_000001),
@@ -3222,12 +3240,19 @@ pub fn word_to_record(value: &jig_domain_tasks::Word, context: &crate::codec::ta
         words: field_000003.clone(),
         at: skein_codec::convert::wall_to_record(field_000004),
         hits: *field_000005,
-        eligible: *field_000006
+        eligible: *field_000006,
+        passed: match field_000007 {
+            Some(item) => {
+                let converted = passed_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 
 pub fn word_to_domain(record: crate::tasks_v13::Word, context: &crate::codec::tasks::Context) -> Result<jig_domain_tasks::Word, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Word { number: field_000000, from: field_000001, kind: field_000002, words: field_000003, at: field_000004, hits: field_000005, eligible: field_000006 } = record;
+    let crate::tasks_v13::Word { number: field_000000, from: field_000001, kind: field_000002, words: field_000003, at: field_000004, hits: field_000005, eligible: field_000006, passed: field_000007 } = record;
     Ok(jig_domain_tasks::Word {
         number: field_000000,
         from: party_to_domain(field_000001),
@@ -3235,7 +3260,14 @@ pub fn word_to_domain(record: crate::tasks_v13::Word, context: &crate::codec::ta
         words: field_000003,
         at: skein_codec::convert::wall_to_domain(field_000004),
         hits: field_000005,
-        eligible: field_000006
+        eligible: field_000006,
+        passed: match field_000007 {
+            Some(item) => {
+                let converted = passed_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

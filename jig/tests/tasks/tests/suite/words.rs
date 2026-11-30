@@ -33,7 +33,16 @@ fn say(world: &mut World, from: Party, target: u64, number: u64, kind: MessageKi
         project: 1,
         operation: tasks::Message {
             task: target,
-            word: Word { number, from, kind, words: text.into(), at: Wall::EPOCH, hits: 1, eligible: false },
+            word: Word {
+                number,
+                from,
+                kind,
+                words: text.into(),
+                at: Wall::EPOCH,
+                hits: 1,
+                eligible: false,
+                passed: None,
+            },
         },
     })
 }

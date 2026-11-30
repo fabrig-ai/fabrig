@@ -167,6 +167,7 @@ fn notice(h: &mut Harness, number: u64, kind: MessageKind) {
             at: h.env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     });
 }
@@ -220,6 +221,7 @@ fn topics_still_reserve_an_inbox_slot() {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            passed: None,
         })
         .collect();
     let limits = h.env.limits;
