@@ -202,6 +202,47 @@ fn a_wait_says_its_age_and_own_bound() {
 }
 
 #[test]
+fn a_deferred_wait_ends_with_its_age_and_reason() {
+    const BUDGET_QUESTION: u64 = 9;
+    const DEFERRED_SINCE: Wall = Wall::from_nanos(NOW.as_nanos() - 40 * MINUTE);
+    const REASON: &[u8] = b"the user rules on the budget";
+    const REASON_BOUND: usize = 200; // jig's message deferral reason, in bytes.
+    const WHOLE_REASON: &[u8] = &[b'r'; REASON_BOUND];
+    const BEFORE: &str = "question 3 to task 812 · waiting 2 h · no deadline";
+    let words = f::words();
+    let mut wait = wait(
+        Kind::Question,
+        Object::Question { number: QUESTION, answerer: ANSWERER },
+        NO_DEADLINE,
+        Some(Holder::Task(ANSWERER)),
+    );
+    for (until, when, reason) in [
+        (c::DeferUntil::Answer { question: BUDGET_QUESTION }, "waiting for the answer to question 9", REASON),
+        (c::DeferUntil::Task { task: TASK }, "waiting for task 833 to end", REASON),
+        (c::DeferUntil::At { at: TIMER }, "waiting until 02:30", REASON),
+        (c::DeferUntil::At { at: TIMER }, "waiting until 02:30", WHOLE_REASON),
+    ] {
+        wait.deferral = Some(c::WaitDeferral {
+            until,
+            words: c::Text::new(reason.into(), u32::try_from(reason.len()).unwrap()).unwrap(),
+            since: DEFERRED_SINCE,
+        });
+        for (hearer, hears) in [(true, " · then task 812 hears"), (false, "")] {
+            let said = words.wait(&wait, &mut Times::new(NOW), None, &[], false, hearer);
+            let expected = skein_lib::bytes::concat(&[
+                BEFORE.as_bytes(),
+                hears.as_bytes(),
+                " · deferred 40 min ago: ".as_bytes(),
+                when.as_bytes(),
+                b", because ",
+                reason,
+            ]);
+            assert_eq!(said, expected);
+        }
+    }
+}
+
+#[test]
 fn a_wait_includes_its_hearer_only_where_asked() {
     let words = f::words();
     let members = [member()];

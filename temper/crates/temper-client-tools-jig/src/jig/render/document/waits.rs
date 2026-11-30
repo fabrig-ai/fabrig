@@ -33,6 +33,7 @@ pub(super) fn page_text(
         };
         line(&row.wait, overdue_since, me, vocabulary, out);
         hearer(&row.wait, me, out);
+        deferred(&row.wait, out);
         out.put(b"\n");
     }
     if page.rows.is_empty() {
@@ -89,6 +90,7 @@ pub(super) fn summary(wait: Option<&c::Wait>, nearest: Option<c::Nearest>, out: 
         }
         at_bound(near.at, near.then, out);
     }
+    deferred(wait, out);
 }
 
 pub(super) fn text(task: &c::Task, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
@@ -100,8 +102,9 @@ pub(super) fn text(task: &c::Task, me: Option<&Me>, vocabulary: &dyn Parts, out:
     out.put(b"\n");
     for wait in &task.waits {
         out.put(b"  ");
-        wait_text(wait, me, vocabulary, out);
+        line(wait, None, me, vocabulary, out);
         hearer(wait, me, out);
+        deferred(wait, out);
         out.put(b"\n");
     }
     let more = task.wait_count.saturating_sub(task.waits.len());
@@ -136,9 +139,41 @@ pub(super) fn overdue(bound: Bound, wall: Wall) -> bool {
     false
 }
 
-/// One wait with its own bound, without the document's hearer suffix.
+/// One wait with its own bound and deferral, without the document's hearer suffix.
 pub fn wait_text(wait: &c::Wait, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
     line(wait, None, me, vocabulary, out);
+    deferred(wait, out);
+}
+
+fn deferred(wait: &c::Wait, out: &mut Text) {
+    if let Some(deferral) = &wait.deferral {
+        out.put(b" \xc2\xb7 ");
+        deferral_text(deferral, out);
+    }
+}
+
+/// The holder's deferral, without the separator that introduces it.
+pub fn deferral_text(deferral: &c::WaitDeferral, out: &mut Text) {
+    out.put(b"deferred since ");
+    clock::deadline(deferral.since, out);
+    out.put(b": ");
+    match deferral.until {
+        c::DeferUntil::Answer { question } => {
+            out.put(b"waiting for the answer to question ");
+            out.number(question);
+        }
+        c::DeferUntil::Task { task } => {
+            out.put(b"waiting for ");
+            task_text(task, out);
+            out.put(b" to end");
+        }
+        c::DeferUntil::At { at } => {
+            out.put(b"waiting until ");
+            clock::deadline(at, out);
+        }
+    }
+    out.put(b", because ");
+    out.put(&super::inline_words(deferral.words.bytes()));
 }
 
 fn line(wait: &c::Wait, overdue_since: Option<Wall>, me: Option<&Me>, vocabulary: &dyn Parts, out: &mut Text) {
@@ -346,8 +381,40 @@ fn encode_wait(wait: &c::Wait, out: &mut Encoder, budget: &mut Cut) {
         Some(holder) => super::encode_owner_escalation_holder(holder, out, budget),
         None => out.null(),
     }
+    if let Some(deferral) = &wait.deferral {
+        encode_deferral(deferral, out);
+    }
     out.object_end();
 }
+
+/// Write the optional `deferral` member of an enclosing JSON object when present.
+pub fn encode_deferral(deferral: &c::WaitDeferral, out: &mut Encoder) {
+    out.key(b"deferral");
+    out.object_start();
+    out.key(b"until");
+    out.object_start();
+    match deferral.until {
+        c::DeferUntil::Answer { question } => {
+            out.key(b"answer");
+            out.unsigned(question);
+        }
+        c::DeferUntil::Task { task } => {
+            out.key(b"task");
+            out.unsigned(task);
+        }
+        c::DeferUntil::At { at } => {
+            out.key(b"at");
+            out.unsigned(at.as_nanos());
+        }
+    }
+    out.object_end();
+    out.key(b"words");
+    out.string(deferral.words.bytes());
+    out.key(b"since");
+    out.unsigned(deferral.since.as_nanos());
+    out.object_end();
+}
+
 pub(super) fn encode_bound(bound: Bound, out: &mut Encoder) {
     out.object_start();
     match bound {

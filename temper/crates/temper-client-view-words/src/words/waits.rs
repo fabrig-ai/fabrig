@@ -11,7 +11,7 @@ use temper_client_domain::forge::words as resources;
 use temper_client_protocol_wire::{FORGE, waits};
 
 impl Words {
-    /// Say this wait's object, age and own bound. Add its hearer only when requested.
+    /// Say this wait's object, age, own bound and deferral. Add its hearer only when requested.
     /// Names and deployment facts come from reads the caller already holds.
     #[must_use]
     pub fn wait(
@@ -28,7 +28,7 @@ impl Words {
         let since = self.say(Word::WaitSince, &[Hole::Name(age)]);
         let bound = self.wait_bound(wait.bound, times);
         let dot = self.say(Word::ToolSeparator, &[]);
-        if include_hearer && let Some(hearer) = wait.hears {
+        let (hearer_dot, hearer) = if include_hearer && let Some(hearer) = wait.hears {
             let tail = if let Some(person) = reader
                 && hearer == c::EscalationHolder::Person(person)
             {
@@ -37,9 +37,26 @@ impl Words {
                 let holder = self.wait_holder(hearer, reader, members);
                 self.say(Word::WaitHearer, &[Hole::Name(holder)])
             };
-            return concat(&[&object, &dot, &since, &dot, &bound, &dot, &tail]);
-        }
-        concat(&[&object, &dot, &since, &dot, &bound])
+            (dot.as_ref(), tail)
+        } else {
+            (b"".as_slice(), Box::default())
+        };
+        let (deferral_dot, deferral) = if let Some(deferral) = &wait.deferral {
+            (dot.as_ref(), self.wait_deferral(deferral, times))
+        } else {
+            (b"".as_slice(), Box::default())
+        };
+        concat(&[&object, &dot, &since, &dot, &bound, hearer_dot, &hearer, deferral_dot, &deferral])
+    }
+
+    fn wait_deferral(&self, deferral: &c::WaitDeferral, times: &mut Times) -> Box<[u8]> {
+        let age = times.say(self, TimeForm::Span, deferral.since);
+        let until = match deferral.until {
+            c::DeferUntil::Answer { question } => self.say(Word::WaitForAnswer, &[Hole::Number(question)]),
+            c::DeferUntil::Task { task } => self.say(Word::WaitForTaskEnd, &[Hole::Number(task)]),
+            c::DeferUntil::At { at } => self.say(Word::WaitUntil, &[Hole::Name(times.say(self, TimeForm::Clock, at))]),
+        };
+        self.say(Word::WaitDeferred, &[Hole::Name(age), Hole::Name(until), Hole::Name(copy_of(deferral.words.bytes()))])
     }
 
     fn wait_object(

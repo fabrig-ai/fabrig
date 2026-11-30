@@ -100,6 +100,37 @@ pub(crate) fn descendant_question() -> c::Wait {
         deferral: None,
     }
 }
+// The change's holder defers the task-show question in ctl/results.md, 1.
+pub(crate) const OWN_QUESTION: u64 = 228_316;
+pub(crate) const QUESTION_ANSWERER: u64 = 34;
+pub(crate) const OWN_QUESTION_SINCE: Wall = Wall::from_nanos(1_795_500_420_000_000_000);
+pub(crate) const OWN_QUESTION_BOUND: Wall = Wall::from_nanos(1_795_507_620_000_000_000);
+pub(crate) const BUDGET_QUESTION: u64 = 248_962;
+pub(crate) const DEFERRED_SINCE: Wall = Wall::from_nanos(1_795_501_140_000_000_000);
+pub(crate) const DEFERRED_WORDS: &[u8] = b"the user rules on the budget";
+pub(crate) const ANSWER_DEFERRAL_JSON: &[u8] =
+    br#""deferral":{"until":{"answer":248962},"words":"the user rules on the budget","since":1795501140000000000}"#;
+
+pub(crate) fn question_to_task(task: u64) -> c::Wait {
+    c::Wait {
+        task,
+        kind: c::WaitKind::Question,
+        object: c::WaitObject::Question { number: OWN_QUESTION, answerer: QUESTION_ANSWERER },
+        since: OWN_QUESTION_SINCE,
+        bound: c::waits::Bound::At { at: OWN_QUESTION_BOUND, then: c::AtBound::PassUp },
+        hears: Some(c::EscalationHolder::Task(QUESTION_ANSWERER)),
+        deferral: None,
+    }
+}
+
+pub(crate) fn budget_deferral(until: c::DeferUntil) -> c::WaitDeferral {
+    c::WaitDeferral {
+        until,
+        words: c::Text::new(DEFERRED_WORDS.into(), u32::try_from(DEFERRED_WORDS.len()).unwrap()).unwrap(),
+        since: DEFERRED_SINCE,
+    }
+}
+
 pub(crate) fn descendant_bound() -> c::Nearest {
     c::Nearest { at: QUESTION_BOUND, then: c::AtBound::PassUp, kind: c::WaitKind::Party }
 }
