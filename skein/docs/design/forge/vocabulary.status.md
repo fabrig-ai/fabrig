@@ -1,6 +1,6 @@
 # vocabulary: status
 
-2026-11-28. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
 
 - **Not yet:** 1.2: `Merge`'s `Recorded { commit }`, Forgejo's
@@ -35,3 +35,5 @@
 - **Not yet:** 1.2: `PullFor`'s `head` and `base` filters.
 
 - **Not yet:** 1.6: `Pull`'s `size` and `Size`, the forge's own counts at the pull request's head [in flight: change 532].
+
+- **Not yet:** 1.2: `Read::History`, and `Commits`' and `History`'s committer's time on each commit.

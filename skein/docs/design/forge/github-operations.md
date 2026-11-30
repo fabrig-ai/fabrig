@@ -150,7 +150,8 @@ The GitHub routes of vocabulary.md 1.2's Actions, tree, ref and label calls.
 | `Write::Rerun { attempt }` | `POST R/actions/jobs/<job>/rerun` | `Done`; `Refused` for a run not completed (`403` naming it) |
 | `Read::Artifact { run, name, max_bytes }` | `GET R/actions/runs/<run>/artifacts?name=<name>`; its `archive_download_url` | as README.md's row |
 | `Read::Tree { object, page }` | `GET R/git/trees/<object>` | entries from `tree`; GitHub answers a tree whole up to its own cut, `truncated` past it, which is `TooLarge` |
-| `Read::Commits { before, after, page }` | `GET R/compare/<before>...<after>?page=<page>&per_page=<size>` | its `commits`, oldest first |
+| `Read::Commits { before, after, page }` | `GET R/compare/<before>...<after>?page=<page>&per_page=<size>` | its `commits`, oldest first, each one's time its `commit.committer.date` |
+| `Read::History { head, page }` | `GET R/commits?sha=<head>&page=<page>&per_page=<size>` | each commit's `sha`, `parents[].sha`, `commit.message` and `commit.committer.date`, newest first; `more` follows the next link |
 | `Write::UpdateRef { branch, to }` | `PATCH R/git/refs/heads/<branch>` `{sha: <to>, force: false}` | `Done`; `Stale` for a `422` "Update is not a fast forward"; `Protected` for a rule the credential may not bypass |
 | `Write::Labels`, `Write::CreateLabel`, `CreateIssue`'s labels | `PUT R/issues/<number>/labels` `{labels}`; `POST R/labels`; `POST R/issues` `{labels}` | as README.md's rows |
 

@@ -1,6 +1,6 @@
 # forgejo-operations: status
 
-2026-11-24. Where the tree's code lags or departs from [forgejo-operations.md](forgejo-operations.md).
+2026-11-30. Where the tree's code lags or departs from [forgejo-operations.md](forgejo-operations.md).
 
 
 - **Not yet:** 1: `Reviews`, `PullFiles` and a `Remarks` slice sized for real rows and cut at the answer's bytes, read on with `skip`: each holds as many of its listing's largest rows as `answer_bytes` holds (`skein-forge-connection/src/limits.rs`, `page_size`).
@@ -22,3 +22,5 @@
   (`plans/actions.rs`).
 
 - **Not yet:** 1: `Read::Pull`'s `size`, from `changed_files`, `additions` and `deletions` [in flight: change 532].
+
+- **Not yet:** 1: `Read::History`, and each commit's time for `Commits`.
