@@ -149,7 +149,10 @@ fn writable_in(
     match row.executor {
         tasks::Executor::Agent { .. } => {}
         tasks::Executor::Procedure { connector, code }
-            if question && core.person_answers && connector == crate::RECURRING && code == crate::GATHERING => {}
+            if question
+                && core.person_answers
+                && (row.requester == tasks::Party::Person(party)
+                    || (connector == crate::RECURRING && code == crate::GATHERING)) => {}
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
             return Err(people::Refusal::NotOffered);
         }

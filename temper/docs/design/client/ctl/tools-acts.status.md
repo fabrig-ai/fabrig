@@ -6,7 +6,11 @@
 
 - **Not yet:** 1, the `task accept` row: a delegate exit's offer accepted starts its work beneath the chat [in flight: change 26541].
 - **Not yet:** 1, the `task accept` row: `started: milestone M, goals ...` [in flight: change 26542].
-- **Not yet:** 1, the `task cancel` and `chat close` rows: a chat holding a copy closed with every live delegate moved to its person [in flight: change 26543].
+- **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
+  same-key retry is replayed only from the kept request. A fresh rebuild
+  after the close cannot reconstruct the move list, so it is refused
+  instead of getting its first answer: jig compares the whole intent
+  before replaying a key.
 
 
 

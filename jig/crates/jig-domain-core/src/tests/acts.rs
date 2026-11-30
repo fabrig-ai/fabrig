@@ -422,6 +422,112 @@ fn a_maintainer_word_uses_the_trusted_entrance_and_keeps_its_actor() {
     assert_eq!(word.kind, tasks::MessageKind::Words);
 }
 
+const PROCEDURE_TASK: u64 = 1;
+const PROCEDURE_QUESTION: u64 = 3;
+
+fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
+    let (mut core, limits) = tree_core();
+    if direct_answers {
+        core.person_answers();
+    }
+    let funder = tasks::Funder::Period { project: 1, period: 1 };
+    let task = new_row(&core, PROCEDURE_TASK, funder, None);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([task]));
+    let mut row = core.tasks.task(PROCEDURE_TASK).expect("task row").clone();
+    row.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    row.phase = tasks::Phase::Active(tasks::Active::Idle);
+    row.last_message = PROCEDURE_QUESTION;
+    let line = row.activity.checked_add(1).expect("one question line");
+    row.activity = line;
+    row.questions = Box::new([tasks::QuestionCredit {
+        number: PROCEDURE_QUESTION,
+        answerer: row.requester,
+        asked: row.requester,
+        line,
+        offer: None,
+    }]);
+    row.question_lines =
+        Box::new([tasks::QuestionLine { message: PROCEDURE_QUESTION, line, answer: None, resolution: None }]);
+    let ledger = *core.tasks.funding(funder).expect("fixture funds");
+    fixtures::restore(&mut core, &limits, Box::new([row]));
+    send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
+    send_task(&mut core, &limits, tasks::Event::Check);
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    assert!(core.remember_question(&tasks::ActivityLine {
+        task: PROCEDURE_TASK,
+        position: line,
+        at: Wall::EPOCH,
+        line: tasks::Line::Words {
+            message: PROCEDURE_QUESTION,
+            by: tasks::Party::Task(PROCEDURE_TASK),
+            kind: tasks::MessageKind::Question,
+            words: b"Which form?".as_slice().into(),
+        },
+    }));
+    core.counters.deployment.messages = PROCEDURE_QUESTION;
+    sign_in(&mut core, &limits);
+    (core, limits)
+}
+
+#[test]
+fn a_procedures_requester_can_answer_only_its_open_question_with_direct_answers_on() {
+    let subject = Subject::Question { task: PROCEDURE_TASK, message: PROCEDURE_QUESTION };
+    let target = Subject::Task { task: PROCEDURE_TASK };
+    let scope = jig_domain_contract::requests::ApplicationScope::Project(1);
+    for direct_answers in [false, true] {
+        let (mut core, limits) = procedure_with_question(direct_answers);
+        people::step(
+            &mut core.people,
+            &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people },
+            people::Event::Roles {
+                project: 1,
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person: 2, role: people::Role::Maintainer },
+                ]),
+            },
+            &mut Queue::uncapped(),
+        );
+        let refusal = Admission::Refused(people::Refusal::NotOffered);
+        assert_eq!(offers::admit(&core, &limits, 1, Act::Message, &target, Wall::EPOCH), refusal);
+        assert_eq!(
+            offers::admit(&core, &limits, 2, Act::Answer, &subject, Wall::EPOCH),
+            Admission::Refused(people::Refusal::Unknown),
+        );
+        let expected = if direct_answers { Admission::Allowed } else { refusal };
+        assert_eq!(offers::admit(&core, &limits, 1, Act::Answer, &subject, Wall::EPOCH), expected);
+        let words = b"Use the shorter form";
+        let request = |kind| {
+            jig_domain_people::PartyIntent::one(
+                scope,
+                ops::Op::Message { task: PROCEDURE_TASK, words: words.as_slice().into(), kind },
+            )
+        };
+        assert_eq!(
+            ask_now(&mut core, &limits, 1, request(ops::MessageKind::Words)),
+            people::Outcome::refused(people::Refusal::NotOffered)
+        );
+        let outcome =
+            ask_now(&mut core, &limits, 2, request(ops::MessageKind::Answer { question: PROCEDURE_QUESTION }));
+        if direct_answers {
+            let people::Outcome::QuestionAnswered { task: PROCEDURE_TASK, question: PROCEDURE_QUESTION, message } =
+                outcome
+            else {
+                panic!("procedure question not answered: {outcome:?}")
+            };
+            let row = core.tasks.task(PROCEDURE_TASK).expect("procedure remains live");
+            assert!(row.questions.is_empty());
+            let [word] = row.inbox.as_ref() else { panic!("one answer word: {:?}", row.inbox) };
+            assert_eq!(
+                (word.number, word.from, word.words.as_ref()),
+                (message, tasks::Party::Person(1), words.as_slice())
+            );
+        } else {
+            assert_eq!(outcome, people::Outcome::refused(people::Refusal::NotOffered));
+        }
+    }
+}
+
 #[test]
 fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
     let (mut core, limits) = make_tree();

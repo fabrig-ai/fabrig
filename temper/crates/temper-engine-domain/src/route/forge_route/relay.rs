@@ -133,15 +133,12 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                     .expect("relay respects message room");
             }
             change::RelayAct::Held { question, blocked } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
-                notice = Some(held_notice(target, *question, *blocked));
+                if let tasks::Party::Task(target) = row.requester {
+                    notice = Some(held_notice(target, *question, *blocked));
+                }
             }
             change::RelayAct::Delivered { question, since, asker } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
+                let tasks::Party::Task(target) = row.requester else { continue };
                 let mut words = answer_notice(*question);
                 append(&mut words, b", held since ");
                 append(&mut words, &since.utc_second());
@@ -167,9 +164,7 @@ pub(super) fn apply(domain: &mut Domain, env: &Env<Limits>, task: u64, mut decis
                     .expect("relay respects message room");
             }
             change::RelayAct::Left { asker, number, line, answered } => {
-                let tasks::Party::Task(target) = row.requester else {
-                    unreachable!("only a task's change relays questions")
-                };
+                let tasks::Party::Task(target) = row.requester else { continue };
                 messages
                     .push(Op::Message {
                         task: target,
@@ -523,27 +518,28 @@ fn take<'a>(
             | tasks::MessageKind::EffectNotMade { .. }
             | tasks::MessageKind::News { .. } => continue,
         };
+        // Jig admitted the answer against this relay's one question credit.
+        if questions.route != change::Route::None
+            && let tasks::MessageKind::Answer { question } = word.kind
+            && word.from == row.requester
+            && accepts_answer
+            && answer.is_none()
+        {
+            answer = Some(change::RelayAnswer { question, words: &word.words });
+            continue;
+        }
+        // Fallback feedback and the other relayed messages are for tasks only.
         let tasks::Party::Task(target) = word.from else { continue };
-        if questions.route != change::Route::None {
-            if word.kind == tasks::MessageKind::Question
-                && asking_delegate(delegate, target)
-                && questions.open.len().saturating_add(usize::try_from(asked.len()).expect("bounded questions"))
-                    < change::QUESTIONS_OPEN
-            {
-                asked
-                    .push(change::Asked { asker: target, number: word.number, words: &word.words })
-                    .expect("question room checked");
-                continue;
-            }
-            // Jig has already admitted the answer against this relay's one question credit.
-            if let tasks::MessageKind::Answer { question } = word.kind
-                && word.from == row.requester
-                && accepts_answer
-                && answer.is_none()
-            {
-                answer = Some(change::RelayAnswer { question, words: &word.words });
-                continue;
-            }
+        if questions.route != change::Route::None
+            && word.kind == tasks::MessageKind::Question
+            && asking_delegate(delegate, target)
+            && questions.open.len().saturating_add(usize::try_from(asked.len()).expect("bounded questions"))
+                < change::QUESTIONS_OPEN
+        {
+            asked
+                .push(change::Asked { asker: target, number: word.number, words: &word.words })
+                .expect("question room checked");
+            continue;
         }
         if word.kind == tasks::MessageKind::Words
             && word.from == row.requester
@@ -672,6 +668,55 @@ pub(super) fn continuing_asker(domain: &Domain, task: u64, kind: change::Delegat
 mod tests {
     use super::*;
 
+    fn question(stands: change::Stands) -> change::Questions {
+        change::Questions {
+            route: change::Route::Up,
+            open: Box::new([change::Open {
+                asker: 50,
+                number: 9,
+                line: b"Which one?".as_slice().into(),
+                words: b"Which one?".as_slice().into(),
+                stands,
+            }]),
+            ..change::Questions::default()
+        }
+    }
+
+    #[test]
+    fn take_accepts_only_the_person_requesters_answer_to_an_asked_question() {
+        let (domain, env, task) =
+            crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::super::CHANGE_CODE });
+        let mut row = domain.engine.core().tasks.task(task).expect("change row").clone();
+        row.requester = tasks::Party::Person(1);
+        for (from, kind, stands, expected) in [
+            (row.requester, tasks::MessageKind::Answer { question: 11 }, change::Stands::Asked, true),
+            (tasks::Party::Person(2), tasks::MessageKind::Answer { question: 11 }, change::Stands::Asked, false),
+            (row.requester, tasks::MessageKind::Words, change::Stands::Asked, false),
+            (row.requester, tasks::MessageKind::Answer { question: 11 }, change::Stands::Taken, false),
+        ] {
+            let words = b"Keep both";
+            row.inbox = Box::new([tasks::Word {
+                number: 12,
+                from,
+                kind,
+                words: words.as_slice().into(),
+                at: env.wall,
+                hits: 1,
+                eligible: true,
+            }]);
+            let questions = question(stands);
+            let taken = take(&row, 12, &questions, None, None, &env);
+            assert!(taken.replies.is_empty());
+            assert!(taken.words.is_empty());
+            if expected {
+                let answer = taken.answer.expect("requester's answer taken");
+                assert_eq!((answer.question, answer.words), (11, words.as_slice()));
+            } else {
+                assert!(taken.answer.is_none());
+            }
+        }
+    }
+
     #[test]
     fn take_refuses_an_answer_before_the_question_is_asked() {
         let (domain, mut env, task) =
@@ -689,17 +734,7 @@ mod tests {
             hits: 1,
             eligible: true,
         }]);
-        let questions = change::Questions {
-            route: change::Route::Up,
-            open: Box::new([change::Open {
-                asker: 50,
-                number: 9,
-                line: b"Which one?".as_slice().into(),
-                words: b"Which one?".as_slice().into(),
-                stands: change::Stands::Taken,
-            }]),
-            ..change::Questions::default()
-        };
+        let questions = question(change::Stands::Taken);
         let taken = take(&row, 12, &questions, None, None, &env);
         assert!(taken.answer.is_none());
         let [reply] = taken.replies.as_ref() else { panic!("one reply: {:?}", taken.replies) };

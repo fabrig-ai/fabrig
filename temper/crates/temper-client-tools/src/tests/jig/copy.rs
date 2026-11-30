@@ -161,6 +161,110 @@ fn serve_copy(root: &mut f::Harness, call: u32, task: c::Task, page: Readout) {
     root.serve_readout(call, page);
 }
 
+fn chat_with_delegates() -> c::Task {
+    let mut task = f::with_delegates();
+    task.flags.conversation = true;
+    task
+}
+
+#[test]
+fn closing_a_copy_chat_moves_all_live_delegates_then_cancels() {
+    for (argv, reason, grace) in [
+        (f::ACT_CALLS[7], b"finished".as_slice(), f::CHAT_SPAN),
+        (&["task", "cancel", "41", "finished", "--grace", "0s"][..], b"finished", Duration::ZERO),
+        (f::CLOSE_CALL, b"", f::CHAT_SPAN),
+        (
+            &["chat", "close", "41", "--move", "43", "--reason", "finished", "--key", "close-chat"][..],
+            b"finished",
+            f::CHAT_SPAN,
+        ),
+    ] {
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let call = root.submit(argv);
+        serve_copy(&mut root, call, chat_with_delegates(), copy_page(w::CopySaveOutcome::Landed));
+        assert_eq!(
+            f::close_operations(&root, call).as_slice(),
+            &[
+                c::Operation::Move { project: f::PROJECT, task: f::MOVED, reason: f::act_text(reason) },
+                c::Operation::Move { project: f::PROJECT, task: f::CANCELLED, reason: f::act_text(reason) },
+                c::Operation::Cancel {
+                    project: f::PROJECT,
+                    task: f::TASK,
+                    reason: f::act_text(reason),
+                    grace: Some(grace)
+                },
+            ],
+            "{argv:?}"
+        );
+    }
+}
+
+#[test]
+fn close_without_a_copy_keeps_the_legacy_asks() {
+    for conversation in [false, true] {
+        let mut task = f::with_delegates();
+        task.flags.conversation = conversation;
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let cancel = root.submit(&["task", "cancel", "41", "finished", "--grace", "0s"]);
+        let close = root.submit(&["chat", "close", "41", "--move", "43", "--key", "close-chat"]);
+        for call in [cancel, close] {
+            if conversation {
+                serve_copy(&mut root, call, task.clone(), details(None, None));
+            } else {
+                root.serve(call, f::task_result(task.clone()));
+                assert!(root.copy_requested(call).is_none(), "not a conversation");
+            }
+        }
+        assert_eq!(
+            f::act_ask(&root, cancel),
+            &c::Ask::Cancel {
+                project: f::PROJECT,
+                task: f::TASK,
+                reason: f::act_text(b"finished"),
+                grace: Some(Duration::ZERO),
+            }
+        );
+        assert_eq!(
+            f::close_operations(&root, close).as_slice(),
+            &[
+                c::Operation::Move { project: f::PROJECT, task: f::MOVED, reason: f::act_text(b"") },
+                c::Operation::Cancel {
+                    project: f::PROJECT,
+                    task: f::TASK,
+                    reason: f::act_text(b""),
+                    grace: Some(f::CHAT_SPAN)
+                },
+            ]
+        );
+    }
+}
+
+#[test]
+fn an_unreadable_copy_record_does_not_fall_back_to_cancelling_the_tree() {
+    let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+    let call = root.submit(f::ACT_CALLS[7]);
+    serve_copy(&mut root, call, chat_with_delegates(), Readout::Limit);
+    assert!(!root.sends.contains_key(&call));
+    let printed = root.answer(call).expect("copy status unavailable");
+    assert_eq!(printed.status, 1);
+    assert!(skein_lib::bytes::find(&printed.stderr, b"nothing was sent").is_some());
+}
+
+#[test]
+fn copy_close_names_the_delegate_at_the_refused_operation() {
+    for json in [false, true] {
+        let mut root = f::chat_root(f::CHAT_BUDGET, f::SEED);
+        let call = root.submit_prepared(f::call(f::CLOSE_CALL), json, None);
+        serve_copy(&mut root, call, chat_with_delegates(), copy_page(w::CopySaveOutcome::Landed));
+        root.answered(call, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: Some(1) });
+        let printed = root.answer(call).expect("move refused");
+        assert_eq!(printed.status, 2);
+        assert!(printed.stdout.is_empty());
+        let target = if json { "\"move_refused\":47" } else { "could not move task 47; chat not closed" };
+        assert!(skein_lib::bytes::find(&printed.stderr, target.as_bytes()).is_some(), "{printed:?}");
+    }
+}
+
 #[test]
 fn task_show_names_a_started_offers_work_and_state() {
     let mut copy = copy_record(w::CopySaveOutcome::Landed);

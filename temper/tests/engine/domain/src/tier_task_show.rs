@@ -1,4 +1,4 @@
-//! The engine world is the lowest tier joining retained tier facts to ctl's reads.
+//! Drive ctl in the engine world with real task and family reads.
 use crate::forge_routes::World;
 use crate::forge_routes::{Gate, StoryLimits};
 use jig_client::{self as client, contract as c};
@@ -42,7 +42,20 @@ pub fn show_json(world: &mut World, task: u64) -> temper_client_tools::jig::Prin
     show_format(world, task, true, false)
 }
 
-fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) -> temper_client_tools::jig::Printed {
+fn show_format(world: &mut World, task: u64, json: bool, change: bool) -> temper_client_tools::jig::Printed {
+    let number = task.to_string();
+    call(world, &[if change { b"change" } else { b"task" }, b"show", number.as_bytes()], json, |_, _, _| {
+        panic!("a read-only call cannot send an act")
+    })
+}
+
+/// Bridge ctl's sent ask to the story's engine entrance, alongside the real reads.
+pub fn call(
+    world: &mut World,
+    argv: &[&[u8]],
+    json_output: bool,
+    mut act: impl FnMut(&mut World, &c::Ask, skein_lib::RequestKey) -> c::Answer,
+) -> temper_client_tools::jig::Printed {
     let env = Env {
         limits: root::Limits::new(temper_client_tools::limits::client(), temper_client_tools::limits::tools()),
         now: world.env.now,
@@ -71,11 +84,7 @@ fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) ->
         },
         &mut out,
     );
-    let number = task.to_string();
-    let Parsed::Call { call, json } =
-        temper_client_tools::table::parse(&[if change { b"change" } else { b"task" }, b"show", number.as_bytes()])
-            .expect("task show")
-    else {
+    let Parsed::Call { call, json } = temper_client_tools::table::parse(argv).expect("ctl arguments") else {
         panic!("call")
     };
     root::step(
@@ -90,15 +99,34 @@ fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) ->
         if let root::Request::Printed { printed, .. } = request {
             return printed;
         }
-        let Some(event) = response(world, request) else { continue };
+        let event = match request {
+            root::Request::Unlinked {
+                request:
+                    client::UnlinkedRequest::Down {
+                        down: client::Down::Send { attempt, key, request: client::Ask::Jig(ask), value: None },
+                    },
+            } => client::Event::Up {
+                up: client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    answer: Some(client::Answered::Jig(act(world, &ask, key))),
+                    why: None,
+                },
+            },
+            request => {
+                let Some(event) = response(world, request) else { continue };
+                event
+            }
+        };
         root::step(&mut root, &env, root::Event::Client { event }, &mut out);
     }
-    panic!("ctl task show did not finish");
+    panic!("ctl call did not finish");
 }
 
 fn source_read(what: &c::Read) -> reads::Read {
     match what {
         c::Read::Task { task } => reads::Read::Task { task: *task },
+        c::Read::Question { task, message } => reads::Read::Question { task: *task, message: *message },
         c::Read::TaskText { task, field: c::TaskTextField::Specification, from } => {
             reads::Read::TaskText { task: *task, field: reads::TaskTextField::Specification, from: *from }
         }
@@ -113,7 +141,6 @@ fn source_read(what: &c::Read) -> reads::Read {
         | c::Read::TaskText { .. }
         | c::Read::Proposal { .. }
         | c::Read::Escalation { .. }
-        | c::Read::Question { .. }
         | c::Read::PersonTask { .. }
         | c::Read::Result { .. }
         | c::Read::Ended { .. }

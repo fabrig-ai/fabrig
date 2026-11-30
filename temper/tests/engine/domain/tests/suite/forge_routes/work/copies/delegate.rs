@@ -2,6 +2,8 @@
 use super::super::super::work_documents::{edit, save};
 use super::{multiple::deliver_exit, *};
 use forge_top::{CopyOfferState as State, LandRefusal};
+use jig_client::contract as c;
+use temper_engine_domain_world::tier_task_show;
 
 #[path = "delegate/hearing.rs"]
 mod hearing;
@@ -328,8 +330,7 @@ fn a_pool_tightened_after_delivery_refuses_the_whole_handover() {
     world.close();
 }
 
-#[test]
-fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
+fn handover_with_question() -> (World, u64, u64, engine::Assignment, u64) {
     let method = [b"takes = ['words']\n".as_slice(), GIVE].concat();
     let mut world = method_world(
         unadopted(),
@@ -368,8 +369,227 @@ fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
     assert_eq!((asked.from, &asked.kind), (tasks::Party::Task(change), &tasks::MessageKind::Question));
     let message = asked.number;
     world.drain_cut();
+    (world, chat, change, run, message)
+}
+
+#[test]
+fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
+    let (mut world, chat, _, _, message) = handover_with_question();
     let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
     assert!(needs.iter().any(|entry| entry.task == chat && entry.kind == (people::EntryKind::Question { message })));
+    world.close();
+}
+
+fn party_act(world: &mut World, key: skein_lib::RequestKey, intent: people::PartyIntent) -> people::Outcome {
+    let before = world.web_replies.len();
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act {
+            by: Actor::Party {
+                reply: ReplyTo::new(Token::new(0x4e34)),
+                sign_in: world.signed_in.expect("owner session"),
+                key,
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
+        }),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    for _ in 0..BOUND {
+        match world.web_replies.get(before) {
+            Some(people::Reply::Outcome(answer)) => return answer.clone(),
+            Some(people::Reply::Refused(why)) => return people::Outcome::refused(why.clone()),
+            Some(reply) => panic!("unexpected party reply: {reply:?}"),
+            None => {}
+        }
+        world.tick();
+    }
+    panic!("no outcome for the party's act: {:?}", &world.web_replies[before..]);
+}
+
+fn ctl_act(world: &mut World, ask: &c::Ask, key: skein_lib::RequestKey) -> c::Answer {
+    let (intent, models) = crate::root_routes::open_chat::client_request_with_models(ask, Box::new([]));
+    assert!(models.is_empty());
+    match party_act(world, key, intent) {
+        people::Outcome::Compound { project, operations, first_message } => {
+            c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Compound { project, operations, first_message }))
+        }
+        people::Outcome::QuestionAnswered { task, question, message } => {
+            c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::QuestionAnswered { task, question, message }))
+        }
+        people::Outcome::Refused(refused) => {
+            let refusal = match refused.party() {
+                Some(people::Refusal::KeyConflict) => c::Refusal::KeyConflict,
+                Some(people::Refusal::NotOffered) => c::Refusal::NotOffered,
+                why => panic!("unexpected refusal of {ask:?}: {why:?}"),
+            };
+            c::Answer::Refused { refusal, at: refused.at }
+        }
+        answer => panic!("unexpected outcome of {ask:?}: {answer:?}"),
+    }
+}
+
+fn close_args(number: &[u8]) -> [&[u8]; 8] {
+    [b"task", b"cancel", number, b"End the chat", b"--grace", b"0s", b"--key", b"close-copy-chat"]
+}
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "One world story follows the handover through close, answer and landing.")]
+fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
+    use crate::forge_routes::{goal_landing, questions};
+    let (mut world, chat, change, producer, question) = handover_with_question();
+    crate::forge_routes::park_after_turn(&mut world, &producer, None, 0);
+    world.until(Until::Ready);
+    let before = live_task(&world, change);
+    assert_eq!(before.requester, tasks::Party::Task(chat));
+    let (numbers, funder) = (before.numbers, before.funder);
+    let chat_number = chat.to_string();
+    let args = close_args(chat_number.as_bytes());
+    let printed = tier_task_show::call(&mut world, &args, false, ctl_act);
+    assert_eq!(printed.status, 0, "{printed:?}");
+
+    let after = live_task(&world, change);
+    assert_eq!(
+        (after.requester, after.root, after.numbers, after.funder),
+        (tasks::Party::Person(1), change, numbers, funder)
+    );
+    let needs = world.root.core().people.inbox_needs(1).expect("person's inbox");
+    assert!(
+        needs
+            .iter()
+            .any(|entry| entry.task == change && entry.kind == (people::EntryKind::Question { message: question }))
+    );
+    assert!(
+        !needs
+            .iter()
+            .any(|entry| entry.task == chat && entry.kind == (people::EntryKind::Question { message: question }))
+    );
+
+    // The scripted worker returns the last chat run's terminal after cancellation.
+    if let Some(run) = world.assigned.iter().rev().find(|run| run.task == chat).cloned() {
+        goal_landing::finish_run(&mut world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    }
+    let copy_ref = format!("temper/{chat}/p{chat}");
+    let offer_ref = format!("temper/{chat}/o{chat}");
+    for _ in 0..BOUND {
+        if goal_landing::ended(&world, chat).is_some()
+            && !world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(chat)))
+        {
+            break;
+        }
+        world.tick();
+    }
+    assert!(matches!(
+        goal_landing::ended(&world, chat).expect("chat ended").phase,
+        tasks::Phase::Ended(tasks::Ending::Cancelled { .. })
+    ));
+    assert_eq!(world.fake.branch(REPO_PATH, copy_ref.as_bytes()), None);
+    assert_eq!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()), None);
+    let printed = tier_task_show::call(&mut world, &args, false, ctl_act);
+    assert_eq!(printed.status, 2, "fresh ctl cannot rebuild the compound: {printed:?}");
+    assert_eq!(printed.stderr.as_ref(), format!("task {chat} has ended: cancelled\n").as_bytes());
+
+    let task = change.to_string();
+    let message = question.to_string();
+    let printed = tier_task_show::call(
+        &mut world,
+        &[b"task", b"answer", task.as_bytes(), message.as_bytes(), b"Keep the new behaviour"],
+        false,
+        ctl_act,
+    );
+    assert_eq!(printed.status, 0, "{printed:?}");
+    questions::wait_answer(&mut world, producer.task, change);
+    assert!(
+        questions::replies(&world, producer.task, change)
+            .iter()
+            .any(|word| word.words.as_ref() == b"Keep the new behaviour")
+    );
+    world.until(Until::Ready);
+    let resumed = questions::next_producer(&mut world, change);
+    assert!(resumed.attempt > producer.attempt, "the answer wakes the parked producer");
+    assert!(resumed.messages.iter().any(|word| word.words.as_ref() == b"Keep the new behaviour"));
+    let writable = &resumed.workspace.repositories[0];
+    let branch = writable.push.as_deref().expect("handover producer's branch");
+    let base = world.fake.branch(REPO_PATH, b"main").expect("main");
+    let head = world.worker_commit(base, b"file", b"Keep the new behaviour");
+    world.run_push(&resumed, branch, head, 1);
+    let tasks::Contract::Change { connector, kind, .. } = live_task(&world, resumed.task).contract else {
+        panic!("handover producer has a change contract")
+    };
+    let read = resumed.messages.last().map(|word| word.number);
+    world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 5, read, b"Pushed the requested change"));
+    world.until(Until::Ready);
+    let result = tasks::TaskResult::Change {
+        title: tasks::ChangeTitle::new(b"Keep the new behaviour".as_slice().into()),
+        connector,
+        kind,
+        resource: writable.tag,
+        words: b"Pushed".as_slice().into(),
+    };
+    let mut finished = world.protocol.answer(
+        CHANNEL,
+        resumed.task,
+        resumed.attempt,
+        5,
+        tasks::End::Finished { result, cancel_delegates: false },
+        engine::Parts {
+            pushed: Box::new([forge_top::Pushed { tag: writable.tag, commit: translate::commit(head), checked: true }]),
+            ..engine::Parts::none()
+        },
+    );
+    let engine::Event::Worker(engine::WorkerInput::Link {
+        link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
+        ..
+    }) = &mut finished
+    else {
+        panic!("worker terminal")
+    };
+    answer.read = read.map(Token::new);
+    answer.turns = 1;
+    world.send(finished);
+    world.drain_cut();
+    assert!(
+        goal_landing::ended(&world, resumed.task).is_some(),
+        "producer's finish: live={:?}, decision={:?}",
+        world.root.tasks().task(resumed.task).map(|row| (&row.phase, &row.questions, &row.inbox)),
+        world.store.change(change).map(|row| row.change.state),
+    );
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::await_landed(&mut world, change);
+    world.close();
+}
+
+#[test]
+fn a_refused_move_leaves_the_chat_and_its_work_open() {
+    let (mut world, chat, change, _, _) = handover_with_question();
+    let chat_number = chat.to_string();
+    let printed = tier_task_show::call(&mut world, &close_args(chat_number.as_bytes()), false, |world, ask, key| {
+        // Another session takes over after ctl reads the task. The submitted
+        // move now fails, so the following cancel must not happen.
+        assert_eq!(
+            party_act(
+                world,
+                [185; 16],
+                people::PartyIntent::one(
+                    ApplicationScope::Project(PROJECT),
+                    Op::Move { task: change, reason: b"Take over before close".as_slice().into() }
+                )
+            ),
+            people::Outcome::Moved { task: change },
+        );
+        ctl_act(world, ask, key)
+    });
+    assert_eq!(printed.status, 2, "{printed:?}");
+    assert!(
+        String::from_utf8_lossy(&printed.stderr).contains(&format!("could not move task {change}; chat not closed"))
+    );
+    let (copy_ref, offer_ref) = (format!("temper/{chat}/p{chat}"), format!("temper/{chat}/o{chat}"));
+    assert!(world.fake.branch(REPO_PATH, copy_ref.as_bytes()).is_some());
+    assert!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()).is_some());
+    assert!(matches!(live_task(&world, chat).phase, tasks::Phase::Active(_) | tasks::Phase::Waiting));
+    assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));
     world.close();
 }
 

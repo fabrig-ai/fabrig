@@ -43,6 +43,16 @@ fn read_details(page: &Readout) -> Option<w::TaskDetailsAnswer> {
     reader.is_empty().then_some(answer)
 }
 
+pub(super) fn present(page: &Readout) -> Option<bool> {
+    Some(read_details(page)?.copy.is_some())
+}
+
+// The copy chat's recipe and conversation flags remain after its work record goes.
+// See temper/docs/design/domain/copies/README.md, 6.
+pub(super) fn recorded_chat(task: &c::Task) -> bool {
+    task.flags.conversation && task.flags.ended_by == c::EndedBy::Result && task.recipe.as_deref() == Some(b"chat")
+}
+
 pub(super) fn text(details: TaskDetails<'_>, out: &mut Text) {
     match details {
         TaskDetails::Read(page) => {

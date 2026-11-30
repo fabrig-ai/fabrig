@@ -7,4 +7,8 @@
 
 - **Not yet:** 4 and 6: the chat's brief's *Exits* lists its landing exit alone, and `temper ctl task show` reads one standing offer [in flight: change 26534].
 - **Not yet:** 6, *The work it started*: no offer names the work its accept started [in flight: change 26541].
-- **Not yet:** 5, *Closing*, and 8: `temper ctl task cancel` and `chat close` of a chat holding a copy cancel its live delegates [in flight: change 26543].
+- **Departs:** 5, *Closing*: ctl moves the live delegates it read before
+  sending the close. A delegate admitted between that read and jig's
+  decision is cancelled with the chat. The close is a party's compound
+  request built from a read; jig's deployment `Close`, which picks the
+  delegates on the server, is not a party act.

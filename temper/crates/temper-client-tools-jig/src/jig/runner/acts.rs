@@ -22,7 +22,12 @@ use skein_lib::{Decimal, Env, List, Queue, Writer};
 #[derive(Debug)]
 pub(super) struct Reading {
     called: Called,
-    document: Option<c::ReadValue>,
+    follow: Option<Follow>,
+}
+#[derive(Debug)]
+enum Follow {
+    Scope(c::ReadValue),
+    Close(Box<c::Task>),
 }
 #[derive(Debug)]
 pub(super) struct Sent {
@@ -112,7 +117,7 @@ pub(super) fn start(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut
             read: Readable::Jig(read),
         },
     });
-    runner.acts.insert(called.call_number, Reading { called, document: None });
+    runner.acts.insert(called.call_number, Reading { called, follow: None });
 }
 // client/ctl/areas.md, area 2: admission needs the maker, never the proposal read.
 fn withdraw(call: &Call, me: &c::Me) -> Prepared {
@@ -455,15 +460,15 @@ pub(super) fn page(
         goal_in_milestone(runner, client, env, reading.called, &page, out);
         return;
     }
-    if let Some(document) = reading.document.take() {
+    if let Some(Follow::Scope(document)) = reading.follow.as_ref() {
         let called = reading.called;
         let ask = match &page {
             Readout::Jig(c::ReadResult::Value(value)) => match render::read_task(value) {
-                Some((task, _)) if subject::routes_through(&called.call, &document, task.chip.task) => {
+                Some((task, _)) if subject::routes_through(&called.call, document, task.chip.task) => {
                     let Some(me) = me(runner, client) else { return };
                     build(
                         &called.call,
-                        &document,
+                        document,
                         me,
                         &env.limits,
                         Some(task.project),
@@ -479,11 +484,12 @@ pub(super) fn page(
         prepared(runner, client, env, called, ask, out);
         return;
     }
-    if let Readout::Jig(c::ReadResult::Value(document)) = &page
+    if reading.follow.is_none()
+        && let Readout::Jig(c::ReadResult::Value(document)) = &page
         && let Ok(subject::Scope::Task(task)) = subject::scope(&reading.called.call, document)
     {
         out.push(Out::Client { event: Event::Read { handle, read: Readable::Jig(c::Read::Task { task }) } });
-        reading.document = Some(document.clone());
+        reading.follow = Some(Follow::Scope(document.clone()));
         runner.acts.insert(prefix, reading);
         return;
     }
@@ -493,6 +499,28 @@ pub(super) fn page(
         finish(called, printed, out);
         return;
     };
+    let parts = runner.parts.expect("host vocabulary");
+    if let Some(Follow::Close(task)) = reading.follow.take() {
+        let ask = match parts.task_details_has_copy(&page) {
+            Some(true) => copy_close(&called.call, &task, me, &env.limits),
+            Some(false) => build(&called.call, &c::ReadValue::Task(task), me, &env.limits, None, parts),
+            None => Err(Failed::Fixed(b"could not tell whether the chat holds a copy; nothing was sent")),
+        };
+        prepared(runner, client, env, called, ask, out);
+        return;
+    }
+    if let Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(task))) = &page
+        && (called.call.tool == rows::CANCEL_AT || called.call.tool == rows::CLOSE_AT)
+        && task.chip.task == number(&called.call, 0).expect("task argument")
+        && task.flags.conversation
+        && !render::terminal_phase(task.chip.phase)
+        && let Some(read) = parts.task_details_read(task.project, task.chip.task)
+    {
+        let Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(task))) = page else { unreachable!("live task") };
+        out.push(Out::Client { event: Event::Read { handle, read } });
+        runner.acts.insert(prefix, Reading { called, follow: Some(Follow::Close(task)) });
+        return;
+    }
     if called.call.tool == rows::AMEND_AT
         && let Readout::Jig(c::ReadResult::Value(document)) = &page
         && let Some((task, _)) = render::read_task(document)
@@ -502,18 +530,9 @@ pub(super) fn page(
         return;
     }
     let ask = match &page {
-        Readout::Jig(c::ReadResult::Value(document)) => {
-            build(&called.call, document, me, &env.limits, None, runner.parts.expect("host vocabulary"))
-        }
+        Readout::Jig(c::ReadResult::Value(document)) => build(&called.call, document, me, &env.limits, None, parts),
         Readout::Limit | Readout::NotServed { .. } | Readout::Jig(_) | Readout::Family { .. } => {
-            let printed = render::read(
-                &page,
-                client,
-                runner.me(),
-                called.json,
-                &env.limits,
-                runner.parts.expect("host vocabulary"),
-            );
+            let printed = render::read(&page, client, runner.me(), called.json, &env.limits, parts);
             finish(called, printed, out);
             return;
         }
@@ -565,7 +584,7 @@ fn build(
         return Err(Failed::Fixed(b"unexpected amendment document"));
     }
     if call.tool == rows::CLOSE_AT {
-        return close_request(call, document, me, limits);
+        return close_request(call, document, me, limits, vocabulary);
     }
     if settings_history(call, document) {
         return Ok((Request::Ask(c::Ask::Decide { project: 0, on: decide(call, 0, limits, true)? }), None));
@@ -640,29 +659,19 @@ fn build(
             again: if value(call, 2).is_some() { Some(true) } else { None },
         },
         rows::STOP_AT => c::Ask::Stop { project, task, reason: words(call, 1, limits)? },
-        rows::CANCEL_AT => c::Ask::Cancel {
-            project,
-            task,
-            reason: words(call, 2, limits)?,
-            grace: match value(call, 1) {
-                Some(Value::Duration(duration)) => Some(*duration),
-                _ => None,
-            },
-        },
+        rows::CANCEL_AT => c::Ask::Cancel { project, task, reason: words(call, 2, limits)?, grace: cancel_grace(call) },
         _ => unreachable!("act tool"),
     };
     let phase = subject::ended(document);
-    Ok((
-        Request::Act {
-            ask,
-            phase,
-            read: match asked(call, document) {
-                Some(asked) => Some(ActRead::Answer(asked)),
-                None => None,
-            },
-        },
-        to,
-    ))
+    let read = if call.tool == rows::CANCEL_AT && phase.is_some() {
+        ended_copy_chat(document, vocabulary)
+    } else {
+        match asked(call, document) {
+            Some(asked) => Some(ActRead::Answer(asked)),
+            None => None,
+        }
+    };
+    Ok((Request::Act { ask, phase, read }, to))
 }
 /// The task read supplies recovery words, never admission (client/ctl/tools-acts.md, 1).
 fn measure_recovery(document: &c::ReadValue) -> Option<ActRead> {
@@ -1172,7 +1181,13 @@ fn amendment_conflict(outcome: &jig_client::Outcome) -> bool {
     false
 }
 
-fn close_request(call: &Call, document: &c::ReadValue, me: &c::Me, limits: &Limits) -> Prepared {
+fn close_request(
+    call: &Call,
+    document: &c::ReadValue,
+    me: &c::Me,
+    limits: &Limits,
+    parts: &dyn render::Parts,
+) -> Prepared {
     let (task, _) = render::read_task(document).ok_or(Failed::Fixed(b"unexpected close document"))?;
     if task.chip.task != number(call, 0).expect("chat argument") {
         return Err(Failed::Fixed(b"unexpected close task"));
@@ -1180,7 +1195,41 @@ fn close_request(call: &Call, document: &c::ReadValue, me: &c::Me, limits: &Limi
     // Only immutable routing scope enters the ask. Terminal history is kept
     // as answer context: an archived task can be Unknown to a fresh act.
     let phase = subject::ended(document);
-    Ok((Request::Act { ask: close(call, me, task.project, limits)?, phase, read: None }, None))
+    let read = if phase.is_some() { ended_copy_chat(document, parts) } else { None };
+    Ok((Request::Act { ask: close(call, me, task.project, limits)?, phase, read }, None))
+}
+
+fn ended_copy_chat(document: &c::ReadValue, parts: &dyn render::Parts) -> Option<ActRead> {
+    let (task, _) = render::read_task(document)?;
+    parts.recorded_copy_chat(task).then_some(ActRead::EndedCopyChat)
+}
+
+fn cancel_grace(call: &Call) -> Option<skein_lib::Duration> {
+    if let Some(Value::Duration(duration)) = value(call, 1) { Some(*duration) } else { None }
+}
+
+// temper/docs/design/domain/copies/README.md, 5: move each delegate in the
+// task document, then cancel the chat in the same decision.
+fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
+    let mut delegates = List::with_capacity(task.delegates.len());
+    let mut moves = List::with_capacity(task.delegates.len());
+    for delegate in &task.delegates {
+        let task = delegate.chip.task;
+        delegates.push(shapes::Delegate { task, fate: shapes::Fate::Move }).expect("one per delegate");
+        moves.push(task).expect("one per delegate");
+    }
+    let mut ask = close_chat(call, me, task.project, delegates.as_slice(), limits)?;
+    if call.tool == rows::CANCEL_AT
+        && let Some(duration) = cancel_grace(call)
+        && let c::Ask::Compound { operations, .. } = &mut ask
+    {
+        let last = operations.len().checked_sub(1).expect("close cancels last");
+        let Some(c::Operation::Cancel { grace, .. }) = operations.get_mut(last) else {
+            unreachable!("close cancels last")
+        };
+        *grace = Some(duration);
+    }
+    Ok((Request::Act { ask, phase: None, read: Some(ActRead::CopyClose(moves)) }, None))
 }
 
 fn close(call: &Call, me: &c::Me, project: u32, limits: &Limits) -> Result<c::Ask, Failed> {
@@ -1201,13 +1250,17 @@ fn close(call: &Call, me: &c::Me, project: u32, limits: &Limits) -> Result<c::As
     }
     // Cancelling the chat cancels its remaining tree in the engine. Only
     // explicit moves precede it, so changing delegates cannot change the ask.
-    match shapes::close_chat(
-        me,
-        project,
-        number(call, 0).expect("chat argument"),
-        delegates.as_slice(),
-        words(call, 2, limits)?,
-    ) {
+    close_chat(call, me, project, delegates.as_slice(), limits)
+}
+
+fn close_chat(
+    call: &Call,
+    me: &c::Me,
+    project: u32,
+    delegates: &[shapes::Delegate],
+    limits: &Limits,
+) -> Result<c::Ask, Failed> {
+    match shapes::close_chat(me, project, number(call, 0).expect("chat argument"), delegates, words(call, 2, limits)?) {
         Ok(ask) => Ok(ask),
         Err(_) => Err(Failed::Fixed(b"close not offered")),
     }
@@ -1236,6 +1289,7 @@ fn operation_word(tool: u8, word: &'static [u8]) -> &'static [u8] {
         rows::MILESTONE_WHOLE_AT => b"whole",
         rows::ROLE_START_AT => b"role",
         rows::CLOSE_AT => b"close",
+        rows::CANCEL_AT => b"cancel",
         _ => word,
     }
 }

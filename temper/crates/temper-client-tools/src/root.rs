@@ -663,6 +663,12 @@ impl jig::render::Parts for Parts {
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
     }
+    fn task_details_has_copy(&self, page: &jig_client::Readout) -> Option<bool> {
+        crate::copy::present(page)
+    }
+    fn recorded_copy_chat(&self, task: &jig_client::contract::Task) -> bool {
+        crate::copy::recorded_chat(task)
+    }
     fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
         Some(crate::copy::watch(task))
     }

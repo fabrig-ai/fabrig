@@ -42,6 +42,10 @@ pub struct Operation {
 pub enum ActRead {
     Answer(Asked),
     Measure(MeasureRecovery),
+    /// Move targets in the order of the copy chat's submitted operations.
+    CopyClose(skein_lib::List<u64>),
+    /// A fresh close cannot reconstruct the original compound once the chat has ended.
+    EndedCopyChat,
 }
 /// A person task's contract (client/ctl/areas.md).
 #[derive(Debug)]
@@ -473,7 +477,17 @@ fn text(
             lifted(*hold, *released, out);
         }
         c::Answer::Done(done) => done_text(done, operation, out),
-        c::Answer::Refused { refusal, .. } => refused_text(operation, refusal, me, limits, prefix, out),
+        c::Answer::Refused { refusal, at } => {
+            if let Some(task) = refused_move(operation, *at) {
+                out.put(operation.tool_name());
+                out.put(b": could not move task ");
+                out.number(task);
+                out.put(b"; chat not closed: ");
+                acts::refusal(refusal, &document::phrasebook(limits.text), out);
+            } else {
+                refused_text(operation, refusal, me, limits, prefix, out);
+            }
+        }
     }
     out.put(b"\n");
 }
@@ -753,11 +767,20 @@ fn encode(
             None => out.null(),
         }
     }
-    if let Outcome::Answered(Answered::Jig(c::Answer::Refused { refusal, .. })) = outcome {
+    if let Outcome::Answered(Answered::Jig(c::Answer::Refused { refusal, at })) = outcome {
         refused_json(operation, refusal, out);
+        if let Some(task) = refused_move(operation, *at) {
+            out.key(b"move_refused");
+            out.unsigned(task);
+        }
     }
     out.object_end();
 }
+fn refused_move(operation: &Operation, at: Option<u32>) -> Option<u64> {
+    let Some(ActRead::CopyClose(moves)) = &operation.read else { return None };
+    moves.get(at?).copied()
+}
+
 fn refused_json(operation: &Operation, refusal: &c::Refusal, out: &mut Encoder) {
     if let Some(start) = &operation.start_model {
         start.json(refusal, out);
@@ -1193,6 +1216,7 @@ fn refused_text(
         return;
     }
     if operation.word == b"close"
+        && !ended_copy_chat(operation)
         && ended_refusal(refusal, operation.ended_task.is_some())
         && let Some(task) = operation.task
     {
@@ -1201,8 +1225,7 @@ fn refused_text(
         out.put(b" has ended");
         return;
     }
-    if (operation.word == b"cancel" || operation.word == b"whole")
-        && ended_refusal(refusal, operation.ended_task.is_some())
+    if reports_ended(operation, refusal)
         && let Some(task) = operation.task
     {
         out.put(b"task ");
@@ -1605,13 +1628,24 @@ fn moved_text(operation: &Operation, value: &c::OutcomeMovedToNewest, out: &mut 
 }
 
 fn ended_json(operation: &Operation, refusal: &c::Refusal, out: &mut Encoder) {
-    if (operation.word == b"cancel" || operation.word == b"whole")
-        && ended_refusal(refusal, operation.ended_task.is_some())
+    if reports_ended(operation, refusal)
         && let Some(phase) = operation.ended_task
     {
         out.key(b"ended");
         out.string(ended_word(phase));
     }
+}
+
+fn ended_copy_chat(operation: &Operation) -> bool {
+    let Some(ActRead::EndedCopyChat) = operation.read else { return false };
+    true
+}
+
+fn reports_ended(operation: &Operation, refusal: &c::Refusal) -> bool {
+    let copy_chat = ended_copy_chat(operation);
+    (operation.word == b"cancel" || operation.word == b"whole" || copy_chat)
+        && (ended_refusal(refusal, operation.ended_task.is_some())
+            || (copy_chat && *refusal == c::Refusal::KeyConflict))
 }
 
 fn ended_word(phase: c::Phase) -> &'static [u8] {

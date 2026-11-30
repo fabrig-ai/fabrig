@@ -269,6 +269,14 @@ pub trait Parts: core::fmt::Debug {
     fn task_details_read(&self, _project: u32, _task: u64) -> Option<jig_client::Readable> {
         None
     }
+    /// Copy presence in a served task-details record; None is not an absence of a copy.
+    fn task_details_has_copy(&self, _page: &Readout) -> Option<bool> {
+        None
+    }
+    /// Whether the retained task identifies itself as a copy chat after its copy has gone.
+    fn recorded_copy_chat(&self, _task: &contract::Task) -> bool {
+        false
+    }
     /// Watch the supplemental document beside its task, for the offered condition.
     fn task_details_watch(&self, _task: u64) -> Option<jig_client::Watchable> {
         None
