@@ -174,6 +174,8 @@ pub struct TaskFacts {
     pub root: Option<u64>,
     pub executor: ops::Executor,
     pub hold: Option<TaskHold>,
+    /// Nonempty account or wait words, verbatim from the current hold.
+    pub hold_words: Option<Box<[u8]>>,
     pub requester_name: Option<Box<[u8]>>,
     /// Nearest requester first, within the visible project.
     pub requester_chain: List<RelatedTask>,

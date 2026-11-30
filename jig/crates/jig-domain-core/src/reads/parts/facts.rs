@@ -16,6 +16,28 @@ fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
     }
 }
 
+fn hold_words(phase: &tasks::Phase) -> Option<Box<[u8]>> {
+    let source = match phase {
+        tasks::Phase::Held { source, .. } => source.as_deref()?,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => {
+            return None;
+        }
+    };
+    match source {
+        tasks::HoldSource::Account { words, .. } | tasks::HoldSource::Wait { words } => {
+            if words.is_empty() {
+                None
+            } else {
+                Some(words.clone())
+            }
+        }
+        tasks::HoldSource::Preparation { .. }
+        | tasks::HoldSource::Resource(_)
+        | tasks::HoldSource::Effect { .. }
+        | tasks::HoldSource::Circle(_) => None,
+    }
+}
+
 fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
     RelatedTask {
         number: row.number,
@@ -136,6 +158,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         root: Some(row.root),
         executor: row.executor,
         hold: hold(row),
+        hold_words: hold_words(&row.phase),
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
@@ -163,6 +186,7 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
         root: Some(row.root),
         executor: row.executor,
         hold: None,
+        hold_words: None,
         requester_name: name(core, row.project, row.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,
@@ -261,6 +285,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
             Some(held) => Some(TaskHold { why: held.reason, since: line.chip.details.phase_since }),
             None => None,
         },
+        hold_words: None,
         requester_name: name(core, line.project, line.requester),
         requester_numbers: chain_numbers(&requester_chain),
         requester_chain,

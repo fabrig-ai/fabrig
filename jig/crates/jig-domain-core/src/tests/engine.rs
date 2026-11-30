@@ -9,6 +9,7 @@ mod start;
 use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::reads::{Answer, ApplicationFacts, Read, Reader};
 use crate::{
     Config, Core, CoreEvent, Limits, Output, Timer,
     engine::{self, Admit, Engine, Event, Request},
@@ -18,6 +19,7 @@ use core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_contract::StartProblem;
 use jig_domain_link::Problem;
 use jig_domain_notes as notes;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Time, Token, Wall};
 use std::hash::DefaultHasher;
 
@@ -389,8 +391,8 @@ fn retained_fixture() -> (Engine, Env<Limits>) {
 
 fn read_input() -> Event {
     Event::Party(engine::party::In::Read {
-        reader: crate::reads::Reader::Party { reply: READ_REPLY, sign_in: 10 },
-        read: crate::reads::Read::Task { task: RETAINED },
+        reader: Reader::Party { reply: READ_REPLY, sign_in: 10 },
+        read: Read::Task { task: RETAINED },
     })
 }
 
@@ -415,7 +417,7 @@ fn store_answer(
     engine::step(engine, env, Event::Store(engine::store::In::Loaded { load, result }), out);
 }
 
-fn read_answer(out: &mut Queue<Request>) -> crate::reads::Answer {
+fn read_answer(out: &mut Queue<Request>) -> Answer {
     let Some(Request::Held(Peer::Party(engine::party::Out::Read { reply, answer }))) = out.pop() else {
         panic!("one held read answer: {out:?}")
     };
@@ -454,7 +456,7 @@ fn the_store_port_round_trips_a_retained_task_read() {
         engine::store::Answer::Rows(engine::store::Rows::Read { rows: Box::new([row]), next: None }),
         &mut out,
     );
-    let crate::reads::Answer::Ended(ended) = read_answer(&mut out) else { panic!("retained task document") };
+    let Answer::Ended(ended) = read_answer(&mut out) else { panic!("retained task document") };
     let crate::reads::EndedValue::Task { document, .. } = ended.value else { panic!("task document") };
     assert_eq!(document.chip.number, RETAINED);
 }
@@ -810,10 +812,42 @@ fn declarations_are_checked_in_construction_order() {
     assert_eq!(engine.core().declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
 }
 
+fn read_for_party_and_application(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    party: u64,
+    sign_in: u64,
+    read: Read,
+) -> (Answer, Option<Box<ApplicationFacts>>) {
+    let mut own = Queue::uncapped();
+    let mut app = Queue::uncapped();
+    engine::step(
+        engine,
+        env,
+        Event::Party(engine::party::In::Read {
+            reader: Reader::Party { reply: READ_REPLY, sign_in },
+            read: read.clone(),
+        }),
+        &mut own,
+    );
+    engine::step(
+        engine,
+        env,
+        Event::Party(engine::party::In::Read { reader: Reader::Application { reply: READ_REPLY, party }, read }),
+        &mut app,
+    );
+    let Some(Request::Held(Peer::Application(application::Out::Read { reply, answer, facts }))) = app.pop() else {
+        panic!("one held application answer: {app:?}");
+    };
+    assert_eq!(reply, READ_REPLY);
+    assert_eq!(*answer, read_answer(&mut own));
+    assert!(app.is_empty());
+    (*answer, facts)
+}
+
 #[test]
 fn an_application_reads_a_task_with_its_partys_visibility() {
-    use crate::reads::{Answer, ApplicationFacts, Read, Reader, Why};
-    use engine::party;
+    use crate::reads::Why;
     use jig_domain_people as people;
     const OUTSIDER: u64 = 2;
     const OUTSIDER_SIGN_IN: u64 = 12;
@@ -837,37 +871,135 @@ fn an_application_reads_a_task_with_its_partys_visibility() {
     }
     crate::tests::finish_people(&mut engine.core.people, &people_env);
     for ((person, sign_in), see) in [((1, 10), true), ((OUTSIDER, OUTSIDER_SIGN_IN), false)] {
-        let read = Read::Task { task: 1 };
-        let mut own = Queue::uncapped();
-        let mut app = Queue::uncapped();
-        engine::step(
-            &mut engine,
-            &env,
-            Event::Party(party::In::Read { reader: Reader::Party { reply: READ_REPLY, sign_in }, read: read.clone() }),
-            &mut own,
-        );
-        engine::step(
-            &mut engine,
-            &env,
-            Event::Party(party::In::Read { reader: Reader::Application { reply: READ_REPLY, party: person }, read }),
-            &mut app,
-        );
-        let expected = read_answer(&mut own);
-        let Some(Request::Held(Peer::Application(application::Out::Read { reply, answer, facts }))) = app.pop() else {
-            panic!("one held application answer: {app:?}");
-        };
-        assert_eq!(reply, READ_REPLY);
-        assert_eq!(*answer, expected);
+        let (answer, facts) =
+            read_for_party_and_application(&mut engine, &env, person, sign_in, Read::Task { task: 1 });
         if see {
-            let Answer::Document(document) = *answer else { panic!("visible task") };
+            let Answer::Document(document) = answer else { panic!("visible task") };
             let crate::documents::Document::Task(task) = *document else { panic!("visible task document") };
             assert_eq!(task.chip.number, 1);
             let Some(ApplicationFacts::Task(facts)) = facts.as_deref() else { panic!("task facts") };
             assert_eq!(facts.requester_name.as_deref(), Some(b"A Person".as_slice()));
         } else {
-            assert_eq!(*answer, Answer::None(Why::Unknown));
+            assert_eq!(answer, Answer::None(Why::Unknown));
             assert!(facts.is_none());
         }
-        assert!(app.is_empty());
     }
+}
+
+const HOLD_TASK: u64 = 1;
+const HOLD_PERSON: u64 = 1;
+const HOLD_SIGN_IN: u64 = 10;
+const HOLD_CONNECTOR: u16 = 1;
+const WAIT_WORDS: &[u8] = b"Idle: release it to keep it";
+const ACCOUNT_WORDS: &[u8] = b"The copy account is at its limit.";
+
+fn account_source(words: &[u8]) -> tasks::HoldSource {
+    tasks::HoldSource::Account { connector: HOLD_CONNECTOR, entry: None, words: words.into() }
+}
+
+fn wait_source(words: &[u8]) -> tasks::HoldSource {
+    tasks::HoldSource::Wait { words: words.into() }
+}
+
+fn hold_task(engine: &mut Engine, env: &Env<Limits>, task: u64, why: tasks::Hold, source: tasks::HoldSource) {
+    super::send_task(&mut engine.core, &env.limits, tasks::Event::HoldFrom { task, why, source: Box::new(source) });
+}
+
+fn application_task_facts(engine: &mut Engine, env: &Env<Limits>) -> Box<jig_domain_contract::parts::TaskFacts> {
+    let (_, facts) =
+        read_for_party_and_application(engine, env, HOLD_PERSON, HOLD_SIGN_IN, Read::Task { task: HOLD_TASK });
+    let facts = facts.expect("application read facts");
+    let ApplicationFacts::Task(facts) = *facts else { panic!("one task's facts") };
+    facts
+}
+
+#[test]
+fn an_application_task_read_carries_verbatim_hold_words() {
+    for (why, source, expected) in [
+        (tasks::Hold::Waited, wait_source(WAIT_WORDS), WAIT_WORDS),
+        (tasks::Hold::Effects, account_source(ACCOUNT_WORDS), ACCOUNT_WORDS),
+    ] {
+        let (mut engine, env) = retained_fixture();
+        hold_task(&mut engine, &env, HOLD_TASK, why, source);
+        let facts = application_task_facts(&mut engine, &env);
+        assert_eq!(facts.hold_words.as_deref(), Some(expected), "{why:?}");
+    }
+}
+
+#[test]
+fn an_application_task_read_omits_empty_or_unrelated_hold_words() {
+    for held in [
+        Some((tasks::Hold::Waited, wait_source(b""))),
+        Some((tasks::Hold::Effects, account_source(b""))),
+        Some((
+            tasks::Hold::Drift,
+            tasks::HoldSource::Resource(tasks::Name {
+                connector: HOLD_CONNECTOR,
+                path: Box::new([b"copy".as_slice().into()]),
+            }),
+        )),
+        None,
+    ] {
+        let (mut engine, env) = retained_fixture();
+        // New holds reject empty words, but a retained live row can carry them.
+        let mut row = engine.core().tasks.task(HOLD_TASK).expect("live task fixture").clone();
+        let expected = match &held {
+            Some((why, _)) => Some(*why),
+            None => None,
+        };
+        if let Some((why, source)) = held {
+            row.phase =
+                tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why, source: Some(Box::new(source)) };
+            row.held_since = Some(row.phase_since);
+            row.revisions.hold = 1;
+        }
+        let ledger = *engine.core().tasks.funding(row.funder).expect("fixture task's period");
+        fixtures::restore(&mut engine.core, &env.limits, Box::new([row]));
+        for event in [
+            tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) },
+            tasks::Event::Check,
+            tasks::Event::Restored,
+        ] {
+            super::send_task(&mut engine.core, &env.limits, event);
+        }
+        let facts = application_task_facts(&mut engine, &env);
+        let why = match facts.hold {
+            Some(hold) => Some(hold.why),
+            None => None,
+        };
+        assert_eq!((why, facts.hold_words), (expected, None));
+    }
+}
+
+#[test]
+fn an_application_task_page_carries_each_holds_words() {
+    use crate::documents::{PhaseClass, QueryOrder, TaskQuery};
+    const ACCOUNT_TASK: u64 = 2;
+    let (mut engine, env) = retained_fixture();
+    let funder = engine.core().tasks.task(HOLD_TASK).expect("fixture task").funder;
+    let account = super::new_row(engine.core(), ACCOUNT_TASK, funder, None);
+    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(HOLD_PERSON), Box::new([account]));
+    hold_task(&mut engine, &env, HOLD_TASK, tasks::Hold::Waited, wait_source(WAIT_WORDS));
+    hold_task(&mut engine, &env, ACCOUNT_TASK, tasks::Hold::Effects, account_source(ACCOUNT_WORDS));
+    let read = Read::Tasks {
+        query: TaskQuery {
+            project: None,
+            requester: None,
+            root: None,
+            parent: None,
+            label: None,
+            phase: Some(PhaseClass::Held),
+            executor: None,
+            tracked: None,
+            order: QueryOrder::Number,
+            parts: List::uncapped(),
+        },
+        live: None,
+        ended: None,
+    };
+    let (_, facts) = read_for_party_and_application(&mut engine, &env, HOLD_PERSON, HOLD_SIGN_IN, read);
+    let Some(ApplicationFacts::Tasks(facts)) = facts.as_deref() else { panic!("task page facts") };
+    let [wait, account] = facts.as_slice() else { panic!("two task facts: {facts:?}") };
+    assert_eq!((wait.task, wait.hold_words.as_deref()), (HOLD_TASK, Some(WAIT_WORDS)));
+    assert_eq!((account.task, account.hold_words.as_deref()), (ACCOUNT_TASK, Some(ACCOUNT_WORDS)));
 }
