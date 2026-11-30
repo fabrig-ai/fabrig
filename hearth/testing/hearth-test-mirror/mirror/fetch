@@ -22,7 +22,7 @@ case ${XDG_CACHE_HOME-} in
 esac
 cache=$cache/hearth-test-mirror
 mode=${1-}
-case "$mode" in ''|--pin) ;; *) echo 'usage: testing/mirror/fetch [--pin]' >&2; exit 1 ;; esac
+case "$mode" in ''|--pin) ;; *) echo 'usage: testing/hearth-test-mirror/mirror/fetch [--pin]' >&2; exit 1 ;; esac
 test "$#" -le 1 || { echo 'too many arguments' >&2; exit 1; }
 if test "$mode" != --pin && test -d "$cache/$digest"; then
     echo "present: $cache/$digest"
