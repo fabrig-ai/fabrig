@@ -139,6 +139,20 @@ pub fn hello(slots: u32) -> engine::Event {
 /// translated charter to the in-process Smith domain and scripted fake LLM.
 #[must_use]
 pub fn chat(words: &[u8], job: Job) -> World {
+    let (root, assignment) = assigned(walking::chat(1, words));
+    let agent = agent_for(&assignment, None, job);
+    World { root, assignment, agent }
+}
+
+/// Start a finite task whose Smith report is judged and kept by the root.
+#[must_use]
+pub fn report(words: &[u8], script: Script) -> World {
+    let (root, assignment) = assigned(walking::as_report(walking::chat(1, words)));
+    let agent = scripted_agent_for(&assignment, script);
+    World { root, assignment, agent }
+}
+
+fn assigned(ask: people::Ask) -> (Driver, engine::Assignment) {
     let mut root = Driver::configured(Store::new(), [config(901), config(901)], &walking::limits());
     root.settle();
     root.send(hello(1));
@@ -150,12 +164,11 @@ pub fn chat(words: &[u8], job: Job) -> World {
         reply_to: ReplyTo::new(Token::new(401)),
         sign_in: root.session(),
         key: [41; 16],
-        ask: temper_engine_domain_world::walking::chat(1, words),
+        ask,
     }));
     root.settle();
     let assignment = root.last_assignment();
-    let agent = agent_for(&assignment, None, job);
-    World { root, assignment, agent }
+    (root, assignment)
 }
 
 /// Run a claimed assignment with its actual concrete Smith history if the

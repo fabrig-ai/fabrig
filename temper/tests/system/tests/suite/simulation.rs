@@ -8,21 +8,35 @@ use smith_domain_run as run;
 use temper_engine_domain as engine;
 use temper_engine_domain::Delivery;
 use temper_engine_domain::{Key, Record};
-use temper_system_world::world;
+use temper_system_world::{composed::call, world};
 
 #[test]
 fn a_chat_answers_through_a_smith_run_and_a_committed_root_result() {
-    let mut world = world::chat(b"@report", Job::Reporting);
+    // A judged result belongs to a Finite report task, not a chat that parks on finish.
+    let inspect = Turn {
+        lines: Box::new([
+            Line::Call { name: b"read".as_slice().into(), arguments: br#"{"path":"README.md"}"#.as_slice().into() },
+            Line::Call { name: b"list".as_slice().into(), arguments: br#"{"path":"."}"#.as_slice().into() },
+        ]),
+        finish: Finish::ToolCalls,
+        tokens: 40,
+    };
+    let finish =
+        Turn { tokens: 40, ..call(b"finish", br#"{"report":"Answer: 42; checks expect 43.","source":"README.md"}"#) };
+    let mut world =
+        world::report(b"@report", Script { cue: b"@report".as_slice().into(), turns: Box::new([inspect, finish]) });
     world.run();
-    let result =
-        world.root.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(world.assignment.task))));
+    let run::Answer::Accepted { outcome: run::outcome::Declared::Report(report), .. } = world.agent.answer() else {
+        panic!("Smith did not answer with a report: {:?}", world.agent.answer());
+    };
+    let ended = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(world.assignment.task)));
+    let result = world.root.store.rows.get(&ended);
     assert!(
-        matches!(world.agent.answer(), run::Answer::Accepted { outcome: run::outcome::Declared::Report(_), .. }),
-        "{:?}",
-        world.agent.answer()
+        matches!(result, Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
+        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words }))
+            if words == &report.text)),
+        "the root did not commit Smith's report: {result:?}"
     );
-    assert!(matches!(result, Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-        if matches!(row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { .. })))));
 }
 
 #[test]

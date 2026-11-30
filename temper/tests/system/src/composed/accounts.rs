@@ -57,6 +57,8 @@ impl World {
         };
         let mut world =
             Self::configured_limits(seed, director.clone(), false, configuration, |limits| limits.tasks.depth = 3);
+        // Both reports are judged results; the director is not a conversation.
+        world.chat_flags.conversation = false;
         world.scripts = VecDeque::from([director, child]);
         world.account_generation = Some(1);
         world.lanes[0].worker_env.limits.reply_bytes = 8192;

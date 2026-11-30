@@ -328,17 +328,13 @@ fn evidence(messages: &[skein_fake_llm_domain::api::Message]) -> String {
 pub fn assert_committed_landing_reply() {
     const CHAT: u64 = 1;
     const REPLY: &[u8] = b"The change landed.";
-    let mut world = requested_chat(Vec::new(), b"Add CSV export to widget");
-    world.chat_flags.ended_by = tasks::EndedBy::Result;
+    let world = requested_chat(Vec::new(), b"Add CSV export to widget");
     let mut world = echo_change(world, "Add CSV export to widget", "export.csv", "fruit,count\\n");
     let report = landing_report(&mut world);
     let merge = main_commit(&world);
     assert_eq!(report.lines().next(), Some(merge.as_str()), "the ended change names its merge");
     let told = format!("Result from task 2:\n{report}");
-    let finish = call(b"finish", br#"{"report":"The change landed."}"#);
-    let script = Script { cue: text_script(REPLY).cue, turns: Box::new([finish]) };
-    begin_reporting(&mut world, script);
-    let ended = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(CHAT)));
+    begin_reporting(&mut world, text_script(REPLY));
 
     // Look at the reporting activation's query while its reply is still absent from the store.
     let mut heard = false;
@@ -346,15 +342,23 @@ pub fn assert_committed_landing_reply() {
         world.tick();
         let assigned = world.assignment();
         if assigned.task == CHAT && !world.lanes[0].process.prepared() {
-            if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
-                world.store.rows.get(&ended)
-            {
-                let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
-                    panic!("the chat ends with a committed report: {:?}", row.phase);
-                };
-                assert_eq!(words.as_ref(), REPLY);
+            if world.store.rows.values().any(|row| {
+                matches!(row,
+                    engine::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Turn(turn)))
+                        if turn.task == CHAT && turn.attempt == assigned.attempt
+                            && skein_lib::bytes::find(&turn.transcript, REPLY).is_some()
+                )
+            }) {
                 assert!(heard, "the reporting query must carry the landed result before the reply commits");
                 world.run();
+                let live = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(CHAT)));
+                assert!(
+                    matches!(world.store.rows.get(&live),
+                        Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))))
+                            if row.phase == tasks::Phase::Active(tasks::Active::Idle)
+                    ),
+                    "the chat parks after its reply"
+                );
                 return;
             }
             if let Some(prompt) = world.agent().prompts().first() {
@@ -383,13 +387,7 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
         world.forge.advance(b"org/repo", b"main", b".forgejo/workflows/ci.yml", ECHO_WORKFLOW);
     }
     let hex = main_commit(&world);
-    let mut first_reply = text_script(b"I started the change.").turns[0].clone();
-    if world.chat_flags.ended_by == tasks::EndedBy::Result {
-        // A finite chat must park explicitly to wait for its delegate.
-        let mut wait = call(b"wait", b"{}");
-        wait.lines = [first_reply.lines, wait.lines].concat().into_boxed_slice();
-        first_reply = wait;
-    }
+    let first_reply = text_script(b"I started the change.").turns[0].clone();
     let script = Script {
         cue: b"Help the person with their work.".as_slice().into(),
         turns: Box::new([
