@@ -5523,20 +5523,16 @@ fn outputs_judging(
                             Ok(seeds) => {
                                 domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
-                                let was_home = match previous {
-                                    Some(previous) => previous.home,
-                                    None => false,
-                                };
-                                if adopted.repository.home || was_home {
-                                    emit(
-                                        decision,
-                                        &env.limits,
-                                        Delivery::TakeForgeAdoption {
-                                            repository: adopted.repository.provider,
-                                            request: reply_to,
-                                        },
-                                    );
-                                }
+                                // A non-home writer also waits for its adoption to be durable
+                                // before the forge can observe its own .temper/ revision.
+                                emit(
+                                    decision,
+                                    &env.limits,
+                                    Delivery::TakeForgeAdoption {
+                                        repository: adopted.repository.provider,
+                                        request: reply_to,
+                                    },
+                                );
                                 super::ways::mark(domain, adopted.repository.project);
                                 super::forge_up(
                                     domain,
