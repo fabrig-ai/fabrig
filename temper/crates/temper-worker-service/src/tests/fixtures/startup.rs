@@ -117,9 +117,8 @@ fn turn_limits(path: &[u8], json: &[u8]) -> Box<[u8]> {
     text.into_bytes().into_boxed_slice()
 }
 /// The owned example's worker, with the worker-only fixture's application limits.
-#[expect(clippy::disallowed_macros, reason = "the regression reads the shipped example as fixture data")]
 pub fn owned_worker_alone_document() -> Box<[u8]> {
-    let owned = include_bytes!("../../../../../docs/examples/owned.json");
+    let owned = temper_service_core::startup::OWNED.as_bytes();
     let mut input = Vec::from(b"{\"workers\":".as_slice());
     input.extend_from_slice(&owned[member_span(owned, b"workers")]);
     input.extend_from_slice(b",\"application\":{");

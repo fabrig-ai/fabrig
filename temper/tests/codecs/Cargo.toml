@@ -17,6 +17,7 @@ skein-lib.workspace = true
 skein-checks.workspace = true
 
 [dev-dependencies]
+skein-codec-memory.workspace = true
 sha2.workspace = true
 temper-engine-service-vocabulary.workspace = true
 jig-domain-tasks.workspace = true

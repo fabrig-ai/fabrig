@@ -200,6 +200,11 @@ files, and the judgement made of them, is
   tips. A change introducing method is still checked before landing.
   Hooks are checked where they run (`../../protocol/hooks.md`, 2.2 and
   4.3).
+- **Two parts:** what this section says is the check's `.temper/` part.
+  Its second part, a goal's `.goal/` (`goal-plan.md`, 5), covers a
+  goal's landing whose goal holds its own `.goal/`, and shares this
+  part's probe, pass and decision: a change either covers waits for both
+  to pass at its head and base.
 
 ## 5. The owners' sign-off
 

@@ -310,7 +310,7 @@ can open it. `draft` is the draft's path in the repository
   finished with, and you can start this."; with none, "Nothing is left in your pool
   to fund a goal." Funding's rules are as ever. Stock reaches it: a role 2 member's
   pool is one chat's spend, so one open chat takes it, and an owner's is eighty's
-  (`../../../help/budget.md`).
+  (`../../../../crates/temper-docs/help/budget.md`).
 - **Start** calls `shapes::set_goal_from(me, project, number, GoalDraft { words,
   executor, budget, deadline: None, priority: None, llm: None }, "Started from
   its draft")`: `executor` the template's charter, else `Agent { charter: 1 }`;

@@ -53,7 +53,7 @@ Ready.
 - **The playground is the welcome's:** offered only where the document
   shows the welcome and has `application.demo`
   (`../protocol/setup/playground.md`). A server written from
-  `docs/examples/owned.json` (`../../help/server.md`) shows neither.
+  `docs/examples/owned.json` (`../../../crates/temper-docs/help/server.md`) shows neither.
 - **No existing deployment is carried over:** there are none (the
   user, 2026-11-04).
 

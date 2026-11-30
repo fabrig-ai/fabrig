@@ -34,7 +34,7 @@
   record with `web`, and
   `an_owned_forgejo_signs_its_people_in_through_temper`
   (`temper/bin/temper-box/tests/process.rs`) of a managed `forge connect`
-  without `--web`. So `temper/docs/help/server.md`, 6 says the meta
+  without `--web`. So `temper/crates/temper-docs/help/server.md`, 6 says the meta
   appears once `forge connect` has kept the forge and, if a page fetched
   after that still lacks it, to restart the engine once. No test
   reproduces a page lacking it after a connect, and no process story

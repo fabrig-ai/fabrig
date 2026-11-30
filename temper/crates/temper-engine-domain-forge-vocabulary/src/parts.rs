@@ -151,7 +151,8 @@ pub fn panel_hold(value: Option<change::Cause>) -> Option<w::Hold> {
         | change::Cause::Failed
         | change::Cause::Runner
         | change::Cause::RedStands
-        | change::Cause::CloseRefused => w::Hold::Failed,
+        | change::Cause::CloseRefused
+        | change::Cause::GoalBase => w::Hold::Failed,
         change::Cause::Rejected => w::Hold::Rejected,
         change::Cause::Authority(cause) => {
             w::Hold::Authority(w::AuthorityHold { reason: change::authority_words(cause) })

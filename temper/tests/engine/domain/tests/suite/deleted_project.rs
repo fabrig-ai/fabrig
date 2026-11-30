@@ -132,7 +132,11 @@ fn ended_change(repository: Repository) -> forge::Stored {
     forge::Stored::Change(Box::new(forge::ChangeRow {
         settling: false,
         behind_wait: None,
+        opened_source: None,
         source: None,
+        source_head: None,
+        prepared_base: None,
+        goal_base_released: false,
         kept: None,
         copy_update: None,
         regate: None,
@@ -409,6 +413,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
+        | forge::Key::GoalPlan { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -553,6 +558,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::PersonBrief(_)
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
+        | forge::Stored::GoalPlan(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)

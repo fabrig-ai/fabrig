@@ -13,8 +13,9 @@ A look request's round trip: drawing it, landing it, accounting for it and check
   seconds; a gallery state or a hand-made page last (section 2).
 - **Requests stack on the person's branches:** the browser's on
   `look-requests`, the TUI's on `tui-requests`, so that the two can be
-  asked for in parallel. The same `scripts/look-refresh.sh` keeps each
-  on `origin/main` (`journeys.md`, 7; `../tui/journeys.md`, 10).
+  asked for in parallel. The same `cargo run --locked --quiet -p
+  temper-client-journeys -- look-refresh` keeps each on `origin/main`
+  (`journeys.md`, 7; `../tui/journeys.md`, 10).
 - **A goal each, read from a branch that never moves:** the person's
   "land them" starts one goal per request, oldest first. Before it
   starts, the request's commit is on the project's forge as
@@ -52,7 +53,7 @@ A look request's round trip: drawing it, landing it, accounting for it and check
   1. **Main's pages,** where a journey's print shows the state: the
      request edits them in place, as the journeys' writer last printed
      them (`../journey-writer-requests.md`, 1). Before it is drawn, its branch is
-     on `origin/main` through `look-refresh.sh`. A journey whose print
+     on `origin/main` through `look-refresh`. A journey whose print
      lags a landing is the writer's to print in the world, never the
      person's.
   2. **A walk of the request's own,** where no journey shows it. The
@@ -95,7 +96,7 @@ A look request's round trip: drawing it, landing it, accounting for it and check
   checkout with `TEMPER_INTERNAL_BUNDLE=none cargo build -p
   temper-client-walk`, minutes once and seconds after, prints the walks
   of the checkout it is built from. The overlay, the pages' edits and
-  `look-refresh.sh` are `journeys.md`, 7.
+  `look-refresh` are `journeys.md`, 7.
 - **The diff is the request:** the overlay's rules, the pages' changes
   and the sources of a walk it adds. The browser's print, selectors,
   stylesheet and overlay files are `journeys.md`, 7; the TUI's frames
@@ -191,7 +192,7 @@ starts no browser to compare, and is complete when it lands:
 
 Each commit of the landing carries the request's `Look-request: NAME`
 trailer, a later fix of what it missed included; one that lacks it hides
-the fix from `look-refresh.sh` and from whoever reads the request's
+the fix from `look-refresh` and from whoever reads the request's
 history. A goal's squash of the landing's change keeps the trailers of
 its head commit's last paragraph (`../../protocol/tooling.md`, 4,
 TRAILERS), so they reach main; the account above them stays with that
@@ -278,7 +279,7 @@ The script's rows are the evidence; the judgement is the landing's.
   rendered equality. Each difference the check finds comes back as a
   repair (section 4). A deferred row is carried by the design status or
   draft status that names its owner, not by the request.
-- **A request is dropped** from its branch by `look-refresh.sh` once
+- **A request is dropped** from its branch by `look-refresh` once
   main's `looks.html` holds an entry for its newest `Look-landed`, or,
   for one landed with no `Look-landed`, once the last `Printed:` on main
   covers the commit carrying its trailer; a deferred row survives it

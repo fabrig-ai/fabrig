@@ -8,6 +8,7 @@ use serde_json::Value;
 use skein_fake_forge_domain::Observation;
 use skein_fake_llm_domain::api::Query;
 use smith_protocol_llm_world::fixture::Dialect;
+use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 use temper_system_world::composed::{World, provider::Playback, review_rule};
 
 use super::twin::{calls, chat_text, done, heard_tool, hex, query, replies, repository, told, utf8};
@@ -279,7 +280,7 @@ fn check_landing(world: &mut World, checkpoint: usize, person: &Value) {
 
 fn check_review(query: &Query, pull: u64, title: &str, body: &str, branches: &skein_fake_forge_domain::Branches) {
     let brief = utf8(&query.system);
-    assert!(brief.contains(include_str!("../../../../../crates/temper-engine-service-stock/src/stock/review.txt")));
+    assert!(brief.contains(REVIEW_INSTRUCTIONS));
     let pull_at = brief.find("## Pull request").expect("review's pull section");
     let branch = utf8(&branches.head);
     let base = utf8(&branches.base);

@@ -21,6 +21,7 @@ fn encode_hold(value: d::Cause) -> w::ChangeHold {
         d::Cause::Runner => w::ChangeHold::Runner,
         d::Cause::RedStands => w::ChangeHold::RedStands,
         d::Cause::CloseRefused => w::ChangeHold::CloseRefused,
+        d::Cause::GoalBase => w::ChangeHold::GoalBase,
         d::Cause::Authority(value) => w::ChangeHold::Authority(authority_hold_to_record(&value)),
     }
 }
@@ -41,6 +42,7 @@ fn decode_hold(value: w::ChangeHold) -> d::Cause {
         w::ChangeHold::Runner => d::Cause::Runner,
         w::ChangeHold::RedStands | w::ChangeHold::Flake | w::ChangeHold::NoTest => d::Cause::RedStands,
         w::ChangeHold::CloseRefused => d::Cause::CloseRefused,
+        w::ChangeHold::GoalBase => d::Cause::GoalBase,
         w::ChangeHold::Authority(value) => d::Cause::Authority(authority_hold_to_domain(value)),
     }
 }
@@ -537,6 +539,9 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         asks.push(map::landing_handed_to_record(ask)).expect(FITS);
     }
     w::ChangeHot {
+        source_head: value.source_head,
+        prepared_base: value.prepared_base,
+        goal_base_released: value.goal_base_released,
         copy_update: match &value.copy_update {
             Some(update) => Some(map::copy_update_to_record(update)),
             None => None,
@@ -665,6 +670,9 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         asks.push(map::landing_handed_to_domain(ask)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        source_head: value.source_head,
+        prepared_base: value.prepared_base,
+        goal_base_released: value.goal_base_released,
         copy_update: match value.copy_update {
             Some(update) => Some(Box::new(map::copy_update_to_domain(update))),
             None => None,

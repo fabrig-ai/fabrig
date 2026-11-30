@@ -74,7 +74,7 @@
 - **A Finite run in conversation** (`../protocol/charter.md`, 2,
   `conversation`): a Finite run that converses with a person as an Open
   run does, and keeps a Finite run's tools, as temper's pair does
-  (temper's `temper/docs/design/draft/pair.md`, 3.2). Its text replies are
+  (temper's `temper/docs/design/draft/archive/pair.md`, 3.2). Its text replies are
   Open text replies, above: they spend no nudge, queued messages take
   precedence, then it listens for the charter's waiting interval and
   parks, at once for a zero interval. Its `finish`, `deliver` and `save`

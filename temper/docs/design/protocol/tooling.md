@@ -105,7 +105,7 @@ what they write, and how they end. temper runs them as jobs on a worker
   COMMIT, "from": COMMIT, "combine": "merge" | "squash",
   "train_upstream": COMMIT, "members": [{"number": N, "branch": BRANCH,
   "head": COMMIT, "message": TEXT, "squash": TEXT, "head_trailers":
-  true, "prefix": BRANCH}],
+  true, "combine": "merge" | "squash", "prefix": BRANCH}],
   "upstreams": [{"repository": NAME, "main": COMMIT, "candidate":
   COMMIT}], "gates": [NAME]}`; commits as 40 or 64 hexadecimal digits,
   names as the project's settings give them, `main` the round's base.
@@ -117,7 +117,11 @@ what they write, and how they end. temper runs them as jobs on a worker
     its branch in the landing, where its prefix is pushed
     (`../domain/landing-prepare.md`, 1.1).
   - **`combine`** is the train's (`../domain/landing-prepare.md`, 1.2, and `../domain/landing-settings.md`, 1.1
-    ), and **`train_upstream`** its upstream's tip as the round read
+    ); a member's own **`combine`**, present only where its share names
+    one other than the train's (`../domain/landing-share.md`, 4), is how
+    that member alone is combined. A worker of an earlier build ignores
+    a member's, and a request without it reads as the train's: `version`
+    stays 1. **`train_upstream`** is its upstream's tip as the round read
     it, present only where the train has an upstream: a member whose
     head holds a commit `main` lacks and `train_upstream` holds is
     merged under `squash` too.
@@ -135,8 +139,8 @@ what they write, and how they end. temper runs them as jobs on a worker
     merge keeps the member's own commits, and their trailers with them.
     Neither ends in a newline.
   - **`head_trailers`,** present, and `true`, only for a member whose
-    producer's words keep no TRAILERS in a train whose `combine` is
-    `squash`: its TRAILERS are its head commit's, which the job reads
+    producer's words keep no TRAILERS and whose `combine`, its own or
+    else the train's, is `squash`: its TRAILERS are its head commit's, which the job reads
     from its checkout (`git-operations.md`, 1.9, `Message`) where it
     squashes the member, and nowhere else. Its squash's message is then
     `squash` with the head's TRAILERS in place of any it holds, composed

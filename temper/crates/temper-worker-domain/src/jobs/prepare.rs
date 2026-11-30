@@ -1,5 +1,6 @@
 //! Temper's own request and bounded result (temper/docs/design/protocol/tooling.md, 4;
 //! temper/docs/design/domain/worker/jobs.md).
+use super::commit;
 use crate::{checkout, wire};
 use alloc::boxed::Box;
 use skein_json::{
@@ -13,7 +14,6 @@ pub(super) struct Request {
     base: checkout::git::Commit,
     from: checkout::git::Commit,
     upstream: Option<checkout::git::Commit>,
-    squash: bool,
     members: Box<[Member]>,
 }
 #[derive(Debug)]
@@ -23,6 +23,7 @@ struct Member {
     prefix: Option<Box<[u8]>>,
     message: Box<[u8]>,
     squash_message: Box<[u8]>,
+    squash: bool,
     head_trailers: bool,
 }
 
@@ -36,6 +37,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
     if text(&d, field(&d, 0, b"version")?, Kind::Number)? != b"1" {
         return None;
     }
+    let train_squash = squash(string(&d, 0, b"combine")?)?;
     let at = field(&d, 0, b"members")?;
     if d.token(at)?.kind != Kind::ArrayStart {
         return None;
@@ -66,6 +68,10 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
             Some(at) => Some(text(&d, at, Kind::String)?.into()),
             None => None,
         };
+        let member_squash = match optional_field(&d, cursor, b"combine").ok()? {
+            Some(at) => squash(text(&d, at, Kind::String)?)?,
+            None => train_squash,
+        };
         let head_trailers = match optional_field(&d, cursor, b"head_trailers").ok()? {
             None => false,
             Some(at) => match d.token(at)?.kind {
@@ -89,6 +95,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
                 prefix,
                 message: message.into(),
                 squash_message: squash_message.into(),
+                squash: member_squash,
                 head_trailers,
             })
             .ok()?;
@@ -104,11 +111,6 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
             return None;
         }
     }
-    let squash = match string(&d, 0, b"combine")? {
-        b"merge" => false,
-        b"squash" => true,
-        _ => return None,
-    };
     let upstream = match optional_field(&d, 0, b"train_upstream").ok()? {
         Some(at) => Some(commit(text(&d, at, Kind::String)?)?),
         None => None,
@@ -123,9 +125,16 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
         base,
         from,
         upstream,
-        squash,
         members: members.into_boxed(),
     })
+}
+
+fn squash(combine: &[u8]) -> Option<bool> {
+    match combine {
+        b"merge" => Some(false),
+        b"squash" => Some(true),
+        _ => None,
+    }
 }
 
 fn text(d: &Document, at: u32, kind: Kind) -> Option<&[u8]> {
@@ -172,19 +181,6 @@ fn skip(d: &Document, at: u32) -> Option<u32> {
         }
     }
 }
-fn commit(bytes: &[u8]) -> Option<checkout::git::Commit> {
-    if bytes.len() != 40 && bytes.len() != 64 {
-        return None;
-    }
-    let mut raw = [0; 32];
-    for (pair, byte) in bytes.as_chunks::<2>().0.iter().zip(raw.iter_mut()) {
-        let high = char::from(*pair.first()?).to_digit(16)?;
-        let low = char::from(*pair.get(1)?).to_digit(16)?;
-        *byte = u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()?;
-    }
-    Some(checkout::git::Commit::new(raw))
-}
-
 pub(super) fn check(request: &Request, items: &wire::Workspace, limits: &crate::Limits) -> bool {
     let bound = u64::from(limits.checkout.message_bytes);
     if limits.checkout.conflicts == 0 || limits.checkout.path_bytes == 0 {
@@ -237,6 +233,7 @@ pub(super) fn start(request: &Request) -> checkout::Start {
                 head: member.head,
                 message: member.message.clone(),
                 squash_message: member.squash_message.clone(),
+                squash: member.squash,
                 head_trailers: member.head_trailers,
             })
             .expect("admitted members");
@@ -246,7 +243,6 @@ pub(super) fn start(request: &Request) -> checkout::Start {
             base: request.base,
             from: request.from,
             upstream: request.upstream,
-            squash: request.squash,
             members: members.into_boxed(),
         }),
     }

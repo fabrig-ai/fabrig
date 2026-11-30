@@ -1,8 +1,8 @@
 //! Largest values at the ceilings, or at the largest clamp under the encoded cap.
 //! Decoded bounds come from the generated types; the drift test pins their 64-bit ceiling bounds.
 
-use super::codec_memory::family;
 use skein_codec::Record;
+use skein_codec_memory::family;
 
 const CAP: u64 = 64 * 1024 * 1024;
 
@@ -106,6 +106,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             SettingsGate,
             SettingsTier,
             RepositoryGates,
+            GoalPlanFile,
             Row,
         ]
     );

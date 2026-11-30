@@ -8,10 +8,10 @@
 use jig_domain_tasks::Reasons;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_ways::{
-    AgentCharter, Approval, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
+    AgentCharter, Approval, Combine, ContractKind, Edge, Executor, Fault, Freshness, Grant, GrantValue,
     GrantValue::{Approvals, Ci, Deadline, Llm, Priority, Producer, UpToDate},
-    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Wake, read_grant, read_way,
-    read_ways_toml, stock_defaults, stock_ways, write_grant,
+    GrantedValue, Holding, Into, Landing, Producer as ChangeProducer, Questions, Recipe, Share, Wake, read_grant,
+    read_way, read_ways_toml, stock_defaults, stock_ways, write_grant,
 };
 
 #[path = "gallery/mod.rs"]
@@ -51,6 +51,7 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         gates: None,
         landing: Landing { ci: None, up_to_date: None, approvals: None },
         questions: None,
+        share: None,
     }
 }
 
@@ -210,7 +211,7 @@ fn way_and_default_gates_preserve_written_members_and_omissions() {
 }
 
 #[test]
-fn priority_is_read_only_for_tracked_recipes() {
+fn priority_is_read_for_changes_and_tracked_recipes() {
     for (name, text, expected) in [
         (
             b"fast".as_slice(),
@@ -223,20 +224,12 @@ fn priority_is_read_only_for_tracked_recipes() {
         ),
         (
             b"fast".as_slice(),
-            "headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\ntracked = false\npriority = 9\n".to_owned(),
+            "headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\ntracked = false\npriority = 9\n"
+                .to_owned(),
             Fault {
                 path: b".temper/ways/fast.toml".as_slice().into(),
                 line: 6,
                 why: b"`priority`: only tracked work has a priority; `review` isn't tracked".as_slice().into(),
-            },
-        ),
-        (
-            b"hotfix".as_slice(),
-            "headline = 'Hotfix'\nstart = 'ship'\n[tasks.ship]\nexecutor = 'change'\nproducer = 'build'\npriority = 2\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n".to_owned(),
-            Fault {
-                path: b".temper/ways/hotfix.toml".as_slice().into(),
-                line: 6,
-                why: b"`priority`: this temper-engine orders a change by its goal's priority".as_slice().into(),
             },
         ),
     ] {
@@ -244,15 +237,50 @@ fn priority_is_read_only_for_tracked_recipes() {
     }
     let way = read_way(
         b"fast",
-        b"headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\npriority = 0\ntracked = true\n[tasks.build]\nexecutor = { agent = 'implementer' }\npriority = 9\nholds = ['branch']\n[tasks.collect]\nexecutor = 'gathering'\npriority = 4294967295\ngathers = 'build'\n",
+        b"headline = 'Fast'\nstart = 'review'\n[tasks.review]\nexecutor = 'person'\npriority = 0\ntracked = true\n[tasks.build]\nexecutor = { agent = 'implementer' }\npriority = 9\nholds = ['branch']\n[tasks.collect]\nexecutor = 'gathering'\npriority = 4294967295\ngathers = 'build'\n[tasks.change]\nexecutor = 'change'\nproducer = 'write'\npriority = 4294967295\n[tasks.write]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n",
     )
     .unwrap();
-    for (name, priority, tracked) in
-        [(b"review".as_slice(), 0, Some(true)), (b"build", 9, None), (b"collect", u32::MAX, None)]
-    {
+    for (name, priority, tracked) in [
+        (b"review".as_slice(), 0, Some(true)),
+        (b"build", 9, None),
+        (b"collect", u32::MAX, None),
+        (b"change", u32::MAX, None),
+    ] {
         let row = task(&way.tasks, name);
         assert_eq!((row.priority, row.tracked), (Some(priority), tracked));
     }
+}
+
+#[test]
+fn share_and_change_priority_read_as_written_or_omitted() {
+    let built = |name| {
+        let entry = temper_protocol_ways::gallery().iter().find(|entry| entry.name == name).unwrap();
+        read_way(name, entry.files[0].text).unwrap()
+    };
+    let night = built(b"night-batch");
+    assert_eq!(
+        task(&night.tasks, b"goal").share,
+        Some(Share {
+            alone: false,
+            with: Some(Box::new([b"night-batch".as_slice().into()])),
+            at_most: Some(4),
+            combine: Some(Combine::Squash),
+        }),
+    );
+    let child = task(&night.tasks, b"change");
+    assert_eq!((child.priority, &child.share), (None, &None));
+    let hotfix = built(b"hotfix");
+    let change = task(&hotfix.tasks, b"change");
+    assert_eq!((change.priority, &change.share), (Some(0), &None));
+
+    let source = str::from_utf8(ALL_MEMBERS).unwrap();
+    let alone = source.replace("into = 'parent'\n", "into = 'parent'\nshare = { alone = true }\n");
+    let way = read_way(b"fast", alone.as_bytes()).unwrap();
+    assert_eq!(
+        task(&way.tasks, b"change").share,
+        Some(Share { alone: true, with: None, at_most: None, combine: None }),
+    );
+    assert_eq!(task(&way.tasks, b"lead").share, None);
 }
 
 #[test]

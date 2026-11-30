@@ -13,6 +13,7 @@ skein-lib.workspace = true
 skein-forge-setup.workspace = true
 
 [dev-dependencies]
+temper-docs.workspace = true
 temper-config-shell.workspace = true
 temper-agent-fixtures.workspace = true
 temper-service-core.workspace = true

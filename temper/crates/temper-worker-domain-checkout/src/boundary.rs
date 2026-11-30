@@ -302,6 +302,19 @@ pub enum Start {
         branch: Box<[u8]>,
         heads: Box<[Commit]>,
     },
+    /// Prepare a projected head for this same writable branch, without a merge.
+    Head {
+        branch: Box<[u8]>,
+        request: Box<HeadSpec>,
+    },
+}
+
+/// A prepared landing's inputs (temper/docs/design/domain/worker/jobs.md, 2).
+#[derive(PartialEq, Eq, Debug)]
+pub struct HeadSpec {
+    pub source: Commit,
+    pub base: Commit,
+    pub title: Box<[u8]>,
 }
 
 /// A round's merge train inputs (temper/docs/design/domain/worker/jobs.md). Boxed only
@@ -311,17 +324,17 @@ pub struct CandidateSpec {
     pub base: Commit,
     pub from: Commit,
     pub upstream: Option<Commit>,
-    pub squash: bool,
     pub members: Box<[CandidateMember]>,
 }
 
-/// One member's head and complete commit messages, in the round's order.
+/// One member's head, combination and complete commit messages, in the round's order.
 #[derive(PartialEq, Eq, Debug)]
 pub struct CandidateMember {
     pub number: u64,
     pub head: Commit,
     pub message: Box<[u8]>,
     pub squash_message: Box<[u8]>,
+    pub squash: bool,
     pub head_trailers: bool,
 }
 
@@ -424,8 +437,8 @@ pub enum Landing {
     DesignMerged { commit: Commit, tip: Commit },
     /// The goal tip left a merge in progress for the run to settle.
     DesignConflict { files: Box<[Box<[u8]>]> },
-    /// The first changed path that does not end in `.md`.
-    DesignCode { path: Box<[u8]> },
+    /// The first path refused by the Markdown-only or goal-plan rules.
+    DesignCode { path: Box<[u8]>, goal_plan: Option<crate::goal_plan::Why> },
     /// Three leased attempts found the goal branch moving.
     DesignMoving,
     /// Unchecked pushes to the goal branch are not deliveries.
@@ -473,6 +486,7 @@ impl Start {
             | Self::Replay { .. }
             | Self::Merge { .. }
             | Self::Prepare { .. }
+            | Self::Head { .. }
             | Self::Merged { .. } => false,
         }
     }

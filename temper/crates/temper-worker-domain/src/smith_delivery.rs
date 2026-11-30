@@ -108,11 +108,14 @@ pub(crate) fn landings(
             checkout::Landing::DesignConflict { files } => {
                 Some(refused(directory, first_path(files), b"settle the files in conflict and deliver again"))
             }
-            checkout::Landing::DesignCode { path } => Some(refused(
-                directory,
-                Some(path),
-                b"a delivery to the goal branch carries Markdown only; code goes through a change",
-            )),
+            checkout::Landing::DesignCode { path, goal_plan } => Some(match goal_plan {
+                Some(why) => plan_refusal(directory, path, why.words()),
+                None => refused(
+                    directory,
+                    Some(path),
+                    b"a delivery to the goal branch carries Markdown only; code goes through a change",
+                ),
+            }),
             checkout::Landing::DesignMoving => {
                 Some(refused(directory, None, b"the goal branch kept moving; deliver again"))
             }
@@ -147,6 +150,26 @@ pub(crate) fn landings(
             smith::Delivered::new(receipts.into_boxed()).expect("one unique receipt per changed directory"),
         )
     }
+}
+
+fn plan_refusal(directory: u32, path: &[u8], why: &[u8]) -> smith::Delivery {
+    let prefix = b"a goal's .goal/ holds regular Markdown files at its top level, within bounds: ".as_slice();
+    let fixed = prefix.len().checked_add(why.len()).expect("fixed refusal words");
+    let room = smith::DeliveryRefusal::CAPACITY.checked_sub(fixed).expect("fixed refusal fits");
+    // The marker still names the full path with a checkout path cap above the explanation's room.
+    let (name, separator): (&[u8], &[u8]) =
+        if path.len() <= room.saturating_sub(2) { (path, b": ") } else { (b"", b"") };
+    let size = fixed
+        .checked_add(name.len())
+        .expect("bounded refusal name")
+        .checked_add(separator.len())
+        .expect("bounded refusal separator");
+    let parts = [prefix, name, separator, why];
+    let mut text = Writer::new(size);
+    for part in parts {
+        text.put(part).expect("bounded refusal words");
+    }
+    refused(directory, Some(path), &text.finish())
 }
 
 fn first_path(files: &[Box<[u8]>]) -> Option<&[u8]> {

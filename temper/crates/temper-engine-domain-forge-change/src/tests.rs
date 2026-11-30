@@ -79,6 +79,7 @@ pub(super) fn facts() -> Facts {
         semantic_recheck: false,
         recheck: crate::Recheck::None,
         repair_head: None,
+        source_head: None,
         pending: Box::new([]),
         ask: None,
         landing: None,

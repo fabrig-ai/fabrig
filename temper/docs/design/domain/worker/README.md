@@ -91,7 +91,7 @@ agent    smith: LLM work, one run per agent process, reporting to the worker
   unit `KillMode=mixed`, so that a stop signals the worker alone, and a
   `TimeoutStopSec` of the printed bound and a margin, past which the
   unit kills what is left, an agent or a command among them
-  (`../../../help/server.md`, section 5).
+  (`../../../../crates/temper-docs/help/server.md`, section 5).
 - **Losing contact and shutting down** are the hub's (jig's
   `domain/hosts/hub.md`, 6 and 7). Past the grace the worker cancels its
   runs itself, saving their work first. Shutting down, it still says its

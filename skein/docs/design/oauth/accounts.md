@@ -160,8 +160,9 @@ never renames or reuses one on its own. An account has:
   the issuer's keys, and the client secret, live only in the exchange.
 - **The record's form is a schema's.** A kept record is the versioned
   record `SavedToken` of skein-oauth's family, `skein-oauth`, in
-  `schema/oauth-v3.schema` beside the crate, its codec generated (../data/codec/README.md,
-  section 4), at version 3 (../data/codec/README.md, section 5): the version first,
+  `schema/oauth-v3.schema` of its codec crate, `skein-oauth-codec`, beside
+  the code generated from it (../data/codec/README.md, sections 2 and
+  4), at version 3 (../data/codec/README.md, section 5): the version first,
   then the key, the generation, the expiry, the access token, the
   refresh token and the metadata, each `option` where it may be absent,
   and the fields version 3 added. A record of another form is

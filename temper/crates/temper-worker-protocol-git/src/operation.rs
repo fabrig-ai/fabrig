@@ -60,7 +60,7 @@ struct Child {
     exited: Option<kernel::Exit>,
     closing: bool,
     stdout: Capped,
-    design_paths: Option<Box<output::DesignPaths>>,
+    tree_paths: Option<Box<crate::tree_paths::Stream>>,
     missing: Option<Box<contents::Listing>>,
     stderr: ByteRing,
     dropped: u64,
@@ -264,7 +264,7 @@ impl Operation {
         match self.command {
             Command::SnapshotFetch { .. } => Some(git::Kind::Fetch),
             Command::TreeMerge(Tree::Commit { .. }) => Some(git::Kind::Commit),
-            Command::Clean | Command::Copy(crate::copies::Command::Clean) => None,
+            Command::Clean | Command::Project(_) | Command::Copy(crate::copies::Command::Clean) => None,
             Command::Unmerged if kind == Some(git::Kind::Merge) => None,
             Command::Reds(_)
             | Command::SnapshotHead
@@ -303,6 +303,7 @@ impl Operation {
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
@@ -318,9 +319,16 @@ impl Operation {
         match self.command {
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
+            | Command::Project(crate::projection::Step::Make { .. })
             | Command::Contents(Contents::Fetch { .. })
             | Command::TreeMerge(Tree::Types { .. } | Tree::Import { .. } | Tree::Restore { .. }) => true,
-            Command::Reds(_)
+            Command::Project(
+                crate::projection::Step::Base { .. }
+                | crate::projection::Step::Source { .. }
+                | crate::projection::Step::Tip { .. }
+                | crate::projection::Step::Contains { .. },
+            )
+            | Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
@@ -348,6 +356,7 @@ impl Operation {
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
@@ -365,6 +374,7 @@ impl Operation {
     fn input(&self) -> Box<[u8]> {
         match &self.command {
             Command::UpdateIndex { paths } => paths.clone(),
+            Command::Project(crate::projection::Step::Make { entries }) => entries.clone(),
             Command::Contents(Contents::Fetch { input, .. }) => input.clone(),
             Command::TreeMerge(Tree::Types { trees, real } | Tree::Import { trees, real }) => invocation::joined(&[
                 &invocation::hex_at(trees.base, real.format),
@@ -406,10 +416,12 @@ impl Operation {
             | Command::Unmerged
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
+            | Command::Project(_)
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
@@ -420,6 +432,7 @@ impl Operation {
             | Command::IsAncestor { .. }
             | Command::Push { .. } => match &self.op {
                 Some(git::Op::Commit { title, body, .. }) if self.has_input() => invocation::message(title, body),
+                Some(git::Op::ProjectHead { title, .. }) if self.has_input() => invocation::message(title, b""),
                 Some(
                     git::Op::Store { .. }
                     | git::Op::Keep { .. }
@@ -430,6 +443,7 @@ impl Operation {
                     | git::Op::Pack { .. }
                     | git::Op::Point { .. }
                     | git::Op::Fetch { .. }
+                    | git::Op::ProjectHead { .. }
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
                     | git::Op::CheckOut { .. }
@@ -521,11 +535,11 @@ impl Operation {
             return listing.finish(roots, &tail, child.stderr.dropped());
         }
         let stdout = child.stdout.as_bytes();
-        if let Some(paths) = &child.design_paths
+        if let Some(paths) = &child.tree_paths
             && child.exited == Some(kernel::Exit::Code(0))
         {
             return match paths.finish() {
-                Some(files) => Next::End(git::Done::Paths { files }),
+                Some(next) => next,
                 None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
             };
         }
@@ -547,6 +561,7 @@ impl Operation {
                         | git::Op::Pack { .. }
                         | git::Op::Point { .. }
                         | git::Op::Fetch { .. }
+                        | git::Op::ProjectHead { .. }
                         | git::Op::Counts { .. }
                         | git::Op::Create { .. }
                         | git::Op::CheckOut { .. }
@@ -616,10 +631,12 @@ impl Operation {
             | Command::UpdateIndex { .. }
             | Command::Add
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::DiffIndex { .. }
             | Command::WriteTree
             | Command::CommitTree { .. }
+            | Command::Project(_)
             | Command::MergeBases { .. }
             | Command::BringsList { .. }
             | Command::TreeMerge(
@@ -666,9 +683,10 @@ impl Operation {
         }
     }
     fn delimiter(&self) -> u8 {
-        match self.command {
-            Command::Unmerged | Command::DiffPaths { .. } | Command::Tracked { .. } => 0,
-            Command::Copy(ref command) => command.delimiter(),
+        match &self.command {
+            Command::Project(step) => step.delimiter(),
+            Command::Unmerged | Command::DiffPaths { .. } | Command::GoalTree { .. } | Command::Tracked { .. } => 0,
+            Command::Copy(command) => command.delimiter(),
             Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
@@ -716,7 +734,7 @@ impl Operation {
     ) -> Option<Next> {
         let phase = core::mem::replace(&mut self.phase, Phase::Settled);
         match phase {
-            Phase::Spawning { failed, capture } => self.spawning(event, failed, settings, capture, out),
+            Phase::Spawning { failed, capture } => self.spawning(event, failed, settings, checkout, capture, out),
             Phase::Active(child) => self.active(event, child, settings, checkout, out),
             Phase::Waiting => {
                 self.phase = Phase::Waiting;
@@ -730,6 +748,7 @@ impl Operation {
         event: io::Event,
         mut failed: bool,
         settings: &Settings,
+        checkout: &checkout::Limits,
         capture: Capture,
         out: &mut Outputs,
     ) -> Option<Next> {
@@ -751,13 +770,9 @@ impl Operation {
                     exited: None,
                     closing: false,
                     stdout: Capped::new(capture.stdout),
-                    design_paths: if let Command::DiffPaths { .. } = self.command {
-                        let Some(git::Op::DiffPaths { markdown, .. }) = &self.op else {
-                            unreachable!("path comparison")
-                        };
-                        Some(Box::new(output::DesignPaths::new(*markdown)))
-                    } else {
-                        None
+                    tree_paths: match &self.op {
+                        Some(op) => crate::tree_paths::Stream::for_command(&self.command, op, checkout.path_bytes),
+                        None => None,
                     },
                     missing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
                         Some(Box::new(contents::Listing::new(previous)))
@@ -776,12 +791,16 @@ impl Operation {
                     child.read(1, delimiter, out);
                     child.read(2, delimiter, out);
                     if let Some(input) = child.pipes.first().copied().flatten() {
-                        demand(
-                            input,
-                            stream::Read::Nothing,
-                            settings.largest_room.min(u32::try_from(child.message.len()).expect("bounded message")),
-                            out,
-                        );
+                        if child.message.is_empty() {
+                            child.finish_input(input, out);
+                        } else {
+                            demand(
+                                input,
+                                stream::Read::Nothing,
+                                settings.largest_room.min(u32::try_from(child.message.len()).expect("bounded message")),
+                                out,
+                            );
+                        }
                     }
                 }
                 Phase::Active(child)
@@ -833,8 +852,8 @@ impl Operation {
                     match up {
                         stream::Up::Bytes(bytes) if i != 0 => {
                             if i == 1 {
-                                if let Some(paths) = &mut child.design_paths {
-                                    paths.feed(&bytes, checkout.path_bytes);
+                                if let Some(paths) = &mut child.tree_paths {
+                                    paths.feed(&bytes);
                                 } else if let Some(listing) = &mut child.missing {
                                     listing.feed(&bytes);
                                 } else {
@@ -952,9 +971,7 @@ impl Child {
         emit(out, io::Request::Stream { stream: token, down: stream::Down::Send(bytes) });
         self.sent = end;
         if end == self.message.len() {
-            *self.ended.first_mut().expect("stdin") = true;
-            emit(out, io::Request::Stream { stream: token, down: stream::Down::Finish });
-            emit(out, io::Request::Close { entity: token });
+            self.finish_input(token, out);
         } else {
             demand(
                 token,
@@ -965,6 +982,11 @@ impl Child {
                 out,
             );
         }
+    }
+    fn finish_input(&mut self, token: Token, out: &mut Outputs) {
+        *self.ended.first_mut().expect("stdin") = true;
+        emit(out, io::Request::Stream { stream: token, down: stream::Down::Finish });
+        emit(out, io::Request::Close { entity: token });
     }
     fn close(&mut self, aborted: bool, reason: kernel::Reason, out: &mut Outputs) {
         if !aborted {

@@ -52,6 +52,7 @@ pub(super) mod approval_identity;
 mod gallery;
 mod rules_by_path;
 mod temper_dir;
+mod temper_dir_goal;
 mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
@@ -195,6 +196,9 @@ mod goal_questions;
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]
 pub(super) mod goal_landing;
+mod goal_plan_close;
+#[path = "forge_routes/prepared_landing.rs"]
+mod prepared_landing;
 
 #[path = "forge_routes/goal_landing_held.rs"]
 mod goal_landing_held;
@@ -3787,12 +3791,12 @@ fn goal_branch_survives_cut(cut: u8) {
     }));
     let mut making = None;
     for _ in 0..1000 {
-        // Handle the tip answer outside tick: tick also commits its first
-        // decision, which would skip the before-entry cut.
+        // Deliver the tip and the pinned .goal answer outside tick: tick also
+        // commits the making's first decision, skipping the before-entry cut.
         if let Some(index) = world.events.iter().position(|event| {
             matches!(event,
                 engine::Event::Forge(event) if matches!(event.as_ref(), forge_top::Event::Client(
-                    skein_forge_client::Event::Answered { result: Ok(skein_forge::api::Answer::Commit(_)), .. }
+                    skein_forge_client::Event::Answered { .. }
                 ))
             )
         }) {

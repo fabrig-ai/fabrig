@@ -1,9 +1,8 @@
 //! The look's requests use real git, exclusively in each story's scratch.
-//! Run the worktree's script by absolute path, from the person's clone.
+//! Run the shipped refresh command from the person's clone.
 use skein_scratch::Scratch;
 use std::{
     fs,
-    os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
@@ -32,21 +31,6 @@ impl Repositories {
         fs::create_dir(scratch.path().join("home")).expect("isolated home");
         fs::create_dir(scratch.path().join("hooks")).expect("empty hooks");
         fs::write(scratch.path().join("gitconfig"), "").expect("empty global configuration");
-        let bin = scratch.path().join("bin");
-        fs::create_dir(&bin).expect("scratch programs");
-        let cargo = bin.join("cargo");
-        fs::write(
-            &cargo,
-            br#"#!/bin/sh
-[ "$#" -ge 9 ] && [ "$1" = run ] && [ "$2" = --locked ] && [ "$3" = --quiet ] &&
-    [ "$4" = --manifest-path ] && [ "$5" = "$LOOK_REFRESH_MANIFEST" ] &&
-    [ "$6" = -p ] && [ "$7" = temper-client-journeys ] && [ "$8" = -- ] || exit 99
-shift 8
-exec "$LOOK_REFRESH_BINARY" "$@"
-"#,
-        )
-        .expect("cargo stand-in");
-        fs::set_permissions(cargo, fs::Permissions::from_mode(0o700)).expect("executable cargo stand-in");
         let repos = Self { scratch, person, origin, branch };
         repos.git(repos.scratch.path(), &["init", "--bare", "--quiet", "origin.git"]);
         repos.git(repos.scratch.path(), &["clone", "--quiet", "origin.git", "person"]);
@@ -63,11 +47,7 @@ exec "$LOOK_REFRESH_BINARY" "$@"
 
     #[expect(clippy::disallowed_methods, reason = "cli C4: PATH, through temper's test table once it exists")]
     fn command(&self, program: &str, directory: &Path) -> Command {
-        let original = std::env::var_os("PATH").expect("git and sh on PATH");
-        let path = std::env::join_paths(
-            std::iter::once(self.scratch.path().join("bin")).chain(std::env::split_paths(&original)),
-        )
-        .expect("prepend cargo stand-in to PATH");
+        let path = std::env::var_os("PATH").expect("git and sh on PATH");
         let mut command = Command::new(program);
         command
             .current_dir(directory)
@@ -88,7 +68,7 @@ exec "$LOOK_REFRESH_BINARY" "$@"
             .env("LC_ALL", "C")
             .env("TZ", "UTC")
             .env("TMPDIR", self.scratch.path());
-        // Also inherited by the script's git children; no machine hooks or
+        // Also inherited by the command's git children; no machine hooks or
         // signing, line-ending conversion or default-branch setting applies.
         let settings = [
             ("init.defaultBranch", "main".to_owned()),
@@ -171,12 +151,9 @@ exec "$LOOK_REFRESH_BINARY" "$@"
     }
 
     fn refresh(&self, status: i32) -> Output {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("source root");
         let output = self
-            .command("sh", &self.person)
-            .env("LOOK_REFRESH_MANIFEST", root.join("Cargo.toml"))
-            .env("LOOK_REFRESH_BINARY", env!("CARGO_BIN_EXE_temper-client-journeys"))
-            .arg(root.join("temper/scripts/look-refresh.sh"))
+            .command(env!("CARGO_BIN_EXE_temper-client-journeys"), &self.person)
+            .arg("look-refresh")
             .output()
             .expect("run look-refresh");
         assert_eq!(

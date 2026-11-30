@@ -22,6 +22,7 @@ fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
         world = world.with_merge_job(b".temper/merge");
     }
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     running_goal_in(world)
 }

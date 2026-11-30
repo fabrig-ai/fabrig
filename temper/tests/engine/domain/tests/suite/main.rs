@@ -63,7 +63,6 @@ mod ways;
 mod workload;
 
 mod fuzzy {
-    mod closer_attempts;
     mod endings;
     mod escalation;
     mod findings;

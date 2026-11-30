@@ -133,59 +133,6 @@ pub fn paths(stdout: &[u8], checkout: &checkout::Limits) -> Option<Box<[Box<[u8]
     listed_paths(stdout, checkout, false)
 }
 
-/// Streaming admission of changed paths. Retains only the first admitted
-/// name, excluding Markdown for design delivery; the conflict count does not bound the stream.
-#[derive(Debug)]
-pub(crate) struct DesignPaths {
-    path: crate::capped::Capped,
-    first: Option<Box<[u8]>>,
-    invalid: bool,
-    markdown: bool,
-}
-
-impl DesignPaths {
-    pub fn new(markdown: bool) -> Self {
-        Self { path: crate::capped::Capped::new(0), first: None, invalid: false, markdown }
-    }
-
-    pub fn feed(&mut self, bytes: &[u8], path_bytes: u32) {
-        for byte in bytes {
-            if *byte == 0 {
-                let path = core::mem::replace(&mut self.path, crate::capped::Capped::new(path_bytes)).finish();
-                if path.is_empty() {
-                    self.invalid = true;
-                } else if (self.markdown || !path.ends_with(b".md")) && self.first.is_none() {
-                    self.first = Some(path);
-                }
-            } else {
-                if self.path.as_bytes().is_empty() {
-                    self.path = crate::capped::Capped::new(path_bytes);
-                }
-                if self.path.write(&[*byte]).is_err() {
-                    self.invalid = true;
-                }
-            }
-        }
-    }
-
-    pub fn finish(&self) -> Option<Box<[Box<[u8]>]>> {
-        if self.invalid || !self.path.as_bytes().is_empty() {
-            return None;
-        }
-        Some(match &self.first {
-            Some(path) => Box::new([path.clone()]),
-            None => Box::new([]),
-        })
-    }
-}
-
-/// The complete changed-path stream, retaining only the first admitted path.
-pub(crate) fn design_paths(stdout: &[u8], checkout: &checkout::Limits, markdown: bool) -> Option<Box<[Box<[u8]>]>> {
-    let mut paths = DesignPaths::new(markdown);
-    paths.feed(stdout, checkout.path_bytes);
-    paths.finish()
-}
-
 /// The first checkout-bounded paths, dropping a last incomplete path (protocol/git-operations.md, 1.6).
 #[must_use]
 pub(crate) fn conflict_paths(stdout: &[u8], checkout: &checkout::Limits) -> Option<Box<[Box<[u8]>]>> {

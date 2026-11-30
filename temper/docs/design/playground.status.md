@@ -1,6 +1,6 @@
 # playground: status
 
-2026-11-23. Where temper's code lags or departs from [playground.md](playground.md).
+2026-11-29. Where temper's code lags or departs from [playground.md](playground.md).
 
 
 Section 9's walk of story A in the one-process world, by the terminal
@@ -21,10 +21,10 @@ of the kept log (`walk.rs`'s `story_a_kept_log_replays_natively`,
 are ignored, to be run by hand after the log is recorded again.
 
 Section 9's replay clear of its byte bounds, when run by hand:
-`walk.rs`'s `story_a_kept_log_replays_natively` replays the kept log
-over story A's deployment as kept and with each `*_bytes` override of
-its engine, its worker and its application doubled, and both reach the
-log's end. It leaves out, by name in `doubled_byte_bounds`,
+`walk.rs`'s `story_a_kept_log_replays_natively` is to replay the kept
+log to the same end with story A's deployment as kept and with each
+`*_bytes` override of its engine, its worker and its application doubled.
+`doubled_byte_bounds` leaves out, by name,
 `checkout.name_bytes`, `forge.name_bytes` and `hub.event_bytes`, whose
 doubling startup refuses, and `documents.text_bytes`,
 `tasks.spec_bytes` and `tasks.result_bytes`, counted by payload alone.
@@ -50,17 +50,25 @@ doubling startup refuses, and `documents.text_bytes`,
     (`temper/docs/development/playground-figures.md`).
   - 8, *Clear of the bounds that count slots*: story A's deployment
     keeps its byte bounds tight to the story (`core.load_bytes` 8192,
-    `core.run_bytes` 16384 and others), none given room: the kept log's
-    doubled replay (9) agrees, so the kept walk reaches none of them
-    natively, but nothing shows the browser's walk, at its own pace,
-    reaches none. The browser story's native replay of its downloaded
-    log differed 6 times in about 180 runs on 11-07 and 11-08
+    `core.run_bytes` 16384 and others), none given room. The kept log's
+    doubled replay (9) does not yet show that the walk stays clear of
+    them natively, and nothing shows that the browser's walk, at its
+    own pace, does either. The browser story's native replay of its
+    downloaded log differed 6 times in about 180 runs on 11-07 and 11-08
     (`Differs { line: 524, .., why: Said }`); three runs of the story
     alone passed on 11-09, and the cause, a bound or another, is
     unknown. No test in a lower world fails for it. The next failure's
     `Differs` names the line's input, both digests and the replay's
     last lines (skein's `playground.md`, 6.2), and comes back as a
     repair.
+  - 9: the by-hand replays of story A's kept log: all three checks
+    parse the log. `story_a_start_makes_its_project_and_adopts_widget` and
+    `story_a_kept_log_replays_under_the_referee` both fail with `Differs`
+    at line 2; the kept log waits to be recorded again by hand.
+    `story_a_kept_log_replays_natively` panics at `worker limit overrides`
+    in the doubled-bounds setup before either replay: story A's
+    deployment has no worker `/limits/overrides` member. The setup
+    waits to follow the deployment's members.
   - 9: story A's high water in the one-process world:
     `temper/tests/one-process/tests/memory.rs` remains ignored: the
     story walks, but a service world's observer has no way to keep its

@@ -714,6 +714,11 @@ impl World {
         self.restart();
     }
 
+    pub fn limit_landing_members(&mut self, members: u32) {
+        self.env.limits.landing_members = members;
+        self.restart();
+    }
+
     /// Include entry saves in `seen` to check their order against restart stages.
     pub fn observe_entry_saves(&mut self) {
         self.observe_entry_saves = true;
@@ -1650,6 +1655,48 @@ impl World {
             )
             .expect("scripted write admitted");
         self.take_top();
+    }
+
+    #[must_use]
+    pub fn commit_file(&self, commit: u64, path: &[u8]) -> Option<&[u8]> {
+        for (name, contents) in &self.forge.object(commit).expect("known commit").tree {
+            if name.as_ref() == path {
+                return Some(contents);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn parents(&self, commit: u64) -> (Option<u64>, Option<u64>) {
+        let object = self.forge.object(commit).expect("known commit");
+        (object.parent, object.merge_parent)
+    }
+
+    /// Deliver a scripted job's prepared tree on the pinned branch.
+    pub fn push_prepared_head(&mut self, branch: &[u8], job: u64, source: u64, base: u64) -> u64 {
+        let before = self.branch(branch);
+        let mut files = Vec::new();
+        for (commit, plan) in [(source, false), (base, true)] {
+            for (path, content) in &self.forge.object(commit).expect("pinned tree").tree {
+                if (path.as_ref() == b".goal" || path.starts_with(b".goal/")) == plan {
+                    files.push(raw::File { path: path.clone(), content: content.clone() });
+                }
+            }
+        }
+        let merge = (before != source).then_some(source);
+        let head = forge::commit_tree(
+            &mut self.forge,
+            &self.forge_env.limits,
+            before,
+            merge,
+            files.into_boxed_slice(),
+            b"prepared",
+        )
+        .expect("scripted head fits");
+        self.admit_attempt(&crate::changes::branch_name(branch), (job, 1), Some(before), head);
+        self.send_attempt_push(raw::Git::Push { branch: branch.into(), commit: head, expected: Some(before) });
+        head
     }
 
     /// Admit the sealed copy/offer facts through the same decision as a worker push.
@@ -2779,6 +2826,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
         top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
+        top::Stored::GoalPlan(row) => top::Key::GoalPlan { goal: row.goal },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },

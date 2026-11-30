@@ -826,7 +826,7 @@ fn pass_brief_lists_ctl_cases_first_and_opens_a_ctl_session() {
     let mut run = world.start(baseline(), &[Agent::Case, Agent::Never]);
     run.tick();
     land(&mut run, 2, 7);
-    run.git.file_at(2, "temper/docs/help/reference/ctl-task.md", b"# Tasks");
+    run.git.file_at(2, "temper/crates/temper-docs/help/reference/ctl-task.md", b"# Tasks");
     world.installable_build(2);
     run.tick();
     world
@@ -886,7 +886,7 @@ fn ctl_only_pass_brief_lists_the_same_walkable_chains_as_triage() {
     let mut run = world.start(baseline(), &[Agent::Empty, Agent::Never]);
     run.tick();
     land(&mut run, 2, 7);
-    run.git.file_at(2, "temper/docs/help/reference/ctl-task.md", b"# Task");
+    run.git.file_at(2, "temper/crates/temper-docs/help/reference/ctl-task.md", b"# Task");
     for (name, lines) in [
         ("ctl-root", "check\nctl task list\n"),
         ("ctl-child", "after ctl-root\ncheck\nctl task list\n"),

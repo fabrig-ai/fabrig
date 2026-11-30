@@ -1121,8 +1121,7 @@ fn reference_person_settings() -> Vec<jig_domain_core::settings::Item> {
     use jig_client::contract as c;
     let limits = temper_client_tools::limits::tools();
     let mut file: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../../docs/examples/reference/settings.json"))
-            .expect("reference settings");
+        serde_json::from_slice(temper_docs::reference::SETTINGS.as_bytes()).expect("reference settings");
     let entries = file["items"].as_array_mut().expect("items");
     entries.retain(|item| item["setting"]["kind"] != "landing-rule" && item["setting"]["kind"] != "template-goal");
     for item in entries {
@@ -1211,7 +1210,7 @@ fn reference_person_defaults() -> jig_domain_core::settings::Defaults {
 
 fn reference_person_authority(authority: &mut jig_domain_authority::Authority) {
     use jig_domain_authority::Executor;
-    let recipe = include_str!("../../../../../docs/examples/reference/README.md")
+    let recipe = temper_docs::reference::README
         .split_once("cat > reference-authority.json <<'JSON'\n")
         .expect("recipe")
         .1

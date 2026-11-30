@@ -91,6 +91,7 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::UpdateIndex { .. }
         | Command::Add
         | Command::DiffPaths { .. }
+        | Command::GoalTree { .. }
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::CommitTree { .. } => Some(temper_worker_domain_checkout::git::Kind::Commit),
@@ -103,7 +104,8 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::Version
         | Command::Clean
         | Command::UpdateCounts { .. }
-        | Command::DeleteCounts => None,
+        | Command::DeleteCounts
+        | Command::Project(_) => None,
         Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };

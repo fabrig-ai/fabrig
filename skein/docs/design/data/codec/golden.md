@@ -58,11 +58,13 @@
     its generated code computes.
     On a difference it fails, saying how to write both again, which
     the same test does when `SKEIN_CODEGEN_WRITE=1` asks it to. The test
-    reads the owner's schema and the family's codec crate (`README.md`, section 2),
-    writing the code where it reads it;
+    runs in the crate holding the generated code, reading the schema
+    texts beside it (`README.md`, section 2), and writes the code where
+    it reads it;
   - **the bounds file,** `bounds/<stem>.bounds` in the directory of the
-    test world whose drift test checks the family
-    (`skein/tests/codec/bounds/sample.bounds`; jig's shared
+    package whose drift test checks the family
+    (`skein/crates/skein-oauth-codec/bounds/oauth.bounds`,
+    `skein/tests/codec/bounds/sample.bounds`; jig's shared
     `jig/tests/codec-families.rs` keeps its families' in
     `jig/tests/bounds/`; skein's fixtures that keep versions in their
     names, `every-v3.bounds`), is
@@ -81,8 +83,10 @@
     top-level record's decoder over arbitrary bytes, and over the
     fixed-rule values with bytes changed, cut or grown. It never panics,
     and what decodes encodes back to the same bytes;
-  - **memory:** each owner's suite includes `skein/testing/codec-memory.rs`
-    by relative path, test code outside any crate. This harness holds
+  - **memory:** each owner's suite depends on `skein-codec-memory`
+    (`skein/testing/skein-codec-memory`), with its counting allocator
+    installed, so that a change to the harness reruns exactly its users.
+    This harness holds
     the choice of limits under the test's cap, the largest clamp
     `Limits::at_most` (`README.md`, section 4) fits under it, the family
     check over all roots, and the round trip; a root's bounds at the
@@ -96,8 +100,10 @@
 - **Each text once.** An owner exports each family's current text as a
   public constant, `SCHEMA`, or `<STEM>_SCHEMA` where it owns several,
   a split schema's parts concatenated; jig's and temper's stores export
-  theirs in `STORE_FAMILIES` and `OWNER_SET`. Tests name a text by it,
-  never by its file.
+  theirs in `STORE_FAMILIES` and `OWNER_SET`. Where a codec crate holds
+  the text (`README.md`, section 2), the codec crate exports it under
+  that name and the owner re-exports it at its own path. Tests name a
+  text by it, never by its file.
 - **No generated tests.** The generator writes no tests and no crate
   keeps a `tests/generated` target: a field's round trip, bounds and
   refusals are its kind's, which `every` and the generic decoder's

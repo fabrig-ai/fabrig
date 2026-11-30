@@ -59,6 +59,9 @@ all. Then temper's:
    - `landing-prepare.md`: preparing candidates, rounds and merge trains.
    - `landing-proof.md`: keys, receipts and proof by dispatch.
    - `landing-turn.md`: the landing turn and its trains.
+   - `landing-share.md`: a change's share, from its way: which waiting
+     units may share a landing, how many changes it holds, and each
+     member's own combine in the prepare.
    - `landing-search.md`: a red round of several units narrowed by
      prefixes: probes at unit boundaries, the blamed unit repaired, the
      green prefix landed and the units above it in the next round.
@@ -128,7 +131,7 @@ all. Then temper's:
 temper's engine
 temper-engine-domain                       the root (root.md)
 ├── jig-domain-core                        jig's core and its children (jig's domain/engine.md)
-├── temper-engine-domain-forge             the forge connector's top (forge.md)
+├── temper-engine-domain-forge             the forge connector's top (forge/README.md)
 │   ├── temper-engine-domain-forge-vocabulary  what crosses the top's edge (forge/README.md, section 3)
 │   ├── skein-forge-client                 the working set, keeping up, fresh reads, the request budget, effects' keys, write lanes (skein's forge-client.md)
 │   ├── temper-engine-domain-forge-change  the change procedure and the landing queues

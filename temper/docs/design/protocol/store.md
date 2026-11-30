@@ -289,6 +289,22 @@ configuration/limits.md).
   final answer is taken; erased with the project, not with its home.
   Bounded by `judge_projects`, 64 files of
   at most 524,288 bytes in all per row, and 1,024 bytes of refusal words.
+- **A goal's plan** (`../domain/forge/goal-plan.md`, 7): 54 `GoalPlan`,
+  keyed `GoalPlan { goal }`, the goal's task. One row for the goal, the
+  repository by its forge and id, the commit, and its state: `reading`,
+  or `kept` with at most 32 `GoalPlanFile`, each a name of at most 128
+  bytes and its bytes, at most 65,536 each and 262,144 in all, and
+  `left`, a count. Its `Value` variant is `goal_plan`, named
+  `temper.goal-plan` for the census. Written as `reading` in the
+  decision that asks it, then whole as `kept`; erased in the decision
+  that unnames the goal's task and with its repository's release.
+  One per goal, bounded by `tasks` as family 4's kept rows are. Beside it, family 3's
+  `Hold` gains `dot_goal`, `unrecorded`, `goal` or `project`
+  (`../domain/forge/goal-plan.md`, 2), and the change's row (families 47
+  and 48) gains `source`, `source_head`, `prepared_base` and
+  `goal_base_released`, and its hold causes `GoalBase`
+  (`../domain/forge/goal-plan.md`, 4 and 5), each added with its default
+  or appended.
 - **The landing history** (`../domain/landing-history.md`, 4.1): 127
   `HistoryProject`, keyed by the project, its next event's number, the
   events kept, `whole_since`, its hours' marks, the change being swept
@@ -315,8 +331,8 @@ configuration/limits.md).
   row last, after every row that names it: families 1 and 3; 4, the
   repository taken out of a row and a row left with none erased; 5 to
   11, 9 being the merges its changes recorded; 13, 14, 15 (an adopted
-  outcome naming it), 21, 23 and 24 (under any project); 28, 29, 30 and
-  41; and 46 to 48, a change's red passes and two parts in one page. A
+  outcome naming it), 21, 23 and 24 (under any project); 28, 29, 30, 41
+  and 54; and 46 to 48, a change's red passes and two parts in one page. A
   project's deletion erases the project's own rows of families 20, 24,
   31, 34, 36 to 39, 41, 42 and 50 with it, and its families 127 to 131 by
   its history's sweep. Kept on purpose: families 16, 18, 25 to 27, 35,

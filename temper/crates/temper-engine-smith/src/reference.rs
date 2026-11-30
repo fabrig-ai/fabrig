@@ -13,7 +13,7 @@ use crate::{
     json::{self, Value},
 };
 
-/// The reference page `host-tools`, whole, as docs/help/reference holds it
+/// The reference page `host-tools`, whole, as `temper-docs`' `help/reference/` holds it
 /// (protocol/documentation.md, 8).
 pub fn reference(out: &mut Writer) -> Result<(), Overflow> {
     render(&SPECS, out)

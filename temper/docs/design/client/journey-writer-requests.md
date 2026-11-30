@@ -12,9 +12,8 @@ lets the refresh drop the request.
   `temper-client-walk print`; it lands as its sources, and the writer
   prints its pages after the landing (`journey-writer.md`, section 2).
 - **The refresh goes by the print** (`web/journeys.md`, 7):
-  `look-refresh.sh`, which runs the journeys tool's `look-refresh`
-  command as the writer's script runs `writer` (`journey-writer.md`, section 4), reads
-  PRINTED, the value of the newest valid
+  `cargo run --locked --quiet -p temper-client-journeys --
+  look-refresh` reads PRINTED, the value of the newest valid
   `Printed:` trailer in topological order among every commit reachable
   from `origin/main`, not its first-parent line alone: a print reaches
   main as its own commit, as a merge's second parent made by hand, or
@@ -52,14 +51,13 @@ lets the refresh drop the request.
 
 ### 1.1 The comparison
 
-`scripts/look-compare.sh NAME C`, beside `look-refresh.sh`, run by
-whoever lands the request NAME in the landing's own tree, C the
-request's commit on `docs/look/NAME` (`web/look-requests.md`, 3 and
-7). It runs `cargo run --locked --quiet --manifest-path ROOT/Cargo.toml
--p temper-client-journeys -- look-compare NAME C` as `look-refresh.sh`
-runs `look-refresh` (`journey-writer.md`, section 4): the command (`../testing/tools.md`, 2)
-asks for each effect as a value, a child with its arguments or a
-file, and decides on the answer. Its words go to stderr as
+Whoever lands request NAME runs `scripts/look-compare.sh NAME C` in
+the landing's own tree, C the request's commit on `docs/look/NAME`
+(`web/look-requests.md`, 3 and 7). It runs `cargo run --locked --quiet
+--manifest-path ROOT/Cargo.toml -p temper-client-journeys -- look-compare
+NAME C`. Like the journeys binary's `look-refresh` command, it asks
+for each effect as a value, a child with its arguments or a file, and
+decides on the answer. Its words go to stderr as
 `look-compare: WHY`, and its exit is the script's. It starts no
 browser, terminal or box, so a plan runs it. Its rows are the
 account's evidence; the account's judgement stays the landing's
