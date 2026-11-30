@@ -1432,6 +1432,33 @@ class Changes(unittest.TestCase):
         (self.root / 'Cargo.toml').write_text(manifest % ('"a", "b"', '2', 'b = { path = "b" }'))
         self.assertTrue(PRE.root_manifest_moves_more(self.root, self.env, base, self.root))
 
+    def test_nextest_changes_reach_every_package_only_for_close_inputs(self):
+        config = ('nextest-version = "0.9.100"\n'
+                  '[test-groups]\nexample = { max-threads = 2 }\n'
+                  '[profile.default]\nslow-timeout = { period = "6s" }\n'
+                  '[[profile.default.overrides]]\nfilter = "kind(test)"\npriority = 10\n'
+                  '[profile.fuzzy]\nglobal-timeout = "645s"\n'
+                  '[profile.campaign-jig]\nretries = 1\n')
+        path = self.root / '.config/nextest.toml'
+        path.parent.mkdir()
+        path.write_text(config)
+        self.git('add', '.config/nextest.toml')
+        self.git('commit', '-qm', 'nextest config')
+        base = self.git('rev-parse', 'HEAD')
+        for change, head, wide in (
+            ('campaign', config.replace('retries = 1', 'retries = 2'), False),
+            ('comment', config + '# A comment\n', False),
+            ('default', config.replace('"6s"', '"5s"'), True),
+            ('default override', config.replace('priority = 10', 'priority = 20'), True),
+            ('fuzzy', config.replace('"645s"', '"640s"'), True),
+            ('test groups', config.replace('max-threads = 2', 'max-threads = 1'), True),
+            ('top-level key', config.replace('"0.9.100"', '"0.9.101"'), True),
+            ('invalid TOML', 'not toml [', True),
+        ):
+            with self.subTest(change=change):
+                path.write_text(head)
+                self.assertIs(PRE.nextest_moves_close(self.root, self.env, base, self.root), wide)
+
     def test_skipped_entries_are_not_seeded(self):
         work = self.root.parent / 'work'
         subprocess.run(['git', 'init', '-q', str(work)], env=self.env, check=True, capture_output=True)
