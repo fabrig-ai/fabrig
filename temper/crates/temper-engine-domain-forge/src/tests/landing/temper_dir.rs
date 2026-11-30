@@ -406,9 +406,14 @@ fn a_missing_ci_workflow_holds_the_covered_change_at_the_candidate() {
     let workflow_reads: Vec<_> = turn
         .reads
         .iter()
-        .filter_map(|read| match read {
-            Read::File { head, path, .. } if path.ends_with(b"/workflows") => Some((*head, path.as_ref())),
-            _ => None,
+        .filter_map(|read| {
+            if let Read::File { head, path, .. } = read
+                && path.ends_with(b"/workflows")
+            {
+                Some((*head, path.as_ref()))
+            } else {
+                None
+            }
         })
         .collect();
     assert_eq!(workflow_reads, [(turn.candidate, b".forgejo/workflows".as_slice())]);
