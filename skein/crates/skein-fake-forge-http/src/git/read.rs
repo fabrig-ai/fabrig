@@ -213,15 +213,7 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
             let m = object(doc, 0, &[b"repository", b"branch"], &[])?;
             Ok(Call::Branch { repository: string(doc, m.at(0)?, strings)?, branch: string(doc, m.at(1)?, strings)? })
         }
-        Name::Objects => {
-            let m = object(doc, 0, &[b"commits"], &[])?;
-            let entries = array(doc, m.at(0)?, limits.documents.inner)?;
-            let mut commits = List::with_capacity(entries.len());
-            for at in entries.into_boxed() {
-                commits.push(number(doc, at)?).expect("sized commits");
-            }
-            Ok(Call::Objects { commits: commits.into_boxed() })
-        }
+        Name::Objects => objects_call(doc, limits.documents.inner),
         Name::Commit | Name::Merge | Name::CommitTree => {
             let required: &[&[u8]] = if name == Name::Merge {
                 &[b"parent", b"tree", b"message", b"merge_parent"]
@@ -260,6 +252,15 @@ pub(super) fn call(doc: &Document, name: Name, limits: &Limits) -> Result<Call, 
             Ok(Call::Ancestor { ancestor: number(doc, m.at(0)?)?, commit: number(doc, m.at(1)?)? })
         }
     }
+}
+fn objects_call(doc: &Document, max_commits: u32) -> Result<Call, ()> {
+    let m = object(doc, 0, &[b"commits"], &[])?;
+    let entries = array(doc, m.at(0)?, max_commits)?;
+    let mut commits = List::with_capacity(entries.len());
+    for at in entries.into_boxed() {
+        commits.push(number(doc, at)?).expect("sized commits");
+    }
+    Ok(Call::Objects { commits: commits.into_boxed() })
 }
 fn parents(doc: &Document, m: &Members) -> Result<Parents, ()> {
     Ok(Parents {
