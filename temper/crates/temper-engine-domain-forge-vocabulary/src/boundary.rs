@@ -2122,7 +2122,17 @@ pub struct CiEvidence {
 
 /// The landing check's evidence at the observed head and base.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum TemperDirEvidence {
+pub struct TemperDirEvidence {
+    pub check: TemperDirCheck,
+    pub sign_off: bool,
+}
+
+impl TemperDirEvidence {
+    pub const UNCOVERED: Self = Self { check: TemperDirCheck::Uncovered, sign_off: false };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TemperDirCheck {
     Uncovered,
     Pending,
     Passed {

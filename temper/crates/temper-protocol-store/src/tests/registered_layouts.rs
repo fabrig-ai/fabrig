@@ -134,8 +134,9 @@ fn a_landing_layout_without_hook_ceiling_defaults_to_an_hour() {
     landing_layout_defaults(" hook_timeout_max_seconds: u32 = 3600");
 }
 #[test]
-fn a_landing_layout_without_temper_dir_sign_off_defaults_to_off() {
-    landing_layout_defaults(" temper_dir_sign_off: bool = false");
+fn a_landing_layout_without_temper_dir_sign_off_defaults_to_on() {
+    assert!(temper_engine_domain_forge_vocabulary::settings::ProjectLanding::default().temper_dir_sign_off);
+    landing_layout_defaults(" temper_dir_sign_off: bool = true");
 }
 #[test]
 fn a_landing_layout_without_copy_bounds_reads_the_defaults() {

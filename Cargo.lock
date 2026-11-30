@@ -7260,8 +7260,9 @@ dependencies = [
 name = "temper-engine-domain-room"
 version = "0.0.0"
 dependencies = [
- "jig-domain-core",
+ "jig-domain-core-vocabulary",
  "jig-domain-tasks",
+ "jig-test-profile",
  "skein-lib",
 ]
 
@@ -7959,6 +7960,7 @@ dependencies = [
  "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
+ "jig-domain-people",
  "jig-domain-tasks",
  "jig-protocol-config-fixtures",
  "jig-test-profile",
@@ -7968,6 +7970,7 @@ dependencies = [
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-limits",
+ "temper-engine-domain-room",
  "temper-engine-domain-store",
  "temper-limits-fixtures",
 ]
@@ -8629,6 +8632,7 @@ dependencies = [
  "skein-scratch",
  "skein-toml",
  "temper-charter-set",
+ "temper-engine-domain-room",
  "temper-protocol-hooks",
  "temper-protocol-reaches",
  "temper-protocol-ways",
@@ -8870,6 +8874,7 @@ dependencies = [
  "temper-protocol-records",
  "temper-protocol-records-forge",
  "temper-protocol-store",
+ "temper-protocol-temper-dir",
  "temper-protocol-worker-wire",
  "temper-reference-settings",
  "temper-service-core",

@@ -12,7 +12,7 @@ use crate::{Domain, Kind, Limits, Request, Stored};
 const GITHUB: &[u8] = Workflows::GitHub.directory();
 const FORGEJO: &[u8] = Workflows::Forgejo.directory();
 
-fn directories(kind: Kind) -> Workflows {
+pub(crate) fn directories(kind: Kind) -> Workflows {
     match kind {
         Kind::GitHub => Workflows::GitHub,
         Kind::Forgejo => Workflows::Forgejo,

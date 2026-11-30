@@ -1239,7 +1239,7 @@ fn passed_evidence(
         readback_owed: false,
         nearest_write: None,
         touched: forge::Touched::UNKNOWN,
-        temper_dir: forge::TemperDirEvidence::Uncovered,
+        temper_dir: forge::TemperDirEvidence::UNCOVERED,
         prior,
         head: Some(head),
         base_tip,

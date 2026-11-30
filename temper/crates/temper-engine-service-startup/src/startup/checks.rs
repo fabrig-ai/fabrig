@@ -20,11 +20,15 @@ fn charter_path(engine: &config::Engine, index: usize) -> Path {
     name.put(number.as_bytes()).expect("setting number counted");
     Path::root().member(&name.finish())
 }
-/// Each default charter passes both room checks before the core admits work
-/// (temper/docs/design/domain/agent/room.md, 4.1).
-pub fn room(engine: &config::Engine, host: domain::room::HostPart, problems: &mut Problems) {
+/// Each default charter passes both room checks with its resolved models before
+/// the core admits work (temper/docs/design/domain/agent/room.md, 4.1).
+pub fn room(engine: &config::Engine, run_bytes: u32, host: domain::room::HostPart, problems: &mut Problems) {
+    // Temper supplies the core's run_bytes from its journal carrier.
+    let limits = jig_domain_core::Limits { run_bytes, ..engine.limits.core };
     for (index, charter) in engine.charters.iter().enumerate() {
-        if let Err(refusal) = host.check(charter) {
+        if let Some(charter) = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits)
+            && let Err(refusal) = host.check(&charter)
+        {
             problems.push(charter_path(engine, index), What::Half(crate::startup::EngineWhat::Room(refusal)));
         }
     }

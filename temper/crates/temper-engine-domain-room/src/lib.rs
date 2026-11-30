@@ -6,9 +6,17 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use jig_domain_core::{Charter, ToolFamilies};
-use jig_domain_tasks::{REASON_NAMES, Reasons};
+use jig_domain_core_vocabulary::{Charter, ToolFamilies};
+use jig_domain_tasks::Reasons;
 use skein_lib::{Decimal, Writer};
+
+mod settings;
+pub use settings::{LimitChange, ModelLimits, RUN_BYTES_SETTING, carried_charter, journal_run_bytes, settings_refusal};
+#[cfg(test)]
+mod tests;
+mod wake;
+use wake::Joined;
+pub use wake::{Measure, WAKES, Wake, WakeRoom, whole_room};
 
 /// A run's least brief room (temper/docs/design/domain/agent/tools.md).
 pub const BRIEF_ROOM: u64 = 2_048;
@@ -70,18 +78,11 @@ pub struct HostPart {
     pub floor: Cost,
 }
 
-/// The fixed part's first failing measure (domain/agent/room.md, 4.3).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Measure {
-    Owned,
-    Encoded,
-}
-
 /// A fixed part past its allowance or leaving less than the brief's floor.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Unfit {
     pub charter: u32,
-    pub wake: Reasons,
+    pub wake: Wake,
     pub measure: Measure,
     pub bytes: u64,
     pub allowance: u64,
@@ -110,6 +111,7 @@ impl Refusal {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Short {
     pub charter: u32,
+    pub wake: Wake,
     /// Zero where the non-brief part alone passes the bound.
     pub room: u64,
     pub bound: u64,
@@ -139,23 +141,16 @@ impl HostPart {
         floor: Cost::ZERO,
     };
 
-    /// Fixed parts, declarations and the instructions with every charter part joined,
-    /// with each enabled family.
+    /// Fixed parts, declarations and the selected instructions, with each enabled family.
     #[must_use]
-    pub fn non_brief(&self, charter: &Charter) -> u64 {
+    pub fn non_brief(&self, charter: &Charter, reasons: Reasons) -> u64 {
+        self.rendered(charter, Joined::of(&charter.policy.instructions, &charter.parts, reasons))
+    }
+
+    fn rendered(&self, charter: &Charter, joined: Joined) -> u64 {
         let policy = &charter.policy;
         let mut bytes = self.fixed.rendered.saturating_add(self.declarations(charter).rendered);
-        let mut instructions = skein_lib::len_u64(policy.instructions.len());
-        let mut newline = policy.instructions.ends_with(b"\n");
-        for part in &charter.parts {
-            instructions = instructions.saturating_add(2).saturating_add(skein_lib::len_u64(part.instructions.len()));
-            newline = part.instructions.is_empty() || part.instructions.ends_with(b"\n");
-        }
-        if instructions != 0 {
-            bytes = bytes.saturating_add(instructions);
-            // Smith ends the joined literal instructions with a blank line.
-            bytes = bytes.saturating_add(if newline { 1 } else { 2 });
-        }
+        bytes = bytes.saturating_add(joined.bytes).saturating_add(joined.tail);
         for (enabled, cost) in [
             (policy.inspect, self.inspect),
             (policy.modify, self.modify),
@@ -176,7 +171,7 @@ impl HostPart {
                 bytes = bytes.saturating_add(match rest {
                     0 => 0,
                     1 => 4,
-                    _ => 2,
+                    2.. => 2,
                 });
             }
             bytes = bytes.saturating_add(skein_lib::len_u64(b".\n".len()));
@@ -184,10 +179,12 @@ impl HostPart {
         bytes
     }
 
-    /// The host bound less the non-brief part, zero at or past the bound.
+    /// The least rendered brief room across the two wakes, zero at or past the bound.
     #[must_use]
     pub fn room(&self, charter: &Charter) -> u64 {
-        self.bound.unwrap_or(u64::MAX).saturating_sub(self.non_brief(charter))
+        let [first, later] = WAKES;
+        let non_brief = self.non_brief(charter, first.reasons()).max(self.non_brief(charter, later.reasons()));
+        self.bound.unwrap_or(u64::MAX).saturating_sub(non_brief)
     }
 
     /// Costs offered at the widest authority, without instructions or models.
@@ -217,20 +214,18 @@ impl HostPart {
         cost
     }
 
-    /// Owned and encoded costs on one wake, including resumable parts as standing sessions read them.
-    /// The rendered cost retains its separate all-parts admission rules.
+    /// All three costs on a set of reasons, including resumable parts as standing sessions read them.
     #[must_use]
-    pub fn on_wake(&self, charter: &Charter, wake: Reasons) -> Cost {
-        let mut cost = self.common_fixed(charter).plus(part_cost(charter, wake));
-        cost.rendered = self.non_brief(charter);
+    pub fn on_wake(&self, charter: &Charter, reasons: Reasons) -> Cost {
+        let joined = Joined::of(&charter.policy.instructions, &charter.parts, reasons);
+        let mut cost = self.fixed_without_words(charter).plus(word_cost(joined.bytes));
+        cost.rendered = self.rendered(charter, joined);
         cost
     }
 
-    // Only the selected parts differ between wake reasons. Keep rendered
-    // pricing separate: it charges every part, regardless of the wake.
-    fn common_fixed(&self, charter: &Charter) -> Cost {
+    fn fixed_without_words(&self, charter: &Charter) -> Cost {
         let policy = &charter.policy;
-        let mut bytes = skein_lib::len_u64(policy.instructions.len());
+        let mut bytes = 0_u64;
         let mut cost = self.fixed.plus(self.declarations(charter));
         for model in core::iter::once(&policy.model).chain(policy.alternatives.iter()) {
             bytes = bytes.saturating_add(skein_lib::len_u64(model.name.len()));
@@ -252,27 +247,19 @@ impl HostPart {
         for _ in &policy.alternatives {
             cost = cost.plus(self.model);
         }
-        cost.plus(Cost { rendered: 0, owned: bytes, encoded: bytes })
+        cost.plus(word_cost(bytes))
     }
 
-    /// Refuse the largest wake in the first failing measure, with ties in Reasons' order.
+    /// Refuse the largest fixed part, with the first wake winning ties.
     pub fn check_fixed(&self, charter: &Charter) -> Result<(), Unfit> {
-        let common = self.common_fixed(charter);
-        let mut owned = (Reasons::FIRST, common.owned);
-        let mut encoded = (Reasons::FIRST, common.encoded);
-        if !charter.parts.is_empty() {
-            for bit in 0..Reasons::ALL.0.count_ones() {
-                let wake = Reasons(1_u32.checked_shl(bit).expect("known reason bits fit"));
-                let cost = common.plus(part_cost(charter, wake));
-                if cost.owned > owned.1 {
-                    owned = (wake, cost.owned);
-                }
-                if cost.encoded > encoded.1 {
-                    encoded = (wake, cost.encoded);
-                }
-            }
-        }
-        for (measure, (wake, bytes)) in [(Measure::Owned, owned), (Measure::Encoded, encoded)] {
+        let common = self.fixed_without_words(charter);
+        let [first, later] = WAKES;
+        let first_cost = common.plus(word_cost(first.word_bytes(&charter.policy.instructions, &charter.parts)));
+        let later_cost = common.plus(word_cost(later.word_bytes(&charter.policy.instructions, &charter.parts)));
+        let owned = largest(first, first_cost.owned, later, later_cost.owned);
+        let encoded = largest(first, first_cost.encoded, later, later_cost.encoded);
+        let fixed = [(Measure::Owned, owned, self.floor.owned), (Measure::Encoded, encoded, self.floor.encoded)];
+        for (measure, (wake, bytes), _) in fixed {
             if bytes > self.allowance {
                 return Err(Unfit {
                     charter: charter.number,
@@ -284,9 +271,7 @@ impl HostPart {
                 });
             }
         }
-        for (measure, (wake, bytes), floor) in
-            [(Measure::Owned, owned, self.floor.owned), (Measure::Encoded, encoded, self.floor.encoded)]
-        {
+        for (measure, (wake, bytes), floor) in fixed {
             if self.allowance.saturating_sub(bytes) < floor {
                 return Err(Unfit { charter: charter.number, wake, measure, bytes, allowance: self.allowance, floor });
             }
@@ -297,8 +282,13 @@ impl HostPart {
     /// Without a local agent there is no rendered bound to check.
     pub fn check_rendered(&self, charter: &Charter) -> Result<(), Short> {
         let Some(bound) = self.bound else { return Ok(()) };
-        let room = self.room(charter);
-        if room < BRIEF_ROOM { Err(Short { charter: charter.number, room, bound }) } else { Ok(()) }
+        for wake in WAKES {
+            let room = bound.saturating_sub(self.non_brief(charter, wake.reasons()));
+            if room < BRIEF_ROOM {
+                return Err(Short { charter: charter.number, wake, room, bound });
+            }
+        }
+        Ok(())
     }
 
     /// Both checks at settings entrances and over configured and restored charters at startup.
@@ -313,13 +303,11 @@ impl HostPart {
     }
 }
 
-fn part_cost(charter: &Charter, wake: Reasons) -> Cost {
-    let mut bytes = 0_u64;
-    for part in &charter.parts {
-        if part.on.meets(wake) {
-            bytes = bytes.saturating_add(2).saturating_add(skein_lib::len_u64(part.instructions.len()));
-        }
-    }
+fn largest(first: Wake, first_bytes: u64, later: Wake, later_bytes: u64) -> (Wake, u64) {
+    if later_bytes > first_bytes { (later, later_bytes) } else { (first, first_bytes) }
+}
+
+const fn word_cost(bytes: u64) -> Cost {
     Cost { rendered: 0, owned: bytes, encoded: bytes }
 }
 
@@ -330,16 +318,18 @@ impl Short {
         let charter = Decimal::of(u64::from(self.charter));
         let room = Decimal::of(self.room);
         let bound = Decimal::of(self.bound);
-        let parts: [&[u8]; 7] = [
+        let parts: [&[u8]; 9] = [
             b"charter ",
             charter.as_bytes(),
-            b" leaves its brief ",
+            b" on a ",
+            self.wake.name(),
+            b" wake leaves its brief ",
             room.as_bytes(),
             b" bytes of its host part's ",
             bound.as_bytes(),
             b"; it needs at least 2,048",
         ];
-        words(&parts, &[1, 3, 5])
+        words(&parts, &[1, 5, 7])
     }
 }
 
@@ -350,16 +340,8 @@ impl Unfit {
         let charter = Decimal::of(u64::from(self.charter));
         let bytes = Decimal::of(self.bytes);
         let allowance = Decimal::of(self.allowance);
-        let mut wake = b"first".as_slice();
-        for name in REASON_NAMES {
-            if Reasons::named(name) == Some(self.wake) {
-                wake = name;
-            }
-        }
-        let measure: &[u8] = match self.measure {
-            Measure::Owned => b"owned",
-            Measure::Encoded => b"encoded",
-        };
+        let wake = self.wake.name();
+        let measure = self.measure.name();
         if self.floor != 0 {
             let left = Decimal::of(self.allowance.saturating_sub(self.bytes));
             let floor = Decimal::of(self.floor);
