@@ -354,6 +354,29 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     meaning.
   - **The agent's own text stays** where it is read whole: the thing's
     page, and Overturn, which quotes the question back.
+- **A question it can't answer yet is deferred**
+  (`../../draft/deferred-questions.md`, 9; jig's
+  `domain/tasks/deferrals.md`, 3). Charter 5 is the goal's agent's and
+  its coordinator's alike, so its words say it once, in its part for
+  questions (its `coordinator` file), which every run a question wakes
+  reads: its first, and a seen question's reminder and a met deferral,
+  whose entries carry the `question` reason (jig's
+  `domain/tasks/deferrals.md`, 5): "A question you can't answer yet:
+  defer it, with `message`'s `defer` form to its asker, naming what you
+  wait for (the answer to the question you passed up, a task, or a
+  time) and why. Never leave a question open without answering or
+  deferring it." Beside it, *Dependency failures* has a question whose
+  dependency's delivery was refused deferred until that dependency
+  ends, in place of a subscription to it, since the deferral's watch is
+  one, and answered only once it has landed. fabrig's implementer's
+  "Never keep a question open, or call `wait` with nothing asked, to
+  stay alive" (`temper/docs/charters/fabrig/implementer.md`) stays: it
+  is about the implementer's own questions. The lines are measured on
+  charter 5's and charter 2's first wakes, with fabrig's lines over the
+  stock, against the brief's floor (`room.md`, 4.3), and no bound or
+  floor moves for them: where they don't fit, charter 5's files give up
+  words their tools or other lines already say, as for the headline
+  above, and drop no rule.
 - **No security boundary:** an agent can change what a check runs
   (smith's `domain/run-delivery.md`, 1.1); the landing's CI and its authority's
   requirements guard what lands on main.
