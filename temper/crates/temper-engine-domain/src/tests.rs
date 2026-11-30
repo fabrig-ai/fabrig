@@ -31,6 +31,7 @@ mod decided_facts;
 mod dismiss;
 mod documents;
 mod forge_route;
+mod forge_task_facts;
 pub(crate) mod guides;
 mod history;
 mod looked;

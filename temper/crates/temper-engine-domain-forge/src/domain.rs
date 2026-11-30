@@ -5,6 +5,7 @@
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
 mod fresh_change;
 mod taking;
+mod task_facts;
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use skein_lib::{Duration, Env, List, Map, Queue, Set, Token};
@@ -397,6 +398,7 @@ pub struct Domain {
     /// Last saved held or repairing step; callers can update the change row before saving.
     pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
+    task_facts: task_facts::Facts,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
     /// Progress parts awaiting the restore fit barrier.
@@ -1272,6 +1274,7 @@ impl Domain {
             changes: Map::with_capacity(l.changes),
             change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
+            task_facts: task_facts::Facts::new(),
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
             steps: Map::with_capacity(l.changes),
