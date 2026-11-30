@@ -247,7 +247,11 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
                 work,
             })
             .expect("one entry per requester task");
-        if goal.is_none() && row.tracked.is_some() && !crate::gathering::executor(row.executor) {
+        // A gathering is the subject of its own closer, not of its other delegates.
+        if goal.is_none()
+            && row.tracked.is_some()
+            && (!crate::gathering::executor(row.executor) || row.closer == Some(task.number))
+        {
             goal = Some(goal_context(row));
         }
         // A chat serves the whole subtree of its directly requested delegate.
@@ -274,6 +278,8 @@ fn goal_context(row: &TaskRecord) -> GoalContext {
         phase: row.phase.clone(),
         parked_result: row.parked_result.clone(),
         closer: row.closer,
+        tasks_left: tasks_left(row).unwrap_or(0),
+        ended_delegates: row.ended_delegates,
     }
 }
 
@@ -285,6 +291,7 @@ fn delegates(domain: &Domain, task: &TaskRecord) -> Box<[DelegateState]> {
         delegates
             .push(DelegateState {
                 task: *child,
+                spec: row.spec.clone(),
                 executor: row.executor,
                 contract: row.contract.clone(),
                 phase: row.phase.clone(),
