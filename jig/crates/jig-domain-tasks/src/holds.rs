@@ -5,14 +5,14 @@
     clippy::result_large_err,
     reason = "bounded owner refusal keeps exact revision and capacity facts inline instead of allocating on refusal"
 )]
-use crate::domain::{Domain, publish, record, task_mut};
+use crate::domain::{Domain, Task, publish, record, task_mut};
 use crate::{
     HoldKind, Holding, IdleBound, Limits, Name, New, Party, Phase, PoolSlots, Problem, Refusal, Request, ResourceKind,
     Stored, Taken, TaskRecord, Was,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::resources::Ask;
-use skein_lib::{Env, List, Queue, Set, Token};
+use skein_lib::{Env, List, Map, Queue, Set, Token};
 
 /// Key for one connector-defined resource kind.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -771,14 +771,70 @@ pub(crate) fn restored_claims(domain: &Domain, connector: u16) -> Box<[Ask]> {
     claims.into_boxed()
 }
 
-pub(crate) fn recipes_moved(domain: &Domain, row: &TaskRecord, out: &mut Queue<Request>) {
-    let mut told_here = Set::with_capacity(u32::try_from(row.holdings.len()).expect("bounded holds"));
+/// The first published holder facts changed in a task decision. A hold's owner is
+/// fixed by its placement number, so comparing `placed` covers `placed_person` too.
+#[derive(Hash, Debug)]
+pub(crate) struct HolderFacts {
+    phase: Phase,
+    placed: Option<u64>,
+    closer: Option<u64>,
+}
+
+pub(crate) fn observe_move(changed: &mut Map<u64, HolderFacts>, live: &Task) {
+    let Some(before) = live.published.as_deref() else { return };
+    let row = &live.record;
+    if row.holdings.is_empty()
+        || (before.phase == row.phase && before.placed == row.placed && before.closer == row.closer)
+        || changed.contains_key(&row.number)
+    {
+        return;
+    }
+    let facts = HolderFacts { phase: before.phase.clone(), placed: before.placed, closer: before.closer };
+    changed.insert(row.number, facts).expect("one baseline per changed holder");
+}
+
+pub(crate) fn flush_moves(domain: &mut Domain, was_ready: bool, output_start: u32, out: &mut Queue<Request>) {
+    if domain.holder_changes.is_empty() {
+        return;
+    }
+    let changed = core::mem::replace(&mut domain.holder_changes, Map::uncapped());
+    if !was_ready {
+        return;
+    }
+    // A taking gets the final context when routed. A release must not be followed
+    // by a refresh, even if the same connector owns another resource of the task.
+    let mut covered = Set::with_capacity(u32::MAX);
+    for request in out.iter().skip(skein_lib::usize_of(output_start)) {
+        if let Request::Taken { task, holdings } = request {
+            for holding in holdings {
+                cover(&changed, &mut covered, *task, name(holding).connector);
+            }
+        } else if let Request::HoldReleased { task, resource } = request {
+            cover(&changed, &mut covered, *task, resource.connector);
+        }
+    }
+    for (&task, before) in &changed {
+        if let Some(row) = record(domain, task)
+            && (before.phase != row.phase || before.placed != row.placed || before.closer != row.closer)
+        {
+            holder_moved(domain, row, &mut covered, out);
+        }
+    }
+}
+
+fn cover(changed: &Map<u64, HolderFacts>, covered: &mut Set<(u64, u16)>, task: u64, connector: u16) {
+    if changed.contains_key(&task) {
+        covered.insert((task, connector)).expect("subset of this decision's connector notices");
+    }
+}
+
+pub(crate) fn holder_moved(domain: &Domain, row: &TaskRecord, covered: &mut Set<(u64, u16)>, out: &mut Queue<Request>) {
     let task = row.number;
     for holding in &row.holdings {
         let connector = name(holding).connector;
-        if told(domain, row, holding) && told_here.insert(connector).expect("at most one connector per holding") {
-            let context = domain.task_context(task).expect("recipe move has its live member's facts");
-            out.push(Request::ResourceNotice { connector, ask: Ask::HoldRecipesMoved { task, context } });
+        if told(domain, row, holding) && covered.insert((task, connector)).expect("at most one entry per hold") {
+            let context = domain.task_context(task).expect("moved holder is live");
+            out.push(Request::ResourceNotice { connector, ask: Ask::HolderMoved { task, context } });
         }
     }
 }

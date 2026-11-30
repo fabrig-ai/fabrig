@@ -7,9 +7,10 @@ use crate::{
         host::{Assemble, Channel, Down},
     },
 };
+use jig_domain_contract::{Ask, Connector, resources};
 use jig_domain_fleet as fleet;
 use jig_domain_link as wire;
-use skein_lib::{Env, Queue, ReplyTo, Token};
+use skein_lib::{Env, Queue, ReplyTo, Set, Token};
 
 /// Outputs that still need the hosts' state after the batch has been selected.
 #[derive(Hash, Debug)]
@@ -48,21 +49,54 @@ pub(crate) fn emit(core: &mut Core, env: &Env<Limits>, batch: Queue<Output>, out
     if batch.is_empty() {
         return;
     }
+    let output_start = out.len();
+    let mut moved = Set::with_capacity(u32::MAX);
     let mut pending = Queue::uncapped();
-    emit_batch(core, batch, &mut pending, out);
+    emit_batch(core, batch, &mut pending, &mut moved, out);
     for _ in 0..env.limits.routes {
         let Some(event) = pending.pop() else { break };
         let batch = crate::routing::step(core, env, event);
-        emit_batch(core, batch, &mut pending, out);
+        emit_batch(core, batch, &mut pending, &mut moved, out);
     }
     assert!(pending.is_empty(), "host continuations finish in one decision");
+    finish_holder_moves(core, output_start, moved, out);
 }
 
-fn emit_batch(core: &mut Core, mut batch: Queue<Output>, pending: &mut Queue<CoreEvent>, out: &mut Queue<Request>) {
+fn emit_batch(
+    core: &mut Core,
+    mut batch: Queue<Output>,
+    pending: &mut Queue<CoreEvent>,
+    moved: &mut Set<(u64, u16)>,
+    out: &mut Queue<Request>,
+) {
     for _ in 0..batch.len() {
         match batch.pop().expect("core output count") {
+            Output::Port(Request::Ask(
+                Connector(connector),
+                Ask::Resources(resources::Ask::HolderMoved { task, .. }),
+            )) => {
+                moved.insert((task, connector)).expect("subset of this decision's connector notices");
+            }
             Output::Port(value) => out.push(value),
             Output::Host(work) => translate(core, work, pending, out),
+        }
+    }
+}
+
+// Several child task decisions can land in one engine decision. In particular,
+// closing can settle synchronously, in which case only the release goes out.
+fn finish_holder_moves(core: &Core, output_start: u32, mut moved: Set<(u64, u16)>, out: &mut Queue<Request>) {
+    if moved.is_empty() {
+        return;
+    }
+    for request in out.iter().skip(skein_lib::usize_of(output_start)) {
+        if let Request::Ask(Connector(connector), Ask::Resources(resources::Ask::HoldReleased { task, .. })) = request {
+            moved.remove(&(*task, *connector));
+        }
+    }
+    for &(task, connector) in &moved {
+        if let Some(context) = core.tasks.task_context(task) {
+            out.push(Request::Ask(Connector(connector), Ask::Resources(resources::Ask::HolderMoved { task, context })));
         }
     }
 }

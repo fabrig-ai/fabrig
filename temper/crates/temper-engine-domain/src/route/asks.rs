@@ -568,7 +568,7 @@ pub(super) fn connector_ask(
                 domain.forge.resource_claimed(resource, context);
             }
         }
-        Ask::Resources(resources::Ask::HoldRecipesMoved { context, .. }) => {
+        Ask::Resources(resources::Ask::HolderMoved { context, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.holder_recipes_moved(context);
             }

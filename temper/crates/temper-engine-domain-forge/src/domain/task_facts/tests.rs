@@ -61,7 +61,7 @@ fn moved_recipes_replace_the_context_for_all_the_tasks_holdings() {
     let after = copy_context(HOLDER, 2, 20);
     tell(&mut d, resources::Ask::HoldTaken { task: HOLDER, resource: held.clone(), context: before.clone() });
     tell(&mut d, resources::Ask::HoldClaimed { task: HOLDER, resource: claimed, context: before });
-    tell(&mut d, resources::Ask::HoldRecipesMoved { task: HOLDER, context: after.clone() });
+    tell(&mut d, resources::Ask::HolderMoved { task: HOLDER, context: after.clone() });
     assert_eq!(d.resource_holder_context(&held), Some(after.as_ref()));
     tell(&mut d, resources::Ask::HoldReleased { task: HOLDER, resource: held });
     assert_eq!(d.copy_holders(after.project, env().limits.name_bytes).as_slice(), [after.as_ref()]);

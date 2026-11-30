@@ -160,8 +160,9 @@ pub enum Ask {
     HoldTaken { task: u64, resource: Name, context: Box<RunContext> },
     /// Notification: a task declared a write holding it has not yet taken; no answer.
     HoldClaimed { task: u64, resource: Name, context: Box<RunContext> },
-    /// Notification: the recipes of a holder or claimant moved, once per task and connector; no answer.
-    HoldRecipesMoved { task: u64, context: Box<RunContext> },
+    /// Notification: a holder or claimant's recipes, phase, placement (`placed`,
+    /// `placed_person`) or closer moved, once per task and connector; no answer.
+    HolderMoved { task: u64, context: Box<RunContext> },
     /// Notification: a task released a taken hold or an untaken claim; no answer.
     HoldReleased { task: u64, resource: Name },
     /// Same-step answer to `Up::TaskContexts`, in the batch's order. The batch limit is

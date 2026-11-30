@@ -99,7 +99,7 @@ fn resource(d: &mut Domain, env: &Env<Limits>, ask: resources::Ask, out: &mut Qu
         }
         resources::Ask::HoldTaken { resource, context, .. } => d.resource_taken(resource, context),
         resources::Ask::HoldClaimed { resource, context, .. } => d.resource_claimed(resource, context),
-        resources::Ask::HoldRecipesMoved { context, .. } => d.holder_recipes_moved(context),
+        resources::Ask::HolderMoved { context, .. } => d.holder_recipes_moved(context),
         resources::Ask::HoldReleased { task, resource } => d.resource_released(&resource, task),
         resources::Ask::TaskContexts { .. }
         | resources::Ask::TaskHold { .. }

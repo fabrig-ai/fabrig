@@ -270,7 +270,7 @@ fn hold_notices(out: &Queue<Request>) -> impl Iterator<Item = (Connector, &resou
                 ask @ (resources::Ask::Hold { .. }
                 | resources::Ask::HoldTaken { .. }
                 | resources::Ask::HoldClaimed { .. }
-                | resources::Ask::HoldRecipesMoved { .. }
+                | resources::Ask::HolderMoved { .. }
                 | resources::Ask::HoldReleased { .. }
                 | resources::Ask::WriterTaken { .. }
                 | resources::Ask::WriterFreed { .. }),
@@ -508,11 +508,27 @@ fn a_recipe_move_tells_the_holder_connector_once() {
         &mut out,
     );
     let mut notices = hold_notices(&out);
-    let Some((DECLARER, resources::Ask::HoldRecipesMoved { task: ROOT, context })) = notices.next() else {
+    let Some((DECLARER, resources::Ask::HolderMoved { task: ROOT, context })) = notices.next() else {
         panic!("expected the moved holder facts: {out:?}");
     };
     assert_recipe_facts(context, ROOT, &recipes);
     assert!(notices.next().is_none(), "one notice to the holding connector, none to any other");
+}
+
+#[test]
+fn a_phase_move_reaches_the_resource_connector_once() {
+    let (mut engine, env, _, _) = take_recipe_hold();
+    let mut out = Queue::uncapped();
+    let why = ops::Hold::Effects;
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Connector(DECLARER, Up::Resources(resources::Up::Hold { fence: None, task: ROOT, why, source: None })),
+        &mut out,
+    );
+    let context = engine.core().tasks.task_context(ROOT).expect("held task");
+    assert_eq!(context.phase, ops::Phase::Held { was: ops::Was::Active(ops::Active::Due), why, source: None });
+    assert_hold_notices(&out, &[(DECLARER, resources::Ask::HolderMoved { task: ROOT, context })]);
 }
 
 #[test]

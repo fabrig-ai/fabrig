@@ -183,7 +183,8 @@ pub enum Ask {
     Made { context: Box<RunContext> },
     /// Notification: a message was admitted to the task; no answer.
     Messaged { context: Box<RunContext>, word: Box<Word> },
-    /// Notification: the task took a hold or its hold revision moved; `context.phase` names why.
+    /// Notification: the task took a hold, its hold revision moved, or its placement moved
+    /// while it stayed held. `context.phase` names why.
     Held { context: Box<RunContext> },
     /// Notification: the task was released from its hold; no answer.
     Released { context: Box<RunContext> },

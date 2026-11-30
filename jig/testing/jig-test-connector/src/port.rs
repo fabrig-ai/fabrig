@@ -524,7 +524,7 @@ fn resource_ask(
         | resources::Ask::HoldReleased { .. }
         | resources::Ask::TaskContexts { .. }
         | resources::Ask::HoldClaimed { .. }
-        | resources::Ask::HoldRecipesMoved { .. }
+        | resources::Ask::HolderMoved { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }

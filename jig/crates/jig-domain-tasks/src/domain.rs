@@ -102,6 +102,7 @@ pub struct Domain {
     pub(crate) escalation_alarms: Deadlines<u64>,
     pub(crate) escalation_holders: Map<(u64, u64), ()>,
     pub(crate) hold_alarms: Deadlines<u64>,
+    pub(crate) holder_changes: Map<u64, crate::holds::HolderFacts>,
     pub(crate) hold_kinds: Map<crate::holds::KindKey, crate::HoldKind>,
     pub(crate) resource_access: Map<crate::holds::ResourceKey, crate::ResourceAccess>,
     pub(crate) resource_access_full: bool,
@@ -350,6 +351,7 @@ impl Domain {
             escalation_alarms: Deadlines::with_capacity(limits.tasks),
             escalation_holders: Map::with_capacity(limits.tasks),
             hold_alarms: Deadlines::with_capacity(limits.tasks),
+            holder_changes: Map::uncapped(),
             hold_kinds: Map::with_capacity(limits.hold_kinds),
             resource_access: Map::with_capacity(limits.resource_reports),
             resource_access_full: false,
@@ -809,6 +811,7 @@ pub fn step_with_charters(
     out: &mut Queue<Request>,
 ) {
     let output_start = out.len();
+    let was_ready = domain.ready();
     let held = crate::settings::before(domain);
     match event {
         Event::CloseProject { project } => crate::close_project::close_project(domain, project, out),
@@ -1309,6 +1312,7 @@ pub fn step_with_charters(
     crate::questions::flush(domain, env, output_start, out);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
+    crate::holds::flush_moves(domain, was_ready, output_start, out);
 }
 
 /// The deadline that admission and wait records use, including time spent suspended.
@@ -1374,6 +1378,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::questions::flush(domain, env, output_start, out);
     crate::settings::released(domain, held, out);
     crate::stuck::request_review(domain, out);
+    crate::holds::flush_moves(domain, true, output_start, out);
 }
 
 /// Changed connector facts wake an idle procedure or survive its pending step.
@@ -1619,6 +1624,10 @@ pub(crate) fn publish_claim(
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
     };
     let became_held = held.is_some() && (task.observed_hold != held || source_changed);
+    let held_placement_moved = match &task.published {
+        Some(before) => held.is_some() && before.placed != task.record.placed,
+        None => false,
+    };
     let unavailable = crate::run::ends::for_record(&task.record).blocks_claims()
         || match task.record.phase {
             Phase::Held { .. } | Phase::Closing(_) | Phase::Ended(_) => true,
@@ -1638,7 +1647,7 @@ pub(crate) fn publish_claim(
     if closing {
         notice(domain, number, Notice::Closing, out);
     }
-    if became_held {
+    if became_held || held_placement_moved {
         notice(domain, number, Notice::Held, out);
     }
     crate::grace::schedule(domain, env, number);
@@ -1703,7 +1712,9 @@ pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     crate::escalation::refresh_holder(domain, env, number);
     crate::questions::index(domain, number);
     crate::stuck::refresh(domain, number);
-    let task = task_mut(domain, number).expect("published task is live");
+    let id = *domain.names.get(&number).expect("published task is named");
+    let task = domain.tasks.get_mut(id).expect("published task is live");
+    crate::holds::observe_move(&mut domain.holder_changes, task);
     save_cold(task, out);
     crate::account_holds::changed(task, out);
     crate::changed::observe(task, env.wall);
