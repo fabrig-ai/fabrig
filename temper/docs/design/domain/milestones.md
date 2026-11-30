@@ -93,6 +93,18 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   the same.
 - **Its maker** is its requester, the party whose `Create` made it.
   Whoever adds goals, a maintainer among them, never changes it.
+- **Or a chat** (`../../draft/one-door.md`, 5): a milestone its person
+  started by accepting a chat's offer for an exit whose start is a
+  gathering (`copies/offers.md`, 3.3) is made beneath the chat, a work
+  started there (jig's `domain/tasks/recipes.md`, 3): its requester and
+  maker the chat, its funder the person who accepted, its name the
+  offer's title and its words the offer's description. Its goals are
+  those the chat cut in the offer's goals file (`copies/offers.md`,
+  2.1), each made at that accept with its title, words, budget and the
+  goals it waits for, and it is whole once they are made (6).
+  `milestones::facts`' `maker` is then the chat, a task, and `temper ctl
+  milestone show` says `made by task T for person P`. A goal added later
+  is another offer's work, never this milestone's.
 
 ## 4. Its goals
 
@@ -166,12 +178,21 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
 - **A milestone made by the deployment** has no person: its goals'
   questions wait in its inbox and `decided` writes no row, as for any
   task requester with no person.
+- **A milestone a chat made:** its goals' questions pass it to the chat
+  and wait with the chat for its person, who answers them (jig's
+  `domain/tasks/gatherings.md`, 4); `decided` judges for the chat's
+  person, as for a goal a chat calls (`forge/attention.md`, section 5,
+  *The caller's person*). Its escalations and proposals pass it and the
+  chat to that person. Once the chat is closed, the milestone is the
+  person's own (`copies/README.md`, 5), and its goals ask them as any
+  milestone's maker.
 
 ## 6. Its end
 
 - **Whole** is its maker's word that every goal is in: jig's
   `Conclude`, kept for good as its document's `concluded`. Whole can't
-  be undone.
+  be undone. A chat's milestone is said whole by its person's accept,
+  once its goals are made (`copies/offers.md`, 3.3).
 - **It ends done** in the decision where it is whole, no goal of it
   lives and it is not held: at `Conclude` with no live goal, or when its
   last live goal ends. Its report's words are jig's,

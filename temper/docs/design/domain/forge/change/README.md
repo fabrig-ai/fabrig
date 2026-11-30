@@ -205,6 +205,14 @@ or, where it holds no `.temper/hooks/`, the project's `close_job`
 hook's path an earlier engine's closer wrote where its read found one,
 is read as no parameter and never written.
 
+The documents a change was handed, by an accept of a chat's offer for a
+way taking `documents` (`../../copies/offers.md`, 3.2), are bytes
+parameter 22, `TASK:COMMIT`, the chat and the commit of its documents
+the offer keeps: each of the change's agent runs reads them read-only
+(`../../documents/README.md`, 5). A value in another form refuses the
+change's start as a malformed parameter; without it the change reads
+no handed documents.
+
 The red landing a change repairs is carried as bytes parameter 12, its merge
 commit as 40 or 64 lowercase hexadecimal digits. The start keeps it with the
 change; a value outside that text form refuses the start as a malformed

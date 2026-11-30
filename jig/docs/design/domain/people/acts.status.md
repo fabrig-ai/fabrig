@@ -1,7 +1,8 @@
 # acts: status
 
-2026-11-27. Where the tree's code lags or departs from [acts.md](acts.md).
+2026-11-30. Where the tree's code lags or departs from [acts.md](acts.md).
 
+- **Not yet:** 1, the `Delegate` row: a batch carrying recipes, a work started beneath the task, funded by the party; 3, the `Close` row: the delegates its person funds moved to them, where every delegate is cancelled [in flight: change 26510].
 
 
 - **Not yet:** 1: a connector's refusal for its own full table of

@@ -348,7 +348,11 @@ as well, every time.
   recipe, the call's repository, branch, words and dependencies added;
   and the change an accepted offer opens, from the change text the
   offer keeps, rooted at the person and made along no edge
-  (`../copies/offers.md`, 3).
+  (`../copies/offers.md`, 3.1). A delegate exit's accepted offer starts
+  its way's work as a start does, from the way's recipes resolved at the
+  accept, but beneath the chat: a work of its own, along no edge of the
+  chat's, requested by the chat and funded by the person
+  (`../copies/offers.md`, 3.2; jig's `domain/tasks/recipes.md`, 3).
   The creation's own values (3) go over the template's, and jig admits
   it only along an edge, within `at_most`, counting the creator's
   children of that recipe, live and ended
