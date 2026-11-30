@@ -140,7 +140,7 @@ and adds to them is `places.md`.
   ctl account list --until usable
   ctl way list --project Hello
   ctl chat start --project Hello --as-allowed --key qa-copy-chat "Add a copy note to hello."
-  ctl task show 1 --until replied --timeout 300
+  ctl task show 1 --until offered --timeout 300
   ctl task accept 1 1 --as-allowed --key qa-copy-accept
   check
   ctl change show 2 --until landed --timeout 900
@@ -151,7 +151,8 @@ and adds to them is `places.md`.
   Task 1 is the chat, started with no `--template`, so it holds a copy
   of `work/hello` (`../../domain/copies/README.md`, 2). Its first turn
   writes `notes/copy.txt` and delivers it, offer 1, for the stock `land`;
-  `task accept` opens change 2, the person's, from that offer's commit,
+  the walk waits until offer 1 is kept, which may come after the chat's
+  reply (`../../client/ctl/tools-waiting.md`, `offered`); `task accept` opens change 2, the person's, from that offer's commit,
   and it lands into `main` after CI, with no review
   (`../../domain/copies/offers.md`, 3). Its check waits for that
   landing, reads it, and reads the chat's copy, its offer landed. Its
