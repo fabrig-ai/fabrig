@@ -1,8 +1,11 @@
 # goal: status
 
-2026-11-28. Where the tree's code lags or departs from [goal.md](goal.md).
+2026-11-30. Where the tree's code lags or departs from [goal.md](goal.md).
 
 
+- **Not yet:** 2, *The goal's words*, and 3, *The goal's words*: the page reads
+  a goal's last `Draft:` and `Chat:` lines by its own code, and Start goal
+  writes them after the words [in flight: change 25249].
 - **Not yet:** 3, *From a landed draft*: no landed draft opens the sheet,
   and no `started` is sent [in flight: change 664].
 - **Departs:** 3: a party whose `me` gives the project no creating bound still
