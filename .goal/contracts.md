@@ -220,8 +220,9 @@ The kit's scripted workers grow, in `jig_fake_workers`' own terms (it
 names no task type), and the kit translates:
 
 - **A script picks its assignments:** a script may name the assignments it
-  takes by bytes the assignment's brief holds (its charter or spec words,
-  as the engine's `host::Down::Assign` carries them); such a script is
+  takes by what the engine's `host::Down::Assign` carries (its `charter`
+  number, or bytes its brief's or spec's words hold; the change building
+  this picks the least that `ops`'s roles and temper's stories need); such a script is
   taken by every assignment that matches, a resumed one among them. One
   naming none is taken once, in order, as before.
 - **A resumed run continues:** an assignment carrying a transcript resumes
