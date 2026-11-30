@@ -284,10 +284,11 @@ connector says what they apply to, by its kinds in its declaration
 
 The core tells the connector each hold taken and released on one of
 its resources, and each writer slot taken and freed, naming the task
-and the resource, in the decision that makes it, so the connector knows
-its resources' holders without reading the core (`engine/peers.md`,
-5.2). A holdings ask carries what the judgement reads of the batch
-member and its tree (its parent's lineage and the resource's holder).
+and the resource, in the decision that makes it, and at its
+restoration each one standing (section 14), so the connector knows its
+resources' holders without reading the core (`engine/peers.md`, 5.2).
+A holdings ask carries what the judgement reads of the batch member's
+tree (its parent's lineage); a resource's holder the connector knows.
 Whether a writer slot is ready is the core's to judge when the
 connector asks for it.
 

@@ -25,8 +25,9 @@ The jig change for this section: the contract's `RunContext` (`jig/crates/jig-do
 
 The jig change for this section, in `jig/crates/jig-domain-contract/src/resources.rs` and the core's holds' routes:
 
-- `resources::Ask` tells the connector each hold taken and released on its resources and each writer slot taken and freed, naming the task, the resource and, for a writer, the entry (`Hold` stays the taking).
-- The holdings asks (`Holdings`, `DelegateHoldings`, `ProcedureHoldings`) carry, per member, its parent's lineage (the chain of requesters to its root) and, per resource it names, the task holding it now.
+- `resources::Ask` tells the connector each hold taken and released on its resources and each writer slot taken and freed, naming the task, the resource and, for a writer, the entry (`Hold` stays the taking). At its restoration, after `lifecycle::Ask::Restore` and before anything else is asked of it, each hold and writer slot standing on its resources is told once, as taken. So the connector knows each of its resources' holders from these alone (decided 2026-11-30, on task 27165's question 256065: no snapshot per ask, since jig doesn't interpret a resource's parameters and the notifications already keep the connector's record current).
+- The holdings asks (`Holdings`, `DelegateHoldings`, `ProcedureHoldings`) carry, per member, its parent's lineage (the chain of requesters to its root); the holder of a resource the member names the connector takes from its own record.
+- A writer slot restored for a projection is told with its goal: `projections::Up::Outbox`, in-process, carries the goal or task it settles for, as `effects::Up::Outbox` carries its task (same decision); no stored or sent layout changes.
 - `Up::Resources` taking a writer slot is judged by the core as `effect_writer_ready` judges it today, refused with why; no connector checks it ahead.
 
 ## 4. Calls, application requests and hosting
