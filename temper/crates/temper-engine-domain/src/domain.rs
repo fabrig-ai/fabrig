@@ -126,7 +126,7 @@ pub struct Domain {
     pub(crate) restored_commits: Option<u64>,
     pub(crate) brief_connectors: Map<Token, BriefConnector>,
     pub(crate) brief_document_titles: Map<u64, Box<[Box<[u8]>]>>,
-    pub(crate) run_workspaces: Map<(u64, Token), forge_route::RunWorkspace>,
+    pub(crate) run_workspaces: Map<(u64, Token), forge_route::WorkspacePlan>,
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
     pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
     pub(crate) claimed_runs: Map<u64, crate::link::Run>,

@@ -16,7 +16,7 @@ use temper_engine_domain_forge_change as forge_change;
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
     let core::Claimed { task, attempt, project, workspace, requester, run } = claimed;
-    let (workspace, workstream) = take_workspace(domain, task, &workspace);
+    let (workspace, workstream, dropped_design) = take_workspace(domain, task, &workspace);
     match run {
         core::ClaimedRun::Agent { mut assignment, saved, settled_parts, unrendered, kinds, version } => {
             crate::link::keep_run(
@@ -36,7 +36,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
                 check_timeout: forge_route::check_timeout(domain, task, requester),
-                sections: take_sections(domain, task, brief),
+                sections: take_sections(domain, task, brief, dropped_design),
                 saved: forge_route::saved_tags(&saved, domain.config.forge_connector)
                     .expect("task saved names were admitted by the root"),
                 workspace,
@@ -102,13 +102,13 @@ fn call_records(
     records.into_boxed()
 }
 
-fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64) {
+fn take_workspace(domain: &mut Domain, task: u64, workspace: &[parts::PartRef]) -> (crate::ForgeWorkspace, u64, bool) {
     match workspace {
-        [] => (crate::ForgeWorkspace::default(), task),
+        [] => (crate::ForgeWorkspace::default(), task, false),
         [part] => {
             assert_eq!(part.connector, domain.config.forge_connector, "only the forge plans a workspace");
             let kept = domain.run_workspaces.remove(&(task, part.part)).expect("forge retains the claimed workspace");
-            (kept.workspace, kept.workstream)
+            (kept.run.workspace, kept.run.workstream, kept.dropped_design)
         }
         [_, _, ..] => unreachable!("one workspace from the forge"),
     }
@@ -167,7 +167,12 @@ fn retire_connector(domain: &mut Domain, task: u64, section: Token) {
 }
 
 /// Turn the engine's ordered brief into owned assignment sections, charging it once.
-pub(crate) fn take_sections(domain: &mut Domain, task: u64, brief: Box<[GatherPlaced]>) -> Box<[BriefSection]> {
+pub(crate) fn take_sections(
+    domain: &mut Domain,
+    task: u64,
+    brief: Box<[GatherPlaced]>,
+    dropped_design: bool,
+) -> Box<[BriefSection]> {
     let mut sections = List::with_capacity(u32::try_from(brief.len()).expect("bounded brief sections"));
     for placed in brief {
         let section = match placed {
@@ -194,7 +199,10 @@ pub(crate) fn take_sections(domain: &mut Domain, task: u64, brief: Box<[GatherPl
                 }
             }
         };
-        sections.push(section).expect("one section per placed input");
+        // The Home section from a design plan describes delivery, not inspection.
+        if !dropped_design || section.kind != BriefKind::Forge(ForgeBriefKind::Home) {
+            sections.push(section).expect("at most one section per placed input");
+        }
     }
     drop(domain.brief_document_titles.remove(&task));
     domain.hold_bytes(crate::budget::section_bytes(sections.as_slice()));

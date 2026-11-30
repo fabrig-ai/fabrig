@@ -35,10 +35,10 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         return;
     }
     let design = match &workspace {
-        Some(workspace) if !workspace.designs.is_empty() => {
+        Some(workspace) if !workspace.run.designs.is_empty() => {
             let mut dot_goal = forge::DotGoal::Unrecorded;
             if let Some(home) = domain.forge.home(context.project) {
-                for branch in &workspace.designs {
+                for branch in &workspace.run.designs {
                     if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
                         dot_goal = domain.forge.dot_goal(branch);
                         break;
@@ -52,9 +52,9 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     let mut documents = None;
     let workspace = match workspace {
         Some(workspace) => {
-            let document_brief = if let Some(item) = &workspace.workspace.documents {
+            let document_brief = if let Some(item) = &workspace.run.workspace.documents {
                 Some((
-                    forge_route::documents::directory_index(&workspace.workspace.repositories),
+                    forge_route::documents::directory_index(&workspace.run.workspace.repositories),
                     if item.writable {
                         None
                     } else {
@@ -84,8 +84,9 @@ fn keep_workspace(
     domain: &mut Domain,
     env: &Env<Limits>,
     task: u64,
-    mut workspace: forge_route::RunWorkspace,
+    mut plan: forge_route::WorkspacePlan,
 ) -> Option<parts::Items> {
+    let workspace = &mut plan.run;
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     for name in &workspace.names {
         holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
@@ -103,7 +104,7 @@ fn keep_workspace(
     }
     let token = domain.fresh_part();
     let items = parts::Items {
-        optional: Box::new([]),
+        optional: ::core::mem::replace(&mut plan.optional_writes, Box::new([])),
         guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
         token,
         size: workspace.size,
@@ -111,7 +112,7 @@ fn keep_workspace(
         holds: holds.into_boxed(),
         credentials: credentials.into_boxed(),
     };
-    let inserted = domain.run_workspaces.insert((task, token), workspace);
+    let inserted = domain.run_workspaces.insert((task, token), plan);
     assert!(inserted.expect("one part per live task").is_none(), "one workspace per token");
     Some(items)
 }

@@ -190,6 +190,7 @@ fn a_missing_document_section_is_titled_with_its_document() {
             brief::GatherPlaced::Missing { connector: 0, kind: DOCUMENT_KINDS, why: brief::GatherMissing::Failed },
             brief::GatherPlaced::Missing { connector: 0, kind: DOCUMENT_KINDS + 1, why: brief::GatherMissing::Late },
         ]),
+        false,
     );
     for (section, (title, why)) in completed.iter().zip([
         (b"org/rules docs/rules.md".as_slice(), brief::GatherMissing::Failed),

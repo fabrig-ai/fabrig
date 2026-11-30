@@ -374,24 +374,24 @@ pub(crate) fn watch_names(
     Some(names.into_boxed())
 }
 
-pub(crate) fn claim_names(
-    domain: &Domain,
+fn claim_names(
+    forge: &forge::Domain,
     limits: &Limits,
     task: u64,
     writes: &[forge::Name],
     designs: &[forge::Name],
 ) -> Option<Box<[forge::Name]>> {
     let mut names = List::with_capacity(limits.forge.resources_per_task);
-    if let Some(existing) = domain.forge.names(task) {
+    if let Some(existing) = forge.names(task) {
         for name in existing {
             names.push(name.clone()).ok()?;
         }
     }
     for group in [writes, designs] {
         for write in group {
-            let unpublished = match domain.forge.hold(write) {
-                Some(hold) => match domain.forge.change(hold.task) {
-                    Some(row) => domain.forge.branch_head(write).is_none() && row.change.last_head.is_none(),
+            let unpublished = match forge.hold(write) {
+                Some(hold) => match forge.change(hold.task) {
+                    Some(row) => forge.branch_head(write).is_none() && row.change.last_head.is_none(),
                     None => false,
                 },
                 None => false,
@@ -788,6 +788,94 @@ pub(crate) struct RunWorkspace {
     pub names: Box<[forge::Name]>,
     pub designs: Box<[forge::Name]>,
     pub own_holds: Box<[forge::Name]>,
+}
+
+/// One retained workspace and its skippable branch pushes (jig/docs/design/domain/engine/preparation.md, 3–4).
+#[derive(Hash, Debug)]
+#[expect(clippy::partial_pub_fields, reason = "only the forge claim route applies the pending choices")]
+pub(crate) struct WorkspacePlan {
+    pub run: RunWorkspace,
+    pub(super) optional_writes: Box<[parts::OptionalWrite]>,
+    pushes: Box<[OptionalPush]>,
+    pub dropped_design: bool,
+}
+
+#[derive(Hash, Debug)]
+struct OptionalPush {
+    repository: u32,
+    name: forge::Name,
+    own_hold: bool,
+}
+
+impl WorkspacePlan {
+    pub(crate) fn required(run: RunWorkspace) -> Self {
+        Self { run, optional_writes: Box::new([]), pushes: Box::new([]), dropped_design: false }
+    }
+
+    fn select_pushes(&mut self, resources: u32, optional: &[bool]) -> Option<()> {
+        if self.pushes.len() != optional.len() {
+            return None;
+        }
+        if optional.is_empty() {
+            return Some(());
+        }
+        let mut names = List::from_boxed(core::mem::replace(&mut self.run.names, Box::new([])));
+        names.raise(resources);
+        let mut own_holds = List::from_boxed(core::mem::replace(&mut self.run.own_holds, Box::new([])));
+        own_holds.raise(resources);
+        let mut dropped_designs = List::with_capacity(resources);
+        for (choice, keep) in core::mem::replace(&mut self.pushes, Box::new([])).into_iter().zip(optional) {
+            let repository = self.run.workspace.repositories.get_mut(skein_lib::usize_of(choice.repository))?;
+            if *keep {
+                if choice.own_hold {
+                    own_holds.push(choice.name.clone()).ok()?;
+                }
+                if !self.run.designs.contains(&choice.name) {
+                    names.push(choice.name).ok()?;
+                }
+            } else {
+                if self.run.designs.contains(&choice.name) {
+                    dropped_designs.push(choice.name).ok()?;
+                    if let Some(documents) = &self.run.workspace.documents
+                        && documents.writable
+                        && documents.provider == repository.provider
+                    {
+                        self.run.workspace.documents = None;
+                    }
+                }
+                inspect_only(repository);
+            }
+        }
+        self.run.names = names.into_boxed();
+        self.run.own_holds = own_holds.into_boxed();
+        if !dropped_designs.is_empty() {
+            let mut designs = List::with_capacity(resources);
+            for name in core::mem::replace(&mut self.run.designs, Box::new([])) {
+                if !dropped_designs.as_slice().contains(&name) {
+                    designs.push(name).ok()?;
+                }
+            }
+            self.dropped_design = designs.is_empty();
+            self.run.designs = designs.into_boxed();
+        }
+        Some(())
+    }
+}
+
+fn inspect_only(repository: &mut crate::ForgeRepository) {
+    // A design writer may merge a saved run head into g. An inspector just reads g
+    // (or the explicitly selected saved branch).
+    if repository.delivers
+        && let crate::ForgeStart::Base(_) | crate::ForgeStart::Merge { .. } = repository.start
+    {
+        let branch = repository.landing.take().expect("design delivery lands into its goal branch");
+        repository.start = crate::ForgeStart::Branch(branch);
+    }
+    repository.delivers = false;
+    repository.push = None;
+    repository.save = None;
+    repository.landing = None;
+    repository.pin = None;
 }
 
 /// Translate committed tracked-task facts into one bounded issue projection.
@@ -1360,14 +1448,14 @@ pub(super) fn workspace_disabled(policy: parts::WorkspacePolicy) -> bool {
 /// Resolve a run's repository tags and change ancestry before asking policy
 /// or taking the connector writer slot.
 #[expect(clippy::too_many_lines, reason = "one claim translates and checks all repository writes and holds")]
-pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<RunWorkspace> {
+pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts::Preparation) -> Option<WorkspacePlan> {
     if let tasks::Executor::Agent { charter: super::trials::TRIAL_CHARTER | STATUS_CHARTER } = context.executor {
-        return Some(status_route::workspace(domain, context.project, context.task));
+        return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(parent) = context.requester
     {
-        return landing_route::prepare_workspace(domain, env, parent, context.project);
+        return Some(WorkspacePlan::required(landing_route::prepare_workspace(domain, env, parent, context.project)?));
     }
     if context.executor == (tasks::Executor::Job { kind: forge::FINISH_KIND }) {
         let tasks::Party::Task(parent) = context.requester else { return None };
@@ -1398,7 +1486,7 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             }]);
             names = Box::new([name]);
         }
-        return Some(RunWorkspace {
+        return Some(WorkspacePlan::required(RunWorkspace {
             size,
             workspace: ForgeWorkspace {
                 documents: None,
@@ -1411,11 +1499,11 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             names,
             designs: Box::new([]),
             own_holds: Box::new([]),
-        });
+        }));
     }
     let modify = if let Some(policy) = context.workspace_policy {
         if workspace_disabled(policy) {
-            return Some(status_route::workspace(domain, context.project, context.task));
+            return Some(WorkspacePlan::required(status_route::workspace(domain, context.project, context.task)));
         }
         policy.modify
     } else {
@@ -1483,6 +1571,8 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
     let mut names = List::with_capacity(env.limits.forge.resources_per_task);
     let mut designs = List::with_capacity(env.limits.forge.resources_per_task);
     let mut own_holds = List::with_capacity(env.limits.forge.resources_per_task);
+    let mut optional_writes = List::with_capacity(env.limits.authority.writes);
+    let mut pushes = List::with_capacity(env.limits.forge.resources_per_task);
     let mut key = context.task;
     for repository in &selected {
         let saved = saved.contains(&forge::tag(repository.provider.forge, repository.provider.repository));
@@ -1495,21 +1585,18 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             tree_branch(repository, root, b's', context.task, None, env.limits.forge.name_bytes)?
         };
         let saved_branch = if saved { Some(save.clone()) } else { None };
-        let mut seed = forge::items::Seed {
+        let seed = forge::items::Seed {
             project: context.project,
-            modify,
+            modify: modify && may_write,
             task: context.task,
             parent,
             repository: repository.provider,
             run_branch,
             saved_branch,
         };
-        let mut item = domain.forge.workspace_item(seed.clone())?;
-        // Only goal design delivery can fall back to a read-only checkout.
-        if item.delivers && item.copy.is_none() && item.push.is_some() && !may_write {
-            seed.modify = false;
-            item = domain.forge.workspace_item(seed)?;
-        }
+        let mut item = domain.forge.workspace_item(seed)?;
+        // Change delegates and copies need their branch to do their work.
+        let skippable = inherited.is_none() && item.copy.is_none();
         let mut push = item.push.take();
         let holder = item.holder;
         if let Some((row, _)) = inherited {
@@ -1523,7 +1610,7 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
         if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
             return None;
         }
-        if inherited.is_none() && !may_write {
+        if skippable && !(modify && may_write) {
             push = None;
         }
         if let Some(branch) = &push {
@@ -1532,6 +1619,7 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
                 repository: repository.provider.repository,
                 what: branch_what(branch, env.limits.forge.name_bytes)?,
             };
+            let mut take_hold = false;
             let held = if holder.is_none()
                 && !item.delivers
                 && unheld_run_branch(domain, &env.limits, root, context.task, repository)?
@@ -1552,17 +1640,44 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
                             return None;
                         }
                     } else {
-                        own_holds.push(name.clone()).ok()?;
+                        take_hold = true;
                     }
                     Some(authority::Writer::Task)
                 }
             };
             if let Some(held) = held {
-                let effect = workspace_effect(domain, &env.limits, repository, &name.what)?;
-                writes.push(authority::Write { effect, held }).ok()?;
-                if item.landing.as_ref() == push.as_ref() {
-                    designs.push(name).ok()?;
+                let Some(effect) = workspace_effect(domain, &env.limits, repository, &name.what) else {
+                    if !skippable {
+                        return None;
+                    }
+                    // A push the authority name cannot fit cannot be offered. The checkout still fits.
+                    let mut checkout = workspace_repository(item, push, save)?;
+                    inspect_only(&mut checkout);
+                    repositories.push(checkout).ok()?;
+                    continue;
+                };
+                let write = authority::Write { effect, held };
+                let design = item.landing.as_ref() == push.as_ref();
+                if skippable {
+                    // A goal's design writers are kept beside its exclusive writer slot.
+                    let slot = if design {
+                        None
+                    } else {
+                        Some(hub_name(domain.config.forge_connector, &name, &env.limits.tasks)?)
+                    };
+                    optional_writes.push(parts::OptionalWrite { write, hold: slot }).ok()?;
+                    pushes
+                        .push(OptionalPush { repository: repositories.len(), name: name.clone(), own_hold: take_hold })
+                        .ok()?;
                 } else {
+                    writes.push(write).ok()?;
+                    if take_hold {
+                        own_holds.push(name.clone()).ok()?;
+                    }
+                }
+                if design {
+                    designs.push(name).ok()?;
+                } else if !skippable {
                     names.push(name).ok()?;
                 }
             }
@@ -1596,7 +1711,7 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             return None;
         }
     }
-    Some(RunWorkspace {
+    let run = RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
             documents: match documents {
@@ -1612,6 +1727,12 @@ pub(crate) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
         names: names.into_boxed(),
         designs: designs.into_boxed(),
         own_holds: own_holds.into_boxed(),
+    };
+    Some(WorkspacePlan {
+        run,
+        optional_writes: optional_writes.into_boxed(),
+        pushes: pushes.into_boxed(),
+        dropped_design: false,
     })
 }
 
@@ -1650,21 +1771,24 @@ fn rerun_bound(domain: &Domain, project: u32) -> Option<u32> {
     }
 }
 
-/// Reconstruct the connector's provisional writer projection from the
-/// assignment only after the hub has durably admitted its writer slots.
-/// Take the forge names and holds in the same decision as the engine's claim.
+/// Take the selected forge names and holds in the same decision as the engine's claim.
 pub(super) fn claim_workspace(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     task: u64,
     part: Token,
+    optional: &[bool],
 ) -> bool {
-    let Some(workspace) = domain.run_workspaces.get(&(task, part)) else { return false };
+    let Some(plan) = domain.run_workspaces.get_mut(&(task, part)) else { return false };
+    if plan.select_pushes(env.limits.forge.resources_per_task, optional).is_none() {
+        return false;
+    }
+    let workspace = &plan.run;
     if workspace.names.is_empty() && workspace.designs.is_empty() {
         return true;
     }
-    let Some(resources) = claim_names(domain, &env.limits, task, &workspace.names, &workspace.designs) else {
+    let Some(resources) = claim_names(&domain.forge, &env.limits, task, &workspace.names, &workspace.designs) else {
         return false;
     };
     let own_holds = workspace.own_holds.clone();
@@ -1695,7 +1819,7 @@ pub(super) fn workspace_claimed(
     attempt: u64,
     part: Token,
 ) {
-    let workspace = &domain.run_workspaces.get(&(task, part)).expect("claimed forge workspace").workspace;
+    let workspace = &domain.run_workspaces.get(&(task, part)).expect("claimed forge workspace").run.workspace;
     let (writes, designs, holders) =
         claimed_writes(domain, env, task, workspace).expect("the claim retains its bounded forge writes");
     let mut copy_turn = None;

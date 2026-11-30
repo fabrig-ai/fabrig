@@ -448,7 +448,8 @@ fn keep_run_workspace(
         designs: Box::new([]),
         own_holds: Box::new([]),
     };
-    domain.run_workspaces.insert((task, part), workspace).unwrap();
+    let plan = crate::route::forge_route::WorkspacePlan::required(workspace);
+    domain.run_workspaces.insert((task, part), plan).unwrap();
     parts::PartRef { connector: domain.config.forge_connector, part, size: 0 }
 }
 
