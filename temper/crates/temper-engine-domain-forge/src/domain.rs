@@ -60,6 +60,7 @@ mod restart_wait;
 mod restore;
 mod room;
 pub(crate) mod temper_dir;
+pub(crate) use restore::room as restore_room;
 pub use restore::{RestoreFit, RestoreRow, RestoreSet, StartLink, adoption_up};
 #[path = "design.rs"]
 mod design;
@@ -424,6 +425,7 @@ pub struct Domain {
     pub(crate) adoptions: Map<Token, adoption::PendingAdoption>,
     pub(crate) application: adoption::State,
     pub(crate) writers: Map<u16, u64>,
+    pub(crate) person_links: crate::link::PersonLinks,
     /// Each forge's git identity, the application credential its runs push
     /// and fetch with (protocol/credentials.md).
     pub(crate) identities: Map<u16, u32>,
@@ -1303,6 +1305,7 @@ impl Domain {
             temper_revisions: crate::temper_revision::State::new(l),
             goal_plans: crate::goal_plan::State::new(l.tasks),
             writers,
+            person_links: crate::link::PersonLinks::new(l.forges, l.bindings),
             identities: credentials,
             stopping: false,
             landing: crate::landing::State::new(l),
@@ -11532,6 +11535,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
             };
             d.repository_makings.insert(row.key.clone(), row).expect("restored making within limits");
         }
+        Stored::PersonLink(row) => d.person_links.restore(row),
         Stored::Forge(record) => {
             make::restore_first(d, &record);
             d.identities.insert(record.number, u32::from(record.number)).expect("restored forge credential fits");
@@ -12772,6 +12776,7 @@ impl Domain {
             }
             RecordKind::RedNumber
             | RecordKind::Forge
+            | RecordKind::PersonLink
             | RecordKind::Landed
             | RecordKind::Binding
             | RecordKind::Setting

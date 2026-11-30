@@ -551,6 +551,35 @@ pub enum LinkNote {
     Cleared,
 }
 
+/// A person's own link, kept independently of a box's link (temper/docs/design/protocol/store.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct PersonLink {
+    pub forge: u16,
+    pub person: u64,
+    pub user: u64,
+    pub at: u64,
+}
+
+/// The result of a person's link decision (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Linking {
+    Linked { was: Option<u64>, from: Option<u64> },
+    Same,
+    Writer,
+    Full,
+    Ended,
+}
+
+/// What a person's link decision notes (temper/docs/design/domain/forge/adoption-person.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum PersonLinkNote {
+    Linked { user: u64 },
+    Replaced { was: u64, user: u64 },
+    Taken { from: u64, user: u64 },
+    Writer { user: u64 },
+    Full { user: u64 },
+}
+
 /// A forge kept in the connector's store (temper/docs/design/protocol/forge/engine.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ForgeRecord {
@@ -567,6 +596,8 @@ pub struct ForgeRecord {
     pub first: Option<FirstIntent>,
     /// The forge's link to a box's person, or none (temper/docs/design/protocol/forge/engine.md, 1).
     pub person: Option<Link>,
+    /// The forge's `OAuth2` application for people's own links, if configured.
+    pub link_client: Option<Box<[u8]>>,
 }
 /// Kept, or ended with removal's answers (temper/docs/design/domain/forge/adoption-connection.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -2300,6 +2331,7 @@ pub enum Stored {
     /// A forge's durable setup and removal state (temper/docs/design/protocol/forge/engine.md, 1; temper/docs/design/domain/forge/adoption-connection.md, 1).
     Forge(ForgeRecord),
     /// The last forge number given (temper/docs/design/protocol/forge/engine.md, 1).
+    PersonLink(PersonLink),
     ForgeNumber {
         last: u16,
     },
@@ -2442,6 +2474,7 @@ pub enum Key {
     Documents { work: u64 },
     PendingDocumentsChange { work: u64, order: u64 },
     PendingOfferDocuments { name: Name, order: u64 },
+    PersonLink { forge: u16, person: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -3827,6 +3860,12 @@ pub enum Request {
     LinkNoted {
         forge: u16,
         note: LinkNote,
+    },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLinkNoted {
+        forge: u16,
+        person: u64,
+        note: PersonLinkNote,
     },
 }
 

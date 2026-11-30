@@ -366,7 +366,16 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     number: 58,
                     root: "Row",
                     variant: Some("pending_offer_documents"),
-                    keys: &[KeyRange { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59] }],
+                    keys: &[KeyRange {
+                        from: &[crate::keys::PENDING_OFFER_DOCUMENTS],
+                        to: &[crate::keys::PERSON_LINK],
+                    }],
+                },
+                ValueType {
+                    number: 59,
+                    root: "Row",
+                    variant: Some("person_link"),
+                    keys: &[KeyRange { from: &[crate::keys::PERSON_LINK], to: &[60] }],
                 },
                 ValueType {
                     number: 41,
@@ -456,7 +465,8 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     to: &[crate::keys::PENDING_OFFER_DOCUMENTS],
                     root: "Row",
                 },
-                Keys { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59], root: "Row" },
+                Keys { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[crate::keys::PERSON_LINK], root: "Row" },
+                Keys { from: &[crate::keys::PERSON_LINK], to: &[60], root: "Row" },
                 Keys { from: &[127], to: &[128], root: "Row" },
                 Keys { from: &[128], to: &[129], root: "Row" },
                 Keys { from: &[129], to: &[130], root: "Row" },

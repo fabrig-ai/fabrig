@@ -80,6 +80,7 @@ pub(crate) fn make(
     d.forge_number = number;
     out.push(Request::Save { record: Stored::ForgeNumber { last: number }, release: None, read_afresh: None });
     let record = ForgeRecord {
+        link_client: None,
         number,
         kind,
         mode,

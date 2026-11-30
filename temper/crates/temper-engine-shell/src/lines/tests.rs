@@ -1289,7 +1289,7 @@ fn restore_history_failures_name_the_task_check_and_place() {
 
 #[test]
 fn refusal_lines_name_the_task_attempt_tool_layer_and_reason() {
-    use temper_engine_domain_forge::LinkNote;
+    use temper_engine_domain_forge::{LinkNote, PersonLinkNote};
     use temper_engine_service::Note;
     for (note, expected) in [
         (
@@ -1309,6 +1309,26 @@ fn refusal_lines_name_the_task_attempt_tool_layer_and_reason() {
         (Note::ForgeLink { forge: 7, note: LinkNote::Writer }, "forge 7's person: refused, temper's writer\n"),
         (Note::ForgeLink { forge: 7, note: LinkNote::Replaced }, "forge 7's person: replaced\n"),
         (Note::ForgeLink { forge: 7, note: LinkNote::Cleared }, "forge 7's person: cleared\n"),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Linked { user: 8 } },
+            "forge 7, party 4: linked to user 8\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Replaced { was: 8, user: 9 } },
+            "forge 7, party 4: replaced user 8 with user 9\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Taken { from: 5, user: 8 } },
+            "forge 7, party 4: took user 8 from party 5\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Writer { user: 8 } },
+            "forge 7, party 4: refused user 8, temper's writer\n",
+        ),
+        (
+            Note::PersonLink { forge: 7, person: 4, note: PersonLinkNote::Full { user: 8 } },
+            "forge 7, party 4: refused user 8, links full\n",
+        ),
     ] {
         assert_eq!(note_line("temper", note), expected);
     }

@@ -672,6 +672,7 @@ fn two_forges_with_link(link: Option<super::forge::Link>) -> (super::Domain, ske
             forge::Stored::Forge(forge::ForgeRecord {
                 person: if number == 1 { link } else { None },
                 git_program: None,
+                link_client: None,
                 number,
                 kind: forge::Kind::Forgejo,
                 mode: forge::Mode::Connected,
@@ -700,21 +701,43 @@ fn forge_party_with_link(
     key: jig_domain_people::IdentityKey,
     link: Option<super::forge::Link>,
 ) -> (super::Domain, skein_lib::Env<super::Limits>) {
+    forge_people_with_link(key, link, None)
+}
+
+fn forge_people_with_link(
+    key: jig_domain_people::IdentityKey,
+    link: Option<super::forge::Link>,
+    second: Option<jig_domain_people::IdentityKey>,
+) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use jig_domain_people as people;
     let (mut domain, env) = two_forges_with_link(link);
     domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
     domain.engine.core_mut().people.start_restore(env.wall);
     let people_env = env.with(env.limits.people);
+    let holding = people::Holding { person: 1, role: people::Role::Maintainer };
+    let holdings = if let Some(key) = second {
+        people::step(
+            &mut domain.engine.core_mut().people,
+            &people_env,
+            people::Event::Restore {
+                record: people::Stored::Person {
+                    number: 2,
+                    identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+                },
+            },
+            &mut skein_lib::Queue::uncapped(),
+        );
+        Box::from([holding, people::Holding { person: 2, role: people::Role::Owner }].as_slice())
+    } else {
+        Box::from([holding].as_slice())
+    };
     for record in [
         people::Stored::Person {
             number: 1,
             identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
         },
         people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) },
-        people::Stored::Roles {
-            project: 5,
-            holdings: Box::new([people::Holding { person: 1, role: people::Role::Maintainer }]),
-        },
+        people::Stored::Roles { project: 5, holdings },
     ] {
         people::step(
             &mut domain.engine.core_mut().people,
@@ -727,6 +750,31 @@ fn forge_party_with_link(
     domain.engine.core_mut().people.start_sweep();
     assert!(domain.engine.core_mut().people.start_complete(&people_env));
     (domain, env)
+}
+
+#[test]
+fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() {
+    use super::forge;
+    use jig_domain_people as people;
+    let (mut domain, env) = forge_people_with_link(
+        forge::user_key(1, 7),
+        None,
+        Some(people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() }),
+    );
+    assert_eq!(super::forge_person(&domain, 5, 1, 7), Some((1, people::Role::Maintainer)));
+    assert_eq!(super::person_forge_user(&domain, 5, 1, 1), Some(7));
+    restore_forge(
+        &mut domain,
+        &env,
+        forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 2, user: 7, at: 11 }),
+    );
+    assert_eq!(super::forge_person(&domain, 5, 1, 7), Some((2, people::Role::Owner)));
+    assert_eq!(super::person_forge_user(&domain, 5, 1, 2), Some(7));
+    assert!(super::forge_human(&domain, 5, 1, 2));
+    assert_eq!(super::person_forge_user(&domain, 5, 1, 1), None);
+    assert!(!super::forge_human(&domain, 5, 1, 1));
+    assert_eq!(domain.engine.core().people.role(1, 5), Some(people::Role::Maintainer));
+    assert_eq!(super::forge_person(&domain, 5, 3, 7), None);
 }
 
 #[test]
@@ -4831,6 +4879,7 @@ fn result_pull_address(domain: &mut super::Domain, env: &skein_lib::Env<super::L
     let web = web.finish();
     let row = forge::ForgeRecord {
         person: None,
+        link_client: None,
         number: change_row(Some(7)).repository.forge,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,

@@ -361,7 +361,8 @@ fn outputs(
             | Request::LandingUnmade { .. }
             | Request::LandingRead(_)
             | Request::HoldDropped { .. }
-            | Request::LinkNoted { .. }) => emit(out, other),
+            | Request::LinkNoted { .. }
+            | Request::PersonLinkNoted { .. }) => emit(out, other),
         }
     }
     saves

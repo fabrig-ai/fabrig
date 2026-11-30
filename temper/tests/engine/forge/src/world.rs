@@ -2523,6 +2523,7 @@ impl World {
                 | top::Request::LandingRead(_)
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::ForgeKept(_)
                 | top::Request::ForgeGone { .. }
                 | top::Request::BoxGroup { .. }
@@ -2875,6 +2876,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Application { token, .. } => top::Key::Application(*token),
         top::Stored::Writer(row) => top::Key::Writer(row.forge),
         top::Stored::Forge(row) => top::Key::Forge(row.number),
+        top::Stored::PersonLink(row) => top::Key::PersonLink { forge: row.forge, person: row.person },
         top::Stored::ForgeNumber { .. } => top::Key::ForgeNumber,
         top::Stored::Red(row) => top::Key::Red { goal: row.goal, key: row.key.clone() },
         top::Stored::RedNumber { .. } => top::Key::RedNumber,
@@ -3050,6 +3052,7 @@ mod records {
             let record = top::ForgeRecord {
                 person: None,
                 git_program: None,
+                link_client: None,
                 number,
                 kind: top::Kind::Forgejo,
                 mode: top::Mode::Managed,

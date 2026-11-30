@@ -56,6 +56,7 @@ fn registered_value_type_numbers_are_pinned() {
         (56, "Row", Some("documents"), &[56]),
         (57, "Row", Some("pending_documents_change"), &[57]),
         (58, "Row", Some("pending_offer_documents"), &[58]),
+        (59, "Row", Some("person_link"), &[59]),
         (41, "Row", Some("history_project"), &[127]),
         (42, "Row", Some("history_event"), &[128]),
         (43, "Row", Some("history_change"), &[129]),

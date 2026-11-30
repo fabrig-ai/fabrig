@@ -49,6 +49,13 @@ fn world_with_owner(identity: people::IdentityKey) -> World {
         StoryLimits { settings_owner: Some(identity.clone()), ..StoryLimits::default() },
     );
     forge_with_only_temper(&mut world);
+    adopt_with_identity(&mut world, identity);
+    assert!(matches!(world.external(1, raw::Op::Read(raw::Read::Collaborators)),
+        raw::Answer::Collaborators(rows) if rows.len() == 1 && rows[0].user == 1));
+    world
+}
+
+pub(super) fn adopt_with_identity(world: &mut World, identity: people::IdentityKey) {
     world.until(Until::Ready);
     world.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,
@@ -72,9 +79,6 @@ fn world_with_owner(identity: people::IdentityKey) -> World {
     }));
     world.advance_ticks(200);
     assert!(!world.adopted.is_empty(), "adoption: {:?}", world.web_replies);
-    assert!(matches!(world.external(1, raw::Op::Read(raw::Read::Collaborators)),
-        raw::Answer::Collaborators(rows) if rows.len() == 1 && rows[0].user == 1));
-    world
 }
 
 pub(super) fn forge_with_only_temper(world: &mut World) {
@@ -131,7 +135,7 @@ fn asking_proposal(world: &mut World, role: u32, key: u8) -> engine::Assignment 
     proposal(world, role, key, ASK_CHARTER)
 }
 
-fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assignment {
+fn hello_approval_worker(world: &mut World) {
     let mut hello_event = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
         &mut hello_event
@@ -144,6 +148,10 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
+}
+
+fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assignment {
+    hello_approval_worker(world);
     let intent = world.chat(1, b"Agent review and one person's approval. Keep reports short.");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -276,23 +284,8 @@ pub(super) fn approval_identity_world(
             _ => None,
         })
         .expect("signed-in owner");
-    let forge = forge_top::ForgeRecord {
-        number: 1,
-        kind: forge_top::Kind::Forgejo,
-        mode: if fake_forge { forge_top::Mode::Fake } else { forge_top::Mode::Connected },
-        state: forge_top::ForgeState::Kept,
-        place: forge_top::Place {
-            api: forge_top::Address { host: b"forge.example".as_slice().into(), port: 443, tls: None },
-            git: Box::new([]),
-            web: None,
-        },
-        read_only: false,
-        bot: forge_top::Bot { login: b"temper".as_slice().into(), name: Box::new([]), email: Box::new([]) },
-        asked: false,
-        first: None,
-        git_program: None,
-        person: link.then_some(forge_top::Link { user: 7, person }),
-    };
+    let mode = if fake_forge { forge_top::Mode::Fake } else { forge_top::Mode::Connected };
+    let forge = approval_forge(mode, link.then_some(forge_top::Link { user: 7, person }));
     let mut records = vec![Record::Forge { row: Box::new(forge_top::Stored::Forge(forge.clone())) }];
     if second_forge {
         let repository = world
@@ -321,6 +314,90 @@ pub(super) fn approval_identity_world(
     world.restart_same();
     settle(&mut world);
     world
+}
+
+fn approval_forge(mode: forge_top::Mode, person: Option<forge_top::Link>) -> forge_top::ForgeRecord {
+    forge_top::ForgeRecord {
+        link_client: None,
+        number: 1,
+        kind: forge_top::Kind::Forgejo,
+        mode,
+        state: forge_top::ForgeState::Kept,
+        place: forge_top::Place {
+            api: forge_top::Address { host: b"forge.example".as_slice().into(), port: 443, tls: None },
+            git: Box::new([]),
+            web: None,
+        },
+        read_only: false,
+        bot: forge_top::Bot { login: b"temper".as_slice().into(), name: Box::new([]), email: Box::new([]) },
+        asked: false,
+        first: None,
+        git_program: None,
+        person,
+    }
+}
+
+pub(super) fn seed_person_link(world: &mut World, identity: &people::IdentityKey, user: u64) {
+    let person = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| match record {
+            Record::Core(jig_domain_core::Record::People(people::Stored::Person { number, identity: held }))
+                if &held.key == identity =>
+            {
+                Some(*number)
+            }
+            _ => None,
+        })
+        .expect("the owner's kept party");
+    world.store.seed(
+        Box::new([
+            Record::Forge { row: Box::new(forge_top::Stored::Forge(approval_forge(forge_top::Mode::Connected, None))) },
+            Record::Forge {
+                row: Box::new(forge_top::Stored::PersonLink(forge_top::PersonLink { forge: 1, person, user, at: 11 })),
+            },
+        ]),
+        Box::new([]),
+    );
+}
+
+#[test]
+fn a_linked_owner_outside_a_box_can_require_and_give_an_approval() {
+    let identity = box_owner();
+    let mut world = world_with_owner(identity.clone());
+    let before = kinds::revision(&world.store.rows);
+    for (key, linked) in [(94, false), (95, true)] {
+        if linked {
+            seed_person_link(&mut world, &identity, 7);
+            world.restart_same();
+            settle(&mut world);
+            assert!(world.root.ready());
+        }
+        world.send(kinds::change(
+            world.signed_in.expect("owner session"),
+            before,
+            key,
+            Box::new([kinds::item(1, 0, 1, &approval_rule(0, 1))]),
+        ));
+        settle(&mut world);
+        if !linked {
+            let Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                ..
+            }))) = world.web_replies.last()
+            else {
+                panic!("no owner can approve: {:?}", world.web_replies)
+            };
+            assert!(String::from_utf8_lossy(why).contains("currently 0 eligible"), "{}", String::from_utf8_lossy(why));
+        }
+        assert_eq!(kinds::revision(&world.store.rows), before + u32::from(linked), "{:?}", world.web_replies);
+    }
+    hello_approval_worker(&mut world);
+    let change = stock_waiting_change(&mut world);
+    post_approval(&mut world, change, 7);
+    assert_eq!(world.merges, 1, "the linked owner approved at the change head");
+    world.close();
 }
 
 #[test]

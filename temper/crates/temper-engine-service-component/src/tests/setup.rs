@@ -2015,6 +2015,7 @@ fn runtime_record(kind: domain::Kind, mode: domain::Mode) -> domain::ForgeRecord
     domain::ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number: 2,
         kind,
         mode,

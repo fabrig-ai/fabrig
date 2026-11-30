@@ -324,6 +324,7 @@ fn plan_status_forge(configured: &temper_engine_domain_forge::Configured) -> Box
             row: Box::new(Stored::Forge(ForgeRecord {
                 person: None,
                 git_program: None,
+                link_client: None,
                 number: configured.number,
                 kind: configured.kind,
                 mode: configured.mode,

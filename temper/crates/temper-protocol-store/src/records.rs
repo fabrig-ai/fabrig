@@ -112,6 +112,7 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::LandingLog(row) => w::Value::LandingLog(landing_log::encode(row)),
         d::Stored::Verification(row) => w::Value::Verification(verification::encode(row)),
         d::Stored::Forge(row) => w::Value::Forge(forges::encode(row)),
+        d::Stored::PersonLink(row) => w::Value::PersonLink(crate::generated::store::person_link_to_record(row)),
         d::Stored::ForgeNumber { last } => w::Value::ForgeNumber(w::ForgeNumber { last: *last }),
         d::Stored::Playground(row) => w::Value::Playground(forges::encode_playground(row)),
         d::Stored::Landing(row) => w::Value::Landing(Box::new(landing::encode(row))),
@@ -218,6 +219,7 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         }
         w::Value::Verification(row) => d::Stored::Verification(verification::decode(row)?),
         w::Value::Forge(row) => d::Stored::Forge(forges::decode(row)?),
+        w::Value::PersonLink(row) => d::Stored::PersonLink(forges::decode_person_link(row)?),
         w::Value::ForgeNumber(row) => {
             let w::ForgeNumber { last } = row;
             d::Stored::ForgeNumber { last }

@@ -228,20 +228,18 @@ fn seeded_role(domain: &Domain, project: u32, permission: skein_forge::api::Perm
 /// (domain/forge/adoption.md). The link's person first, else the party whose key names
 /// that pair, with their role there, else unknown.
 pub(super) fn forge_person(domain: &Domain, project: u32, forge: u16, user: u64) -> Option<(u64, people::Role)> {
-    if let Some(link) = domain.forge.link(forge)
-        && link.user == user
-    {
-        let role = domain.engine.core().people.role(link.person, project)?;
-        return Some((link.person, role));
+    if let Some(person) = domain.forge.linked_person(forge, user) {
+        let role = domain.engine.core().people.role(person, project)?;
+        return Some((person, role));
     }
     domain.engine.core().people.role_for_identity(forge::user_key(forge, user), project)
 }
 
 /// The user a party is on a forge: the one `forge_person` answers them for, else unknown.
 pub(super) fn person_forge_user(domain: &Domain, project: u32, forge: u16, person: u64) -> Option<u64> {
-    let user = match domain.forge.link(forge) {
-        Some(link) if link.person == person => link.user,
-        Some(_) | None => {
+    let user = match domain.forge.linked_user(forge, person) {
+        Some(user) => user,
+        None => {
             let identity = domain.engine.core().people.identity(person)?;
             let (identity_forge, user) = forge::key_user(&identity.key)?;
             if identity_forge != forge {
@@ -5184,6 +5182,9 @@ fn outputs_judging(
             }
             forge::Request::LinkNoted { forge, note } => {
                 super::diagnostics::emit(domain, crate::Fact::ForgeLink { forge, note });
+            }
+            forge::Request::PersonLinkNoted { forge, person, note } => {
+                super::diagnostics::emit(domain, crate::Fact::PersonLink { forge, person, note });
             }
             forge::Request::Decided { to, key, took, reach } => {
                 decide_call(domain, &env.limits, decision, to, core_call(key), CallAnswer::Decided { took, reach });

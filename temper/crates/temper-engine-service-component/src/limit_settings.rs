@@ -496,7 +496,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
     match failure.set {
         S::Rows(kind) => match kind {
             R::Entry => Some(b"forge.entries"),
-            R::Binding => Some(b"forge.bindings"),
+            R::Binding | R::PersonLink => Some(b"forge.bindings"),
             R::Hold => Some(b"forge.holds"),
             R::Closer | R::KeptDocuments | R::Documents | R::Copy => Some(b"forge.tasks"),
             R::Repository => Some(b"forge.repositories"),
@@ -665,6 +665,7 @@ fn opening_value(
         | forge::Stored::Flight { .. }
         | forge::Stored::Landing(_)
         | forge::Stored::Receipt { .. }
+        | forge::Stored::PersonLink(_)
         | forge::Stored::Forge(_)
         | forge::Stored::ForgeNumber { .. }
         | forge::Stored::Playground(_)

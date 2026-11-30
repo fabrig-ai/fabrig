@@ -100,6 +100,7 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
         | forge::Key::Landing(_)
         | forge::Key::Receipt(_)
         | forge::Key::Forge(_)
+        | forge::Key::PersonLink { .. }
         | forge::Key::ForgeNumber
         | forge::Key::Playground
         | forge::Key::Tier { .. }

@@ -1585,6 +1585,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::LandingRead(_)
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::Decided { .. }
                 | top::Request::LoadHistory { .. }
                 | top::Request::HistoryPage { .. }
@@ -3638,6 +3639,7 @@ fn a_removed_forge_reads_nothing_after() {
         record: top::Stored::Forge(top::ForgeRecord {
             person: None,
             git_program: None,
+            link_client: None,
             number: 1,
             kind: top::Kind::Forgejo,
             mode: top::Mode::Connected,

@@ -2138,6 +2138,64 @@ fn temper_dir_sign_off_requires_an_eligible_owner_on_each_writable_forge() {
     }
 }
 #[test]
+fn temper_dir_sign_off_can_be_enabled_after_an_owner_links() {
+    let (mut domain, env) = reader_with_identity(
+        Some(jig_domain_people::Role::Owner),
+        PROJECT,
+        jig_domain_people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() },
+    );
+    let mut repository = owned_repository(1);
+    repository.project = PROJECT;
+    repository.host = b"forge.example".as_slice().into();
+    domain.forge.restore_begin(env.wall);
+    for record in [
+        forge::Stored::Forge(forge::ForgeRecord {
+            number: 1,
+            kind: forge::Kind::Forgejo,
+            mode: forge::Mode::Connected,
+            state: forge::ForgeState::Kept,
+            place: forge::Place {
+                api: forge::Address { host: repository.host.clone(), port: 443, tls: None },
+                git: Box::new([]),
+                web: None,
+            },
+            git_program: None,
+            read_only: false,
+            bot: forge::Bot { login: b"bot".as_slice().into(), name: Box::new([]), email: Box::new([]) },
+            asked: false,
+            first: None,
+            person: None,
+            link_client: None,
+        }),
+        forge::Stored::Repository(repository),
+    ] {
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record },
+            &mut Queue::uncapped(),
+        );
+    }
+    let enabled = settings::Value::Landing(settings::ProjectLanding {
+        temper_dir_sign_off: true,
+        ..settings::ProjectLanding::default()
+    });
+    let refused = judge_landing_value(&mut domain, &env, 4, PROJECT, enabled.clone());
+    let connector::Judged::Refuse { why } = refused else { panic!("an unlinked owner cannot sign off") };
+    assert!(why.starts_with(b"temper_dir_sign_off: no eligible project owner on forge forge.example"), "{why:?}");
+    forge::step(
+        &mut domain.forge,
+        &env.with(env.limits.forge),
+        forge::Event::Restore {
+            record: forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 1, user: 7, at: 11 }),
+        },
+        &mut Queue::uncapped(),
+    );
+    let accepted = judge_landing_value(&mut domain, &env, 4, PROJECT, enabled);
+    let connector::Judged::Accept { .. } = accepted else { panic!("the linked owner can sign off: {accepted:?}") };
+}
+
+#[test]
 fn turn_settings_need_the_prepare_jobs_configured_capacity() {
     for (spec, result, field) in [
         (16_383, 4_096, Some(b"tasks.spec_bytes".as_slice())),

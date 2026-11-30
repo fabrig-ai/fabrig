@@ -1,6 +1,10 @@
 //! The root maps forge reviews for the method check independently of landing rules.
-use super::approval_identity::{forge_with_only_temper, post_approval_read, settle};
-use super::light_rules::{change_row, pushed_path_change_in, pushed_path_change_with_base_edit};
+use super::approval_identity::{
+    adopt_with_identity, forge_with_only_temper, post_approval_read, seed_person_link, settle,
+};
+use super::light_rules::{
+    change_row, pushed_path_change_after_adoption, pushed_path_change_in, pushed_path_change_with_base_edit,
+};
 use super::*;
 use temper_engine_domain_forge_change::{Repair, State};
 
@@ -15,6 +19,10 @@ pub(super) const METHOD: &[(&[u8], &[u8])] = &[
 ];
 
 fn world() -> World {
+    world_for_owner(&forge_top::user_key(1, 7))
+}
+
+fn world_for_owner(owner: &people::IdentityKey) -> World {
     let mut world = World::configured_limits(true, true, true, 1000, Gate::default(), None, StoryLimits::default())
         .with_landing_deployment(Box::new([engine::LandingRule {
             sets: Box::new([]),
@@ -30,7 +38,7 @@ fn world() -> World {
             gates: Box::new([]),
             approvals: Box::new([]),
         }]))
-        .with_settings_owner_configured(&forge_top::user_key(1, 7), |config| {
+        .with_settings_owner_configured(owner, |config| {
             let implementer = config.core.defaults.charters.iter_mut().find(|charter| charter.number == 2);
             implementer.expect("world's producer charter").name = Some(b"implementer".as_slice().into());
             temper_engine_domain_world::oracle::config::landing(config, 1).temper_dir_sign_off = true;
@@ -177,6 +185,22 @@ fn temper_dir_sign_off_counts_only_mapped_owners_and_keeps_clean_predecessors() 
     settle(&mut world);
     assert_eq!(world.merges, 1, "uncovered changes don't need an owner");
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::Update { .. })));
+    world.close();
+}
+
+#[test]
+fn a_covered_change_waits_for_its_linked_owners_sign_off() {
+    let identity = people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() };
+    let mut fixture = world_for_owner(&identity);
+    seed_person_link(&mut fixture, &identity, 7);
+    adopt_with_identity(&mut fixture, identity);
+    let (mut world, task, _, _) = pushed_path_change_after_adoption(fixture, b"main", METHOD, Some(b"other"));
+    settle(&mut world);
+    assert_eq!(world.merges, 0, "the covered change needs the owner's approval");
+    assert!(matches!(change_row(&world, task).change.state, State::Queued { .. }));
+    post_approval_read(&mut world, task, 7);
+    settle(&mut world);
+    assert_eq!(world.merges, 1, "the linked owner's sign-off permits landing");
     world.close();
 }
 

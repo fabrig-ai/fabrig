@@ -727,5 +727,6 @@ record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
 record DocumentFile = d::DocumentFile
+record PersonLink = d::PersonLink
 enum Value by hand
 record Row by hand

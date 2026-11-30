@@ -2157,6 +2157,7 @@ impl World {
         self.store.seed(
             Box::new([Record::Forge {
                 row: Box::new(forge_top::Stored::Forge(forge_top::ForgeRecord {
+                    link_client: None,
                     number: 1,
                     kind: forge_top::Kind::Forgejo,
                     mode: forge_top::Mode::Owned,

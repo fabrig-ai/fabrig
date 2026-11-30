@@ -555,6 +555,7 @@ fn a_taskless_hold_on_an_ended_forge_is_not_dropped_or_warned() {
         })
         .expect("hold");
     let ended = forge::ForgeRecord {
+        link_client: None,
         number: 1,
         person: None,
         git_program: None,

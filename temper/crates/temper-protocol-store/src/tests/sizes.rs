@@ -206,6 +206,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
     let row = forge::Stored::Forge(forge::ForgeRecord {
         person: Some(forge::Link { user: u64::MAX, person: u64::MAX }),
         git_program: Some(bytes(limits.forge_git_program_some)),
+        link_client: Some(Box::new([b'~'; 255])),
         number: u16::MAX,
         kind: forge::Kind::GitHub,
         mode: forge::Mode::Fake,
@@ -243,6 +244,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
         limits.address_host,
         limits.address_tls_some,
         limits.forge_git_program_some,
+        limits.forge_link_client_some,
         limits.place_git,
         limits.place_web_some,
         limits.bot_login,

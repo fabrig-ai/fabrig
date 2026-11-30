@@ -406,6 +406,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::Flight { .. }
         | forge::Key::Landing(_)
         | forge::Key::Forge(_)
+        | forge::Key::PersonLink { .. }
         | forge::Key::ForgeNumber
         | forge::Key::Playground
         | forge::Key::Finding { .. }
@@ -556,6 +557,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::Binding { .. }
         | forge::Stored::Flight { .. }
         | forge::Stored::Forge(_)
+        | forge::Stored::PersonLink(_)
         | forge::Stored::ForgeNumber { .. }
         | forge::Stored::Playground(_)
         | forge::Stored::Dismissed { .. }

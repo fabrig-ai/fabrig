@@ -6,6 +6,7 @@ pub(crate) fn record(number: u16) -> ForgeRecord {
     ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number,
         kind: Kind::Forgejo,
         mode: Mode::Managed,

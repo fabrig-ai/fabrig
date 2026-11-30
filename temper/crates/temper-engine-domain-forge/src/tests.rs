@@ -52,6 +52,7 @@ mod milestones;
 mod outage_record;
 mod outbox_room;
 mod panel;
+mod person_links;
 mod playground;
 mod port;
 mod projection;
@@ -674,6 +675,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingRead(_)
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
+        | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
@@ -787,6 +789,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingRead(_)
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
+        | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
@@ -894,6 +897,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingRead(_)
         | Request::HoldDropped { .. }
         | Request::LinkNoted { .. }
+        | Request::PersonLinkNoted { .. }
         | Request::Waits { .. }
         | Request::PartMarked { .. }
         | Request::Marked { .. }
@@ -3660,6 +3664,7 @@ fn a_kept_forge_supplies_its_workspace_credential_after_restore() {
             record: Stored::Forge(ForgeRecord {
                 person: None,
                 git_program: None,
+                link_client: None,
                 number: 1,
                 kind: Kind::Forgejo,
                 mode: Mode::Managed,

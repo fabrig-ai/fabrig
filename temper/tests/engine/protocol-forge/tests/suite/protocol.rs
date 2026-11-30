@@ -652,6 +652,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::LandingRead(_)
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::Decided { .. }
                 | top::Request::LoadHistory { .. }
                 | top::Request::HistoryPage { .. }

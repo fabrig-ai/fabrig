@@ -334,6 +334,12 @@ pub enum Fact {
         forge: u16,
         note: forge::LinkNote,
     },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLink {
+        forge: u16,
+        person: u64,
+        note: forge::PersonLinkNote,
+    },
     /// A train's task make was refused (domain/landing-forming.md, 3).
     LandingRefused {
         task: u64,
