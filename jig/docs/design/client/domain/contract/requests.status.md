@@ -1,6 +1,8 @@
 # requests: status
 
-2026-11-27. Where the tree's code lags or departs from [requests.md](requests.md).
+2026-11-30. Where the tree's code lags or departs from [requests.md](requests.md).
+
+- **Not yet:** 2: `Seen` over the words held for the party at one task [in flight: change 27371].
 
 
 
