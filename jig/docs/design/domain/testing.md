@@ -117,10 +117,11 @@ drives that root drives the engine as a root does: the core world's
 kit, the reference service and the conformance harness step and fire
 it, through the root or past it where a story races the root, and ask
 its timers by the engine's functions, under the admission the driver
-keeps (`engine/vocabulary.md`, 2.1). What they read of the core they
-read through the engine's access while the move runs
-(`engine/vocabulary.md`, 2.3). The worlds that test the core itself,
-below any root, keep driving `Core`.
+keeps (`engine/vocabulary.md`, 2.1). They give the engine only its
+ports' inputs, the start's from the store's open; what they read or set
+up of the core's state directly they reach through the engine's access
+(`engine/vocabulary.md`, 2.3). Only `jig-domain-core`'s own tests step
+the core with its own events or call its entrances.
 
 Its stories are engine/world.md, section 1's; its referee is `testing.md`, section 6's.
 Beside the referee, the documents the core delivers are held to a

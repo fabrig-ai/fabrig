@@ -2,17 +2,6 @@
 
 2026-11-30. Where jig's code lags or departs from [root.md](root.md).
 
-- **Not yet:**
-  3: nothing split in `ops`'s root, its connectors delivering a
-  settlement and its news apart. [in flight: change 25890]
-  3: nothing split in the test root, the test connector delivering a
-  fact and its drift apart. [in flight: change 25892]
-  3: each root choosing its owed decision and parking by `engine::idle`,
-  reading neither the core's finishing nor its fleet's readiness.
-  [in flight: change 25894]
-  3, 10: each input's one class read from the engine's `class`; a public
-  read admitted under the public watermark alone, no root counting
-  public reads in flight. [in flight: change 25898]
 - **Departs:** 3, 5, 11: the test root is not in `ops`'s shape: its
   `Domain` keeps `now`, `store_answers` and `busy` beside
   the journal between steps, its `release` steps released callbacks

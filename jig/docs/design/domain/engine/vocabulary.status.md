@@ -2,13 +2,16 @@
 
 2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:**
-  2.1: `idle(engine)` in the draft's meaning, owing no finishing and no
-  fleet work ready to resume, in place of the core's broader quiescence.
-  [in flight: change 25894]
-  2.1: `Class` and `class` in the vocabulary, the four ports' `class`,
-  no input's `new_work` and no class in `jig-domain-link`.
-  [in flight: change 25898]
+- **Design departs:** 2.1: the engine has `finish`, `seal`, `advance`
+  and `reclaim` beside the draft's five functions
+  (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). Why: a
+  root's decision steps the engine more than once, so only the root
+  knows when its hand-offs are done; the deployment's header counts
+  every commit, the root's and its connectors' writes among them; what
+  the engine owes while it is not idle has no input to arrive by; and
+  skein's step machines free what retired at the iteration's reclaim
+  point (`skein/docs/foundation/programming-model.md`, 2). Decided by
+  goal 19175's designer, 2026-11-30.
 - **Departs:**
   1.2: the optional-answer facts departure remains `jig/docs/design/client/domain/contract/answers.status.md`, 1.
   1: the root interface has no text for public `Core::effect_owner` and
@@ -41,14 +44,14 @@
   decoding at the edge gives them one (`decoding.md`). Decided by goal
   19169's designer and narrowed by goal 19170's, 2026-11-29.
 - **Design departs:** 2.7: a claimed run is put together at its claim and
-  given back, `In::Hosting`, where the draft's 10 and 11 have the engine
+  given back, `Event::Hosting`, where the draft's 10 and 11 have the engine
   hold the host's assignment and the root put its parts together as it
   leaves. Why: the fleet's start needs the run's workstream, which only a
   workspace's connector knows (temper's forge) and the contract's
   workspace plan does not carry; the move waits for the plan to name it
   (3). Decided by the goal's designer, 2026-11-29.
 - **Design departs:** 2.7: what a root gives back crosses as
-  `In::Hosting` (a claimed run put together, a call's answer, a recorded
+  `Event::Hosting` (a claimed run put together, a call's answer, a recorded
   call's rendered bytes, an ask's answer), which the draft's 4.2 does not
   have. Why: none comes from a link, and each finishes work the hosts'
   port admitted. Decided by goal 19169's designer, 2026-11-29.

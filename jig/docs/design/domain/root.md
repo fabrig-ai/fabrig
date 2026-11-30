@@ -119,27 +119,30 @@ iterate, after the step:
   from its configuration and one declaration per configured connector
   (connectors.md, 2), steps it with each input by its peer's port and fires its timers by the
   engine's `step` and `fire`, and asks `due` and `next_deadline` under
-  its `Admit`. What comes back is by mark, then peer: `Out::Write` into
-  the decision, `Out::Ask(connector, ask)`, which it hands to that
-  connector within the decision, and `Out::Held(peer)` and
-  `Out::Now(peer)`, which it holds or gives at once, then sends by its
+  its `Admit`. What comes back is by mark, then peer: `Request::Write` into
+  the decision, `Request::Ask(connector, ask)`, which it hands to that
+  connector within the decision, and `Request::Held(peer)` and
+  `Request::Now(peer)`, which it holds or gives at once, then sends by its
   peer, to its store, a connector as `Released`, a host, its own
   renderer, the clients' or accounts' component, its service, or back to
   the engine, each in the order the engine made it and reading none
-  (engine/peers.md); the store's answers go back to the engine as `In::Store`,
+  (engine/peers.md); the store's answers go back to the engine as `Event::Store`,
   always taken (engine/vocabulary.md, 2.4), and what a connector says up
-  as `In::Connector`, in the same decision (engine/vocabulary.md, 2.5). What else it
-  reads or calls of the core, its children's state and its methods, it
-  reaches through the engine's access while the move runs
-  (engine/vocabulary.md, 2.3), so holding the engine moves no
-  behaviour; what the engine owes it reads by `idle` (below).
+  as `Event::Connector`, in the same decision (engine/vocabulary.md, 2.5). It
+  ends each decision by the engine's `finish` and `seal`, makes the decision
+  the engine owes by `advance`, and frees what retired by `reclaim`
+  (engine/vocabulary.md, 2.1); it knows it stops or settles from what it gave
+  the engine and where the start stands from the application's port. It
+  calls none of the core's methods: what a connector it translates still reads
+  or takes of the core goes through the engine's access (engine/vocabulary.md,
+  2.3); what the engine owes it reads by `idle` (below).
 - **Admission is all or nothing,** by a watermark (skein's
   programming-model.md, 7.1), and **each input has one class:** `Taken`,
   what finishes admitted work; `New`, new external work; or `Public`, a
   public read. The vocabulary's `class` says it of each engine input
   (engine/vocabulary.md, 2.1), and a root's own `class` of its own
   events: its connectors' vocabulary, and a port's input it holds apart
-  from `In`, by that port's own `class`. What is `Taken` is always taken,
+  from `Event`, by that port's own `class`. What is `Taken` is always taken,
   so the backlog drains. What is `New` is admitted while the backlog, the
   journal's (`backlog()`) with the root's own work and queued store
   answers, is under the watermark; an event handed back changes nothing,
@@ -189,9 +192,9 @@ iterate, after the step:
   what waits for a peer's answer (a load, a host's record, a connector's
   answer) or for a deadline. Once its journal is idle, an open root
   makes a decision while the engine is not idle or a timer is due at the
-  supplied clocks, a due activation first (below): a finishing one while
-  the core stops, otherwise one that resumes the fleet, through the
-  engine's access while the move runs (engine/vocabulary.md, 2.3). A
+  supplied clocks, a due activation first (below): a finishing one,
+  `finish` and `seal` alone, while the core stops, otherwise one of
+  `advance` (engine/vocabulary.md, 2.1). A
   due timer, including one refused admission, forbids omitting it. A
   root parks only once its journal, the engine and its own work are idle
   and no timer is due; reading no other query of the core's, it never
@@ -268,7 +271,7 @@ It inspects nothing it holds. What jig asks of it:
   the ops world holds the connector's whole route in `jig-ops-world`,
   `orders::an_application_route_finishes_before_the_next_entrance`.
 - **Store answers keep their arrival order.** `store_answers_fifo`
-  requires the engine's store answers (`In::Store`) to be routed in the
+  requires the engine's store answers (`Event::Store`) to be routed in the
   order the store gave them, each after the work of the root's in
   progress before it and before any later store answer, including while
   new work waits at the watermark. The engine routes each in the step it
@@ -324,11 +327,11 @@ It inspects nothing it holds. What jig asks of it:
   - a connector's system's events and answers to that connector;
   - a timer to the child that armed it.
 - **Hand-offs between children,** within one step: the engine's
-  `Out::Ask(connector, ask)` goes to the connector it names, one arm per
+  `Request::Ask(connector, ask)` goes to the connector it names, one arm per
   connector and none per ask, as that connector's `Ask` event; what the
   connector says up, an answer or what it says unasked (a step's
   decision, news, an outcome, a pool's slots, drift), goes back to the
-  engine as `In::Connector(connector, up)` in the same decision
+  engine as `Event::Connector(connector, up)` in the same decision
   (engine/vocabulary.md, 2.5). The root reads neither. What the core says
   of a procedure's step, the task it made, goes to the procedure's
   connector in the same decision, and is never dropped
@@ -351,14 +354,14 @@ It inspects nothing it holds. What jig asks of it:
   from then on; the reference service's, keeping none, takes nothing
   from it.
 - **To and from every host, by one port** (engine/vocabulary.md, 2.7):
-  what a worker's link says goes to the engine as `In::Host` by its
+  what a worker's link says goes to the engine as `Event::Host` by its
   channel, the engine's own slots' worker's too, and what the engine says
   to a host, `Peer::Host`, goes to the protocol layer: in the link's
   vocabulary to the workers' channel, and an assignment, a job's, a
   message or a relayed call's answer to be encoded on its way there. A
   claimed run the root has put together (section 7), a call's answer it
   renders or finds busy, a recorded call's rendered bytes and an ask's
-  answer go back to the engine as `In::Hosting`. A run's answer arrives
+  answer go back to the engine as `Event::Hosting`. A run's answer arrives
   decoded, with the application's reading of its end, and its parts are
   kept or forgotten as the engine says (`engine/decoding.md`, 5). The root
   keeps no table for a host and builds no fleet event: the engine keeps
@@ -418,7 +421,7 @@ names a connector's parts goes on its way into the journal:
   asks each connector to hand over what it keeps under those tokens, a
   section no longer held going in as missing (engine/briefs.md, 1.4).
   Once the claim is durable and the journal releases the output, the
-  root gives the whole back as `In::Hosting(Hosting::Assembled(..))`.
+  root gives the whole back as `Event::Hosting(Hosting::Assembled(..))`.
   The engine keeps it and starts it on its fleet (engine/preparation.md,
   5; engine/vocabulary.md, 2.7). The root's protocol layer encodes it,
   with the parts the root keeps beside it, when the engine says to
