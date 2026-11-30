@@ -23,12 +23,12 @@ impl Stand {
         Self {
             limits: protocol::Limits {
                 input_bytes: 65536,
-                words: limits.core.tasks.message_bytes,
-                batch: limits.core.tasks.batch,
+                words: limits.engine.tasks.message_bytes,
+                batch: limits.engine.tasks.batch,
                 depth: 16,
             },
             observability: limits.observability.vocabulary,
-            name_bytes: limits.core.fleet.call_name_bytes,
+            name_bytes: limits.engine.fleet.call_name_bytes,
             calls: BTreeMap::new(),
         }
     }

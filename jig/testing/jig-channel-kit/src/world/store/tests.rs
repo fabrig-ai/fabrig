@@ -5,7 +5,7 @@ use skein_lib::Token;
 #[test]
 fn a_repair_snapshot_preserves_the_durable_prefix_through_another_restart() {
     let limits = crate::fixtures::store_limits();
-    let codec = codec::limits(&limits.root.core).expect("fixture codec");
+    let codec = codec::limits(&limits.root.engine).expect("fixture codec");
     let row = core::Record::Core(core::CoreRecord::Terminal(core::TerminalRecord {
         task: 1,
         attempt: 1,

@@ -73,7 +73,7 @@ pub fn create(world: &mut World, sign_in: u64, key: u8) {
 #[must_use]
 pub fn pending(seed: u64) -> (World, u64, u64, u64) {
     let mut world = crate::stories::offers::world_with(seed, Some(people::Role::Member), |limits| {
-        limits.core.authority.batch = 2;
+        limits.engine.authority.batch = 2;
     });
     let member = world.sign_in.expect("member");
     let owner = super::second_party(&mut world, b"second-party", people::Role::Owner);
@@ -100,7 +100,7 @@ pub fn finite_policy(
     policy: &mut jig_domain_authority::Policy,
 ) {
     // A one-second wait makes one explicit timer delivery sufficient for a stall.
-    limits.core.tasks.proposal_stall = skein_lib::Duration::from_secs(1);
+    limits.engine.tasks.proposal_stall = skein_lib::Duration::from_secs(1);
     policy.ceiling.budget.deadline = Some(Wall::from_nanos(100_000_000_000));
     for role in &mut policy.roles {
         role.authority.budget.deadline =

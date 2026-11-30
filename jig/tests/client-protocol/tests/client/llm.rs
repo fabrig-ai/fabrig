@@ -47,7 +47,7 @@ fn chosen(story: &Story) -> Option<&contract::Task> {
 fn me_names_the_models_a_create_chooses_from_and_the_task_shows_the_choice() {
     let mut story = Story::live_batch_with(fixtures::SEED, true, |config, limits| {
         // The charter keeps the configured speeds with its model.
-        limits.core.run_bytes = 1024;
+        limits.engine.run_bytes = 1024;
         config.core.defaults.charters[0].policy.resume = false;
         config.core.settings.models[0].speeds = [b"fast".as_slice(), b"ultrafast"]
             .map(|name| jig_domain_core::Speed {

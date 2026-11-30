@@ -91,7 +91,7 @@ fn agree(world: &jig_core_world::world::World) {
             let settings::Setting::Charter(number) = setting else { panic!("overlay setting") };
             let settings::Value::Charter(default) = &defaults[&setting] else { panic!("overlay default") };
             let made = settings::overlaid(default, overlay);
-            let resolved = settings::charters::resolved(&made, &catalogue, &world.env().limits.core)
+            let resolved = settings::charters::resolved(&made, &catalogue, &world.env().limits.engine)
                 .expect("offered overlay resolves");
             assert_eq!(current.charter(number), Some(&resolved), "default with stored overlay");
         }

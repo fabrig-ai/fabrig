@@ -4,29 +4,29 @@
 use alloc::boxed::Box;
 
 #[must_use]
-pub fn hold_owner_to_record(value: &jig_domain_people::HoldOwner) -> crate::core_v6::HoldOwner {
+pub fn hold_owner_to_record(value: &jig_domain_core_vocabulary::people::HoldOwner) -> crate::core_v6::HoldOwner {
     match value {
-        jig_domain_people::HoldOwner::Party { person: field_000000 } => crate::core_v6::HoldOwner::Party(crate::core_v6::HoldOwnerParty {
+        jig_domain_core_vocabulary::people::HoldOwner::Party { person: field_000000 } => crate::core_v6::HoldOwner::Party(crate::core_v6::HoldOwnerParty {
             person: *field_000000
         }),
-        jig_domain_people::HoldOwner::Task { task: field_000000 } => crate::core_v6::HoldOwner::Task(crate::core_v6::HoldOwnerTask {
+        jig_domain_core_vocabulary::people::HoldOwner::Task { task: field_000000 } => crate::core_v6::HoldOwner::Task(crate::core_v6::HoldOwnerTask {
             task: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn hold_owner_to_domain(record: crate::core_v6::HoldOwner) -> jig_domain_people::HoldOwner {
+pub fn hold_owner_to_domain(record: crate::core_v6::HoldOwner) -> jig_domain_core_vocabulary::people::HoldOwner {
     match record {
         crate::core_v6::HoldOwner::Party(held) => {
             let crate::core_v6::HoldOwnerParty { person: field_000000 } = held;
-            jig_domain_people::HoldOwner::Party {
+            jig_domain_core_vocabulary::people::HoldOwner::Party {
                 person: field_000000
             }
         },
         crate::core_v6::HoldOwner::Task(held) => {
             let crate::core_v6::HoldOwnerTask { task: field_000000 } = held;
-            jig_domain_people::HoldOwner::Task {
+            jig_domain_core_vocabulary::people::HoldOwner::Task {
                 task: field_000000
             }
         },
@@ -34,21 +34,21 @@ pub fn hold_owner_to_domain(record: crate::core_v6::HoldOwner) -> jig_domain_peo
 }
 
 #[must_use]
-pub fn proposer_to_record(value: &jig_domain_people::Proposer) -> crate::core_v6::Proposer {
+pub fn proposer_to_record(value: &jig_domain_core_vocabulary::people::Proposer) -> crate::core_v6::Proposer {
     match value {
-        jig_domain_people::Proposer::Task(held) => crate::core_v6::Proposer::Task(crate::core_v6::ProposerTask { value: *held }),
-        jig_domain_people::Proposer::Party(held) => crate::core_v6::Proposer::Party(crate::core_v6::ProposerParty { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Task(held) => crate::core_v6::Proposer::Task(crate::core_v6::ProposerTask { value: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Party(held) => crate::core_v6::Proposer::Party(crate::core_v6::ProposerParty { value: *held }),
     }
 }
 
 #[must_use]
-pub fn proposer_to_domain(record: crate::core_v6::Proposer) -> jig_domain_people::Proposer {
+pub fn proposer_to_domain(record: crate::core_v6::Proposer) -> jig_domain_core_vocabulary::people::Proposer {
     match record {
-        crate::core_v6::Proposer::Task(held) => jig_domain_people::Proposer::Task({
+        crate::core_v6::Proposer::Task(held) => jig_domain_core_vocabulary::people::Proposer::Task({
             let crate::core_v6::ProposerTask { value: held } = held;
             held
         }),
-        crate::core_v6::Proposer::Party(held) => jig_domain_people::Proposer::Party({
+        crate::core_v6::Proposer::Party(held) => jig_domain_core_vocabulary::people::Proposer::Party({
             let crate::core_v6::ProposerParty { value: held } = held;
             held
         }),
@@ -56,152 +56,152 @@ pub fn proposer_to_domain(record: crate::core_v6::Proposer) -> jig_domain_people
 }
 
 #[must_use]
-pub fn proposal_choice_to_record(value: &jig_domain_people::ProposalChoice) -> crate::core_v6::ProposalChoice {
+pub fn proposal_choice_to_record(value: &jig_domain_core_vocabulary::people::ProposalChoice) -> crate::core_v6::ProposalChoice {
     match value {
-        jig_domain_people::ProposalChoice::Accepted => crate::core_v6::ProposalChoice::Accepted,
-        jig_domain_people::ProposalChoice::Rejected => crate::core_v6::ProposalChoice::Rejected,
-        jig_domain_people::ProposalChoice::Passed => crate::core_v6::ProposalChoice::Passed,
-        jig_domain_people::ProposalChoice::Withdrawn => crate::core_v6::ProposalChoice::Withdrawn,
-        jig_domain_people::ProposalChoice::Stale => crate::core_v6::ProposalChoice::Stale,
+        jig_domain_core_vocabulary::people::ProposalChoice::Accepted => crate::core_v6::ProposalChoice::Accepted,
+        jig_domain_core_vocabulary::people::ProposalChoice::Rejected => crate::core_v6::ProposalChoice::Rejected,
+        jig_domain_core_vocabulary::people::ProposalChoice::Passed => crate::core_v6::ProposalChoice::Passed,
+        jig_domain_core_vocabulary::people::ProposalChoice::Withdrawn => crate::core_v6::ProposalChoice::Withdrawn,
+        jig_domain_core_vocabulary::people::ProposalChoice::Stale => crate::core_v6::ProposalChoice::Stale,
     }
 }
 
 #[must_use]
-pub fn proposal_choice_to_domain(record: crate::core_v6::ProposalChoice) -> jig_domain_people::ProposalChoice {
+pub fn proposal_choice_to_domain(record: crate::core_v6::ProposalChoice) -> jig_domain_core_vocabulary::people::ProposalChoice {
     match record {
-        crate::core_v6::ProposalChoice::Accepted => jig_domain_people::ProposalChoice::Accepted,
-        crate::core_v6::ProposalChoice::Rejected => jig_domain_people::ProposalChoice::Rejected,
-        crate::core_v6::ProposalChoice::Passed => jig_domain_people::ProposalChoice::Passed,
-        crate::core_v6::ProposalChoice::Withdrawn => jig_domain_people::ProposalChoice::Withdrawn,
-        crate::core_v6::ProposalChoice::Stale => jig_domain_people::ProposalChoice::Stale,
+        crate::core_v6::ProposalChoice::Accepted => jig_domain_core_vocabulary::people::ProposalChoice::Accepted,
+        crate::core_v6::ProposalChoice::Rejected => jig_domain_core_vocabulary::people::ProposalChoice::Rejected,
+        crate::core_v6::ProposalChoice::Passed => jig_domain_core_vocabulary::people::ProposalChoice::Passed,
+        crate::core_v6::ProposalChoice::Withdrawn => jig_domain_core_vocabulary::people::ProposalChoice::Withdrawn,
+        crate::core_v6::ProposalChoice::Stale => jig_domain_core_vocabulary::people::ProposalChoice::Stale,
     }
 }
 
 #[must_use]
-pub fn escalation_decision_to_record(value: &jig_domain_people::EscalationDecision) -> crate::core_v6::EscalationDecision {
+pub fn escalation_decision_to_record(value: &jig_domain_core_vocabulary::people::EscalationDecision) -> crate::core_v6::EscalationDecision {
     match value {
-        jig_domain_people::EscalationDecision::Release => crate::core_v6::EscalationDecision::Release,
-        jig_domain_people::EscalationDecision::Reject { reason: field_000000 } => crate::core_v6::EscalationDecision::Reject(crate::core_v6::EscalationDecisionReject {
+        jig_domain_core_vocabulary::people::EscalationDecision::Release => crate::core_v6::EscalationDecision::Release,
+        jig_domain_core_vocabulary::people::EscalationDecision::Reject { reason: field_000000 } => crate::core_v6::EscalationDecision::Reject(crate::core_v6::EscalationDecisionReject {
             reason: field_000000.clone()
         }),
-        jig_domain_people::EscalationDecision::Pass => crate::core_v6::EscalationDecision::Pass,
+        jig_domain_core_vocabulary::people::EscalationDecision::Pass => crate::core_v6::EscalationDecision::Pass,
     }
 }
 
 #[must_use]
-pub fn escalation_decision_to_domain(record: crate::core_v6::EscalationDecision) -> jig_domain_people::EscalationDecision {
+pub fn escalation_decision_to_domain(record: crate::core_v6::EscalationDecision) -> jig_domain_core_vocabulary::people::EscalationDecision {
     match record {
-        crate::core_v6::EscalationDecision::Release => jig_domain_people::EscalationDecision::Release,
+        crate::core_v6::EscalationDecision::Release => jig_domain_core_vocabulary::people::EscalationDecision::Release,
         crate::core_v6::EscalationDecision::Reject(held) => {
             let crate::core_v6::EscalationDecisionReject { reason: field_000000 } = held;
-            jig_domain_people::EscalationDecision::Reject {
+            jig_domain_core_vocabulary::people::EscalationDecision::Reject {
                 reason: field_000000
             }
         },
-        crate::core_v6::EscalationDecision::Pass => jig_domain_people::EscalationDecision::Pass,
+        crate::core_v6::EscalationDecision::Pass => jig_domain_core_vocabulary::people::EscalationDecision::Pass,
     }
 }
 
 #[must_use]
-pub fn proposal_kind_to_record(value: &jig_domain_tasks::ProposalKind) -> crate::core_v6::ProposalKind {
+pub fn proposal_kind_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalKind) -> crate::core_v6::ProposalKind {
     match value {
-        jig_domain_tasks::ProposalKind::Batch => crate::core_v6::ProposalKind::Batch,
-        jig_domain_tasks::ProposalKind::Effect => crate::core_v6::ProposalKind::Effect,
-        jig_domain_tasks::ProposalKind::Amend => crate::core_v6::ProposalKind::Amend,
-        jig_domain_tasks::ProposalKind::Widen => crate::core_v6::ProposalKind::Widen,
-        jig_domain_tasks::ProposalKind::Release => crate::core_v6::ProposalKind::Release,
-        jig_domain_tasks::ProposalKind::Settings => crate::core_v6::ProposalKind::Settings,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Batch => crate::core_v6::ProposalKind::Batch,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Effect => crate::core_v6::ProposalKind::Effect,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Amend => crate::core_v6::ProposalKind::Amend,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Widen => crate::core_v6::ProposalKind::Widen,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Release => crate::core_v6::ProposalKind::Release,
+        jig_domain_core_vocabulary::tasks::ProposalKind::Settings => crate::core_v6::ProposalKind::Settings,
     }
 }
 
 #[must_use]
-pub fn proposal_kind_to_domain(record: crate::core_v6::ProposalKind) -> jig_domain_tasks::ProposalKind {
+pub fn proposal_kind_to_domain(record: crate::core_v6::ProposalKind) -> jig_domain_core_vocabulary::tasks::ProposalKind {
     match record {
-        crate::core_v6::ProposalKind::Batch => jig_domain_tasks::ProposalKind::Batch,
-        crate::core_v6::ProposalKind::Effect => jig_domain_tasks::ProposalKind::Effect,
-        crate::core_v6::ProposalKind::Amend => jig_domain_tasks::ProposalKind::Amend,
-        crate::core_v6::ProposalKind::Widen => jig_domain_tasks::ProposalKind::Widen,
-        crate::core_v6::ProposalKind::Release => jig_domain_tasks::ProposalKind::Release,
-        crate::core_v6::ProposalKind::Settings => jig_domain_tasks::ProposalKind::Settings,
+        crate::core_v6::ProposalKind::Batch => jig_domain_core_vocabulary::tasks::ProposalKind::Batch,
+        crate::core_v6::ProposalKind::Effect => jig_domain_core_vocabulary::tasks::ProposalKind::Effect,
+        crate::core_v6::ProposalKind::Amend => jig_domain_core_vocabulary::tasks::ProposalKind::Amend,
+        crate::core_v6::ProposalKind::Widen => jig_domain_core_vocabulary::tasks::ProposalKind::Widen,
+        crate::core_v6::ProposalKind::Release => jig_domain_core_vocabulary::tasks::ProposalKind::Release,
+        crate::core_v6::ProposalKind::Settings => jig_domain_core_vocabulary::tasks::ProposalKind::Settings,
     }
 }
 
 #[must_use]
-pub fn escalation_outcome_to_record(value: &jig_domain_tasks::EscalationOutcome) -> crate::core_v6::EscalationOutcome {
+pub fn escalation_outcome_to_record(value: &jig_domain_core_vocabulary::tasks::EscalationOutcome) -> crate::core_v6::EscalationOutcome {
     match value {
-        jig_domain_tasks::EscalationOutcome::Released => crate::core_v6::EscalationOutcome::Released,
-        jig_domain_tasks::EscalationOutcome::Rejected => crate::core_v6::EscalationOutcome::Rejected,
-        jig_domain_tasks::EscalationOutcome::Passed { revision: field_000000 } => crate::core_v6::EscalationOutcome::Passed(crate::core_v6::EscalationOutcomePassed {
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::Released => crate::core_v6::EscalationOutcome::Released,
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::Rejected => crate::core_v6::EscalationOutcome::Rejected,
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::Passed { revision: field_000000 } => crate::core_v6::EscalationOutcome::Passed(crate::core_v6::EscalationOutcomePassed {
             revision: *field_000000
         }),
-        jig_domain_tasks::EscalationOutcome::Stale => crate::core_v6::EscalationOutcome::Stale,
-        jig_domain_tasks::EscalationOutcome::NoFurther => crate::core_v6::EscalationOutcome::NoFurther,
-        jig_domain_tasks::EscalationOutcome::Limit => crate::core_v6::EscalationOutcome::Limit,
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::Stale => crate::core_v6::EscalationOutcome::Stale,
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::NoFurther => crate::core_v6::EscalationOutcome::NoFurther,
+        jig_domain_core_vocabulary::tasks::EscalationOutcome::Limit => crate::core_v6::EscalationOutcome::Limit,
     }
 }
 
 #[must_use]
-pub fn escalation_outcome_to_domain(record: crate::core_v6::EscalationOutcome) -> jig_domain_tasks::EscalationOutcome {
+pub fn escalation_outcome_to_domain(record: crate::core_v6::EscalationOutcome) -> jig_domain_core_vocabulary::tasks::EscalationOutcome {
     match record {
-        crate::core_v6::EscalationOutcome::Released => jig_domain_tasks::EscalationOutcome::Released,
-        crate::core_v6::EscalationOutcome::Rejected => jig_domain_tasks::EscalationOutcome::Rejected,
+        crate::core_v6::EscalationOutcome::Released => jig_domain_core_vocabulary::tasks::EscalationOutcome::Released,
+        crate::core_v6::EscalationOutcome::Rejected => jig_domain_core_vocabulary::tasks::EscalationOutcome::Rejected,
         crate::core_v6::EscalationOutcome::Passed(held) => {
             let crate::core_v6::EscalationOutcomePassed { revision: field_000000 } = held;
-            jig_domain_tasks::EscalationOutcome::Passed {
+            jig_domain_core_vocabulary::tasks::EscalationOutcome::Passed {
                 revision: field_000000
             }
         },
-        crate::core_v6::EscalationOutcome::Stale => jig_domain_tasks::EscalationOutcome::Stale,
-        crate::core_v6::EscalationOutcome::NoFurther => jig_domain_tasks::EscalationOutcome::NoFurther,
-        crate::core_v6::EscalationOutcome::Limit => jig_domain_tasks::EscalationOutcome::Limit,
+        crate::core_v6::EscalationOutcome::Stale => jig_domain_core_vocabulary::tasks::EscalationOutcome::Stale,
+        crate::core_v6::EscalationOutcome::NoFurther => jig_domain_core_vocabulary::tasks::EscalationOutcome::NoFurther,
+        crate::core_v6::EscalationOutcome::Limit => jig_domain_core_vocabulary::tasks::EscalationOutcome::Limit,
     }
 }
 
 #[must_use]
-pub fn proposal_outcome_to_record(value: &jig_domain_tasks::ProposalOutcome) -> crate::core_v6::ProposalOutcome {
+pub fn proposal_outcome_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalOutcome) -> crate::core_v6::ProposalOutcome {
     match value {
-        jig_domain_tasks::ProposalOutcome::Accepted => crate::core_v6::ProposalOutcome::Accepted,
-        jig_domain_tasks::ProposalOutcome::Rejected => crate::core_v6::ProposalOutcome::Rejected,
-        jig_domain_tasks::ProposalOutcome::Passed => crate::core_v6::ProposalOutcome::Passed,
-        jig_domain_tasks::ProposalOutcome::Withdrawn => crate::core_v6::ProposalOutcome::Withdrawn,
-        jig_domain_tasks::ProposalOutcome::Stale => crate::core_v6::ProposalOutcome::Stale,
+        jig_domain_core_vocabulary::tasks::ProposalOutcome::Accepted => crate::core_v6::ProposalOutcome::Accepted,
+        jig_domain_core_vocabulary::tasks::ProposalOutcome::Rejected => crate::core_v6::ProposalOutcome::Rejected,
+        jig_domain_core_vocabulary::tasks::ProposalOutcome::Passed => crate::core_v6::ProposalOutcome::Passed,
+        jig_domain_core_vocabulary::tasks::ProposalOutcome::Withdrawn => crate::core_v6::ProposalOutcome::Withdrawn,
+        jig_domain_core_vocabulary::tasks::ProposalOutcome::Stale => crate::core_v6::ProposalOutcome::Stale,
     }
 }
 
 #[must_use]
-pub fn proposal_outcome_to_domain(record: crate::core_v6::ProposalOutcome) -> jig_domain_tasks::ProposalOutcome {
+pub fn proposal_outcome_to_domain(record: crate::core_v6::ProposalOutcome) -> jig_domain_core_vocabulary::tasks::ProposalOutcome {
     match record {
-        crate::core_v6::ProposalOutcome::Accepted => jig_domain_tasks::ProposalOutcome::Accepted,
-        crate::core_v6::ProposalOutcome::Rejected => jig_domain_tasks::ProposalOutcome::Rejected,
-        crate::core_v6::ProposalOutcome::Passed => jig_domain_tasks::ProposalOutcome::Passed,
-        crate::core_v6::ProposalOutcome::Withdrawn => jig_domain_tasks::ProposalOutcome::Withdrawn,
-        crate::core_v6::ProposalOutcome::Stale => jig_domain_tasks::ProposalOutcome::Stale,
+        crate::core_v6::ProposalOutcome::Accepted => jig_domain_core_vocabulary::tasks::ProposalOutcome::Accepted,
+        crate::core_v6::ProposalOutcome::Rejected => jig_domain_core_vocabulary::tasks::ProposalOutcome::Rejected,
+        crate::core_v6::ProposalOutcome::Passed => jig_domain_core_vocabulary::tasks::ProposalOutcome::Passed,
+        crate::core_v6::ProposalOutcome::Withdrawn => jig_domain_core_vocabulary::tasks::ProposalOutcome::Withdrawn,
+        crate::core_v6::ProposalOutcome::Stale => jig_domain_core_vocabulary::tasks::ProposalOutcome::Stale,
     }
 }
 
 #[must_use]
-pub fn source_to_record(value: &jig_domain_authority::Source) -> crate::core_v6::Source {
+pub fn source_to_record(value: &jig_domain_core_vocabulary::authority::Source) -> crate::core_v6::Source {
     match value {
-        jig_domain_authority::Source::Task => crate::core_v6::Source::Task,
-        jig_domain_authority::Source::Role => crate::core_v6::Source::Role,
-        jig_domain_authority::Source::Project => crate::core_v6::Source::Project,
-        jig_domain_authority::Source::Deployment => crate::core_v6::Source::Deployment,
+        jig_domain_core_vocabulary::authority::Source::Task => crate::core_v6::Source::Task,
+        jig_domain_core_vocabulary::authority::Source::Role => crate::core_v6::Source::Role,
+        jig_domain_core_vocabulary::authority::Source::Project => crate::core_v6::Source::Project,
+        jig_domain_core_vocabulary::authority::Source::Deployment => crate::core_v6::Source::Deployment,
     }
 }
 
 #[must_use]
-pub fn source_to_domain(record: crate::core_v6::Source) -> jig_domain_authority::Source {
+pub fn source_to_domain(record: crate::core_v6::Source) -> jig_domain_core_vocabulary::authority::Source {
     match record {
-        crate::core_v6::Source::Task => jig_domain_authority::Source::Task,
-        crate::core_v6::Source::Role => jig_domain_authority::Source::Role,
-        crate::core_v6::Source::Project => jig_domain_authority::Source::Project,
-        crate::core_v6::Source::Deployment => jig_domain_authority::Source::Deployment,
+        crate::core_v6::Source::Task => jig_domain_core_vocabulary::authority::Source::Task,
+        crate::core_v6::Source::Role => jig_domain_core_vocabulary::authority::Source::Role,
+        crate::core_v6::Source::Project => jig_domain_core_vocabulary::authority::Source::Project,
+        crate::core_v6::Source::Deployment => jig_domain_core_vocabulary::authority::Source::Deployment,
     }
 }
 
 #[must_use]
-pub fn lacks_to_record(value: &jig_domain_authority::Lacks) -> crate::core_v6::Lacks {
-    let jig_domain_authority::Lacks { tools: field_000000, grants: field_000001, executors: field_000002, tasks: field_000003, depth: field_000004, spend: field_000005, deadline: field_000006, notes: field_000007, models: field_000008 } = value;
+pub fn lacks_to_record(value: &jig_domain_core_vocabulary::authority::Lacks) -> crate::core_v6::Lacks {
+    let jig_domain_core_vocabulary::authority::Lacks { tools: field_000000, grants: field_000001, executors: field_000002, tasks: field_000003, depth: field_000004, spend: field_000005, deadline: field_000006, notes: field_000007, models: field_000008 } = value;
     crate::core_v6::Lacks {
         tools: *field_000000,
         grants: *field_000001,
@@ -216,9 +216,9 @@ pub fn lacks_to_record(value: &jig_domain_authority::Lacks) -> crate::core_v6::L
 }
 
 #[must_use]
-pub fn lacks_to_domain(record: crate::core_v6::Lacks) -> jig_domain_authority::Lacks {
+pub fn lacks_to_domain(record: crate::core_v6::Lacks) -> jig_domain_core_vocabulary::authority::Lacks {
     let crate::core_v6::Lacks { tools: field_000000, grants: field_000001, executors: field_000002, tasks: field_000003, depth: field_000004, spend: field_000005, deadline: field_000006, notes: field_000007, models: field_000008 } = record;
-    jig_domain_authority::Lacks {
+    jig_domain_core_vocabulary::authority::Lacks {
         tools: field_000000,
         grants: field_000001,
         executors: field_000002,
@@ -232,8 +232,8 @@ pub fn lacks_to_domain(record: crate::core_v6::Lacks) -> jig_domain_authority::L
 }
 
 #[must_use]
-pub fn judge_to_record(value: &jig_domain_authority::Judge) -> crate::core_v6::Judge {
-    let jig_domain_authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
+pub fn judge_to_record(value: &jig_domain_core_vocabulary::authority::Judge) -> crate::core_v6::Judge {
+    let jig_domain_core_vocabulary::authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
     crate::core_v6::Judge {
         connector: *field_000000,
         requirement: *field_000001,
@@ -242,9 +242,9 @@ pub fn judge_to_record(value: &jig_domain_authority::Judge) -> crate::core_v6::J
 }
 
 #[must_use]
-pub fn judge_to_domain(record: crate::core_v6::Judge) -> jig_domain_authority::Judge {
+pub fn judge_to_domain(record: crate::core_v6::Judge) -> jig_domain_core_vocabulary::authority::Judge {
     let crate::core_v6::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = record;
-    jig_domain_authority::Judge {
+    jig_domain_core_vocabulary::authority::Judge {
         connector: field_000000,
         requirement: field_000001,
         parameters: field_000002
@@ -252,174 +252,174 @@ pub fn judge_to_domain(record: crate::core_v6::Judge) -> jig_domain_authority::J
 }
 
 #[must_use]
-pub fn answer_to_record(value: &jig_domain_authority::Answer) -> crate::core_v6::Answer {
+pub fn answer_to_record(value: &jig_domain_core_vocabulary::authority::Answer) -> crate::core_v6::Answer {
     match value {
-        jig_domain_authority::Answer::Allow => crate::core_v6::Answer::Allow,
-        jig_domain_authority::Answer::Wait => crate::core_v6::Answer::Wait,
-        jig_domain_authority::Answer::Propose => crate::core_v6::Answer::Propose,
-        jig_domain_authority::Answer::Refuse => crate::core_v6::Answer::Refuse,
+        jig_domain_core_vocabulary::authority::Answer::Allow => crate::core_v6::Answer::Allow,
+        jig_domain_core_vocabulary::authority::Answer::Wait => crate::core_v6::Answer::Wait,
+        jig_domain_core_vocabulary::authority::Answer::Propose => crate::core_v6::Answer::Propose,
+        jig_domain_core_vocabulary::authority::Answer::Refuse => crate::core_v6::Answer::Refuse,
     }
 }
 
 #[must_use]
-pub fn answer_to_domain(record: crate::core_v6::Answer) -> jig_domain_authority::Answer {
+pub fn answer_to_domain(record: crate::core_v6::Answer) -> jig_domain_core_vocabulary::authority::Answer {
     match record {
-        crate::core_v6::Answer::Allow => jig_domain_authority::Answer::Allow,
-        crate::core_v6::Answer::Wait => jig_domain_authority::Answer::Wait,
-        crate::core_v6::Answer::Propose => jig_domain_authority::Answer::Propose,
-        crate::core_v6::Answer::Refuse => jig_domain_authority::Answer::Refuse,
+        crate::core_v6::Answer::Allow => jig_domain_core_vocabulary::authority::Answer::Allow,
+        crate::core_v6::Answer::Wait => jig_domain_core_vocabulary::authority::Answer::Wait,
+        crate::core_v6::Answer::Propose => jig_domain_core_vocabulary::authority::Answer::Propose,
+        crate::core_v6::Answer::Refuse => jig_domain_core_vocabulary::authority::Answer::Refuse,
     }
 }
 
 #[must_use]
-pub fn finding_to_record(value: &jig_domain_authority::Finding) -> crate::core_v6::Finding {
+pub fn finding_to_record(value: &jig_domain_core_vocabulary::authority::Finding) -> crate::core_v6::Finding {
     match value {
-        jig_domain_authority::Finding::Oversized => crate::core_v6::Finding::Oversized,
-        jig_domain_authority::Finding::UnknownProject => crate::core_v6::Finding::UnknownProject,
-        jig_domain_authority::Finding::UnknownRole => crate::core_v6::Finding::UnknownRole,
-        jig_domain_authority::Finding::Authority { source: field_000000, lacks: field_000001 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
+        jig_domain_core_vocabulary::authority::Finding::Oversized => crate::core_v6::Finding::Oversized,
+        jig_domain_core_vocabulary::authority::Finding::UnknownProject => crate::core_v6::Finding::UnknownProject,
+        jig_domain_core_vocabulary::authority::Finding::UnknownRole => crate::core_v6::Finding::UnknownRole,
+        jig_domain_core_vocabulary::authority::Finding::Authority { source: field_000000, lacks: field_000001 } => crate::core_v6::Finding::Authority(crate::core_v6::FindingAuthority {
             source: source_to_record(field_000000),
             lacks: lacks_to_record(field_000001)
         }),
-        jig_domain_authority::Finding::Executor { source: field_000000 } => crate::core_v6::Finding::Executor(crate::core_v6::FindingExecutor {
+        jig_domain_core_vocabulary::authority::Finding::Executor { source: field_000000 } => crate::core_v6::Finding::Executor(crate::core_v6::FindingExecutor {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Tasks { source: field_000000 } => crate::core_v6::Finding::Tasks(crate::core_v6::FindingTasks {
+        jig_domain_core_vocabulary::authority::Finding::Tasks { source: field_000000 } => crate::core_v6::Finding::Tasks(crate::core_v6::FindingTasks {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Spend { source: field_000000 } => crate::core_v6::Finding::Spend(crate::core_v6::FindingSpend {
+        jig_domain_core_vocabulary::authority::Finding::Spend { source: field_000000 } => crate::core_v6::Finding::Spend(crate::core_v6::FindingSpend {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Arithmetic => crate::core_v6::Finding::Arithmetic,
-        jig_domain_authority::Finding::RunBudget => crate::core_v6::Finding::RunBudget,
-        jig_domain_authority::Finding::RunCap => crate::core_v6::Finding::RunCap,
-        jig_domain_authority::Finding::Deadline => crate::core_v6::Finding::Deadline,
-        jig_domain_authority::Finding::Account => crate::core_v6::Finding::Account,
-        jig_domain_authority::Finding::Writer => crate::core_v6::Finding::Writer,
-        jig_domain_authority::Finding::Tool => crate::core_v6::Finding::Tool,
-        jig_domain_authority::Finding::Grant { source: field_000000 } => crate::core_v6::Finding::Grant(crate::core_v6::FindingGrant {
+        jig_domain_core_vocabulary::authority::Finding::Arithmetic => crate::core_v6::Finding::Arithmetic,
+        jig_domain_core_vocabulary::authority::Finding::RunBudget => crate::core_v6::Finding::RunBudget,
+        jig_domain_core_vocabulary::authority::Finding::RunCap => crate::core_v6::Finding::RunCap,
+        jig_domain_core_vocabulary::authority::Finding::Deadline => crate::core_v6::Finding::Deadline,
+        jig_domain_core_vocabulary::authority::Finding::Account => crate::core_v6::Finding::Account,
+        jig_domain_core_vocabulary::authority::Finding::Writer => crate::core_v6::Finding::Writer,
+        jig_domain_core_vocabulary::authority::Finding::Tool => crate::core_v6::Finding::Tool,
+        jig_domain_core_vocabulary::authority::Finding::Grant { source: field_000000 } => crate::core_v6::Finding::Grant(crate::core_v6::FindingGrant {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Price { source: field_000000 } => crate::core_v6::Finding::Price(crate::core_v6::FindingPrice {
+        jig_domain_core_vocabulary::authority::Finding::Price { source: field_000000 } => crate::core_v6::Finding::Price(crate::core_v6::FindingPrice {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::ResourceAccess => crate::core_v6::Finding::ResourceAccess,
-        jig_domain_authority::Finding::ResourceUnavailable => crate::core_v6::Finding::ResourceUnavailable,
-        jig_domain_authority::Finding::Reference => crate::core_v6::Finding::Reference,
-        jig_domain_authority::Finding::Scope { source: field_000000 } => crate::core_v6::Finding::Scope(crate::core_v6::FindingScope {
+        jig_domain_core_vocabulary::authority::Finding::ResourceAccess => crate::core_v6::Finding::ResourceAccess,
+        jig_domain_core_vocabulary::authority::Finding::ResourceUnavailable => crate::core_v6::Finding::ResourceUnavailable,
+        jig_domain_core_vocabulary::authority::Finding::Reference => crate::core_v6::Finding::Reference,
+        jig_domain_core_vocabulary::authority::Finding::Scope { source: field_000000 } => crate::core_v6::Finding::Scope(crate::core_v6::FindingScope {
             source: source_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Required { judge: field_000000 } => crate::core_v6::Finding::Required(crate::core_v6::FindingRequired {
+        jig_domain_core_vocabulary::authority::Finding::Required { judge: field_000000 } => crate::core_v6::Finding::Required(crate::core_v6::FindingRequired {
             judge: judge_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Failed { judge: field_000000 } => crate::core_v6::Finding::Failed(crate::core_v6::FindingFailed {
+        jig_domain_core_vocabulary::authority::Finding::Failed { judge: field_000000 } => crate::core_v6::Finding::Failed(crate::core_v6::FindingFailed {
             judge: judge_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Unguarded { judge: field_000000 } => crate::core_v6::Finding::Unguarded(crate::core_v6::FindingUnguarded {
+        jig_domain_core_vocabulary::authority::Finding::Unguarded { judge: field_000000 } => crate::core_v6::Finding::Unguarded(crate::core_v6::FindingUnguarded {
             judge: judge_to_record(field_000000)
         }),
-        jig_domain_authority::Finding::Unpermitted => crate::core_v6::Finding::Unpermitted,
-        jig_domain_authority::Finding::Undecidable => crate::core_v6::Finding::Undecidable,
-        jig_domain_authority::Finding::PeriodSpend => crate::core_v6::Finding::PeriodSpend,
+        jig_domain_core_vocabulary::authority::Finding::Unpermitted => crate::core_v6::Finding::Unpermitted,
+        jig_domain_core_vocabulary::authority::Finding::Undecidable => crate::core_v6::Finding::Undecidable,
+        jig_domain_core_vocabulary::authority::Finding::PeriodSpend => crate::core_v6::Finding::PeriodSpend,
     }
 }
 
 #[must_use]
-pub fn finding_to_domain(record: crate::core_v6::Finding) -> jig_domain_authority::Finding {
+pub fn finding_to_domain(record: crate::core_v6::Finding) -> jig_domain_core_vocabulary::authority::Finding {
     match record {
-        crate::core_v6::Finding::Oversized => jig_domain_authority::Finding::Oversized,
-        crate::core_v6::Finding::UnknownProject => jig_domain_authority::Finding::UnknownProject,
-        crate::core_v6::Finding::UnknownRole => jig_domain_authority::Finding::UnknownRole,
+        crate::core_v6::Finding::Oversized => jig_domain_core_vocabulary::authority::Finding::Oversized,
+        crate::core_v6::Finding::UnknownProject => jig_domain_core_vocabulary::authority::Finding::UnknownProject,
+        crate::core_v6::Finding::UnknownRole => jig_domain_core_vocabulary::authority::Finding::UnknownRole,
         crate::core_v6::Finding::Authority(held) => {
             let crate::core_v6::FindingAuthority { source: field_000000, lacks: field_000001 } = held;
-            jig_domain_authority::Finding::Authority {
+            jig_domain_core_vocabulary::authority::Finding::Authority {
                 source: source_to_domain(field_000000),
                 lacks: lacks_to_domain(field_000001)
             }
         },
         crate::core_v6::Finding::Executor(held) => {
             let crate::core_v6::FindingExecutor { source: field_000000 } = held;
-            jig_domain_authority::Finding::Executor {
+            jig_domain_core_vocabulary::authority::Finding::Executor {
                 source: source_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Tasks(held) => {
             let crate::core_v6::FindingTasks { source: field_000000 } = held;
-            jig_domain_authority::Finding::Tasks {
+            jig_domain_core_vocabulary::authority::Finding::Tasks {
                 source: source_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Spend(held) => {
             let crate::core_v6::FindingSpend { source: field_000000 } = held;
-            jig_domain_authority::Finding::Spend {
+            jig_domain_core_vocabulary::authority::Finding::Spend {
                 source: source_to_domain(field_000000)
             }
         },
-        crate::core_v6::Finding::Arithmetic => jig_domain_authority::Finding::Arithmetic,
-        crate::core_v6::Finding::RunBudget => jig_domain_authority::Finding::RunBudget,
-        crate::core_v6::Finding::RunCap => jig_domain_authority::Finding::RunCap,
-        crate::core_v6::Finding::Deadline => jig_domain_authority::Finding::Deadline,
-        crate::core_v6::Finding::Account => jig_domain_authority::Finding::Account,
-        crate::core_v6::Finding::Writer => jig_domain_authority::Finding::Writer,
-        crate::core_v6::Finding::Tool => jig_domain_authority::Finding::Tool,
+        crate::core_v6::Finding::Arithmetic => jig_domain_core_vocabulary::authority::Finding::Arithmetic,
+        crate::core_v6::Finding::RunBudget => jig_domain_core_vocabulary::authority::Finding::RunBudget,
+        crate::core_v6::Finding::RunCap => jig_domain_core_vocabulary::authority::Finding::RunCap,
+        crate::core_v6::Finding::Deadline => jig_domain_core_vocabulary::authority::Finding::Deadline,
+        crate::core_v6::Finding::Account => jig_domain_core_vocabulary::authority::Finding::Account,
+        crate::core_v6::Finding::Writer => jig_domain_core_vocabulary::authority::Finding::Writer,
+        crate::core_v6::Finding::Tool => jig_domain_core_vocabulary::authority::Finding::Tool,
         crate::core_v6::Finding::Grant(held) => {
             let crate::core_v6::FindingGrant { source: field_000000 } = held;
-            jig_domain_authority::Finding::Grant {
+            jig_domain_core_vocabulary::authority::Finding::Grant {
                 source: source_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Price(held) => {
             let crate::core_v6::FindingPrice { source: field_000000 } = held;
-            jig_domain_authority::Finding::Price {
+            jig_domain_core_vocabulary::authority::Finding::Price {
                 source: source_to_domain(field_000000)
             }
         },
-        crate::core_v6::Finding::ResourceAccess => jig_domain_authority::Finding::ResourceAccess,
-        crate::core_v6::Finding::ResourceUnavailable => jig_domain_authority::Finding::ResourceUnavailable,
-        crate::core_v6::Finding::Reference => jig_domain_authority::Finding::Reference,
+        crate::core_v6::Finding::ResourceAccess => jig_domain_core_vocabulary::authority::Finding::ResourceAccess,
+        crate::core_v6::Finding::ResourceUnavailable => jig_domain_core_vocabulary::authority::Finding::ResourceUnavailable,
+        crate::core_v6::Finding::Reference => jig_domain_core_vocabulary::authority::Finding::Reference,
         crate::core_v6::Finding::Scope(held) => {
             let crate::core_v6::FindingScope { source: field_000000 } = held;
-            jig_domain_authority::Finding::Scope {
+            jig_domain_core_vocabulary::authority::Finding::Scope {
                 source: source_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Required(held) => {
             let crate::core_v6::FindingRequired { judge: field_000000 } = held;
-            jig_domain_authority::Finding::Required {
+            jig_domain_core_vocabulary::authority::Finding::Required {
                 judge: judge_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Failed(held) => {
             let crate::core_v6::FindingFailed { judge: field_000000 } = held;
-            jig_domain_authority::Finding::Failed {
+            jig_domain_core_vocabulary::authority::Finding::Failed {
                 judge: judge_to_domain(field_000000)
             }
         },
         crate::core_v6::Finding::Unguarded(held) => {
             let crate::core_v6::FindingUnguarded { judge: field_000000 } = held;
-            jig_domain_authority::Finding::Unguarded {
+            jig_domain_core_vocabulary::authority::Finding::Unguarded {
                 judge: judge_to_domain(field_000000)
             }
         },
-        crate::core_v6::Finding::Unpermitted => jig_domain_authority::Finding::Unpermitted,
-        crate::core_v6::Finding::Undecidable => jig_domain_authority::Finding::Undecidable,
-        crate::core_v6::Finding::PeriodSpend => jig_domain_authority::Finding::PeriodSpend,
+        crate::core_v6::Finding::Unpermitted => jig_domain_core_vocabulary::authority::Finding::Unpermitted,
+        crate::core_v6::Finding::Undecidable => jig_domain_core_vocabulary::authority::Finding::Undecidable,
+        crate::core_v6::Finding::PeriodSpend => jig_domain_core_vocabulary::authority::Finding::PeriodSpend,
     }
 }
 
 #[must_use]
-pub fn host_kind_to_record(value: &jig_domain_fleet::HostKind) -> crate::core_v6::HostKind {
+pub fn host_kind_to_record(value: &jig_domain_core_vocabulary::fleet::HostKind) -> crate::core_v6::HostKind {
     match value {
-        jig_domain_fleet::HostKind::Worker => crate::core_v6::HostKind::Worker,
-        jig_domain_fleet::HostKind::Engine => crate::core_v6::HostKind::Engine,
+        jig_domain_core_vocabulary::fleet::HostKind::Worker => crate::core_v6::HostKind::Worker,
+        jig_domain_core_vocabulary::fleet::HostKind::Engine => crate::core_v6::HostKind::Engine,
     }
 }
 
 #[must_use]
-pub fn host_kind_to_domain(record: crate::core_v6::HostKind) -> jig_domain_fleet::HostKind {
+pub fn host_kind_to_domain(record: crate::core_v6::HostKind) -> jig_domain_core_vocabulary::fleet::HostKind {
     match record {
-        crate::core_v6::HostKind::Worker => jig_domain_fleet::HostKind::Worker,
-        crate::core_v6::HostKind::Engine => jig_domain_fleet::HostKind::Engine,
+        crate::core_v6::HostKind::Worker => jig_domain_core_vocabulary::fleet::HostKind::Worker,
+        crate::core_v6::HostKind::Engine => jig_domain_core_vocabulary::fleet::HostKind::Engine,
     }
 }
 
@@ -555,11 +555,11 @@ pub fn call_key_to_domain(record: crate::core_v6::CallKey) -> jig_domain_core_vo
 }
 
 #[must_use]
-pub fn proposal_holder_to_record(value: &jig_domain_tasks::ProposalHolder) -> crate::core_v6::ProposalHolder {
+pub fn proposal_holder_to_record(value: &jig_domain_core_vocabulary::tasks::ProposalHolder) -> crate::core_v6::ProposalHolder {
     match value {
-        jig_domain_tasks::ProposalHolder::Task(held) => crate::core_v6::ProposalHolder::Task(crate::core_v6::Number { value: *held }),
-        jig_domain_tasks::ProposalHolder::Person(held) => crate::core_v6::ProposalHolder::Person(crate::core_v6::Number { value: *held }),
-        jig_domain_tasks::ProposalHolder::Policy { project: field_000000, kind: field_000001 } => crate::core_v6::ProposalHolder::Policy(crate::core_v6::PolicyHolder {
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Task(held) => crate::core_v6::ProposalHolder::Task(crate::core_v6::Number { value: *held }),
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Person(held) => crate::core_v6::ProposalHolder::Person(crate::core_v6::Number { value: *held }),
+        jig_domain_core_vocabulary::tasks::ProposalHolder::Policy { project: field_000000, kind: field_000001 } => crate::core_v6::ProposalHolder::Policy(crate::core_v6::PolicyHolder {
             project: *field_000000,
             kind: proposal_kind_to_record(field_000001)
         }),
@@ -567,19 +567,19 @@ pub fn proposal_holder_to_record(value: &jig_domain_tasks::ProposalHolder) -> cr
 }
 
 #[must_use]
-pub fn proposal_holder_to_domain(record: crate::core_v6::ProposalHolder) -> jig_domain_tasks::ProposalHolder {
+pub fn proposal_holder_to_domain(record: crate::core_v6::ProposalHolder) -> jig_domain_core_vocabulary::tasks::ProposalHolder {
     match record {
-        crate::core_v6::ProposalHolder::Task(held) => jig_domain_tasks::ProposalHolder::Task({
+        crate::core_v6::ProposalHolder::Task(held) => jig_domain_core_vocabulary::tasks::ProposalHolder::Task({
             let crate::core_v6::Number { value: held } = held;
             held
         }),
-        crate::core_v6::ProposalHolder::Person(held) => jig_domain_tasks::ProposalHolder::Person({
+        crate::core_v6::ProposalHolder::Person(held) => jig_domain_core_vocabulary::tasks::ProposalHolder::Person({
             let crate::core_v6::Number { value: held } = held;
             held
         }),
         crate::core_v6::ProposalHolder::Policy(held) => {
             let crate::core_v6::PolicyHolder { project: field_000000, kind: field_000001 } = held;
-            jig_domain_tasks::ProposalHolder::Policy {
+            jig_domain_core_vocabulary::tasks::ProposalHolder::Policy {
                 project: field_000000,
                 kind: proposal_kind_to_domain(field_000001)
             }
@@ -620,21 +620,21 @@ pub fn made_to_domain(record: crate::core_v6::Made) -> jig_domain_core_vocabular
 }
 
 #[must_use]
-pub fn note_refusal_to_record(value: &jig_domain_notes::Refusal) -> crate::core_v6::NoteRefusal {
+pub fn note_refusal_to_record(value: &jig_domain_core_vocabulary::notes::Refusal) -> crate::core_v6::NoteRefusal {
     match value {
-        jig_domain_notes::Refusal::Busy => crate::core_v6::NoteRefusal::Busy,
-        jig_domain_notes::Refusal::Oversized => crate::core_v6::NoteRefusal::Oversized,
-        jig_domain_notes::Refusal::Full => crate::core_v6::NoteRefusal::Full,
-        jig_domain_notes::Refusal::Exists => crate::core_v6::NoteRefusal::Exists,
-        jig_domain_notes::Refusal::Missing => crate::core_v6::NoteRefusal::Missing,
-        jig_domain_notes::Refusal::Moved { revision: field_000000 } => crate::core_v6::NoteRefusal::Moved(crate::core_v6::NoteRefusalMoved {
+        jig_domain_core_vocabulary::notes::Refusal::Busy => crate::core_v6::NoteRefusal::Busy,
+        jig_domain_core_vocabulary::notes::Refusal::Oversized => crate::core_v6::NoteRefusal::Oversized,
+        jig_domain_core_vocabulary::notes::Refusal::Full => crate::core_v6::NoteRefusal::Full,
+        jig_domain_core_vocabulary::notes::Refusal::Exists => crate::core_v6::NoteRefusal::Exists,
+        jig_domain_core_vocabulary::notes::Refusal::Missing => crate::core_v6::NoteRefusal::Missing,
+        jig_domain_core_vocabulary::notes::Refusal::Moved { revision: field_000000 } => crate::core_v6::NoteRefusal::Moved(crate::core_v6::NoteRefusalMoved {
             revision: *field_000000
         }),
-        jig_domain_notes::Refusal::RevisionExhausted => crate::core_v6::NoteRefusal::RevisionExhausted,
-        jig_domain_notes::Refusal::PastEnd { lines: field_000000 } => crate::core_v6::NoteRefusal::PastEnd(crate::core_v6::NoteRefusalPastEnd {
+        jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted => crate::core_v6::NoteRefusal::RevisionExhausted,
+        jig_domain_core_vocabulary::notes::Refusal::PastEnd { lines: field_000000 } => crate::core_v6::NoteRefusal::PastEnd(crate::core_v6::NoteRefusalPastEnd {
             lines: *field_000000
         }),
-        jig_domain_notes::Refusal::PastBound { bytes: field_000000, bound: field_000001 } => crate::core_v6::NoteRefusal::PastBound(crate::core_v6::NoteRefusalPastBound {
+        jig_domain_core_vocabulary::notes::Refusal::PastBound { bytes: field_000000, bound: field_000001 } => crate::core_v6::NoteRefusal::PastBound(crate::core_v6::NoteRefusalPastBound {
             bytes: *field_000000,
             bound: *field_000001
         }),
@@ -642,29 +642,29 @@ pub fn note_refusal_to_record(value: &jig_domain_notes::Refusal) -> crate::core_
 }
 
 #[must_use]
-pub fn note_refusal_to_domain(record: crate::core_v6::NoteRefusal) -> jig_domain_notes::Refusal {
+pub fn note_refusal_to_domain(record: crate::core_v6::NoteRefusal) -> jig_domain_core_vocabulary::notes::Refusal {
     match record {
-        crate::core_v6::NoteRefusal::Busy => jig_domain_notes::Refusal::Busy,
-        crate::core_v6::NoteRefusal::Oversized => jig_domain_notes::Refusal::Oversized,
-        crate::core_v6::NoteRefusal::Full => jig_domain_notes::Refusal::Full,
-        crate::core_v6::NoteRefusal::Exists => jig_domain_notes::Refusal::Exists,
-        crate::core_v6::NoteRefusal::Missing => jig_domain_notes::Refusal::Missing,
+        crate::core_v6::NoteRefusal::Busy => jig_domain_core_vocabulary::notes::Refusal::Busy,
+        crate::core_v6::NoteRefusal::Oversized => jig_domain_core_vocabulary::notes::Refusal::Oversized,
+        crate::core_v6::NoteRefusal::Full => jig_domain_core_vocabulary::notes::Refusal::Full,
+        crate::core_v6::NoteRefusal::Exists => jig_domain_core_vocabulary::notes::Refusal::Exists,
+        crate::core_v6::NoteRefusal::Missing => jig_domain_core_vocabulary::notes::Refusal::Missing,
         crate::core_v6::NoteRefusal::Moved(held) => {
             let crate::core_v6::NoteRefusalMoved { revision: field_000000 } = held;
-            jig_domain_notes::Refusal::Moved {
+            jig_domain_core_vocabulary::notes::Refusal::Moved {
                 revision: field_000000
             }
         },
-        crate::core_v6::NoteRefusal::RevisionExhausted => jig_domain_notes::Refusal::RevisionExhausted,
+        crate::core_v6::NoteRefusal::RevisionExhausted => jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted,
         crate::core_v6::NoteRefusal::PastEnd(held) => {
             let crate::core_v6::NoteRefusalPastEnd { lines: field_000000 } = held;
-            jig_domain_notes::Refusal::PastEnd {
+            jig_domain_core_vocabulary::notes::Refusal::PastEnd {
                 lines: field_000000
             }
         },
         crate::core_v6::NoteRefusal::PastBound(held) => {
             let crate::core_v6::NoteRefusalPastBound { bytes: field_000000, bound: field_000001 } = held;
-            jig_domain_notes::Refusal::PastBound {
+            jig_domain_core_vocabulary::notes::Refusal::PastBound {
                 bytes: field_000000,
                 bound: field_000001
             }
@@ -673,64 +673,64 @@ pub fn note_refusal_to_domain(record: crate::core_v6::NoteRefusal) -> jig_domain
 }
 
 #[must_use]
-pub fn failure_class_to_record(value: &jig_domain_people::FailureClass) -> crate::core_v6::FailureClass {
+pub fn failure_class_to_record(value: &jig_domain_core_vocabulary::people::FailureClass) -> crate::core_v6::FailureClass {
     match value {
-        jig_domain_people::FailureClass::Transient => crate::core_v6::FailureClass::Transient,
-        jig_domain_people::FailureClass::Permanent => crate::core_v6::FailureClass::Permanent,
-        jig_domain_people::FailureClass::Run => crate::core_v6::FailureClass::Run,
-        jig_domain_people::FailureClass::Agent => crate::core_v6::FailureClass::Agent,
-        jig_domain_people::FailureClass::Lost => crate::core_v6::FailureClass::Lost,
-        jig_domain_people::FailureClass::Invalid => crate::core_v6::FailureClass::Invalid,
-        jig_domain_people::FailureClass::Infrastructure => crate::core_v6::FailureClass::Infrastructure,
+        jig_domain_core_vocabulary::people::FailureClass::Transient => crate::core_v6::FailureClass::Transient,
+        jig_domain_core_vocabulary::people::FailureClass::Permanent => crate::core_v6::FailureClass::Permanent,
+        jig_domain_core_vocabulary::people::FailureClass::Run => crate::core_v6::FailureClass::Run,
+        jig_domain_core_vocabulary::people::FailureClass::Agent => crate::core_v6::FailureClass::Agent,
+        jig_domain_core_vocabulary::people::FailureClass::Lost => crate::core_v6::FailureClass::Lost,
+        jig_domain_core_vocabulary::people::FailureClass::Invalid => crate::core_v6::FailureClass::Invalid,
+        jig_domain_core_vocabulary::people::FailureClass::Infrastructure => crate::core_v6::FailureClass::Infrastructure,
     }
 }
 
 #[must_use]
-pub fn failure_class_to_domain(record: crate::core_v6::FailureClass) -> jig_domain_people::FailureClass {
+pub fn failure_class_to_domain(record: crate::core_v6::FailureClass) -> jig_domain_core_vocabulary::people::FailureClass {
     match record {
-        crate::core_v6::FailureClass::Transient => jig_domain_people::FailureClass::Transient,
-        crate::core_v6::FailureClass::Permanent => jig_domain_people::FailureClass::Permanent,
-        crate::core_v6::FailureClass::Run => jig_domain_people::FailureClass::Run,
-        crate::core_v6::FailureClass::Agent => jig_domain_people::FailureClass::Agent,
-        crate::core_v6::FailureClass::Lost => jig_domain_people::FailureClass::Lost,
-        crate::core_v6::FailureClass::Invalid => jig_domain_people::FailureClass::Invalid,
-        crate::core_v6::FailureClass::Infrastructure => jig_domain_people::FailureClass::Infrastructure,
+        crate::core_v6::FailureClass::Transient => jig_domain_core_vocabulary::people::FailureClass::Transient,
+        crate::core_v6::FailureClass::Permanent => jig_domain_core_vocabulary::people::FailureClass::Permanent,
+        crate::core_v6::FailureClass::Run => jig_domain_core_vocabulary::people::FailureClass::Run,
+        crate::core_v6::FailureClass::Agent => jig_domain_core_vocabulary::people::FailureClass::Agent,
+        crate::core_v6::FailureClass::Lost => jig_domain_core_vocabulary::people::FailureClass::Lost,
+        crate::core_v6::FailureClass::Invalid => jig_domain_core_vocabulary::people::FailureClass::Invalid,
+        crate::core_v6::FailureClass::Infrastructure => jig_domain_core_vocabulary::people::FailureClass::Infrastructure,
     }
 }
 
 #[must_use]
-pub fn bound_to_record(value: &jig_domain_people::Bound) -> crate::core_v6::Bound {
+pub fn bound_to_record(value: &jig_domain_core_vocabulary::people::Bound) -> crate::core_v6::Bound {
     match value {
-        jig_domain_people::Bound::Reasoning => crate::core_v6::Bound::Reasoning,
-        jig_domain_people::Bound::Metadata => crate::core_v6::Bound::Metadata,
-        jig_domain_people::Bound::Items => crate::core_v6::Bound::Items,
-        jig_domain_people::Bound::Answer => crate::core_v6::Bound::Answer,
-        jig_domain_people::Bound::Tools => crate::core_v6::Bound::Tools,
-        jig_domain_people::Bound::HistoryItems => crate::core_v6::Bound::HistoryItems,
-        jig_domain_people::Bound::History => crate::core_v6::Bound::History,
-        jig_domain_people::Bound::Window => crate::core_v6::Bound::Window,
-        jig_domain_people::Bound::Output => crate::core_v6::Bound::Output,
+        jig_domain_core_vocabulary::people::Bound::Reasoning => crate::core_v6::Bound::Reasoning,
+        jig_domain_core_vocabulary::people::Bound::Metadata => crate::core_v6::Bound::Metadata,
+        jig_domain_core_vocabulary::people::Bound::Items => crate::core_v6::Bound::Items,
+        jig_domain_core_vocabulary::people::Bound::Answer => crate::core_v6::Bound::Answer,
+        jig_domain_core_vocabulary::people::Bound::Tools => crate::core_v6::Bound::Tools,
+        jig_domain_core_vocabulary::people::Bound::HistoryItems => crate::core_v6::Bound::HistoryItems,
+        jig_domain_core_vocabulary::people::Bound::History => crate::core_v6::Bound::History,
+        jig_domain_core_vocabulary::people::Bound::Window => crate::core_v6::Bound::Window,
+        jig_domain_core_vocabulary::people::Bound::Output => crate::core_v6::Bound::Output,
     }
 }
 
 #[must_use]
-pub fn bound_to_domain(record: crate::core_v6::Bound) -> jig_domain_people::Bound {
+pub fn bound_to_domain(record: crate::core_v6::Bound) -> jig_domain_core_vocabulary::people::Bound {
     match record {
-        crate::core_v6::Bound::Reasoning => jig_domain_people::Bound::Reasoning,
-        crate::core_v6::Bound::Metadata => jig_domain_people::Bound::Metadata,
-        crate::core_v6::Bound::Items => jig_domain_people::Bound::Items,
-        crate::core_v6::Bound::Answer => jig_domain_people::Bound::Answer,
-        crate::core_v6::Bound::Tools => jig_domain_people::Bound::Tools,
-        crate::core_v6::Bound::HistoryItems => jig_domain_people::Bound::HistoryItems,
-        crate::core_v6::Bound::History => jig_domain_people::Bound::History,
-        crate::core_v6::Bound::Window => jig_domain_people::Bound::Window,
-        crate::core_v6::Bound::Output => jig_domain_people::Bound::Output,
+        crate::core_v6::Bound::Reasoning => jig_domain_core_vocabulary::people::Bound::Reasoning,
+        crate::core_v6::Bound::Metadata => jig_domain_core_vocabulary::people::Bound::Metadata,
+        crate::core_v6::Bound::Items => jig_domain_core_vocabulary::people::Bound::Items,
+        crate::core_v6::Bound::Answer => jig_domain_core_vocabulary::people::Bound::Answer,
+        crate::core_v6::Bound::Tools => jig_domain_core_vocabulary::people::Bound::Tools,
+        crate::core_v6::Bound::HistoryItems => jig_domain_core_vocabulary::people::Bound::HistoryItems,
+        crate::core_v6::Bound::History => jig_domain_core_vocabulary::people::Bound::History,
+        crate::core_v6::Bound::Window => jig_domain_core_vocabulary::people::Bound::Window,
+        crate::core_v6::Bound::Output => jig_domain_core_vocabulary::people::Bound::Output,
     }
 }
 
 #[must_use]
-pub fn exceeded_to_record(value: &jig_domain_people::Exceeded) -> crate::core_v6::Exceeded {
-    let jig_domain_people::Exceeded { bound: field_000000, value: field_000001 } = value;
+pub fn exceeded_to_record(value: &jig_domain_core_vocabulary::people::Exceeded) -> crate::core_v6::Exceeded {
+    let jig_domain_core_vocabulary::people::Exceeded { bound: field_000000, value: field_000001 } = value;
     crate::core_v6::Exceeded {
         bound: bound_to_record(field_000000),
         value: *field_000001
@@ -738,152 +738,152 @@ pub fn exceeded_to_record(value: &jig_domain_people::Exceeded) -> crate::core_v6
 }
 
 #[must_use]
-pub fn exceeded_to_domain(record: crate::core_v6::Exceeded) -> jig_domain_people::Exceeded {
+pub fn exceeded_to_domain(record: crate::core_v6::Exceeded) -> jig_domain_core_vocabulary::people::Exceeded {
     let crate::core_v6::Exceeded { bound: field_000000, value: field_000001 } = record;
-    jig_domain_people::Exceeded {
+    jig_domain_core_vocabulary::people::Exceeded {
         bound: bound_to_domain(field_000000),
         value: field_000001
     }
 }
 
 #[must_use]
-pub fn hold_reason_to_record(value: &jig_domain_people::HoldReason) -> crate::core_v6::HoldReason {
+pub fn hold_reason_to_record(value: &jig_domain_core_vocabulary::people::HoldReason) -> crate::core_v6::HoldReason {
     match value {
-        jig_domain_people::HoldReason::Failures { class: field_000000 } => crate::core_v6::HoldReason::Failures(crate::core_v6::HoldReasonFailures {
+        jig_domain_core_vocabulary::people::HoldReason::Failures { class: field_000000 } => crate::core_v6::HoldReason::Failures(crate::core_v6::HoldReasonFailures {
             class: failure_class_to_record(field_000000)
         }),
-        jig_domain_people::HoldReason::Stalled => crate::core_v6::HoldReason::Stalled,
-        jig_domain_people::HoldReason::Dependency { task: field_000000 } => crate::core_v6::HoldReason::Dependency(crate::core_v6::HoldReasonDependency {
+        jig_domain_core_vocabulary::people::HoldReason::Stalled => crate::core_v6::HoldReason::Stalled,
+        jig_domain_core_vocabulary::people::HoldReason::Dependency { task: field_000000 } => crate::core_v6::HoldReason::Dependency(crate::core_v6::HoldReasonDependency {
             task: *field_000000
         }),
-        jig_domain_people::HoldReason::Stopped => crate::core_v6::HoldReason::Stopped,
-        jig_domain_people::HoldReason::Placed { hold: field_000000 } => crate::core_v6::HoldReason::Placed(crate::core_v6::HoldReasonPlaced {
+        jig_domain_core_vocabulary::people::HoldReason::Stopped => crate::core_v6::HoldReason::Stopped,
+        jig_domain_core_vocabulary::people::HoldReason::Placed { hold: field_000000 } => crate::core_v6::HoldReason::Placed(crate::core_v6::HoldReasonPlaced {
             hold: *field_000000
         }),
-        jig_domain_people::HoldReason::Drift => crate::core_v6::HoldReason::Drift,
-        jig_domain_people::HoldReason::Effects => crate::core_v6::HoldReason::Effects,
-        jig_domain_people::HoldReason::EffectFailed => crate::core_v6::HoldReason::EffectFailed,
-        jig_domain_people::HoldReason::Uncertain { entry: field_000000 } => crate::core_v6::HoldReason::Uncertain(crate::core_v6::HoldReasonUncertain {
+        jig_domain_core_vocabulary::people::HoldReason::Drift => crate::core_v6::HoldReason::Drift,
+        jig_domain_core_vocabulary::people::HoldReason::Effects => crate::core_v6::HoldReason::Effects,
+        jig_domain_core_vocabulary::people::HoldReason::EffectFailed => crate::core_v6::HoldReason::EffectFailed,
+        jig_domain_core_vocabulary::people::HoldReason::Uncertain { entry: field_000000 } => crate::core_v6::HoldReason::Uncertain(crate::core_v6::HoldReasonUncertain {
             entry: *field_000000
         }),
-        jig_domain_people::HoldReason::Budget => crate::core_v6::HoldReason::Budget,
-        jig_domain_people::HoldReason::Deadline => crate::core_v6::HoldReason::Deadline,
-        jig_domain_people::HoldReason::HoldsWaited => crate::core_v6::HoldReason::HoldsWaited,
-        jig_domain_people::HoldReason::ResourceUnavailable => crate::core_v6::HoldReason::ResourceUnavailable,
-        jig_domain_people::HoldReason::ResourceAccess => crate::core_v6::HoldReason::ResourceAccess,
-        jig_domain_people::HoldReason::PoolLost { pool: field_000000 } => crate::core_v6::HoldReason::PoolLost(crate::core_v6::HoldReasonPoolLost {
+        jig_domain_core_vocabulary::people::HoldReason::Budget => crate::core_v6::HoldReason::Budget,
+        jig_domain_core_vocabulary::people::HoldReason::Deadline => crate::core_v6::HoldReason::Deadline,
+        jig_domain_core_vocabulary::people::HoldReason::HoldsWaited => crate::core_v6::HoldReason::HoldsWaited,
+        jig_domain_core_vocabulary::people::HoldReason::ResourceUnavailable => crate::core_v6::HoldReason::ResourceUnavailable,
+        jig_domain_core_vocabulary::people::HoldReason::ResourceAccess => crate::core_v6::HoldReason::ResourceAccess,
+        jig_domain_core_vocabulary::people::HoldReason::PoolLost { pool: field_000000 } => crate::core_v6::HoldReason::PoolLost(crate::core_v6::HoldReasonPoolLost {
             pool: *field_000000
         }),
-        jig_domain_people::HoldReason::Procedure => crate::core_v6::HoldReason::Procedure,
-        jig_domain_people::HoldReason::Circle => crate::core_v6::HoldReason::Circle,
-        jig_domain_people::HoldReason::Exceeded(held) => crate::core_v6::HoldReason::Exceeded(exceeded_to_record(held)),
-        jig_domain_people::HoldReason::Waited => crate::core_v6::HoldReason::Waited,
+        jig_domain_core_vocabulary::people::HoldReason::Procedure => crate::core_v6::HoldReason::Procedure,
+        jig_domain_core_vocabulary::people::HoldReason::Circle => crate::core_v6::HoldReason::Circle,
+        jig_domain_core_vocabulary::people::HoldReason::Exceeded(held) => crate::core_v6::HoldReason::Exceeded(exceeded_to_record(held)),
+        jig_domain_core_vocabulary::people::HoldReason::Waited => crate::core_v6::HoldReason::Waited,
     }
 }
 
 #[must_use]
-pub fn hold_reason_to_domain(record: crate::core_v6::HoldReason) -> jig_domain_people::HoldReason {
+pub fn hold_reason_to_domain(record: crate::core_v6::HoldReason) -> jig_domain_core_vocabulary::people::HoldReason {
     match record {
         crate::core_v6::HoldReason::Failures(held) => {
             let crate::core_v6::HoldReasonFailures { class: field_000000 } = held;
-            jig_domain_people::HoldReason::Failures {
+            jig_domain_core_vocabulary::people::HoldReason::Failures {
                 class: failure_class_to_domain(field_000000)
             }
         },
-        crate::core_v6::HoldReason::Stalled => jig_domain_people::HoldReason::Stalled,
+        crate::core_v6::HoldReason::Stalled => jig_domain_core_vocabulary::people::HoldReason::Stalled,
         crate::core_v6::HoldReason::Dependency(held) => {
             let crate::core_v6::HoldReasonDependency { task: field_000000 } = held;
-            jig_domain_people::HoldReason::Dependency {
+            jig_domain_core_vocabulary::people::HoldReason::Dependency {
                 task: field_000000
             }
         },
-        crate::core_v6::HoldReason::Stopped => jig_domain_people::HoldReason::Stopped,
+        crate::core_v6::HoldReason::Stopped => jig_domain_core_vocabulary::people::HoldReason::Stopped,
         crate::core_v6::HoldReason::Placed(held) => {
             let crate::core_v6::HoldReasonPlaced { hold: field_000000 } = held;
-            jig_domain_people::HoldReason::Placed {
+            jig_domain_core_vocabulary::people::HoldReason::Placed {
                 hold: field_000000
             }
         },
-        crate::core_v6::HoldReason::Drift => jig_domain_people::HoldReason::Drift,
-        crate::core_v6::HoldReason::Effects => jig_domain_people::HoldReason::Effects,
-        crate::core_v6::HoldReason::EffectFailed => jig_domain_people::HoldReason::EffectFailed,
+        crate::core_v6::HoldReason::Drift => jig_domain_core_vocabulary::people::HoldReason::Drift,
+        crate::core_v6::HoldReason::Effects => jig_domain_core_vocabulary::people::HoldReason::Effects,
+        crate::core_v6::HoldReason::EffectFailed => jig_domain_core_vocabulary::people::HoldReason::EffectFailed,
         crate::core_v6::HoldReason::Uncertain(held) => {
             let crate::core_v6::HoldReasonUncertain { entry: field_000000 } = held;
-            jig_domain_people::HoldReason::Uncertain {
+            jig_domain_core_vocabulary::people::HoldReason::Uncertain {
                 entry: field_000000
             }
         },
-        crate::core_v6::HoldReason::Budget => jig_domain_people::HoldReason::Budget,
-        crate::core_v6::HoldReason::Deadline => jig_domain_people::HoldReason::Deadline,
-        crate::core_v6::HoldReason::HoldsWaited => jig_domain_people::HoldReason::HoldsWaited,
-        crate::core_v6::HoldReason::ResourceUnavailable => jig_domain_people::HoldReason::ResourceUnavailable,
-        crate::core_v6::HoldReason::ResourceAccess => jig_domain_people::HoldReason::ResourceAccess,
+        crate::core_v6::HoldReason::Budget => jig_domain_core_vocabulary::people::HoldReason::Budget,
+        crate::core_v6::HoldReason::Deadline => jig_domain_core_vocabulary::people::HoldReason::Deadline,
+        crate::core_v6::HoldReason::HoldsWaited => jig_domain_core_vocabulary::people::HoldReason::HoldsWaited,
+        crate::core_v6::HoldReason::ResourceUnavailable => jig_domain_core_vocabulary::people::HoldReason::ResourceUnavailable,
+        crate::core_v6::HoldReason::ResourceAccess => jig_domain_core_vocabulary::people::HoldReason::ResourceAccess,
         crate::core_v6::HoldReason::PoolLost(held) => {
             let crate::core_v6::HoldReasonPoolLost { pool: field_000000 } = held;
-            jig_domain_people::HoldReason::PoolLost {
+            jig_domain_core_vocabulary::people::HoldReason::PoolLost {
                 pool: field_000000
             }
         },
-        crate::core_v6::HoldReason::Procedure => jig_domain_people::HoldReason::Procedure,
-        crate::core_v6::HoldReason::Circle => jig_domain_people::HoldReason::Circle,
-        crate::core_v6::HoldReason::Exceeded(held) => jig_domain_people::HoldReason::Exceeded(exceeded_to_domain(held)),
-        crate::core_v6::HoldReason::Waited => jig_domain_people::HoldReason::Waited,
+        crate::core_v6::HoldReason::Procedure => jig_domain_core_vocabulary::people::HoldReason::Procedure,
+        crate::core_v6::HoldReason::Circle => jig_domain_core_vocabulary::people::HoldReason::Circle,
+        crate::core_v6::HoldReason::Exceeded(held) => jig_domain_core_vocabulary::people::HoldReason::Exceeded(exceeded_to_domain(held)),
+        crate::core_v6::HoldReason::Waited => jig_domain_core_vocabulary::people::HoldReason::Waited,
     }
 }
 
 #[must_use]
-pub fn moved_to_record(value: &jig_domain_people::Moved) -> crate::core_v6::Moved {
+pub fn moved_to_record(value: &jig_domain_core_vocabulary::people::Moved) -> crate::core_v6::Moved {
     match value {
-        jig_domain_people::Moved::Hold { revision: field_000000, reason: field_000001 } => crate::core_v6::Moved::Hold(crate::core_v6::MovedHold {
+        jig_domain_core_vocabulary::people::Moved::Hold { revision: field_000000, reason: field_000001 } => crate::core_v6::Moved::Hold(crate::core_v6::MovedHold {
             revision: *field_000000,
             reason: hold_reason_to_record(field_000001)
         }),
-        jig_domain_people::Moved::Spec { revision: field_000000 } => crate::core_v6::Moved::Spec(crate::core_v6::MovedSpec {
+        jig_domain_core_vocabulary::people::Moved::Spec { revision: field_000000 } => crate::core_v6::Moved::Spec(crate::core_v6::MovedSpec {
             revision: *field_000000
         }),
-        jig_domain_people::Moved::Person { revision: field_000000 } => crate::core_v6::Moved::Person(crate::core_v6::MovedPerson {
+        jig_domain_core_vocabulary::people::Moved::Person { revision: field_000000 } => crate::core_v6::Moved::Person(crate::core_v6::MovedPerson {
             revision: *field_000000
         }),
-        jig_domain_people::Moved::Note { revision: field_000000 } => crate::core_v6::Moved::Note(crate::core_v6::MovedNote {
+        jig_domain_core_vocabulary::people::Moved::Note { revision: field_000000 } => crate::core_v6::Moved::Note(crate::core_v6::MovedNote {
             revision: *field_000000
         }),
-        jig_domain_people::Moved::PlacedHold { revision: field_000000 } => crate::core_v6::Moved::PlacedHold(crate::core_v6::MovedPlacedHold {
+        jig_domain_core_vocabulary::people::Moved::PlacedHold { revision: field_000000 } => crate::core_v6::Moved::PlacedHold(crate::core_v6::MovedPlacedHold {
             revision: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn moved_to_domain(record: crate::core_v6::Moved) -> jig_domain_people::Moved {
+pub fn moved_to_domain(record: crate::core_v6::Moved) -> jig_domain_core_vocabulary::people::Moved {
     match record {
         crate::core_v6::Moved::Hold(held) => {
             let crate::core_v6::MovedHold { revision: field_000000, reason: field_000001 } = held;
-            jig_domain_people::Moved::Hold {
+            jig_domain_core_vocabulary::people::Moved::Hold {
                 revision: field_000000,
                 reason: hold_reason_to_domain(field_000001)
             }
         },
         crate::core_v6::Moved::Spec(held) => {
             let crate::core_v6::MovedSpec { revision: field_000000 } = held;
-            jig_domain_people::Moved::Spec {
+            jig_domain_core_vocabulary::people::Moved::Spec {
                 revision: field_000000
             }
         },
         crate::core_v6::Moved::Person(held) => {
             let crate::core_v6::MovedPerson { revision: field_000000 } = held;
-            jig_domain_people::Moved::Person {
+            jig_domain_core_vocabulary::people::Moved::Person {
                 revision: field_000000
             }
         },
         crate::core_v6::Moved::Note(held) => {
             let crate::core_v6::MovedNote { revision: field_000000 } = held;
-            jig_domain_people::Moved::Note {
+            jig_domain_core_vocabulary::people::Moved::Note {
                 revision: field_000000
             }
         },
         crate::core_v6::Moved::PlacedHold(held) => {
             let crate::core_v6::MovedPlacedHold { revision: field_000000 } = held;
-            jig_domain_people::Moved::PlacedHold {
+            jig_domain_core_vocabulary::people::Moved::PlacedHold {
                 revision: field_000000
             }
         },
@@ -1548,30 +1548,30 @@ pub fn deployment_to_domain(record: crate::core_v6::Deployment) -> Result<jig_do
 }
 
 #[must_use]
-pub fn party_to_record(value: &jig_domain_tasks::Party) -> crate::core_v6::Party {
+pub fn party_to_record(value: &jig_domain_core_vocabulary::tasks::Party) -> crate::core_v6::Party {
     match value {
-        jig_domain_tasks::Party::Task(held) => crate::core_v6::Party::Task(crate::core_v6::PartyTask { value: *held }),
-        jig_domain_tasks::Party::Person(held) => crate::core_v6::Party::Person(crate::core_v6::PartyPerson { value: *held }),
-        jig_domain_tasks::Party::Deployment { project: field_000000 } => crate::core_v6::Party::Deployment(crate::core_v6::PartyDeployment {
+        jig_domain_core_vocabulary::tasks::Party::Task(held) => crate::core_v6::Party::Task(crate::core_v6::PartyTask { value: *held }),
+        jig_domain_core_vocabulary::tasks::Party::Person(held) => crate::core_v6::Party::Person(crate::core_v6::PartyPerson { value: *held }),
+        jig_domain_core_vocabulary::tasks::Party::Deployment { project: field_000000 } => crate::core_v6::Party::Deployment(crate::core_v6::PartyDeployment {
             project: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn party_to_domain(record: crate::core_v6::Party) -> jig_domain_tasks::Party {
+pub fn party_to_domain(record: crate::core_v6::Party) -> jig_domain_core_vocabulary::tasks::Party {
     match record {
-        crate::core_v6::Party::Task(held) => jig_domain_tasks::Party::Task({
+        crate::core_v6::Party::Task(held) => jig_domain_core_vocabulary::tasks::Party::Task({
             let crate::core_v6::PartyTask { value: held } = held;
             held
         }),
-        crate::core_v6::Party::Person(held) => jig_domain_tasks::Party::Person({
+        crate::core_v6::Party::Person(held) => jig_domain_core_vocabulary::tasks::Party::Person({
             let crate::core_v6::PartyPerson { value: held } = held;
             held
         }),
         crate::core_v6::Party::Deployment(held) => {
             let crate::core_v6::PartyDeployment { project: field_000000 } = held;
-            jig_domain_tasks::Party::Deployment {
+            jig_domain_core_vocabulary::tasks::Party::Deployment {
                 project: field_000000
             }
         },
@@ -1729,8 +1729,8 @@ pub fn window_to_domain(record: crate::core_v6::Window) -> jig_domain_core_vocab
 }
 
 #[must_use]
-pub fn account_binding_to_record(value: &jig_domain_authority::AccountBinding) -> crate::core_v6::AccountBinding {
-    let jig_domain_authority::AccountBinding { provider: field_000000, account: field_000001, source: field_000002 } = value;
+pub fn account_binding_to_record(value: &jig_domain_core_vocabulary::authority::AccountBinding) -> crate::core_v6::AccountBinding {
+    let jig_domain_core_vocabulary::authority::AccountBinding { provider: field_000000, account: field_000001, source: field_000002 } = value;
     crate::core_v6::AccountBinding {
         provider: *field_000000,
         account: *field_000001,
@@ -1739,9 +1739,9 @@ pub fn account_binding_to_record(value: &jig_domain_authority::AccountBinding) -
 }
 
 #[must_use]
-pub fn account_binding_to_domain(record: crate::core_v6::AccountBinding) -> jig_domain_authority::AccountBinding {
+pub fn account_binding_to_domain(record: crate::core_v6::AccountBinding) -> jig_domain_core_vocabulary::authority::AccountBinding {
     let crate::core_v6::AccountBinding { provider: field_000000, account: field_000001, source: field_000002 } = record;
-    jig_domain_authority::AccountBinding {
+    jig_domain_core_vocabulary::authority::AccountBinding {
         provider: field_000000,
         account: field_000001,
         source: field_000002

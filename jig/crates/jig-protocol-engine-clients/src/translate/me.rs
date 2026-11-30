@@ -4,7 +4,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::acts;
-use jig_domain_people as p;
+use jig_domain_core_vocabulary::people as p;
 use skein_lib::{List, bytes};
 fn executor(value: p::TemplateExecutor) -> w::TemplateExecutor {
     mapped::template_executor_to_record(&value)
@@ -36,7 +36,7 @@ pub fn templates(
     pieces(&encoded, limits.me_project_templates, w::paths::ME_PROJECT_TEMPLATES)
 }
 
-pub(super) fn flags(value: jig_domain_tasks::Flags) -> w::TaskFlags {
+pub(super) fn flags(value: jig_domain_core_vocabulary::tasks::Flags) -> w::TaskFlags {
     mapped::task_flags_to_record(&value)
 }
 pub fn creating(

@@ -22,7 +22,7 @@ pub fn world_configuration(seed: u64) -> root::Config {
 #[must_use]
 pub fn member_configuration(seed: u64) -> root::Config {
     let mut configuration = world_configuration(seed);
-    let mut limits = jig_test_profile::limits().core.authority;
+    let mut limits = jig_test_profile::limits().engine.authority;
     limits.roles = 2;
     limits.batch = 2;
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
@@ -73,7 +73,7 @@ pub fn world_with_policy_and_initial(
     let (mut configuration, mut limits) = fixture(seed, false);
     configuration.core.person_answers = person_answers;
     if let Some(held) = role {
-        limits.core.authority.roles = 2;
+        limits.engine.authority.roles = 2;
         let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
         let mut added = policy.roles[0].clone();
         added.number = held.number();
@@ -81,7 +81,7 @@ pub fn world_with_policy_and_initial(
         added.requests = if held == people::Role::Observer { authority::Requests(0) } else { authority::Requests::ALL };
         added.decides = authority::Proposals(0);
         policy.roles = Box::new([policy.roles[0].clone(), added]);
-        let mut domain = authority::Domain::new(configuration.core.defaults.rules.clone(), limits.core.authority)
+        let mut domain = authority::Domain::new(configuration.core.defaults.rules.clone(), limits.engine.authority)
             .expect("role bounds");
         let mut facts = Queue::uncapped();
         authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut facts);
@@ -99,7 +99,7 @@ pub fn world_with_policy_and_initial(
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     let mut rules = configuration.core.defaults.rules.clone();
     edit(&mut limits, &mut rules, &mut policy);
-    let mut domain = authority::Domain::new(rules, limits.core.authority).expect("edited authority bounds");
+    let mut domain = authority::Domain::new(rules, limits.engine.authority).expect("edited authority bounds");
     let mut facts = Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut facts);
     assert_eq!(facts.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -108,11 +108,11 @@ pub fn world_with_policy_and_initial(
         .expect("checked rules"))
     .rules()
     .clone();
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two connectors");
     limits.journal.writes = limits.journal.writes.max(room.checked_add(connectors).expect("writes"));
     let initial = initial.map(|edit| {
-        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+        let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
         edit(jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"make an effect".as_slice().into()))
     });
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, initial, ..Setup::default() });
@@ -154,7 +154,7 @@ pub fn world_with_policy_and_initial(
 #[must_use]
 pub fn no_acceptor_fixture(seed: u64) -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = fixture(seed, false);
-    limits.core.authority.roles = 2;
+    limits.engine.authority.roles = 2;
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     let mut member = policy.roles[0].clone();
     member.number = people::Role::Member.number();
@@ -162,8 +162,8 @@ pub fn no_acceptor_fixture(seed: u64) -> (root::Config, root::Limits) {
     member.decides = authority::Proposals(0);
     policy.roles[0].decides = authority::Proposals(16);
     policy.roles = Box::new([policy.roles[0].clone(), member]);
-    let mut domain =
-        authority::Domain::new(configuration.core.defaults.rules.clone(), limits.core.authority).expect("valid roles");
+    let mut domain = authority::Domain::new(configuration.core.defaults.rules.clone(), limits.engine.authority)
+        .expect("valid roles");
     let mut out = Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));

@@ -12,11 +12,11 @@ fn joint(
         Wall::from_nanos(1_000_000_000_000 + now.as_nanos())
     }
     let mut limits = jig_test_profile::limits();
-    limits.core.views.watchers = 32;
-    limits.core.documents.rows = 2;
-    limits.core.documents.lines = 2;
-    limits.core.documents.chips = 2;
-    limits.core.documents.text_bytes = 32;
+    limits.engine.views.watchers = 32;
+    limits.engine.documents.rows = 2;
+    limits.engine.documents.lines = 2;
+    limits.engine.documents.chips = 2;
+    limits.engine.documents.text_bytes = 32;
     let (configuration, limits, peers) = stories::shared::b_config::setup(8510, &facts, limits);
     let driver = Driver::new(configuration, limits, peers, Time::ZERO, clock(Time::ZERO));
     let codec = jig_protocol_transcript::Limits {

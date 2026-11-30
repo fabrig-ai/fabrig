@@ -44,13 +44,13 @@ fn world(seed: u64) -> World {
         let mut owners = config.core.owners.into_vec();
         owners.push(deployment);
         config.core.owners = owners.into_boxed_slice();
-        limits.core.people.initial_owners = limits.core.people.initial_owners.max(2);
+        limits.engine.people.initial_owners = limits.engine.people.initial_owners.max(2);
     }
-    limits.core.tasks.charters = 2;
-    limits.core.run_bytes = 4096;
-    limits.core.tasks.executor_kinds = limits.core.tasks.executor_kinds.max(3);
-    limits.core.authority.executors = limits.core.authority.executors.max(3);
-    limits.core.documents.executors = limits.core.documents.executors.max(3);
+    limits.engine.tasks.charters = 2;
+    limits.engine.run_bytes = 4096;
+    limits.engine.tasks.executor_kinds = limits.engine.tasks.executor_kinds.max(3);
+    limits.engine.authority.executors = limits.engine.authority.executors.max(3);
+    limits.engine.documents.executors = limits.engine.documents.executors.max(3);
     World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() })
 }
 

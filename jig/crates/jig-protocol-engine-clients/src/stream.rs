@@ -16,7 +16,7 @@ pub(crate) struct Watch {
     pub unwatch: bool,
     pub delivery_pending: bool,
     pub text_pending: bool,
-    pub end: Option<jig_domain_views::End>,
+    pub end: Option<jig_domain_core_vocabulary::views::End>,
     pub delivery: Option<Packet>,
     pub text: Option<Packet>,
     pub ended: Option<Packet>,

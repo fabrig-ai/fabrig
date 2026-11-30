@@ -2,7 +2,7 @@
 use super::{chips, objects::question_answer, w};
 use crate::generated::client as mapped;
 use jig_domain_core_vocabulary::reads;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::bytes;
 
 pub fn line(value: &t::ActivityLine) -> Result<w::ActivityLine, w::Problem> {

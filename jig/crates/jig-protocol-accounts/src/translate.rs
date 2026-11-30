@@ -1,7 +1,7 @@
 //! Total vocabulary translation (protocol/llm.md, section 5.2).
 use crate::table;
 use alloc::boxed::Box;
-use jig_domain_accounts as accounts;
+use jig_domain_core_vocabulary::accounts;
 use jig_domain_link::Form;
 use skein_lib::Time;
 use skein_oauth as oauth;

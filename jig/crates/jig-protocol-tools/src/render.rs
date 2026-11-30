@@ -1,12 +1,12 @@
 //! Text answers from the core's parts (protocol/channel/owners.md, section 1.3).
 use crate::{Problem, Rendered, Why};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people::operations::Why as RefusalWhy;
 use jig_domain_core_vocabulary::{
     self as core, CallPart,
     stored::{CallRefusal, RefusalContext},
 };
-use jig_domain_people::operations::Why as RefusalWhy;
 use skein_lib::{Decimal, List, Writer};
 
 fn text(parts: &[&[u8]], error: bool) -> Rendered {
@@ -71,11 +71,11 @@ pub fn render(part: &CallPart) -> Rendered {
         CallPart::Proposed { proposal, holder } => proposed(*proposal, *holder),
         CallPart::ProposalDecided { proposal, outcome } => {
             let outcome: &[u8] = match outcome {
-                jig_domain_tasks::ProposalOutcome::Accepted => b"accepted",
-                jig_domain_tasks::ProposalOutcome::Rejected => b"rejected",
-                jig_domain_tasks::ProposalOutcome::Withdrawn => b"withdrawn",
-                jig_domain_tasks::ProposalOutcome::Stale => b"stale",
-                jig_domain_tasks::ProposalOutcome::Passed => b"passed",
+                jig_domain_core_vocabulary::tasks::ProposalOutcome::Accepted => b"accepted",
+                jig_domain_core_vocabulary::tasks::ProposalOutcome::Rejected => b"rejected",
+                jig_domain_core_vocabulary::tasks::ProposalOutcome::Withdrawn => b"withdrawn",
+                jig_domain_core_vocabulary::tasks::ProposalOutcome::Stale => b"stale",
+                jig_domain_core_vocabulary::tasks::ProposalOutcome::Passed => b"passed",
             };
             text(&[b"Already decided: proposal ", Decimal::of(*proposal).as_bytes(), b" was ", outcome], false)
         }
@@ -318,8 +318,8 @@ fn person_answers(question: u64) -> Rendered {
     text(&[b"Refused: your person answers question ", Decimal::of(question).as_bytes(), b" in their inbox"], true)
 }
 
-fn subscription_refused(problem: &jig_domain_tasks::Problem) -> Rendered {
-    if problem.why == jig_domain_tasks::Refusal::Reference {
+fn subscription_refused(problem: &jig_domain_core_vocabulary::tasks::Problem) -> Rendered {
+    if problem.why == jig_domain_core_vocabulary::tasks::Refusal::Reference {
         return text(
             &[b"Refused: the target must be a task this one references or a live task of its project its tree's requester reads"],
             true,
@@ -328,8 +328,11 @@ fn subscription_refused(problem: &jig_domain_tasks::Problem) -> Rendered {
     ordinary_task_problem(problem)
 }
 
-fn deferral_problem(problem: &jig_domain_tasks::Problem, why: jig_domain_tasks::DeferralRefusal) -> Rendered {
-    use jig_domain_tasks::DeferralRefusal;
+fn deferral_problem(
+    problem: &jig_domain_core_vocabulary::tasks::Problem,
+    why: jig_domain_core_vocabulary::tasks::DeferralRefusal,
+) -> Rendered {
+    use jig_domain_core_vocabulary::tasks::DeferralRefusal;
     match why {
         DeferralRefusal::NotOpen { question } => deferral_question(question, b" is not open"),
         DeferralRefusal::NotHeld { question } => {
@@ -379,15 +382,15 @@ fn deferral_question(question: u64, why: &[u8]) -> Rendered {
     text(&[b"Refused: question ", Decimal::of(question).as_bytes(), why], true)
 }
 
-fn task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
+fn task_problem(problem: &jig_domain_core_vocabulary::tasks::Problem) -> Rendered {
     if let Some(why) = problem.deferral {
         return deferral_problem(problem, why);
     }
     ordinary_task_problem(problem)
 }
 
-fn ordinary_task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
-    use jig_domain_tasks::Refusal;
+fn ordinary_task_problem(problem: &jig_domain_core_vocabulary::tasks::Problem) -> Rendered {
+    use jig_domain_core_vocabulary::tasks::Refusal;
     if let Refusal::Busy = problem.why {
         return task_busy(problem);
     }
@@ -408,11 +411,15 @@ fn ordinary_task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
         };
         let task = Decimal::of(*task);
         return match how {
-            jig_domain_tasks::Status::Failed => text(&[b"Refused: dependency T", task.as_bytes(), b" failed"], true),
-            jig_domain_tasks::Status::Cancelled => {
+            jig_domain_core_vocabulary::tasks::Status::Failed => {
+                text(&[b"Refused: dependency T", task.as_bytes(), b" failed"], true)
+            }
+            jig_domain_core_vocabulary::tasks::Status::Cancelled => {
                 text(&[b"Refused: dependency T", task.as_bytes(), b" was cancelled"], true)
             }
-            jig_domain_tasks::Status::Done => text(&[b"Refused: T", task.as_bytes(), b" is done"], true),
+            jig_domain_core_vocabulary::tasks::Status::Done => {
+                text(&[b"Refused: T", task.as_bytes(), b" is done"], true)
+            }
         };
     }
     if let Refusal::PersonAnswers { question } = problem.why {
@@ -434,8 +441,8 @@ fn ordinary_task_problem(problem: &jig_domain_tasks::Problem) -> Rendered {
     Rendered { error: true, text: problem.words() }
 }
 
-fn task_busy(problem: &jig_domain_tasks::Problem) -> Rendered {
-    use jig_domain_tasks::CapacityCause;
+fn task_busy(problem: &jig_domain_core_vocabulary::tasks::Problem) -> Rendered {
+    use jig_domain_core_vocabulary::tasks::CapacityCause;
     let Some(capacity) = problem.capacity else {
         return text(&[b"Refused: busy"], true);
     };
@@ -468,10 +475,11 @@ fn task_busy(problem: &jig_domain_tasks::Problem) -> Rendered {
     }
 }
 
-fn subscriptions_busy(by: jig_domain_tasks::Party, limit: u32) -> Rendered {
+fn subscriptions_busy(by: jig_domain_core_vocabulary::tasks::Party, limit: u32) -> Rendered {
     let task = match by {
-        jig_domain_tasks::Party::Task(task) => task,
-        jig_domain_tasks::Party::Person(_) | jig_domain_tasks::Party::Deployment { .. } => {
+        jig_domain_core_vocabulary::tasks::Party::Task(task) => task,
+        jig_domain_core_vocabulary::tasks::Party::Person(_)
+        | jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
             return text(&[b"Refused: busy"], true);
         }
     };
@@ -487,8 +495,13 @@ fn subscriptions_busy(by: jig_domain_tasks::Party, limit: u32) -> Rendered {
     )
 }
 
-fn inbox_busy(action: jig_domain_tasks::CapacityAction, task: u64, messages: u32, bytes: u32) -> Rendered {
-    use jig_domain_tasks::CapacityAction;
+fn inbox_busy(
+    action: jig_domain_core_vocabulary::tasks::CapacityAction,
+    task: u64,
+    messages: u32,
+    bytes: u32,
+) -> Rendered {
+    use jig_domain_core_vocabulary::tasks::CapacityAction;
     let (bound, recovery): (&[u8], &[u8]) = match action {
         CapacityAction::Subscription { .. } => (
             b"'s inbox cannot reserve another subscription (at most ",
@@ -525,7 +538,7 @@ fn inbox_busy(action: jig_domain_tasks::CapacityAction, task: u64, messages: u32
 
 // The client's dependency phrases in one line (domain/tasks/lifecycle-endings.md, section 1, and domain/tasks/holds.md, section 7).
 fn dependency_list(
-    problem: &jig_domain_tasks::Problem,
+    problem: &jig_domain_core_vocabulary::tasks::Problem,
     plain: &[u8],
     first: &[u8],
     next: &[u8],
@@ -559,7 +572,7 @@ fn dependency_list(
     Rendered { error: true, text: writer.finish() }
 }
 
-fn notes(entries: &[jig_domain_notes::Entry], more: bool) -> Box<[u8]> {
+fn notes(entries: &[jig_domain_core_vocabulary::notes::Entry], more: bool) -> Box<[u8]> {
     let tail = if more { b"\nMore notes remain.".as_slice() } else { b"\nEnd of notes.".as_slice() };
     let mut bytes = b"Notes".len().checked_add(tail.len()).expect("page framing");
     for entry in entries {
@@ -609,8 +622,8 @@ fn notes(entries: &[jig_domain_notes::Entry], more: bool) -> Box<[u8]> {
     writer.finish()
 }
 
-fn moved(task: u64, now: &jig_domain_people::Moved) -> Rendered {
-    use jig_domain_people::Moved;
+fn moved(task: u64, now: &jig_domain_core_vocabulary::people::Moved) -> Rendered {
+    use jig_domain_core_vocabulary::people::Moved;
     match now {
         Moved::Spec { revision } => text(
             &[
@@ -658,19 +671,19 @@ fn moved(task: u64, now: &jig_domain_people::Moved) -> Rendered {
         ),
     }
 }
-fn hold_reason(reason: &jig_domain_people::HoldReason) -> &'static [u8] {
-    use jig_domain_people::{FailureClass, HoldReason};
+fn hold_reason(reason: &jig_domain_core_vocabulary::people::HoldReason) -> &'static [u8] {
+    use jig_domain_core_vocabulary::people::{FailureClass, HoldReason};
     match reason {
         HoldReason::Exceeded(value) => match value.bound {
-            jig_domain_people::Bound::Reasoning => b"for its configured reasoning bound",
-            jig_domain_people::Bound::Metadata => b"for its configured metadata bound",
-            jig_domain_people::Bound::Items => b"for its configured answer items bound",
-            jig_domain_people::Bound::Answer => b"for its configured answer bytes bound",
-            jig_domain_people::Bound::Tools => b"for its configured tools bound",
-            jig_domain_people::Bound::HistoryItems => b"for its configured request items bound",
-            jig_domain_people::Bound::History => b"for its configured history bound",
-            jig_domain_people::Bound::Window => b"for its configured window bound",
-            jig_domain_people::Bound::Output => b"for its configured output bound",
+            jig_domain_core_vocabulary::people::Bound::Reasoning => b"for its configured reasoning bound",
+            jig_domain_core_vocabulary::people::Bound::Metadata => b"for its configured metadata bound",
+            jig_domain_core_vocabulary::people::Bound::Items => b"for its configured answer items bound",
+            jig_domain_core_vocabulary::people::Bound::Answer => b"for its configured answer bytes bound",
+            jig_domain_core_vocabulary::people::Bound::Tools => b"for its configured tools bound",
+            jig_domain_core_vocabulary::people::Bound::HistoryItems => b"for its configured request items bound",
+            jig_domain_core_vocabulary::people::Bound::History => b"for its configured history bound",
+            jig_domain_core_vocabulary::people::Bound::Window => b"for its configured window bound",
+            jig_domain_core_vocabulary::people::Bound::Output => b"for its configured output bound",
         },
         HoldReason::Failures { class } => match class {
             FailureClass::Transient => b"for transient failures",
@@ -701,8 +714,8 @@ fn hold_reason(reason: &jig_domain_people::HoldReason) -> &'static [u8] {
     }
 }
 
-fn proposed(proposal: u64, holder: jig_domain_tasks::ProposalHolder) -> Rendered {
-    use jig_domain_tasks::{ProposalHolder, ProposalKind};
+fn proposed(proposal: u64, holder: jig_domain_core_vocabulary::tasks::ProposalHolder) -> Rendered {
+    use jig_domain_core_vocabulary::tasks::{ProposalHolder, ProposalKind};
     let to = match holder {
         ProposalHolder::Task(task) => text(&[b"task ", Decimal::of(task).as_bytes()], false).text,
         ProposalHolder::Person(person) => text(&[b"person ", Decimal::of(person).as_bytes()], false).text,
@@ -718,8 +731,8 @@ fn proposed(proposal: u64, holder: jig_domain_tasks::ProposalHolder) -> Rendered
     text(&[b"Proposed ", Decimal::of(proposal).as_bytes(), b", to ", &to], false)
 }
 
-fn settings_refused(why: &jig_domain_people::Refusal) -> Rendered {
-    use jig_domain_people::{Lack, LimitKind, Refusal};
+fn settings_refused(why: &jig_domain_core_vocabulary::people::Refusal) -> Rendered {
+    use jig_domain_core_vocabulary::people::{Lack, LimitKind, Refusal};
     if let Refusal::Stale { newest } = why {
         return text(&[b"Settings refused: stale; newest ", Decimal::of(u64::from(*newest)).as_bytes()], true);
     }
@@ -737,23 +750,23 @@ fn settings_refused(why: &jig_domain_people::Refusal) -> Rendered {
     text(&[b"Settings refused: ", words], true)
 }
 
-fn note_refused(why: &jig_domain_notes::Refusal) -> Rendered {
+fn note_refused(why: &jig_domain_core_vocabulary::notes::Refusal) -> Rendered {
     let why: &[u8] = match why {
-        jig_domain_notes::Refusal::Busy => b"busy",
-        jig_domain_notes::Refusal::Oversized => b"too large",
-        jig_domain_notes::Refusal::Full => b"scope full",
-        jig_domain_notes::Refusal::Exists => b"name exists",
-        jig_domain_notes::Refusal::Missing => b"missing",
-        jig_domain_notes::Refusal::Moved { revision } => {
+        jig_domain_core_vocabulary::notes::Refusal::Busy => b"busy",
+        jig_domain_core_vocabulary::notes::Refusal::Oversized => b"too large",
+        jig_domain_core_vocabulary::notes::Refusal::Full => b"scope full",
+        jig_domain_core_vocabulary::notes::Refusal::Exists => b"name exists",
+        jig_domain_core_vocabulary::notes::Refusal::Missing => b"missing",
+        jig_domain_core_vocabulary::notes::Refusal::Moved { revision } => {
             return text(&[b"Note refused: revision moved, now ", Decimal::of(u64::from(*revision)).as_bytes()], true);
         }
-        jig_domain_notes::Refusal::PastEnd { lines } => {
+        jig_domain_core_vocabulary::notes::Refusal::PastEnd { lines } => {
             return text(
                 &[b"Note refused: range past the end, ", Decimal::of(u64::from(*lines)).as_bytes(), b" lines"],
                 true,
             );
         }
-        jig_domain_notes::Refusal::PastBound { bytes, bound } => {
+        jig_domain_core_vocabulary::notes::Refusal::PastBound { bytes, bound } => {
             return text(
                 &[
                     b"Note refused: body past its bound, ",
@@ -764,7 +777,7 @@ fn note_refused(why: &jig_domain_notes::Refusal) -> Rendered {
                 true,
             );
         }
-        jig_domain_notes::Refusal::RevisionExhausted => b"revision exhausted",
+        jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted => b"revision exhausted",
     };
     text(&[b"Note refused: ", why], true)
 }
@@ -800,10 +813,10 @@ pub fn settings_answer(answer: &core::SettingsAnswer) -> Rendered {
     }
 }
 
-fn hold_owner(task: u64, hold: u64, revision: u64, owner: &jig_domain_people::HoldOwner) -> Rendered {
+fn hold_owner(task: u64, hold: u64, revision: u64, owner: &jig_domain_core_vocabulary::people::HoldOwner) -> Rendered {
     let (kind, number): (&[u8], u64) = match owner {
-        jig_domain_people::HoldOwner::Party { person } => (b"person ", *person),
-        jig_domain_people::HoldOwner::Task { task } => (b"task ", *task),
+        jig_domain_core_vocabulary::people::HoldOwner::Party { person } => (b"person ", *person),
+        jig_domain_core_vocabulary::people::HoldOwner::Task { task } => (b"task ", *task),
     };
     text(
         &[
@@ -835,7 +848,7 @@ pub fn proposal_read(answer: &core::ProposalRead) -> Rendered {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jig_domain_tasks::{Capacity, CapacityAction, CapacityCause, Party, Problem, Refusal, Status};
+    use jig_domain_core_vocabulary::tasks::{Capacity, CapacityAction, CapacityCause, Party, Problem, Refusal, Status};
 
     const CIRCLE: &[u64] = &[3, 5, 7];
     const ENDED: &[u64] = &[4];

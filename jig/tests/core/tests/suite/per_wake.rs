@@ -13,7 +13,7 @@ const LANDING_RESULT: &[u8] = b"RESULT: when landed, create producer-7 close-out
 
 fn landing_goal(seed: u64) -> (World, (u64, u64)) {
     let mut setup = story::setup(seed, true);
-    setup.limits.core.run_bytes = LANDING_RUN_BYTES;
+    setup.limits.engine.run_bytes = LANDING_RUN_BYTES;
     let charter = &mut setup.configuration.as_mut().expect("per-wake configuration").core.defaults.charters[1];
     charter.policy.instructions = LANDING_BASE.into();
     charter.parts = [(tasks::Reasons::FIRST, LANDING_FIRST), (tasks::Reasons::RESULT, LANDING_RESULT)]
@@ -370,7 +370,7 @@ fn start_question_holder(setup: jig_core_world::world::Setup, wake: tasks::WakeP
 
 fn read_question_in_run(seed: u64, wakes: bool, asker_parks: bool) -> (World, (u64, u64), tasks::Word, u64) {
     let mut setup = story::setup(seed, true);
-    setup.limits.core.tasks.retries.run.retries = 2;
+    setup.limits.engine.tasks.retries.run.retries = 2;
     let wake = tasks::WakePolicy { questions: wakes, ..tasks::WakePolicy::DEFAULT };
     let (mut world, first) = start_question_holder(setup, wake);
     let task = first.0;
@@ -498,7 +498,7 @@ fn next_attempt(world: &World, prior: (u64, u64)) -> (u64, u64) {
 #[test]
 fn a_start_cut_and_a_committed_relay_leave_the_question_unseen_until_its_fence() {
     let mut setup = story::setup(871, true);
-    setup.limits.core.tasks.run_inbox = 1;
+    setup.limits.engine.tasks.run_inbox = 1;
     let (mut world, first) = start_question_holder(setup, tasks::WakePolicy::DEFAULT);
     let older = person_words(&mut world, first.0, 84);
     let question = story::question(&mut world, first);
@@ -543,7 +543,7 @@ fn a_refused_question_stays_unseen_until_the_next_runs_fence_takes_it() {
 #[test]
 fn a_reminder_reserves_start_room_before_older_words_but_keeps_number_order() {
     let mut setup = story::setup(873, false);
-    setup.limits.core.tasks.run_inbox = 2;
+    setup.limits.engine.tasks.run_inbox = 2;
     let quiet = tasks::WakePolicy { words: tasks::WakeRule::Never, ..tasks::WakePolicy::DEFAULT };
     let (mut world, first) = start_question_holder(setup, quiet);
     let child = story::child(&mut world, first);
@@ -731,8 +731,8 @@ fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u
 fn waiting_keeps_whole_questions_oldest_first_and_drops_answers_and_ended_questions() {
     let mut setup = story::setup(868, false);
     // Two whole questions, their answer forms and the required task/tail fit together.
-    setup.limits.core.brief.read_bytes = 512;
-    setup.limits.core.brief.brief_bytes = 1024;
+    setup.limits.engine.brief.read_bytes = 512;
+    setup.limits.engine.brief.brief_bytes = 1024;
     let mut world = World::new(setup);
     world.grant_account(2);
     let task = story::delegate(&mut world, false);

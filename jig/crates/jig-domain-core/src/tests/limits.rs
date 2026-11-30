@@ -46,7 +46,8 @@ fn document_roles_cover_authority_roles() {
 
 #[test]
 fn asking_has_one_distinct_family_bit() {
-    use crate::{ToolFamilies, authority};
+    use crate::ToolFamilies;
+    use jig_domain_authority as authority;
 
     assert_eq!(ToolFamilies::JIG.ask, authority::Tools(2048));
     assert!(ToolFamilies::JIG.valid());

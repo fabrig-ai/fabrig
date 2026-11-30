@@ -9,6 +9,12 @@ fn the_kit_inherits_from_the_workspace_manifest_above_it() {
 }
 
 #[test]
+fn production_manifests_do_not_link_core_children() {
+    let root = workspace();
+    repository::children::production_manifests_do_not_link_core_children(&root.join("jig"));
+}
+
+#[test]
 fn production_manifests_do_not_enable_test_access() {
     repository::test_access::production_manifests_do_not_enable_test_access(&workspace());
 }
@@ -58,8 +64,8 @@ mod accounts {
     use skein_scratch::paths::workspace;
 
     #[test]
-    fn the_accounts_part_links_only_its_child_store_configuration_and_skein() {
-        accounts::the_accounts_part_links_only_its_child_store_configuration_and_skein(&workspace());
+    fn the_accounts_part_links_only_its_vocabulary_store_configuration_and_skein() {
+        accounts::the_accounts_part_links_only_its_vocabulary_store_configuration_and_skein(&workspace());
     }
 }
 

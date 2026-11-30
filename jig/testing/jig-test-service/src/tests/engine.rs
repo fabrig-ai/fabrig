@@ -812,7 +812,7 @@ fn a_core_fit_refusal_keeps_its_phase_and_cause() {
         },
     });
     let failure = core::start::Failure::ProjectPolicy { project: 1 };
-    engine.env.limits.core.policy_bytes = 1;
+    engine.env.limits.engine.policy_bytes = 1;
     engine.store.host.above.push(StoreEvent::Page {
         owner,
         items: Box::new([jig_protocol_store::restore::Item::Row(jig_protocol_store::Row::Jig(row))]),

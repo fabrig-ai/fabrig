@@ -22,10 +22,10 @@ struct Story {
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::peers::fixture(seed, 0);
     config.core.seed_projects[0].policy.policy.roles[0].authority.budget.spend = 100;
-    limits.core.fleet.slots = 3;
-    limits.core.tasks.inbox_messages = 8;
-    limits.core.tasks.inbox_bytes = 512;
-    limits.core.people.inbox_recipients = 24;
+    limits.engine.fleet.slots = 3;
+    limits.engine.tasks.inbox_messages = 8;
+    limits.engine.tasks.inbox_bytes = 512;
+    limits.engine.people.inbox_recipients = 24;
     jig_core_world::peers::journal(&mut limits);
     (config, limits)
 }

@@ -32,7 +32,7 @@ pub fn frame(domain: &core::Limits, transcript_bytes: u32) -> Option<u32> {
 pub fn settings_value(domain: &core::Limits) -> Option<u32> {
     let history =
         core::settings::revision_bound(domain)?.checked_add(16)?.checked_add(
-            u64::from(jig_domain_tasks::MODELS)
+            u64::from(jig_domain_core_vocabulary::tasks::MODELS)
                 .checked_mul(u64::from(core::MODEL_NAME_BYTES).checked_add(4)?.checked_add(4)?.checked_add(
                     u64::from(core::EFFORTS).checked_mul(u64::from(core::EFFORT_BYTES).checked_add(4)?)?,
                 )?)?
@@ -44,7 +44,7 @@ pub fn settings_value(domain: &core::Limits) -> Option<u32> {
 fn project_charter_value(domain: &core::Limits) -> Option<u64> {
     // Instructions and all part text share one run-bytes allowance. Add the
     // wire framing separately rather than charging the text once per part.
-    let name_bytes = u64::from(jig_domain_people::settings::NAME_BYTES).checked_mul(2)?;
+    let name_bytes = u64::from(jig_domain_core_vocabulary::people::settings::NAME_BYTES).checked_mul(2)?;
     let parts = u64::from(domain.tasks.charter_parts).checked_mul(settings_v3::CharterPart::ENCODED_AT_ZERO)?;
     let charter = settings_v3::ProjectCharter::ENCODED_AT_ZERO
         .checked_add(name_bytes)?

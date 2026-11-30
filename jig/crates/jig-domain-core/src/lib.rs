@@ -49,16 +49,8 @@ use crate::{
     settings::{charters, fleet_needs, templates},
 };
 use alloc::boxed::Box;
-use jig_domain_accounts as accounts;
-use jig_domain_authority as authority;
-use jig_domain_brief as brief;
 use jig_domain_contract::{Declaration, StartProblem};
 pub use jig_domain_core_vocabulary::limits::problems as worker_membership;
-use jig_domain_fleet as fleet;
-use jig_domain_notes as notes;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
-use jig_domain_views as views;
 use skein_lib::{List, Map, Queue, Wall};
 
 pub(crate) use crate::runs::calls::CallHolder;
@@ -134,7 +126,8 @@ use vocabulary::{CoreEvent, Output};
 pub use jig_domain_core_vocabulary::{
     AtBound, Bound, Config, ConfiguredPolicy, EndpointFacts, Figures, GATHERING, Guide, MadePart, Nearest, PartAsk,
     PartFailure, PartInputs, PartsAsk, RECURRING, ReportRefusal, Reported, ReportedBound, RowPart, RunSources,
-    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitKind, WaitObject, Waits,
+    SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitKind, WaitObject, Waits, accounts, authority,
+    brief, fleet, notes, people, tasks, views,
 };
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,
@@ -176,16 +169,16 @@ pub struct Core {
     pub(crate) settling: bool,
     pub(crate) restart_said: bool,
     pub(crate) draining: Option<bool>,
-    pub(crate) question_activity: Map<(u64, u64), tasks::ActivityLine>,
+    pub(crate) question_activity: Map<(u64, u64), jig_domain_tasks::ActivityLine>,
     pub(crate) census_progress: Map<u64, inbox::Progress>,
     pub(crate) census_position: Option<(u64, u64, u64)>,
     pub(crate) ended_chats: Map<u64, inbox::EndedChat>,
-    pub(crate) proposed_input: Option<Result<Box<settings::Proposal>, people::Malformed>>,
-    pub(crate) settings_proposals: Map<(people::Proposer, u32), settings::Proposal>,
+    pub(crate) proposed_input: Option<Result<Box<settings::Proposal>, jig_domain_people::Malformed>>,
+    pub(crate) settings_proposals: Map<(jig_domain_people::Proposer, u32), settings::Proposal>,
     pub(crate) kinds: Box<[settings::Kind]>,
     pub(crate) restoring: settings::Restoring,
     pub(crate) settings_judging: settings::application::Judging,
-    pub(crate) settings_input: Option<(Result<Box<settings::Change>, people::Refusal>, u32, bool)>,
+    pub(crate) settings_input: Option<(Result<Box<settings::Change>, jig_domain_people::Refusal>, u32, bool)>,
     pub(crate) key_input: Option<Carried>,
     pub(crate) application_input: Option<routing::application_routes::Input>,
     pub(crate) task_capacity_mark: u64,
@@ -227,7 +220,7 @@ pub struct Core {
     pub(crate) hub_turns: u32,
     settings_unnamed: Box<[settings::Setting]>,
     pub(crate) settings_restore: settings::restart::Restore,
-    brought: Box<[authority::Executor]>,
+    brought: Box<[jig_domain_authority::Executor]>,
     pub(crate) restore_failure: Option<start::Failure>,
     /// Names seeded or restored with the project policies (domain/model.md, 6.1).
     pub(crate) names: Map<u32, Box<str>>,
@@ -236,11 +229,11 @@ pub struct Core {
     public_reads: skein_lib::Slab<Option<public::reads::Pending>>,
     public_resumes: public::reads::Resumes,
     /// Mutable connector permission mappings approved by policy edits.
-    pub permission_roles: Map<u32, Box<[people::PermissionRole]>>,
+    pub permission_roles: Map<u32, Box<[jig_domain_people::PermissionRole]>>,
     /// Template overrides retained with each project policy.
-    pub(crate) template_overrides: Map<u32, Box<[people::TemplateOverride]>>,
+    pub(crate) template_overrides: Map<u32, Box<[jig_domain_people::TemplateOverride]>>,
     pub(crate) seed_projects: Box<[SeedProject]>,
-    pub(crate) seed_owners: Box<[people::InitialOwner]>,
+    pub(crate) seed_owners: Box<[jig_domain_people::InitialOwner]>,
     /// Immutable settings for core decisions.
     pub settings: Settings,
     /// Named calls awaiting their routed decision.
@@ -264,7 +257,7 @@ pub struct Core {
     /// Durable deployment numbers.
     pub counters: Counters,
     /// Live task preparation contexts.
-    pub(crate) contexts: Map<u64, Box<tasks::RunContext>>,
+    pub(crate) contexts: Map<u64, Box<jig_domain_tasks::RunContext>>,
     /// Plans awaited and completed briefs, one per live preparation.
     pub(crate) brief_sections: Map<u64, routing::run::briefs::Sections>,
     pub(crate) workspace_credentials: Map<u64, Box<[u32]>>,
@@ -285,23 +278,23 @@ pub struct Core {
     /// Due task numbers. A deferred cold notes read waits for load room.
     pub(crate) due: Map<u64, bool>,
     /// Host adoption events held through startup.
-    pub(crate) adopted: Queue<fleet::Event>,
+    pub(crate) adopted: Queue<jig_domain_fleet::Event>,
     /// The task hub.
-    pub tasks: tasks::Domain,
+    pub tasks: jig_domain_tasks::Domain,
     /// Policy and authority.
-    pub authority: authority::Domain,
+    pub authority: jig_domain_authority::Domain,
     /// Parties and authenticated requests.
-    pub people: people::Domain,
+    pub people: jig_domain_people::Domain,
     /// Hosts and attempts.
-    pub fleet: fleet::Domain,
+    pub fleet: jig_domain_fleet::Domain,
     /// Secret-free account lifetimes.
-    pub accounts: accounts::Domain,
+    pub accounts: jig_domain_accounts::Domain,
     /// Run brief gathering.
-    pub brief: brief::GatherDomain,
+    pub brief: jig_domain_brief::GatherDomain,
     /// Scoped notes.
-    pub notes: notes::Domain,
+    pub notes: jig_domain_notes::Domain,
     /// Live views.
-    pub views: views::Domain,
+    pub views: jig_domain_views::Domain,
 }
 
 fn assert_connector_registry(connectors: &[u16]) {
@@ -353,7 +346,7 @@ impl Core {
     /// Worker membership exceeds its bounds or the connector declarations do not hold.
     #[expect(clippy::too_many_lines, reason = "construct all bounded children, bindings and subject marks together")]
     pub fn new(mut config: Config, connectors: &[Declaration], limits: &Limits) -> Result<Core, StartProblem> {
-        assert!(config.build.len() <= tasks::BUILD_BYTES, "build name fits an attempt row");
+        assert!(config.build.len() <= jig_domain_tasks::BUILD_BYTES, "build name fits an attempt row");
         let worker_names = match limits::problems(&config.defaults.workers, limits) {
             Ok(names) => names,
             Err(problem) => return Err(StartProblem::Membership(problem)),
@@ -408,16 +401,16 @@ impl Core {
         );
         for (index, project) in config.seed_projects.iter().enumerate() {
             assert!(project.number != 0, "seed project numbers start at one");
-            assert!(people::name_rule(&project.name).is_none(), "seed project names are in shape");
+            assert!(jig_domain_people::name_rule(&project.name).is_none(), "seed project names are in shape");
             for previous in config.seed_projects.iter().take(index) {
                 assert!(project.number != previous.number, "seed project numbers are unique");
-                assert!(!people::same_name(&project.name, &previous.name), "seed project names are unique");
+                assert!(!jig_domain_people::same_name(&project.name, &previous.name), "seed project names are unique");
             }
             let value =
                 policy::snapshot(&project.policy.policy, &project.policy.permissions, &project.policy.templates)
                     .expect("seed policy snapshot");
             assert!(
-                match people::policy_bytes(&value) {
+                match jig_domain_people::policy_bytes(&value) {
                     Some(bytes) => bytes <= limits.policy_bytes,
                     None => false,
                 },
@@ -438,7 +431,8 @@ impl Core {
                 "merged template choices fit their effective executors"
             );
         }
-        let authority = authority::Domain::new(current.rules().clone(), limits.authority).expect("configured rules");
+        let authority =
+            jig_domain_authority::Domain::new(current.rules().clone(), limits.authority).expect("configured rules");
         let mut core = Core {
             erasures: erase::Erasures::new(),
             deletions: deletion::Deletions::new(limits.people.projects),
@@ -548,9 +542,9 @@ impl Core {
             due: Map::with_capacity(limits.tasks.tasks),
             adopted: Queue::uncapped(),
             tasks: {
-                let mut tasks = tasks::Domain::new(
+                let mut tasks = jig_domain_tasks::Domain::new(
                     &limits.tasks,
-                    tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
+                    jig_domain_tasks::Kept { revisions: limits.settings.revisions, versions: limits.settings.versions },
                     config.seed,
                     current.newest(),
                     charters::models(&current, &config.settings, limits),
@@ -572,22 +566,26 @@ impl Core {
             brought,
             restore_failure: None,
             authority,
-            people: people::Domain::new(
+            people: jig_domain_people::Domain::new(
                 &limits.people,
                 config.owners,
                 config.settings.deployment_provider,
                 config.grants,
             ),
             fleet: {
-                let mut fleet =
-                    fleet::Domain::new(&limits.fleet, limits.settings.versions, fleet_needs, config.own_worker);
+                let mut fleet = jig_domain_fleet::Domain::new(
+                    &limits.fleet,
+                    limits.settings.versions,
+                    fleet_needs,
+                    config.own_worker,
+                );
                 fleet.configure_workers(worker_names);
                 fleet
             },
-            accounts: accounts::Domain::new(&limits.accounts, config.settings.llm_providers.clone()),
-            brief: brief::GatherDomain::new(&limits.brief),
-            notes: notes::Domain::new(&limits.notes),
-            views: views::Domain::new(&limits.views),
+            accounts: jig_domain_accounts::Domain::new(&limits.accounts, config.settings.llm_providers.clone()),
+            brief: jig_domain_brief::GatherDomain::new(&limits.brief),
+            notes: jig_domain_notes::Domain::new(&limits.notes),
+            views: jig_domain_views::Domain::new(&limits.views),
             settings: config.settings,
         };
         declarations::install(&mut core.tasks, &limits.tasks, &core.declarations);

@@ -19,13 +19,13 @@ const SEED: u64 = 2401;
 
 fn limits() -> root::Limits {
     let (_, mut limits) = fixture(SEED, false);
-    limits.core.tasks.tasks = 4;
-    limits.core.tasks.project_tasks = 4;
-    limits.core.tasks.tree_tasks = 4;
-    limits.core.tasks.funders = 8;
-    limits.core.views.runs = 4;
-    limits.core.fleet.slots = 2;
-    limits.core.fleet.attempts = 4;
+    limits.engine.tasks.tasks = 4;
+    limits.engine.tasks.project_tasks = 4;
+    limits.engine.tasks.tree_tasks = 4;
+    limits.engine.tasks.funders = 8;
+    limits.engine.views.runs = 4;
+    limits.engine.fleet.slots = 2;
+    limits.engine.fleet.attempts = 4;
     jig_core_world::peers::journal(&mut limits);
     limits
 }
@@ -141,7 +141,7 @@ fn stored_world_with_proposal(amendment: bool) -> World {
 }
 
 fn load_core(rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) -> Start {
-    let engine = jig_test_profile::new_engine(configuration().core, &limits.core).expect("configured engine");
+    let engine = jig_test_profile::new_engine(configuration().core, &limits.engine).expect("configured engine");
     let mut start = Start::new(engine, core_env(limits), false);
     for range in core::RestoreRange::LIVE {
         for (key, record) in rows {
@@ -161,7 +161,7 @@ fn load_core(rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) ->
 }
 
 fn core_env(limits: &root::Limits) -> Env<core::Limits> {
-    Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core }
+    Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.engine }
 }
 
 fn load_inbox(start: &mut Start, rows: &BTreeMap<root::Key, root::Record>) {
@@ -252,7 +252,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
     let window = core::documents::Window { rows: 16, after: None };
     let core::documents::Document::Inbox(inbox) = core::documents::make(
         restored,
-        &limits.core,
+        &limits.engine,
         1,
         &core::documents::Subject::Inbox { party: 1, project: None, parts: skein_lib::List::with_capacity(0) },
         &window,
@@ -274,7 +274,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
     assert!(linked.iter().any(|object| matches!(object, core::documents::InboxObject::Question { .. })));
     let core::documents::Document::Frame(me) = core::documents::make(
         restored,
-        &limits.core,
+        &limits.engine,
         1,
         &core::documents::Subject::Frame { party: 1 },
         &window,

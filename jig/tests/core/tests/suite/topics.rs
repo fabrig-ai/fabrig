@@ -26,7 +26,7 @@ fn topic_world(seed: u64, grant: bool) -> World {
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     policy.ceiling.grants = Box::new([read_grant.clone()]);
     policy.roles[0].authority.grants = if grant { Box::new([read_grant]) } else { Box::new([]) };
-    let mut domain = authority::Domain::new(rules, limits.core.authority).expect("topic rules");
+    let mut domain = authority::Domain::new(rules, limits.engine.authority).expect("topic rules");
     let mut out = Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));

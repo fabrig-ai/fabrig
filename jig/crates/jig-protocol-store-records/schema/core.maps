@@ -1,11 +1,11 @@
 # Core translation (skein/docs/design/data/codec/maps.md, 4).
 records crate::core_v6
 use d = jig_domain_core_vocabulary
-use p = jig_domain_people
-use t = jig_domain_tasks
-use a = jig_domain_authority
-use n = jig_domain_notes
-use f = jig_domain_fleet
+use p = jig_domain_core_vocabulary::people
+use t = jig_domain_core_vocabulary::tasks
+use a = jig_domain_core_vocabulary::authority
+use n = jig_domain_core_vocabulary::notes
+use f = jig_domain_core_vocabulary::fleet
 use s = skein_codec::convert
 use l = jig_domain_link
 use h = crate::codec::core

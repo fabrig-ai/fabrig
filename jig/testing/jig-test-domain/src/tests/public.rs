@@ -52,7 +52,7 @@ fn fixture() -> (Domain, Env<Limits>) {
     let mut env = fixtures::env();
     env.limits.public_watermark = 16;
     env.limits.watermark = 32;
-    env.limits.core.public = core::PublicIndexLimits { goals: 2, ended: 1, lines: 2, depth: 2 };
+    env.limits.engine.public = core::PublicIndexLimits { goals: 2, ended: 1, lines: 2, depth: 2 };
     let mut rows = super::start::seeded_rows();
     for row in &mut rows {
         if let Record::Core(core::Record::Core(core::CoreRecord::Deployment(header))) = row {

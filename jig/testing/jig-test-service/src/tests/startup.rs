@@ -260,7 +260,7 @@ fn the_server_listens_where_the_application_member_says() {
         skein_lib::Wall::EPOCH,
         &mut engine.events,
         &engine.env.limits.connector,
-        engine.env.limits.core.documents.rows,
+        engine.env.limits.engine.documents.rows,
         &mut engine.accounts,
     );
     let Some(skein_io::Request::Listen { addr, .. }) = clients.io.pop() else { panic!("listener requested") };

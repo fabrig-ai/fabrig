@@ -2,7 +2,7 @@
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use alloc::boxed::Box;
-use jig_domain_tasks as domain;
+use jig_domain_core_vocabulary::tasks as domain;
 use skein_lib::Wall;
 
 /// Translate `Status` to its durable tag.

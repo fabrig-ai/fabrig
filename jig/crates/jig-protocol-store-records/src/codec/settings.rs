@@ -7,10 +7,10 @@ use crate::generated::settings as maps;
 use crate::settings_v3::{self as wire, Record};
 mod providers;
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, settings};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
 pub(crate) use providers::{provider_address_to_domain, provider_address_to_record};
 use settings::application;
 use skein_lib::{List, Reader};
@@ -846,7 +846,7 @@ fn decode_project_charters(
 // Like the people family's live policy rows, settings remember the catalogue's
 // order. Frozen masks and template choices follow names when that order moves.
 fn encode_names(names: &[settings::ModelName]) -> Result<List<wire::ModelName>, wire::Problem> {
-    let mut result = List::with_capacity(jig_domain_tasks::MODELS);
+    let mut result = List::with_capacity(tasks::MODELS);
     for name in names {
         if result.push(maps::model_name_to_record(name)?).is_err() {
             return Err(bound());

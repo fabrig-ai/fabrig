@@ -32,15 +32,15 @@ fn configured(
 ) -> (Config, Limits, Peers) {
     let (mut configuration, mut owner) = jig_core_kit::peers::fixture(seed, 0);
     configuration.core.owners = Box::new([]);
-    owner.core.fleet.slots = slots;
+    owner.engine.fleet.slots = slots;
     // Four adoption identities and their four later public client sign-ins.
-    owner.core.people.sign_ins = 8;
+    owner.engine.people.sign_ins = 8;
     // Four adoption peer watches plus eight public watches per client.
-    owner.core.views.watchers = 36;
-    owner.core.documents.rows = 2;
-    owner.core.documents.lines = 2;
-    owner.core.documents.chips = 2;
-    owner.core.documents.text_bytes = receiving.client.domain.text;
+    owner.engine.views.watchers = 36;
+    owner.engine.documents.rows = 2;
+    owner.engine.documents.lines = 2;
+    owner.engine.documents.chips = 2;
+    owner.engine.documents.text_bytes = receiving.client.domain.text;
     // This scenario offers its agent and human executor, not a procedure.
     let kinds: Box<[jig_domain_authority::Executor]> =
         Box::new([jig_domain_authority::Executor::Charter(1), jig_domain_authority::Executor::Role(1)]);
@@ -53,7 +53,7 @@ fn configured(
         role.authority.delegation.kinds.clone_from(&kinds);
     }
     policy.roles[0].authority.budget.spend = 500;
-    configuration.core.defaults.rules = (jig_domain_authority::Domain::new(authority_rules, owner.core.authority)
+    configuration.core.defaults.rules = (jig_domain_authority::Domain::new(authority_rules, owner.engine.authority)
         .expect("role scenario bounds"))
     .rules()
     .clone();
@@ -167,7 +167,7 @@ pub fn setup(story: Story) -> (Config, Limits, Peers) {
         |configuration, limits| {
             let mut rules = configuration.core.defaults.rules.clone();
             rules.maximum_run_spend = 5;
-            configuration.core.defaults.rules = jig_domain_authority::Domain::new(rules, limits.core.authority)
+            configuration.core.defaults.rules = jig_domain_authority::Domain::new(rules, limits.engine.authority)
                 .expect("delegate run allowance")
                 .rules()
                 .clone();

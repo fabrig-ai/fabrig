@@ -16,7 +16,7 @@ fn goal(seed: u64, message_family: bool) -> (World, (u64, u64)) {
     let policy = &mut config.seed_projects[0].policy.policy;
     policy.ceiling.notes = authority::Scopes::PROJECT;
     policy.roles[0].authority.notes = authority::Scopes::PROJECT;
-    let mut checked = authority::Domain::new(config.defaults.rules.clone(), setup.limits.core.authority)
+    let mut checked = authority::Domain::new(config.defaults.rules.clone(), setup.limits.engine.authority)
         .expect("bounded note policy");
     let mut out = skein_lib::Queue::uncapped();
     authority::step(&mut checked, authority::Event::Policy { project: 1, policy: policy.clone() }, &mut out);
@@ -209,7 +209,7 @@ fn mark_read_records_only_its_runs_own_task() {
 #[test]
 fn mark_read_and_note_refuse_more_names_than_the_inbox_holds() {
     let (mut world, run) = goal(945, true);
-    let limit = usize::try_from(world.env().limits.core.tasks.inbox_messages).unwrap();
+    let limit = usize::try_from(world.env().limits.engine.tasks.inbox_messages).unwrap();
     for (completion, messages) in [(1, vec![]), (2, vec![0]), (3, vec![77; limit + 1])] {
         let answer = call(&mut world, run, completion, ops::Op::MarkRead { messages: messages.into() });
         assert!(matches!(answer, core::CallPart::MessageRefused(tasks::Problem { why: tasks::Refusal::Read, .. })));

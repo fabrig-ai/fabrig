@@ -26,7 +26,8 @@ fn recovered_with(
     limits: &root::Limits,
     effects: &[EffectKind],
 ) -> (core::engine::Engine, Env<core::Limits>) {
-    let env = Env { now: Time::from_nanos(world.wall_time().as_nanos()), wall: world.wall_time(), limits: limits.core };
+    let env =
+        Env { now: Time::from_nanos(world.wall_time().as_nanos()), wall: world.wall_time(), limits: limits.engine };
     let core = with_effects(configuration, &env.limits, effects);
     let core = super::start_links::reopen(core, world, &env);
     (core, env)
@@ -232,7 +233,8 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
     let mut declarations = configuration.declarations();
     let second = declarations.iter_mut().find(|declaration| declaration.connector == jig::Connector(2));
     second.expect("second connector").effects = Box::new([effect_kind(5, false)]);
-    let env = Env { now: Time::from_nanos(world.wall_time().as_nanos()), wall: world.wall_time(), limits: limits.core };
+    let env =
+        Env { now: Time::from_nanos(world.wall_time().as_nanos()), wall: world.wall_time(), limits: limits.engine };
     let core = core::engine::Engine::new(configuration.core, &declarations, &env.limits)
         .expect("both connectors declare effects");
     let mut core = super::start_links::reopen(core, &world, &env);

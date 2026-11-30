@@ -115,7 +115,7 @@ fn reconnect(world: &mut World, key: core::CallKey) {
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),
-                slots: jig_test_profile::limits().core.fleet.slots,
+                slots: jig_test_profile::limits().engine.fleet.slots,
                 workstreams: Box::new([]),
                 hosting: Box::new([Hosting {
                     run: Token::new(key.task),

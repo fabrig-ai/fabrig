@@ -371,8 +371,8 @@ impl ScenarioApplication for Ops {
         let mut config =
             Config::new(seed, if scenario == Scenario::ShrinkingPool { Story::Environment } else { Story::Night });
         config.scenario = Some(scenario);
-        config.limits.core.fleet.engine_slots = 4;
-        config.limits.core.fleet.slots = 4;
+        config.limits.engine.fleet.engine_slots = 4;
+        config.limits.engine.fleet.slots = 4;
         std::rc::Rc::make_mut(&mut config.configuration).core.defaults.workers[0].places = 4;
         config.limits.infrastructure.retry_after_seconds = 1;
         Some(config)

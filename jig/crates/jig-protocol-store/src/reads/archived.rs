@@ -2,8 +2,8 @@
 use super::{Failure, Spent, erasure, point};
 use crate::{Store, intervals, keys, pages};
 use jig_domain_core_vocabulary::engine::store as engine_store;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, reads};
-use jig_domain_tasks as tasks;
 use skein_kv::Range;
 use skein_lib::{List, Map};
 

@@ -68,7 +68,7 @@ impl Referee {
             self.public_step = true;
             let pending = Admission {
                 read: *read,
-                tasks: self.members(read.project, limits.core.public),
+                tasks: self.members(read.project, limits.engine.public),
                 blocked: backlog >= u64::from(limits.public_watermark),
             };
             assert!(self.pending.insert(token(reply), pending).is_none(), "distinct public replies");
@@ -103,7 +103,7 @@ impl Referee {
                     | root::Write::Wires => {}
                 }
             }
-            self.endings(&previous, writes, limits.core.public);
+            self.endings(&previous, writes, limits.engine.public);
         }
         if let root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::PublicRead { reply, answer })) =
             output
@@ -114,7 +114,7 @@ impl Referee {
                 return Err(Broken::Watermark);
             }
             if let core::PublicAnswer::Document { document, .. } = answer {
-                self.document(&pending, document, limits.core.public)?;
+                self.document(&pending, document, limits.engine.public)?;
             }
             self.checked += 1;
         }
@@ -379,8 +379,8 @@ pub fn planted_breaches(
 ) -> Vec<Broken> {
     let limits = world.env().limits;
     let original = world.public_referee.clone();
-    let admission = Admission { read, tasks: original.members(read.project, limits.core.public), blocked: false };
-    assert_eq!(original.document(&admission, document, limits.core.public), Ok(()), "unplanted control");
+    let admission = Admission { read, tasks: original.members(read.project, limits.engine.public), blocked: false };
+    assert_eq!(original.document(&admission, document, limits.engine.public), Ok(()), "unplanted control");
     let mut caught = Vec::new();
     for record in [false, true] {
         let mut rule = original.clone();
@@ -418,7 +418,7 @@ pub fn planted_breaches(
     unknown_at_decision.tasks.clear();
     caught.push(
         original
-            .document(&unknown_at_decision, document, limits.core.public)
+            .document(&unknown_at_decision, document, limits.engine.public)
             .expect_err("index membership at decision"),
     );
     for change in [0, 1, 2, 3] {
@@ -444,20 +444,20 @@ pub fn planted_breaches(
                 }
             }
         }
-        caught.push(rule.document(&admission, document, limits.core.public).expect_err("revocation precedes answer"));
+        caught.push(rule.document(&admission, document, limits.engine.public).expect_err("revocation precedes answer"));
     }
     caught.push(
         original
-            .document(&admission, document, core::PublicIndexLimits { lines: 0, ..limits.core.public })
+            .document(&admission, document, core::PublicIndexLimits { lines: 0, ..limits.engine.public })
             .expect_err("task beyond index bound"),
     );
     let mut foreign = document.clone();
     let core::PublicDocument::Card(card) = &mut foreign else { panic!("card control") };
     card.line.task = u64::MAX;
-    caught.push(original.document(&admission, &foreign, limits.core.public).expect_err("foreign task"));
+    caught.push(original.document(&admission, &foreign, limits.engine.public).expect_err("foreign task"));
     let mut text = document.clone();
     let core::PublicDocument::Card(card) = &mut text else { panic!("card control") };
     card.line.title.bytes = b"hidden-delegate-spec".as_slice().into();
-    caught.push(original.document(&admission, &text, limits.core.public).expect_err("non-title text"));
+    caught.push(original.document(&admission, &text, limits.engine.public).expect_err("non-title text"));
     caught
 }

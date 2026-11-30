@@ -144,9 +144,9 @@ impl Story {
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
         let mut limits = crate::fixtures::owner_limits();
-        limits.core.people.sign_ins = 3;
-        limits.core.tasks.batch = 2;
-        limits.core.authority.batch = 2;
+        limits.engine.people.sign_ins = 3;
+        limits.engine.tasks.batch = 2;
+        limits.engine.authority.batch = 2;
         let mut config = crate::fixtures::batch_config(seed);
         edit(&mut config, &mut limits);
         if !holder {
@@ -159,7 +159,7 @@ impl Story {
         let mut story = Self::configured_peers(seed, &limits, config, crate::fixtures::peers(), client);
         if let Some(owner) = additional {
             story.engine.env.limits.families = 3;
-            let mut settings = crate::fixtures::settings(story.engine.limits.core.documents.rows);
+            let mut settings = crate::fixtures::settings(story.engine.limits.engine.documents.rows);
             settings.served.raise(3);
             settings.served.push(owner).expect("extra owner fits the test deployment");
             story.engine.component =
@@ -267,8 +267,8 @@ impl Story {
     pub fn live_amendment_proposal(seed: u64) -> Self {
         use jig_domain_authority as a;
         let mut limits = crate::fixtures::owner_limits();
-        limits.core.people.sign_ins = 3;
-        limits.core.authority.roles = 2;
+        limits.engine.people.sign_ins = 3;
+        limits.engine.authority.roles = 2;
         let mut config = crate::fixtures::batch_config(seed);
         let mut policy = config.core.seed_projects[0].policy.policy.clone();
         let mut member = policy.roles[0].clone();
@@ -276,7 +276,7 @@ impl Story {
         member.decides = a::Proposals(0);
         policy.roles[0].authority.budget.spend = 200;
         policy.roles = Box::new([policy.roles[0].clone(), member]);
-        let mut authority = a::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+        let mut authority = a::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
             .expect("two-role amendment policy");
         let mut out = skein_lib::Queue::uncapped();
         a::step(&mut authority, a::Event::Policy { project: 1, policy }, &mut out);
@@ -374,7 +374,7 @@ impl Story {
             role.authority.delegation.kinds.clone_from(&kinds);
         }
         let mut authority =
-            a::Domain::new(config.core.defaults.rules.clone(), crate::fixtures::owner_limits().core.authority)
+            a::Domain::new(config.core.defaults.rules.clone(), crate::fixtures::owner_limits().engine.authority)
                 .expect("gathering rules");
         let mut out = skein_lib::Queue::uncapped();
         a::step(&mut authority, a::Event::Policy { project: 1, policy: policy.clone() }, &mut out);

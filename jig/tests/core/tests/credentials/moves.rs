@@ -58,7 +58,7 @@ fn the_accounts_document_shows_the_source_moving() {
 #[test]
 fn the_deployment_document_shows_its_signed_in_source_moving() {
     let (mut config, mut limits) = signing_configuration(204);
-    limits.core.accounts.holder_accounts = 2;
+    limits.engine.accounts.holder_accounts = 2;
     jig_core_world::peers::journal(&mut limits);
     config.core.settings.llm_providers.providers.first_mut().expect("provider").signed_in_plan = false;
     let mut world = World::new(Setup { seed: 204, configuration: Some(config), limits, ..Setup::default() });
@@ -207,7 +207,7 @@ fn a_restart_cancels_the_move_and_refreshes_the_source_before_it_is_usable() {
 #[test]
 fn a_moves_deadline_returns_and_refreshes_the_source() {
     let (mut world, _, source, _) = moving(205);
-    let deadline = signing_configuration(205).1.core.accounts.move_deadline;
+    let deadline = signing_configuration(205).1.engine.accounts.move_deadline;
     let (now, wall) = world.clocks();
     world.fire_due(now.saturating_add(deadline), Wall::from_nanos(wall.as_nanos() + deadline.as_nanos()));
     let fact = world.domain.accounts().source(source).expect("returned source");

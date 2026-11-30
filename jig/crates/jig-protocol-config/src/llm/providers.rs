@@ -94,7 +94,14 @@ fn provider(
     } else {
         check::object(document, at, path, problems, "llm-provider")?
     };
-    let name = public_text(&mut object, document, b"name", jig_domain_accounts::PROVIDER_NAME, path, problems);
+    let name = public_text(
+        &mut object,
+        document,
+        b"name",
+        jig_domain_core_vocabulary::accounts::PROVIDER_NAME,
+        path,
+        problems,
+    );
     let signed_at = object.member(document, b"signed_in_plan");
     let signed_in_plan = match signed_at {
         Some(at) => match read::boolean(document, at) {
@@ -107,7 +114,7 @@ fn provider(
         None => false,
     };
     let manage_usage = match object.member(document, b"manage_usage") {
-        Some(at) => match read::text(document, at, jig_domain_accounts::MANAGE_USAGE) {
+        Some(at) => match read::text(document, at, jig_domain_core_vocabulary::accounts::MANAGE_USAGE) {
             Ok(value) if public_address(&value) => Some(value),
             Ok(_) => {
                 problems.push(path.member(b"manage_usage"), What::Form);
@@ -157,7 +164,7 @@ fn provider(
         problems.push(path.member(b"drop"), What::Refers);
     }
     let list = match keep {
-        Some(keep) => Some(jig_domain_accounts::ProviderList { keep, drop: drop? }),
+        Some(keep) => Some(jig_domain_core_vocabulary::accounts::ProviderList { keep, drop: drop? }),
         None => None,
     };
     if setting {

@@ -91,7 +91,7 @@ fn room_for_wake(world: &World, leaves_first: bool) -> bool {
         .keys()
         .filter(|key| matches!(key, root::Key::Core(core::Key::People(people::Key::Answer(_) | people::Key::Acted(_)))))
         .count();
-    len_u64(kept) + 1 + u64::from(leaves_first) <= u64::from(world.env().limits.core.people.requests)
+    len_u64(kept) + 1 + u64::from(leaves_first) <= u64::from(world.env().limits.engine.people.requests)
 }
 
 #[test]

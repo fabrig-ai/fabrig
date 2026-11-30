@@ -23,8 +23,8 @@ struct Story {
 impl Story {
     fn new() -> Self {
         let mut owner = jig_test_profile::limits();
-        owner.core.people.sign_ins = 3;
-        owner.core.people.sign_in_lifetime = Duration::from_secs(1200);
+        owner.engine.people.sign_ins = 3;
+        owner.engine.people.sign_in_lifetime = Duration::from_secs(1200);
         let mut front = jig_client_world::joint::front::fixture(&owner);
         front.session.as_browser(BROWSER);
         Front::<Test>::bind(&mut front, BROWSER, 1);

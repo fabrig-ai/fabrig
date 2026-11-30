@@ -222,7 +222,7 @@ fn the_seed_and_its_start_continuation_share_one_decision() {
 fn a_recorded_fit_failure_stops_at_its_start_phase() {
     use jig_domain_people as people;
     let (mut domain, mut env) = fixture();
-    env.limits.core.people.people = 1;
+    env.limits.engine.people.people = 1;
     let load = load_core(&mut domain, &env);
     let mut items = List::with_capacity(2);
     for number in [1_u64, 2] {

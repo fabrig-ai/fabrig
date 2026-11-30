@@ -4,15 +4,15 @@ use crate::core_v6::{self as wire, Record};
 use crate::generated::core as maps;
 use crate::tasks_v13 as task_wire;
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::fleet;
+use jig_domain_core_vocabulary::notes;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{
     self as domain,
     waits::{WaitFloors, WaitKind},
 };
-use jig_domain_fleet as fleet;
-use jig_domain_notes as notes;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
 use skein_lib::{List, Reader, Wall};
 pub(crate) mod projections;
 use super::View;
@@ -48,10 +48,10 @@ pub(super) fn limits(
         settled_answer_host_body: domain.call_answer_bytes,
         settled_answer_delivery_evidence: domain.call_answer_bytes,
         settled_call_tool: domain.call_answer_bytes,
-        call_part_effect_denied_findings: jig_domain_authority::stored_finding_limit(&domain.authority)?,
-        call_part_tool_denied_findings: jig_domain_authority::stored_finding_limit(&domain.authority)?,
+        call_part_effect_denied_findings: authority::stored_finding_limit(&domain.authority)?,
+        call_part_tool_denied_findings: authority::stored_finding_limit(&domain.authority)?,
         call_part_delegated_value: domain.tasks.batch,
-        call_part_delegation_denied_findings: jig_domain_authority::stored_finding_limit(&domain.authority)?,
+        call_part_delegation_denied_findings: authority::stored_finding_limit(&domain.authority)?,
         call_part_note_written_recorded: domain.tasks.inbox_messages,
         call_part_note_written_unknown: domain.tasks.inbox_messages,
         call_part_words_recorded_recorded: domain.tasks.inbox_messages,

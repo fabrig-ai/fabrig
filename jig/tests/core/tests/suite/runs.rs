@@ -196,7 +196,7 @@ fn a_large_tool_turn_keeps_its_place_between_other_texts() {
 }
 
 fn transcript_core(window: (u64, u32)) -> core::Core {
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(105).core;
     let mut core = jig_test_profile::new_core(config, &limits).expect("fixture core configuration");
     core.begin_transcript(1, 3, None);
@@ -361,7 +361,7 @@ fn a_woken_chats_start_carries_its_waiting_words_oldest_first() {
 
 fn a_start_carries_at_most_the_runs_inbox() {
     let (config, mut limits) = jig_core_world::world::fixture(142, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 142, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(86);
     let second = world.say(87);
@@ -380,7 +380,7 @@ fn a_start_carries_at_most_the_runs_inbox() {
 
 fn relays_wait_while_the_runs_inbox_is_full() {
     let (config, mut limits) = jig_core_world::world::fixture(143, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 143, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(88);
     let second = world.say(89);
@@ -391,7 +391,7 @@ fn relays_wait_while_the_runs_inbox_is_full() {
 
 fn a_run_reading_nothing_is_relayed_nothing_more() {
     let (config, mut limits) = jig_core_world::world::fixture(144, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 144, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(90);
     world.say(91);
@@ -439,7 +439,7 @@ fn an_answer_refusing_an_unoffered_word_fails_invalid() {
 
 fn a_refusal_frees_the_runs_inbox_for_its_next_waiting_word() {
     let (config, mut limits) = jig_core_world::world::fixture(147, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 147, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(94);
     let second = world.say(95);
@@ -473,7 +473,7 @@ fn a_message_left_unread_wakes_its_task_as_the_run_parks() {
 
 fn quiet_news_left_unread_waits_for_the_next_activation() {
     let (config, mut limits) = jig_core_world::world::fixture(150, false);
-    limits.core.tasks.inbox_bytes = 256;
+    limits.engine.tasks.inbox_bytes = 256;
     let mut world = World::new(Setup { seed: 150, configuration: Some(config), limits, ..Setup::default() });
     let task = assigned_chat(&world).task;
     subscribe_topic(&mut world, task, 10);
@@ -599,7 +599,7 @@ fn reserve_fixture(seed: u64, spend: u64) -> (root::Config, root::Limits) {
     rules.maximum_run_spend = spend;
     let policy = config.core.seed_projects[0].policy.policy.clone();
     config.core.defaults.rules =
-        (jig_domain_authority::Domain::new(rules, limits.core.authority).expect("authority bounds")).rules().clone();
+        (jig_domain_authority::Domain::new(rules, limits.engine.authority).expect("authority bounds")).rules().clone();
     config.core.seed_projects[0].policy.policy = policy;
     (config, limits)
 }
@@ -644,7 +644,7 @@ fn a_resumed_run_names_its_first_runs_attempt() {
 fn untooled_world() -> World {
     use jig_domain_accounts as accounts;
     let (mut config, mut limits) = super::credentials::program_configuration(183);
-    limits.core.fleet.workers = 2;
+    limits.engine.fleet.workers = 2;
     config.core.defaults.workers = [b"box-1", b"box-2"]
         .iter()
         .enumerate()
@@ -657,7 +657,7 @@ fn untooled_world() -> World {
         })
         .collect();
     let initial = jig_test_profile::fixtures::create_chat(
-        &jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         1,
         0,
         b"use the tools".as_slice().into(),
@@ -843,7 +843,7 @@ fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
     let mut world = World::new(Setup { seed: 144, ..Setup::default() });
     let task = world.task();
     let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
-    let allowance = world.env().limits.core.tasks.retries.permanent.retries;
+    let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     for count in 0..=allowance {
         if count > 0 {
             world.retry_due();
@@ -889,7 +889,7 @@ fn an_unrelated_infrastructure_try_does_not_disable_a_later_windows_resume() {
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Infrastructure,
             count: 1,
-            allowance: world.env().limits.core.tasks.retries.infrastructure.retries,
+            allowance: world.env().limits.engine.tasks.retries.infrastructure.retries,
             reason: Some(Box::from(b"fetch: TimedOut".as_slice())),
         })
     );
@@ -1349,8 +1349,8 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
         ),
     ] {
         let mut setup = Setup { seed: 150, ..Setup::default() };
-        setup.limits.core.tasks.retries.infrastructure.retries = 12;
-        setup.limits.core.tasks.retries.run.retries = 3;
+        setup.limits.engine.tasks.retries.infrastructure.retries = 12;
+        setup.limits.engine.tasks.retries.run.retries = 3;
         let mut world = World::new(setup);
         let run_tries = if class == tasks::Class::Infrastructure {
             world.end(tasks::End::Failed(tasks::Class::Run), 0);
@@ -1359,7 +1359,7 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
         } else {
             0
         };
-        let allowance = world.env().limits.core.tasks.retries.of(class).retries;
+        let allowance = world.env().limits.engine.tasks.retries.of(class).retries;
         for count in 1..=allowance + 1 {
             host_ending(
                 &mut world,

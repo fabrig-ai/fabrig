@@ -1,6 +1,6 @@
 //! Dependency edges between kit crates.
 
-use super::manifests;
+use super::{children::core_family, manifests};
 use crate::manifest::CrateManifest;
 use std::{fs, path::Path};
 
@@ -29,24 +29,11 @@ pub fn no_kit_crate_depends_on_an_application_crate_even_when_empty(root: &Path)
 
 const CONTRACT: &str = "jig-domain-contract";
 const CONTRACT_DEPENDENCIES: [&str; 2] = ["skein-lib", "jig-domain-link"];
-const CORE_FAMILY: [&str; 11] = [
-    CONTRACT,
-    "jig-domain-core",
-    "jig-domain-core-vocabulary",
-    "jig-domain-accounts",
-    "jig-domain-authority",
-    "jig-domain-brief",
-    "jig-domain-fleet",
-    "jig-domain-notes",
-    "jig-domain-people",
-    "jig-domain-tasks",
-    "jig-domain-views",
-];
 
 pub(crate) fn core_breaches(manifests: &[CrateManifest]) -> Vec<String> {
     let failures: Vec<_> = manifests
         .iter()
-        .filter(|manifest| manifest.name.as_deref().is_some_and(|name| CORE_FAMILY.contains(&name)))
+        .filter(|manifest| manifest.name.as_deref().is_some_and(core_family))
         .flat_map(|manifest| {
             manifest
                 .dependencies
@@ -58,11 +45,10 @@ pub(crate) fn core_breaches(manifests: &[CrateManifest]) -> Vec<String> {
                     }
                     match manifest.name.as_deref() {
                         Some(CONTRACT) => true,
-                        Some("jig-domain-core") => !CORE_FAMILY.contains(&name),
+                        Some("jig-domain-core") => !core_family(name),
                         // Below the core, above its children (jig/docs/design/domain/engine/README.md, 3).
                         Some("jig-domain-core-vocabulary") => {
-                            !CORE_FAMILY.contains(&name)
-                                || ["jig-domain-core", "jig-domain-core-vocabulary"].contains(&name)
+                            !core_family(name) || ["jig-domain-core", "jig-domain-core-vocabulary"].contains(&name)
                         }
                         _ => name != CONTRACT,
                     }
@@ -88,10 +74,10 @@ pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(ro
                 .dependencies
                 .iter()
                 .filter(|name| {
-                    CORE_FAMILY.contains(&name.as_str())
+                    core_family(name)
                         // jig/docs/design/domain/hosts/charters.md: assignment translates the run charter and task contract.
                         && !(manifest.name.as_deref() == Some("jig-protocol-charter")
-                            && ["jig-domain-core-vocabulary", "jig-domain-tasks", "jig-domain-brief"].contains(&name.as_str()))
+                            && name.as_str() == "jig-domain-core-vocabulary")
                 })
                 .map(|name| format!("{}: {name}", manifest.path.display()))
                 .collect::<Vec<_>>()
@@ -197,8 +183,7 @@ pub fn client_and_engine_step_crates_share_no_dependencies(root: &Path) {
                 .dependencies
                 .iter()
                 .filter(|dependency| {
-                    (client_step(name) && CORE_FAMILY.contains(&dependency.as_str()))
-                        || (CORE_FAMILY.contains(&name) && client_step(dependency))
+                    (client_step(name) && core_family(dependency)) || (core_family(name) && client_step(dependency))
                 })
                 .map(|dependency| format!("{}: {dependency}", manifest.path.display()))
                 .collect::<Vec<_>>()
@@ -537,7 +522,7 @@ pub(crate) fn client_engine_breaches(manifests: &[CrateManifest]) -> Vec<String>
             let engine_protocol = dependency.starts_with("jig-protocol-")
                 && !["jig-client-protocol-wire", "jig-client-protocol-link", "jig-protocol-transcript"]
                     .contains(&dependency.as_str());
-            if CORE_FAMILY.contains(&dependency.as_str()) || dependency == "jig-domain-host" || engine_protocol {
+            if core_family(dependency) || dependency == "jig-domain-host" || engine_protocol {
                 failures.push(format!("{}: {dependency}", manifest.path.display()));
             }
         }
@@ -597,7 +582,7 @@ pub fn configuration_links_only_its_vocabulary_and_foundation(root: &Path) {
                 "skein-tls"
             ]
             .contains(&dependency.as_str())
-                || CORE_FAMILY.contains(&dependency.as_str())
+                || ["jig-domain-core-vocabulary", CONTRACT].contains(&dependency.as_str())
                 || [
                     "jig-domain-host",
                     "jig-protocol-engine-clients",

@@ -255,7 +255,7 @@ fn watched_owner(seed: u64) -> World {
         scope: ApplicationScope::Project(1),
         number: 1,
         subject: connector::ClientSubject::Hold { project: 1, task },
-        window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
+        window: core::documents::Window { rows: driver.env().limits.engine.documents.rows, after: None },
     });
     driver.drain();
     driver.offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));

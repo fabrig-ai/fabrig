@@ -551,7 +551,7 @@ fn decoded_records_bound(limits: &Limits, codec: &codec::View) -> Option<u64> {
                 .max(settings_v3::ProjectCharters::decoded_bound(&codec.settings)?),
         )?
         .checked_add(jig_domain_core_vocabulary::settings::revision_bound(&limits.core)?)?
-        .checked_add(u64::try_from(size_of::<jig_domain_tasks::TaskRecord>()).ok()?)?
+        .checked_add(u64::try_from(size_of::<jig_domain_core_vocabulary::tasks::TaskRecord>()).ok()?)?
         .checked_mul(2)
 }
 

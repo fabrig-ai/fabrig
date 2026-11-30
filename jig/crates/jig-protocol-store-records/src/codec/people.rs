@@ -4,7 +4,7 @@ use crate::generated::people as mapped;
 use crate::people_v17 as wire;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_people as domain;
+use jig_domain_core_vocabulary::people as domain;
 use skein_lib::{List, Reader, Wall};
 use wire::Record;
 mod acts;
@@ -51,11 +51,11 @@ pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
         member_symbols: wire::CEILINGS.member_symbols,
         act_close_reason: people.words,
         refusal_judged_why: people.words,
-        ask_change_settings_projects: jig_domain_tasks::SETTINGS_ITEMS,
+        ask_change_settings_projects: jig_domain_core_vocabulary::tasks::SETTINGS_ITEMS,
         ask_restore_reason: people.words,
         // A restore leaves out at most a proposal's application items and one project's policy
         // (domain/engine/settings.md, 10, Bounded).
-        outcome_restored_left_out: jig_domain_tasks::SETTINGS_ITEMS.checked_add(1)?,
+        outcome_restored_left_out: jig_domain_core_vocabulary::tasks::SETTINGS_ITEMS.checked_add(1)?,
         refusal_live_tasks_tasks: domain::NAMED_TASKS,
         refusal_circle_tasks: domain.tasks.circle,
         refusal_full_tasks: domain.tasks.circle,

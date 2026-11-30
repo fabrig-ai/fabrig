@@ -195,10 +195,10 @@ pub(super) fn spend(
             | reads::PageRow::Note(_) => return Err(invalid),
         };
         let same_project = match value.funder {
-            jig_domain_tasks::Funder::Period { project: owner, .. } => owner == project,
-            jig_domain_tasks::Funder::Task(_)
-            | jig_domain_tasks::Funder::Pool { .. }
-            | jig_domain_tasks::Funder::Recurring { .. } => false,
+            jig_domain_core_vocabulary::tasks::Funder::Period { project: owner, .. } => owner == project,
+            jig_domain_core_vocabulary::tasks::Funder::Task(_)
+            | jig_domain_core_vocabulary::tasks::Funder::Pool { .. }
+            | jig_domain_core_vocabulary::tasks::Funder::Recurring { .. } => false,
         };
         if !same_project {
             return Err(invalid);

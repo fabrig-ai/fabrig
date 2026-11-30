@@ -148,7 +148,7 @@ fn a_chat_takes_the_most_that_fits_under_its_persons_role() {
         role.authority.delegation.tasks = 3;
     });
     let mut limits = jig_test_profile::limits();
-    limits.core.tasks.tree_tasks = 4;
+    limits.engine.tasks.tree_tasks = 4;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: 602, configuration: Some(config), limits, ..Setup::default() });
     let remainder_chat = jig_core_world::fixtures::chat(&world, 1, b"use the remainder".as_slice().into());

@@ -2,7 +2,7 @@
 use crate::generated::client as mapped;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_people as p;
+use jig_domain_core_vocabulary::people as p;
 use skein_lib::Writer;
 #[expect(clippy::too_many_lines, reason = "One exhaustive dispatch keeps the sparse and document refusals together.")]
 pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusal, w::Problem> {

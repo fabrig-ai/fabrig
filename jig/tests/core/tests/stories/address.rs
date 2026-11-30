@@ -13,7 +13,7 @@ fn a_person_task_inbox_card_follows_its_specification_and_continues_its_words() 
     const BOUND: u32 = 16;
     const NEW_WORDS: &[u8] = b"check the longer updated report";
     let (configuration, mut limits) = person_world_fixture(SEED);
-    limits.core.documents.text_bytes = BOUND;
+    limits.engine.documents.text_bytes = BOUND;
     let mut world = World::new(Setup { seed: SEED, configuration: Some(configuration), limits, ..Setup::default() });
     world.reads = Some(Parties::new(world.store.applied));
     let parent = world.assignments[0];

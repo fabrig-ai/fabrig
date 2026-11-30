@@ -165,7 +165,7 @@ fn a_kept_delegate_restarts_then_wakes_and_finishes_after_its_dependency_is_done
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: skein_lib::Duration::from_millis(100),
-                slots: limits.core.fleet.slots,
+                slots: limits.engine.fleet.slots,
                 workstreams: Box::new([]),
                 hosting: [parent, dependency_run]
                     .map(|(task, attempt)| Hosting {
@@ -291,8 +291,8 @@ fn waits_for_an_open_question_and_pending_dependency_survive_restart() {
     let seed = 887;
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     // Two result reservations and a question must fit in the requester's inbox together.
-    limits.core.tasks.inbox_messages = 10;
-    limits.core.tasks.inbox_bytes = 1024;
+    limits.engine.tasks.inbox_messages = 10;
+    limits.engine.tasks.inbox_bytes = 1024;
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
     let parent = world.assignments[0];
     let kept = member(&world, tasks::Executor::Agent { charter: 1 }, b"kept report");

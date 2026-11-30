@@ -1,7 +1,7 @@
 //! The client's authority bit sets (skein/docs/design/data/codec/maps.md, 5).
 use alloc::boxed::Box;
-use jig_domain_authority as a;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::authority as a;
+use jig_domain_core_vocabulary::tasks as t;
 
 #[cfg_attr(
     target_pointer_width = "64",

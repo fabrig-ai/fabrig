@@ -7,8 +7,8 @@ const WATCHER: u64 = 610;
 fn needs_world(seed: u64) -> (World, [u64; 2]) {
     let (mut config, mut limits) = crate::person_support::person_world_fixture(seed);
     config.core.parts = root::parts::kinds();
-    limits.core.load_slots = 2;
-    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    limits.engine.load_slots = 2;
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     let initial = jig_test_profile::fixtures::create_report(&creating, PROJECT, 0, b"first report".as_slice().into());
     let mut world =
         World::new(Setup { seed, configuration: Some(config), limits, initial: Some(initial), ..Setup::default() });

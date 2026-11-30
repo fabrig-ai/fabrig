@@ -38,7 +38,12 @@ fn the_public_key_lookup_waits_for_the_stores_durable_startup_mark() {
     )
     .expect("clients fixture");
     clients.start(Time::ZERO, Wall::EPOCH).expect("clients start");
-    clients.advance(&mut engine.events, &engine.env.limits.connector, engine.env.limits.core.documents.rows, &mut None);
+    clients.advance(
+        &mut engine.events,
+        &engine.env.limits.connector,
+        engine.env.limits.engine.documents.rows,
+        &mut None,
+    );
     clients.secrets_step(&mut engine.store);
     assert!(clients.public_names.is_some(), "the public key lookup remains held at the startup mark");
     assert!(clients.bridge.idle(), "nothing was sent to the unopened secrets store");

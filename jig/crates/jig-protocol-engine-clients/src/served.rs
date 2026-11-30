@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents;
-use jig_domain_people::ApplicationScope;
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_lib::List;
 pub(crate) fn serves(settings: &Settings, family: Option<u16>, version: u32) -> bool {
     layout(settings, family, version).is_some()

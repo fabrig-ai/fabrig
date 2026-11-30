@@ -135,9 +135,9 @@ fn a_full_period_is_named_as_funding() {
     let config = jig_test_profile::config(SEED);
     assert!(config.core.seed_projects[0].policy.policy.roles[0].period_spend > 0);
     let mut limits = jig_test_profile::limits();
-    limits.core.people.people = 4;
-    limits.core.people.holdings = 4;
-    limits.core.people.sign_ins = 4;
+    limits.engine.people.people = 4;
+    limits.engine.people.holdings = 4;
+    limits.engine.people.sign_ins = 4;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
     second_party(&mut world, b"second pool", people::Role::Owner);

@@ -22,11 +22,11 @@ pub(super) fn world(seed: u64) -> World {
 fn configured_world(seed: u64, parts: Box<[d::parts::PartKind]>) -> World {
     let (mut config, mut limits) = fixture(seed, false);
     config.core.parts = parts;
-    limits.core.load_slots = 2;
-    limits.core.documents.rows = 4;
-    limits.core.views.watchers = 4;
-    limits.core.views.watchers_per_party = 4;
-    limits.core.views.subjects_per_change = 4;
+    limits.engine.load_slots = 2;
+    limits.engine.documents.rows = 4;
+    limits.engine.views.watchers = 4;
+    limits.engine.views.watchers_per_party = 4;
+    limits.engine.views.subjects_per_change = 4;
     let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
     world.client_peer = Some(ClientPeer::default());
     world

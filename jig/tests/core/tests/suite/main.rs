@@ -11,7 +11,7 @@ fn finite_caller(seed: u64) -> jig_core_world::world::World {
 
     let setup = Setup { seed, ..Setup::default() };
     let (configuration, _) = fixture(seed, setup.requirement);
-    let creating = Creating::new(&configuration.core, setup.limits.core.tasks.tree_tasks);
+    let creating = Creating::new(&configuration.core, setup.limits.engine.tasks.tree_tasks);
     let mut initial = create_chat(&creating, 1, 0, b"make an effect".as_slice().into());
     let Some(Op::Create { batch: Batch::People(batch) }) = initial.ops.get_mut(0) else {
         unreachable!("the caller fixture creates a party batch")

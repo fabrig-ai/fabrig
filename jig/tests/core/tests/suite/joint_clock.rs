@@ -19,7 +19,7 @@ fn restart_and_advance_keep_the_implicit_clock_at_their_boundary() {
     let seed = 8457;
     let mut world = World::new(Setup { seed, ..Setup::default() });
     let task = world.task();
-    let grace = world.env().limits.core.fleet.grace;
+    let grace = world.env().limits.engine.fleet.grace;
     world.restart(seed, false);
     let before = world.clocks();
     let claims = world.domain.core().fleet.attempt_views();
@@ -71,7 +71,9 @@ fn supplied_joint_clocks_survive_internal_commits_and_drive_the_actual_sign_in_e
     });
     sign_in(&mut world, 7);
     let expiry = Wall::from_nanos(
-        wall.as_nanos().checked_add(limits.core.people.sign_in_lifetime.as_nanos()).expect("bounded configured expiry"),
+        wall.as_nanos()
+            .checked_add(limits.engine.people.sign_in_lifetime.as_nanos())
+            .expect("bounded configured expiry"),
     );
     assert!(
         world
@@ -100,13 +102,13 @@ fn corrected_joint_wall_is_independent_of_elapsed_time_and_is_persisted_for_a_ne
         ..Setup::default()
     });
     sign_in(&mut world, 7);
-    let prior_expiry = Wall::from_nanos(2_000_000_000_000 + limits.core.people.sign_in_lifetime.as_nanos());
+    let prior_expiry = Wall::from_nanos(2_000_000_000_000 + limits.engine.people.sign_in_lifetime.as_nanos());
     let now = Time::from_nanos(31);
     let corrected = Wall::from_nanos(1_000_000_000_000);
     world.set_clock(now, corrected);
     sign_in(&mut world, 8);
     let expiry = Wall::from_nanos(
-        corrected.as_nanos().checked_add(limits.core.people.sign_in_lifetime.as_nanos()).expect("corrected expiry"),
+        corrected.as_nanos().checked_add(limits.engine.people.sign_in_lifetime.as_nanos()).expect("corrected expiry"),
     );
     assert!(
         world
@@ -134,7 +136,7 @@ fn joint_scheduler_expires_the_actual_sign_in_at_its_armed_people_deadline() {
     // Settle the core's startup retention pass before isolating the People alarm.
     world.fire_due(now, wall);
     sign_in(&mut world, 7);
-    let due = Time::from_nanos(now.as_nanos() + limits.core.people.sign_in_lifetime.as_nanos());
+    let due = Time::from_nanos(now.as_nanos() + limits.engine.people.sign_in_lifetime.as_nanos());
     assert_eq!(engine::next_deadline(world.domain.engine(), world.clocks().0, world.clocks().1, Admit::All), Some(due));
     let saved = world
         .store
@@ -322,7 +324,7 @@ fn source_wall_survives_held_reads_and_a_new_restore_origin() {
     use jig_domain_tasks as tasks;
     let seed = 8456;
     let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
-    limits.core.people.projects = 2;
+    limits.engine.people.projects = 2;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
     let assigned = world.assigned.as_ref().expect("assigned chat");

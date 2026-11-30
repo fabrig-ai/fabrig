@@ -14,14 +14,14 @@ use jig_test_domain as root;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn step(world: &mut World, input: core::Event) -> Queue<core::Request> {
-    let cap = world.env().limits.core.call_answer_bytes;
+    let cap = world.env().limits.engine.call_answer_bytes;
     step_with_answer_cap(world, input, cap)
 }
 
 fn step_with_answer_cap(world: &mut World, input: core::Event, cap: u32) -> Queue<core::Request> {
     let env = world.env();
     let mut out = Queue::uncapped();
-    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.core };
+    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.engine };
     engine::step(world.domain.engine_mut(), &env.with(limits), input, &mut out);
     out
 }

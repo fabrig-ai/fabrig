@@ -8,10 +8,12 @@ use crate::engine::{Peer, Request};
 use crate::{
     Core, CoreEvent, Limits, Output, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts,
     PublicDocument, PublicExecutor, PublicGoal, PublicIndexLimits, PublicLine, PublicPhase, PublicProject,
-    PublicProjects, PublicRead, documents::Text, people, tasks,
+    PublicProjects, PublicRead, documents::Text,
 };
 use fixtures::*;
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 fn read(kind: u16, task: Option<u64>) -> PublicRead {

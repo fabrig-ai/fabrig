@@ -23,7 +23,7 @@ fn fixture(seed: u64, action: ProcedureAction) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::faults::plan_fixture(seed);
     config.first.procedures[0].actions = Box::new([action]);
     config.first.procedures[0].stall = STALL;
-    limits.core.waits.room = ROOM;
+    limits.engine.waits.room = ROOM;
     (config, limits)
 }
 
@@ -91,7 +91,7 @@ fn a_fake_procedures_clock_is_its_own_on_the_document_and_line() {
     assert_eq!(document.waits.as_slice(), std::slice::from_ref(&wait));
     let core = world.domain.core();
     let row = core.tasks.task(task).expect("live procedure");
-    let line = core::documents::task_line(core, &world.env().limits.core, PARTY, row, None).expect("visible line");
+    let line = core::documents::task_line(core, &world.env().limits.engine, PARTY, row, None).expect("visible line");
     assert_eq!(line.wait, Some(wait));
     assert_eq!(line.nearest, Some(Nearest { at: due, then: AtBound::Hold, kind: WaitKind::Step }));
 

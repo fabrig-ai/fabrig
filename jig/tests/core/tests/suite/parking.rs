@@ -75,7 +75,7 @@ pub(super) fn as_report(mut ask: people::PartyIntent) -> people::PartyIntent {
 /// Start a report with the ordinary chat fixture's charter, terms and words.
 pub(super) fn report_setup(mut setup: jig_core_world::world::Setup) -> jig_core_world::world::Setup {
     let config = setup.configuration.as_ref().expect("configured report fixture");
-    let creating = jig_test_profile::fixtures::Creating::new(&config.core, setup.limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&config.core, setup.limits.engine.tasks.tree_tasks);
     let ask = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"make an effect".as_slice().into());
     setup.initial = Some(as_report(ask));
     setup

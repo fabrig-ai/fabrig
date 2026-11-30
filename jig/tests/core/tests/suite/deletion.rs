@@ -37,13 +37,13 @@ const ROSTER_ROOM: u32 = PROJECT_ROOM + 1; // Includes the deployment roster.
 
 fn configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.people.operations = CHAT_OPERATIONS;
-    limits.core.authority.projects = PROJECT_ROOM;
-    limits.core.people.projects = ROSTER_ROOM;
-    limits.core.people.initial_owners = 2;
-    limits.core.accounts.accounts = 2;
-    limits.core.accounts.holder_accounts = 2;
-    limits.core.accounts.sources = 2;
+    limits.engine.people.operations = CHAT_OPERATIONS;
+    limits.engine.authority.projects = PROJECT_ROOM;
+    limits.engine.people.projects = ROSTER_ROOM;
+    limits.engine.people.initial_owners = 2;
+    limits.engine.accounts.accounts = 2;
+    limits.engine.accounts.holder_accounts = 2;
+    limits.engine.accounts.sources = 2;
     config.core.owners = Box::new([
         config.core.owners[0].clone(),
         people::InitialOwner { project: 0, identity: config.core.owners[0].identity.clone() },
@@ -52,7 +52,7 @@ fn configuration(seed: u64) -> (root::Config, root::Limits) {
         connector: 1,
         may: Box::new([people::ActKind::RemoveProject, people::ActKind::Close, people::ActKind::Adopt]),
     }]);
-    config.core.defaults.rules = authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+    config.core.defaults.rules = authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
         .expect("project room")
         .rules()
         .clone();
@@ -104,7 +104,7 @@ fn account_rows(config: &root::Config) -> Box<[root::Record]> {
 fn deleted_world(seed: u64) -> World {
     let (config, limits) = configuration(seed);
     let initial = profile_fixtures::create_chat(
-        &profile_fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &profile_fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         PROJECT,
         0,
         b"retained conversation".as_slice().into(),
@@ -430,7 +430,7 @@ fn final_rows(world: &World) -> BTreeMap<root::Key, root::Record> {
 fn an_owner_ends_live_work_then_removes_under_a_new_key() {
     let (config, limits) = configuration(SEED);
     let initial = profile_fixtures::create_chat(
-        &profile_fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &profile_fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         PROJECT,
         0,
         b"live conversation".as_slice().into(),
@@ -549,7 +549,7 @@ fn a_roles_answer_survives_restart_during_deletion_then_is_forgotten() {
     const SET_ROLES: u8 = 90;
     let (config, limits) = configuration(SEED);
     let initial = profile_fixtures::create_chat(
-        &profile_fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &profile_fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         PROJECT,
         0,
         b"live conversation".as_slice().into(),

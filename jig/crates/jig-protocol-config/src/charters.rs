@@ -1,9 +1,9 @@
 //! Offered run policies and their reserve admission (protocol/configuration-engine.md, 1 and protocol/limits.md).
 use crate::{Directories, Directory, Limits, Llm, Path, Problems, Segment, What, check, read};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::fleet::Kinds;
+use jig_domain_core_vocabulary::tasks::{Reasons, ResultsWake, WakePolicy, WakeRule};
 use jig_domain_core_vocabulary::{Charter, CharterPart, Model, RunPolicy};
-use jig_domain_fleet::Kinds;
-use jig_domain_tasks::{Reasons, ResultsWake, WakePolicy, WakeRule};
 use skein_json::Document;
 use skein_lib::{Duration, List, length::len_u64};
 pub(crate) fn parse(
@@ -274,7 +274,7 @@ fn document_name(
     document: &Document,
     path: &Path,
     problems: &mut Problems,
-) -> Option<jig_domain_authority::Name> {
+) -> Option<jig_domain_core_vocabulary::authority::Name> {
     let items = check::list(object, document, b"name", document.len(), path, problems)?;
     let mut segments = List::with_capacity(items.len());
     for (index, at) in items.iter().enumerate() {
@@ -283,7 +283,7 @@ fn document_name(
             Err(what) => problems.push(check::index(&path.member(b"name"), index), what),
         }
     }
-    Some(jig_domain_authority::Name { segments: segments.into_boxed() })
+    Some(jig_domain_core_vocabulary::authority::Name { segments: segments.into_boxed() })
 }
 
 fn alternatives(
@@ -453,7 +453,7 @@ fn named_models(
     llm: &Llm,
     problems: &mut Problems,
 ) -> (Option<Model>, Option<Box<[Model]>>) {
-    let items = match read::list(document, at, jig_domain_tasks::MODELS) {
+    let items = match read::list(document, at, jig_domain_core_vocabulary::tasks::MODELS) {
         Ok(items) => items,
         Err(what) => {
             problems.push(path.member(b"models"), what);

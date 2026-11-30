@@ -18,7 +18,7 @@ fn ledger(world: &World, funder: tasks::Funder) -> tasks::Numbers {
 
 fn world(seed: u64) -> World {
     let (configuration, mut limits) = fixture(seed, false);
-    limits.core.people.amendment_bytes = 256;
+    limits.engine.people.amendment_bytes = 256;
     World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() })
 }
 

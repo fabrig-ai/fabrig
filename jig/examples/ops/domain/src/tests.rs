@@ -29,14 +29,14 @@ fn fixture_with_commits(commits: u32) -> (Domain, Env<Limits>) {
 }
 
 pub(crate) fn fixture_configuration(commits: u32) -> (Config, Limits) {
-    let mut core_limits = jig_test_profile::limits().core;
+    let mut core_limits = jig_test_profile::limits().engine;
     core_limits.fleet.engine_slots = 1;
     core_limits.tasks.hold_kinds = 3;
     let policy = crate::Policy::reference();
     core_limits.brief.gather = policy.brief_timeout;
     let limits = Limits {
         policy,
-        core: core_limits,
+        engine: core_limits,
         infrastructure: fixtures::infrastructure_limits(),
         observability: fixtures::limits(),
         charter_bytes: 65536,
@@ -226,7 +226,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let Some(scan) = scan else { panic!("project deletion scans for ended tasks first: {deletion:?}") };
 
     let mut full = env.with(env.limits);
-    full.limits.core.load_slots = 0;
+    full.limits.engine.load_slots = 0;
     step(
         &mut domain,
         &full,
@@ -243,7 +243,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut out = Queue::uncapped();
     out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
     out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
-    engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut out);
+    engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut out);
     out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
@@ -653,7 +653,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
         &env,
         Event::Party(core::engine::party::In::Act {
             act: Box::new({
-                let intent = chat_request(&env.limits.core, b"find the incident");
+                let intent = chat_request(&env.limits.engine, b"find the incident");
                 jig_domain_contract::ops::Act {
                     by: jig_domain_contract::ops::Actor::Party {
                         reply: skein_lib::ReplyTo::new(Token::new(102)),
@@ -777,7 +777,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
         let mut initial = Queue::uncapped();
         people::step(
             &mut test_access::core_mut(&mut domain.engine).people,
-            &env.with(env.limits.core.people),
+            &env.with(env.limits.engine.people),
             people::Event::Restore { record },
             &mut initial,
         );
@@ -785,7 +785,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
         let initial = settle(&mut domain, &env);
         assert!(initial.is_empty(), "restore root outputs: {initial:?}");
     }
-    let people_env = env.with(env.limits.core.people);
+    let people_env = env.with(env.limits.engine.people);
     assert!(test_access::core_mut(&mut domain.engine).people.start_link());
     test_access::core_mut(&mut domain.engine).people.start_sweep();
     assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));

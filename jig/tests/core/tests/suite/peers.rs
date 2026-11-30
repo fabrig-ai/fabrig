@@ -289,10 +289,10 @@ fn a_person_stops_a_goal_and_its_delegates_runs_are_cancelled_with_its_own() {
     let (mut config, mut limits) = fixture(209, 0);
     // Three live runs reserve twenty each; this story's member may fund the whole tree.
     config.core.seed_projects[0].policy.policy.roles[2].authority.budget.spend = 80;
-    limits.core.fleet.slots = 3;
-    limits.core.tasks.inbox_messages = 8;
-    limits.core.tasks.inbox_bytes = 512;
-    limits.core.people.inbox_recipients = 24;
+    limits.engine.fleet.slots = 3;
+    limits.engine.tasks.inbox_messages = 8;
+    limits.engine.tasks.inbox_bytes = 512;
+    limits.engine.people.inbox_recipients = 24;
     jig_core_world::peers::journal(&mut limits);
     let worker = Worker::new(7, 3, (0..6).map(|_| Box::new([Script::Wait]) as Box<[Script]>).collect());
     let mut world = World::new(Setup {

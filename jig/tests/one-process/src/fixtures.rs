@@ -164,5 +164,5 @@ pub(crate) fn agent_limits() -> smith_channel::Limits {
 }
 
 pub(crate) fn idle_interval() -> skein_lib::Duration {
-    store_limits().root.core.tasks.retries.run.max.saturating_add(skein_lib::Duration::from_secs(1))
+    store_limits().root.engine.tasks.retries.run.max.saturating_add(skein_lib::Duration::from_secs(1))
 }

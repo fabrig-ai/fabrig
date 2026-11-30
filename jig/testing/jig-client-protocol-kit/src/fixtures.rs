@@ -21,20 +21,20 @@ pub fn address() -> skein_io::Addr {
 pub fn owner_limits() -> jig_test_domain::Limits {
     let mut limits = jig_test_profile::limits();
     // Client keeps closing watches until their engine terminals arrive.
-    limits.core.views.watchers = jig_client_kit::test::limits().client.domain.watches;
+    limits.engine.views.watchers = jig_client_kit::test::limits().client.domain.watches;
     // Two clients may place distinct overlapping holds on the same task.
-    limits.core.tasks.placed_holds = 2;
-    limits.core.tasks.project_placed_holds = 2;
-    limits.core.tasks.party_placed_holds = 2;
-    limits.core.documents.rows = 2;
-    limits.core.documents.lines = 2;
-    limits.core.documents.chips = 2;
-    limits.core.documents.text_bytes = 32;
+    limits.engine.tasks.placed_holds = 2;
+    limits.engine.tasks.project_placed_holds = 2;
+    limits.engine.tasks.party_placed_holds = 2;
+    limits.engine.documents.rows = 2;
+    limits.engine.documents.lines = 2;
+    limits.engine.documents.chips = 2;
+    limits.engine.documents.text_bytes = 32;
     limits
 }
 #[must_use]
 pub fn journal(mut limits: jig_test_domain::Limits) -> jig_test_domain::Limits {
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND.checked_mul(2).expect("two connector routes");
     limits.journal.writes = room.checked_add(connectors).expect("whole writes");
     limits
@@ -332,7 +332,7 @@ pub const TURN_OVERLAP_BYTES: u64 = 3_290;
 #[must_use]
 pub fn turn_overlap_limits() -> jig_test_domain::Limits {
     let mut limits = owner_limits();
-    limits.core.load_bytes = TURN_OVERLAP_BYTES;
+    limits.engine.load_bytes = TURN_OVERLAP_BYTES;
     limits
 }
 #[must_use]
@@ -374,7 +374,7 @@ pub const LARGE_TURN_BYTES: u64 = LARGE_TURN_TEXT_BYTES as u64 + TURN_FRAMING_BY
 #[must_use]
 pub fn turn_page_limits() -> jig_test_domain::Limits {
     let mut limits = owner_limits();
-    limits.core.load_bytes = u64::from(TURN_PAGE_BYTES);
+    limits.engine.load_bytes = u64::from(TURN_PAGE_BYTES);
     limits
 }
 #[must_use]
@@ -395,7 +395,7 @@ pub fn large_turn() -> Box<[u8]> {
 #[must_use]
 pub fn public_service_limits() -> jig_test_service::limits::Limits {
     let mut limits = jig_test_service::limits::small(&jig_protocol_config_fixtures::small());
-    limits.root.core.public = jig_domain_core::PublicIndexLimits { goals: 1, ended: 1, lines: 1, depth: 1 };
+    limits.root.engine.public = jig_domain_core::PublicIndexLimits { goals: 1, ended: 1, lines: 1, depth: 1 };
     limits.clients.public = jig_protocol_engine_clients::PublicLimits {
         reads: 2,
         rate: 8,

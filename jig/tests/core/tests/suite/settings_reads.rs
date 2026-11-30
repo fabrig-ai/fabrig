@@ -188,7 +188,7 @@ fn a_forgotten_revision_read_names_the_oldest_kept() {
 #[test]
 fn a_settings_read_is_busy_when_the_shared_load_slots_are_full() {
     let (mut world, signed, _) = proposing_run(true);
-    let slots = run_configuration().1.core.load_slots;
+    let slots = run_configuration().1.engine.load_slots;
     world.sign_in = Some(signed);
     world.client_peer = None;
     let mut parties = jig_core_world::reads::Parties::new(world.store.applied);

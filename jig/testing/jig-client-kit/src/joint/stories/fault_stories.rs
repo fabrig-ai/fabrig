@@ -168,7 +168,7 @@ fn a_reload_with_a_stop_pending_recovers_its_lost_committed_answer_by_the_origin
         |_| {},
         |limits| {
             // Old untaken flights remain owned until terminal; reload needs distinct new watches.
-            limits.core.views.watchers = 12;
+            limits.engine.views.watchers = 12;
         },
     ));
     enable_tracing(&mut world);
@@ -212,7 +212,7 @@ fn a_dropped_watch_and_slow_delivery_show_the_page_behind_before_the_held_chat_i
         super::turn(),
         |_| {},
         |limits| {
-            limits.core.views.watchers = 12;
+            limits.engine.views.watchers = 12;
         },
     ));
     let within = Duration::from_secs(1);
@@ -257,7 +257,7 @@ fn a_crash_after_the_stop_commit_cold_restarts_offline_and_answers_the_same_key_
     let (mut world, client) = stop_ready_in(super::bounded_world(
         super::turn(),
         |front| front.restart_configuration(configuration),
-        |limits| limits.core.views.watchers = 12,
+        |limits| limits.engine.views.watchers = 12,
     ));
     enable_tracing(&mut world);
     let submitted = world.front().session.driver.world.store.applied.checked_add(1).expect("next transaction");

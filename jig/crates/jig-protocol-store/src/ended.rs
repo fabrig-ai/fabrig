@@ -1,8 +1,8 @@
 //! Serving a point load from the engine's store port (jig/docs/design/protocol/store/README.md, 3).
 use crate::{Get, Request, Row};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{Key, Record, engine::store};
-use jig_domain_tasks as tasks;
 use skein_lib::Token;
 
 /// A proposal lookup first reads its live owner, then the named history entry.

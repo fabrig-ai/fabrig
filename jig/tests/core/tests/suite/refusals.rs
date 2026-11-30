@@ -173,7 +173,7 @@ fn policy_without_effect_approvers() -> (root::Config, root::Limits) {
         role.authority.grants = Box::new([]);
     }
     config.core.defaults.rules =
-        (authority::Domain::new(rules, limits.core.authority).expect("authority")).rules().clone();
+        (authority::Domain::new(rules, limits.engine.authority).expect("authority")).rules().clone();
     config.core.seed_projects[0].policy.policy = policy;
     (config, limits)
 }

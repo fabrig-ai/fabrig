@@ -45,7 +45,7 @@ fn period(domain: &mut core::engine::Engine, env: &Env<core::Limits>, period: u6
 
 fn seeded_core() -> (core::engine::Engine, Env<core::Limits>) {
     let (config, limits) = fixture(1900, false);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let domain = with_effects(config.core, &env.limits, &[effect_kind(EFFECT_KIND, false)]);
     let domain = open_first(domain, &env);
     (domain, env)

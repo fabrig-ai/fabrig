@@ -11,8 +11,8 @@ use skein_lib::{ReplyTo, Token};
 
 fn two_charter_world(seed: u64) -> World {
     let (configuration, mut limits) = jig_test_profile::two_charters(seed);
-    limits.core.tasks.tasks = 3;
-    limits.core.tasks.project_tasks = 3;
+    limits.engine.tasks.tasks = 3;
+    limits.engine.tasks.project_tasks = 3;
     World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() })
 }
 
@@ -129,7 +129,7 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
 
     // Inspect the core's refusal before the root translates it to the connector's vocabulary.
     let (configuration, _) = jig_test_profile::two_charters(SEED);
-    let env = world.env().with(world.env().limits.core);
+    let env = world.env().with(world.env().limits.engine);
     let recovered = crate::first_support::with_effects(configuration.core, &env.limits, &[]);
     let mut recovered = super::start_links::reopen(recovered, &world, &env);
     let mut requests = jig_core_world::test_support::answer_connector(
@@ -230,7 +230,7 @@ fn a_task_waits_while_its_charters_account_is_unusable() {
 #[test]
 fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
     let (mut config, mut limits) = jig_test_profile::two_charters(151);
-    limits.core.fleet.workers = 2;
+    limits.engine.fleet.workers = 2;
     config.core.defaults.charters[1].policy.model.name = b"specialist".as_slice().into();
     config.core.defaults.charters[1].policy.model.endpoint = 2;
     let specialist = config.core.defaults.charters[1].policy.model.clone();
@@ -424,8 +424,8 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
     let (mut config, mut limits) = jig_core_world::world::fixture(148, false);
     config.core.defaults.charters[0].hosts = jig_domain_fleet::Kinds::Engine;
     jig_core_world::peers::own_worker(&mut config, 2);
-    limits.core.fleet.engine_slots = 1;
-    limits.core.fleet.workers = 2;
+    limits.engine.fleet.engine_slots = 1;
+    limits.engine.fleet.workers = 2;
     let mut world = World::new(Setup { seed: 148, configuration: Some(config), limits, ..Setup::default() });
     let assignment = world.assigned.as_ref().expect("engine assigned");
     let task = assignment.task;
@@ -479,9 +479,9 @@ fn both_host_world(seed: u64) -> World {
     let (mut config, mut limits) = jig_test_profile::two_charters(seed);
     config.core.defaults.charters[1].hosts = jig_domain_fleet::Kinds::Both;
     jig_core_world::peers::own_worker(&mut config, 2);
-    limits.core.fleet.engine_slots = 1;
-    limits.core.fleet.workers = 2;
-    limits.core.fleet.slots = 1;
+    limits.engine.fleet.engine_slots = 1;
+    limits.engine.fleet.workers = 2;
+    limits.engine.fleet.slots = 1;
     let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
     world.grant_account(2);
     world
@@ -597,7 +597,7 @@ fn coordinator_wake() -> tasks::WakePolicy {
 fn wake_world(seed: u64) -> World {
     let (mut configuration, limits) = jig_core_world::world::fixture(seed, false);
     configuration.core.defaults.charters[0].wake = coordinator_wake();
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =

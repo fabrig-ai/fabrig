@@ -44,7 +44,7 @@ pub struct Problem {
     reason = "the decoded operation moves into the host call without intermediate allocation"
 )]
 pub enum Decoded {
-    Act(jig_domain_people::operations::Op),
+    Act(jig_domain_core_vocabulary::people::operations::Op),
     Read(Box<core::reads::Read>),
     /// The core world's settings stand uses the existing settings-v1 whole-set codec.
     /// Applications supply their own settings tool and value translation.

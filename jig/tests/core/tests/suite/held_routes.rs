@@ -41,20 +41,20 @@ const QUESTION: &[u8] = b"May I proceed?";
 
 fn configuration(seed: u64, decides: authority::Proposals) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = plan_fixture(seed);
-    limits.core.tasks.tasks = LIVE_TASKS;
-    limits.core.tasks.project_tasks = LIVE_TASKS;
-    limits.core.tasks.tree_tasks = TREE_TASKS;
-    limits.core.tasks.depth = TREE_DEPTH;
-    limits.core.tasks.escalation_stall = ESCALATION_STALL;
-    limits.core.people.sign_in_lifetime = Duration::from_secs(24 * HOUR); // Beyond all three question intervals.
-    limits.core.fleet.slots = LIVE_TASKS;
-    limits.core.fleet.attempts = LIVE_TASKS;
-    limits.core.views.runs = LIVE_TASKS;
-    limits.core.brief.briefs = LIVE_TASKS;
-    limits.core.authority.roles = 2; // The requesting member and final owner role.
-    limits.core.authority.executors = EXECUTOR_KINDS;
-    limits.core.tasks.executor_kinds = EXECUTOR_KINDS;
-    limits.core.documents.executors = EXECUTOR_KINDS;
+    limits.engine.tasks.tasks = LIVE_TASKS;
+    limits.engine.tasks.project_tasks = LIVE_TASKS;
+    limits.engine.tasks.tree_tasks = TREE_TASKS;
+    limits.engine.tasks.depth = TREE_DEPTH;
+    limits.engine.tasks.escalation_stall = ESCALATION_STALL;
+    limits.engine.people.sign_in_lifetime = Duration::from_secs(24 * HOUR); // Beyond all three question intervals.
+    limits.engine.fleet.slots = LIVE_TASKS;
+    limits.engine.fleet.attempts = LIVE_TASKS;
+    limits.engine.views.runs = LIVE_TASKS;
+    limits.engine.brief.briefs = LIVE_TASKS;
+    limits.engine.authority.roles = 2; // The requesting member and final owner role.
+    limits.engine.authority.executors = EXECUTOR_KINDS;
+    limits.engine.tasks.executor_kinds = EXECUTOR_KINDS;
+    limits.engine.documents.executors = EXECUTOR_KINDS;
     let ceiling = &mut config.core.defaults.rules.ceiling.delegation;
     ceiling.kinds = Box::new([
         authority::Executor::Charter(CHARTER),

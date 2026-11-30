@@ -48,16 +48,17 @@ fn world(seed: u64, decides: authority::Proposals, slots: u32) -> World {
     let (_, mut limits) = fixture(seed, false);
     let config = configuration(seed, decides);
     let delegation = &config.core.defaults.rules.ceiling.delegation;
-    limits.core.tasks.tasks = delegation.tasks;
-    limits.core.tasks.project_tasks = delegation.tasks;
-    limits.core.tasks.tree_tasks = delegation.tasks;
-    limits.core.tasks.depth = delegation.depth;
-    limits.core.tasks.delegates = MILESTONE_SLOTS;
-    limits.core.authority.roles = u32::try_from(config.core.seed_projects[0].policy.policy.roles.len()).expect("roles");
-    limits.core.fleet.slots = slots;
-    limits.core.fleet.attempts = slots + 1; // Room for the running slots and one closing attempt.
-    limits.core.views.runs = limits.core.fleet.attempts;
-    limits.core.call_records = CALL_RECORDS;
+    limits.engine.tasks.tasks = delegation.tasks;
+    limits.engine.tasks.project_tasks = delegation.tasks;
+    limits.engine.tasks.tree_tasks = delegation.tasks;
+    limits.engine.tasks.depth = delegation.depth;
+    limits.engine.tasks.delegates = MILESTONE_SLOTS;
+    limits.engine.authority.roles =
+        u32::try_from(config.core.seed_projects[0].policy.policy.roles.len()).expect("roles");
+    limits.engine.fleet.slots = slots;
+    limits.engine.fleet.attempts = slots + 1; // Room for the running slots and one closing attempt.
+    limits.engine.views.runs = limits.engine.fleet.attempts;
+    limits.engine.call_records = CALL_RECORDS;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() });
     act(

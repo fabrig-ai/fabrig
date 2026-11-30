@@ -4,7 +4,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents as d;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Writer};
 
 fn charge(size: u32, measure: u32, bound: u32, path: w::Path) -> Result<u32, w::Problem> {

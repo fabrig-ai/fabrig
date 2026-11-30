@@ -7,14 +7,20 @@
 
 extern crate alloc;
 
+pub mod accounts;
 pub mod acts;
 pub mod admission;
+pub mod authority;
+pub mod brief;
 pub mod documents;
 pub mod effects;
 pub mod engine;
+pub mod fleet;
 pub mod inbox;
 pub mod limits;
+pub mod notes;
 pub mod numbers;
+pub mod people;
 pub mod public;
 pub mod reads;
 pub mod runs;
@@ -22,7 +28,9 @@ pub mod settings;
 pub mod spend;
 pub mod start;
 pub mod stored;
+pub mod tasks;
 pub mod translate;
+pub mod views;
 pub mod vocabulary;
 pub mod waits;
 
@@ -90,9 +98,7 @@ pub use crate::{
 };
 
 use alloc::boxed::Box;
-use jig_domain_accounts::{self as accounts, Kind, Ways};
-use jig_domain_authority as authority;
-use jig_domain_people as people;
+use jig_domain_accounts::{Kind, Ways};
 
 /// Policy copied into a later project (protocol/configuration-engine.md, 1; domain/model.md, 6.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

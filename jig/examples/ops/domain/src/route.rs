@@ -77,7 +77,7 @@ fn event_in(
                     scope,
                     connector: number,
                     read: token,
-                    window: core::documents::Window { rows: env.limits.core.documents.rows, after: None },
+                    window: core::documents::Window { rows: env.limits.engine.documents.rows, after: None },
                 },
             })));
         }
@@ -87,7 +87,7 @@ fn event_in(
             work.push(Work::Engine(core::Event::Party(party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
-                    jig_domain_people::ApplicationScope::Project(project),
+                    jig_domain_core::people::ApplicationScope::Project(project),
                     jig_domain_contract::ops::Op::Application {
                         connector: jig_ops_domain_connectors::number(Connector::Infrastructure),
                         digest,
@@ -185,7 +185,7 @@ fn event_in(
         }
         Event::Timer(timer) => {
             let mut out = Queue::uncapped();
-            engine::fire(domain.engine_at(env), &env.with(env.limits.core), timer, &mut out);
+            engine::fire(domain.engine_at(env), &env.with(env.limits.engine), timer, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Event::InfrastructureTimer => {

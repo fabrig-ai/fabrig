@@ -9,8 +9,10 @@ mod limits;
 mod projection;
 
 use crate::public::index::{Entry, Project};
-use crate::{Core, CoreEvent, Limits, PublicCounts, PublicIndexLimits, people, tasks};
+use crate::{Core, CoreEvent, Limits, PublicCounts, PublicIndexLimits};
 use fixtures::*;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 #[test]

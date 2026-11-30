@@ -63,8 +63,8 @@ fn application(history: u32) -> (World, u64) {
         defaults: Box::new([(PROJECT, 1, b"d".as_slice().into())]),
     });
     config.core.grants = Box::new([people::ActGrant { connector: 1, may: Box::new([people::ActKind::RemoveProject]) }]);
-    limits.core.people.act_grants = 1;
-    limits.core.settings.history = history;
+    limits.engine.people.act_grants = 1;
+    limits.engine.settings.history = history;
     configured(config, &limits)
 }
 
@@ -142,7 +142,7 @@ fn a_restore_reads_every_page_of_the_history_after_r() {
     // Three later records cross two pages of two rows each.
     const PAGE_ROWS: u32 = 2;
     let (config, mut limits) = configuration();
-    limits.core.documents.rows = PAGE_ROWS;
+    limits.engine.documents.rows = PAGE_ROWS;
     let (mut world, owner) = configured(config, &limits);
     let earlier = run_charter(&world, b"Revision two");
     changed(&change(&mut world, owner, 1, 1, Box::new([earlier.clone()])), 2);

@@ -4,11 +4,11 @@ use crate::{
     Core, CoreKey, CoreRecord, Key, Limits, Output, Projection, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,
     ProjectionRecord, ProjectionTaskHot, Record, Write,
     effects::projections::{header, phase_within},
-    people,
     start::{Failure, Linked, LiveSet},
-    tasks,
 };
 use alloc::boxed::Box;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, length::len_u64};
 
 #[derive(Hash, Debug)]

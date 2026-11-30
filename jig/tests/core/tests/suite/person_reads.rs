@@ -168,9 +168,9 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
         core::SeedProject { number: PROJECT, name: "Run's project".into(), policy: policy.clone() },
         core::SeedProject { number: OTHER_PROJECT, name: "Person's other project".into(), policy },
     ]);
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = 3; // The two projects and deployment roles.
-    limits.core.load_slots = 1; // The owner check and its page share one admission.
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = 3; // The two projects and deployment roles.
+    limits.engine.load_slots = 1; // The owner check and its page share one admission.
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
@@ -364,7 +364,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         let mut out = Queue::uncapped();
         jig_domain_core::engine::step(
             world.domain.engine_mut(),
-            &env.with(env.limits.core),
+            &env.with(env.limits.engine),
             jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
                 reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
                 read: reads::Read::Application {

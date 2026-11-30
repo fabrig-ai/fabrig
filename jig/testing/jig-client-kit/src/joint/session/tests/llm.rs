@@ -240,7 +240,7 @@ fn me_lists_allowed_models_in_configuration_order() {
         role.authority.models = authority::Models::Named(0b011);
     }
     config.core.seed_projects[0].policy.policy = policy.clone();
-    let checked = install_policy(rules, policy, jig_test_profile::limits().core.authority);
+    let checked = install_policy(rules, policy, jig_test_profile::limits().engine.authority);
     config.core.defaults.rules =
         (authority::Domain::new(checked.rules().clone(), *checked.limits()).expect("checked rules")).rules().clone();
     let (mut session, now, wall) = ready(config);
@@ -329,14 +329,14 @@ fn authority_admits_a_named_model() {
     let mut config = configuration();
     let rules = config.core.defaults.rules.clone();
     let policy = config.core.seed_projects[0].policy.policy.clone();
-    let mut limits = jig_test_profile::limits().core.authority;
+    let mut limits = jig_test_profile::limits().engine.authority;
     limits.batch = 2;
     config.core.seed_projects[0].policy.policy = policy.clone();
     let checked = install_policy(rules, policy, limits);
     config.core.defaults.rules =
         (authority::Domain::new(checked.rules().clone(), *checked.limits()).expect("checked rules")).rules().clone();
     let mut owner_limits = jig_test_profile::limits();
-    owner_limits.core.authority = limits;
+    owner_limits.engine.authority = limits;
     let (mut session, now, wall) = ready_with_limits(config, &owner_limits);
     let me = me(&mut session, now, wall);
     let mut chosen = choice(None);

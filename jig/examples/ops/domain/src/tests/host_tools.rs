@@ -84,7 +84,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
     let mut out = Queue::uncapped();
     engine::step(
         &mut domain.engine,
-        &env.with(env.limits.core),
+        &env.with(env.limits.engine),
         core::Event::Host(CHANNEL, port::In::Call(Box::new(call))),
         &mut out,
     );
@@ -260,11 +260,11 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
         "the effect entered the usual effect decision"
     );
 
-    let calls = env.limits.core.fleet.calls;
+    let calls = env.limits.engine.fleet.calls;
     for completion in 2..=calls {
         let _to = jig_domain_fleet::admit_call(
             &mut test_access::core_mut(&mut domain.engine).fleet,
-            &env.limits.core.fleet,
+            &env.limits.engine.fleet,
             CHANNEL.0,
             (run.run, run.attempt),
             &call_name(run.attempt.raw(), completion, 0),

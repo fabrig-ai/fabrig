@@ -217,9 +217,9 @@ fn a_recurring_task_creates_one_batch_per_period_after_the_reset() {
 
 fn narrowed_policy_world() -> (World, u64, (u64, u64)) {
     let (configuration, mut limits) = fixture(126, true);
-    limits.core.call_records = 8;
-    limits.core.people.amendment_bytes = 256;
-    limits.core.people.inbox_recipients = 16;
+    limits.engine.call_records = 8;
+    limits.engine.people.amendment_bytes = 256;
+    limits.engine.people.inbox_recipients = 16;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup {
         seed: 126,
@@ -385,7 +385,7 @@ fn note_setup_scopes(seed: u64, scopes: authority::Scopes) -> Setup {
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     policy.ceiling.notes = scopes;
     policy.roles[0].authority.notes = scopes;
-    let mut checked = authority::Domain::new(rules, limits.core.authority).expect("bounded note policy");
+    let mut checked = authority::Domain::new(rules, limits.engine.authority).expect("bounded note policy");
     let mut out = Queue::uncapped();
     authority::step(&mut checked, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -401,7 +401,7 @@ fn note_setup_scopes(seed: u64, scopes: authority::Scopes) -> Setup {
 pub(super) fn note_world(seed: u64, scopes: authority::Scopes) -> World {
     let mut setup = note_setup_scopes(seed, scopes);
     let configuration = setup.configuration.as_ref().expect("note configuration");
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, setup.limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, setup.limits.engine.tasks.tree_tasks);
     let mut initial = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"write a draft".as_slice().into());
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         initial.ops.get_mut(0)
@@ -667,8 +667,8 @@ fn a_judges_observed_facts_may_change_after_a_verdict_but_new_effects_use_the_ne
 
 fn exhausted_delegate(seed: u64) -> (World, (u64, u64), u64) {
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.people.words = 128;
-    limits.core.tasks.message_bytes = 128;
+    limits.engine.people.words = 128;
+    limits.engine.tasks.message_bytes = 128;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
     let parent = world.assignments[0];
@@ -1521,7 +1521,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     assert_eq!(live_row(&world, choice).person_wait, None);
     finish(&mut world, input_run, b"input arrived");
     let waiting = live_row(&world, choice).person_wait.expect("dependency completion starts the person wait");
-    assert_eq!(waiting.stall, limits.core.tasks.person_stall);
+    assert_eq!(waiting.stall, limits.engine.tasks.person_stall);
     world.advance(skein_lib::Duration::from_secs(2));
     let notice = live_row(&world, choice).person_wait.expect("retained wait").notice.expect("root numbers stall news");
     let news =
@@ -1663,7 +1663,8 @@ fn amendment_world_fixture(seed: u64) -> (root::Config, root::Limits) {
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     policy.roles[0].period_spend = 1000;
 
-    let mut authority_domain = authority::Domain::new(rules, limits.core.authority).expect("bounded amendment policy");
+    let mut authority_domain =
+        authority::Domain::new(rules, limits.engine.authority).expect("bounded amendment policy");
     let mut out = Queue::uncapped();
     authority::step(&mut authority_domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -2196,7 +2197,7 @@ fn an_approval_reaches_its_asking_procedure_connector_as_the_whole_durable_input
 #[test]
 fn approval_state_and_explanation_share_the_person_answer_byte_bound() {
     let (mut world, parent, task, revision) = approval_world(457);
-    let bound = skein_lib::length::usize_of(person_world_fixture(457).1.core.people.words);
+    let bound = skein_lib::length::usize_of(person_world_fixture(457).1.engine.people.words);
     let state = b"state\x00\xff";
     ask(
         &mut world,
@@ -2402,9 +2403,9 @@ fn a_refused_procedure_delegation_retains_the_exact_none_outcome() {
 
 fn procedure_configuration(seed: u64) -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = person_world_fixture(seed);
-    limits.core.authority.executors = 3;
-    limits.core.documents.executors = 3;
-    limits.core.tasks.executor_kinds = 3;
+    limits.engine.authority.executors = 3;
+    limits.engine.documents.executors = 3;
+    limits.engine.tasks.executor_kinds = 3;
     let kinds: Box<[authority::Executor]> =
         Box::new([authority::Executor::Charter(1), authority::Executor::Role(0), authority::Executor::Procedure(1)]);
 
@@ -2413,7 +2414,7 @@ fn procedure_configuration(seed: u64) -> (root::Config, root::Limits) {
     let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
     policy.ceiling.delegation.kinds.clone_from(&kinds);
     policy.roles[0].authority.delegation.kinds = kinds;
-    let mut domain = authority::Domain::new(rules, limits.core.authority).expect("procedure policy");
+    let mut domain = authority::Domain::new(rules, limits.engine.authority).expect("procedure policy");
     let mut out = Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));
@@ -2467,7 +2468,7 @@ mod kept;
 #[test]
 fn a_held_chats_delegate_waits_for_its_person_without_a_stall() {
     let (configuration, limits) = jig_core_world::faults::plan_fixture(129);
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"chat".as_slice().into());
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =

@@ -43,8 +43,8 @@ pub(super) fn proposals_world() -> World<Test, Joint> {
         turn(),
         |_| {},
         |limits| {
-            limits.core.people.sign_ins = 3;
-            limits.core.views.watchers = 12;
+            limits.engine.people.sign_ins = 3;
+            limits.engine.views.watchers = 12;
         },
     )
 }

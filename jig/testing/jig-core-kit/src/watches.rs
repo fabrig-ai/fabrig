@@ -565,9 +565,9 @@ fn party_subject(watched: &Watched, party: u64) -> bool {
 #[must_use]
 pub fn world(seed: u64, automatic: bool) -> crate::world::World {
     let (configuration, mut limits) = crate::world::fixture(seed, false);
-    limits.core.views.watchers = 8;
-    limits.core.views.watchers_per_party = 8;
-    let room = limits.core.routes;
+    limits.engine.views.watchers = 8;
+    limits.engine.views.watchers_per_party = 8;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
     limits.journal.writes = (room + connectors) * 2;
     let mut world =

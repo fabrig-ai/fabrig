@@ -204,7 +204,7 @@ fn start_service_with_agent(
     let mut capture = Capture::default();
     capture.root(root);
     let limits = fixtures::store_limits();
-    let codec = jig_protocol_store::codec::limits(&limits.root.core).expect("admitted fixture codecs");
+    let codec = jig_protocol_store::codec::limits(&limits.root.engine).expect("admitted fixture codecs");
     ServiceHost {
         service,
         capture,

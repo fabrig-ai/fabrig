@@ -4,8 +4,8 @@ use crate::generated::cursor as map;
 use alloc::boxed::Box;
 use c::Record as _;
 use documents::{ExecutorKind, PhaseClass, QueryOrder};
+use jig_domain_core_vocabulary::tasks::Party;
 use jig_domain_core_vocabulary::{Key, documents, reads};
-use jig_domain_tasks::Party;
 use skein_codec::Reason;
 use skein_lib::{Reader, Writer};
 
