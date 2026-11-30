@@ -320,7 +320,7 @@ impl Harness {
                         assert_eq!(commits, header.commits);
                     }
                     core::Request::Held(Peer::Store(request)) => {
-                        pending.push_back(core::Event::Store(self.store_answer(request)))
+                        pending.push_back(core::Event::Store(self.store_answer(request)));
                     }
                     core::Request::Ask(
                         jig::Connector(1),
