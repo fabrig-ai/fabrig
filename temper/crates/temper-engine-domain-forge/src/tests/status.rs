@@ -700,6 +700,7 @@ const HIGH_A: &[u8] = b"Open findings: 1\n- qa: 1 high\nHigh ones, newest first:
 
 fn finding(number: u32, kind: FindingKind, severity: Severity, title: &[u8], state: FindingState) -> Finding {
     Finding {
+        escalation: None,
         project: PROJECT,
         number,
         kind,
@@ -1184,6 +1185,7 @@ fn signed_landing(task: u64, at: Wall, people: &[u64]) -> LoggedLanding {
         signers.push(signed(*person)).unwrap();
     }
     LoggedLanding {
+        checks: None,
         tiers: Box::new([]),
         commit: HEAD,
         branch: b"main".as_slice().into(),
@@ -1284,6 +1286,7 @@ fn its_words_say_what_landed_since_the_brief() {
         title.put(skein_lib::Decimal::of(u64::from(n)).as_bytes()).unwrap();
         landings
             .push(LoggedLanding {
+                checks: None,
                 tiers: Box::new([]),
                 commit: [n; 32],
                 branch: if n == 22 { b"temper/goal/5".as_slice() } else { b"main".as_slice() }.into(),

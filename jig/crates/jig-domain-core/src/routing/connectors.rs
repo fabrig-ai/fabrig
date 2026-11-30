@@ -7,26 +7,66 @@ use super::{
     run::{briefs, delegation},
     stopping, task, view,
 };
-use crate::{Core, Limits, Request, judgements::Subject};
+use crate::engine::Request;
+use crate::{Core, Limits, Output, judgements::Subject};
 use alloc::boxed::Box;
-use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, requests, resources, settings, topics};
+use jig_domain_contract::{
+    Up, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
+};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo};
+
+/// Numbering is synchronous bookkeeping: it neither drains sibling work nor wakes any loads.
+pub(crate) fn entry_numbers(core: &mut Core, source: u16, up: effects::EntryNumbers, out: &mut Queue<Output>) {
+    let (request, entry) = match up {
+        effects::EntryNumbers::Reserve { request } => {
+            let entry = core.counters.reserve_connector_candidate();
+            (request, entry)
+        }
+        effects::EntryNumbers::Take { request } => {
+            let entry = crate::fresh(&mut core.counters, crate::Family::ConnectorRow);
+            (request, entry)
+        }
+        effects::EntryNumbers::Kept { entry } => {
+            core.counters.keep_connector_candidate(entry);
+            return;
+        }
+        effects::EntryNumbers::Review => {
+            if let Some(through) = core.counters.connector_candidate_ceiling() {
+                let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryCandidateCeiling { through });
+                out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(source), ask)));
+            }
+            return;
+        }
+        effects::EntryNumbers::Held { last } => {
+            if core.counters.connector_candidate_ceiling().is_some() {
+                core.counters.retain_connector_candidates(last);
+            }
+            return;
+        }
+    };
+    let ask = jig_domain_contract::Ask::Effects(effects::Ask::EntryNumbered { request, entry });
+    out.push(Output::Port(Request::Ask(jig_domain_contract::Connector(source), ask)));
+}
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
-pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {
+pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Output> {
     match up {
         Up::Lifecycle(up) => match up {
             lifecycle::Up::Done { .. } => stopping::empty(), // catch-up reports go to the start
+            lifecycle::Up::Adopt { .. } => unreachable!("adoption preflight is answered by the engine port"),
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
             lifecycle::Up::Decided { request, outcome } => {
-                super::step_one(core, env, crate::Event::People(people::Event::Decided { request, outcome }), work)
+                super::step_one(core, env, crate::CoreEvent::People(people::Event::Decided { request, outcome }), work)
             }
-            lifecycle::Up::Collaborators { project, collaborators } => {
-                super::step_one(core, env, crate::Event::People(people::Event::Seed { project, collaborators }), work)
-            }
+            lifecycle::Up::Collaborators { project, collaborators } => super::step_one(
+                core,
+                env,
+                crate::CoreEvent::People(people::Event::Seed { project, collaborators }),
+                work,
+            ),
             lifecycle::Up::Adopted { project, name, role, home } => {
                 assert_resource_phase(core, name.connector);
                 crate::effects::adopted(core, &env.limits, project, name, role, home);
@@ -62,11 +102,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 stopping::empty()
             }
             resources::Up::PoolSlots { name, slots } => {
-                work.push(Work::Event(crate::Event::Tasks(tasks::Event::Slots { pool: name, slots })));
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Slots { pool: name, slots })));
                 stopping::empty()
             }
             resources::Up::Drift { task, resource } => {
-                work.push(Work::Event(crate::Event::Tasks(tasks::Event::HoldFrom {
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::HoldFrom {
                     task,
                     why: tasks::Hold::Drift,
                     source: Box::new(tasks::HoldSource::Resource(resource)),
@@ -95,11 +135,14 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),
         Up::Topics(up) => match up {
+            topics::Up::NumberTopic { .. } | topics::Up::NumberCall { .. } | topics::Up::ReserveCall { .. } => {
+                unreachable!("subscription exchanges do not drain siblings")
+            }
             topics::Up::News { task, subscription, class, words, topic: _ } => {
                 if let Some(topics::Up::Notice { task, word }) =
                     core.connector_news(task, subscription, class, words, env.wall)
                 {
-                    work.push(Work::Event(crate::Event::Tasks(tasks::Event::Notice { task, word })));
+                    work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Notice { task, word })));
                 }
                 stopping::empty()
             }
@@ -160,6 +203,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Procedures(up) => match up {
+            procedures::Up::Seed { .. } | procedures::Up::SeedPerson { .. } => {
+                unreachable!("seed requests answer at the engine entrance")
+            }
             procedures::Up::Step { task, step, code, decision } => {
                 if core.stopping || core.settling {
                     return stopping::empty();
@@ -176,20 +222,45 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             procedures::Up::Waits { task, waits } => crate::runs::waits::report(core, env, source, task, waits),
             procedures::Up::Wake { task } => task_operation(core, env, work, tasks::Event::WakeProcedure { task }),
             procedures::Up::Control { reply, by, control } => {
-                task_operation(core, env, work, control_event(reply, by, control))
+                let Some(event) = control_event(core, reply, by, control) else { return stopping::empty() };
+                task_operation(core, env, work, event)
             }
-            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => task_operation(
-                core,
-                env,
-                work,
-                tasks::Event::Make { reply_to: reply, reads_project, maker, places, creator, batch },
-            ),
-            procedures::Up::MakeApplicationDelegate { reply, task, batch } => task_operation(
-                core,
-                env,
-                work,
-                tasks::Event::MakeApplicationDelegate { reply_to: reply, reads_project: false, task, batch },
-            ),
+            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => {
+                let reply_to = core.bind_seeded_goal(reply);
+                task_operation(
+                    core,
+                    env,
+                    work,
+                    tasks::Event::Make { reply_to, reads_project, maker, places, creator, batch },
+                )
+            }
+            procedures::Up::MakeApplicationDelegate { reply, task, batch } => {
+                let reply_to = core.bind_seeded_goal(reply);
+                task_operation(
+                    core,
+                    env,
+                    work,
+                    tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task, batch },
+                )
+            }
+            procedures::Up::MakePartyPerson(made) => {
+                let procedures::PartyPerson { reply, person, member, opens: (period, pool) } = *made;
+                if let Some(open) = period {
+                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::open_period(open))));
+                }
+                if let Some(open) = pool {
+                    work.push(Work::Event(crate::CoreEvent::Tasks(crate::funding::pools::carve_pool(open))));
+                }
+                work.push(Work::Event(crate::CoreEvent::Tasks(tasks::Event::Make {
+                    reads_project: false,
+                    maker: Some(person),
+                    places: Box::new([]),
+                    reply_to: reply,
+                    creator: tasks::Party::Person(person),
+                    batch: Box::new([member]),
+                })));
+                Queue::uncapped()
+            }
             // Repair is finishing work, also while stopping. Each queued child event
             // takes the task entrance, including its gate and deletion advance.
             procedures::Up::Repair(repair) => task::route_connector_repair(core, work, *repair),
@@ -217,6 +288,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Requests(up) => match up {
+            requests::Up::Reserve { .. } => unreachable!("call reservations are answered by the engine port"),
             // An admitted party's part can finish while the engine drains.
             requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {
@@ -235,8 +307,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
 }
 
 // Take the task event's entrance in this route, without using a sibling slot.
-fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Request> {
-    super::step_one(core, env, crate::Event::Tasks(event), work)
+fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Output> {
+    super::step_one(core, env, crate::CoreEvent::Tasks(event), work)
 }
 
 pub(crate) fn task_event(
@@ -244,7 +316,7 @@ pub(crate) fn task_event(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: tasks::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = task::route_tasks(core, env, work, event);
     crate::admission::deletion::advance(core, env, &mut out);
     out
@@ -256,13 +328,33 @@ fn assert_resource_phase(core: &Core, connector: u16) {
     }
 }
 
-fn control_event(reply_to: ReplyTo, by: tasks::Party, control: procedures::Control) -> tasks::Event {
-    match control {
+fn control_event(
+    core: &mut Core,
+    reply_to: ReplyTo,
+    by: tasks::Party,
+    control: procedures::Control,
+) -> Option<tasks::Event> {
+    Some(match control {
         procedures::Control::Cancel(operation) => tasks::Event::Cancel { reply_to, by, operation },
         procedures::Control::Fail(operation) => tasks::Event::Fail { reply_to, by, operation },
         procedures::Control::Release(operation) => tasks::Event::Release { reply_to, by, operation },
         procedures::Control::Compound { project, operations, period, pool_budget, period_budget } => {
-            tasks::Event::Compound { reply_to, by, project, operations, period, pool_budget, period_budget }
+            let mut numbered = List::with_capacity(operations.len());
+            for operation in operations.into_boxed() {
+                let operation = match operation {
+                    procedures::Operation::Cancel(cancel) => tasks::Operation::Cancel(cancel),
+                    procedures::Operation::Move(moved) => tasks::Operation::Move(moved),
+                    procedures::Operation::Amend { funder, task, stop_run, amendment } => {
+                        let message = crate::fresh(&mut core.counters, crate::Family::Message)?;
+                        tasks::Operation::Amend(tasks::Amend { funder, task, message, stop_run, amendment })
+                    }
+                    procedures::Operation::Release(release) => tasks::Operation::Release(release),
+                    procedures::Operation::Message(message) => tasks::Operation::Message(message),
+                    procedures::Operation::Stop { task, hold, reason } => tasks::Operation::Stop { task, hold, reason },
+                };
+                numbered.push(operation).expect("one numbered operation per connector operation");
+            }
+            tasks::Event::Compound { reply_to, by, project, operations: numbered, period, pool_budget, period_budget }
         }
-    }
+    })
 }

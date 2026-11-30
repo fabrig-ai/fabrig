@@ -2,8 +2,6 @@
 use super::{Domain, tasks};
 use temper_engine_domain_ways::work::change;
 
-pub(super) use change::delegate;
-
 pub(super) fn read(
     domain: &Domain,
     context: &tasks::RunContext,
@@ -13,12 +11,4 @@ pub(super) fn read(
     reviewer: u32,
 ) -> Option<change::RecordedChange> {
     change::read_for(domain.engine.core(), context, policy, text, producing_llm, reviewer)
-}
-
-pub(super) fn review_llm(row: &temper_engine_domain_forge::ChangeRow, number: u64) -> Option<&tasks::LlmChoice> {
-    if let Some(choice) = &row.review_llm {
-        return Some(choice);
-    }
-    // A shared review has the floor's number, not a way gate's number.
-    row.way_policy.as_ref()?.gate(number)?.llm.as_ref()
 }

@@ -1,6 +1,6 @@
 # temper-dir: status
 
-2026-11-29. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-11-30. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.

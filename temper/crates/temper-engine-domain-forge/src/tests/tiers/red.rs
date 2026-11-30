@@ -281,6 +281,7 @@ fn inherited_failures_tell_no_goal_again() {
     let kept = d.tiers.get_mut(&(REPO, TIER.into())).unwrap();
     kept.task = Some(NEXT_TASK);
     kept.record.run = Some(p::Run {
+        checks: None,
         number: 2,
         tip: LAST_TIP,
         key: LAST_TIP,

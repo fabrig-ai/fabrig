@@ -85,14 +85,20 @@ This document holds findings, drawn, split from [`home.md`](home.md).
       refusal; its waiting words while an act is out;
     - *its reason line,* `needs-you.md`, 1, *Why it reached you*'s for a
       finding, unless Home on All projects says it once (`home-across-projects.md`, 1, *Needs you*);
-    - *its acts,* as on Needs you, quiet, in `temper-need-acts`: "Hand
-      on", with its area's menu and its line of why; "Route to a goal",
-      with the project's live goals' menu; "Backlog"; and "Drop with
-      reason", each opening its form in place as there. The card's state
-      is the domain's one `findings::Card`, so a form opened on Home is
-      open on Needs you, and an act sent from either answers on both.
+    - *its acts,* as on Needs you, quiet, in `temper-need-acts`:
+      "Backlog" answers in place with its held send and its Undo as a
+      choice does (`needs-you-state.md`, 1, *The held send*). The other
+      three each open their form in place: "Hand on", with its area's
+      menu and its line of why; "Route to a goal", with the project's
+      live goals' menu; and "Drop with reason". The card's state is the
+      domain's one `findings::Card`, so a form opened on Home is open on
+      Needs you, and an act sent from either answers on both.
     - *On a phone,* its from line, its row, then "More", quiet, which
       opens Needs you at its card, as another card's "More" does.
+    - *Its line:* on a project's Home, after the first need (`home.md`,
+      1, *Its lines*), its first act is "Backlog", quiet, the one of its
+      acts that needs no words and no choice. Opened, the line shows
+      Hand on, Route to a goal and Drop with reason, with no second Backlog.
   - *A group's card,* a question about a group of the triager's findings
     (`needs-you.md`, 1, *A group of findings*;
     `../../draft/home-for-a-person.md`, 5), a `temper-need-card` on Home

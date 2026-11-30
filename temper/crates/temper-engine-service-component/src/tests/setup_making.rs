@@ -117,7 +117,7 @@ fn finish(forge: &mut Forge, service: &mut crate::Service, key: &domain::MakingK
     for _ in 0..TURNS {
         turn(forge, service);
         let engine = service.engine.as_ref().unwrap();
-        if engine.domain.making(key).is_none() && engine.setup.runs.is_empty() && forge.socket.is_none() {
+        if engine.domain.making(key).is_none() && engine.setup.runs.is_empty() && forge.idle() {
             forge.record_requests();
             return;
         }

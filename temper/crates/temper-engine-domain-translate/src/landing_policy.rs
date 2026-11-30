@@ -1,11 +1,59 @@
 //! Landing defaults at the root boundary (temper/docs/design/domain/root-translation.md, 1;
 //! temper/docs/design/protocol/configuration/settings.md, 3).
-use super::{Freshness, LandingRule, authority, forge};
 use alloc::boxed::Box;
 use forge::settings;
-use skein_lib::List;
+use jig_domain_authority::{self as authority, Pattern};
+use skein_lib::{List, Map};
+use temper_engine_domain_forge as forge;
 
-pub(crate) fn combine_requirements(
+/// Validity of a forge gate or review verdict at a later landing head.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Freshness {
+    Exact,
+    Clean,
+}
+
+/// One numbered required or advisory forge gate.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Gate {
+    pub number: u32,
+    pub blocking: bool,
+    pub freshness: Freshness,
+}
+
+/// Required count of distinct reviewers with a project role.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Approval {
+    pub role: u32,
+    pub people: u32,
+    pub freshness: Freshness,
+}
+
+/// Forge branch checks for test worlds' builders alone.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LandingRule {
+    pub connector: u16,
+    pub kind: u16,
+    pub pattern: Pattern,
+    /// Whether this rule holds a merge through the standing requirements.
+    pub enforce: bool,
+    pub ci: bool,
+    pub up_to_date: bool,
+    pub gates: Box<[Gate]>,
+    pub approvals: Box<[Approval]>,
+    pub sets: Box<[u8]>,
+}
+
+/// Landing rules for test worlds' builders alone (domain/root-translation.md, 1).
+#[derive(Debug)]
+pub struct LandingRules {
+    pub deployment: Box<[LandingRule]>,
+    pub projects: Map<u32, Box<[LandingRule]>>,
+}
+
+/// Combine the configured and standing requirements within the core's room.
+#[must_use]
+pub fn combine_requirements(
     base: &[authority::Requirement],
     added: &[authority::Requirement],
     limit: u32,
@@ -23,7 +71,8 @@ pub(crate) fn combine_requirements(
 }
 
 /// The merge checks the forge's held rules, independently of their criteria.
-pub(crate) fn standing_requirements(connector: u16) -> [authority::Requirement; 2] {
+#[must_use]
+pub fn standing_requirements(connector: u16) -> [authority::Requirement; 2] {
     [standing(connector, 5, true), standing(connector, 6, false)]
 }
 
@@ -31,7 +80,7 @@ fn standing(connector: u16, requirement: u16, guarded: bool) -> authority::Requi
     authority::Requirement {
         connector,
         kind: 4,
-        pattern: authority::Pattern {
+        pattern: Pattern {
             segments: Box::new([Box::from(b"forge".as_slice())]),
             last: authority::Last::Open(Box::new([])),
         },
@@ -45,10 +94,11 @@ fn standing(connector: u16, requirement: u16, guarded: bool) -> authority::Requi
     }
 }
 
-/// Stock supplied explicitly by a test world's builder.
-pub(crate) fn landing_stock(
+/// Translate test worlds' landing rules to forge stock.
+#[must_use]
+pub fn landing_stock(
     deployment: &[LandingRule],
-    projects: &skein_lib::Map<u32, Box<[LandingRule]>>,
+    projects: &Map<u32, Box<[LandingRule]>>,
     change: u32,
     review: u32,
 ) -> Box<[settings::Stock]> {

@@ -84,7 +84,7 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64) -> Option<Reported>
                 if let Some(wait) = outage::behind(d, flight.repository.forge, LANDING_RUN, since) {
                     return Some(wait);
                 }
-                let at = read_wait::gate_deadline(d, row, flight)?;
+                let at = read_wait::gate_deadline(d, row, gate, flight)?;
                 let gate = thing(THING_GATE, u64::from(gate));
                 let bound = ReportedBound::At { at, then: AtBound::Hold };
                 return Some(match &flight.run {

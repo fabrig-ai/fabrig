@@ -232,7 +232,7 @@ impl Driven {
     pub fn party(&mut self, event: core::engine::party::In) {
         engine(&mut self.service)
             .scripted_inputs()
-            .push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(event)));
+            .push(jig_test_domain::Event::Engine(jig_domain_core::Event::Party(event)));
 
         self.turn(false);
     }
@@ -264,7 +264,7 @@ impl Driven {
                     self.reply = Some(reply);
                 }
                 PartyOutput::Busy(event) => self.busy.push(event),
-                PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
+                PartyOutput::Held(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
             }
             self.released = self.released.checked_add(1).expect("released count");
         }

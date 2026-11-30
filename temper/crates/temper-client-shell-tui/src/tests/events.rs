@@ -128,7 +128,10 @@ fn check_walk_step(step: &WalkStep, label: Option<&root::pages::needs::Label>, o
     let duties = give(&mut host, Event::Walk { object, step: step.clone() });
     let answered = host.root.pages().needs().answered(Wall::EPOCH, root::pages::needs::ANSWERED_ON_HOME, Some(3));
     assert_eq!(
-        answered.iter().find(|line| line.object == object).map(|line| &line.label),
+        answered
+            .iter()
+            .find(|line| line.subject == root::pages::needs::Subject::Object(object))
+            .map(|line| &line.label),
         label,
         "{step:?}: only a choice answers, in its words"
     );

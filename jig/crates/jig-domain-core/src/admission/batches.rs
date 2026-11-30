@@ -1,10 +1,26 @@
 //! A batch names only people held by the core before any task child changes
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
-use crate::Core;
+use crate::{Core, engine::Engine};
+use alloc::boxed::Box;
 use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
 use skein_lib::ReplyTo;
+
+impl Engine {
+    /// Preflight a party's report question without opening its funding.
+    pub fn prepare_party_person(
+        &mut self,
+        env: &skein_lib::Env<crate::Limits>,
+        project: u32,
+        person: u64,
+        address: tasks::PersonAddress,
+        words: Box<[u8]>,
+        report_bytes: u32,
+    ) -> Result<(u64, procedures::Up), jig_domain_people::Refusal> {
+        self.core.prepare_party_person(env, project, person, address, words, report_bytes)
+    }
+}
 
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
@@ -17,10 +33,13 @@ impl Core {
             procedures::Up::MakeApplicationDelegate { task, batch, .. } => {
                 (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, [].as_slice())
             }
-            procedures::Up::Step { .. }
+            procedures::Up::Seed { .. }
+            | procedures::Up::SeedPerson { .. }
+            | procedures::Up::Step { .. }
             | procedures::Up::Waits { .. }
             | procedures::Up::Wake { .. }
             | procedures::Up::Control { .. }
+            | procedures::Up::MakePartyPerson(_)
             | procedures::Up::Repair(_) => return Err(tasks::Refusal::Batch),
         };
         let mut batch = batch.clone();
@@ -35,6 +54,11 @@ impl Core {
             return Err(problem.why);
         }
         crate::effects::resources::check_make(self, &limits.tasks, creator, &mut batch)?;
+        if origin == tasks::MakeOrigin::ApplicationDelegate
+            && let tasks::Party::Task(task) = creator
+        {
+            self.check_application_person(task, &batch)?;
+        }
         let reads_project = origin.party().is_none() && self.creator_reads_project(creator);
         match self.tasks.check_make_with_charters(
             &limits.tasks,
@@ -50,23 +74,127 @@ impl Core {
         }
     }
 
-    /// Give a preflighted application Make an internal reply right rather than
-    /// treating its task number as a pending continuation's token.
-    #[must_use]
-    pub fn bind_seeded_goal(&mut self, mut make: procedures::Up) -> procedures::Up {
-        let reply = match &mut make {
-            procedures::Up::Make { creator: tasks::Party::Task(_), reply, .. }
-            | procedures::Up::MakeApplicationDelegate { reply, .. } => reply,
-            procedures::Up::Make { .. }
-            | procedures::Up::Step { .. }
-            | procedures::Up::Waits { .. }
-            | procedures::Up::Wake { .. }
-            | procedures::Up::Control { .. }
-            | procedures::Up::Repair(_) => unreachable!("a seeded goal is a task's making"),
+    /// Prepare a party's no-spend report question as a Create, without opening its funder yet
+    /// (jig/docs/design/domain/authority.md, 6.3).
+    pub(crate) fn prepare_party_person(
+        &mut self,
+        env: &skein_lib::Env<crate::Limits>,
+        project: u32,
+        person: u64,
+        address: tasks::PersonAddress,
+        words: Box<[u8]>,
+        report_bytes: u32,
+    ) -> Result<(u64, procedures::Up), jig_domain_people::Refusal> {
+        use jig_domain_people as people;
+        use skein_lib::Token;
+        self.start_input();
+        if !self.open_project(project) {
+            return Err(people::Refusal::Unknown);
+        }
+        let role = self.people.role(person, project).ok_or(people::Refusal::Role { held: None })?;
+        let member = people::Member {
+            charter: None,
+            recipe: None,
+            recipes: None,
+            symbols: Box::new([]),
+            llm: None,
+            deadline: people::Deadline::Named,
+            executor: people::TaskExecutor::Person(match address {
+                tasks::PersonAddress::Person(person) => people::PersonAddress::Person(person),
+                tasks::PersonAddress::Role(role) => people::PersonAddress::Role(role),
+            }),
+            words,
+            parameters: Box::new([]),
+            inputs: Box::new([]),
+            budget: people::Budget::Named,
+            named: Box::new([]),
+            contract: people::Contract::Report { words: report_bytes },
+            authority: people::Authority {
+                tools: 0,
+                models: None,
+                grants: Box::new([]),
+                delegation: people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
+                spend: 0,
+                deadline: None,
+                notes: 0,
+                note_resources: Box::new([]),
+            },
+            wake: None,
+            dependencies: Box::new([]),
+            tracked: None,
+            label: 0,
+            flags: people::Flags { listed: true, ..people::Flags::PLAIN },
         };
-        let token = self.internal(crate::routing::flight::Internal::Admission);
-        *reply = ReplyTo::new(token);
-        make
+        let mut creation = crate::routing::party::create::Creation {
+            request: Token::new(0),
+            person,
+            project,
+            role,
+            beneath: None,
+            batch: Box::new([member]),
+        };
+        let checked = crate::routing::party::create::checked(self, env, &mut creation, false)?;
+        let member = checked.members.into_iter().next().expect("one checked person task");
+        let number = member.number;
+        let pool = tasks::CompoundContext {
+            by: tasks::Party::Person(person),
+            project,
+            period: self.period(project),
+            pool_budget: self.pool_budget(project, person),
+            period_budget: match self.authority.policy(project) {
+                Some(policy) => policy.period_spend,
+                None => 0,
+            },
+        };
+        if let Err(why) = self.tasks.check_make_opening_pool(&env.limits.tasks, pool, person, &member) {
+            return Err(crate::routing::refusals::permanent_task_refusal(self, Some(number), why));
+        }
+        let opens = self.person_pool_opens(project, person);
+        let reply = ReplyTo::new(self.internal(crate::routing::flight::Internal::Admission));
+        Ok((
+            number,
+            procedures::Up::MakePartyPerson(Box::new(procedures::PartyPerson { reply, person, member, opens })),
+        ))
+    }
+
+    /// Application procedures need no selectable kind; application questions must reach their person's role.
+    pub(crate) fn check_application_person(&self, task: u64, batch: &[tasks::New]) -> Result<(), tasks::Refusal> {
+        for member in batch {
+            if let tasks::Executor::Person(_) = member.executor {
+                let context = self.tasks.delegation(task).ok_or(tasks::Refusal::Unknown)?;
+                let executor =
+                    self.delegation_executor(context.project, member.executor).ok_or(tasks::Refusal::Executor)?;
+                let member = jig_domain_authority::Delegate {
+                    executor,
+                    authority: crate::translate::tasks_authority(&member.authority),
+                    symbolic: Box::new([]),
+                };
+                let mut findings = skein_lib::Queue::uncapped();
+                let checked = self.connector_batch_admit(
+                    context.project,
+                    &context.authority,
+                    context.numbers,
+                    context.tasks_left,
+                    Box::new([member]),
+                    &mut findings,
+                );
+                if checked.answer != jig_domain_authority::Answer::Allow {
+                    return Err(tasks::Refusal::Executor);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Give a seeded making an internal reply right when it names no reply of its own.
+    pub(crate) fn bind_seeded_goal(&mut self, reply: Option<ReplyTo>) -> ReplyTo {
+        match reply {
+            Some(reply) => reply,
+            None => {
+                let token = self.internal(crate::routing::flight::Internal::Admission);
+                ReplyTo::new(token)
+            }
+        }
     }
 
     pub(crate) fn make_room(

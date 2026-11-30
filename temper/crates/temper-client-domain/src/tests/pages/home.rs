@@ -1619,7 +1619,11 @@ fn needs_count_falls_when_answered_and_keeps_later_cards() {
     );
     event(
         &mut f.root,
-        Event::Act { action: Action::Pages(Act::Needs(pages::needs::Act::Undo { object: f::acts::QUESTION })) },
+        Event::Act {
+            action: Action::Pages(Act::Needs(pages::needs::Act::Undo {
+                subject: pages::needs::Subject::Object(f::acts::QUESTION),
+            })),
+        },
     );
     assert_eq!(
         home::facts(&f.root, f::PROJECT, Wall::EPOCH).needs,
@@ -2577,11 +2581,11 @@ fn the_message_says_question_and_took() {
     );
     let question = [b'q'; 400];
     let took = [b't'; 120];
-    let words = forge::decided::overturn_words(&question, &took);
+    let words = forge::decided::overturn_words(&question, &took, None);
     assert_eq!(words.len(), 512);
     c::Text::new(words, 512).expect("maximum overturn fits the deployed message bound");
     let unicode = "é".repeat(200);
-    let words = forge::decided::overturn_words(unicode.as_bytes(), &took);
+    let words = forge::decided::overturn_words(unicode.as_bytes(), &took, None);
     assert!(words.len() <= 512);
     assert!(skein_lib::bytes::is_utf8(&words));
     assert!(words.ends_with(&skein_lib::bytes::concat(&[
@@ -2589,6 +2593,45 @@ fn the_message_says_question_and_took() {
         b". Ask me again with message, as a question, and wait for my answer."
     ])));
 }
+#[test]
+fn overturning_a_goal_decision_sends_the_cancel_instruction_whole() {
+    const GOAL: u64 = u64::MAX;
+    const LIMIT: usize = 512;
+    const LEAD: &[u8] = b"I overturn your decision. ";
+    const BETWEEN: &[u8] = b" You took ";
+    const END: &[u8] = b". Cancel goal 18446744073709551615 if it is still live; its findings come back to you, and their next repair asks me.";
+    const QUESTION: [u8; 400] = [b'q'; 400];
+    const TOOK: [u8; 120] = [b't'; 120];
+    const QUESTION_ROOM: usize = LIMIT - LEAD.len() - BETWEEN.len() - TOOK.len() - END.len();
+    let unicode = "é".repeat(QUESTION.len() / "é".len());
+    let unicode_prefix = "é".repeat(QUESTION_ROOM / "é".len());
+    for (question, took, prefix) in [
+        (b"Which approach?".as_slice(), b"The smaller change".as_slice(), b"Which approach?".as_slice()),
+        (QUESTION.as_slice(), TOOK.as_slice(), &QUESTION[..QUESTION_ROOM]),
+        (unicode.as_bytes(), TOOK.as_slice(), unicode_prefix.as_bytes()),
+    ] {
+        let mut f = enter_skipped();
+        decisions(
+            &mut f,
+            &[w::Decision { goal: Some(GOAL), question: question.into(), took: took.into(), ..decision(1, 0) }],
+        );
+        let (key, _) = overturn_act(&mut f, 1);
+        let (_, out) = overturn_message(&mut f, key);
+        assert_eq!(
+            sent(&out).as_ref(),
+            [jig_client::Ask::Jig(Box::new(c::Ask::Message {
+                project: f::PROJECT,
+                task: 1,
+                words: c::Text::new(
+                    skein_lib::bytes::concat(&[LEAD, prefix, BETWEEN, took, END]),
+                    u32::try_from(LIMIT).unwrap(),
+                )
+                .unwrap(),
+            }))]
+        );
+    }
+}
+
 #[test]
 fn a_refused_message_leaves_the_row_and_toasts() {
     let mut f = overturn_fixture();

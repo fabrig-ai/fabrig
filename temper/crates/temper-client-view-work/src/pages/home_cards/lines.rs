@@ -20,13 +20,14 @@ pub(super) enum First {
     Choice(usize),
     Release,
     Review,
+    Backlog,
     Answer,
 }
 impl First {
     pub(super) fn choice(self) -> Option<usize> {
         match self {
             Self::Choice(index) => Some(index),
-            Self::Full | Self::Release | Self::Review | Self::Answer => None,
+            Self::Full | Self::Release | Self::Review | Self::Backlog | Self::Answer => None,
         }
     }
 }
@@ -166,7 +167,7 @@ fn line(root: &Domain, need: f::Need<'_>, w: &Words) -> Option<Line> {
             text: card.row.title.clone(),
             kind: findings::kind_word(&card.row),
             since: Some(Wall::from_nanos(card.row.at)),
-            first: First::Answer,
+            first: First::Backlog,
         }),
         f::Need::Row(_) => None,
     }
@@ -250,7 +251,7 @@ fn draw(
         b.style(look::NEED_ACTS);
         match need {
             f::Need::Existing(need) => super::existing_acts(b, root, need, w, bindings, true, line.first),
-            f::Need::Finding(card) => findings::acts(b, root, card, w, bindings),
+            f::Need::Finding(card) => findings::acts(b, root, card, w, bindings, line.first != First::Backlog),
             f::Need::Row(_) => {}
         }
         b.close();
@@ -286,6 +287,11 @@ fn first_act(b: &mut Builder, root: &Domain, need: f::Need<'_>, first: First, w:
         First::Review => {
             if let f::Need::Existing(n::Need::Approval(row)) = need {
                 super::review(b, row, w);
+            }
+        }
+        First::Backlog => {
+            if let f::Need::Finding(card) = need {
+                findings::backlog(b, card, w, bindings);
             }
         }
         First::Answer => link(b, bindings, need, &w.say(Word::Answer, &[])),

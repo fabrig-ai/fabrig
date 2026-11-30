@@ -1,7 +1,6 @@
 //! Application vocabulary in small total functions. Copy the core/host pairs;
 //! replace resource paths, effect kinds and tool declarations (domain/root.md, 6).
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
 use jig_domain_contract::{
     Connector as ContractConnector, Declaration,
     effects::{self, EffectKind},
@@ -11,35 +10,6 @@ use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::List;
-
-/// Read kinds and resources belong to the application's connector vocabulary.
-pub(crate) fn read_description(
-    number: u16,
-    read: &observability::Read,
-    vocabulary: &observability::Vocabulary,
-) -> authority::Effect {
-    let (kind, resource) = match read {
-        observability::Read::Logs { service, .. } => {
-            (vocabulary.logs_read, observability::Resource::Logs(service.clone()))
-        }
-        observability::Read::Series { service, .. } => {
-            (vocabulary.series_read, observability::Resource::Metrics(service.clone()))
-        }
-        observability::Read::Fired { service, .. } => {
-            (vocabulary.fired_read, observability::Resource::Service(service.clone()))
-        }
-    };
-    authority::Effect {
-        connector: number,
-        kind,
-        name: authority::Name { segments: resource.segments() },
-        state: [0; 32],
-        price: None,
-        access: authority::EffectAccess::Context,
-        additional: Box::new([]),
-        guards: Box::new([]),
-    }
-}
 
 pub(crate) fn declarations(backend: infrastructure::Backend, limits: &crate::Limits) -> [Declaration; 2] {
     let infrastructure = &limits.infrastructure.vocabulary;

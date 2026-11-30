@@ -27,6 +27,7 @@ temper-engine-smith.workspace = true
 temper-protocol-reaches.workspace = true
 
 [dev-dependencies]
+temper-engine-step-kit.workspace = true
 temper-docs.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-link.workspace = true

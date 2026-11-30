@@ -116,7 +116,7 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
     assert!(!domain.job_workspaces_offered(), "a job not yet offered is unfinished work");
     for channel in [Token::new(1), Token::new(2)] {
         let crate::Delivery::AssignedJob { channel: offered, workspace, .. } =
-            delivery(&mut domain, port::Channel(channel), port::Down::AssignJob(Box::new(job.clone())))
+            delivery(&mut domain, &env, port::Channel(channel), port::Down::AssignJob(Box::new(job.clone())))
         else {
             panic!("job offer")
         };
@@ -128,7 +128,9 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
         work: host::Work { left: None, saved: None },
     }));
     let link = domain.decode_answer(Token::new(task), Token::new(1), answer, Parts::none());
-    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(2), link) else { panic!("job answer") };
+    let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(2), link) else {
+        panic!("job answer")
+    };
     let (_, part) = ended.part.expect("the job's part waits for acceptance");
     assert!(domain.job_workspaces.get(&task).is_some(), "items persist until Left");
     assert!(left(&mut domain, &env, task, 1, part).is_none());
@@ -155,34 +157,7 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
         ],
     );
-    domain
-        .engine
-        .core_mut()
-        .proofs
-        .insert(
-            task,
-            core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut domain, task, None, 1, Token::new(7));
     domain.forge.restore_begin(env.wall);
     temper_engine_domain_forge::step(
         &mut domain.forge,
@@ -369,14 +344,14 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
         answer,
         Parts { preparation: Some(preparation), ..Parts::none() },
     );
-    let In::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
+    let core::Event::Host(_, port::In::Ended(ended)) = receive(&mut domain, Token::new(7), link) else {
         panic!("decoded answer")
     };
     let (connector, part) = ended.part.expect("staged answer part");
     assert!(domain.run_diagnostics.failed.is_empty());
     assert!(domain.facts.is_empty());
     let mut outputs = Queue::uncapped();
-    outputs.push(core::engine::Out::Ask(connector, Ask::Resources(resources::Ask::Left { task, attempt, part })));
+    outputs.push(core::Request::Ask(connector, Ask::Resources(resources::Ask::Left { task, attempt, part })));
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_engine_requests(&mut domain, &env, &mut decision, outputs);
     assert!(domain.answer_parts.is_empty());

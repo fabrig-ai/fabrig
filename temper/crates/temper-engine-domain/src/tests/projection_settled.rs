@@ -1,8 +1,10 @@
 //! Explicit connector terminals belong to core bookkeeping even for live tasks
 //! (`temper/docs/design/domain/forge/issues.md`; `jig/docs/design/domain/connectors.md`, 8).
+
 use jig_domain_contract as contract;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall};
 use temper_engine_domain_forge as forge;
@@ -36,7 +38,8 @@ pub(super) fn make_task_with_budget(
     authority: tasks::Authority,
     budget: u64,
 ) -> u64 {
-    let goal = crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Task).expect("fixture task number");
+    let goal = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Task)
+        .expect("fixture task number");
     let mut new = funded_task(goal, 1, executor, authority);
     new.tracked = tracked;
     new.numbers.budget = budget;
@@ -46,7 +49,12 @@ pub(super) fn make_task_with_budget(
     goal
 }
 
-pub(super) use temper_engine_step_kit::assignment::funded_task;
+pub(crate) use temper_engine_step_kit::assignment::funded_task;
+
+/// A synthetic batch without a maker, a project read, or placements.
+pub(crate) fn plain_task_batch(reply_to: ReplyTo, creator: tasks::Party, batch: Box<[tasks::New]>) -> tasks::Event {
+    tasks::Event::Make { reads_project: false, maker: None, places: Box::new([]), reply_to, creator, batch }
+}
 
 pub(super) fn start_task(
     domain: &mut crate::Domain,
@@ -62,24 +70,17 @@ pub(super) fn start_task(
     for event in [
         restoring.then_some(tasks::Event::Restored),
         Some(tasks::Event::OpenPeriod { reply_to: period_reply, project, period: 1, budget: 100 }),
-        Some(tasks::Event::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
-            reply_to: make_reply,
-            creator,
-            batch: Box::new([new]),
-        }),
+        Some(plain_task_batch(make_reply, creator, Box::new([new]))),
     ]
     .into_iter()
     .flatten()
     {
-        tasks::step(&mut domain.engine.core_mut().tasks, &task_env, event, &mut out);
+        tasks::step(&mut test_access::core_mut(&mut domain.engine).tasks, &task_env, event, &mut out);
         while out.pop().is_some() {}
     }
 }
 
-fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> In {
+fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> core::Event {
     let when = Wall::from_nanos(1);
     assert_eq!(domain.forge.next_wall_deadline(), None);
     domain.forge.projection_after(goal, when);
@@ -100,7 +101,7 @@ fn terminal(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64) -> 
     assert_eq!(connector.0, domain.config.forge_connector);
     assert!(domain.work.is_empty());
     assert_eq!(domain.forge.next_wall_deadline(), None, "terminal cancels the forge timer");
-    In::Connector(connector, up)
+    core::Event::Connector(connector, up)
 }
 
 #[test]
@@ -158,7 +159,7 @@ fn closing_projection() -> (crate::Domain, Env<crate::Limits>, core::ProjectionG
     (domain, env, projection)
 }
 
-fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64, event: In) {
+fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: u64, event: core::Event) {
     let mut out = Queue::uncapped();
     engine::step(&mut domain.engine, &crate::limits::environment_core(env), event, &mut out);
     for key in [
@@ -167,14 +168,17 @@ fn assert_forgotten(domain: &mut crate::Domain, env: &Env<crate::Limits>, goal: 
         core::ProjectionKey::GoalWords(goal),
         core::ProjectionKey::Goal(goal),
     ] {
-        let Some(Out::Write(core::Write::Erase(core::Key::Core(core::CoreKey::Projection(received))))) = out.pop()
+        let Some(core::Request::Write(core::Write::Erase(core::Key::Core(core::CoreKey::Projection(received))))) =
+            out.pop()
         else {
             panic!("core erases the retained projection row");
         };
         assert_eq!(received, key);
     }
-    let Some(Out::Ask(connector, contract::Ask::Projections(contract::projections::Ask::Forget { goal: received }))) =
-        out.pop()
+    let Some(core::Request::Ask(
+        connector,
+        contract::Ask::Projections(contract::projections::Ask::Forget { goal: received }),
+    )) = out.pop()
     else {
         panic!("core forgets the settled connector projection")
     };
@@ -209,5 +213,5 @@ fn a_closing_projection_without_a_home_forgets_its_last_feed() {
     };
     assert_eq!(connector.0, domain.config.forge_connector);
     assert!(domain.work.is_empty());
-    assert_forgotten(&mut domain, &env, goal, In::Connector(connector, up));
+    assert_forgotten(&mut domain, &env, goal, core::Event::Connector(connector, up));
 }

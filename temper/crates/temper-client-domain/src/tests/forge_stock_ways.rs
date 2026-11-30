@@ -187,6 +187,7 @@ fn panel_delegation(project: u32, current: Option<u32>, may_change: bool, delega
         current,
         own: path(b"own"),
         may_change,
+        files: List::with_capacity(0),
     }
 }
 fn show(f: &mut Fixture, panel: &w::WaysPanel) -> Queue<Request> {

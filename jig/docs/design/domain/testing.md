@@ -117,10 +117,25 @@ drives that root drives the engine as a root does: the core world's
 kit, the reference service and the conformance harness step and fire
 it, through the root or past it where a story races the root, and ask
 its timers by the engine's functions, under the admission the driver
-keeps (`engine/vocabulary.md`, 2.1). What they read of the core they
-read through the engine's access while the move runs
-(`engine/vocabulary.md`, 2.3). The worlds that test the core itself,
-below any root, keep driving `Core`.
+keeps (`engine/vocabulary.md`, 2.1). They give the engine only its
+ports' inputs, the start's from the store's open; what they read of the
+core's state they read through `Engine::core` (`engine/vocabulary.md`,
+2.3). Outside `jig-domain-core`'s own tests, none calls the core's
+entrances.
+
+**The tests' access.** Behind `jig-domain-core`'s test-only gate, its
+cargo feature `test-access`, the module `jig_domain_core::test_access`
+gives kits and worlds the core exclusively. `core_mut(engine: &mut
+Engine) -> &mut Core` sets up a child's state that no port can give.
+`step_core(engine, env, event, out)`, the core's own step of one of its
+events with its outputs appended to `out` as the engine's `Request`,
+drives what only the core's own step routes (the fleet's host commands,
+a list's or a usage's read). The core's own `Event` is public under the
+gate alone. No production crate enables the feature: `jig-boundary`'s
+check refuses a manifest outside the test kits and worlds that does,
+and no root's non-test source reaches the module. Setting these up by
+the ports and seeded stored records instead is a later pass
+(`engine/vocabulary.md`, 3; `engine/vocabulary.status.md`).
 
 Its stories are engine/world.md, section 1's; its referee is `testing.md`, section 6's.
 Beside the referee, the documents the core delivers are held to a

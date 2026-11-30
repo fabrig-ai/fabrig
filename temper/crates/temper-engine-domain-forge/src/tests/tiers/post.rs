@@ -241,6 +241,7 @@ pub(super) fn ready(logged: bool) -> Domain {
                 record: Stored::LandingLog(LandingLog {
                     repository: REPO,
                     landings: Box::new([LoggedLanding {
+                        checks: None,
                         tiers: Box::new([]),
                         commit: NEXT_TIP,
                         branch: b"main".as_slice().into(),

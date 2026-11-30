@@ -10,7 +10,7 @@ use alloc::boxed::Box;
 use jig_client::contract::ReadValue;
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Address,
     pages::{Act, inbox::Card, needs},
 };
 
@@ -174,20 +174,19 @@ pub fn answered_label(w: &Words, label: &needs::Label) -> Box<[u8]> {
     match label {
         needs::Label::Choice(words) => words.clone(),
         needs::Label::Reply(words) => w.say(Word::AnsweredReply, &[Hole::Name(words.clone())]),
+        needs::Label::Backlog => w.say(Word::FindingBacklog, &[]),
     }
 }
-pub(crate) fn answered_lines(
-    b: &mut Builder,
-    root: &Domain,
-    lines: &[&needs::Answered],
-    w: &Words,
-    bindings: &mut Bindings,
-) {
+pub(crate) fn answered_lines(b: &mut Builder, lines: &[&needs::Answered], w: &Words, bindings: &mut Bindings) {
     for line in lines {
         b.open(Role::Slot);
         b.style(look::ANSWERED);
+        let task = match line.subject {
+            needs::Subject::Object(object) => super::inbox::source_task(object),
+            needs::Subject::Finding(_) => None,
+        };
         let title = if line.title.is_empty() {
-            match super::inbox::source_task(line.object) {
+            match task {
                 Some(task) => w.say(Word::Task, &[Hole::Number(task)]),
                 None => w.say(Word::HomeQuestion, &[]),
             }
@@ -198,7 +197,7 @@ pub(crate) fn answered_lines(
             b.open(Role::Paragraph);
         }
         b.open(Role::Text);
-        if let Some(task) = super::inbox::source_task(line.object) {
+        if let Some(task) = task {
             link(b, bindings, &title, Address::Task { task });
         } else {
             b.text(Run::Plain, &title);
@@ -209,12 +208,12 @@ pub(crate) fn answered_lines(
         if w.shell == Shell::Terminal {
             b.close();
         }
-        if root.pages().needs().held(line.object) {
+        if line.held() {
             button(
                 b,
                 bindings,
                 &w.say(Word::ToastUndo, &[]),
-                Act::Needs(needs::Act::Undo { object: line.object }),
+                Act::Needs(needs::Act::Undo { subject: line.subject }),
                 look::ANSWERED_UNDO,
             );
         }

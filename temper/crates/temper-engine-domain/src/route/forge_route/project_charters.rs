@@ -1,7 +1,7 @@
 //! Give jig the project's charter set (temper/docs/design/domain/agent/project-charters.md, 3–4).
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
-use jig_domain_core::engine::{In, application};
+use jig_domain_core::engine::application;
 use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
 use jig_domain_tasks::Reasons;
 use skein_lib::{Env, List, bytes};
@@ -48,7 +48,7 @@ pub(super) fn begin_restore(domain: &mut Domain, env: &Env<Limits>, decision: &m
 /// Each backfill gets its own decision; the core advances past the forge only
 /// once the last of these decisions is durable.
 pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, project: Option<u32>) {
-    if domain.engine.core().stopping() || domain.settling.active() {
+    if domain.stopping || domain.settling.active() {
         return;
     }
     if let Some(project) = project {
@@ -101,7 +101,8 @@ fn give(
 ) {
     match set {
         Ok(Some(set)) => {
-            let out = super::step_engine(domain, env, In::Application(application::In::Charters(set)));
+            let out =
+                super::step_engine(domain, env, jig_domain_core::Event::Application(application::In::Charters(set)));
             crate::route::route_engine_requests(domain, env, decision, out);
         }
         Ok(None) => {}

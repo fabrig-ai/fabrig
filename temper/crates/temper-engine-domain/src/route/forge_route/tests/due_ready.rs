@@ -1,6 +1,8 @@
 //! Due ready changes join in queue order and never hold forming (domain/landing-turn.md, 2).
+
 use super::super::{Domain, Limits, Work, forge, forge_change as change, tasks};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use skein_lib::{Env, List, Queue};
 
 pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Limits>) {
@@ -18,43 +20,36 @@ pub(super) fn ready_changes(changes: &[u64], batch_size: u16) -> (Domain, Env<Li
     let template = fixture.engine.core().tasks.task(task).unwrap();
     let mut batch = List::with_capacity(8);
     for number in changes {
-        batch
-            .push(super::train_task(
-                template,
-                *number,
-                super::train_change_parameters(1),
-                template.contract.clone(),
-                Box::new([]),
-            ))
-            .unwrap();
-        let mut row = super::change_row(Some(*number));
-        row.task = *number;
-        row.change.task = *number;
-        let repository = super::adopted(1);
-        row.repository = repository.provider;
-        row.branch =
-            super::super::tree_branch(&repository, *number, b'c', *number, None, env.limits.forge.name_bytes).unwrap();
-        row.change.way = change::Way::Turn;
+        let mut new = super::batched_change_task(*number, template, Some(1));
+        new.contract = template.contract.clone();
+        batch.push(new).unwrap();
+        let mut row = super::turn_change(*number, &env);
         row.change.state = change::State::Ready { head: super::SHA1, ready_since: env.wall };
         row.change.ready_since = Some(env.wall);
         super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     }
     let mut made = Queue::uncapped();
     tasks::step(
-        &mut domain.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
-        super::train_batch(batch.into_boxed()),
+        super::plain_task_batch(
+            super::super::super::internal(u64::MAX),
+            tasks::Party::Deployment { project: 1 },
+            batch.into_boxed(),
+        ),
         &mut made,
     );
     for task in changes {
         assert!(domain.engine.core().tasks.task(*task).is_some(), "{made:?}");
         settle(&mut domain, &env, *task);
     }
-    super::connect_train_forge(&mut domain, &env);
-    for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
-    {
-        forge::step(&mut domain.forge, &crate::translate::environment_forge(&env), event, &mut Queue::uncapped());
-    }
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        super::connected_forge(),
+        &mut Queue::uncapped(),
+    );
+    super::catch_up_forge(&mut domain, &crate::translate::environment_forge(&env));
     super::turn_project(&mut domain);
     assert!(domain.forge.project_batch(1, batch_size));
     (domain, env)
@@ -368,7 +363,7 @@ fn wake_at_read_boundary(domain: &mut Domain, env: &Env<Limits>, mut out: Queue<
 fn end_at_read_boundary(domain: &mut Domain, env: &Env<Limits>, task: u64) {
     for member in members(domain, task).iter().copied() {
         tasks::step(
-            &mut domain.engine.core_mut().tasks,
+            &mut test_access::core_mut(&mut domain.engine).tasks,
             &env.with(env.limits.tasks),
             stop_member(member),
             &mut Queue::uncapped(),
@@ -419,16 +414,7 @@ fn a_step_begun_before_readiness_does_not_hold_forming_once_ready() {
 }
 
 fn ready_answer(domain: &mut Domain, task: u64) {
-    let mut out = Queue::uncapped();
-    out.push(forge::Request::ChangeDecision {
-        task,
-        decision: change::Decision::Ready,
-        entry: None,
-        evidence: None,
-        close_at: None,
-        close_refusal: None,
-    });
-    domain.work.push(Work::ForgeSettings(out));
+    super::queue_change_answer(domain, task, change::Decision::Ready);
 }
 
 #[test]
@@ -441,21 +427,7 @@ fn due_ready_and_gating_changes_do_not_hold_another_branchs_train() {
             super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(goal)));
             if gating {
                 let mut row = domain.forge.change(due).unwrap().clone();
-                row.change.state = change::State::Gating { head: super::SHA1, asked: Box::new([1]) };
-                row.change.gates = Box::new([change::Gate {
-                    number: 1,
-                    kind: change::GateKind::Agent,
-                    blocking: true,
-                    freshness: change::Freshness::Exact,
-                    eager: false,
-                }]);
-                row.verdicts = Box::new([change::GateReport {
-                    revision: 0,
-                    number: 1,
-                    head: super::SHA1,
-                    status: change::Status::Passed,
-                }]);
-                row.change.last_head = Some(super::SHA1);
+                super::passed_agent_gate(&mut row);
                 super::restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
             }
             wake(&mut domain, &env, due);

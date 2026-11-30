@@ -40,22 +40,24 @@ fn goal(seed: u64, message_family: bool) -> (World, (u64, u64)) {
 
 fn directing_words(world: &mut World, run: (u64, u64)) {
     world.store_checks(jig_core_world::world::StoreChecks::none("authorized words fixture names missing Person(42)"));
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::AuthorizedMessage {
-        reply_to: ReplyTo::new(Token::new(4200)),
-        project: 1,
-        operation: tasks::Message {
-            task: run.0,
-            word: tasks::Word {
-                number: 77,
-                from: tasks::Party::Person(42),
-                kind: tasks::MessageKind::Words,
-                words: b"carry this into the plan".as_slice().into(),
-                at: world.env().wall,
-                hits: 1,
-                eligible: false,
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+        tasks::Event::AuthorizedMessage {
+            reply_to: ReplyTo::new(Token::new(4200)),
+            project: 1,
+            operation: tasks::Message {
+                task: run.0,
+                word: tasks::Word {
+                    number: 77,
+                    from: tasks::Party::Person(42),
+                    kind: tasks::MessageKind::Words,
+                    words: b"carry this into the plan".as_slice().into(),
+                    at: world.env().wall,
+                    hits: 1,
+                    eligible: false,
+                },
             },
         },
-    })));
+    )));
     assert_eq!(fixtures::live_row(world, run.0).inbox[0].number, 77);
     per_wake::turn(world, run, Some(77));
     assert!(fixtures::live_row(world, run.0).inbox.is_empty());

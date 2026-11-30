@@ -1,8 +1,8 @@
 //! Recurring batches, ended tasks, and connector cleanup
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
-use crate::vocabulary::connector_ask;
-use crate::{Core, CoreKey, Held, Key, Limits, Request, Write};
+use crate::engine::{Peer, Request};
+use crate::{Core, CoreKey, Key, Limits, Output, Write};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
@@ -102,7 +102,7 @@ pub(crate) fn ended(
     recipient: (tasks::Party, bool),
     ending: tasks::Ending,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     drop(core.reported_waits.remove(&task));
     let _pending = core.pending_note_briefs.remove(&task);
@@ -117,15 +117,15 @@ pub(crate) fn ended(
         out.push(request);
     }
     for key in core.retire_calls(task, u64::MAX, u32::MAX, env.limits.call_records) {
-        out.push(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key)))));
+        out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
     }
     core.retire_parts(task, None, out);
     drop(core.proofs.remove(&task));
-    out.push(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task)))));
+    out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task))))));
     let (requester, wake) = recipient;
     match requester {
         tasks::Party::Person(person) => {
-            out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Result {
+            out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Result {
                 person,
                 task,
                 words: super::ending_words(ending),
@@ -166,7 +166,7 @@ pub(crate) fn close(
     task: u64,
     ending: tasks::Ending,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     if core.connector_recipients.effects.is_empty() {
         super::follow(core, env, tasks::Event::EffectsSettled { task }, pending);
@@ -175,14 +175,14 @@ pub(crate) fn close(
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
     for &connector in core.connector_recipients.effects.as_ref() {
         core.closing_connectors.insert((task, connector), ()).expect("bounded closing connectors");
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Close {
                 task,
                 root: ancestor_number,
                 ending: ending.clone(),
             }),
-        ));
+        )));
     }
 }
 
@@ -192,7 +192,7 @@ pub(crate) fn release(
     task: u64,
     ending: tasks::Ending,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) {
     let ancestor_number = core.tasks.root(task).unwrap_or(task);
     let count = u32::try_from(core.connector_recipients.effects.len()).expect("connector count fits u32");
@@ -221,15 +221,15 @@ pub(crate) fn release(
         return;
     }
     for &(connector, entry) in &entries {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Effects(contract::effects::Ask::Release {
                 task,
                 root: ancestor_number,
                 ending: ending.clone(),
                 entry,
             }),
-        ));
+        )));
     }
 }
 

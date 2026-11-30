@@ -1,5 +1,5 @@
 //! Withdraw proposals whose named spec has moved before answering the accepter.
-use crate::{CallKey, Core, Event, GoalRoute, PersonProposalRoute, RoutedCall, routing::Work};
+use crate::{CallKey, Core, CoreEvent, GoalRoute, PersonProposalRoute, RoutedCall, routing::Work};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Queue, ReplyTo, Token};
@@ -29,7 +29,7 @@ pub(crate) fn call(
         return false;
     };
     let token = core.fly_call(token, RoutedCall::Withdraw { key, proposal: proposal.number, moved: Some(moved) });
-    work.push(Work::Event(Event::Tasks(tasks::Event::WithdrawProposal {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::WithdrawProposal {
         reply_to: ReplyTo::new(token),
         proposer: proposal.proposer,
         proposal: proposal.number,
@@ -54,7 +54,7 @@ pub(crate) fn person(
         moved: Some(now),
         given: None,
     });
-    work.push(Work::Event(Event::Tasks(tasks::Event::WithdrawProposal {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::WithdrawProposal {
         reply_to: ReplyTo::new(request),
         proposer: proposal.proposer,
         proposal: proposal.number,
@@ -72,7 +72,7 @@ pub(crate) fn party(core: &mut Core, work: &mut Queue<Work>, request: Token, pro
         request,
         GoalRoute::Withdrawing { proposer: proposal.proposer, proposal: proposal.number, moved: Some(now) },
     );
-    work.push(Work::Event(Event::Tasks(tasks::Event::WithdrawPersonProposal {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::WithdrawPersonProposal {
         reply_to: Some(ReplyTo::new(request)),
         proposer: proposal.proposer,
         proposal: proposal.number,

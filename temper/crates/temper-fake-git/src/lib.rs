@@ -4,6 +4,7 @@ mod answer;
 mod check;
 pub mod counts;
 pub mod documents;
+pub mod merge_kept;
 pub use answer::{Answer, answer};
 pub mod id;
 mod program;

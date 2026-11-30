@@ -5,7 +5,6 @@ use jig_core_kit::{
     world::{Setup, World},
 };
 use jig_domain_core as core;
-use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -45,22 +44,24 @@ fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace(
         }
         let (now, wall) = world.clocks();
         world.set_clock(now, wall);
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+        world.send(root::Event::Link { channel: Token::new(7), link: root::link::Event::Lost });
         // The new channel authenticates under the same worker name (position zero).
-        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
+        world.send(root::Event::Link {
             channel: Token::new(8),
-            worker: 0,
-            hello: Hello {
-                fresh,
-                reads_usage: true,
-                slots: 2,
-                stop_bound: Duration::ZERO,
-                bounds: jig_test_profile::fixtures::bounds(),
-                jobs: Box::new([]),
-                workstreams: Box::new([]),
-                hosting: Box::new([]),
+            link: root::link::Event::Hello {
+                worker: 0,
+                hello: Hello {
+                    fresh,
+                    reads_usage: true,
+                    slots: 2,
+                    stop_bound: Duration::ZERO,
+                    bounds: jig_test_profile::fixtures::bounds(),
+                    jobs: Box::new([]),
+                    workstreams: Box::new([]),
+                    hosting: Box::new([]),
+                },
             },
-        })));
+        });
         for &(task, attempt) in &runs {
             if fresh {
                 assert_eq!(world.clocks(), (now, wall), "suspension waits for no grace timer");

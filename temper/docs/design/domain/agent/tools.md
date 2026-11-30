@@ -277,10 +277,18 @@
     "number"}` and `{"act": "drop", "number", "reason"}`: "Routed
     finding P/N to task G.", "Finding P/N is in the backlog.", "Dropped
     finding P/N.";
-  - `{"act": "repair", "numbers", "words"}`, `numbers` an array of 1 to
-    16 finding numbers of the task's project, oldest first as given,
-    `words` 1 to 4,096 bytes: "Repair goal G made for findings P/N,
-    P/M." (`../red-repairs.md`, section 4);
+  - `{"act": "repair", "numbers", "words", "answered"}`, `numbers` an
+    array of 1 to 16 finding numbers of the task's project, oldest first
+    as given, `words` 1 to 4,096 bytes, `answered` optional, an
+    escalation's number: "Repair goal G made for findings P/N, P/M."
+    (`../red-repairs.md`, section 4);
+  - `{"act": "escalate", "numbers", "question", "choices", "context",
+    "noun", "phrase", "repair", "because"}`, `numbers` as `repair`
+    takes them, `choices` an array of 2 to 6 strings, `context`,
+    `phrase` and `repair` optional, `repair` a choice's place from 0,
+    `because` one of `class` and `decision`, each within
+    `../escalations.md`, section 2's bounds: "Escalation E made for
+    findings P/N, P/M.";
   - `{"act": "blame", "number", "commit", "why"}`, `commit` 40 or 64
     hex digits, absent for none, `why` as `hand` takes it: "Moved
     finding P/N's blame to landing COMMIT." or "Moved finding P/N's
@@ -297,10 +305,13 @@
   `HOLDER` is `task N`, `party N` or `role N`, by `../areas.md`, section
   4. Its refusals are `../areas.md`, section 7's words, and
   `repair`'s and `blame`'s `../red-repairs.md`, 4.2's and section 3's,
-  marked an error, and the run goes on. The writes are named and
-  decided once, as `change`; `list` and `show` are reads. `repair` and
-  `blame` came with the host tools' contract's next version; a
-  `finding` call of the version before is handed on unchanged.
+  and `escalate`'s `../escalations.md`, section 2's, marked an error,
+  and the run goes on. The writes are named and decided once, as
+  `change`; `list` and `show` are reads, `show` ending, for its holder,
+  in a red finding's outlook (`../red-findings.md`, section 4, *Read by
+  its holder*). `repair` and `blame` came with the host tools'
+  contract's next version, and `escalate` and `answered` with the one
+  after; a `finding` call of a version before is handed on unchanged.
 
 - **`red`,** of the delegate family, declared where `finding` is, so
   that a goal's coordinator records the failures its branch carries

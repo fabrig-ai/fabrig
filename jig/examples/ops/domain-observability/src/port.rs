@@ -86,13 +86,13 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
     match event {
         Event::Ask(ask) => match ask {
             jig::Ask::Lifecycle(ask) => match ask {
-                lifecycle::Ask::Restore => out.push(Out::LoadRestore),
+                lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
                 lifecycle::Ask::CatchUp => step_system(domain, env, Event::ReadAfresh, &mut system),
                 lifecycle::Ask::ReleaseProject { project } => {
                     out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Released { project })));
                 }
                 // Watch state belongs to its task. No separate adoptions or project settings are kept.
-                lifecycle::Ask::Adopt { .. } => {}
+                lifecycle::Ask::Adopt { .. } | lifecycle::Ask::Adopted { .. } => {}
             },
             jig::Ask::Effects(ask) => effect(domain, env, ask, &mut system, out),
             jig::Ask::Topics(ask) => match ask {
@@ -102,7 +102,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 topics::Ask::Ended { task, subscription } => {
                     crate::domain::end_topic(domain, task, subscription, &mut system);
                 }
-                topics::Ask::Unsubscribed { .. } | topics::Ask::Refused { .. } => {}
+                topics::Ask::TopicNumbered { .. }
+                | topics::Ask::CallNumbered { .. }
+                | topics::Ask::CallReserved { .. }
+                | topics::Ask::Unsubscribed { .. }
+                | topics::Ask::Refused { .. } => {}
             },
             jig::Ask::Parts(ask) => documents(domain, env, ask, out),
             jig::Ask::Procedures(ask) => procedure(domain, env, ask, &mut system, out),
@@ -163,6 +167,9 @@ fn effect(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("observability does not ask for outbox numbers")
+        }
         effects::Ask::Describe { owner } => {
             let Some(effect) = domain.port.staged_effects.remove(&owner) else {
                 say_effect(out, effects::Up::Refused { owner });
@@ -228,7 +235,7 @@ fn effect(
             }
             return;
         }
-        effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
+        effects::Ask::Owner { .. } | effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
     };
     step_system(domain, env, event, system);
 }
@@ -272,6 +279,9 @@ fn procedure(
             );
             let messages = crate::watch_messages(watch_inputs(context.inbox), &env.limits);
             step_system(domain, env, Event::WatchStep { task, step, batch: context.last_message, messages }, system);
+        }
+        procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+            unreachable!("this connector does not ask for seeds")
         }
         procedures::Ask::StepMade { task, step, first: Some(child), .. } => {
             step_system(domain, env, Event::ProcedureDelegateOutcome { task, step, child: Some(child) }, system);

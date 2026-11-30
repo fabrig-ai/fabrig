@@ -64,7 +64,7 @@ impl Driver {
         let mut world = Self {
             start_rows: store::account_rows(&configuration.core.settings.llm_providers),
             worker: Worker::new(&configuration, &limits),
-            protocol: crate::protocol::Stand::new(limits.core),
+            protocol: crate::protocol::Stand::new(&limits),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             events: VecDeque::new(),
@@ -81,21 +81,19 @@ impl Driver {
         world.send(root::Event::Restart { pending: false });
         world.settle();
         for event in [
-            root::Event::Engine(core::engine::In::Application(application::In::Period {
+            root::Event::Engine(core::Event::Application(application::In::Period {
                 project: 1,
                 period: 1,
                 budget: 1000,
                 next: None,
             })),
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Want)),
-            root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
-                accounts::FromComponent::Granted {
-                    form: Form::Credential(Scheme::Bearer),
-                    account: 1,
-                    generation: 1,
-                    valid: Duration::from_secs(60),
-                },
-            ))),
+            root::Event::Engine(core::Event::Account(accounts::Event::Want)),
+            root::Event::Engine(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+                form: Form::Credential(Scheme::Bearer),
+                account: 1,
+                generation: 1,
+                valid: Duration::from_secs(60),
+            }))),
         ] {
             world.send(event);
             world.settle();

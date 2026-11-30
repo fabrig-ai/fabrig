@@ -2,7 +2,8 @@
 use crate::boundary::{Request, Unsettled, Work};
 use crate::domain::{Domain, now};
 use alloc::boxed::Box;
-use jig_domain_core::engine::{In as EngineIn, application};
+use jig_domain_core::engine;
+use jig_domain_core::engine::application;
 use temper_engine_domain_forge as forge;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -17,15 +18,15 @@ impl Phase {
 }
 
 pub(crate) fn start(domain: &mut Domain) {
-    if domain.settling.active() || domain.engine.core().stopping() {
+    if domain.settling.active() || domain.stopping {
         return;
     }
     if !domain.start_runtime() {
-        domain.work.push(Work::Engine(EngineIn::Application(application::In::Stopping)));
+        domain.work.push(Work::Engine(engine::Event::Application(application::In::Stopping)));
         return;
     }
     domain.settling = Phase::Waiting;
-    domain.work.push(Work::Engine(EngineIn::Application(application::In::Settling)));
+    domain.work.push(Work::Engine(engine::Event::Application(application::In::Settling)));
     domain.work.push(Work::Forge(forge::Event::Settle));
 }
 pub(crate) fn finished(domain: &mut Domain, unfinished: Box<[forge::Unfinished]>) {
@@ -39,5 +40,5 @@ pub(crate) fn finished(domain: &mut Domain, unfinished: Box<[forge::Unfinished]>
         );
     }
     domain.settling = Phase::Running;
-    domain.work.push(Work::Engine(EngineIn::Application(application::In::Stopping)));
+    domain.work.push(Work::Engine(engine::Event::Application(application::In::Stopping)));
 }

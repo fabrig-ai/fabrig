@@ -244,7 +244,7 @@ fn a_restart_waits_for_one_fresh_report_per_live_procedure_at_catch_up() {
     for (task, previous) in [(first, first_wait), (next, next_wait)] {
         assert_eq!(world.domain.core().waits(task).first.expect("cold news").kind, WaitKind::News);
         let event = world.domain.take_wait_report().expect("one catch-up report for each live procedure");
-        let core::engine::In::Connector(
+        let core::Event::Connector(
             jig::Connector(1),
             jig::Up::Procedures(jig::procedures::Up::Waits { task: named, ref waits }),
         ) = event

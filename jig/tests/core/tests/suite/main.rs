@@ -161,3 +161,16 @@ mod worker_resume;
 use jig_core_world::test_support::store_peer as store_peer_support;
 
 mod worker_pause;
+
+// Party documents use project membership; these stories test the narrower
+// visibility of the decision itself (requester or the selected fallback role).
+fn visible_escalation(
+    domain: &jig_test_domain::Domain,
+    person: u64,
+    task: u64,
+) -> Option<Box<jig_domain_tasks::EscalationContext>> {
+    let core = domain.core();
+    let context = core.tasks.escalation(task)?;
+    let role = core.people.role(person, context.project);
+    core.escalation_visible(&context, person, role).then_some(context)
+}

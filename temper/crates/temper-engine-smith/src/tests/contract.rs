@@ -121,11 +121,11 @@ fn calls_choose_current_unchanged_or_adapted_decoding() {
     assert_eq!(decode(&TWO, 2, b"legacy_docs", br#"{"words":"WireGuard"}"#).unwrap_err(), Problem::UnknownTool);
     assert_eq!(decode(&TWO, 1, b"new_tool", b"{}").unwrap_err(), Problem::UnknownTool);
 
-    let previous = wire::VERSION - 1;
+    let before_defer = 15;
     let input = br#"{"target":12,"form":"answer","question":17,"words":"Ready."}"#;
-    assert!(!CONTRACT.unchanged(previous, b"message"));
-    let Decoded::Call(adapted) = decode(&CONTRACT, previous, b"message", input).unwrap() else {
-        panic!("previous message reaches the current decoder")
+    assert!(!CONTRACT.unchanged(before_defer, b"message"));
+    let Decoded::Call(adapted) = decode(&CONTRACT, before_defer, b"message", input).unwrap() else {
+        panic!("v15 message reaches the current decoder")
     };
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"message", input).unwrap() else {
         panic!("current message decodes")

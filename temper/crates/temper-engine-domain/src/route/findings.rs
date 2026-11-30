@@ -7,7 +7,17 @@ pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
 use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{List, Map, Queue};
+mod class;
+pub(super) mod escalating;
+mod outlook;
 mod repairing;
+pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
+
+pub(super) fn record_decision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: forge::Decided) {
+    let mut out = Queue::uncapped();
+    domain.forge.write_decided(&super::environment_forge(env), row, &mut out).expect("room checked in the act");
+    forge_route::outputs(domain, env, decision, &mut out);
+}
 
 pub(crate) fn goal_ended(
     domain: &mut Domain,
@@ -151,6 +161,20 @@ fn permitted(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<()
     if allowed { Ok(()) } else { Err(FindingRefusal::NotYours(held)) }
 }
 
+/// The holder itself, without a project owner's override of another holder's act.
+fn holds(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<bool, FindingRefusal> {
+    let row = domain.forge.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+    let held = holder(domain, project, row.area.as_deref());
+    Ok(owns(domain, project, by, held))
+}
+
+fn owns(domain: &Domain, project: u32, by: Filer, held: Holder) -> bool {
+    match by {
+        Filer::Task(task) => held == Holder::Task(task),
+        Filer::Party(party) => mine(domain, project, party, held),
+    }
+}
+
 /// Trusted root filing entry, also used after a party's membership admission.
 /// The caller names the filer; automatic filings need no agent run or public request.
 pub fn file_finding(
@@ -219,11 +243,21 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
+        forge::Triage::Escalate(act) => {
+            return match escalating::escalate(domain, env, by, call.project, call.number, act) {
+                Ok(task) => forge::TriageFindingAnswer::Escalated(task),
+                Err(why) => forge::TriageFindingAnswer::Refused(why),
+            };
+        }
         forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
     }
     let blame = match &call.act {
         forge::Triage::Blame(_) => true,
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) => false,
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call);
     let result = if blame {
@@ -245,6 +279,10 @@ fn prepare_triage(
     call: forge::TriageFinding,
 ) -> Result<forge::FindingWrite, FindingRefusal> {
     permitted(domain, call.project, call.number, by)?;
+    if holds(domain, call.project, call.number, by)? {
+        let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
+        domain.forge.check_open_escalation(row)?;
+    }
     match &call.act {
         forge::Triage::Route(goal) => {
             let Some(row) = domain.engine.core().tasks.task(*goal) else { return Err(FindingRefusal::NoGoal) };
@@ -252,7 +290,11 @@ fn prepare_triage(
                 return Err(FindingRefusal::NoGoal);
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Escalate(_) => {}
     }
     domain.forge.prepare_triage_finding(by, call)
 }
@@ -284,15 +326,9 @@ pub(crate) fn commit(
     };
     if let Some(task) = recipient
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
-        && let Some(up) = domain.engine.core_mut().connector_news(
-            task,
-            subscription,
-            tasks::NewsClass::Wakes,
-            news_words(row, hand, env.limits.tasks.message_bytes),
-            env.wall,
-        )
     {
-        super::forge_up(domain, Up::Topics(up));
+        let words = news_words(row, hand, env.limits.tasks.message_bytes);
+        news(domain, task, subscription, words);
     }
     Ok(commit_without_news(domain, env, decision, write))
 }
@@ -331,18 +367,20 @@ pub(super) fn settings_holders(domain: &Domain, items: &[forge::settings::Asked]
 }
 
 pub(super) fn settings_saved(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     before: &[(u32, u32, Holder)],
 ) {
     let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
+    let mut out = Queue::uncapped();
     for &(project, number, old) in before {
         let Some(row) = domain.forge.finding(project, number) else { continue };
         let new = holder(domain, project, row.area.as_deref());
         if new == old {
             continue;
         }
+        domain.forge.leave_escalation(&env.limits.forge, project, number, &mut out);
         match new {
             Holder::Task(task) => {
                 let key = (project, task);
@@ -354,6 +392,7 @@ pub(super) fn settings_saved(
             Holder::Party(_) | Holder::Role(_) => {}
         }
     }
+    forge_route::outputs(domain, env, decision, &mut out);
     for (&(project, task), numbers) in &groups {
         super::emit(
             decision,
@@ -376,55 +415,71 @@ pub(crate) fn tell_owner(
     task: u64,
     words: Box<[u8]>,
 ) {
-    if let Some(subscription) = subscribe(domain, env, decision, task, project)
-        && let Some(up) =
-            domain.engine.core_mut().connector_news(task, subscription, tasks::NewsClass::Wakes, words, env.wall)
-    {
-        super::forge_up(domain, Up::Topics(up));
+    if let Some(subscription) = subscribe(domain, env, decision, task, project) {
+        news(domain, task, subscription, words);
     }
+}
+
+fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
+    super::forge_up(
+        domain,
+        Up::Topics(topics::Up::News { task, subscription, topic: subscription, class: tasks::NewsClass::Wakes, words }),
+    );
 }
 
 fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64, project: u32) -> Option<u64> {
     let topic = forge::Topic::Findings { project };
-    let existing = domain.forge.topic_subscriber(task, &topic);
-    let number = if let Some(row) = existing {
-        if subscribed(domain, task, row.number) {
-            return Some(row.number);
+    if let Some(row) = domain.forge.topic_subscriber(task, &topic) {
+        let number = row.number;
+        if subscribed(domain, task, number) {
+            return Some(number);
         }
-        row.number
-    } else {
-        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).expect("admitted message number")
-    };
-    let existing = existing.is_some();
-    let subscriber =
-        forge::Subscriber { task, number, topic, own_change: None, goal_tasks: None, paths: Box::default() };
-    if !existing && !domain.forge.can_subscribe(&env.limits.forge, &subscriber) {
-        return None;
+        let subscription = forge_route::numbered_topic(domain, number, number);
+        return if install_topic(domain, env, decision, task, subscription) { Some(number) } else { None };
     }
+    let request = domain.subscription_request();
+    let up = topics::Up::NumberTopic { request, task };
+    match forge_route::topic_exchange(domain, env, up) {
+        topics::Ask::TopicNumbered { request: answered, task: owner, subscription: number, topic: hub_topic } => {
+            assert_eq!((answered, owner), (request, task), "findings topic's numbering answer");
+            let subscription = forge_route::numbered_topic(domain, number, hub_topic);
+            let subscriber =
+                forge::Subscriber { task, number, topic, own_change: None, goal_tasks: None, paths: Box::default() };
+            if !domain.forge.can_subscribe(&env.limits.forge, &subscriber)
+                || !install_topic(domain, env, decision, task, subscription)
+            {
+                return None;
+            }
+            super::forge_event(domain, env, decision, forge::Event::Subscribe { subscription: subscriber });
+            Some(number)
+        }
+        topics::Ask::Refused { .. } => unreachable!("admitted message number"),
+        topics::Ask::CallNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Subscribed { .. }
+        | topics::Ask::Unsubscribed { .. }
+        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+    }
+}
+
+fn install_topic(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    subscription: topics::Subscription,
+) -> bool {
     let connector = domain.config.forge_connector;
     let requests = forge_route::step_engine(
         domain,
         env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             Connector(connector),
-            Up::Topics(topics::Up::Subscribe {
-                reply: super::internal(u64::MAX),
-                task,
-                subscription: topics::Subscription {
-                    number,
-                    kind: tasks::SubscriptionKind::Topic { connector, topic: number },
-                },
-            }),
+            Up::Topics(topics::Up::Subscribe { reply: super::internal(u64::MAX), task, subscription }),
         ),
     );
     super::route_engine_requests(domain, env, decision, requests);
-    if !subscribed(domain, task, number) {
-        return None;
-    }
-    if !existing {
-        super::forge_event(domain, env, decision, forge::Event::Subscribe { subscription: subscriber });
-    }
-    Some(number)
+    subscribed(domain, task, subscription.number)
 }
 fn subscribed(domain: &Domain, task: u64, number: u64) -> bool {
     if let Some(row) = domain.engine.core().tasks.task(task) {
@@ -455,7 +510,7 @@ pub fn document(domain: &Domain, project: u32, party: u64, filter: forge::Findin
         if !keep {
             continue;
         }
-        if rows.push(row.row(held)).is_err() {
+        if rows.push(domain.forge.finding_row(row, held)).is_err() {
             cut = true;
         }
     }
@@ -499,10 +554,39 @@ fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
 #[must_use]
 pub fn read(domain: &Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
-    Some(forge::FindingAnswer {
-        row: row.row(holder(domain, project, row.area.as_deref())),
+    let held = holder(domain, project, row.area.as_deref());
+    Some(answer(domain, row, held, Box::new([])))
+}
+
+pub(super) fn read_by(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    number: u32,
+    by: Filer,
+) -> Option<forge::FindingAnswer> {
+    let row = domain.forge.finding(project, number)?;
+    let held = holder(domain, project, row.area.as_deref());
+    let outlook = if owns(domain, project, by, held) && row.kind == forge::FindingKind::Red && row.blame.is_some() {
+        outlook::read(domain, env, by, row)
+    } else {
+        Box::new([])
+    };
+    Some(answer(domain, row, held, outlook))
+}
+
+fn answer(domain: &Domain, row: &forge::Finding, held: Holder, outlook: Box<[u8]>) -> forge::FindingAnswer {
+    forge::FindingAnswer {
+        row: domain.forge.finding_row(row, held),
         body: row.body.clone(),
         filer: row.filer,
         blame: row.blame.clone(),
-    })
+        outlook,
+    }
+}
+
+fn append(text: &mut List<u8>, words: &[u8]) {
+    for &byte in words {
+        text.push(byte).expect("bounded findings words");
+    }
 }

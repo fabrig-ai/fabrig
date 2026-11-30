@@ -1,4 +1,5 @@
 //! Decided cards read the same reason and scope as their live proposal.
+use crate::engine::Peer;
 use crate::engine::store as engine_store;
 use crate::tests::*;
 use crate::{
@@ -67,7 +68,7 @@ fn retained_party_actions_keep_their_history_or_single_goal_form() {
                     created: None,
                 })));
             }
-            let Held::Store(engine_store::Out::Load { load, .. }) = read_start(
+            let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(
                 &mut core,
                 &limits,
                 10,
@@ -229,7 +230,7 @@ fn a_decided_settings_proposal_keeps_its_reason_and_projects() {
                 }]),
             },
         );
-        let Some(Work::Event(Event::Tasks(tasks::Event::Propose { mut proposal, .. }))) = work.pop() else {
+        let Some(Work::Event(CoreEvent::Tasks(tasks::Event::Propose { mut proposal, .. }))) = work.pop() else {
             panic!("task proposal admitted: {output:?}")
         };
         proposal.state = state.clone();
@@ -252,7 +253,7 @@ fn a_decided_settings_proposal_keeps_its_reason_and_projects() {
             })),
             Some(core.tasks.task(1).unwrap().clone()),
         );
-        let Held::Store(engine_store::Out::Load { load, .. }) =
+        let Peer::Store(engine_store::Out::Load { load, .. }) =
             read_start(&mut core, &limits, 10, reads::Read::Proposal { proposer: Proposer::Task(1), proposal: number })
         else {
             panic!("retained proposal load")

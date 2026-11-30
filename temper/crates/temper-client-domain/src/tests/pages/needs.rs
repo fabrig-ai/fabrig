@@ -170,7 +170,7 @@ fn choice_is_held_until_five_seconds_toast_until_four_and_half() {
     let mut pages = fixture();
     assert!(choose(&mut pages, 0, FIRST).is_empty());
     assert_eq!(open(&pages).as_ref(), []);
-    assert!(pages.needs().held(FIRST));
+    assert!(pages.needs().held(needs::Subject::Object(FIRST)));
     let answered = lines(&pages);
     assert_eq!(answered.len(), 1);
     assert_eq!(answered[0].label, Label::Choice(Box::from(CHOICE)));
@@ -178,7 +178,7 @@ fn choice_is_held_until_five_seconds_toast_until_four_and_half() {
     assert_eq!(answered[0].at, Wall::EPOCH);
     assert_eq!(
         pages.needs().toast(),
-        Some(&Toasted::Answered { object: FIRST, label: Label::Choice(Box::from(CHOICE)) })
+        Some(&Toasted::Answered { subject: needs::Subject::Object(FIRST), label: Label::Choice(Box::from(CHOICE)) })
     );
     assert_eq!(pages::next_deadline(&pages), Some(Time::ZERO.saturating_add(needs::TOAST)));
     assert!(fire(&mut pages, BEFORE_TOAST).is_empty());
@@ -193,7 +193,7 @@ fn choice_is_held_until_five_seconds_toast_until_four_and_half() {
     assert_eq!(key.asker, crate::owner::Owner::Pages.asker());
     assert_eq!(key.number, 1);
     assert_eq!(ask, expected(FIRST, CHOICE, fixtures::PROJECT));
-    assert!(!pages.needs().held(FIRST));
+    assert!(!pages.needs().held(needs::Subject::Object(FIRST)));
     assert_eq!(lines(&pages).len(), 1);
     assert_eq!(pages::next_deadline(&pages), None);
     assert!(fire(&mut pages, SECOND_HOLD).is_empty());
@@ -218,8 +218,8 @@ fn undo_restores_the_card_in_place_and_never_sends() {
     for (mut pages, object) in answer_fixtures() {
         add(&mut pages, SECOND, fixtures::PROJECT);
         choose(&mut pages, 0, object);
-        assert!(pages.needs().held(object));
-        act(&mut pages, BEFORE_HOLD, Act::Undo { object });
+        assert!(pages.needs().held(needs::Subject::Object(object)));
+        act(&mut pages, BEFORE_HOLD, Act::Undo { subject: needs::Subject::Object(object) });
         assert!(open(&pages).contains(&object));
         assert!(open(&pages).contains(&SECOND));
         assert!(lines(&pages).is_empty());
@@ -233,9 +233,9 @@ fn undo_restores_the_card_in_place_and_never_sends() {
 fn undo_at_the_deadline_cannot_retract_the_answer() {
     let mut pages = fixture();
     choose(&mut pages, 0, FIRST);
-    act(&mut pages, HOLD_DUE, Act::Undo { object: FIRST });
+    act(&mut pages, HOLD_DUE, Act::Undo { subject: needs::Subject::Object(FIRST) });
     assert_eq!(sent(&mut fire(&mut pages, HOLD_DUE)).1, expected(FIRST, CHOICE, fixtures::PROJECT));
-    act(&mut pages, SECOND_HOLD, Act::Undo { object: FIRST });
+    act(&mut pages, SECOND_HOLD, Act::Undo { subject: needs::Subject::Object(FIRST) });
     assert_eq!(lines(&pages).len(), 1);
 }
 #[test]
@@ -248,7 +248,10 @@ fn reply_trims_words_and_sends_the_full_answer() {
         assert_eq!(lines(&pages)[0].label, Label::Reply(Box::from(*b"Full reply")));
         assert_eq!(
             pages.needs().toast(),
-            Some(&Toasted::Answered { object, label: Label::Reply(Box::from(*b"Full reply")) })
+            Some(&Toasted::Answered {
+                subject: needs::Subject::Object(object),
+                label: Label::Reply(Box::from(*b"Full reply"))
+            })
         );
         for card in pages.inbox.as_mut().unwrap().cards.iter_mut() {
             if let Some(c::ReadValue::PersonTask(task)) = &mut card.page {
@@ -291,7 +294,7 @@ fn blank_reply_keeps_the_form_and_sends_nothing() {
 fn undo_reply_restores_its_words_on_the_card() {
     let mut pages = fixture();
     reply(&mut pages, b"My answer");
-    act(&mut pages, BEFORE_HOLD, Act::Undo { object: FIRST });
+    act(&mut pages, BEFORE_HOLD, Act::Undo { subject: needs::Subject::Object(FIRST) });
     assert_eq!(pages.inbox().unwrap().cards.get(0).unwrap().words.as_ref().unwrap().bytes(), b"My answer");
     assert!(fire(&mut pages, HOLD_DUE).is_empty());
 }
@@ -316,7 +319,7 @@ fn two_choices_have_separate_deadlines_and_ordered_keys() {
     choose(&mut pages, SECOND_CHOICE, SECOND);
     let first = sent(&mut fire(&mut pages, HOLD_DUE));
     assert_eq!(first.1, expected(FIRST, CHOICE, fixtures::PROJECT));
-    assert!(pages.needs().held(SECOND));
+    assert!(pages.needs().held(needs::Subject::Object(SECOND)));
     assert_eq!(pages::next_deadline(&pages), Some(Time::ZERO.saturating_add(Duration::from_millis(5500))));
     let second = sent(&mut fire(&mut pages, SECOND_HOLD));
     assert_eq!(second.1, expected(SECOND, CHOICE, fixtures::PROJECT));
@@ -438,7 +441,7 @@ fn at_clears_on_answer_later_or_leaving_and_missing_falls_back() {
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
         FIRST
     );
-    act(&mut pages, 0, Act::Undo { object: SECOND });
+    act(&mut pages, 0, Act::Undo { subject: needs::Subject::Object(SECOND) });
     assert_eq!(
         pages.needs().shown(pages.inbox().unwrap(), &crate::forge::approvals::Approvals::default()).unwrap().object(),
         FIRST
@@ -473,7 +476,8 @@ fn answered_windows_exclude_the_edge_and_filter_project_in_order() {
     choose(&mut pages, SECOND_CHOICE, SECOND);
     let mut objects = List::with_capacity(CAPACITY);
     for line in &lines(&pages) {
-        objects.push(line.object).unwrap();
+        let needs::Subject::Object(object) = line.subject else { panic!("expected inbox answer") };
+        objects.push(object).unwrap();
     }
     assert_eq!(objects.as_slice(), [FIRST, SECOND]);
     for window in [needs::ANSWERED_ON_HOME, needs::ANSWERED_ON_NEEDS] {
@@ -481,7 +485,7 @@ fn answered_windows_exclude_the_edge_and_filter_project_in_order() {
         let edge = Wall::from_nanos(window.as_nanos());
         assert_eq!(pages.needs().answered(before, window, Some(fixtures::PROJECT)).len(), 1);
         assert!(pages.needs().answered(edge, window, Some(fixtures::PROJECT)).is_empty());
-        assert_eq!(pages.needs().answered(edge, window, None)[0].object, SECOND);
+        assert_eq!(pages.needs().answered(edge, window, None)[0].subject, needs::Subject::Object(SECOND));
     }
 }
 #[test]
@@ -499,7 +503,7 @@ fn signout_and_outofdate_drop_every_session_field_unsent() {
         act(&mut pages, SECOND_HOLD, Act::OpenReply { object: FIRST });
         event(&mut pages, SECOND_HOLD, pages::Event::Link { link });
         assert!(lines(&pages).is_empty());
-        assert!(!pages.needs().held(SECOND));
+        assert!(!pages.needs().held(needs::Subject::Object(SECOND)));
         assert!(!pages.needs().later(THIRD));
         assert!(!pages.needs().replying(FIRST));
         assert_eq!(pages.needs().refused(FIRST), None);
@@ -586,9 +590,9 @@ fn full_answered_evicts_oldest_unheld_and_keeps_held_lines() {
         choose(&mut pages, SECOND_HOLD, object(number));
     }
     assert_eq!(lines(&pages).len(), usize::try_from(CAPACITY).unwrap());
-    assert_eq!(lines(&pages)[0].object, object(1));
+    assert_eq!(lines(&pages)[0].subject, needs::Subject::Object(object(1)));
     assert_eq!(open(&pages).as_ref(), [object(0)]);
-    assert!(pages.needs().held(object(CAPACITY)));
+    assert!(pages.needs().held(needs::Subject::Object(object(CAPACITY))));
 }
 #[test]
 fn all_held_at_capacity_refuses_the_next_answer() {
@@ -598,7 +602,7 @@ fn all_held_at_capacity_refuses_the_next_answer() {
     }
     assert_eq!(lines(&pages).len(), usize::try_from(CAPACITY).unwrap());
     assert_eq!(open(&pages).as_ref(), [object(CAPACITY)]);
-    assert!(!pages.needs().held(object(CAPACITY)));
+    assert!(!pages.needs().held(needs::Subject::Object(object(CAPACITY))));
 }
 #[test]
 fn later_evicts_the_oldest_mark_at_capacity() {
@@ -643,10 +647,10 @@ fn undo_preserves_another_cards_toast() {
     add(&mut pages, SECOND, fixtures::PROJECT);
     choose(&mut pages, 0, FIRST);
     choose(&mut pages, SECOND_CHOICE, SECOND);
-    act(&mut pages, SECOND_CHOICE, Act::Undo { object: FIRST });
+    act(&mut pages, SECOND_CHOICE, Act::Undo { subject: needs::Subject::Object(FIRST) });
     assert_eq!(
         pages.needs().toast(),
-        Some(&Toasted::Answered { object: SECOND, label: Label::Choice(Box::from(CHOICE)) })
+        Some(&Toasted::Answered { subject: needs::Subject::Object(SECOND), label: Label::Choice(Box::from(CHOICE)) })
     );
 }
 #[test]
@@ -1014,7 +1018,7 @@ fn across_count_counts_shared_proposals_once_and_subtracts_a_held_answer() {
             action: crate::Action::Pages(pages::Act::Needs(Act::Choose { object: FIRST, words: Box::from(CHOICE) })),
         },
     );
-    assert!(root.pages().needs().held(FIRST));
+    assert!(root.pages().needs().held(needs::Subject::Object(FIRST)));
     assert_eq!(root.pages().needs().count_across(root.client(), root.forge().approvals()).count, 2);
     assert_eq!(root.pages().needs().count(root.client(), root.forge().approvals(), fixtures::PROJECT).count, 1);
 }
@@ -1154,7 +1158,10 @@ fn reply_past_choice_bound_is_held_whole_for_the_engine() {
                 pages::step(&mut pages, &env, client.client(), pages::Event::Act { act }, &mut out);
             }
             assert!(out.is_empty());
-            assert!(pages.needs().held(object), "{object:?}: reply opened explicitly: {explicitly_open}");
+            assert!(
+                pages.needs().held(needs::Subject::Object(object)),
+                "{object:?}: reply opened explicitly: {explicitly_open}"
+            );
             let (_, ask) = sent(&mut fire(&mut pages, HOLD_DUE));
             let sent = c::Text::new(words.clone(), limits.client.domain.long_text).unwrap();
             let on = if object == FIRST {
@@ -1225,11 +1232,11 @@ fn a_choice_pressed_while_the_inbox_reads_again_is_held_and_sent() {
         refresh_page(&mut root, handle, question);
         let choose = Act::Choose { object: FIRST, words: Box::from(CHOICE) };
         root_act(&mut root, 0, choose.clone());
-        root_act(&mut root, 0, Act::Undo { object: FIRST });
+        root_act(&mut root, 0, Act::Undo { subject: needs::Subject::Object(FIRST) });
         fixtures::inbox_entries(&mut root, watch, refresh_rows());
         let out = root_act(&mut root, 0, choose);
         assert!(out.is_empty(), "{out:?}");
-        assert!(root.pages().needs().held(FIRST), "choice during refresh at {filter:?}");
+        assert!(root.pages().needs().held(needs::Subject::Object(FIRST)), "choice during refresh at {filter:?}");
         assert!(root_fire(&mut root, BEFORE_HOLD).is_empty());
         assert_eq!(sent(&mut root_fire(&mut root, HOLD_DUE)).1, expected(FIRST, CHOICE, fixtures::PROJECT));
         assert!(root_fire(&mut root, SECOND_HOLD).is_empty());
@@ -1270,12 +1277,12 @@ fn later_reply_undo_choose_sends_the_choice_once() {
     let mut pages = fixture();
     act(&mut pages, 0, Act::Later { object: FIRST });
     reply(&mut pages, b"Reply words");
-    act(&mut pages, SECOND_CHOICE, Act::Undo { object: FIRST });
+    act(&mut pages, SECOND_CHOICE, Act::Undo { subject: needs::Subject::Object(FIRST) });
     choose(&mut pages, SECOND_CHOICE, FIRST);
     // A late completion for an earlier send cannot take a new held line.
     outcome(&mut pages, Key { asker: crate::owner::Owner::Pages.asker(), number: 1 }, Outcome::Lost);
     assert!(fire(&mut pages, HOLD_DUE).is_empty());
-    assert!(pages.needs().held(FIRST));
+    assert!(pages.needs().held(needs::Subject::Object(FIRST)));
     assert_eq!(sent(&mut fire(&mut pages, SECOND_HOLD)).1, expected(FIRST, CHOICE, fixtures::PROJECT));
     assert!(fire(&mut pages, SECOND_HOLD + HOLD_DUE).is_empty());
 }
@@ -1292,7 +1299,7 @@ fn a_refused_choice_or_full_session_says_the_answer_was_not_sent() {
         [(&mut cue, FIRST, 0), (&mut full, object(CAPACITY), usize::try_from(CAPACITY).unwrap())]
     {
         assert_eq!(lines(pages).len(), count);
-        assert!(!pages.needs().held(object));
+        assert!(!pages.needs().held(needs::Subject::Object(object)));
         assert_eq!(pages.needs().toast(), Some(&Toasted::NotSent));
     }
     assert!(fire(&mut cue, HOLD_DUE).is_empty());
@@ -1328,7 +1335,7 @@ fn a_kilobyte_pasted_is_sent_whole() {
     let (mut pages, root, limits) = composer_reply(words.clone());
     assert_eq!(composer_words(&pages), &*words);
     composer_act(&mut pages, &root, &limits, pages::Act::Needs(Act::SendReply { object: FIRST }));
-    assert!(pages.needs().held(FIRST));
+    assert!(pages.needs().held(needs::Subject::Object(FIRST)));
     let c::Ask::Answer { on: c::AnswerOn::Question { words: sent, .. }, .. } = sent(&mut fire(&mut pages, HOLD_DUE)).1
     else {
         panic!("reply")
@@ -1346,7 +1353,7 @@ fn a_paste_past_the_bound_stays_and_sends_nothing() {
             composer_act(&mut pages, &root, &limits, pages::Act::Needs(Act::SendReply { object: FIRST })).is_empty()
         );
         assert!(lines(&pages).is_empty());
-        assert!(!pages.needs().held(FIRST));
+        assert!(!pages.needs().held(needs::Subject::Object(FIRST)));
         assert_eq!(pages.needs().toast(), None);
         assert_eq!(composer_words(&pages), &*words);
         assert_eq!(
@@ -1357,7 +1364,7 @@ fn a_paste_past_the_bound_stays_and_sends_nothing() {
         composer_act(&mut pages, &root, &limits, pages::Act::CardWords { object: FIRST, words: Box::from(*b"short") });
         assert_eq!(pages.needs().reply_beyond, 0);
         composer_act(&mut pages, &root, &limits, pages::Act::Needs(Act::SendReply { object: FIRST }));
-        assert!(pages.needs().held(FIRST));
+        assert!(pages.needs().held(needs::Subject::Object(FIRST)));
         assert_eq!(sent(&mut fire(&mut pages, HOLD_DUE)).1, expected(FIRST, b"short", fixtures::PROJECT));
     }
 }
@@ -1723,7 +1730,11 @@ fn stop_fixture(
                 .unwrap(),
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+        let bytes = wire::setting_answer(&w::SettingAnswer {
+            files: List::with_capacity(0),
+            revision: None,
+            value: Some(writer.finish()),
+        });
         super::welcome::up(
             &mut root,
             jig_client::Up::ReadDone {
@@ -1847,7 +1858,11 @@ fn stop_show_elsewhere(root: &mut crate::Domain) {
         usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
     );
     classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-    let record = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+    let record = wire::setting_answer(&w::SettingAnswer {
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(writer.finish()),
+    });
     ways::told(
         &mut root.forge,
         Time::ZERO,
@@ -1943,7 +1958,7 @@ fn stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact() {
         ("answer", Closing::Needs(Act::Choose { object: FIRST, words: Box::from(CHOICE) }), None),
         ("terminal answer", Closing::AnswerWords(FIRST), None),
         ("later", Closing::Needs(Act::Later { object: FIRST }), None),
-        ("undo", Closing::Needs(Act::Undo { object: FIRST }), None),
+        ("undo", Closing::Needs(Act::Undo { subject: needs::Subject::Object(FIRST) }), None),
         ("leave", Closing::Leave(chats()), None),
     ] {
         let mut fixture = stop_fixture(true, reach, true, true, None);
@@ -1994,7 +2009,7 @@ fn stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact() {
         assert!(fixture.root.pages().stop_asking().unwrap().busy());
         assert!(stop_sent(&stop_act(&mut fixture.root, apply)).is_empty(), "one request while out");
         let table = Classes {
-            items: Box::new([Item { subject, words: Box::default(), class: Class::Decide }]),
+            items: Box::new([Item { subject, words: Box::default(), class: Class::Decide, act: None }]),
             sets: Box::default(),
         };
         let mut items = List::with_capacity(1);
@@ -2048,7 +2063,7 @@ fn stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact() {
             Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(answer))),
         );
         assert!(fixture.root.pages().stop_asking().is_none());
-        assert!(!fixture.root.pages().needs().held(FIRST), "the current need still waits");
+        assert!(!fixture.root.pages().needs().held(needs::Subject::Object(FIRST)), "the current need still waits");
         if owner {
             assert_eq!(fixture.root.forge().classes(fixtures::PROJECT), Some(&table));
         }

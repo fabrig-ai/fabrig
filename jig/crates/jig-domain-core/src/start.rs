@@ -27,7 +27,7 @@ pub(crate) struct Script {
     at: Wall,
     sequence: u64,
     waiting: Option<Continuation>,
-    pub(crate) held: crate::Queue<crate::Request>,
+    pub(crate) held: crate::Queue<crate::Output>,
     waiting_tasks: crate::Queue<tasks::Request>,
     pub(crate) sweep: crate::Queue<people::Stored>,
     port: port::State,
@@ -104,7 +104,7 @@ impl Core {
     }
 
     /// Begin the start once, capturing the expiry instant before loading.
-    pub fn start_begin(&mut self, pending: bool, at: Wall) -> Action {
+    pub(crate) fn start_begin(&mut self, pending: bool, at: Wall) -> Action {
         assert!(!self.start.consumed, "the start begins before input once");
         self.start_input();
         self.people.start_restore(at);
@@ -144,7 +144,7 @@ impl Core {
     }
 
     /// Retain the first externally discovered missing obligation for the Link pass.
-    pub fn start_missing(&mut self, record: Key, target: Key) {
+    pub(crate) fn start_missing(&mut self, record: Key, target: Key) {
         self.start_input();
         assert!(self.start.phase.is_some(), "missing link belongs to the start");
         if self.start.missing.is_none() {

@@ -5,14 +5,14 @@ use jig_core_world::{
     fixtures, peers,
     world::{Boot, Setup, World},
 };
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::application;
-use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::{self as core, settings as s};
-use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn configured(count: u32) -> (root::Config, root::Limits) {
@@ -54,7 +54,7 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "catalogue start refused: {:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -115,20 +115,22 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn versions(world: &World) -> usize {
     world
@@ -146,7 +148,10 @@ fn a_set_model_is_in_the_next_tasks_charter_with_no_charter_change() {
     let value = added(&world, 33);
     apply(&mut world, signed, set(value.clone()));
     assert_eq!(world.domain.settings().charter(1), Some(&original));
-    assert_eq!(world.domain.core_mut().charter(1).expect("resolution").policy.alternatives.as_ref(), &[value.model]);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("resolution").policy.alternatives.as_ref(),
+        &[value.model]
+    );
     host(&mut world);
     let me = frame(&mut world, signed);
     assert!(me.projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 32));
@@ -168,7 +173,7 @@ fn a_task_keeps_the_model_it_has() {
     replacement.model.window -= 1024;
     apply(&mut world, signed, set(replacement));
     apply(&mut world, signed, s::Item { setting: s::Setting::Model(1), edit: s::Edit::Removed });
-    assert_eq!(world.domain.core_mut().charter_of(task).policy.model, original);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task).policy.model, original);
     world.retry_due();
     assert_eq!(world.assigned.as_ref().expect("next run").run.policy.model, original);
     assert_eq!(world.assigned.as_ref().expect("next run").task, task);
@@ -198,8 +203,11 @@ fn a_release_adds_its_new_model_at_the_next_start() {
     assert_eq!(revision(&world, 2, false).head.by, s::Decider::Release);
     assert_eq!(entry(&world, 2).model.name.as_ref(), b"stock-2");
     assert_eq!(versions(&world), 1);
-    assert!(world.domain.core_mut().charter_of(task).policy.alternatives.is_empty());
-    assert_eq!(world.domain.core_mut().charter(1).expect("release resolution").policy.alternatives.len(), 1);
+    assert!(domain_test::core_mut(&mut world.domain).charter_of(task).policy.alternatives.is_empty());
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("release resolution").policy.alternatives.len(),
+        1
+    );
     let signed = sign_in(&mut world);
     host(&mut world);
     assert!(frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 1));
@@ -235,14 +243,17 @@ fn a_prices_change_makes_a_charter_version() {
     assert_eq!(full.domain.settings().newest(), 1);
     let (mut world, signed) = setup(1);
     let task = make(&mut world, signed, None);
-    let original = world.domain.core_mut().charter_of(task).clone();
+    let original = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     let mut value = entry(&world, 1);
     value.model.input_price = 0;
     apply(&mut world, signed, set(value.clone()));
     assert_eq!(versions(&world), 1);
     assert_eq!(world.domain.settings().lookup(s::Setting::Charter(1)).1, Some((false, 2)));
-    assert_eq!(world.domain.core_mut().charter_of(task), &original);
-    assert_eq!(world.domain.core_mut().charter(1).expect("current resolution").policy.model, value.model);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &original);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("current resolution").policy.model,
+        value.model
+    );
 }
 
 #[test]
@@ -258,8 +269,8 @@ fn speeds_and_the_default_speed_version_only_the_charters_that_include_the_model
     config.core.defaults.charters = charters.into_boxed_slice();
     let (mut world, signed) = start_with(config, &limits);
     let task = make(&mut world, signed, None);
-    let original = world.domain.core_mut().charter_of(task).clone();
-    let other = world.domain.core_mut().charter(2).expect("another resolution").clone();
+    let original = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
+    let other = domain_test::core_mut(&mut world.domain).charter(2).expect("another resolution").clone();
     let mut value = entry(&world, 1);
     let model = &mut value.model;
     model.speeds = Box::new([catalogue_fast(model)]);
@@ -267,9 +278,12 @@ fn speeds_and_the_default_speed_version_only_the_charters_that_include_the_model
         apply(&mut world, signed, set(value.clone()));
         assert_eq!(world.domain.settings().lookup(s::Setting::Charter(1)).1, Some((false, revision)));
         assert_eq!(world.domain.settings().lookup(s::Setting::Charter(2)).1, Some((false, 1)));
-        assert_eq!(world.domain.core_mut().charter(1).expect("new resolution").policy.model, value.model);
-        assert_eq!(world.domain.core_mut().charter(2), Some(&other));
-        assert_eq!(world.domain.core_mut().charter_of(task), &original);
+        assert_eq!(
+            domain_test::core_mut(&mut world.domain).charter(1).expect("new resolution").policy.model,
+            value.model
+        );
+        assert_eq!(domain_test::core_mut(&mut world.domain).charter(2), Some(&other));
+        assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &original);
         assert_eq!(versions(&world), 1);
         value.model.speed = Some(b"fast".as_slice().into());
     }
@@ -396,7 +410,7 @@ fn a_withdrawn_model_leaves_the_offer_and_the_resolution() {
         assert!(entry(&world, 1).withdrawn);
         assert_eq!(entry(&world, 1).source, expected);
         assert_eq!(
-            world.domain.core_mut().charter(1).expect("next named model").policy.model.name.as_ref(),
+            domain_test::core_mut(&mut world.domain).charter(1).expect("next named model").policy.model.name.as_ref(),
             b"stock-2"
         );
         assert!(!frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 0));
@@ -439,8 +453,8 @@ fn a_number_no_setting_has_is_a_hole() {
     let (mut world, signed) = setup(2);
     let value = added(&world, 64);
     apply(&mut world, signed, set(value));
-    assert_eq!(world.domain.core_mut().settings.models.len(), 64);
-    assert!(world.domain.core_mut().settings.models[2..63].iter().all(core::Model::is_hole));
+    assert_eq!(domain_test::core_mut(&mut world.domain).settings.models.len(), 64);
+    assert!(domain_test::core_mut(&mut world.domain).settings.models[2..63].iter().all(core::Model::is_hole));
     host(&mut world);
     let me = frame(&mut world, signed);
     assert_eq!(
@@ -484,10 +498,15 @@ fn past_its_bound_a_charter_leaves_models_out() {
     let (config, mut limits) = configured(5);
     limits.core.settings.alternatives = 2;
     let (mut world, signed) = start_with(config, &limits);
-    assert_eq!(world.domain.core_mut().charter(1).expect("bounded resolution").policy.alternatives.len(), 2);
+    assert_eq!(
+        domain_test::core_mut(&mut world.domain).charter(1).expect("bounded resolution").policy.alternatives.len(),
+        2
+    );
     assert_eq!(frame(&mut world, signed).projects.as_slice()[0].left_out, 2);
-    let bytes = core::policy_owned_bytes(&world.domain.core_mut().charter(1).expect("bounded resolution").policy)
-        .expect("run bytes");
+    let bytes = core::policy_owned_bytes(
+        &domain_test::core_mut(&mut world.domain).charter(1).expect("bounded resolution").policy,
+    )
+    .expect("run bytes");
     for (room, alternatives, omitted) in [(bytes, 2, 2), (bytes - 1, 1, 3)] {
         let (mut config, mut limits) = configured(5);
         limits.core.run_bytes = u32::try_from(room).expect("fixture run bound");
@@ -505,7 +524,7 @@ fn past_its_bound_a_charter_leaves_models_out() {
         }]);
         let (mut bounded, owner) = start_with(config, &limits);
         assert_eq!(
-            bounded.domain.core_mut().charter(2).expect("chat resolution").policy.alternatives.len(),
+            domain_test::core_mut(&mut bounded.domain).charter(2).expect("chat resolution").policy.alternatives.len(),
             alternatives
         );
         assert_eq!(frame(&mut bounded, owner).projects.as_slice()[0].left_out, omitted);
@@ -518,13 +537,13 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let value = added(&world, 33);
     let env = world.env().with(world.env().limits.core);
     let mut out = Queue::uncapped();
-    jig_test_domain::test_support::step_core_for_test(
+    core::engine::step(
         world.domain.engine_mut(),
         &env,
         {
             let change =
                 Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
-            core::Event::Act {
+            jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: ReplyTo::new(Token::new(SEED)),
@@ -540,7 +559,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
                 )),
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
-            }
+            })
         },
         &mut out,
     );
@@ -548,14 +567,14 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let mut committed = false;
     while let Some(next) = out.pop() {
         match next {
-            Out::Now(Peer::Application(application::Out::Catalogue { models })) => {
+            core::Request::Now(Peer::Application(application::Out::Catalogue { models })) => {
                 assert!(!committed, "catalogue precedes the revision's commit writes");
                 assert!(models.contains(&value));
                 told += 1;
             }
-            Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Settings(s::Record::Revision {
-                ..
-            })))) => committed = true,
+            core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Settings(
+                s::Record::Revision { .. },
+            )))) => committed = true,
             _ => {}
         }
     }
@@ -571,29 +590,16 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
     apply(&mut world, signed, set(value.clone()));
     let (config, _) = configured(1);
     let env = world.env().with(world.env().limits.core);
-    let mut restored = jig_test_profile::new_core(config.core, &env.limits).expect("restart core");
-    fixtures::phase(&restored.start_begin(false, env.wall), core::start::Phase::LoadCore);
-    for range in core::RestoreRange::LIVE {
-        for (key, row) in &world.store.rows {
-            if let root::Key::Core(key) = key
-                && range.admits(key)
-            {
-                let root::Record::Core(row) = row else { panic!("core row") };
-                assert_ne!(restored.restore(&env, row.clone()), core::Restore::Refused);
-            }
-        }
-    }
-    let mut out = Queue::uncapped();
-    let _action = fixtures::link(&mut restored, &env, &mut out);
+    let engine = jig_test_profile::new_engine(config.core, &env.limits).expect("restart engine");
+    let mut restored = super::start_links::restored(engine, &world, env);
+    restored.link();
     let mut told = 0;
-    while let Some(request) = out.pop() {
-        if let core::Request::Now(now) = request
-            && let core::Now::Application(application::Out::Catalogue { models }) = *now
-        {
+    while let Some(request) = restored.out.pop() {
+        if let core::Request::Now(Peer::Application(application::Out::Catalogue { models })) = request {
             assert!(models.contains(&value));
             told += 1;
         }
     }
     assert_eq!(told, 1);
-    assert_eq!(restored.settings.models[63], value.model);
+    assert_eq!(restored.engine.core().settings.models[63], value.model);
 }

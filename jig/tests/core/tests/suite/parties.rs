@@ -37,6 +37,7 @@ fn batch_world_with(seed: u64, initial: Option<fn(people::PartyIntent) -> people
             limits.core.tasks.project_tasks = 8;
         },
         initial,
+        false,
     )
 }
 fn create(world: &mut World, batch: Box<[people::Member]>) {
@@ -101,10 +102,12 @@ fn a_partys_batch_with_a_dependency_circle_is_refused_naming_its_tasks_in_order(
 fn a_partys_batch_is_refused_while_nobody_holds_its_escalations() {
     let (configuration, limits) = no_holder_fixture(303);
     let mut world = World::new(Setup { seed: 303, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
+        },
+    )));
     create(&mut world, Box::new([people_member(b"first", 20)]));
     assert_eq!(
         world.people_answers.last(),
@@ -656,10 +659,12 @@ fn a_partys_batch_beyond_the_project_ceiling_says_nobody_could_accept() {
 fn a_partys_batch_no_role_may_accept_says_nobody() {
     let (configuration, limits) = jig_core_world::stories::offers::no_acceptor_fixture(322);
     let mut world = World::new(Setup { seed: 322, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
+        },
+    )));
     create(&mut world, Box::new([people_member(b"nobody accepts", 150)]));
     refusal(
         &world,
@@ -731,7 +736,7 @@ fn deleting_a_project_cleans_accepted_party_batches_and_amendments() {
         configuration.core.grants =
             Box::new([people::ActGrant { connector: CONNECTOR, may: Box::new([people::ActKind::RemoveProject]) }]);
         world.restart_with(configuration);
-        world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Application(
+        world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Application(
             jig_core_world::fixtures::deployment_event(
                 CONNECTOR,
                 [71; 16],
@@ -854,10 +859,12 @@ fn a_proposal_beyond_the_project_ceiling_is_refused_naming_nobody() {
 fn a_proposed_batch_is_refused_while_nobody_holds_its_escalations() {
     let (configuration, limits) = no_holder_fixture(336);
     let mut world = World::new(Setup { seed: 336, configuration: Some(configuration), limits, ..Setup::default() });
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
+        },
+    )));
     let sign_in = world.sign_in.expect("member");
     ask_as(
         &mut world,

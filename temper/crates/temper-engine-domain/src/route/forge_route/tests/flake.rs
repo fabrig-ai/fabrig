@@ -11,9 +11,7 @@ fn contract_fixture() -> (Domain, Env<Limits>, u64, forge::ReceiptKey) {
     env.limits.tasks.parameters = 5;
     env.limits.tasks.spec_bytes = 4096;
     let task = context.task;
-    let mut row = change_row(Some(7));
-    row.task = task;
-    row.change.task = task;
+    let mut row = task_change_row(task, Some(7));
     row.repository = adopted(1).provider;
     row.change.last_head = Some(SHA1);
     row.change.gates = Box::new([change::Gate {
@@ -161,9 +159,7 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
 #[test]
 fn an_inbox_repair_verdict_reaches_the_forge_as_a_flake_with_its_words() {
     let (mut domain, env, mut context) = change_start_fixture();
-    let mut row = change_row(Some(7));
-    row.task = context.task;
-    row.change.task = context.task;
+    let mut row = task_change_row(context.task, Some(7));
     row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     context.inbox = Box::new([tasks::Word {
@@ -285,9 +281,7 @@ fn only_landing_repairs_of_a_gate_promising_no_report_offer_the_no_test_choice()
 #[test]
 fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
     let (mut domain, env, mut context) = change_start_fixture();
-    let mut row = change_row(Some(7));
-    row.task = context.task;
-    row.change.task = context.task;
+    let mut row = task_change_row(context.task, Some(7));
     row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     context.inbox = Box::new([tasks::Word {
