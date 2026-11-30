@@ -433,8 +433,29 @@
     marks the card overdue past it as it marks an inbox need (`README.md`,
     4.1);
 
-  then `more`, the rows past the bound. Times are nanoseconds since the
-  epoch. Every client of the party's watches it once, for the session (`../pages/needs-you.md`, 1, *What the client
+  then `more`, the rows past the bound; then `follows`, list 8 with the
+  default empty, last: the follows whose person owner is the watcher
+  and which ask them to start or skip a landing whose change ended
+  without landing (`../../domain/forge/follows.md`, 4, *Its owner is
+  asked*), one row a follow, by project then follow number, each a
+  `FollowNeed`:
+  - `project`, u32; `follow`, u32, its number; `task`, option u64, the
+    follow's task;
+  - `title`, at most 256 bytes, the follow's `follow list` line's head,
+    `follow N: SOURCE BRANCH → TARGET TBRANCH`
+    (`../../domain/forge/follows.md`, 7), cut at 256 bytes with `…`;
+  - `after`, fixed 32, the oldest entry ended without landing, as
+    `FollowEntry.after`; `change`, option u64, its change; `words`, at
+    most 512 bytes, its state's words, its change's result's first line,
+    cut with `…`; `others`, u32, how many more of its entries are ended
+    without landing;
+  - `since`, u64, and `bound`, u64: the follow's owner wait's *since*,
+    as the top keeps it, and the instant it goes overdue, *since* plus
+    `waits.sign_off_ms` (`../../domain/forge/waits.md`, 12), the same
+    while the follow's task is held, when its report names none.
+
+  A stopped follow, with no live task, gives no row. Times are
+  nanoseconds since the epoch. Every client of the party's watches it once, for the session (`../pages/needs-you.md`, 1, *What the client
   keeps*). The engine fills `kind` and `address` from the
   forge's configuration as it does a change's panel's pull request's
   (`served.md`, 2).

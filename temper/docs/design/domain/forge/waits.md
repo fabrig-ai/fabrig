@@ -505,7 +505,10 @@ jig computes (2, 2026-11-30, the draft, 3.2).
   before them, as a held answer is (2), so the task's line names it;
   past its bound the record is the overdue entry the views show (the
   draft, 9), and nothing holds the follow, so the owner's own start or
-  skip is taken at its next step. Its *since* is kept in the top,
+  skip is taken at its next step. A person owner sees it under Needs
+  you, a row of the forge's `approvals` document carrying the record's
+  *since* and bound (`follows.md`, 4, *Its owner is asked*;
+  `../../client/forge/records.md`, 12). Its *since* is kept in the top,
   unstored: a restart starts it again (10). The user's answer,
   2026-11-30: a restart or a skip is a person's decision.
 - **Watching its source has no bound:** waiting for the source's next

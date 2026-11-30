@@ -402,6 +402,44 @@ its own:
 - **In the terminal,** none: its inbox's list stays as it is
   (`../../draft/v0.1.0.md`, section 6).
 
+### 4.2 A follow's owner under Needs you
+
+A follow whose landing's change ended without landing asks its person
+owner to start or skip it (`../../domain/forge/follows.md`, 4, *Its owner
+is asked*): a card under Needs you for that owner alone, a `FollowNeed`
+of the `approvals` document's `follows` (`records.md`, 12), merged with
+the inbox's cards and the approval rows as they are merged (4.1). It
+draws as every other card does, with no look of its own (the user's
+answer, 2026-11-30):
+
+- **Its mono line:** TITLE, the row's `title`, a link to the follow's
+  task where the row names one; " · a follow"; " · " and its age, since
+  the row's `since`; then " · Overdue" once the row's `bound` has passed
+  by the view's clock, as every need's age is marked
+  (`../pages/needs-you.md`, 1); " · later" with it.
+- **Its question:** "Start or skip landing AFTER12?", AFTER12 the row's
+  `after`, its first 12 hexadecimal digits. It is the card's SHORT too.
+- **Its context,** in `.ctx`, in order: "Its change ended without
+  landing: WORDS.", WORDS the row's `words`, the closing "." left out
+  where they end with one; where `others` is above zero, "One more of
+  its landings ended so too." or "N more of its landings ended so too.",
+  N in digits; then "Start it again with `temper ctl follow start
+  --project P N COMMIT`, or skip it with `temper ctl follow skip
+  --project P N COMMIT --reason TEXT`.", P the row's `project` and N its
+  `follow` in digits and COMMIT its `after` whole
+  (`../ctl/tools-acts.md`, 1).
+- **Its acts:** "Open", to the ended change's `Task { task }`, the row's
+  `change`, else the follow's task, and "Later", which marks it as any
+  card is marked (`../pages/README.md`, *What the client keeps*), its key
+  `ObjectKey::Task` of the follow's task. Nothing is answered in the
+  client: the owner's act is `temper ctl`'s, and once it is kept the row
+  goes and the card with it.
+- **On Home,** as an approval's card is (4.1), with no size.
+- **In the terminal's launchpad,** a Needs you row as an approval's is
+  (`../tui/pages/launchpad.md`, 5), its mark "•", its words "TITLE:
+  SHORT", overdue as the row's `bound` says; the terminal's inbox shows
+  none, as for an approval.
+
 ## 5. Holds, in the forge's words
 
 A held change's card (jig's `client/domain/objects.md`, section 5)

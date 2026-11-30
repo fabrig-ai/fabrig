@@ -244,7 +244,8 @@ the newest, and Enter on a chat's row opens it (7, *The list*).
 
 The next section: the term "Needs you" and a row a need, across the
 person's projects, at most five, in Needs you's order (`Session::needs`,
-the inbox's cards then the forge's approvals, those marked later last),
+the inbox's cards then the forge's approvals and follows' asks, those
+marked later last),
 each as the view's `shared::need_prompts` reads it:
 
 - *its mark* (`tui-signal`): "?" for a question, "$" for money, a task
@@ -261,8 +262,9 @@ each as the view's `shared::need_prompts` reads it:
   with no `since`. It is cut with the row's words, from their end;
 - *overdue,* " · overdue" (`tui-signal`) after when it asked, where the
   need's bound is *overdue* and has passed by the view's clock: a card's
-  inbox row's bound, a sign-off's approval row's `bound`
-  (`../../forge/records.md`, 12), every kind of need alike, as Needs
+  inbox row's bound, a sign-off's approval row's `bound`, a follow's
+  owner row's `bound` (`../../forge/records.md`, 12; `../../forge/README.md`,
+  4.2, its mark "•"), every kind of need alike, as Needs
   you's page marks them (`../../pages/needs-you.md`, 1.2; the user's
   answer, 2026-11-30). It is kept whole: the row's words are cut before
   it.
