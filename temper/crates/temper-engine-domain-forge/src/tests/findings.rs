@@ -1,20 +1,21 @@
 //! The owner chain and bounded retained findings (domain/areas.md, 4; findings.md, 9).
 use super::*;
 use crate::findings::findings_filter;
-use crate::settings::{Area, AreaOwner, ProjectAreas};
+use crate::settings::AreaOwner;
 mod escalating;
 mod repairing;
 use skein_lib::List;
 
 #[test]
 fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
-    let areas = ProjectAreas {
-        areas: Box::new([Area {
+    let areas = [
+        AreaInForce {
             name: b"tests".as_slice().into(),
             words: b"C tests".as_slice().into(),
-            owner: AreaOwner::Task(40),
-        }]),
-    };
+            owner: Some(AreaOwner::Task(40)),
+        },
+        AreaInForce { name: b"core".as_slice().into(), words: b"Core".as_slice().into(), owner: None },
+    ];
     let standing = [
         (&AreaOwner::Task(40), Holder::Task(40)),
         (&AreaOwner::Charter(14), Holder::Task(47)),
@@ -23,6 +24,8 @@ fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Charter(14)), &standing), Holder::Task(40));
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Charter(14)), &standing[1..]), Holder::Task(47));
     assert_eq!(owner(None, &areas, None, &standing), Holder::Role(0));
+    assert_eq!(owner(Some(b"core"), &areas, Some(&AreaOwner::Charter(14)), &standing), Holder::Task(47));
+    assert_eq!(owner(Some(b"core"), &areas, None, &standing), Holder::Role(0));
     assert_eq!(owner(Some(b"removed"), &areas, Some(&AreaOwner::Party(7)), &standing), Holder::Party(7));
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Party(8)), &[]), Holder::Role(0));
     assert_eq!(owner(None, &areas, Some(&AreaOwner::Role(9)), &[]), Holder::Role(9));

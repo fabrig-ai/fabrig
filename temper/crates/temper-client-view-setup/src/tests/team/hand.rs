@@ -147,6 +147,23 @@ fn the_hand_sheet_names_choices_fields_errors_and_acts() {
     }
 }
 #[test]
+fn the_hand_sheet_offers_only_existing_areas_when_the_file_holds_them() {
+    for w in [f::words(), f::browser_words()] {
+        let mut facts = areas::facts();
+        let areas = facts.areas.as_mut().unwrap();
+        areas.source = Some(Box::new(temper_client_protocol_wire::v1::FileRevision {
+            number: 4,
+            commit: b"1a2b3c4d5e6f0000111122223333444455556666".as_slice().into(),
+        }));
+        let open = Open::new(f::PROJECT, b"vsr".as_slice().into(), facts, true, None);
+        let (tree, _) = sheet(&open, &w);
+        node(&tree, Role::Choice, b"tests");
+        assert!(f::find(&tree, Role::Choice, b"A new area").is_none());
+        assert!(f::find(&tree, Role::TextField, b"Name").is_none());
+    }
+}
+
+#[test]
 fn stock_choices_show_their_words_and_a_budget_judged_on_press() {
     for w in [f::words(), f::browser_words()] {
         let mut open = Open::new(f::PROJECT, b"vsr".as_slice().into(), areas::facts(), true, None);

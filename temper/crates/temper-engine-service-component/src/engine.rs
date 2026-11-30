@@ -501,6 +501,9 @@ impl Engine {
             }
             root::Fact::ProjectCharters(note) => self.notes.push(crate::Note::ProjectCharters(note)),
             root::Fact::WorkClassesUnreadable(note) => self.notes.push(crate::Note::WorkClassesUnreadable(note)),
+            root::Fact::UnreadableAreas { project, commit } => {
+                self.notes.push(crate::Note::UnreadableAreas { project, commit });
+            }
             root::Fact::ForgeTable { words } => self.notes.push(crate::Note::ForgeTable { words }),
             root::Fact::HeadRefused { task, words } => {
                 self.notes.push(crate::Note::HeadRefused { task, words });

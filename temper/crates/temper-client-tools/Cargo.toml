@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 temper-charter-set.workspace = true
+temper-client-tools-history.workspace = true
 temper-client-tools-jig.workspace = true
 skein-push.workspace = true
 settings-form.workspace = true

@@ -20,7 +20,7 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         }
         In::Period { project, .. } => Some(*project),
         In::MoveRecipes { .. }
-        | In::Charters(_)
+        | In::Charters { .. }
         | In::Act { .. }
         | In::StartRecurring { .. }
         | In::PersonTask { .. }

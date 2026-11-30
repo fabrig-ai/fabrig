@@ -1,18 +1,22 @@
-//! History's text and JSON (temper/docs/design/domain/landing-history.md, 5.1).
-use crate::{
-    jig::{
-        self,
-        render::{self, Text},
-    },
-    root::Limits,
-};
+//! History's text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2).
+#![no_std]
+#![forbid(unsafe_code)]
+extern crate alloc;
+
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1 as w;
-pub(super) fn page(query: &w::HistoryRead, page: &w::HistoryPage, json: bool, limits: &Limits) -> jig::Printed {
+use temper_client_tools_jig::jig::{
+    self,
+    render::{self, Text},
+};
+
+/// Print a page, or refuse a result that exceeds the selected format's bound.
+#[must_use]
+pub fn page(query: &w::HistoryRead, page: &w::HistoryPage, json: bool, limits: &jig::Limits) -> jig::Printed {
     let stdout = if json {
-        let bounds = JsonLimits { depth: 12, length: u32::try_from(limits.tools.result_bytes).expect("result bound") };
+        let bounds = JsonLimits { depth: 12, length: u32::try_from(limits.result_bytes).expect("result bound") };
         let mut measure = Encoder::measure(&bounds);
         page_json(page, &mut measure);
         let Ok(size) = measure.measured() else { return render::failure(b"result limit", true, 1) };
@@ -22,7 +26,7 @@ pub(super) fn page(query: &w::HistoryRead, page: &w::HistoryPage, json: bool, li
     } else {
         let mut measure = Text::measure();
         page_text(query, page, &mut measure);
-        if measure.structural() > usize::try_from(limits.tools.text).expect("text bound") {
+        if measure.structural() > usize::try_from(limits.text).expect("text bound") {
             return render::failure(b"result limit", false, 1);
         }
         let mut out = Text::writing_exact(measure);
@@ -108,7 +112,9 @@ fn command(query: &w::HistoryRead, after: Option<&[u8; 17]>, out: &mut Text) {
         out.put(&hex(after));
     }
 }
-pub(super) fn gone(query: &w::HistoryRead, gone: &w::HistoryGone, json: bool) -> jig::Printed {
+/// Print the cursor refusal and the command to read the history again.
+#[must_use]
+pub fn gone(query: &w::HistoryRead, gone: &w::HistoryGone, json: bool) -> jig::Printed {
     let mut measure = Text::measure();
     gone_text(query, gone, &mut measure);
     let mut out = Text::writing_exact(measure);
@@ -521,6 +527,7 @@ fn after_verdict(value: &w::HistoryAfterVerdict) -> &'static [u8] {
     }
 }
 #[expect(clippy::too_many_lines, reason = "each history kind prints its named fields")]
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 fn fields(what: &w::HistoryWhat, out: &mut Fields<'_>) {
     match what {
         w::HistoryWhat::Ready

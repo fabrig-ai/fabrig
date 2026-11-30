@@ -177,8 +177,19 @@ pub(super) fn landed(world: &mut World, task: u64) -> forge_top::ChangeRow {
     panic!("prepared change not landed: {:?}", change_row(world, task).change.state)
 }
 
+fn assert_head_workspace(world: &World, job: &host::JobAssignment, row: &forge_top::ChangeRow, tip: u64) {
+    let workspace = world.job_workspaces.get(&job.run.raw()).expect("head job has workspace items");
+    let [repository] = workspace.repositories.as_ref() else { panic!("head job needs exactly one repository") };
+    assert_eq!(repository.provider, row.repository);
+    assert_eq!(repository.push.as_deref(), Some(row.branch.as_ref()));
+    assert_eq!(repository.expected, Some(translate::commit(tip)));
+    assert_eq!(repository.start, engine::ForgeStart::Commit(translate::commit(tip)));
+    assert!(repository.prefixes.is_empty() && repository.copy.is_none() && workspace.documents.is_none());
+    assert_eq!(job.workspace.expect("head job has a workstream").workstream, row.task);
+}
+
 #[test]
-fn a_prepared_goal_waits_for_kind_5_then_lands_only_its_prepared_head() {
+fn a_prepared_goal_assigns_a_pinned_head_job_then_lands_its_head() {
     let (mut world, goal, source) = goal(false, false);
     let previous = branch_tip(&mut world, &source);
     let tip = world.worker_commit(previous, b".goal/plan", b"own plan");
@@ -189,13 +200,14 @@ fn a_prepared_goal_waits_for_kind_5_then_lands_only_its_prepared_head() {
     let (_, kind) = wait_delegated(&mut world, task);
     assert_eq!(kind, change::Delegate::Head { before: translate::commit(tip) });
     let row = change_row(&world, task);
-    let own = row.branch;
+    let own = row.branch.clone();
     assert_eq!((row.pull, row.change.last_head), (None, None));
     assert_eq!((row.source_head, row.prepared_base), (Some(translate::commit(tip)), Some(translate::commit(base))));
     assert_eq!(branch_tip(&mut world, &own), tip);
     assert!(world.jobs.is_empty(), "an older worker gets no head job");
     head_worker(&mut world, false, false);
     let job = next_job(&mut world);
+    assert_head_workspace(&world, &job, &row, tip);
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).unwrap();
     let source_hex = forge_top::commit_text(&translate::commit(tip));
     let base_hex = forge_top::commit_text(&translate::commit(base));
@@ -222,6 +234,113 @@ fn a_prepared_goal_waits_for_kind_5_then_lands_only_its_prepared_head() {
     assert!(!reads.iter().any(|(_, read)| *read == Read::Checks { commit: translate::commit(tip) }));
     assert_eq!(branch_tip(&mut world, &source), tip);
     world.close();
+}
+
+#[test]
+fn a_released_head_job_replans_its_workspace_from_the_stored_change() {
+    const WHY: &[u8] = b"head repository count";
+    let (mut world, goal, source) = goal_after(false, false, Some(forge_top::DotGoal::Goal), adopt_context);
+    assert_eq!(goal.workspace.repositories.len(), 2, "the goal also reads a context repository");
+    let tip = branch_tip(&mut world, &source);
+    let task = made(&mut world, &goal, &source, None);
+    head_worker(&mut world, false, false);
+    let (child, _) = wait_delegated(&mut world, task);
+    let mut last_attempt = 0;
+    for _ in 0..=world.env.limits.tasks.retries.permanent.retries {
+        let job = next_job(&mut world);
+        assert_eq!(job.run.raw(), child);
+        last_attempt = job.attempt.raw();
+        let answer = host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start { why: WHY.into() }));
+        let event = world.protocol.answer_job(CHANNEL, child, last_attempt, answer);
+        world.send(event);
+    }
+    for _ in 0..STEPS {
+        if matches!(live_task(&world, child).phase, tasks::Phase::Held { .. }) {
+            break;
+        }
+        world.tick();
+    }
+    let stored = live_task(&world, child).clone();
+    let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), source: Some(account), .. } =
+        &stored.phase
+    else {
+        panic!("head job held after its refusals: {:?}", stored.phase);
+    };
+    assert!(matches!(account.as_ref(), tasks::HoldSource::Preparation { words } if words.as_ref() == WHY));
+    assert!(stored.spec.parameters.is_empty(), "the stored job has no resource parameter");
+    restart(&mut world);
+    assert_eq!(live_task(&world, child).phase, stored.phase);
+    world.sign_in();
+    head_worker(&mut world, false, false);
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(95)),
+                sign_in: world.signed_in.expect("owner signed in"),
+                key: [95; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: child, revision: stored.revisions.hold, again: None },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    let job = next_job(&mut world);
+    assert_eq!(job.run.raw(), child);
+    assert!(job.attempt.raw() > last_attempt);
+    let row = change_row(&world, task);
+    assert_head_workspace(&world, &job, &row, tip);
+    let head = initial_head(&mut world, &job, &row.branch, tip);
+    ended(&mut world, &job);
+    assert_eq!(landed(&mut world, task).result.head, Some(translate::commit(head)));
+    world.close();
+}
+
+fn adopt_context(world: &mut World) {
+    const REMOTE: &[u8] = b"org/context";
+    fake::repository(
+        &mut world.fake,
+        &world.fake_env.limits,
+        raw::Setup {
+            id: 3,
+            name: REMOTE.into(),
+            default: b"main".as_slice().into(),
+            tree: Box::new([]),
+            labels: Box::new([]),
+            workflows: Box::new([]),
+            protection: None,
+            hooked: false,
+            checks: raw::Checks {
+                cues: Box::new([]),
+                contexts: Box::new([]),
+                latency_min: Duration::ZERO,
+                latency_max: Duration::ZERO,
+                silent: 0,
+                passes: 1000,
+                reruns: 0,
+                cue: None,
+            },
+        },
+    );
+    fake::grant(&mut world.fake, REMOTE, 1, raw::Permission::Admin);
+    let mut adoption = temper_engine_domain_world::fixtures::adoption(1);
+    adoption.name = b"context".as_slice().into();
+    adoption.role = forge_top::Role::Context;
+    adoption.home = false;
+    world.adopted.clear();
+    world.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: people::ApplicationScope::Project(1),
+        reply_to: ReplyTo::new(Token::new(94)),
+        sign_in: world.signed_in.expect("owner signed in"),
+        key: [94; 16],
+        digest: [94; 32],
+        carried: None,
+        request: engine::Application::Forge(forge_top::Ask::Adopt(adoption)),
+    }));
+    world.until(Until::Adopted);
+    assert!(matches!(world.adopted.as_slice(), [forge_top::ApplicationOutcome::Adopted(_)]), "{:?}", world.adopted);
+    world.until(Until::ForgeReplies);
 }
 
 #[test]

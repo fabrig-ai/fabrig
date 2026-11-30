@@ -1322,10 +1322,20 @@ pub(crate) fn run_workspace(
         },
         None => None,
     };
+    let head_before = match inherited {
+        Some((_, forge_change::Delegate::Head { before })) => Some(before),
+        Some(_) | None => None,
+    };
+    if context.executor == (tasks::Executor::Job { kind: forge::HEAD_KIND }) && head_before.is_none() {
+        return None;
+    }
     let adopted = match inherited {
         Some((row, _)) => domain.forge.repository(row.repository),
         None => domain.forge.home(context.project),
     };
+    if head_before.is_some() && adopted.is_none() {
+        return None;
+    }
     let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
     if let Some(repository) = adopted {
         include_repository(&mut selected, repository)?;
@@ -1355,11 +1365,14 @@ pub(crate) fn run_workspace(
             include_repository(&mut selected, &repository)?;
         }
     }
-    let context_repositories =
-        domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
-    for provider in &context_repositories {
-        let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
-        include_repository(&mut selected, &repository)?;
+    // The head job checks out its change's repository alone (worker/jobs.md, 2).
+    if head_before.is_none() {
+        let context_repositories =
+            domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
+        for provider in &context_repositories {
+            let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
+            include_repository(&mut selected, &repository)?;
+        }
     }
     let mut workspace_bytes = 0_u64;
     let mut repositories = List::with_capacity(env.limits.forge.resources_per_task);
@@ -1477,7 +1490,13 @@ pub(crate) fn run_workspace(
             writes.push(authority::Write { effect, held: authority::Writer::Task }).ok()?;
             names.push(name).ok()?;
         }
-        repositories.push(workspace_repository(item, push, save)?).ok()?;
+        let mut checkout = workspace_repository(item, push, save)?;
+        if let Some(before) = head_before {
+            checkout.push.as_ref()?;
+            checkout.expected = Some(before);
+            checkout.save = None;
+        }
+        repositories.push(checkout).ok()?;
     }
     let documents =
         documents::workspace(domain, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
@@ -4274,7 +4293,16 @@ fn outputs_judging(
                 super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
-            forge::Request::SaveTemperRevision { row, moved } => {
+            forge::Request::UnreadableAreas { project, commit } => {
+                super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
+            }
+            forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+                if let Some(areas) = old_areas {
+                    let project = row.project;
+                    let before = super::findings::open_holders(domain, project, &areas);
+                    super::findings::owners_changed(domain, env, decision, project, before.as_slice(), out);
+                    forge::findings::mark_findings(project, out);
+                }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
                 }

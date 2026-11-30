@@ -114,16 +114,25 @@ fn clearing_json(cleared: Option<&w::FindingClearing>, out: &mut Encoder) {
     }
 }
 fn list_text(findings: &w::Findings, out: &mut Text) {
+    if let Some(revision) = &findings.areas_from {
+        out.put(b"areas from .temper/areas.toml at ");
+        out.put(crate::settings::short_commit(&revision.commit));
+        out.put(b"\n");
+    }
     for area in &findings.areas {
         out.put(&area.name);
-        out.put(b" owner ");
-        owner(&area.owner, out);
-        out.put(b", held by ");
-        match &area.holder {
-            Some(value) => holder(value, out),
-            None => out.put(b"-"),
+        if let Some(value) = &area.owner {
+            out.put(b" owner ");
+            owner(value, out);
+            out.put(b", held by ");
+            match &area.holder {
+                Some(value) => holder(value, out),
+                None => out.put(b"-"),
+            }
+            out.put(b": ");
+        } else {
+            out.put(b" no owner: ");
         }
-        out.put(b": ");
         out.put(&area.words);
         out.put(b"\n");
     }
@@ -545,7 +554,10 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
         out.key(b"words");
         out.string(&area.words);
         out.key(b"owner");
-        owner_json(&area.owner, out);
+        match &area.owner {
+            Some(value) => owner_json(value, out),
+            None => out.null(),
+        }
         out.key(b"holder");
         match &area.holder {
             Some(value) => held_json(value, out),
@@ -571,6 +583,15 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
     out.array_end();
     out.key(b"cut");
     out.boolean(findings.cut);
+    out.key(b"areas_from");
+    match &findings.areas_from {
+        Some(value) => {
+            out.object_start();
+            crate::settings::revision_json(value, out);
+            out.object_end();
+        }
+        None => out.null(),
+    }
     out.object_end();
 }
 fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {

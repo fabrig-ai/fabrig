@@ -1,4 +1,5 @@
 //! Hand-made reads pin Team's whole-record hand-off (client/pages/team.md, 1).
+mod file;
 mod stock;
 use super::*;
 use crate::pages::team::hand::{self, Act};
@@ -80,12 +81,12 @@ fn fixture(owner: bool, rows: &[(&[u8], w::AreaOwner)]) -> Reads {
             .push(team::Area {
                 name: row.name.clone(),
                 words: row.words.clone(),
-                owner: row.owner.clone(),
+                owner: Some(row.owner.clone()),
                 holder: Some(held),
             })
             .unwrap();
     }
-    areas::send(&mut f, team::Areas { rows: areas, triager: Some(task(52)), holder: holder() });
+    areas::send(&mut f, team::Areas { rows: areas, triager: Some(task(52)), holder: holder(), source: None });
     let settings = f.settings;
     super::super::welcome::deliver(
         &mut f.root,

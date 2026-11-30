@@ -4,7 +4,10 @@ Provisional, 2026-11-28, from `../../draft/ways-charters.md`
 (`../../draft/ways.execution.md`, W3). Which of a project's tasks run by
 the charters its home repository keeps in `.temper/charters/`, how
 temper gives them to jig's core, which review never takes them, and what
-each run records of where its words came from. The mechanism is jig's
+each run records of where its words came from. Revised 2026-11-30 from
+`../../draft/temper-dir-settings.md`, 4.4
+(`../../draft/temper-dir-settings.execution.md`, S2): a project's
+triager takes its words from the newest set at each wake (3). The mechanism is jig's
 (`jig/docs/design/domain/engine/project-charters.md`); a charter file's
 form and the check before it lands are `../../protocol/temper-dir.md`,
 3.3 and 8; the terminal's preview and copy are
@@ -59,6 +62,22 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   (jig's `jig/docs/design/domain/engine/project-charters.md`, 4): a
   change's producer, a goal's agent, a chat, a standing role. Its
   charter is then the one `settings` names, for every figure and grant.
+- **The triager follows the newest set:** `.temper/charters/triager.md`
+  is the project's words for charter 14, the stock's triager, named
+  `triager`, in a charter file's form (`../../protocol/temper-dir.md`,
+  3.3), a charter of the project's set as any. A standing role is made
+  once and lives on, so where any other task keeps the set it was made
+  with for its life, each of the project's live standing tasks whose
+  charter binds by the name `triager` takes the project's newest set as
+  the core takes it (4): its words at each wake after are the newest
+  set's `triager`, or the deployment's where that set holds none, its
+  open session ending so that the next wake starts fresh with them
+  (jig's `jig/docs/design/domain/engine/project-charters.md`, 4,
+  *Following*). Its charter, and with it its models, tools, period,
+  budget and person, stay as it was made; the file's words alone move,
+  so the landing that changed them reaches the triager's next wake. No
+  other kind follows: a standing role of another charter keeps the set it
+  was made with (`../../draft/temper-dir-settings.md`, 4.4).
 - **A charter with no file** runs the deployment's charter, as today,
   for work of no way. A way's own agents never take the stock's text
   (`../../draft/ways-charters.md`, 1): the check before landing holds
@@ -85,6 +104,9 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
     its new tasks run as before; else nothing.
   - Its `source` is the home's name and the first 12 hex digits of the
     revision's commit: ``acme/shop at 1a2b3c4d5e6f``.
+  - Its followers, `triager` alone (3), named with every set the root
+    gives, the empty one included, so a triager left on a set that no
+    longer holds its file returns to the deployment's words.
 - **At a start,** once the core and the forge have restored, the root
   gives the core each project's set where the project's revision holds
   `ways.toml` and its `number` isn't the core's newest for the project,
@@ -163,6 +185,11 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
   `ways.toml`, so no project of it has charters, and every task runs as
   before.
+- **The triager's following** (3) moves no layout: a task's set and its
+  binding are fields its record holds already, and the followers ride
+  with the set into the core in the same decision, never stored. A
+  project whose home holds no `.temper/charters/triager.md` gives its
+  triager the deployment's words, as before.
 
 ## 8. Testing
 
@@ -173,6 +200,13 @@ story crossing the root in temper's world.
   the core their set, `settings` as written or the file's own name; one
   without `ways.toml` gives none, or an empty one after a set; a start
   gives a revision taken before.
+- **The triager follows:** a live triager made before
+  `.temper/charters/triager.md` landed runs by its words at the first
+  wake after the revision that holds it, and by the next words after a
+  second landing changes them, its open session ended between; a
+  revision dropping the file, or `ways.toml`, returns it to the stock's
+  words; its charter, budget and person stay; a standing role of
+  charter 13 keeps the set it was made with.
 - **The binding, end to end:** a change's producer in a project whose
   `implementer.md` landed runs by its words and charter 2's overlay; a
   project without `ways.toml` runs the stock's; a gate's review runs the

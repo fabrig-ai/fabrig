@@ -237,7 +237,7 @@ impl Domain {
             core::Event::Application(application::In::Settling) => self.settling = true,
             core::Event::Application(
                 application::In::Act { .. }
-                | application::In::Charters(_)
+                | application::In::Charters { .. }
                 | application::In::MoveRecipes { .. }
                 | application::In::StartRecurring { .. }
                 | application::In::PersonTask { .. }

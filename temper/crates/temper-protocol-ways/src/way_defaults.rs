@@ -1,11 +1,11 @@
 //! The project's defaults and gate recipes (temper/docs/design/protocol/way-file.md, 6).
 use crate::way_checks::find;
-use crate::way_landing::{landing, landing_fields, patterns, questions};
+use crate::way_landing::{combine_method, landing, landing_fields, patterns, questions};
 use crate::way_names::Place;
 use crate::way_reaches::reaches;
 use crate::way_recipe::gate_names;
 use crate::way_toml::{File, line, member};
-use crate::{DefaultRule, DefaultSet, Defaults, Landing, Name, Recipe};
+use crate::{Combine, DefaultRule, DefaultSet, Defaults, Landing, Name, ProjectCombine, Recipe};
 use alloc::boxed::Box;
 use skein_lib::{List, Set, bytes};
 use skein_toml::{Table, Value};
@@ -32,6 +32,9 @@ pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_va
     if let Some(raw) = file.value(table, b"questions") {
         result.questions = questions(file, raw);
     }
+    if let Some(raw) = file.value(table, b"combine") {
+        result.combine = read_combine(file, raw);
+    }
     let before_sets = file.faults.count();
     if let Some(raw) = file.value(table, b"sets") {
         result.sets = read_sets(file, raw).unwrap_or_default();
@@ -43,6 +46,20 @@ pub(crate) fn defaults(file: &mut File, raw: Value, recipes: &[Recipe], tasks_va
         result.rules = read_rules(file, raw, check_sets, check_gates).unwrap_or_default();
     }
     Some(result)
+}
+
+fn read_combine(file: &mut File, raw: Value) -> Option<ProjectCombine> {
+    let table = file.table(raw, b"combine", b"a table of `main` and `other`")?;
+    file.keys(table, Place::Combine);
+    let main = match file.value(table, b"main") {
+        Some(raw) => combine_method(file, raw, b"combine.main"),
+        None => Some(Combine::Merge),
+    };
+    let other = match file.value(table, b"other") {
+        Some(raw) => combine_method(file, raw, b"combine.other"),
+        None => Some(Combine::Squash),
+    };
+    Some(ProjectCombine { main: main?, other: other? })
 }
 
 fn per_target(file: &mut File, raw: Value, key: &[u8], place: Place) -> Option<Table> {

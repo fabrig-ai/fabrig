@@ -48,7 +48,7 @@ fn findings() -> w::Findings {
             .push(w::AreaRow {
                 name: name.into(),
                 words: name.into(),
-                owner: w::AreaOwner::Task(w::AreaTask { number }),
+                owner: Some(w::AreaOwner::Task(w::AreaTask { number })),
                 holder: Some(w::Holder::Task(w::HolderTask { number })),
             })
             .unwrap();
@@ -60,6 +60,7 @@ fn findings() -> w::Findings {
         cut: false,
         triager: Some(w::AreaOwner::Task(w::AreaTask { number: 52 })),
         holder: w::Holder::Task(w::HolderTask { number: 52 }),
+        areas_from: None,
     }
 }
 

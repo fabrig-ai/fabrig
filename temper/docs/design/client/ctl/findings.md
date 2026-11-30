@@ -32,7 +32,11 @@ read one and its reds after landing".
   `--milestone` take neither each other nor `--state` or `--mine`: a
   usage error, exit 1, naming the flags.
 - **Its text:** the project's areas, a line each, `NAME owner OWNER,
-  held by HOLDER: WORDS`, and its triager's line, then its findings
+  held by HOLDER: WORDS`, `NAME no owner: WORDS` for an area with none,
+  whose findings fall to the triager (`../../domain/areas.md`, section
+  4), headed, where the document has `areas_from`, by
+  `areas from .temper/areas.toml at COMMIT12` (`../forge/records.md`,
+  7), and its triager's line, then its findings
   newest first, a line each: `P/N`, state, kind, severity, area or `-`,
   holder, title, ` · ` between them; a cleared finding's line then
   ends ` · cleared by TIER run N`, and an uncleared one whose tier is no
@@ -41,7 +45,9 @@ read one and its reds after landing".
   was cut.
 - **Its JSON,** the record `findings`: as before, each row with its
   `goal` and `reason`, null where it has none, `cleared`, `{tier,
-  run, at}` or null, and `no_longer_run`, the tier's name or null.
+  run, at}` or null, and `no_longer_run`, the tier's name or null; each
+  area's `owner` null where it has none, and `areas_from`, `{number,
+  commit}` or null.
 
 ## 3. `finding show`
 

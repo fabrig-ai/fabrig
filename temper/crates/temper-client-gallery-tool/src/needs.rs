@@ -630,6 +630,8 @@ fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queu
     );
     record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured classes");
     let document = w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
         files: List::with_capacity(0),
         revision: root.forge().settings_newest(),
         value: Some(writer.finish()),
@@ -673,7 +675,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
     let area = w::AreaRow {
         name: b"view".as_slice().into(),
         words: b"What the person sees".as_slice().into(),
-        owner: w::AreaOwner::Party(w::AreaParty { number: 1 }),
+        owner: Some(w::AreaOwner::Party(w::AreaParty { number: 1 })),
         holder: Some(holder.clone()),
     };
     w::Findings {
@@ -683,6 +685,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         triager: None,
         holder,
         cut: false,
+        areas_from: None,
     }
 }
 fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {

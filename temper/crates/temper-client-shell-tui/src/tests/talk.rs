@@ -362,12 +362,13 @@ fn telling_on_a_roles_talk_files_in_its_area() {
         areas: List::from_boxed(Box::new([f::AreaRow {
             name: b"ports".as_slice().into(),
             words: b"Porting".as_slice().into(),
-            owner: f::AreaOwner::Task(f::AreaTask { number: ROLE }),
+            owner: Some(f::AreaOwner::Task(f::AreaTask { number: ROLE })),
             holder: Some(task.clone()),
         }])),
         triager: None,
         holder: task,
         cut: false,
+        areas_from: None,
     };
     let document = w::Owned {
         owner: w::Owner::Family(w::Family { number: wire::FORGE }),

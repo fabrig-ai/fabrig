@@ -64,8 +64,9 @@ pub use link::{inbox_sender, inbox_words};
 pub use route::{Approval, AskHow, Freshness, Gate, HostDelivery, HostRequest, LandingRule, adopt_repository_part};
 pub use temper_engine_domain_forge::commit_text;
 pub use temper_engine_domain_see::{
-    ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeChecks, SeeGates,
-    SeeLanding, SeeName, SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository, SeeSettings, SeeWords,
+    ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeAreaSource, SeeAreas,
+    SeeChecks, SeeGates, SeeLanding, SeeName, SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository,
+    SeeSettings, SeeWords,
 };
 pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, forge_declaration, landing_stock};
 
