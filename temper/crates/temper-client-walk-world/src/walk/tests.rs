@@ -1,30 +1,22 @@
 use super::*;
 use skein_ui::{Builder, Limits, View};
-use std::{fs, path::Path};
 use temper_client_walk_lines::walk::{self, Roots};
 
 #[test]
-fn moved_journeys_read_and_join_their_scripts_without_a_world() {
-    let client = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/client");
-    let roots = Roots { web: client.join("web/journeys"), tui: client.join("tui/journeys") };
-    for root in [&roots.web, &roots.tui] {
-        let mut directories = fs::read_dir(root)
-            .unwrap_or_else(|why| panic!("{}: {why}", root.display()))
-            .map(|entry| entry.expect("journey directory entry").path())
-            .collect::<Vec<_>>();
-        directories.sort();
-        for directory in directories {
-            if !directory.is_dir() {
-                continue;
-            }
-            let name = directory.file_name().expect("journey name").to_str().expect("UTF-8 journey name");
-            if !walk::moved(&directory).unwrap_or_else(|why| panic!("{name}: {why}")) {
-                continue;
-            }
-            let chain = walk::read(&roots, name).unwrap_or_else(|why| panic!("{name}: {why:?}"));
-            joined_scripts(&chain).unwrap_or_else(|why| panic!("{name}: {why}"));
-        }
-    }
+fn a_sample_moved_chain_joins_its_scripts_root_first() {
+    let sample = skein_scratch::paths::package().join("tests/fixtures/moved");
+    let roots = Roots { web: sample.join("web"), tui: sample.join("tui") };
+    assert!(walk::moved(&roots.tui.join("child")).expect("read the sample header"));
+    let chain = walk::read(&roots, "child").expect("read the sample chain");
+    let joined = joined_scripts(&chain).expect("join the sample scripts").expect("the chain has scripts");
+    let scripts: serde_json::Value = serde_json::from_slice(&joined).expect("joined scripts JSON");
+    assert_eq!(
+        scripts["cued"],
+        serde_json::json!([
+            {"cue": "Sample parent", "turns": ["First reply"]},
+            {"cue": "Sample child", "turns": ["Second reply"]}
+        ])
+    );
 }
 
 const LIMITS: Limits = Limits { nodes: 8, depth: 2, text_per_node: 32, text_bytes: 128, patches: 48, ..Limits::EMPTY };

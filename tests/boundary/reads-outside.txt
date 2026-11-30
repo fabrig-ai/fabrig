@@ -33,12 +33,8 @@ smith-session-world 1
 temper-box 2
 temper-box-kit 1
 temper-client-bundle 1
-temper-client-gallery-tool 1
-temper-client-walk-lines 1
-temper-client-walk-world 1
 temper-codecs-world 13
 temper-engine-domain-world 5
 temper-one-process-world 1
 temper-system-world 7
 temper-twin 1
-temper-twin-tool 3
