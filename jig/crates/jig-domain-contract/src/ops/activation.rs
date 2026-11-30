@@ -221,6 +221,8 @@ pub struct RunContext {
     pub phase: Phase,
     pub revisions: Revisions,
     pub placed: Option<u64>,
+    /// The person who owns `placed`, absent for task-owned holds or no placement.
+    pub placed_person: Option<u64>,
     /// A procedure is idle until this live-task count frees room.
     pub waiting_for_room: Option<LiveRoom>,
     pub due_reason: DueReason,

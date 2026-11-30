@@ -51,7 +51,7 @@ pub(crate) fn forge_reply(
 ) -> Option<Box<procedures::RepairSeed>> {
     let request = domain.fresh_seed_request();
     let answer = reply(domain, env, procedures::Up::Seed { request, ask });
-    let procedures::Ask::Seeded { request: answered, seed } = answer else {
+    let procedures::Ask::Seeded { request: answered, seed, .. } = answer else {
         unreachable!("the seed request answers on the procedures port")
     };
     assert!(answered == request, "the reply names this seed request");

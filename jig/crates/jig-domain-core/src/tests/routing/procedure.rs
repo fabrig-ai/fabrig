@@ -157,6 +157,51 @@ fn procedure_lifecycle_notices_name_the_phase_and_revision_at_each_transition() 
 }
 
 #[test]
+fn a_procedures_placed_hold_notices_name_only_person_owners() {
+    const PARENT: u64 = 1;
+    const TASK: u64 = 2;
+    const PERSON_NUMBER: u64 = 1;
+    const PLACED: u64 = 7;
+    let owners = [
+        (tasks::Owner::Party { person: PERSON_NUMBER }, Some(PERSON_NUMBER)),
+        (tasks::Owner::Task { task: PARENT }, None),
+    ];
+    for (owner, person) in owners {
+        let (mut core, env) = world();
+        let parent = new_row(&core, PARENT, PERIOD, None);
+        drop(make(&mut core, &env, PERSON, Box::new([parent])));
+        let mut procedure = new_row(&core, TASK, tasks::Funder::Task(PARENT), None);
+        procedure.executor = EXECUTOR;
+        drop(make(&mut core, &env, tasks::Party::Task(PARENT), Box::new([procedure])));
+        let held = asks(task(
+            &mut core,
+            &env,
+            tasks::Event::Place {
+                reply_to: ReplyTo::new(REPLY),
+                hold: tasks::PlacedHold {
+                    number: PLACED,
+                    project: 1,
+                    owner,
+                    scope: tasks::Scope::Subtree { task: TASK },
+                    mode: tasks::Mode::Stop,
+                    reason: b"stop this subtree".as_slice().into(),
+                    revision: 1,
+                    placed_at: 0,
+                    lifted: false,
+                    exempt: Box::new([]),
+                },
+            },
+        ));
+        let [procedures::Ask::Held { context }] = held.as_slice() else { panic!("placed by {owner:?}: {held:?}") };
+        assert_eq!((context.task, context.placed, context.placed_person), (TASK, Some(PLACED), person));
+
+        let released = release(&mut core, &env, TASK);
+        let [procedures::Ask::Released { context }] = released.as_slice() else { panic!("released: {released:?}") };
+        assert_eq!((context.task, context.placed, context.placed_person), (TASK, None, None));
+    }
+}
+
+#[test]
 fn a_procedure_step_names_two_children_and_its_question_before_their_notices() {
     const TASK: u64 = 2;
     const PARENT: u64 = 1;

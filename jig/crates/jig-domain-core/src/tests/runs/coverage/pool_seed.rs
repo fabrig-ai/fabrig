@@ -232,13 +232,14 @@ fn a_pool_seed_exchange_returns_the_same_pool_seed_or_refusal_in_this_step() {
         engine::step(&mut engine, &env, input, &mut out);
         let Some(Request::Ask(
             connector,
-            contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }),
+            contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed, delegation }),
         )) = out.pop()
         else {
             panic!("same-step pool seed notification")
         };
         let want = expected.pool_seed(POOL_PROJECT, person);
         assert_eq!((connector, answered, seed.as_deref()), (REPAIR_CONNECTOR, request, want.as_ref()));
+        assert_eq!(delegation, None);
         assert!(out.is_empty(), "a seed opens no ledger itself");
     }
 }

@@ -461,6 +461,54 @@ fn each_connector_is_told_its_live_procedures_after_restore_and_before_catch_up(
     world.opened(); // CatchUp for each; no further restored contexts.
 }
 
+#[test]
+fn a_restored_procedure_context_names_the_person_owning_its_placed_hold() {
+    const TASK: u64 = 2;
+    const PERSON: u64 = 1;
+    const PLACED: u64 = 7;
+    let env = environment();
+    let executor = tasks::Executor::Procedure { connector: FIRST.0, code: 1 };
+    let mut rows = List::uncapped();
+    for mut row in live_rows_with_executors(&env, config(SEED), &[(TASK, executor)]) {
+        if let Record::Tasks(tasks::Stored::Live(task)) = &mut row
+            && task.number == TASK
+        {
+            task.phase = tasks::Phase::Held {
+                was: tasks::Was::Active(tasks::Active::Due),
+                why: tasks::Hold::Placed { hold: PLACED },
+                source: None,
+            };
+            task.placed = Some(PLACED);
+            task.held_since = Some(task.phase_since);
+            task.revisions.hold = 1;
+        }
+        rows.push(row).expect("fixture row room");
+    }
+    rows.push(Record::Tasks(tasks::Stored::PlacedHold(Box::new(tasks::PlacedHold {
+        number: PLACED,
+        project: 1,
+        owner: tasks::Owner::Party { person: PERSON },
+        scope: tasks::Scope::Subtree { task: TASK },
+        mode: tasks::Mode::Stop,
+        reason: b"stop this subtree".as_slice().into(),
+        revision: 1,
+        placed_at: 0,
+        lifted: false,
+        exempt: Box::new([]),
+    }))))
+    .expect("fixture row room");
+    let mut world = World::with_env(env, rows.into_boxed(), 8);
+    world.reach_loaded_restore();
+    world.step(restored(FIRST));
+    let Some(Request::Ask(FIRST, Ask::Procedures(procedures::Ask::Restored { context }))) = world.out.pop() else {
+        panic!("the connector hears the restored procedure context");
+    };
+    assert_eq!((context.task, context.placed, context.placed_person), (TASK, Some(PLACED), Some(PERSON)));
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.linked();
+}
+
 fn restored_contexts(world: &mut World, owner: Connector, tasks: &[u64]) {
     for &task in tasks {
         let Some(Request::Ask(connector, Ask::Procedures(procedures::Ask::Restored { context }))) = world.out.pop()

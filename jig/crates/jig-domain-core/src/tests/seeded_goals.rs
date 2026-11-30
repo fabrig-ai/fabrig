@@ -262,6 +262,37 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
     assert!(expected.repair_seed(1).is_none(), "the new period cannot fund a repair");
     let procedure = expected.procedure_seed(1).expect("a procedure needs no spend");
     assert_engine_seed(&mut engine, &env, Token::new(46), SeedAsk::RepairOrProcedure { project: 1 }, Some(&procedure));
+    let procedure = expected.procedure_seed(1).expect("the same fallback for a delegate seed");
+    assert_engine_seed(
+        &mut engine,
+        &env,
+        Token::new(47),
+        SeedAsk::Delegate { project: 1, owner: u64::MAX },
+        Some(&procedure),
+    );
+}
+
+#[test]
+fn a_delegate_seed_carries_its_live_owners_delegation() {
+    let (mut reference, _) = fixture();
+    let (core, limits) = fixture();
+    let expected = core.tasks.delegation(TASK).expect("live agent owner");
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut engine = Engine::from_core(core);
+    let (seed, delegation) =
+        exchange_seed(&mut engine, &env, Token::new(42), procedures::SeedAsk::Delegate { project: 1, owner: TASK });
+    let seed = seed.expect("funded repair seed");
+    assert_eq!(Some(seed.as_ref()), reference.repair_seed(1).as_ref());
+    assert_eq!(delegation.as_deref(), Some(&expected));
+    let delegation = delegation.expect("live owner's delegation");
+    let number = seed.number();
+    let asked = goal(&delegation, BUDGET);
+    let make = seed
+        .delegate(TASK, &delegation, DECLARED.0, CLOSER.code, asked.spec, asked.contract)
+        .expect("procedure delegate fits the returned delegation");
+    drop(make_goal(&mut engine, &env, make));
+    let row = engine.core().tasks.task(number).expect("procedure delegate admitted");
+    assert_eq!(row.requester, tasks::Party::Task(TASK));
 }
 
 fn assert_engine_seed(
@@ -271,17 +302,31 @@ fn assert_engine_seed(
     ask: procedures::SeedAsk,
     expected: Option<&procedures::RepairSeed>,
 ) {
+    let (seed, delegation) = exchange_seed(engine, env, request, ask);
+    assert_eq!(seed.as_deref(), expected);
+    assert_eq!(delegation, None);
+}
+
+fn exchange_seed(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    request: Token,
+    ask: procedures::SeedAsk,
+) -> (Option<Box<procedures::RepairSeed>>, Option<Box<procedures::DelegationContext>>) {
     let input = Event::Connector(DECLARED, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     assert!(out.len() == 1, "the single reply leaves in this step: {out:?}");
-    let Some(Request::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
-        out.pop()
+    let Some(Request::Ask(
+        connector,
+        contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed, delegation }),
+    )) = out.pop()
     else {
         panic!("seed notification")
     };
-    assert_eq!((connector, answered, seed.as_deref()), (DECLARED, request, expected));
+    assert_eq!((connector, answered), (DECLARED, request));
+    (seed, delegation)
 }
 
 #[test]
