@@ -7,7 +7,6 @@
 use crate::context::{Notice, notice};
 use crate::{
     Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
-    Was,
 };
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
@@ -283,24 +282,6 @@ impl Domain {
                 tracked: row.tracked,
             })
             .expect("one row per live name");
-        }
-        rows.into_boxed()
-    }
-    /// A project's live task facts in task-number order, including their labels.
-    #[must_use]
-    pub fn project_live_tasks(&self, project: u32) -> Box<[jig_domain_contract::settings::Task]> {
-        let mut rows = List::with_capacity(self.names.len());
-        for (_, &id) in &self.names {
-            let row = &self.tasks.get(id).expect("name indexes live task").record;
-            if row.project != project {
-                continue;
-            }
-            match row.phase {
-                Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => {
-                    rows.push(task_fact(row)).expect("one row per live name");
-                }
-                Phase::Closing(_) | Phase::Ended(_) | Phase::Held { was: Was::Closing(_), .. } => {}
-            }
         }
         rows.into_boxed()
     }

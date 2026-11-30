@@ -1,9 +1,10 @@
 //! People and effects facts are taken in the decision that hands them off.
 mod caller;
+mod standing;
 
 use super::*;
 use crate::{CallKey, CoreEvent, Family, Record, RunProof, fresh};
-use jig_domain_contract::settings::{Member, PartyKind, Roster, Task};
+use jig_domain_contract::settings::{Member, PartyKind, Roster};
 use requests::{ApplicationScope, ProjectRole};
 
 const LOCAL_PROJECT: u32 = 3;
@@ -182,7 +183,7 @@ fn with_roster() -> (Engine, Env<Limits>, [Member; 2]) {
     (engine, env, members)
 }
 
-fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Option<effects::ProjectRoster> {
+fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Option<Roster> {
     let mut out = Queue::uncapped();
     engine::step(
         engine,
@@ -203,12 +204,12 @@ fn ask_roster(engine: &mut Engine, env: &Env<Limits>, project: u32) -> Option<ef
 fn the_roster_exchange_answers_in_the_step_with_current_members() {
     let (mut engine, env, members) = with_roster();
     assert_eq!(
-        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap().roster,
+        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap(),
         Roster { scope: LOCAL_PROJECT, members: members.clone().into() }
     );
     save_local(&mut engine, &env, &members[..1]);
     assert_eq!(
-        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap().roster,
+        ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap(),
         Roster { scope: LOCAL_PROJECT, members: members[..1].into() }
     );
 }
@@ -220,22 +221,17 @@ fn the_roster_exchange_has_no_facts_for_unknown_projects() {
 }
 
 const STANDING_CHARTER: u32 = 7;
-const STANDING: u32 = 3;
-const STANDING_EXECUTOR: tasks::Executor = tasks::Executor::Agent { charter: STANDING_CHARTER };
-const EARLIEST: u64 = 2;
-const LATEST: u64 = 3;
-const IN_OTHER_PROJECT: u64 = 4;
-const ALREADY_ENDED: u64 = 5;
 
-fn task_facts_engine() -> (Engine, Env<Limits>) {
+fn local_project_engine(kinds: Box<[crate::settings::Kind]>) -> (Engine, Env<Limits>, Queue<Output>) {
     const PROJECTS: u32 = 2; // The default project and the local one.
-    const TASKS: u32 = 4; // Two standing, one elsewhere, and one to end.
+    const TASKS: u32 = 4; // Two in the same pair, plus another pair or a non-standing task.
     let mut env = environment();
     env.limits.authority.projects = PROJECTS;
     env.limits.people.projects = PROJECTS + 1; // Plus the deployment's roster.
     env.limits.people.people = 2; // The deployment owner and the local project's owner.
     env.limits.tasks.tasks = TASKS;
     env.limits.tasks.project_tasks = TASKS;
+    env.limits.tasks.batch = 2; // The two standing tasks can be made in one decision.
     env.limits.tasks.charters = 2;
     let mut config = config(SEED);
     let seed = &config.seed_projects[0];
@@ -247,77 +243,89 @@ fn task_facts_engine() -> (Engine, Env<Limits>) {
     let mut standing = charter.clone();
     standing.number = STANDING_CHARTER;
     config.defaults.charters = Box::new([charter.clone(), standing]);
-    let declarations = crate::tests::empty_declarations(&config);
-    let mut engine = Engine::new(config, &declarations, &env.limits).unwrap();
-    fixtures::open_core(&mut engine.core, &env);
+    config.kinds = kinds.clone();
+    let mut engine = Engine::new(config, &declarations(), &env.limits).unwrap();
+    let action = engine.core.start_begin(false, env.wall);
+    for kind in &kinds {
+        assert!(
+            crate::tests::connector_step(
+                &mut engine.core,
+                &env,
+                kind.connector,
+                Up::Settings(contract::settings::Up::Defaults { defaults: Box::default(), dropped: Box::new([]) }),
+            )
+            .is_empty()
+        );
+    }
+    let startup = crate::tests::finish_started(&mut engine.core, &env, action);
+    crate::tests::settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
     let identity = sign_in(&mut engine.core, &env, PROJECT_OWNER, OWNER_SESSION, 1);
     save_local(
         &mut engine,
         &env,
         &[Member { number: PROJECT_OWNER, kind: PartyKind::Person, role: people::Role::Owner, identity }],
     );
-    (engine, env)
+    (engine, env, startup)
 }
 
-fn make_standing(core: &mut Core, env: &Env<Limits>, project: u32, funder: tasks::Funder, number: u64) {
-    let mut row = crate::tests::new_row(core, number, funder, None);
-    row.project = project;
-    row.label = STANDING;
-    row.executor = STANDING_EXECUTOR;
-    fixtures::make_batch(core, &env.limits, tasks::Party::Deployment { project }, Box::new([row]));
-}
-
-fn end_standing(core: &mut Core, env: &Env<Limits>, task: u64) {
-    let cancel = tasks::Cancel { task, reason: Box::new([]), grace: None, message: None };
-    for event in [
-        tasks::Event::Cancel {
-            reply_to: ReplyTo::new(OWNER),
-            by: tasks::Party::Deployment { project: LOCAL_PROJECT },
-            operation: cancel,
-        },
-        tasks::Event::EffectsSettled { task },
-        tasks::Event::Settled { task },
-    ] {
-        crate::tests::send_task(core, &env.limits, event);
+fn local_project_name(facts: &contract::settings::Facts) -> Option<&str> {
+    for project in &facts.projects {
+        if project.number == LOCAL_PROJECT {
+            return project.name.as_deref();
+        }
     }
+    panic!("the local project is in the settings facts");
 }
 
 #[test]
-fn the_roster_exchange_carries_only_current_live_project_tasks() {
-    let (mut engine, env) = task_facts_engine();
-    let funder = open_period(&mut engine.core, &env, LOCAL_PROJECT);
-    for number in [LATEST, EARLIEST, ALREADY_ENDED] {
-        make_standing(&mut engine.core, &env, LOCAL_PROJECT, funder, number);
+fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
+    use crate::settings::{Kind, KindScope};
+    use contract::settings;
+    const RENAMED: &str = "Renamed project";
+    let kinds = [DECLARER, EMPTY].map(|connector| Kind {
+        number: u32::from(connector.0),
+        scope: KindScope::Project,
+        connector: connector.0,
+        value_bytes: 8,
+        per_scope: 1,
+        charters: 1,
+    });
+    let (mut engine, env, startup) = local_project_engine(Box::new(kinds));
+    let revision = engine.core.current.newest();
+    let mut before = List::with_capacity(2);
+    for output in &startup {
+        if let Output::Port(Request::Ask(connector, contract::Ask::Settings(settings::Ask::Revision { facts }))) =
+            output
+        {
+            assert_eq!(local_project_name(facts), Some(LOCAL_NAME));
+            before.push(*connector).unwrap();
+        }
     }
-    let elsewhere = open_period(&mut engine.core, &env, PROJECT);
-    make_standing(&mut engine.core, &env, PROJECT, elsewhere, IN_OTHER_PROJECT);
-    end_standing(&mut engine.core, &env, ALREADY_ENDED);
-    crate::tests::send_task(
-        &mut engine.core,
-        &env.limits,
-        tasks::Event::Hold { task: LATEST, why: tasks::Hold::Budget },
+    assert_eq!(before.as_slice(), &[DECLARER, EMPTY]);
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Party(engine::party::In::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(OWNER), sign_in: OWNER_SESSION, key: KEY },
+                ApplicationScope::Project(LOCAL_PROJECT),
+                ops::Op::Rename { name: RENAMED.into() },
+            )),
+            carrying: None,
+            models: Box::new([]),
+        }),
+        &mut out,
     );
-    let earliest = Task {
-        number: EARLIEST,
-        project: LOCAL_PROJECT,
-        label: STANDING,
-        executor: STANDING_EXECUTOR,
-        phase: tasks::Phase::Active(tasks::Active::Due),
-    };
-    let latest = Task {
-        number: LATEST,
-        phase: tasks::Phase::Held {
-            was: tasks::Was::Active(tasks::Active::Due),
-            why: tasks::Hold::Budget,
-            source: None,
-        },
-        ..earliest.clone()
-    };
-    let first = ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap();
-    assert_eq!(first.tasks.as_ref(), &[earliest, latest.clone()]);
-    end_standing(&mut engine.core, &env, EARLIEST);
-    let next = ask_roster(&mut engine, &env, LOCAL_PROJECT).unwrap();
-    assert_eq!(next.tasks.as_ref(), &[latest]);
+    let mut notified = List::with_capacity(2);
+    for request in &out {
+        if let Request::Ask(connector, contract::Ask::Settings(settings::Ask::Revision { facts })) = request {
+            assert_eq!(local_project_name(facts), Some(RENAMED));
+            assert_eq!(facts.against, revision, "a rename does not make a settings revision");
+            notified.push(*connector).unwrap();
+        }
+    }
+    assert_eq!(notified.as_slice(), &[DECLARER, EMPTY]);
 }
 
 fn start_effect(engine: &mut Engine, env: &Env<Limits>, origin: effects::EffectOrigin) -> (Token, Queue<Request>) {

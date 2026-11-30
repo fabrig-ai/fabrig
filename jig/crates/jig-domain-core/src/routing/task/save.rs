@@ -24,6 +24,7 @@ pub(crate) fn save(
         let _retained = core.remember_question(line);
     }
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = &record {
+        crate::effects::standing::saved(core, task, false);
         if let tasks::Phase::Ended(_) = task.phase {
             core.wait_alarms.forget(task.number);
         } else {

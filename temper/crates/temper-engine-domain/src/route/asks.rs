@@ -507,7 +507,7 @@ pub(super) fn connector_ask(
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         )
-        | Ask::Effects(effects::Ask::ProjectRoster { .. })
+        | Ask::Effects(effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. })
         | Ask::Resources(
             resources::Ask::TaskContexts { .. }
             | resources::Ask::TaskHold { .. }

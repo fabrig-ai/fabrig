@@ -302,6 +302,7 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
                 core.start.port.wait = Wait::Restored(connector);
                 let interests = core.tasks.topic_interests(connector.0);
                 out.push(Output::Port(Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
+                crate::effects::standing::restore(core, connector, out);
                 return;
             }
             Phase::Switch => {

@@ -189,10 +189,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
         // These exchanges answer before the caller continues; they advance no other work.
         Event::Connector(connector, Up::Effects(contract::effects::Up::ProjectRoster { request, project })) => {
             let facts = if engine.core.projects.as_slice().contains(&project) {
-                Some(contract::effects::ProjectRoster {
-                    roster: crate::settings::facts::roster(&engine.core, project),
-                    tasks: engine.core.tasks.project_live_tasks(project),
-                })
+                Some(crate::settings::facts::roster(&engine.core, project))
             } else {
                 None
             };

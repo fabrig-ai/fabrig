@@ -37,9 +37,15 @@ pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
             Some(set) => Some(Box::new(set.clone())),
             None => None,
         };
+        #[expect(clippy::manual_map, reason = "step code copies the optional project name without a closure")]
+        let name = match core.project_name(number) {
+            Some(name) => Some(Box::from(name)),
+            None => None,
+        };
         projects
             .push(Project {
                 number,
+                name,
                 open: core.open_project(number),
                 template_overrides: core.template_overrides.get(&number).cloned().unwrap_or_default(),
                 staged_template_overrides,

@@ -206,7 +206,7 @@ fn effects(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
-        effects::Ask::ProjectRoster { .. } => return,
+        effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("infrastructure does not ask for outbox numbers")
         }

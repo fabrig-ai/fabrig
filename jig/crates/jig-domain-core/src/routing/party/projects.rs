@@ -58,6 +58,7 @@ pub(crate) fn rename_request(core: &mut Core, env: &Env<Limits>, routed: &mut Ro
                 value,
             })))));
             core.touch_project_parties(project);
+            crate::settings::facts::revision(core, &env.limits, &mut routed.out);
             decided(&mut routed.work, request, people::Outcome::Renamed { project });
         }
         Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),

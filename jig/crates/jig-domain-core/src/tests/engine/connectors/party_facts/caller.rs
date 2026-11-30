@@ -20,7 +20,7 @@ fn make(core: &mut Core, env: &Env<Limits>, requester: tasks::Party, task: u64, 
 
 fn calling(requester: tasks::Party) -> (Engine, Env<Limits>) {
     const RUN_SPEND: u64 = 10; // The fixture's delegated task budget also covers a run.
-    let (mut engine, env) = task_facts_engine();
+    let (mut engine, env, _) = local_project_engine(Box::new([]));
     let period = open_period(&mut engine.core, &env, LOCAL_PROJECT);
     let funder = match requester {
         tasks::Party::Task(parent) => {
@@ -174,29 +174,4 @@ fn the_next_caller_carries_the_changed_read_mask() {
     let narrow = take_up(&mut engine, &env, NEXT_CALL);
     assert_eq!(wide.tool_families, ToolFamilies { read: WIDE_READ, ..ToolFamilies::JIG });
     assert_eq!(narrow.tool_families, ToolFamilies::JIG);
-}
-
-#[test]
-fn the_next_caller_carries_the_renamed_projects_name() {
-    const RENAMED: &str = "Renamed project";
-    let (mut engine, env) = calling(tasks::Party::Person(PROJECT_OWNER));
-    let before = take_up(&mut engine, &env, FIRST_CALL);
-    let mut out = Queue::uncapped();
-    engine::step(
-        &mut engine,
-        &env,
-        Event::Party(engine::party::In::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(OWNER), sign_in: OWNER_SESSION, key: KEY },
-                ApplicationScope::Project(LOCAL_PROJECT),
-                ops::Op::Rename { name: RENAMED.into() },
-            )),
-            carrying: None,
-            models: Box::new([]),
-        }),
-        &mut out,
-    );
-    let after = take_up(&mut engine, &env, NEXT_CALL);
-    assert_eq!(before.project_name.as_deref(), Some(LOCAL_NAME));
-    assert_eq!(after.project_name.as_deref(), Some(RENAMED));
 }

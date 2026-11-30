@@ -509,11 +509,12 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
     const OTHER_PROJECT: u32 = 2;
     const APP_KIND: u32 = 1;
     const APP_NUMBER: u32 = 1;
+    const OTHER_NAME: &str = "Second project";
     const PERSON_BYTES: u32 = 8; // One big-endian party number in the connector's opaque value.
     let mut configured = application_config();
     configured.kinds[0].scope = KindScope::Project;
     let first = configured.seed_projects[0].clone();
-    let second = SeedProject { number: OTHER_PROJECT, name: Box::from("Second project"), ..first.clone() };
+    let second = SeedProject { number: OTHER_PROJECT, name: Box::from(OTHER_NAME), ..first.clone() };
     configured.seed_projects = Box::new([first, second]);
     let template = Template { resources: Box::default(), ..super::templates::template() };
     configured.defaults.templates = Box::new([template.clone()]);
@@ -556,13 +557,16 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
     assert_eq!(facts.staged.as_ref().unwrap().templates.as_ref(), &[staged]);
     assert_eq!(
         facts.projects.as_ref(),
-        &[MEMBER_PROJECT, OTHER_PROJECT].map(|number| contract::settings::Project {
-            number,
-            open: true,
-            template_overrides: Box::default(),
-            staged_template_overrides: None,
-            charter_set: None,
-            older_charter_sets: Box::new([]),
+        &[(MEMBER_PROJECT, "Project 1"), (OTHER_PROJECT, OTHER_NAME)].map(|(number, name)| {
+            contract::settings::Project {
+                number,
+                name: Some(Box::from(name)),
+                open: true,
+                template_overrides: Box::default(),
+                staged_template_overrides: None,
+                charter_set: None,
+                older_charter_sets: Box::new([]),
+            }
         }),
     );
     assert_eq!(

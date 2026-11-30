@@ -255,7 +255,8 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
     let outstanding = core.judgements.outstanding();
     assert!(outstanding.is_none(), "connector judgements must be answered within their decision: {outstanding:?}");
     if !owed(core) {
-        let out = crate::routing::finish_watches(core, env);
+        let mut out = crate::routing::finish_watches(core, env);
+        super::standing::changed(core, &mut out);
         core.judgements.issued(&out);
         return out;
     }
@@ -339,6 +340,7 @@ pub(crate) fn finish_decision(core: &mut Core, env: &Env<Limits>) -> Queue<Outpu
             out.push(request);
         }
     }
+    super::standing::changed(core, &mut out);
     core.judgements.issued(&out);
     out
 }

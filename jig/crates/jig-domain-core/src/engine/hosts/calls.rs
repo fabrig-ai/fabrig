@@ -155,11 +155,6 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
     let project = delegation.project;
     let tools = core.call_tools(context.executor);
     let tool_families = core.settings.tools;
-    #[expect(clippy::manual_map, reason = "step code copies the project name without a closure")]
-    let project_name = match core.project_name(project) {
-        Some(name) => Some(Box::from(name)),
-        None => None,
-    };
     let creating_offer = match delegation.requester {
         Party::Person(person) => Some(Box::new(core.creating_offer(project, person, limits.tasks.tree_tasks))),
         Party::Task(_) | Party::Deployment { .. } => None,
@@ -171,7 +166,6 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
         delegation,
         tools,
         tool_families,
-        project_name,
         creating_offer,
         roster,
         tail_priority,

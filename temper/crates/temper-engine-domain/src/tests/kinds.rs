@@ -94,6 +94,7 @@ fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
         projects
             .push(Project {
                 number,
+                name: None,
                 open: core.open_project(number),
                 template_overrides: Box::default(),
                 staged_template_overrides: None,
@@ -1997,6 +1998,7 @@ fn a_dependency_cannot_name_a_closed_project() {
     let mut facts = facts(&domain);
     let mut closed = jig_domain_contract::settings::Project {
         number: CLOSED,
+        name: None,
         open: false,
         template_overrides: Box::default(),
         staged_template_overrides: None,

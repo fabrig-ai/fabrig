@@ -33,7 +33,7 @@ const EFFECT_KIND: u16 = 1;
 const KEY: [u8; 16] = [0xf5; 16];
 const CALL: crate::CallKey = crate::CallKey { task: TASK, attempt: 1, completion: 1, position: 0 };
 
-fn declarations() -> [Declaration; 2] {
+pub(super) fn declarations() -> [Declaration; 2] {
     [
         Declaration::empty(EMPTY),
         Declaration {

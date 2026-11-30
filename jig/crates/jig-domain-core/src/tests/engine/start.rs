@@ -199,6 +199,11 @@ impl World {
     }
 
     fn reach_loaded_restore(&mut self) {
+        self.load_to_restore();
+        self.restore(FIRST);
+    }
+
+    fn load_to_restore(&mut self) {
         self.open();
         self.phase(Phase::LoadCore);
         self.page();
@@ -210,7 +215,6 @@ impl World {
         }
         self.phase(Phase::LoadInbox);
         self.page();
-        self.restore(FIRST);
     }
 
     fn reach_sweep(&mut self) {
@@ -381,6 +385,43 @@ fn live_rows_with_tasks(
     rows.push(Record::Tasks(tasks::Stored::Ledger(*core.tasks.funding(task.funder).expect("saved funding"))))
         .expect("fixture row room");
     rows.into_boxed()
+}
+
+#[test]
+fn standing_task_notices_replay_before_the_connector_acknowledges_restore() {
+    use jig_domain_contract::effects;
+    const PROJECT: u32 = 1;
+    const CHARTER: u32 = 1;
+    const FIRST_STANDING: u64 = 2;
+    const SECOND_STANDING: u64 = 3;
+    let mut env = environment();
+    env.limits.tasks.tasks = 3;
+    env.limits.tasks.project_tasks = 3;
+    let members = [FIRST_STANDING, SECOND_STANDING].map(|task| (task, tasks::Executor::Agent { charter: CHARTER }));
+    let mut rows = live_rows_with_executors(&env, config(SEED), &members);
+    for row in &mut rows {
+        if let Record::Tasks(tasks::Stored::Live(task)) = row
+            && task.number >= FIRST_STANDING
+        {
+            task.flags.ended_by = tasks::EndedBy::Standing;
+        }
+    }
+    let mut world = World::with_env(env, rows, 8);
+    world.engine = Engine::new(config(SEED), &super::connectors::declarations(), &world.env.limits).unwrap();
+    world.load_to_restore();
+    world.phase(Phase::RestoreConnector { connector: FIRST.0 });
+    let Some(Request::Ask(FIRST, Ask::Lifecycle(lifecycle::Ask::Restore { .. }))) = world.out.pop() else {
+        panic!("expected restore before its notices");
+    };
+    let notice = world.out.pop();
+    let Some(Request::Ask(connector, Ask::Effects(effects::Ask::StandingTask { project, charter, task }))) = notice
+    else {
+        panic!("expected a standing task at restoration: {notice:?}");
+    };
+    assert_eq!((connector, project, charter, task), (FIRST, PROJECT, CHARTER, Some(FIRST_STANDING)));
+    assert!(world.out.is_empty(), "the higher standing task is not reported");
+    world.step(restored(FIRST));
+    world.restore(SECOND);
 }
 
 #[test]

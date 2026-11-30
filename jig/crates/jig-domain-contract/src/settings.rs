@@ -210,6 +210,7 @@ impl Facts {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Project {
     pub number: u32,
+    pub name: Option<Box<str>>,
     pub open: bool,
     /// Merge these overrides with the deployment templates in `Facts::current`.
     pub template_overrides: Box<[crate::ops::party::TemplateOverride]>,
@@ -289,7 +290,8 @@ pub enum Ask {
     Restore { owner: Token, proposal: u64, items: Box<[Restored]>, facts: Box<Facts> },
     /// Notification: keep committed values, using a proposal's kept values when named; no answer.
     Keep { revision: u64, proposal: Option<u64>, items: Box<[Item]>, facts: Box<Facts> },
-    /// Notification: the current revision at the end of startup and with each committed revision.
+    /// Notification: current settings facts at the end of startup, with each committed
+    /// revision and when a project is renamed.
     /// Carries deployment-wide facts, with only this connector's application entries; no answer.
     Revision { facts: Box<Facts> },
     /// Notification: keep a proposal's values, checked against the kinds' bounds alone; no answer.
