@@ -4,6 +4,11 @@
 
 
 
+- **Not yet:** 1, *A run's read as its person*: a person-pool-funded
+  procedure's direct delegate reads nothing as a person; only a task
+  whose requester is a person does (`reads/person.rs`, `run` and
+  `valid`). [in flight: change 28040]
+
 - **Not yet:** 1: the tools `move`, `succeed`,
   `hold` and `lift`.
 
