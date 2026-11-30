@@ -42,6 +42,16 @@ impl Story {
         story
     }
 
+    fn with_writer() -> (Self, resources::Name) {
+        let mut story = Self::new();
+        let resource = story.resource();
+        let made = story.make(Some(&resource));
+        story.route(made);
+        let taken = story.take_writer(&resource);
+        story.route(taken);
+        (story, resource)
+    }
+
     fn with_first_offer() -> Self {
         let mut story = Self::new();
         let made = story.make(None);
@@ -62,7 +72,8 @@ impl Story {
                 hold: resources::HoldKind::Exclusive { wait: true },
             }));
             self.route(report);
-            task.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: BRANCH_KIND }]);
+            task.holdings =
+                Box::new([tasks::Holding::Write { resource: resource.clone(), kind: BRANCH_KIND, idle_bound: None }]);
         }
         self.task_event(super::plain_task_batch(reply(), PERSON, Box::new([task])))
     }
@@ -172,6 +183,18 @@ impl Story {
             entry: ENTRY,
         }))
     }
+
+    fn restart_rows(&self, resource: &resources::Name) -> [Record; 4] {
+        let row = self.root.tasks().task(self.task).unwrap();
+        let funding = *self.root.tasks().funding(row.funder).unwrap();
+        let slot = self.root.tasks().writer(resource).unwrap();
+        [
+            Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))),
+            Record::Core(core::Record::Tasks(tasks::Stored::Ledger(funding))),
+            Record::Core(core::Record::Tasks(tasks::Stored::Writer(slot.clone()))),
+            Record::Core(core::Record::People(requester())),
+        ]
+    }
 }
 
 fn requester() -> people::Stored {
@@ -279,29 +302,30 @@ fn forge_keeps_the_resource_holder_and_writer_until_released() {
 }
 
 #[test]
+fn step_fixture_routes_restoration_notices_to_the_forge() {
+    let (story, resource) = Story::with_writer();
+    let (restored, _) = super::resume_fixture::root_with_records(
+        super::resume_fixture::config(7),
+        &story.env.limits,
+        &story.restart_rows(&resource),
+    );
+    let context = restored.forge.procedure_context(story.task).expect("restored procedure context");
+    assert_eq!(context.executor, tasks::Executor::Procedure { connector: story.connector.0, code: CODE });
+    assert_eq!(restored.forge.resource_holder(&resource), Some(story.task));
+    assert_eq!(restored.forge.writer_slot(&resource), Some((resources::Writer::Effect { entry: ENTRY }, None)));
+}
+
+#[test]
 fn a_restart_rebuilds_forge_facts_from_core_rows() {
-    let mut story = Story::new();
-    let resource = story.resource();
-    let made = story.make(Some(&resource));
-    story.route(made);
-    let taken = story.take_writer(&resource);
-    story.route(taken);
+    let (mut story, resource) = Story::with_writer();
     let started = story.activate();
     story.route(started);
 
     let (mut durable, _) = super::resume::restored_start_store();
     let before = &story.root;
-    let row = before.tasks().task(story.task).unwrap();
-    let funding = *before.tasks().funding(row.funder).unwrap();
-    let slot = before.tasks().writer(&resource).unwrap();
-    for row in [
-        tasks::Stored::Live(Box::new(row.clone())),
-        tasks::Stored::Ledger(funding),
-        tasks::Stored::Writer(slot.clone()),
-    ] {
-        durable.keep(Record::Core(core::Record::Tasks(row)));
+    for row in story.restart_rows(&resource) {
+        durable.keep(row);
     }
-    durable.keep(Record::Core(core::Record::People(requester())));
     let deployment = super::resume::stored_deployment(&mut durable);
     deployment.tasks = story.task;
     deployment.people = PERSON_NUMBER;

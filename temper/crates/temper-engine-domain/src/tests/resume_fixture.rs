@@ -119,16 +119,18 @@ pub fn root_with_records(
     for row in &rows {
         engine::store_route::observe_row(&mut root, &env, row);
     }
+    let mut notices = Queue::uncapped();
     let commits = temper_engine_step_kit::start::start_engine_with_reports(
         &mut root.engine,
         &crate::limits::environment_core(&env),
         rows.into_boxed(),
         false,
         reports,
+        &mut notices,
     )
     .expect("the restored deployment reports its numbering");
     root.start_wall = Some(env.wall);
-    restore_forge_rows(&mut root, &env, records);
+    restore_forge(&mut root, &env, records, notices);
     // Startup uses a separate fixture store. Only restored numbering
     // carries over to the runtime journal these tests measure.
     root.journal = engine::Journal::uncapped(1, commits);
@@ -140,7 +142,12 @@ pub fn root_with_records(
     (root, env)
 }
 
-fn restore_forge_rows(root: &mut engine::Domain, env: &Env<engine::Limits>, records: &[engine::Record]) {
+fn restore_forge(
+    root: &mut engine::Domain,
+    env: &Env<engine::Limits>,
+    records: &[engine::Record],
+    notices: Queue<jig_domain_core::Request>,
+) {
     let mut decision = engine::Decision::decide(&mut root.journal, &env.limits.journal);
     for row in records {
         if let engine::Record::Forge { row } = row {
@@ -153,5 +160,9 @@ fn restore_forge_rows(root: &mut engine::Domain, env: &Env<engine::Limits>, reco
             }
             engine::route::route_into(root, env, &mut decision);
         }
+    }
+    // As at a real start, the connector takes notices after loading its rows.
+    if !notices.is_empty() {
+        engine::route::route_engine_requests(root, env, &mut decision, notices);
     }
 }

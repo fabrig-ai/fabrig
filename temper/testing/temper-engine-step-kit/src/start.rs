@@ -102,19 +102,29 @@ pub fn start_engine(
     rows: impl IntoIterator<Item = jig_domain_core::Record>,
     pending: bool,
 ) {
-    let _numbered = start_engine_with_reports(engine, env, rows, pending, skein_lib::Queue::uncapped());
+    // This bare fixture has no application connector to take the notices.
+    let _numbered = start_engine_with_reports(
+        engine,
+        env,
+        rows,
+        pending,
+        skein_lib::Queue::uncapped(),
+        &mut skein_lib::Queue::uncapped(),
+    );
 }
 
 /// Restore a bare engine with its connectors' scripted reports.
 /// Return the journal numbering reported from the restored header, if any.
+/// Hand the unanswered restoration notices to the connector's driver in emission order.
 pub fn start_engine_with_reports(
     engine: &mut jig_domain_core::engine::Engine,
     env: &skein_lib::Env<jig_domain_core::Limits>,
     rows: impl IntoIterator<Item = jig_domain_core::Record>,
     pending: bool,
     mut reports: skein_lib::Queue<(jig_domain_contract::Connector, jig_domain_contract::Up)>,
+    notices: &mut skein_lib::Queue<jig_domain_core::Request>,
 ) -> Option<u64> {
-    use jig_domain_contract::{Ask, Up, lifecycle};
+    use jig_domain_contract::{Ask, Up, lifecycle, procedures, resources};
     use jig_domain_core::engine::{self as api, Peer, application, store};
     use skein_lib::{List, Queue};
     use std::collections::BTreeMap;
@@ -170,6 +180,14 @@ pub fn start_engine_with_reports(
                     connector,
                     Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }),
                 )
+            }
+            notice @ jig_domain_core::Request::Ask(
+                _,
+                Ask::Procedures(procedures::Ask::Restored { .. })
+                | Ask::Resources(resources::Ask::HoldTaken { .. } | resources::Ask::WriterTaken { .. }),
+            ) => {
+                notices.push(notice);
+                continue;
             }
             jig_domain_core::Request::Write(store::Write::Save(row)) => {
                 durable.insert(row.key(), row);
