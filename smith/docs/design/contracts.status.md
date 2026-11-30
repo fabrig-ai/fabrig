@@ -4,5 +4,9 @@
 
 - **Not yet:**
   - 1: the event goldens are still `smith-events`', read by path.
-  - 2: the vocabulary is read by path.
-  - 3: smith's packages read the root by path.
+    [in flight: change 25174]
+  - 2: the vocabulary is read by path. [in flight: change 25177]
+  - 3: smith's shells, agent document and local-process world read the
+    root by path. [in flight: change 25177]
+  - 3: smith-bench's adapter test reads the root by path.
+    [in flight: change 25185]

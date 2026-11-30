@@ -1,8 +1,12 @@
 # testing-tiers: status
 
-2026-11-25. Where smith's code lags or departs from [testing-tiers.md](testing-tiers.md).
+2026-11-30. Where smith's code lags or departs from [testing-tiers.md](testing-tiers.md).
 
 - **Not yet:**
+  - the opening: the families' drift runs in `tests/codecs`, not in the
+    crates holding the generated code. [in flight: change 25175]
+  - the opening: the event goldens are `smith-events`', not
+    `smith-events-fixtures`'. [in flight: change 25174]
   - 1: only the local-process world sweeps the simulator's faults
     (`tests/local-process/tests/suite/fuzzy/world.rs`), and no world
     asserts that each fault fell.
