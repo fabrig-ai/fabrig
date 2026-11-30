@@ -4,7 +4,7 @@ This holds the stock's charter texts, split from the [stock charters draft](../s
 
 ## 1. The stock's texts
 
-Each file whole, as `temper/docs/charters/stock/` holds it.
+Each file whole, as `temper/crates/temper-engine-service-stock/charters/` holds it.
 
 ### 1.1 The common file
 

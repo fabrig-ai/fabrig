@@ -11,13 +11,10 @@ use std::{
     path::PathBuf,
 };
 use temper_config_shell::{File, Shape};
-use temper_fetch_shell::testing::zstd;
-use temper_forge_setup::{fetch as model, machine::BoxKind};
-use temper_forge_setup_shell::{fetch::Failed, setup_file};
+use temper_fetch_shell::testing::forge_fetch;
+use temper_forge_setup::machine::BoxKind;
+use temper_forge_setup_shell::setup_file;
 use temper_shell::directories::EnvironmentEntry;
-
-#[path = "../../../../testing/forge_fetch.rs"]
-mod forge_fetch;
 
 const FAKE_DIRECTORY: &str = "/fixture/playground-1";
 const FAKE_SETUP: &str = "/fixture/playground-1/setup";

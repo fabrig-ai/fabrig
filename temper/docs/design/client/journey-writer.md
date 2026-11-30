@@ -76,8 +76,8 @@ Under `web/journeys/` and `tui/journeys/`:
 ## 3. The command
 
 `cargo run -p temper-client-walk -- pages`, the writer's command of
-`crates/temper-client-walk-tool`, on the checkout it is built from
-(`journey-walks.md`, 5.2 and 5.3):
+`crates/temper-client-walk-tool`, on the checkout it runs in
+(`journey-walks.md`, 5, 5.2 and 5.3):
 
 1. **Which:** every journey of both clients, the browser's then the
    TUI's, each in name order. A journey is a directory whose `walk`

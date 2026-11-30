@@ -148,13 +148,24 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jig-boundary",
+ "jig-protocol-config",
  "serde_json",
  "skein-codec",
  "skein-codegen",
+ "skein-forge",
  "skein-scratch",
  "skein-shell",
  "syn 2.0.119",
+ "temper-client-gallery-tool",
  "temper-client-journeys-tool",
+ "temper-client-walk-lines",
+ "temper-config-shell",
+ "temper-engine-domain-forge-vocabulary",
+ "temper-engine-service-component",
+ "temper-engine-service-startup",
+ "temper-engine-service-stock",
+ "temper-fake",
+ "temper-fetch",
  "toml",
 ]
 
@@ -6121,6 +6132,7 @@ dependencies = [
  "temper-playground",
  "temper-protocol-store",
  "temper-protocol-ways",
+ "temper-reference-settings",
  "temper-service",
  "temper-service-core",
  "temper-service-shell",
@@ -6743,6 +6755,7 @@ dependencies = [
  "skein-io",
  "skein-lib",
  "skein-playground",
+ "skein-scratch",
  "skein-shell",
  "skein-sim-world",
  "skein-ui",
@@ -7368,6 +7381,7 @@ dependencies = [
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
  "temper-protocol-worker-wire",
+ "temper-reference-settings",
  "temper-service-core",
  "temper-worker-checkout-world",
  "temper-worker-domain-checkout",
@@ -7538,6 +7552,7 @@ dependencies = [
  "temper-github-app",
  "temper-init",
  "temper-limits-fixtures",
+ "temper-playground-serve-tool",
  "temper-protocol-records",
  "temper-protocol-records-forge",
  "temper-protocol-store",
@@ -8331,7 +8346,6 @@ dependencies = [
  "temper-client-domain-forge",
  "temper-client-shell-web",
  "temper-client-view",
- "temper-playground-serve-tool",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -8629,6 +8643,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-reference-settings"
+version = "0.0.0"
+dependencies = [
+ "jig-client",
+ "jig-client-protocol-link",
+ "jig-client-protocol-wire",
+ "jig-domain-core",
+ "jig-protocol-engine-clients",
+ "skein-lib",
+ "temper-client-tools",
+ "temper-docs",
+]
+
+[[package]]
 name = "temper-service"
 version = "0.0.0"
 dependencies = [
@@ -8724,6 +8752,7 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
+ "temper-reference-settings",
  "temper-service-core",
  "temper-service-link-fixtures",
  "temper-settings-form",

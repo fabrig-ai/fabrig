@@ -24,7 +24,7 @@ Characters other than whitespace, at main `2267794d41`:
 
 ## 3. Why the design is detailed
 
-- **A contract between changes that run side by side.** The stock designer charter asks for "the shapes that cross changes (types, fields, signatures, wire forms) as binding contracts" in the design, delivered before the changes that cite them, and for "every part of the request designed, in documents that outlast the goal" (`temper/docs/charters/stock/designer.md`). Shapes two changes share have to be written somewhere while they run; written into lasting documents, they stay after the code holds them.
+- **A contract between changes that run side by side.** The stock designer charter asks for "the shapes that cross changes (types, fields, signatures, wire forms) as binding contracts" in the design, delivered before the changes that cite them, and for "every part of the request designed, in documents that outlast the goal" (`temper/crates/temper-engine-service-stock/charters/designer.md`). Shapes two changes share have to be written somewhere while they run; written into lasting documents, they stay after the code holds them.
 - **A guardrail for the implementer.** A goal designs on one model and codes on another, and the implementer takes the spec's shapes as its direction. Detail keeps it on the path. How much it needs has not been measured.
 - **Nothing removes a concept.** Each draft brings its own vocabulary. A delivered design section binds, and later waves add compatible detail only. The implementer builds what is specified, and what the code taught goes in its report. Nothing in the loop asks whether a concept could go.
 

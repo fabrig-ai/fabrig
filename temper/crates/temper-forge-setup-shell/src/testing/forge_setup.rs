@@ -1,4 +1,5 @@
 //! In-memory files and command captures for the owned forge shell step tests.
+use crate::{command, prepare, process as locks, run};
 use skein_lib::{Duration, Secret};
 use std::{
     cell::RefCell,
@@ -13,7 +14,6 @@ use temper_forge_setup::{
     spec::Spec,
     state::{self, Secrets, State},
 };
-use temper_forge_setup_shell::{command, prepare, process, run};
 
 // Versions of the prepared installation supplied by the fixture.
 pub const FORGEJO_PIN: &str = "17.0.1";
@@ -38,15 +38,18 @@ pub const UNRECORDED: &str =
     "temper-box forge prepare: forge 1: /fixture/forge-1: Forgejo files have no preparation state\n";
 pub const NEWER: &str = "temper-box forge prepare: forge 1: forgejo is prepared at 999.0.0, newer than this temper-box's pin 17.0.1: its migrations only go forward\n";
 
+#[must_use]
 pub fn directories() -> temper_shell::directories::Directories {
     let args = ["--config", ROOT, "--data", ROOT, "--cache", ROOT].map(|word| Box::from(word.as_bytes()));
     temper_shell::directories::resolve(&args, &[], b"/").expect("absolute fixture directories").0
 }
 
+#[must_use]
 pub fn place() -> Place {
     Place { directory: DIRECTORY.as_bytes().into(), user: LOGIN.into() }
 }
 
+#[must_use]
 pub fn setup_bytes(runner: bool, source: bool) -> Box<[u8]> {
     let runner = if runner {
         format!(r#"{{"binary":"{RUNNER}","labels":["temper-host:host"],"capacity":1,"path":"/usr/bin:/bin"}}"#)
@@ -63,6 +66,7 @@ pub fn setup_bytes(runner: bool, source: bool) -> Box<[u8]> {
     .into_boxed_slice()
 }
 
+#[must_use]
 pub fn record(forgejo: &str, prepared: bool, runner: bool) -> Secret {
     let [secret_key, internal_token, jwt_secret] = SECRETS.map(|bytes| Secret::new(bytes.into()));
     state::encode(&State {
@@ -126,6 +130,7 @@ pub const RUN_ROWS: &[RunRow] = &[
     },
 ];
 
+#[must_use]
 pub fn refuse_run(launch: &Launch, row: RunRow) -> (run::Failed, Vec<&'static str>) {
     let steps = RefCell::new(Vec::new());
     let failure = run::run_with(
@@ -191,6 +196,7 @@ impl Script {
     }
 }
 
+#[must_use]
 pub fn capture(exit: u8, stdout: &[u8], stderr: &[u8]) -> Ran {
     Ran { exit: Exit::Code(exit), stdout: Secret::new(stdout.into()), stderr: Secret::new(stderr.into()) }
 }
@@ -198,10 +204,10 @@ pub fn capture(exit: u8, stdout: &[u8], stderr: &[u8]) -> Ran {
 impl prepare::Host for Script {
     type Lock = ();
 
-    fn lock(&mut self, path: &Path) -> Result<Self::Lock, process::Refused> {
+    fn lock(&mut self, path: &Path) -> Result<Self::Lock, locks::Refused> {
         self.effects.push(Effect::Lock(path.into()));
         if path == Path::new(RUNNER_LOCK) && self.runner_held {
-            return Err(process::Refused::Held);
+            return Err(locks::Refused::Held);
         }
         assert!([Path::new(FORGEJO_LOCK), Path::new(RUNNER_LOCK)].contains(&path));
         Ok(())

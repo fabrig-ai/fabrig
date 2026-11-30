@@ -1,6 +1,6 @@
 use skein_scratch::Scratch;
-use std::{collections::BTreeMap, fs, path::Path};
-use temper_client_gallery_tool::{STYLESHEETS, print_with, samples};
+use std::{collections::BTreeMap, fs};
+use temper_client_gallery_tool::{print_with, samples};
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "the print walk checks every sample and its shared bundle")]
@@ -111,20 +111,4 @@ fn print_writes_every_page_and_the_bundle() {
     assert!(chats.contains("<title>Talk to an agent about robin/tally. · temper</title>"), "shell heading title");
     let signed_out = fs::read_to_string(out.join("signed-out.html")).expect("signed-out page");
     assert!(signed_out.contains("<title>Signed out · temper</title>"), "shell heading title");
-    let mut expected = Vec::new();
-    for path in STYLESHEETS {
-        expected.push(Path::new(path).file_name().expect("stylesheet basename").to_str().expect("ASCII"));
-    }
-    let mut actual = Vec::new();
-    for line in include_str!("../../../../scripts/bundle.sh").lines() {
-        let line = line.trim();
-        if line == "else" {
-            break;
-        }
-        if line.starts_with("--stylesheet ") {
-            let (_, path) = line.split_once("$shell/").expect("shell stylesheet");
-            actual.push(path.split('"').next().expect("basename"));
-        }
-    }
-    assert_eq!(expected, actual);
 }

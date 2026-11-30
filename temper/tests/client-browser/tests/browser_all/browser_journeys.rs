@@ -9,7 +9,10 @@ use std::{
 };
 use temper_client_browser_world::{bundle, chromium};
 use temper_client_journeys_tool::{drive, journey_walk};
-use temper_client_walk_lines::walk::Roots;
+use temper_client_walk_lines::{
+    layout::{TUI, WEB},
+    walk::Roots,
+};
 
 struct Journey {
     scratch: skein_scratch::Scratch,
@@ -20,11 +23,11 @@ impl Journey {
     fn new(label: &str) -> Self {
         let scratch = skein_scratch::Scratch::new(label);
         let root = scratch.path();
-        let roots = Roots { web: root.join("web"), tui: root.join("tui") };
+        let roots = Roots { web: root.join(WEB), tui: root.join(TUI) };
         let bin = root.join("bin");
         let box_scratch = root.join("box");
         for directory in [&roots.web, &roots.tui, &bin, &box_scratch] {
-            fs::create_dir(directory).expect("scratch directory");
+            fs::create_dir_all(directory).expect("scratch directory");
             fs::set_permissions(directory, fs::Permissions::from_mode(0o700)).expect("private directory");
         }
         for (package, binary) in
@@ -61,7 +64,7 @@ impl Journey {
             (b"PATH".as_slice().into(), path.as_os_str().as_bytes().into()),
         ];
         let mut output = vec![];
-        let exit = journey_walk::walk(&self.roots, name, self.options.clone(), &environment, &mut output);
+        let exit = journey_walk::walk(self.scratch.path(), name, self.options.clone(), &environment, &mut output);
         assert_eq!(exit.status, 0, "{story}: {exit:?}; answers: {}", String::from_utf8_lossy(&output));
         assert_eq!(exit.shown.last(), Some(&format!("walked {name}")), "{story}: walk summary");
         assert!(self.scratch.path().join("box/session/lines").is_file(), "{story}: missing session/lines");

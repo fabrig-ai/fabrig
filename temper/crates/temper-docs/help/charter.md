@@ -57,7 +57,7 @@ the stock's rules offer seven charter executors, procedures 2, 3 and 4,
 merge job 3 and roles 0, 1 and 2.
 
 Charters 5 and 2 are built from the stock's set of charter files in
-`temper/docs/charters/stock/`: `common`, `goal`, `design`, `designer`,
+`temper/crates/temper-engine-service-stock/charters/`: `common`, `goal`, `design`, `designer`,
 `coordinator` and `implementer`. On every wake, charter 5 reads `common`,
 `goal`, then `design`, with `designer` and `coordinator`'s sections as
 parts. Charter 2 reads only `common` and `implementer`, with no parts. The goal's agent designs a goal's draft, cuts it into
