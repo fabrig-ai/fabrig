@@ -150,6 +150,7 @@ pub struct World {
     restart_config: engine::Config,
     /// Delivered forge documents, including updates to a live watch.
     pub oracle_documents: Vec<(Token, forge_top::Document)>,
+    pub watch_ends: Option<Vec<(Token, jig_domain_views::End)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
     /// Core query documents, including parts-watch updates.
@@ -1929,6 +1930,7 @@ impl World {
             idle_revision: None,
             checked_quiet: None,
             oracle_documents: Vec::new(),
+            watch_ends: None,
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
@@ -3364,6 +3366,11 @@ impl World {
                         self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
                     }
                     Delivery::ForgeDocument { watcher, document } => self.oracle_documents.push((watcher, *document)),
+                    Delivery::WatchEnded { watcher, why } => {
+                        if let Some(ends) = &mut self.watch_ends {
+                            ends.push((watcher, why));
+                        }
+                    }
                     Delivery::Forges { watcher, forges } => self.forges_documents.push((watcher, forges)),
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },

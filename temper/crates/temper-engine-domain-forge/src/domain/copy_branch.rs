@@ -95,13 +95,13 @@ impl Domain {
         self.copy_idle_candidates.pop()
     }
 
-    /// The four newest asks. The caller persists this with the task's hold.
-    pub fn keep_copy_ask(&mut self, task: u64, revision: u64) -> Option<Stored> {
-        let row = self.copies.get_mut(&task)?;
+    /// Keep the newest four asks with the task's hold.
+    pub fn keep_copy_ask(&mut self, task: u64, revision: u64, out: &mut Queue<Request>) -> bool {
+        let Some(row) = self.copies.get_mut(&task) else { return false };
         if let Some(&last) = row.asks.last()
             && last >= revision
         {
-            return None;
+            return false;
         }
         let mut asks = List::with_capacity(4);
         let skip = row.asks.len().saturating_sub(3);
@@ -110,7 +110,8 @@ impl Domain {
         }
         asks.push(revision).expect("room for the new ask");
         row.asks = asks.into_boxed();
-        Some(Stored::Copy(Box::new(row.clone())))
+        save(row, out);
+        true
     }
 
     /// Neither a partly made pair nor a pair still being taken can start a run.
@@ -208,6 +209,7 @@ pub(super) fn keep_base(
         return false;
     }
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row)) });
+    marked(task, out);
     true
 }
 
@@ -248,6 +250,7 @@ pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Q
             super::copy_repair::surrender(d, env, linked.task, task, out);
         }
         emit(out, Request::Erase { key: Key::Copy(task) });
+        marked(task, out);
     }
 }
 
@@ -314,6 +317,11 @@ impl Domain {
 
 pub(super) fn save(row: &CopyRecord, out: &mut Queue<Request>) {
     emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
+    marked(row.task, out);
+}
+
+fn marked(task: u64, out: &mut Queue<Request>) {
+    emit(out, Request::Marked { tasks: Box::new([crate::copy_subject(task)]) });
 }
 
 /// Reuse the checked offer without writing its ref or counting another save.

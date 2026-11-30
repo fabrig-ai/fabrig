@@ -24,6 +24,7 @@ pub enum Condition {
     WaitingOnMe,
     Held,
     Replied,
+    Offered,
     Phase(Phase),
     Drained(Box<[u8]>),
     Paused(Box<[u8]>),
@@ -52,7 +53,10 @@ pub fn takes(subject: &Subject, condition: &Condition) -> bool {
         | (Subject::Workers, Condition::Drained(_) | Condition::Paused(_))
         | (Subject::Me, Condition::Waiting)
         | (Subject::Inbox, Condition::Waiting | Condition::Updates)
-        | (Subject::Task(_), Condition::Ended | Condition::WaitingOnMe | Condition::Held | Condition::Replied)
+        | (
+            Subject::Task(_),
+            Condition::Ended | Condition::WaitingOnMe | Condition::Held | Condition::Replied | Condition::Offered,
+        )
         | (Subject::Tree(_) | Subject::Run(_), Condition::Ended) => true,
         (Subject::Task(_), Condition::Phase(phase)) => live(*phase),
         _ => false,
@@ -69,6 +73,7 @@ pub(super) fn parse(word: &[u8]) -> Option<Condition> {
         b"waiting-on-me" => Condition::WaitingOnMe,
         b"held" => Condition::Held,
         b"replied" => Condition::Replied,
+        b"offered" => Condition::Offered,
         _ => {
             if let Some(name) = word.strip_prefix(b"drained:") {
                 return worker_condition(name, true);

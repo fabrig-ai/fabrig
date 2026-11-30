@@ -649,6 +649,12 @@ impl jig::render::Parts for Parts {
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
     }
+    fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
+        Some(crate::copy::watch(task))
+    }
+    fn task_details_offered(&self, record: &jig_client::Family) -> bool {
+        crate::copy::offered(record)
+    }
     fn task_details_text(&self, page: &jig_client::Readout, out: &mut jig::render::Text) {
         crate::copy::text(page, out);
     }

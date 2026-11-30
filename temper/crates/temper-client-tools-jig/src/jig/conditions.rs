@@ -24,6 +24,7 @@ pub fn holds(condition: &Condition, facts: &Facts<'_>) -> Option<bool> {
             | Condition::WaitingOnMe
             | Condition::Held
             | Condition::Replied
+            | Condition::Offered
             | Condition::Changed
             | Condition::Phase(_)
             | Condition::Drained(_)
@@ -39,6 +40,7 @@ pub fn holds(condition: &Condition, facts: &Facts<'_>) -> Option<bool> {
             | Condition::WaitingOnMe
             | Condition::Held
             | Condition::Replied
+            | Condition::Offered
             | Condition::Changed
             | Condition::Phase(_)
             | Condition::Drained(_)
@@ -62,6 +64,7 @@ pub fn holds(condition: &Condition, facts: &Facts<'_>) -> Option<bool> {
             | Condition::WaitingOnMe
             | Condition::Held
             | Condition::Replied
+            | Condition::Offered
             | Condition::Changed
             | Condition::Phase(_)
             | Condition::Drained(_)
@@ -92,6 +95,7 @@ fn task_holds(condition: &Condition, task: &c::Task, me: Option<&c::Me>) -> Opti
         Condition::WaitingOnMe => waits_on_me(&task.waits_on, task.project, me?),
         Condition::Replied => replied(task, &task.waits_on, me)?,
         Condition::Changed
+        | Condition::Offered
         | Condition::Usable
         | Condition::Settled
         | Condition::Waiting
@@ -135,6 +139,7 @@ fn worker_holds(condition: &Condition, deployment: &c::Deployment) -> Option<boo
         | Condition::WaitingOnMe
         | Condition::Held
         | Condition::Replied
+        | Condition::Offered
         | Condition::Phase(_) => return None,
     };
     for worker in &deployment.worker_settings {

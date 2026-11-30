@@ -588,7 +588,7 @@ fn encode(
         digest: None,
     };
     match document {
-        Document::Wait(wait) => waiting::encode(wait, limits, out),
+        Document::Wait(wait) => waiting::encode(wait, limits, vocabulary, out),
         Document::Accounts(value) => accounts::encode(*value, limits, true, out),
         Document::Me(me) => subjects::encode_as(&super::Part::Me(me), limits, digest, out),
         Document::Task(task, _) => subjects::encode_as(&super::Part::Task(task), limits, digest, out),

@@ -1072,6 +1072,14 @@ fn changes_panel_round_trips() {
 }
 
 #[test]
+fn copy_subject_round_trips() {
+    let watch = v1::Watching { watch: v1::Watch::Copy(v1::CopySubject { task: 41 }) };
+    let bytes = crate::watching(&watch);
+    assert_eq!(crate::decode_watching(&bytes, &v1::CEILINGS), Some(watch));
+    assert_eq!(crate::decode_watching(&fixtures::trailing(&bytes), &v1::CEILINGS), None);
+}
+
+#[test]
 fn ways_panel_round_trips() {
     let limits = fixtures::limits();
     let subject = v1::WaysSubject { project: 1 };
