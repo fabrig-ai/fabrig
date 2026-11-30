@@ -89,7 +89,7 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
     reviewer.policy.instructions = b"Judge the change.\nJudge its tests.".as_slice().into();
     reviewer.parts = Box::new([CharterPart { on: Reasons::FIRST, instructions: b"Read the brief.".as_slice().into() }]);
     let context = change_context(&config);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_test_profile::limits().core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: jig_test_profile::limits().engine };
     let cases = [
         ("identical", "", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
         ("outer LFs", "\n", "reviewer", "Judge the change.\nJudge its tests.", "Read the brief.", "", true),
@@ -166,7 +166,7 @@ fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
     use temper_engine_domain_forge_change::Freshness;
     use temper_engine_domain_ways::work::change;
 
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(1).core;
     let context = change_context(&config);
     let core = jig_test_profile::new_core(config, &limits).expect("core for reading a project charter reference");

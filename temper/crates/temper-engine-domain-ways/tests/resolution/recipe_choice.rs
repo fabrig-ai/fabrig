@@ -58,9 +58,9 @@ impl Fixture {
             models: Some(configured),
         };
         let limits = jig_test_profile::limits();
-        let kept = Kept { revisions: limits.core.settings.revisions, versions: limits.core.settings.versions };
+        let kept = Kept { revisions: limits.engine.settings.revisions, versions: limits.engine.settings.versions };
         let tasks = Domain::new(
-            &limits.core.tasks,
+            &limits.engine.tasks,
             kept,
             1,
             2,

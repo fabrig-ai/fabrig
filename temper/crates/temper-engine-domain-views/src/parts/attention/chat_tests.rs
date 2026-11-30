@@ -35,7 +35,7 @@ fn task(core: &mut Core, env: &Env<tasks::Limits>, event: tasks::Event) {
 }
 
 fn chat() -> (Core, Limits) {
-    let mut limits = jig_test_profile::limits().core;
+    let mut limits = jig_test_profile::limits().engine;
     limits.tasks.tasks = SIZE;
     limits.tasks.project_tasks = SIZE;
     limits.tasks.tree_tasks = SIZE;
