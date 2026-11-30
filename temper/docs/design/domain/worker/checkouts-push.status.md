@@ -1,6 +1,8 @@
 # checkouts-push: status
 
-2026-11-29. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
+2026-11-30. Where the tree's code lags or departs from [checkouts-push.md](checkouts-push.md).
+
+- **Not yet:** 1, *A merge is delivered only as kept*: no delivery or save is refused for a tree that drops its merge's second parent's changes [in flight: change 26860].
 
 
 
