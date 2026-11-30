@@ -144,13 +144,16 @@ fn charter_refusal_and_notes_index_are_now() {
     let mut out = enter(
         &mut engine,
         &env,
-        application::In::Charters(ProjectCharters {
-            project: UNKNOWN,
-            revision: REVISION,
-            source: Box::new([]),
-            charters: Box::new([]),
-            composed: Box::new([]),
-        }),
+        application::In::Charters {
+            set: ProjectCharters {
+                project: UNKNOWN,
+                revision: REVISION,
+                source: Box::new([]),
+                charters: Box::new([]),
+                composed: Box::new([]),
+            },
+            followers: Box::new([]),
+        },
     );
     let Some(Request::Now(Peer::Application(application::Out::ChartersRefused {
         project: UNKNOWN,
