@@ -59,7 +59,7 @@ cells! {
         "a withheld wait, a parked run's answer arrives after it ended";
     WITHHELD_WAIT_COORDINATOR_ENDS_WHILE_A_CHILD_WAITS: WITHHELD_WAIT, COORDINATOR_ENDS_WHILE_A_CHILD_WAITS, Ends =>
         "a withheld wait, a coordinator ends while a child waits for its answer";
-    WITHHELD_WAIT_STUCK_IN_A_CIRCLE: WITHHELD_WAIT, STUCK_IN_A_CIRCLE, Ends =>
+    WITHHELD_WAIT_STUCK_IN_A_CIRCLE: WITHHELD_WAIT, STUCK_IN_A_CIRCLE, Resumes =>
         "a withheld wait, a circle of questions and watches";
 
     JOB_RUNNING_ANSWERED_WHILE_PARKED: JOB_RUNNING, ANSWERED_WHILE_PARKED, Resumes =>
@@ -74,7 +74,7 @@ cells! {
         "a job running, a parked run's answer arrives after it ended";
     JOB_RUNNING_COORDINATOR_ENDS_WHILE_A_CHILD_WAITS: JOB_RUNNING, COORDINATOR_ENDS_WHILE_A_CHILD_WAITS, Ends =>
         "a job running, a coordinator ends while a child waits for its answer";
-    JOB_RUNNING_STUCK_IN_A_CIRCLE: JOB_RUNNING, STUCK_IN_A_CIRCLE, Ends =>
+    JOB_RUNNING_STUCK_IN_A_CIRCLE: JOB_RUNNING, STUCK_IN_A_CIRCLE, Resumes =>
         "a job running, a circle of questions and watches";
 
     HOST_CALL_ANSWERED_ANSWERED_WHILE_PARKED: HOST_CALL_ANSWERED, ANSWERED_WHILE_PARKED, Resumes =>
@@ -89,7 +89,7 @@ cells! {
         "a host call answered, a parked run's answer arrives after it ended";
     HOST_CALL_ANSWERED_COORDINATOR_ENDS_WHILE_A_CHILD_WAITS: HOST_CALL_ANSWERED, COORDINATOR_ENDS_WHILE_A_CHILD_WAITS, Ends =>
         "a host call answered, a coordinator ends while a child waits for its answer";
-    HOST_CALL_ANSWERED_STUCK_IN_A_CIRCLE: HOST_CALL_ANSWERED, STUCK_IN_A_CIRCLE, Ends =>
+    HOST_CALL_ANSWERED_STUCK_IN_A_CIRCLE: HOST_CALL_ANSWERED, STUCK_IN_A_CIRCLE, Resumes =>
         "a host call answered, a circle of questions and watches";
 }
 
