@@ -428,6 +428,7 @@ impl Round {
         self.entry =
             crate::fresh(&mut test_access::core_mut(&mut self.domain.engine).counters, crate::Family::ConnectorRow)
                 .expect("connector entry for the step");
+        crate::tests::fixture_procedure(&mut self.domain, self.task);
         let context = self.domain.engine.core().tasks.run_context(self.task).expect("landing context");
         let preparation = route::landing_route::preparation(&self.domain, &context);
         let out = self.send(forge::Event::StepLanding {
@@ -490,9 +491,10 @@ impl Round {
     }
     fn take_step(&mut self) {
         let (_, _, step) = self.domain.engine.core().tasks.procedure_due(self.task).expect("due landing");
-        task_event(
-            &mut self.domain,
-            &self.env,
+        let mut outcomes = Queue::uncapped();
+        tasks::step(
+            &mut test_access::core_mut(&mut self.domain.engine).tasks,
+            &self.env.with(self.env.limits.tasks),
             tasks::Event::Procedure {
                 reads_project: false,
                 reply_to: ReplyTo::new(Token::new(999)),
@@ -501,8 +503,10 @@ impl Round {
                 read: None,
                 decision: tasks::ProcedureDecision::new(tasks::StepEnd::Wait),
             },
+            &mut outcomes,
         );
-        assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_none());
+        crate::tests::fixture_procedure(&mut self.domain, self.task);
+        assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_none(), "synthetic step: {outcomes:?}");
     }
     fn wake(&mut self) {
         task_event(&mut self.domain, &self.env, tasks::Event::WakeProcedure { task: self.task });

@@ -22,6 +22,7 @@ pub(in crate::route) fn seeded(
     env: &Env<Limits>,
     draft: Draft,
     seed: Option<Box<procedures::RepairSeed>>,
+    delegation: Option<&procedures::DelegationContext>,
 ) -> bool {
     match draft {
         Draft::QueueRepair { owner } => match seed {
@@ -38,8 +39,20 @@ pub(in crate::route) fn seeded(
             status_route::seeded(domain, env, project, party, words.as_slice(), seed)
         }
         Draft::Follow { row, owner, words } => match seed {
-            Some(seed) => follow_route::seeded(domain, env, row, owner, words, *seed),
+            Some(seed) => follow_route::seeded(domain, env, row, owner, words, *seed, delegation),
             None => false,
         },
+    }
+}
+
+/// Procedure delegation takes its ceilings and accounting from its offered context.
+pub(super) fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::DelegationContext {
+    procedures::DelegationContext {
+        project: row.project,
+        requester: row.requester,
+        deciding: false,
+        authority: row.authority.clone(),
+        numbers: row.numbers,
+        tasks_left: row.tasks_left,
     }
 }

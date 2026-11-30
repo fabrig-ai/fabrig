@@ -34,7 +34,7 @@ pub(super) fn start_status_run(
 
 pub(crate) fn admission(domain: &Domain, project: u32, party: u64, task: u64) -> forge::Event {
     // Repair drains the funding opens and Make before the queued StatusTask.
-    match domain.engine.core().tasks.task(task) {
+    match domain.forge.procedure_context(task) {
         Some(_) => forge::Event::StatusTask { project, party, task },
         None => forge::Event::StatusRefused { project, party },
     }
@@ -79,8 +79,8 @@ pub(super) fn seeded(
 
 pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
     let task = context.task;
-    let Some(row) = domain.engine.core().tasks.task(task) else { return };
-    let offered = domain.engine.core().tasks.procedure_offered(task).unwrap_or(0);
+    let row = context;
+    let offered = row.procedure_offered.unwrap_or(0);
     for word in &row.inbox {
         if word.number > offered {
             continue;
@@ -167,8 +167,8 @@ pub(crate) fn check_account(domain: &mut Domain, procedure: u64) {
 }
 
 fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::super::Delegate> {
-    let context = domain.engine.core().tasks.delegation(task)?;
-    let mut authority = super::child_authority(&context)?;
+    let context = domain.forge.procedure_context(task)?;
+    let mut authority = super::child_authority(&super::seeding::delegation(context))?;
     authority.tools = tasks::Tools(0);
     authority.grants = Box::new([]);
     authority.notes = tasks::Scopes(0);
@@ -182,7 +182,7 @@ fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::supe
         spec: tasks::Spec {
             job: None,
             asks: false,
-            words: domain.engine.core().tasks.task(task)?.spec.words.clone(),
+            words: context.spec.words.clone(),
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
@@ -201,7 +201,7 @@ fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::supe
 }
 
 fn step(domain: &mut Domain, task: u64, decision: ProcedureStep) {
-    let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some((connector, code, step)) = domain.forge.offered_step(task) else { return };
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
 fn finish(domain: &mut Domain, task: u64, report: Option<Box<[u8]>>) {
@@ -210,7 +210,7 @@ fn finish(domain: &mut Domain, task: u64, report: Option<Box<[u8]>>) {
 }
 
 pub(crate) fn refused(domain: &mut Domain, task: u64, why: &Why) -> bool {
-    let Some((connector, code, _)) = domain.engine.core().tasks.procedure_due(task) else { return false };
+    let Some((connector, code, _)) = domain.forge.offered_step(task) else { return false };
     if connector != domain.config.forge_connector || code != STATUS_CODE {
         return false;
     }

@@ -1,13 +1,81 @@
 //! Forge read admission and refusals (temper/docs/design/domain/agent/agents.md).
 //! Authority findings reach both the tool result and volatile operator facts.
 use super::{
-    CallAnswer, CallKey, Decision, Domain, Env, Limits, List, Queue, ReplyTo, Token, Work, authority, effect_access,
-    forge, read_name,
+    CallAnswer, CallKey, Decision, Domain, Env, Limits, List, ReplyTo, Token, Work, authority, effect_access, forge,
+    read_name,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{self, Answer, Error, Read, Repository};
 
 type Refusal = (&'static str, &'static str, Box<CallAnswer>);
+
+/// Name every authority read before staged take-up. A file's commit is not
+/// part of its authority name, so it needn't wait for the branch answer.
+pub(in crate::route) fn checks(
+    domain: &Domain,
+    project: u32,
+    tool: &crate::Tool,
+    checks: &mut List<jig_domain_core::engine::host::CallCheck>,
+) {
+    let (repository, first, file) = if let crate::Tool::ReadForge { repository, read } = tool {
+        let Some(repository) = domain.forge.repository(*repository).cloned() else { return };
+        (repository, read.clone(), false)
+    } else if let crate::Tool::ReadNamed { repository, read } = tool {
+        let Ok(adopted) = super::named_repository(domain, project, repository.as_deref()) else { return };
+        let mut read = read.clone();
+        if let Read::Branch { branch } | Read::Protection { branch } = &mut read
+            && branch.is_empty()
+        {
+            branch.clone_from(&adopted.settings.default_branch);
+        }
+        (adopted, read, false)
+    } else if let crate::Tool::ReadBranchFile { repository, branch, .. } = tool {
+        let Ok(adopted) = super::named_repository(domain, project, repository.as_deref()) else { return };
+        let branch = if branch.is_empty() { adopted.settings.default_branch.clone() } else { branch.clone() };
+        (adopted, Read::Branch { branch }, true)
+    } else if let crate::Tool::See { line, .. } = tool
+        && let super::super::see::Address::File { repository, branch, .. } = super::super::see::address(line, project)
+    {
+        let Ok(adopted) = super::named_repository(domain, project, Some(&repository)) else { return };
+        let branch = match branch {
+            Some(branch) => branch,
+            None => adopted.settings.default_branch.clone(),
+        };
+        (adopted, Read::Branch { branch }, true)
+    } else {
+        return;
+    };
+    if repository.project != project || !repository.kinds.read {
+        return;
+    }
+    let Some(check) = effect(domain, &repository, &first) else { return };
+    checks.push(check).expect("first forge read");
+    if file {
+        // A file read has the repository authority name, independent of path and pin.
+        let read = Read::File { head: [0; 32], path: Box::default(), max_bytes: 0 };
+        if let Some(check) = effect(domain, &repository, &read) {
+            checks.push(check).expect("second forge read");
+        }
+    }
+}
+
+fn effect(
+    domain: &Domain,
+    repository: &forge::Repository,
+    read: &Read,
+) -> Option<jig_domain_core::engine::host::CallCheck> {
+    let name = read_name(repository, read, domain.limits.authority.segments)?;
+    Some(jig_domain_core::engine::host::CallCheck::Read(Box::new(authority::Effect {
+        connector: domain.config.forge_connector,
+        kind: 1,
+        name,
+        state: [0; 32],
+        price: None,
+        access: effect_access(repository, &forge::What::Repository, 1),
+        additional: Box::new([]),
+        guards: Box::new([]),
+    })))
+}
 
 /// Admit one reviewer or agent read without losing the refusing layer.
 pub(crate) fn read_call(
@@ -32,7 +100,13 @@ impl Domain {
         repository: Repository,
         read: Read,
     ) {
-        if let Err((layer, reason, answer)) = admit(domain, limits, key, repository, &read) {
+        let right = to.into_token();
+        let to = ReplyTo::new(right);
+        let project = match domain.call_renders.get(&right) {
+            Some(flight) => flight.project,
+            None => None,
+        };
+        if let Err((layer, reason, answer)) = admit(domain, limits, project, repository, &read) {
             refused(domain, key, layer, reason, &answer);
             return super::super::host_route::read(domain, to, *answer);
         }
@@ -66,53 +140,38 @@ fn local(reason: &'static str, error: Error) -> Refusal {
     ("forge-route", reason, Box::new(CallAnswer::ForgeRead(Box::new(Err(error)))))
 }
 
-fn admit(domain: &Domain, limits: &Limits, key: CallKey, repository: Repository, read: &Read) -> Result<(), Refusal> {
+fn admit(
+    domain: &Domain,
+    limits: &Limits,
+    project: Option<u32>,
+    repository: Repository,
+    read: &Read,
+) -> Result<(), Refusal> {
     let Some(adopted) = domain.forge.repository(repository) else {
         return Err(local("repository not adopted", Error::Missing));
     };
-    let Some(context) = domain.engine.core().tasks.delegation(key.task) else {
+    let Some(project) = project else {
         return Err(local("task context missing", Error::Forbidden));
     };
-    if context.project != adopted.project {
+    if project != adopted.project {
         return Err(local("repository belongs to another project", Error::Forbidden));
     }
     if !adopted.kinds.read {
         return Err(local("repository reads disabled", Error::Forbidden));
     }
-    let Some(name) = read_name(adopted, read, limits.authority.segments) else {
+    if read_name(adopted, read, limits.authority.segments).is_none() {
         return Err(local("read name exceeds authority bounds", Error::Forbidden));
-    };
-    let mut findings = Queue::uncapped();
-    let answer = domain.engine.core().connector_read_admit(
-        key.task,
-        authority::Effect {
-            connector: domain.config.forge_connector,
-            kind: 1,
-            name,
-            state: [0; 32],
-            price: None,
-            access: effect_access(adopted, &forge::What::Repository, 1),
-            additional: Box::new([]),
-            guards: Box::new([]),
-        },
-        &mut findings,
-    );
-    if answer == authority::Answer::Allow {
-        return Ok(());
     }
-    let mut kept = List::with_capacity(findings.len());
-    for _ in 0..findings.len() {
-        let finding = findings.pop().expect("counted authority findings");
-        kept.push(finding).expect("one slot per authority finding");
-    }
-    Err((
-        "authority",
-        "connector read denied",
-        Box::new(CallAnswer::ToolDenied { answer, findings: kept.into_boxed() }),
-    ))
+    Ok(())
 }
 
-fn refused(domain: &mut Domain, key: CallKey, layer: &'static str, reason: &'static str, answer: &CallAnswer) {
+pub(in crate::route) fn refused(
+    domain: &mut Domain,
+    key: CallKey,
+    layer: &'static str,
+    reason: &'static str,
+    answer: &CallAnswer,
+) {
     let findings = if let CallAnswer::ToolDenied { findings, .. } = answer { findings.clone() } else { Box::new([]) };
     let error = if let CallAnswer::ForgeRead(result) = answer { result.as_ref().as_ref().err().copied() } else { None };
     super::super::diagnostics::read(domain, key, layer, reason, error, findings);
@@ -123,10 +182,11 @@ fn refused(domain: &mut Domain, key: CallKey, layer: &'static str, reason: &'sta
 fn landing_failure(
     domain: &Domain,
     task: u64,
+    requester: Option<super::tasks::Party>,
     repository: Repository,
     commit: api::Commit,
 ) -> Option<forge::LandingFailure> {
-    let super::tasks::Party::Task(parent) = domain.engine.core().tasks.delegation(task)?.requester else { return None };
+    let super::tasks::Party::Task(parent) = requester? else { return None };
     domain.forge.landing_failure_at(parent, task, repository, commit)
 }
 
@@ -141,15 +201,16 @@ pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answ
         && let Ok(Answer::Checks(statuses)) = &mut result
     {
         let tiers = domain.forge.logged_tiers(repository, commit);
-        let failure = landing_failure(domain, key.task, repository, commit);
+        let flight = domain.call_renders.get(&right).expect("decoded read");
+        let failure = landing_failure(domain, key.task, flight.requester, repository, commit);
         let cap = u32::try_from(smith_domain_run::HostAnswer::CAPACITY).expect("host cap fits u32");
-        let tool_bytes = domain.call_renders.get(&right).expect("decoded read").tool.len();
+        let tool_bytes = flight.tool.len();
         let bound = domain
             .limits
             .call_answer_bytes
             .min(domain.limits.journal.transcript_bytes)
             .saturating_sub(u32::try_from(tool_bytes).expect("admitted tool name"))
-            .min(domain.reply_bound(key).unwrap_or(cap))
+            .min(flight.reply_bound.unwrap_or(cap))
             .min(cap);
         forge::checks::append_tier_checks(
             statuses,

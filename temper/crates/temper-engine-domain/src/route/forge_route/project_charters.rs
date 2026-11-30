@@ -13,9 +13,83 @@ use crate::{Delivery, Fact, ProjectChartersDiagnostic, ProjectChartersFault};
 
 const WAYS_TOML: &[u8] = b".temper/ways.toml";
 
+/// The application keeps only the settings it uses to build a change, not the roster.
+#[derive(Hash, Debug)]
+pub(crate) struct Book {
+    pub(crate) offered: Box<[jig_domain_core::Charter]>,
+    pub(crate) rules: jig_domain_authority::Rules,
+    sets: skein_lib::Map<(u32, u64), ProjectCharters>,
+}
+
+impl Book {
+    pub(crate) fn new(defaults: &jig_domain_core::settings::Defaults) -> Self {
+        Self { offered: defaults.charters.clone(), rules: defaults.rules.clone(), sets: skein_lib::Map::uncapped() }
+    }
+
+    pub(in crate::route) fn revision(&mut self, facts: &jig_domain_contract::settings::Facts) {
+        let mut offered = List::with_capacity(u32::try_from(facts.current.charters.len()).expect("bounded charters"));
+        for charter in &facts.current.charters {
+            if let Some(charter) = &charter.offered {
+                offered.push(charter.as_ref().clone()).expect("one per offered charter");
+            }
+        }
+        self.offered = offered.into_boxed();
+        self.rules.clone_from(&facts.current.rules);
+        self.sets = skein_lib::Map::uncapped();
+        for project in &facts.projects {
+            if let Some(set) = &project.charter_set {
+                self.keep(set);
+            }
+            for set in &project.older_charter_sets {
+                self.keep(set);
+            }
+        }
+    }
+
+    pub(in crate::route) fn keep(&mut self, set: &ProjectCharters) {
+        self.sets.insert((set.project, set.revision), set.clone()).expect("kept sets bounded by projects and bindings");
+    }
+
+    pub(in crate::route) fn forget(&mut self, project: u32, revision: u64) {
+        self.sets.remove(&(project, revision));
+    }
+
+    #[must_use]
+    pub(crate) fn newest(&self, project: u32) -> u64 {
+        match self.sets.range((project, 0)..=(project, u64::MAX)).next_back() {
+            Some(((_, revision), _)) => *revision,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn set(&self, project: u32, revision: u64) -> Option<&ProjectCharters> {
+        self.sets.get(&(project, revision))
+    }
+
+    #[expect(clippy::manual_find, reason = "scan the offered settings without a closure")]
+    pub(crate) fn charter(&self, number: u32) -> Option<&jig_domain_core::Charter> {
+        for charter in &self.offered {
+            if charter.number == number {
+                return Some(charter);
+            }
+        }
+        None
+    }
+
+    pub(crate) fn named(&self, name: &[u8]) -> Option<u32> {
+        for charter in &self.offered {
+            if charter.name.as_deref() == Some(name) {
+                return Some(charter.number);
+            }
+        }
+        None
+    }
+}
+
 pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
     let offered = has_ways(row);
-    if offered || domain.engine.core().project_charters(row.project) != 0 {
+    if offered || domain.forge_charters.newest(row.project) != 0 {
         let set = read(domain, row, offered);
         give(domain, env, decision, set);
     }
@@ -29,7 +103,7 @@ pub(in crate::route) fn ensure(
     project: u32,
     revision: u64,
 ) {
-    if revision == 0 || domain.engine.core().project_charters(project) == revision {
+    if revision == 0 || domain.forge_charters.newest(project) == revision {
         return;
     }
     let row = domain.forge.temper_revision(project).expect("the work resolved an own revision");
@@ -63,7 +137,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
 
 fn next(domain: &Domain, mut after: u32) -> Option<u32> {
     while let Some(row) = domain.forge.next_temper_revision(after) {
-        if has_ways(row) && row.number != domain.engine.core().project_charters(row.project) {
+        if has_ways(row) && row.number != domain.forge_charters.newest(row.project) {
             return Some(row.project);
         }
         after = row.project;

@@ -7317,6 +7317,7 @@ dependencies = [
 name = "temper-engine-domain-views"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-notes",
  "jig-domain-people",

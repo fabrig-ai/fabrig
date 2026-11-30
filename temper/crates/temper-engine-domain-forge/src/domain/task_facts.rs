@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Phase, RunContext},
-    resources::{Name, Writer},
+    resources::{Name, TaskHold, Writer},
 };
 use skein_lib::{List, Map, Set};
 
@@ -32,6 +32,7 @@ pub(super) struct Facts {
     holding_tasks: Map<u64, Holder>,
     standing_tasks: Map<(u32, u32), u64>,
     writers: Map<Name, (Writer, Option<u64>)>,
+    task_holds: Map<u64, (u32, u64, TaskHold)>,
 }
 
 impl Facts {
@@ -43,6 +44,7 @@ impl Facts {
             holding_tasks: Map::uncapped(),
             standing_tasks: Map::uncapped(),
             writers: Map::uncapped(),
+            task_holds: Map::uncapped(),
         }
     }
 
@@ -151,6 +153,23 @@ impl Domain {
         }
     }
 
+    /// The most recent standing hold sourced to the forge's account.
+    #[must_use]
+    pub fn task_hold(&self, task: u64) -> Option<&(u32, u64, TaskHold)> {
+        self.task_facts.task_holds.get(&task)
+    }
+
+    /// Take a lifecycle notice, retiring only the named hold revision.
+    pub fn task_hold_changed(&mut self, task: u64, project: u32, revision: u64, held: Option<TaskHold>) {
+        if let Some(held) = held {
+            self.task_facts.task_holds.insert(task, (project, revision, held)).expect("one hold per live task");
+        } else if let Some((_, current, _)) = self.task_hold(task)
+            && *current == revision
+        {
+            self.task_facts.task_holds.remove(&task);
+        }
+    }
+
     /// The task holding this forge resource. The forge declares only exclusive holds.
     #[must_use]
     pub fn resource_holder(&self, resource: &Name) -> Option<u64> {
@@ -161,6 +180,12 @@ impl Domain {
     #[must_use]
     pub fn resource_holder_context(&self, resource: &Name) -> Option<&RunContext> {
         let task = self.resource_holder(resource)?;
+        Some(&self.task_facts.holding_tasks.get(&task)?.context)
+    }
+
+    /// Latest context from a hold or claim notice for the task.
+    #[must_use]
+    pub fn holding_task_context(&self, task: u64) -> Option<&RunContext> {
         Some(&self.task_facts.holding_tasks.get(&task)?.context)
     }
 

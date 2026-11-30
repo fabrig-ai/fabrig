@@ -67,7 +67,7 @@ fn amend(
     dependencies: Option<Box<[u64]>>,
     reason: &[u8],
 ) -> Option<()> {
-    let record = domain.engine.core().tasks.task(task)?;
+    let record = domain.forge.procedure_context(task)?;
     super::super::append_ops(
         decision,
         Box::new([Op::Amend {
@@ -113,7 +113,7 @@ fn amend_spec(
     task: u64,
     entries: &[forge::FollowEntry],
 ) -> Option<()> {
-    let spec = describe(domain, env, row, entries, domain.engine.core().tasks.task(task)?.spec.clone())?;
+    let spec = describe(domain, env, row, entries, domain.forge.procedure_context(task)?.spec.clone())?;
     let mut commits = List::uncapped();
     for entry in entries {
         commits.push(entry.after).expect("merged commits");

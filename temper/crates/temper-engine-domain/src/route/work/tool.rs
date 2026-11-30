@@ -243,14 +243,3 @@ fn role_refused(why: Refusal) -> ChangeRefused {
 pub(in crate::route) fn refused(why: Refusal) -> ChangeRefused {
     ChangeRefused::Words(temper_engine_domain_ways::work::tool_refusal_words(why))
 }
-
-pub(in crate::route) fn charter_number(
-    domain: &Domain,
-    project: u32,
-    revision: u64,
-    reference: &tasks::CharterRef,
-) -> Option<u32> {
-    let core = domain.engine.core();
-    let settings = super::members::settings(core, project, revision, reference)?;
-    core.charter_named(settings)
-}

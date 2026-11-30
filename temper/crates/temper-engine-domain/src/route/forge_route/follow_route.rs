@@ -15,7 +15,6 @@ pub(crate) struct Pending {
     act: Option<forge::follows::FollowAct>,
     asked: Box<[u64]>,
     more: bool,
-    credits: Box<[u64]>,
 }
 #[derive(Hash, Debug)]
 enum Made {
@@ -54,7 +53,10 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
     super::super::seeds::forge(
         domain,
         env,
-        procedures::SeedAsk::RepairOrProcedure { project },
+        match owner {
+            forge::settings::FollowOwner::Task(owner) => procedures::SeedAsk::Delegate { project, owner },
+            forge::settings::FollowOwner::Person(_) => procedures::SeedAsk::RepairOrProcedure { project },
+        },
         super::SeedDraft::Follow { row, owner, words },
     );
 }
@@ -66,6 +68,7 @@ pub(super) fn seeded(
     owner: forge::settings::FollowOwner,
     words: List<u8>,
     seed: procedures::RepairSeed,
+    delegation: Option<&procedures::DelegationContext>,
 ) -> bool {
     let executor = tasks::Executor::Procedure { connector: domain.config.forge_connector, code: super::FOLLOW_CODE };
     let spec = tasks::Spec {
@@ -93,11 +96,11 @@ pub(super) fn seeded(
             true
         }
         forge::settings::FollowOwner::Task(owner) => {
-            let Some(context) = domain.engine.core().tasks.delegation(owner) else {
+            let Some(context) = delegation else {
                 stop(domain, row, owner, b"lifetime task capacity or unavailable owner");
                 return false;
             };
-            match seed.delegate(owner, &context, domain.config.forge_connector, super::FOLLOW_CODE, spec, contract) {
+            match seed.delegate(owner, context, domain.config.forge_connector, super::FOLLOW_CODE, spec, contract) {
                 Ok(make) => {
                     domain.work.push(Work::Forge(forge::Event::Follow { row }));
                     crate::route::forge_procedure(domain, make);
@@ -132,7 +135,7 @@ fn refusal(why: tasks::Refusal) -> &'static [u8] {
     }
 }
 pub(crate) fn make_refused(domain: &mut Domain, task: u64, why: tasks::Refusal) -> bool {
-    if domain.engine.core().tasks.task(task).is_some() {
+    if domain.forge.procedure_context(task).is_some() {
         return false;
     }
     let Some(row) = domain.forge.follow_task(task).cloned() else { return false };
@@ -161,7 +164,7 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
         super::holds::hold(domain, task, b"the follow cannot apply its owner act within the specification bound");
         return;
     }
-    let Some(delegation) = domain.engine.core().tasks.delegation(task) else { return };
+    let delegation = super::seeding::delegation(context);
     // A remake is one batch, including the tail. No held task is released.
     let mut remake = None;
     for (at, entry) in row.queue.iter().enumerate() {
@@ -246,15 +249,10 @@ pub(crate) fn step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunC
     if !batch.is_empty() {
         super::append_ops(&mut decision, Box::new([Op::Create { batch: Batch::Tasks(batch) }]));
     }
-    let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
-    let mut credits = List::uncapped();
-    for credit in &domain.engine.core().tasks.task(task).expect("live follow").questions {
-        credits.push(credit.number).expect("live credits");
-    }
-    let credits = credits.into_boxed();
+    let Some((connector, code, step)) = domain.forge.offered_step(task) else { return };
     domain
         .follow_steps
-        .insert((task, step), Pending { row, made: made.into_boxed(), act, asked, more, credits })
+        .insert((task, step), Pending { row, made: made.into_boxed(), act, asked, more })
         .expect("one pending follow step");
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
 }
@@ -282,7 +280,7 @@ pub(crate) fn remake_tail(domain: &Domain, row: &mut forge::FollowRow, from: usi
     cancels.into_boxed()
 }
 fn live(domain: &Domain, task: u64) -> bool {
-    match domain.engine.core().tasks.task(task) {
+    match domain.forge.procedure_context(task) {
         Some(row) => match row.phase {
             tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => true,
             tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => false,
@@ -297,7 +295,7 @@ fn refresh(domain: &Domain, row: &mut forge::FollowRow) {
         if matches_owner_hold(&entry.state) || entry.remake {
             continue;
         }
-        let Some(task) = domain.engine.core().tasks.task(change) else { continue };
+        let Some(task) = domain.forge.procedure_context(change) else { continue };
         entry.state = match &task.phase {
             tasks::Phase::Held { source, .. } => forge::FollowState::Held(match source.as_deref() {
                 Some(tasks::HoldSource::Account { words, .. }) => words.clone(),
@@ -306,7 +304,7 @@ fn refresh(domain: &Domain, row: &mut forge::FollowRow) {
             tasks::Phase::Closing(closing) => forge::FollowState::Ended(ending(&closing.ending)),
             tasks::Phase::Ended(end) => forge::FollowState::Ended(ending(end)),
             tasks::Phase::Waiting | tasks::Phase::Active(_) => {
-                if let Some(dependency) = task.waiting_on.first() {
+                if let Some(dependency) = task.pending.first() {
                     forge::FollowState::WaitsFor(*dependency)
                 } else if setting.start == forge::settings::FollowStart::Owner
                     && !entry.word
@@ -408,8 +406,8 @@ fn describe(
     Some(spec)
 }
 fn take_questions(domain: &Domain, task: u64, row: &mut forge::FollowRow) {
-    let Some(record) = domain.engine.core().tasks.task(task) else { return };
-    let offered = domain.engine.core().tasks.procedure_offered(task).unwrap_or(0);
+    let Some(record) = domain.forge.procedure_context(task) else { return };
+    let offered = record.procedure_offered.unwrap_or(0);
     let mut questions = List::uncapped();
     for question in &row.questions {
         questions.push(question.clone()).expect("retained questions");
@@ -467,7 +465,7 @@ fn relay(
 ) -> (Box<[u64]>, bool) {
     let mut asked = List::uncapped();
     let mut more = false;
-    let Some(record) = domain.engine.core().tasks.task(task) else { return (asked.into_boxed(), more) };
+    let Some(record) = domain.forge.procedure_context(task) else { return (asked.into_boxed(), more) };
     let tasks::Party::Task(owner) = record.requester else { return (asked.into_boxed(), more) };
     let mut messages = List::with_capacity(super::message_room(decision, env.limits.tasks.batch));
     for question in &row.questions {
@@ -592,67 +590,43 @@ fn answer_questions(domain: &Domain, env: &Env<Limits>, row: &mut forge::FollowR
     super::append_ops(decision, messages.into_boxed());
     super::append_ops(decision, cancels.into_boxed());
 }
-pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, first: Option<u64>) {
+pub(crate) fn made(
+    domain: &mut Domain,
+    task: u64,
+    step: u64,
+    children: &[u64],
+    credits: &[jig_domain_contract::ops::QuestionContext],
+) {
     let Some(mut pending) = domain.follow_steps.remove(&(task, step)) else { return };
-    if let Some(first) = first {
-        for (offset, made) in pending.made.iter().enumerate() {
-            let child = first.checked_add(skein_lib::len_u64(offset)).expect("batch task number");
-            match made {
-                Made::Change(after) => {
-                    for entry in &mut pending.row.queue {
-                        if entry.after == *after {
-                            entry.change = Some(child);
-                        }
+    assert_eq!(pending.made.len(), children.len(), "each admitted delegate has a task number");
+    for (made, &child) in pending.made.iter().zip(children) {
+        match made {
+            Made::Change(after) => {
+                for entry in &mut pending.row.queue {
+                    if entry.after == *after {
+                        entry.change = Some(child);
                     }
                 }
-                Made::Question(number) => {
-                    for question in &mut pending.row.questions {
-                        if question.number == *number {
-                            question.person = Some(child);
-                        }
+            }
+            Made::Question(number) => {
+                for question in &mut pending.row.questions {
+                    if question.number == *number {
+                        question.person = Some(child);
                     }
                 }
             }
         }
     }
-    let record = domain.engine.core().tasks.task(task).expect("admitted follow step");
-    let mut credits = List::uncapped();
-    for credit in &record.questions {
-        if !pending.credits.contains(&credit.number) {
-            credits.push(credit.number).expect("admitted credits");
-        }
-    }
-    assert_eq!(pending.asked.len(), skein_lib::usize_of(credits.len()), "each admitted relay has one credit");
-    for (source, admitted) in pending.asked.iter().zip(credits.as_slice()) {
+    assert_eq!(pending.asked.len(), credits.len(), "each admitted relay has one credit");
+    for (source, admitted) in pending.asked.iter().zip(credits) {
         for question in &mut pending.row.questions {
             if question.number == *source {
-                question.relayed = Some(*admitted);
+                question.relayed = Some(admitted.number);
             }
         }
     }
     if pending.more {
         crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
-    }
-    for entry in &pending.row.queue {
-        if let Some(task) = entry.change
-            && let Some(record) = domain.engine.core().tasks.task(task)
-            && let Some(change) = domain.forge.change(task)
-        {
-            for parameter in &record.spec.parameters {
-                if let tasks::Parameter::Bytes { name: 18, value } = parameter {
-                    let follows = super::change_follows(value, u32::MAX);
-                    if change.follows != follows
-                        && let Some(follows) = follows
-                    {
-                        domain.work.push(Work::Forge(forge::Event::FollowChangeAmended {
-                            task,
-                            follows,
-                            words: record.spec.words.clone(),
-                        }));
-                    }
-                }
-            }
-        }
     }
     if let Some(current) = domain.forge.follow_task(task)
         && current.pending != pending.act
@@ -699,6 +673,23 @@ pub(crate) fn refused(domain: &mut Domain, task: u64, step: u64, why: &Why) -> b
     super::holds::hold(domain, task, words.as_slice());
     true
 }
+/// A made or amended change is told with its admitted specification.
+pub(in crate::route) fn spec_changed(domain: &mut Domain, context: &tasks::RunContext) {
+    let Some(change) = domain.forge.change(context.task) else { return };
+    for parameter in &context.spec.parameters {
+        if let tasks::Parameter::Bytes { name: 18, value } = parameter
+            && let Some(follows) = super::change_follows(value, u32::MAX)
+            && change.follows.as_ref() != Some(&follows)
+        {
+            domain.work.push(Work::Forge(forge::Event::FollowChangeAmended {
+                task: context.task,
+                follows,
+                words: context.spec.words.clone(),
+            }));
+        }
+    }
+}
+
 pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
     let jig_domain_core::Record::Tasks(stored) = record else { return };
     let (tasks::Stored::Live(task) | tasks::Stored::Ended(task)) = stored else { return };

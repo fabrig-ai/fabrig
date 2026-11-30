@@ -16,47 +16,46 @@ fn name(words: &[u8]) -> Box<[u8]> {
     forge::text::fit(line, skein_lib::usize_of(forge::milestones::MILESTONE_NAME_BYTES), b"")
 }
 
-pub(super) fn of(domain: &Domain, goal: Option<u64>) -> Option<u64> {
-    let goal = domain.engine.core().tasks.task(goal?)?;
-    let tasks::Party::Task(requester) = goal.requester else { return None };
-    let parent = domain.engine.core().tasks.task(requester)?;
-    if tasks::gathering::executor(parent.executor) { Some(requester) } else { None }
-}
-
-/// For a branch-holding milestone, its closer reads changes of the whole tree,
-/// including application work that has no tracked goal.
-pub(super) fn branch_ancestor(domain: &Domain, mut requester: tasks::Party) -> Option<u64> {
-    let closer = tasks::EndedBy::Closer(tasks::Closer {
-        connector: domain.config.forge_connector,
-        code: super::GOAL_CLOSER_CODE,
-    });
-    for _ in 0..=domain.limits.tasks.depth {
-        let tasks::Party::Task(task) = requester else { return None };
-        let row = domain.tasks().task(task)?;
-        if tasks::gathering::executor(row.executor) && row.flags.ended_by == closer {
-            return Some(task);
+pub(super) fn of(context: &tasks::RunContext, goal: Option<u64>) -> Option<u64> {
+    let goal = goal?;
+    for (ancestor, parent) in context.lineage.iter().zip(context.lineage.iter().skip(1)) {
+        if ancestor.task == goal && tasks::gathering::executor(parent.executor) {
+            return Some(parent.task);
         }
-        requester = row.requester;
     }
     None
 }
 
-pub(super) fn project(domain: &mut Domain, feed: &jig_domain_core::ProjectionFeed, decision: &super::Decision) -> bool {
-    let record = match domain.engine.core().tasks.task(feed.goal.number) {
-        Some(row) => Some(row),
-        None => decision.ended_task(feed.goal.number),
-    };
-    let is_milestone = match record {
-        Some(row) => tasks::gathering::executor(row.executor),
-        None => domain.forge.milestone(feed.goal.number).is_some(),
+/// For a branch-holding milestone, its closer reads changes of the whole tree,
+/// including application work that has no tracked goal.
+pub(super) fn branch_ancestor(domain: &Domain, context: &tasks::RunContext) -> Option<u64> {
+    let closer = tasks::EndedBy::Closer(tasks::Closer {
+        connector: domain.config.forge_connector,
+        code: super::GOAL_CLOSER_CODE,
+    });
+    for row in &context.lineage {
+        if tasks::gathering::executor(row.executor) && row.flags.ended_by == closer {
+            return Some(row.task);
+        }
+    }
+    None
+}
+
+pub(super) fn project(
+    domain: &mut Domain,
+    feed: &jig_domain_core::ProjectionFeed,
+    context: Option<&projections::ProjectionGoalContext>,
+) -> bool {
+    let (is_milestone, ended) = match context {
+        Some(row) if tasks::gathering::executor(row.executor) => {
+            (true, end(&row.phase, row.ended_delegates, row.phase_since, row.numbers))
+        }
+        Some(_) => (false, None),
+        None => (domain.forge.milestone(feed.goal.number).is_some(), None),
     };
     if !is_milestone {
         return false;
     }
-    let ended = match record {
-        Some(row) => end(row),
-        None => None,
-    };
     domain.work.push(Work::Forge(forge::Event::Milestone {
         row: forge::MilestoneRow {
             project: feed.goal.project,
@@ -84,15 +83,20 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
             task: row.number,
             name: name(&row.spec.words),
             last_landing: None,
-            ended: end(row),
+            ended: end(&row.phase, row.ended_delegates, row.ended_at.expect("ended task wall"), row.numbers),
         },
     }));
 }
 // The final task record carries counts, spend and wall that the feed omits.
-fn end(row: &tasks::TaskRecord) -> Option<forge::MilestoneEnd> {
-    let outcome = match row.phase {
+fn end(
+    phase: &tasks::Phase,
+    counts: tasks::Endings,
+    at: skein_lib::Wall,
+    numbers: tasks::Numbers,
+) -> Option<forge::MilestoneEnd> {
+    let outcome = match phase {
         tasks::Phase::Ended(tasks::Ending::Done(_)) => {
-            if row.ended_delegates.failed == 0 {
+            if counts.failed == 0 {
                 forge::MilestoneOutcome::Complete
             } else {
                 forge::MilestoneOutcome::Ended
@@ -105,11 +109,11 @@ fn end(row: &tasks::TaskRecord) -> Option<forge::MilestoneEnd> {
         }
     };
     Some(forge::MilestoneEnd {
-        at: row.ended_at.expect("ended task's wall"),
+        at,
         outcome,
-        done: row.ended_delegates.done,
-        failed: row.ended_delegates.failed,
-        closed: row.ended_delegates.cancelled,
-        spent: row.numbers.spent.checked_add(row.numbers.spent_below).expect("task accounting fits"),
+        done: counts.done,
+        failed: counts.failed,
+        closed: counts.cancelled,
+        spent: numbers.spent.checked_add(numbers.spent_below).expect("task accounting fits"),
     })
 }

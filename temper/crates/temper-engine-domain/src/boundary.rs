@@ -82,7 +82,10 @@ pub(crate) enum Work {
     StatusAccount {
         procedure: u64,
     },
-    ProjectGoal(Box<jig_domain_core::ProjectionFeed>),
+    ProjectGoal {
+        feed: Box<jig_domain_core::ProjectionFeed>,
+        context: Option<Box<jig_domain_contract::projections::ProjectionGoalContext>>,
+    },
     GoalSubscribe(forge::Subscriber),
     /// Let `GoalSubscribe` queue its forge subscription before the terminal.
     DocumentsAnswered(Box<forge::Event>),

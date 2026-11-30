@@ -104,6 +104,20 @@ pub fn recipe_choice(
     models: tasks::Models,
     named: &WayLlm,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
+    let (choice, ignored) = offered_choice(catalogue, charter, models, named);
+    let choice = match choice {
+        Some(value) if tasks.check_llm(charter.number, models, &value).is_ok() => Some(value),
+        Some(_) | None => None,
+    };
+    (choice, ignored)
+}
+
+pub(in crate::work) fn offered_choice(
+    catalogue: &[core::Model],
+    charter: &core::Charter,
+    models: tasks::Models,
+    named: &WayLlm,
+) -> (Option<tasks::LlmChoice>, Ignored) {
     // Two sets of one main and eight sub-agents, at most two notices per model.
     let mut ignored = List::with_capacity(36);
     let first = phase(catalogue, charter, models, named, Position::Main, &mut ignored);
@@ -129,8 +143,7 @@ pub fn recipe_choice(
     };
     let choice = match first.main {
         Some(main) if first.used || later.is_some() => {
-            let kept = tasks::LlmChoice { account: None, main, subagents: first.subagents, later };
-            if tasks.check_llm(charter.number, models, &kept).is_ok() { Some(kept) } else { None }
+            Some(tasks::LlmChoice { account: None, main, subagents: first.subagents, later })
         }
         Some(_) | None => None,
     };

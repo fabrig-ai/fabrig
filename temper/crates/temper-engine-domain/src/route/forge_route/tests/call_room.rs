@@ -528,6 +528,7 @@ fn a_forge_call_during_project_deletion_is_forbidden() {
                 task: key.task,
                 attempt: key.attempt,
                 reply_bound: None,
+                first_read_check: 0,
                 name: original.name,
                 tool: original.tool,
                 body: crate::Call {

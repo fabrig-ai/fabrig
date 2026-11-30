@@ -8,12 +8,9 @@ pub use temper_engine_domain_boundary::wire::RunRed;
 
 /// Read only the reds applying to this live, fenced attempt.
 #[must_use]
-pub fn reds_for_run(domain: &Domain, task: u64, attempt: u64) -> Box<[RunRed]> {
+pub fn reds_for_run(domain: &Domain, run: &tasks::RunContext) -> Box<[RunRed]> {
     let mut rows = List::with_capacity(domain.limits.forge.branch_reds);
-    if !domain.engine.core().current_proof(task, attempt) {
-        return rows.into_boxed();
-    }
-    if let Some(goal) = goal_for_run(domain, task) {
+    if let Some(goal) = goal_for_run(domain, run) {
         for (_, red) in domain.forge.reds(goal) {
             rows.push(RunRed { key: red.key.clone(), head: red.head.clone() }).expect("bounded goal reds");
         }
@@ -23,12 +20,9 @@ pub fn reds_for_run(domain: &Domain, task: u64, attempt: u64) -> Box<[RunRed]> {
 
 /// Read whether this run started from a dependency that has landed
 /// (temper/docs/design/domain/forge/change/questions.md, 1, A running producer catches up).
-pub(crate) fn landed_for_run(domain: &Domain, task: u64, attempt: u64, head: &[u8; 32]) -> bool {
+pub(crate) fn landed_for_run(domain: &Domain, run: &tasks::RunContext, head: &[u8; 32]) -> bool {
     use temper_engine_domain_forge_change::{Early, State};
-    if !domain.engine.core().current_proof(task, attempt) {
-        return false;
-    }
-    let Some(change) = change_for_run(domain, task) else { return false };
+    let Some(change) = change_for_run(domain, run) else { return false };
     let started = match &change.change.early {
         Early::None => return false,
         Early::Started(started) | Early::Spent(started) => started,
@@ -67,12 +61,11 @@ pub(crate) fn landed_for_run(domain: &Domain, task: u64, attempt: u64, head: &[u
     false
 }
 
-fn goal_for_run(domain: &Domain, task: u64) -> Option<u64> {
-    domain.engine.core().tasks.task(task)?;
-    if domain.forge.holds_goal_branch(task) {
-        return Some(task);
+fn goal_for_run(domain: &Domain, run: &tasks::RunContext) -> Option<u64> {
+    if domain.forge.holds_goal_branch(run.task) {
+        return Some(run.task);
     }
-    let change = change_for_run(domain, task)?;
+    let change = change_for_run(domain, run)?;
     goal_for_change(domain, change)
 }
 
@@ -85,14 +78,14 @@ fn goal_for_change(domain: &Domain, change: &forge::ChangeRow) -> Option<u64> {
     domain.forge.goal_branch_holder(&name)
 }
 
-fn change_for_run(domain: &Domain, task: u64) -> Option<&forge::ChangeRow> {
-    let mut current = domain.engine.core().tasks.task(task)?;
-    for _ in 0..=current.depth {
-        if let Some(change) = domain.forge.change(current.number) {
+fn change_for_run<'a>(domain: &'a Domain, run: &tasks::RunContext) -> Option<&'a forge::ChangeRow> {
+    if let Some(change) = domain.forge.change(run.task) {
+        return Some(change);
+    }
+    for requester in &run.lineage {
+        if let Some(change) = domain.forge.change(requester.task) {
             return Some(change);
         }
-        let tasks::Party::Task(parent) = current.requester else { break };
-        current = domain.engine.core().tasks.task(parent)?;
     }
     None
 }
@@ -102,14 +95,11 @@ pub(crate) fn check_results(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
     decision: &mut crate::Decision,
-    task: u64,
+    run: &tasks::RunContext,
     attempt: u64,
     results: crate::wire::CheckResults,
 ) {
-    if !super::super::current_proof(domain, task, attempt) {
-        return;
-    }
-    let Some(run) = domain.engine.core().tasks.task(task) else { return };
+    let task = run.task;
     match run.phase {
         tasks::Phase::Waiting
         | tasks::Phase::Active(_)
@@ -123,7 +113,7 @@ pub(crate) fn check_results(
     let mut out = Queue::uncapped();
     match results.verdict {
         crate::wire::Verdict::Passed => {
-            if let Some(change) = change_for_run(domain, task)
+            if let Some(change) = change_for_run(domain, run)
                 && change.repository == repository.provider
                 && let Some(goal) = goal_for_change(domain, change)
             {

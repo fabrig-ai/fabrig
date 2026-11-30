@@ -776,6 +776,30 @@ pub(crate) fn place_core_run_proof(
     test_access::core_mut(&mut domain.engine).proofs.insert(task, proof).unwrap();
 }
 
+/// A fixture that writes directly to the tasks child bypasses the connector port.
+/// Supply the live procedure facts (and the fences of callbacks it will invoke).
+pub(crate) fn fixture_procedures(domain: &mut Domain) {
+    for row in domain.engine.core().tasks.view_tasks() {
+        fixture_procedure(domain, row.number);
+    }
+}
+
+pub(crate) fn fixture_procedure(domain: &mut Domain, task: u64) {
+    let Some(context) = domain.engine.core().tasks.run_context(task) else { return };
+    if let jig_domain_tasks::Executor::Procedure { connector, .. } = context.executor
+        && connector == domain.config.forge_connector
+    {
+        if let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) {
+            domain.forge.offer_procedure_step(connector, code, step, context);
+        } else {
+            if let Some((_, _, step)) = domain.forge.offered_step(task) {
+                domain.forge.answer_procedure_step(task, step);
+            }
+            domain.forge.keep_procedure_context(context);
+        }
+    }
+}
+
 mod internal_drive {
     use jig_domain_core::{
         self as core, Engine, Limits,

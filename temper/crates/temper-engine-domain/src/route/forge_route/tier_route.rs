@@ -90,10 +90,7 @@ impl Draft {
 
 pub(crate) fn start_tier_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {
     let task = context.task;
-    let released = match domain.engine.core().tasks.task(task) {
-        Some(row) => row.due_reason == tasks::Why::Released,
-        None => false,
-    };
+    let released = context.due_reason == jig_domain_contract::ops::DueReason::Released;
     if !released && projection_needed(domain, task) {
         tier_decision(domain, env, task, forge::TierDecision::Wait { until: Some(env.wall) }, None);
         return;
@@ -109,7 +106,7 @@ pub(super) fn tier_decision(
     choice: forge::TierDecision,
     projection: Option<Box<[u8]>>,
 ) {
-    let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some((connector, code, step)) = domain.forge.offered_step(task) else { return };
     if connector != domain.config.forge_connector || code != AFTER_LANDING_CODE {
         return;
     }
@@ -122,7 +119,7 @@ pub(super) fn tier_decision(
         forge::TierDecision::Held { words } => super::holds::decision(domain, env, task, words),
         forge::TierDecision::Done { words } => {
             let bound = if let tasks::Contract::Report { words } =
-                &domain.engine.core().tasks.task(task).expect("due tier task").contract
+                &domain.forge.procedure_context(task).expect("due tier task").contract
             {
                 *words
             } else {
@@ -140,7 +137,7 @@ pub(super) fn tier_decision(
 }
 
 fn projected_words(domain: &Domain, task: u64, projection: &[u8]) -> Option<Box<[u8]>> {
-    let row = domain.engine.core().tasks.task(task)?;
+    let row = domain.forge.procedure_context(task)?;
     let bound = u32::try_from(row.spec.words.len().checked_add(projection.len())?.checked_add(1)?).ok()?;
     let mut combined = List::with_capacity(bound);
     for byte in &row.spec.words {
@@ -187,7 +184,7 @@ fn has_run(words: &[u8], line: &[u8]) -> bool {
 fn projection_needed(domain: &Domain, task: u64) -> bool {
     let Some(projection) = domain.forge.tier_execution_words(task) else { return false };
     let Some(words) = projected_words(domain, task, &projection) else { return false };
-    match domain.engine.core().tasks.task(task) {
+    match domain.forge.procedure_context(task) {
         Some(row) => row.spec.words != words,
         None => false,
     }

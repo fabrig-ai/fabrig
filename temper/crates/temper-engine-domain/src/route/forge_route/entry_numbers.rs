@@ -53,11 +53,11 @@ pub(super) fn reserve(domain: &mut Domain, env: &Env<Limits>, resume: Candidate)
 
 fn release_questions(domain: &mut Domain, task: u64) {
     let Some(row) = domain.forge.change(task) else { return };
-    let Some(record) = domain.engine.core().tasks.task(task) else { return };
+    let Some(record) = domain.forge.procedure_context(task) else { return };
     if !relay::questions_held(&row.change.state) || !delegate_record::release_reason(record.due_reason) {
         return;
     }
-    let Some((_, _, step)) = domain.engine.core().tasks.procedure_due(task) else { return };
+    let Some((_, _, step)) = domain.forge.offered_step(task) else { return };
     domain
         .forge_delegating
         .insert(
@@ -65,11 +65,11 @@ fn release_questions(domain: &mut Domain, task: u64) {
             ChangeStep { delegate: None, relayed: None, refusal: None, released: true, passing: None },
         )
         .expect("one released relay per change step");
-    let record = domain.engine.core().tasks.task(task).expect("released change");
+    let record = domain.forge.procedure_context(task).expect("released change");
     let release = forge::TaskRelease {
         revision: record.revisions.hold,
         at: record.phase_since,
-        measure: record.due_reason == jig_domain_tasks::Why::Measured,
+        measure: record.due_reason == jig_domain_contract::ops::DueReason::Measured,
     };
     domain.work.push(Work::Forge(forge::Event::ReleaseChange { task, release: Some(release) }));
 }

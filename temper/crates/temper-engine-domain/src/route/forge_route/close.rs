@@ -78,7 +78,7 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
 pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
     let child = failed_delegate(domain, task)?;
     domain.work.push(Work::Forge(forge::Event::RetireFailedClose { task, child }));
-    let row = domain.engine.core().tasks.task(child)?;
+    let row = super::relay::delegate_state(domain.forge.procedure_context(task)?, child)?;
     if let tasks::Phase::Held { why: tasks::Hold::Failures(_), .. } = row.phase {
         Some(Op::Cancel { task: child, reason: Box::from(b"its change holds on its failure".as_slice()), grace: None })
     } else {
@@ -101,7 +101,11 @@ pub(super) fn cancel(domain: &mut Domain, task: u64, part: Op) {
 // A row saved with the old job still named retires it before the release decides.
 pub(super) fn retire_on_release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) {
     let Some(child) = failed_delegate(domain, task) else { return };
-    if domain.engine.core().tasks.task(child).is_some() {
+    if let Some(context) = domain.forge.procedure_context(task)
+        && let Some(
+            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } | tasks::Phase::Closing(_),
+        ) = super::relay::delegate_phase(context, child)
+    {
         cancel(
             domain,
             task,
@@ -122,14 +126,14 @@ fn preparation_words(why: tasks::Hold, source: Option<&tasks::HoldSource>) -> Op
     Some(words)
 }
 
-pub(super) fn failure_words(domain: &Domain, child: u64) -> Option<&[u8]> {
-    failed_words(&domain.engine.core().tasks.task(child)?.phase)
+pub(super) fn failure_words(context: &tasks::RunContext, child: u64) -> Option<&[u8]> {
+    failed_words(super::relay::delegate_phase(context, child)?)
 }
 
 // Exhausted job tries hold the producer when its escalation reaches the change
 // (temper/docs/design/domain/forge/change/repairs.md).
-pub(super) fn failure(domain: &Domain, child: u64, kind: &tasks::MessageKind) -> Option<tasks::Class> {
-    let task = domain.engine.core().tasks.task(child)?;
+pub(super) fn failure(context: &tasks::RunContext, child: u64, kind: &tasks::MessageKind) -> Option<tasks::Class> {
+    let task = super::relay::delegate_state(context, child)?;
     if *kind != (tasks::MessageKind::Escalation { task: child, revision: task.revisions.hold }) {
         return None;
     }
