@@ -4,8 +4,8 @@ max_out 0
 JournalRoom 0
 takes 0
 worst_case 0
-core_call 65
-child_state 325
+core_call 57
+child_state 312
 child_event 0
 comment:actual 50
 comment:genuine 8

@@ -635,7 +635,8 @@ pub(super) fn read(
                     })
                 }
                 crate::ForgeRead::Limits { after } => {
-                    crate::ForgeReadAnswer::Limits { after, held: domain.held_bytes() }
+                    let status = crate::engine::status(&mut domain.engine, env);
+                    crate::ForgeReadAnswer::Limits { after, held: domain.held_with(status.transcript_bytes) }
                 }
                 crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, sign_in, scope, after),
                 crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,

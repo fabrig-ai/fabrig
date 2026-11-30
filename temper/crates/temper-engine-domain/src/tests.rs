@@ -63,7 +63,9 @@ pub(crate) fn accept_test_decision(
     decision: Decision,
     persist_header: bool,
 ) {
-    let header = crate::domain::seal_header(&mut domain.engine, &decision, persist_header);
+    let env = Env { now: skein_lib::Time::ZERO, wall: Wall::EPOCH, limits: domain.limits };
+    domain.refresh_status(&env);
+    let header = crate::domain::seal_header(domain, &decision, persist_header);
     accept_routed(&mut domain.journal, limits, decision, header).unwrap();
 }
 

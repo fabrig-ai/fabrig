@@ -9,7 +9,9 @@ use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
-use jig_domain_core::engine::{self, Admit, Engine};
+use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
+use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
+use jig_domain_core::start::{Failure, Linked};
 #[cfg(any(test, feature = "test-access"))]
 use jig_domain_core::test_access;
 use jig_domain_core::{Core, Timer};
@@ -23,7 +25,7 @@ use temper_engine_domain_forge as forge;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum StartStop {
     /// jig's start refused a fit at this phase (jig/docs/design/domain/engine/restart.md).
-    Core { phase: Option<jig_domain_core::start::Phase>, failure: jig_domain_core::start::Failure },
+    Core { phase: Option<jig_domain_core::start::Phase>, failure: Failure },
     /// A restored charter does not fit (temper/docs/design/domain/agent/room.md, 4.1).
     Room(crate::room::Refusal),
     /// A startup page could not be read.
@@ -55,6 +57,15 @@ pub struct Domain {
     pub(crate) host_part: crate::room::HostPart,
     revision: u64,
     held_bytes: u64,
+    status: crate::engine::Status,
+    pub(crate) settings_head: u32,
+    pub(crate) settings_kept: Box<[Setting]>,
+    pub(crate) settings_unnamed: Box<[Setting]>,
+    pub(crate) caught_up: skein_lib::Set<u16>,
+    pub(crate) catalogue: Box<[CatalogueModel]>,
+    pub(crate) models: Box<[jig_domain_core::Model]>,
+    pub(crate) funding_periods: Map<u32, FundingPeriod>,
+    pub(crate) period_spend: Map<u32, u64>,
     /// Retired M1 reset marker; readiness never reads it. Keeping the marker
     /// needs no clock pair beside the retained restore failure.
     pub(crate) settled: Option<()>,
@@ -223,14 +234,33 @@ impl Domain {
 
     /// First unmade core run-proof link before startup can open.
     #[must_use]
+    #[expect(clippy::wildcard_enum_match_arm, reason = "only a run-proof refusal is reported here")]
     pub fn core_missing_proof_link(&self) -> Option<(jig_domain_core::Key, jig_domain_core::Key)> {
-        self.engine.core().missing_proof_link()
+        match self.start_stop.as_ref()? {
+            StartStop::Core {
+                failure:
+                    Failure::Link {
+                        record,
+                        linked:
+                            Linked::Record(linked @ jig_domain_core::Key::Core(jig_domain_core::CoreKey::RunProof(_))),
+                    },
+                ..
+            } => Some((record.clone(), linked.clone())),
+            _ => None,
+        }
     }
 
     /// First task's charter absent from its held settings at startup.
     #[must_use]
+    #[expect(clippy::wildcard_enum_match_arm, reason = "only a charter-link refusal is reported here")]
     pub fn core_missing_charter_link(&self) -> Option<(jig_domain_core::Key, u32, u32)> {
-        self.engine.core().missing_charter_link()
+        match self.start_stop.as_ref()? {
+            StartStop::Core {
+                failure: Failure::Link { record, linked: Linked::Charter { charter, revision } },
+                ..
+            } => Some((record.clone(), *charter, *revision)),
+            _ => None,
+        }
     }
 
     /// The start's stop, kept until the service reports it.
@@ -239,15 +269,20 @@ impl Domain {
         self.start_stop.clone()
     }
 
-    /// The transcript and turn bytes the root and its core hold now
-    /// (domain/root.md, 4.1): the root's running total and the core's
-    /// `transcript_bytes`, including a preparation's allowance while its
-    /// store answers pass through the answer queue.
+    /// Transcript and turn bytes at the root's decision boundary (domain/root.md, 4.1).
+    /// The root adds its live charge to the engine's last status, which includes
+    /// the allowance for preparations awaiting store answers.
     #[must_use]
     pub fn held_bytes(&self) -> u64 {
-        self.held_bytes
-            .checked_add(self.engine.core().transcript_bytes())
-            .expect("held transcript and turn bytes fit u64")
+        self.held_with(self.status.transcript_bytes)
+    }
+
+    pub(crate) fn refresh_status(&mut self, env: &Env<Limits>) {
+        self.status = crate::engine::status(&mut self.engine, env);
+    }
+
+    pub(crate) fn held_with(&self, transcript_bytes: u64) -> u64 {
+        self.held_bytes.checked_add(transcript_bytes).expect("held transcript and turn bytes fit u64")
     }
 
     pub(crate) fn subscription_request(&mut self) -> Token {
@@ -280,7 +315,7 @@ impl Domain {
     /// Deployment models in the order settings authority and model choices use.
     #[must_use]
     pub fn models(&self) -> &[jig_domain_core::Model] {
-        &self.engine.core().settings.models
+        &self.models
     }
 
     /// The task project's readable repositories, as its inventory names them;
@@ -305,16 +340,8 @@ impl Domain {
 
     /// Whole current model settings (jig/docs/design/domain/engine/settings-catalogue.md, 1).
     #[must_use]
-    pub fn catalogue(&self) -> Box<[jig_domain_core::settings::CatalogueModel]> {
-        let mut rows = List::with_capacity(jig_domain_tasks::MODELS);
-        for number in 1..=jig_domain_tasks::MODELS {
-            if let Some(value) = self.engine.core().current.value(jig_domain_core::settings::Setting::Model(number))
-                && let jig_domain_core::settings::Value::Model(model) = value
-            {
-                rows.push(*model.clone()).expect("catalogue bound");
-            }
-        }
-        rows.into_boxed()
+    pub fn catalogue(&self) -> Box<[CatalogueModel]> {
+        self.catalogue.clone()
     }
 
     /// The reply bound of the agent running `key`'s attempt
@@ -474,7 +501,7 @@ impl Domain {
     /// The restored settings head; service admission keeps this revision with its lists.
     #[must_use]
     pub fn settings_revision(&self) -> u32 {
-        self.engine.core().current.newest()
+        self.settings_head
     }
 
     /// The deployment's current welcome (protocol/configuration/settings-kinds.md, 1).
@@ -705,7 +732,15 @@ impl Domain {
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
         config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
-        let engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
+        let model_catalogue = if config.core.defaults.models.is_empty() {
+            catalogue::defaults(&config.core.settings)
+        } else {
+            ordered_catalogue(&config.core.defaults.models)
+        };
+        let models = catalogue::rows(&model_catalogue);
+        let connectors = u32::try_from(config.core.connectors.len()).expect("bounded connectors");
+        let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
+        let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
         let reviewer = forge.charters().review;
         forge.give_deployment_charters(crate::deployment_charters::snapshot(
             engine.core(),
@@ -718,6 +753,15 @@ impl Domain {
             host_part: config.host_part,
             revision: 0,
             held_bytes: 0,
+            status,
+            settings_head: 0,
+            settings_kept: Box::default(),
+            settings_unnamed: Box::default(),
+            caught_up: skein_lib::Set::with_capacity(connectors),
+            catalogue: model_catalogue,
+            models,
+            funding_periods: Map::with_capacity(limits.people.projects),
+            period_spend: Map::with_capacity(limits.people.projects),
             calendar: calendar::Calendar::new(
                 &calendar::Limits { projects: limits.authority.projects },
                 config.period_span,
@@ -843,12 +887,18 @@ impl Domain {
     /// First connector-owned configured-fit refusal during startup.
     #[must_use]
     pub fn forge_fit_failure(&self) -> Option<&forge::RestoreFit> {
-        self.forge.restore_fit_failure()
+        match &self.start_stop {
+            Some(StartStop::ForgeFit { failure, .. }) => Some(failure),
+            _ => None,
+        }
     }
     /// First unmade connector link before startup reconciliation.
     #[must_use]
     pub fn forge_missing_link(&self) -> Option<forge::MissingLink> {
-        self.forge.missing_link(&self.engine.core().tasks)
+        match &self.start_stop {
+            Some(StartStop::ForgeLink { link, .. }) => Some(link.clone()),
+            _ => None,
+        }
     }
     /// Why the journal stopped, when the root stopped it or refused an answer;
     /// a failed commit is the store's own stop (domain/root.md, section 4).
@@ -881,13 +931,13 @@ impl Domain {
 
     /// Own values kept at stock numbers after start (jig/docs/design/domain/engine/settings-store.md, 1).
     #[must_use]
-    pub fn settings_kept(&self) -> Box<[jig_domain_core::settings::Setting]> {
-        self.engine.core().settings_kept()
+    pub fn settings_kept(&self) -> Box<[Setting]> {
+        self.settings_kept.clone()
     }
 
     #[must_use]
-    pub fn settings_unnamed(&self) -> &[jig_domain_core::settings::Setting] {
-        self.engine.core().settings_unnamed()
+    pub fn settings_unnamed(&self) -> &[Setting] {
+        &self.settings_unnamed
     }
 
     /// Decisions open and the journal is not stopped (temper/docs/design/domain/root-restart.md, 1.1).
@@ -899,7 +949,7 @@ impl Domain {
     /// Both halves of this connector's catching up have reported to the core.
     #[must_use]
     pub fn caught_up(&self, connector: u16) -> bool {
-        self.engine.core().caught_up(connector)
+        self.caught_up.contains(&connector)
     }
 
     /// Whether the durable Wires continuation has entered runtime.
@@ -1008,7 +1058,7 @@ impl Domain {
     /// store durability. Exposes neither children nor owned handoff bodies and emits no effect.
     #[must_use]
     pub fn deployment(&self) -> crate::Deployment {
-        self.engine.core().counters.deployment()
+        self.status.deployment
     }
 
     /// Retired IO/body/child slots are reclaimed at iteration end, after every event and ready
@@ -1073,6 +1123,19 @@ impl Domain {
     }
 }
 
+fn ordered_catalogue(given: &[CatalogueModel]) -> Box<[CatalogueModel]> {
+    let mut rows = List::with_capacity(jig_domain_tasks::MODELS);
+    for number in 1..=jig_domain_tasks::MODELS {
+        for row in given {
+            if row.number == number {
+                rows.push(row.clone()).expect("catalogue bound");
+                break;
+            }
+        }
+    }
+    rows.into_boxed()
+}
+
 pub(crate) fn internal(number: u64) -> ReplyTo {
     ReplyTo::new(Token::new(number))
 }
@@ -1111,7 +1174,7 @@ pub(crate) fn timer_admit(domain: &Domain, limits: &Limits) -> Admit {
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {
     backlog(domain) < u64::from(limits.watermark)
-        && domain.engine.core().counters.deployment().messages
+        && domain.status.deployment.messages
             <= u64::MAX.checked_sub(u64::from(limits.tasks.tasks)).expect("task count fits u64")
         && domain.work.is_empty()
 }
@@ -1141,10 +1204,11 @@ fn finish_close(
     route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
     domain.kinds = Box::default();
+    domain.refresh_status(env);
     if finishing_only && !decision.overrun() {
-        assert!(decision.write_free() && !domain.engine.core().counters.dirty(), "stopping finishing makes no commit");
+        assert!(decision.write_free() && !domain.status.header_pending, "stopping finishing makes no commit");
     }
-    let header = seal_header(&mut domain.engine, &decision, domain.core_header_loaded);
+    let header = seal_header(domain, &decision, domain.core_header_loaded);
     let empty = finished
         && decision.empty()
         && header == Ok(None)
@@ -1175,20 +1239,20 @@ fn finish_close(
 /// Preflight the reserved header slot and commit number before `seal` numbers the decision.
 /// Read-only load terminals do not persist dirty numbers on their own.
 pub(crate) fn seal_header(
-    engine: &mut Engine,
+    domain: &mut Domain,
     decision: &Decision,
     persist_header: bool,
 ) -> Result<Option<crate::Deployment>, crate::JournalStop> {
     let wrote = !decision.write_free();
-    let writing = wrote || (persist_header && engine.core().counters.dirty());
-    if let Some(stop) = decision.stop_reason(writing, engine.core().counters.deployment().commits) {
+    let writing = wrote || (persist_header && domain.status.header_pending);
+    if let Some(stop) = decision.stop_reason(writing, domain.status.deployment.commits) {
         return Err(stop);
     }
     if !writing {
         return Ok(None);
     }
     let mut outputs = Queue::with_capacity(1);
-    engine::seal(engine, wrote, &mut outputs);
+    engine::seal(&mut domain.engine, wrote, &mut outputs);
     let Some(engine::Request::Write(engine::store::Write::Save(jig_domain_core::Record::Core(
         jig_domain_core::CoreRecord::Deployment(header),
     )))) = outputs.pop()
@@ -1196,6 +1260,8 @@ pub(crate) fn seal_header(
         unreachable!("seal saves the deployment for a writing decision");
     };
     assert!(outputs.is_empty(), "one deployment header per writing decision");
+    domain.status.deployment = header;
+    domain.status.header_pending = false;
     Ok(Some(header))
 }
 
@@ -1580,20 +1646,17 @@ fn released_into(
             crate::route::findings::tell_owner(domain, env, decision, project, task, words);
         }
         Delivery::ProjectMade { project } => {
-            if let Some(row) = domain.engine.core().tasks.funding(tasks::Funder::Period { project, period: 1 })
-                && let Some(times) = row.period
+            // Start the calendar only after the project-making decision is durable.
+            if let Some(period) = domain.funding_periods.get(&project).copied()
+                && period.number == 1
             {
                 crate::route::calendar::route(
                     domain,
                     env,
-                    calendar::Event::Began { project, period: 1, began: times.began },
+                    calendar::Event::Began { project, period: period.number, began: period.began },
                     None,
                 );
             }
-            // jig's domain/engine/README.md, "a project made": the root hears it after commit.
-            // The forge holds optional project rules; deployment rules cover new projects.
-            // Repositories and homes arise on adoption, panels on watching.
-            // None needs an empty-project row.
         }
         Delivery::TakeForgeAdoption { repository, request } => {
             domain.work.push(Work::Forge(forge::Event::TakeAdoption { repository, request }));

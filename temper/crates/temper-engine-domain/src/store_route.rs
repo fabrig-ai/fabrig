@@ -17,7 +17,8 @@ pub(crate) fn load_decision(domain: &mut Domain, limits: &Limits) -> Decision {
 
 pub(crate) fn accept_load(domain: &mut Domain, env: &Env<Limits>, decision: Option<Decision>) {
     if let Some(decision) = decision {
-        let header = seal_header(&mut domain.engine, &decision, false);
+        domain.refresh_status(env);
+        let header = seal_header(domain, &decision, false);
         crate::decision::accept_routed(&mut domain.journal, &env.limits.journal, decision, header)
             .expect("read-only store terminal was admitted before changing its owner");
     }

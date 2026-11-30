@@ -268,6 +268,42 @@ fn a_task_correlation_past_its_limit_records_the_row_entrance_fit() {
 }
 
 #[test]
+fn the_root_reports_a_missing_charter_at_link() {
+    use jig_domain_core::{CoreRecord, Key, Linked, Record, start::Failure};
+    use jig_domain_tasks as tasks;
+    const MISSING: u32 = 99;
+    let (source, _, number) = super::projection_settled::live_goal(None);
+    let mut task = source.tasks().task(number).unwrap().clone();
+    task.executor = tasks::Executor::Agent { charter: MISSING };
+    let revision = task.settings.task;
+    let funding = *source.tasks().funding(task.funder).unwrap();
+
+    let (mut domain, env) = starting();
+    let mut store = StartStore::new();
+    for mut row in jig_test_profile::fixtures::seeded_project_rows(&super::resume_fixture::config(7).core) {
+        if let Record::Core(CoreRecord::Deployment(header)) = &mut row {
+            header.tasks = number;
+        }
+        store.keep(RootRecord::Core(row));
+    }
+    store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Live(Box::new(task)))));
+    store.keep(RootRecord::Core(Record::Tasks(tasks::Stored::Ledger(funding))));
+    store.advance(&mut domain, &env, Until::Open);
+
+    let record = Key::Tasks(tasks::Key::Live(number));
+    assert_eq!(domain.core_missing_charter_link(), Some((record.clone(), MISSING, revision)));
+    assert_eq!(
+        domain.start_stop(),
+        Some(crate::StartStop::Core {
+            phase: Some(Phase::Link),
+            failure: Failure::Link { record, linked: Linked::Charter { charter: MISSING, revision } },
+        })
+    );
+    assert!(!domain.ready());
+    assert_eq!(store.switches, 0, "the link stops the start before switching");
+}
+
+#[test]
 fn link_preserves_committed_waiting_escalations() {
     use jig_domain_core::Record;
     use jig_domain_people as people;

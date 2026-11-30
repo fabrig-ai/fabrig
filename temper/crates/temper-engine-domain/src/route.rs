@@ -189,13 +189,10 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             })));
         }
         Event::Party(crate::PartyInput::Period { project, period, budget, next }) => match next {
-            None if project != 0 && period >= domain.engine.core().period(project) => {
-                let times = match domain.engine.core().tasks.funding(tasks::Funder::Period { project, period }) {
-                    Some(row) => row.period,
-                    None => None,
-                };
+            None if project != 0 && period >= latest_period(domain, project) => {
+                let times = domain.funding_periods.get(&project).copied();
                 match times {
-                    Some(times) if times.next.is_some() => {
+                    Some(times) if times.number == period && times.next.is_some() => {
                         // Replaying the first source cannot move a durable boundary.
                         domain.work.push(Work::Engine(core::Event::Application(application_port::In::Period {
                             project,
@@ -204,7 +201,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                             next: times.next,
                         })));
                     }
-                    Some(times) => calendar::route(
+                    Some(times) if times.number == period => calendar::route(
                         domain,
                         env,
                         temper_engine_domain_calendar::Event::Restored {
@@ -215,7 +212,7 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                         },
                         Some(budget),
                     ),
-                    None => calendar::route(
+                    Some(_) | None => calendar::route(
                         domain,
                         env,
                         temper_engine_domain_calendar::Event::Began { project, period, began: env.wall },
@@ -439,6 +436,7 @@ pub(crate) fn route_engine_requests(
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     let amended = crate::decided::amended(&outputs);
+    application::keep_head(domain, &outputs);
     for _ in 0..outputs.len() {
         let Some(write) =
             engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
@@ -910,12 +908,16 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
     domain.forge.prepare_wait_catch_up(live);
 }
 
+fn latest_period(domain: &Domain, project: u32) -> u64 {
+    match domain.funding_periods.get(&project) {
+        Some(period) => period.number,
+        None => 0,
+    }
+}
+
 // Refuse at the step still waiting for this connector, before any output translation.
 pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
-    if domain.forge_fit_failure().is_none() {
-        return false;
-    }
-    let failure = *domain.forge_fit_failure().expect("forge fit failure");
+    let Some(failure) = domain.forge.restore_fit_failure().copied() else { return false };
     domain.stop_start(crate::StartStop::ForgeFit { phase: domain.start_phase(), failure });
     true
 }

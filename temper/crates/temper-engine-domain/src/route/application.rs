@@ -2,10 +2,12 @@
 use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route};
 use jig_domain_brief as brief;
 use jig_domain_core as core;
-use jig_domain_core::{
-    engine::application::{In, Out},
-    start::Phase,
+use jig_domain_core::engine::{
+    Peer,
+    application::{FundingPeriod, In, Out},
 };
+use skein_lib::Queue;
+use temper_engine_domain_calendar as calendar;
 
 pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, input: In) {
     // `route_into` checks start refusal before giving this input to the engine.
@@ -35,6 +37,19 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     }
 }
 
+// Revision writes can precede their head notice in the same engine batch.
+// Charter supply pairs each write with the accepted head, not the preceding one.
+pub(super) fn keep_head(domain: &mut Domain, outputs: &Queue<core::Request>) {
+    for output in outputs {
+        if let core::Request::Now(Peer::Application(
+            Out::SettingsHead { revision } | Out::SettingsRestored { revision, .. },
+        )) = output
+        {
+            domain.settings_head = *revision;
+        }
+    }
+}
+
 pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
         Out::RequestRefused { request, problem } => {
@@ -44,22 +59,25 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
-        Out::SettingsRestored { .. }
-        | Out::SettingsHead { .. }
-        | Out::CaughtUp { .. }
-        | Out::FundingPolicy { .. }
-        | Out::FundingPeriod { .. }
-        | Out::Status { .. } => {}
+        Out::SettingsRestored { revision: _, kept, unnamed } => {
+            domain.settings_kept = kept;
+            domain.settings_unnamed = unnamed;
+        }
+        Out::SettingsHead { .. } => {}
+        Out::CaughtUp { connector } => {
+            domain.caught_up.insert(connector).expect("one catch-up per configured connector");
+        }
+        Out::FundingPolicy { project, period_spend } => keep_policy(domain, project, period_spend),
+        Out::FundingPeriod { project, period } => funding_period(domain, env, project, period),
+        Out::Status { .. } => unreachable!("status is taken by the synchronous exchange"),
         Out::Start { phase } => {
             domain.start_phase = phase;
             domain.start_report = if phase.is_some() { Some(super::forge::Report::new(env.now)) } else { None };
+            #[cfg(test)]
             if let Some(phase) = phase {
-                #[cfg(test)]
                 domain.start_phases.push(phase);
-                if phase == Phase::Open {
-                    calendar(domain, env);
-                }
-            } else {
+            }
+            if phase.is_none() {
                 domain.opened = true;
                 if domain.rehearsal.is_some() {
                     domain.rehearsal = Some(true);
@@ -81,7 +99,9 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         }
         Out::Catalogue { models } => {
             domain.catalogue_pending = true;
-            let names = core::settings::model_names(&core::settings::catalogue::rows(&models));
+            domain.models = core::settings::catalogue::rows(&models);
+            domain.catalogue.clone_from(&models);
+            let names = core::settings::model_names(&domain.models);
             assert!(
                 super::now(domain, crate::Request::Store(crate::StoreRequest::Catalogue { names })),
                 "catalogue store door reserved"
@@ -132,8 +152,11 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
-        Out::FundingPolicy { .. } => {}
-        Out::ProjectMade { project, .. } => emit(decision, &env.limits, Delivery::ProjectMade { project }),
+        Out::FundingPolicy { project, period_spend } => keep_policy(domain, project, period_spend),
+        Out::ProjectMade { project, period } => {
+            keep_period(domain, project, period);
+            emit(decision, &env.limits, Delivery::ProjectMade { project });
+        }
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {
@@ -170,26 +193,32 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
     }
 }
 
-fn calendar(domain: &mut Domain, env: &Env<Limits>) {
-    for index in 0..domain.engine.core().projects.len() {
-        let project = *domain.engine.core().projects.get(index).expect("bounded core project");
-        let period = domain.engine.core().period(project);
-        if let Some(row) = domain.engine.core().tasks.funding(jig_domain_tasks::Funder::Period { project, period })
-            && let Some(times) = row.period
-        {
-            super::calendar::route(
-                domain,
-                env,
-                temper_engine_domain_calendar::Event::Restored {
-                    project,
-                    period,
-                    began: times.began,
-                    next: times.next,
-                },
-                None,
-            );
+fn funding_period(domain: &mut Domain, env: &Env<Limits>, project: u32, period: FundingPeriod) {
+    keep_period(domain, project, period);
+    if !domain.opened {
+        super::calendar::route(
+            domain,
+            env,
+            calendar::Event::Restored { project, period: period.number, began: period.began, next: period.next },
+            None,
+        );
+    }
+}
+
+fn keep_policy(domain: &mut Domain, project: u32, period_spend: Option<u64>) {
+    match period_spend {
+        Some(spend) => {
+            domain.period_spend.insert(project, spend).expect("one policy per project");
+        }
+        None => {
+            let _policy = domain.period_spend.remove(&project);
+            let _period = domain.funding_periods.remove(&project);
         }
     }
+}
+
+fn keep_period(domain: &mut Domain, project: u32, period: FundingPeriod) {
+    domain.funding_periods.insert(project, period).expect("one current period per project");
 }
 
 #[cfg(test)]

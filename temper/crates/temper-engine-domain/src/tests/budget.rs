@@ -173,6 +173,7 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
         let (mut domain, env) = turn_root(&resume_fixture::limits());
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         pending_turn(&mut domain, &env, read);
+        domain.refresh_status(&env);
         assert_eq!(domain.held_bytes(), 9);
         let out = if read.is_some() {
             adopt_turn(&mut domain, &env, 0)
@@ -184,6 +185,7 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
             )
         };
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, out);
+        domain.refresh_status(&env);
         assert_eq!(domain.held_bytes(), 0);
         domain.reclaim();
         assert_eq!(domain.held_bytes(), 0, "slot reclamation changes no body ownership");
@@ -317,6 +319,27 @@ pub(super) fn turn_root(limits: &Limits) -> (Domain, Env<Limits>) {
     assert!(domain.engine.core().tasks.task(1).is_some());
     crate::tests::place_run_proof(&mut domain, 1, None, 1, Token::new(7));
     (domain, env)
+}
+
+#[test]
+fn status_keeps_the_allocated_numbers_and_both_transcript_charges() {
+    const ROOT_BYTES: u64 = 7;
+    const ENGINE_BYTES: u64 = 9;
+    let (mut domain, env) = turn_root(&resume_fixture::limits());
+    let before = domain.deployment();
+    let messages = crate::fresh(&mut test_access::core_mut(&mut domain.engine).counters, crate::Family::Message)
+        .expect("message room");
+    pending_turn(&mut domain, &env, None);
+    domain.hold_bytes(ROOT_BYTES);
+    let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
+
+    let told = domain.deployment();
+    assert_eq!(told, domain.core().counters.deployment());
+    assert_eq!(told.messages, messages);
+    assert_eq!(told.commits, before.commits + 1);
+    assert_eq!(domain.held_bytes(), ROOT_BYTES + ENGINE_BYTES);
+    assert_eq!(domain.held_bytes(), ROOT_BYTES + domain.core().transcript_bytes());
 }
 
 #[test]
