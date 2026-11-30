@@ -71,18 +71,17 @@ fn an_unused_carried_value_leaves_before_the_rest_of_a_wide_route() {
     };
     assert_eq!(*to, ReplyTo::new(REPLY));
     assert_eq!(reply, outcome);
-    assert_eq!(*outcome, people::Outcome::Refused(people::Refusal::Role { held: None }));
+    assert_eq!(*outcome, people::Outcome::refused(people::Refusal::Role { held: None }));
 }
 
 fn application(sign_in: u64, carried: Option<Carried>) -> Event {
-    Event::Application {
-        reply_to: ReplyTo::new(REPLY),
-        sign_in,
-        key: KEY,
-        scope: people::ApplicationScope::Project(UNASSIGNED_PROJECT),
-        connector: CONNECTOR,
-        digest: [7; 32],
-        owner: OWNER,
-        carried,
+    Event::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in, key: KEY },
+            people::ApplicationScope::Project(UNASSIGNED_PROJECT),
+            ops::Op::Application { connector: CONNECTOR, digest: [7; 32] },
+        )),
+        carrying: Some(Carrying::Application { owner: OWNER, carried }),
+        models: Box::new([]),
     }
 }

@@ -240,13 +240,23 @@ impl World {
                 if !initial {
                     return Ok(());
                 }
-                self.events.push_back(root::Event::Core(core::Event::People(people::Event::Ask {
+                self.events.push_back(root::Event::Core(core::Event::Act {
+                    act: Box::new({
+                        let intent = self.initial_ask.clone();
+                        jig_domain_contract::ops::Act {
+                            by: jig_domain_contract::ops::Actor::Party {
+                                reply: ReplyTo::new(Token::new(102)),
+                                sign_in,
+                                key: [5; 16],
+                            },
+                            scope: intent.scope,
+                            ops: intent.ops,
+                            compound: intent.compound,
+                        }
+                    }),
+                    carrying: None,
                     models: Box::new([]),
-                    reply_to: ReplyTo::new(Token::new(102)),
-                    sign_in,
-                    key: [5; 16],
-                    ask: self.initial_ask.clone(),
-                })));
+                }));
             }
             root::Delivery::Core(core::Held::Store(_)) => {
                 unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)");

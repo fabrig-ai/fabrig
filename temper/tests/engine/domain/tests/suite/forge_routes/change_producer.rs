@@ -55,7 +55,13 @@ fn goal(allow_producer: bool) -> (World, engine::Assignment) {
         .map(|model| EndpointBound { endpoint: model.endpoint, window: model.window, output: model.output })
         .collect();
     world.send(event);
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
     // Role choices run on main, whose landing rule requires a review.
     batch[0].symbols = Box::new([]);
@@ -66,7 +72,14 @@ fn goal(allow_producer: bool) -> (World, engine::Assignment) {
             people::Executor::Procedure(2),
         ]);
     }
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     (world, goal)
 }

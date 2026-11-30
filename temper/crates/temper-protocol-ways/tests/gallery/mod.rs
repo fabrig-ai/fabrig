@@ -29,8 +29,8 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
             None,
             &[".temper/ways/second-opinion.toml", ".temper/charters/data-safety-reviewer.md"],
         ),
-        ("hotfix", Way, Some("a change's own place in its queue"), &[]),
-        ("night-batch", Way, Some("landings shared in turns"), &[]),
+        ("hotfix", Way, None, &[".temper/ways/hotfix.toml"]),
+        ("night-batch", Way, None, &[".temper/ways/night-batch.toml"]),
         ("careful-newcomer", Way, None, &[".temper/ways/careful-newcomer.toml"]),
         ("standing-triage", Grant, None, &["grant"]),
         (

@@ -2,4 +2,5 @@
 
 2026-11-29. Where temper's code lags or departs from [waits.md](waits.md).
 
-No gap.
+- **Design departs:** 2: a wait behind an outage names its forge as its object's thing (8) and the outage by its bound's reason, `behind an outage`, where the request (2026-11-29) has the outage as the wait's object. A long outage shows in the waits view as each waiting task's age, all with the outage's start, not as one entry of its own. Why: jig's waits view lists the waits of tasks, and an outage has no task or number of its own. The intent holds: no task behind it is held, and its age shows. The goal's design, 2026-11-29.
+- **Design departs:** 2: a forge outage moves no task's deadline: a task with a deadline whose wait is behind an outage is still held at that deadline, and the hold names only the deadline's instant, not the outage. The draft (`../../draft/bounded-waits.md`, 4.3) reads "as a suspension moves a task's deadline". Why: a deadline is jig's, moved by its worker's suspension alone (jig's `domain/engine/waits.md`, 5), and jig never names temper's outages. Having the deadline hold name the outage would need jig's deadline hold reason to carry it, and no jig change was wanted. Decided by the drafter, 2026-11-29.

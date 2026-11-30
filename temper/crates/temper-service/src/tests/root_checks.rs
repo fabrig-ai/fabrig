@@ -402,7 +402,7 @@ fn a_16386_byte_payload_requires_a_larger_model_answer() {
 }
 
 fn reference_room() -> serde_json::Value {
-    serde_json::from_slice(include_bytes!("../../../../docs/examples/reference/room.json")).unwrap()
+    serde_json::from_slice(temper_docs::reference::ROOM.as_bytes()).unwrap()
 }
 
 fn reference_agent() -> crate::settings::Agent {
@@ -494,8 +494,7 @@ fn the_reference_room_starts_and_holds_its_relations() {
             assert_eq!(u64::from(model.output), output);
         }
     }
-    let settings: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/reference/settings.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_slice(temper_docs::reference::SETTINGS.as_bytes()).unwrap();
     for item in settings["items"].as_array().unwrap() {
         match item["setting"]["kind"].as_str().unwrap() {
             "template" if item["setting"]["number"] == 4_u32 => {

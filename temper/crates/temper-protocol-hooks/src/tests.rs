@@ -1,6 +1,6 @@
 use crate::{CONFIG_BYTES, Fault, Times, cut_text, times};
 
-const SILENT: Times = Times { deliver: None, finish: None, merge: None, close: None };
+const SILENT: Times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None };
 const PAST_CONFIG_BYTES: usize = CONFIG_BYTES + 1;
 const WORKER: &[u8] = b"temper-worker";
 
@@ -13,7 +13,7 @@ fn reads_times_without_filling_in_silent_moments() {
               [finish]\r\ntimeout_seconds = 250\r\n\
               [merge]\t# third\r\ntimeout_seconds = 600\r\n\
               [\tclose\t]\r\ntimeout_seconds = 4294967295\t# maximum\r\n",
-            Times { deliver: Some(1), finish: Some(250), merge: Some(600), close: Some(u32::MAX) },
+            Times { deliver: Some(1), finish: Some(250), merge: Some(600), close: Some(u32::MAX), ..SILENT },
         ),
         (b"", SILENT),
         (b"# d\xc3\xa9lais\n[finish]\n\n[close]", SILENT),
@@ -21,6 +21,29 @@ fn reads_times_without_filling_in_silent_moments() {
     for &(file, expected) in cases {
         assert_eq!(times(file), Ok(expected), "file {file:?}");
     }
+}
+
+#[test]
+fn reads_the_written_pre_merge_time() {
+    assert_eq!(times(b"[pre-merge]\ntimeout_seconds = 300\n"), Ok(Times { pre_merge: Some(300), ..SILENT }));
+}
+
+#[test]
+fn leaves_the_pre_merge_time_unset_when_absent() {
+    let read = times(b"[merge]\ntimeout_seconds = 600\n").expect("a valid time file without pre-merge");
+    assert_eq!(read.pre_merge, None);
+}
+
+#[test]
+fn reports_a_duplicate_pre_merge_table_on_its_line() {
+    let fault = times(b"[pre-merge]\n[pre-merge]\n").expect_err("duplicate pre-merge table");
+    assert_eq!(fault.text(WORKER).as_ref(), b".temper/hooks/config.toml:2: duplicate table");
+}
+
+#[test]
+fn reports_a_misspelled_pre_merge_as_an_unknown_table() {
+    let fault = times(b"[pre-merg]\n").expect_err("unknown table");
+    assert_eq!(fault.text(WORKER).as_ref(), b".temper/hooks/config.toml:1: unknown table `pre-merg`");
 }
 
 #[test]

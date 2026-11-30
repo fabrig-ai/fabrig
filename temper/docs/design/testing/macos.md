@@ -78,8 +78,8 @@ built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
   hold tests that run the pinned Forgejo, the box's owned forge's
   (`temper-box-kit`'s `owned`) and a real checkout's delivery, and read
   `TEMPER_TEST_FORGEJO` and `TEMPER_TEST_FORGEJO_RUNNER` as Linux's
-  builders give them (`../cli/test-env.md`). Its cache is not empty:
-  it is kept between runs as the part's other downloads are (section 6),
+  builders give them (`temper/testing/temper-test-env/reference/test-env.md`).
+  Its cache is not empty: it is kept between runs as the part's other downloads are (section 6),
   since what the suites test is the binaries, and the addresses are
   `process`'s and `live`'s to show.
 - **Its set-up before the fetch** is what the forge commands ask of a

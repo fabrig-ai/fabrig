@@ -221,13 +221,19 @@ fn an_erroring_source_stalls_with_its_account_and_release_reads_again() {
     let (mut world, head) = setup();
     world.script_branch_error(SOURCE, Some(Error::Unavailable));
     ask(&mut world, 1);
-    world.run_for(8);
+    // The first attempts retry inside the client. The terminal answer is
+    // invalid, not an outage, so taking's stall clock keeps counting.
+    world.run_for(2);
+    let attempted = source_reads(&world.take_calls());
+    assert_eq!(attempted, 2, "the client retried its read before its last attempt");
+    world.script_branch_error(SOURCE, Some(Error::InvalidAnswer));
+    world.run_for(6);
     assert!(world.seen().iter().any(|event| matches!(
         event,
         top::Request::ChangeDecision { task: TASK, decision: change::Decision::Wait { until: Some(_) }, .. }
     )));
-    let reads = source_reads(&world.take_calls());
-    assert!(reads >= 3, "the client retried its read");
+    let reads = attempted + source_reads(&world.take_calls());
+    assert!(reads >= 3, "the client finished its attempts");
     world.run_for(23);
     assert!(matches!(
         world.change(TASK).change.state,
@@ -235,7 +241,7 @@ fn an_erroring_source_stalls_with_its_account_and_release_reads_again() {
     ));
     assert_eq!(
         world.change(TASK).effect_account.as_ref().expect("taking read account").words.as_ref(),
-        b"taking docs/x: forge unavailable"
+        b"taking docs/x: invalid forge answer"
     );
     assert_eq!(world.change(TASK).kept, None);
     world.script_branch_error(SOURCE, None);
@@ -323,7 +329,8 @@ fn handed(finish: bool) -> (World, Commit, Commit) {
     let head = translate::commit(world.branch(OFFER));
     let mut row = changes::change_row();
     row.branch = OWN.into();
-    row.source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: finish.then_some(base) });
+    row.opened_source =
+        Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: finish.then_some(base) });
     row.kept = Some(head);
     row.change.state = change::State::Taking { requested: false };
     row.change.since = world.wall();
@@ -375,7 +382,7 @@ fn the_finish_check_keeps_the_commit_and_base_and_only_pass_makes_the_branch() {
     world.push_file(b"main", b"new", b"new landing tip");
     let row = world.change(TASK);
     assert_eq!(row.kept, Some(head));
-    assert_eq!(row.source.as_ref().unwrap().finish, Some(base));
+    assert_eq!(row.opened_source.as_ref().unwrap().finish, Some(base));
     assert_eq!(step(&mut world, 2), change::Decision::Wait { until: None });
     assert!(!world.has_branch(OWN));
     let pass = worker::FinishAnswer::Passed(worker::Pushed { commit: None }).encode(&worker::CEILINGS).unwrap();

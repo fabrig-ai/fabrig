@@ -17,6 +17,10 @@ const MARK_RESULTS: u8 = 104;
 const KEPT: &[u8] = b"kept conversation";
 const RELEASED: &[u8] = b"forgettable conversation";
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 pub(super) fn action(world: &mut World, action: Action) {
     match action {
         Action::Conversation { forgettable } => {
@@ -44,7 +48,12 @@ pub(super) fn action(world: &mut World, action: Action) {
             ask(
                 world,
                 if forgettable { CREATE_RELEASED } else { CREATE_KEPT },
-                people::Ask::Create { project: PROJECT, batch: Box::new([member]) },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                    },
+                ),
             );
         }
         Action::Turn => {
@@ -72,7 +81,10 @@ pub(super) fn action(world: &mut World, action: Action) {
                 ask(
                     world,
                     if index == 0 { MARK_KEPT } else { MARK_RELEASED },
-                    people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+                    ),
                 );
             }
         }
@@ -87,7 +99,14 @@ pub(super) fn action(world: &mut World, action: Action) {
                 })
                 .max()
                 .expect("ended results");
-            ask(world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+            ask(
+                world,
+                MARK_RESULTS,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+                ),
+            );
         }
         Action::WatchQuery
         | Action::EndTask
@@ -138,7 +157,10 @@ pub(super) fn close(world: &mut World, index: usize) -> Result<(), Violation> {
     ask(
         world,
         if index == 0 { 105 } else { 106 },
-        people::Ask::Cancel { project: PROJECT, task, reason: Box::new([]), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::new([]), grace: None },
+        ),
     );
     Ok(())
 }

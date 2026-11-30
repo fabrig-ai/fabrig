@@ -42,9 +42,22 @@ pub(super) fn goal_world_stall(
     }]));
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 4, Box::new([])));
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal template") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal template")
+    };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let goal = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task).into_bytes().into_boxed_slice();
     let main = branch_tip(&mut world, &branch);

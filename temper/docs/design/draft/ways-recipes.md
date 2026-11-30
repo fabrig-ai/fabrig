@@ -35,7 +35,7 @@ Split from [ways.md](ways.md), its section 3, on 2026-11-27, and part of that dr
 | `contract` | an agent, a person | what counts as done: `report`, `verdict` or `change` | an agent's `report`, a person's `verdict` |
 | `labels` | a verdict | its closed list | `approve`, `request-changes` |
 | `lens`, `advisory`, `freshness` | an agent judging as a gate (3) | what it judges by; whether its verdict only advises; `exact` or `clean` | none; blocking; `clean` |
-| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, the chat's alone, in `[chat]`: a copy and an offer ref of its own and a warm checkout, which never land ([pair.md](pair.md), 3.1; [one-door.md](one-door.md), 7) | none |
+| `holds` | an agent, a gathering | `branch`, a branch of its own; `copy`, the chat's alone, in `[chat]`: a copy and an offer ref of its own and a warm checkout, which never land ([archive/pair.md](archive/pair.md), 3.1; [one-door.md](one-door.md), 7) | none |
 | `conversation` | an agent | whether its requester talks with it | `false` |
 | `delegates` | an agent | which of the way's tasks it may start, each with `at_most` | none; `at_most` left out is the policy's task bound |
 | `wakes` | an agent | when it runs: `results`, `questions`, `news`, `words`, `timers` | the charter's wake policy |
@@ -151,7 +151,7 @@ contract = "change"
 
   | Entry | What it shows | Needs |
   |---|---|---|
-  | `land` | what you and your chat made lands by code when you accept it, no review since you were there; one in place, by the agent's own sub-agent, if you ask; it takes `diff` | [pair.md](pair.md), [one-door.md](one-door.md) |
+  | `land` | what you and your chat made lands by code when you accept it, no review since you were there; one in place, by the agent's own sub-agent, if you ask; it takes `diff` | [archive/pair.md](archive/pair.md), [one-door.md](one-door.md) |
   | `hand-it-over` | you describe it, an agent builds it, review and CI land it | this draft |
   | `owner-approved-milestone` | design first, goals on their own branches, each landing on an owner's approval; one milestone stricter | this draft |
   | `docs-fast-lane` | a `ways.toml` default across ways: a change touching only documentation skips CI, any other waits for it | a default rule `unless_only` a set (`ways.md`, 5.3), which path sets can't say today |

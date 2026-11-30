@@ -14,6 +14,7 @@ doctest = false
 jig-protocol-config-fixtures.workspace = true
 jig-engine-clients-kit.workspace = true
 [dev-dependencies]
+skein-codec-memory.workspace = true
 skein-heap.workspace = true
 skein-codegen.workspace = true
 jig-test-service.workspace = true
@@ -25,6 +26,7 @@ jig-domain-core.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-tasks.workspace = true
 jig-protocol-config.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-people.workspace = true
 skein-http.workspace = true
 skein-lib.workspace = true

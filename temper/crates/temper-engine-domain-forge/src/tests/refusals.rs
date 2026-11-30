@@ -87,6 +87,7 @@ fn a_full_design_writer_set_names_the_next_writer() {
                 task: TASK,
                 writer: None,
                 beside: None,
+                dot_goal: DotGoal::Unrecorded,
                 design_writers: Box::new([DesignWriter { task: 8, attempt: 1, rereading: false }]),
                 drift: None,
             }),

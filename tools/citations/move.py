@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Move documents and numbered sections, preserving the citation checker's readings.
 
-Usage from the repository root: python3 -I -B tools/citations/move.py MAP [--dry-run]
+Usage from the repository root: python3 -I -B tools/citations/move.py MAP [--dry-run] [--date YYYY-MM-DD]
 Exit 0 on success, 2 on a map error or a git failure. Changes are staged, never committed.
 """
+import argparse
 import collections
 import datetime
 import fnmatch
@@ -76,8 +77,8 @@ def address(text):
     path = parts[0]
     if path.startswith("/") or any(p in ("", ".", "..") for p in path.rstrip("/").split("/")):
         raise ValueError("want a repository-relative path without . or ..")
-    if not any(path.startswith(f"{tree}/docs/") for tree in c.TREES):
-        raise ValueError("path must be under one of the five trees' docs/")
+    if not path.startswith(c.DOC_ROOTS):
+        raise ValueError(f"path must be under one of the five trees' docs/ or under {c.DOCS_CRATE}")
     return path, parts[1] if len(parts) == 2 else None
 
 
@@ -193,9 +194,9 @@ def slugs(rows):
 
 
 class Plan:
-    def __init__(self, root, tracked, entries, titles, errors):
+    def __init__(self, root, tracked, entries, titles, errors, date):
         self.root, self.tracked, self.entries = root, tracked, entries
-        self.titles, self.errors = titles, errors
+        self.titles, self.errors, self.date = titles, errors, date
         self.moves, self.sections, self.texts, self.by_hand = {}, [], {}, set()
         self.line_cache = {}
         self.edited_away_rows = set()
@@ -459,15 +460,22 @@ class Plan:
             dest[at:at] = chunk
         return rows
 
-    def styled(self, tree, src, target, token, owner, is_code):
+    def styled(self, tree, src, target, cite, is_code, owner=None):
+        token = cite.token if cite.token is not None else os.path.basename(target)
+        owner = owner or cite.owner
+        home, old_home = c.tree_of(src), c.tree_of(cite.file)
+        same_tree = home == c.tree_of(target)
         if token.startswith("/"):
             candidate = "/" + target
         elif token.split("/", 1)[0] in c.TREES + ("tools", "tests", ".config"):
             candidate = target
-        elif owner and owner != c.tree_of(src):
+        elif owner and owner != home:
             candidate = os.path.relpath(target, f"{owner}/docs/design")
+        elif (same_tree and home and old_home and cite.how == "loose"
+              and cite.target == f"{old_home}/{token}"):
+            # The old token resolved from its tree root, not the citing directory.
+            candidate = target[len(home) + 1:]
         elif is_code and not token.startswith(("./", "../")):
-            home = c.tree_of(src)
             if token.startswith("docs/") and home:
                 bases = [home]
             else:
@@ -476,14 +484,14 @@ class Plan:
             candidate = os.path.relpath(target, base or ".")
         else:
             candidate = (os.path.relpath(target, os.path.dirname(src) or ".")
-                         if c.tree_of(src) == c.tree_of(target) else target)
+                         if same_tree else target)
             if token.startswith("./") and not candidate.startswith("."):
                 candidate = "./" + candidate
         candidates = [candidate]
-        if c.tree_of(src) == c.tree_of(target):
+        if same_tree:
             candidates.append(os.path.relpath(target, os.path.dirname(src) or "."))
-            if is_code and c.tree_of(src):
-                candidates.append(os.path.relpath(target, f"{c.tree_of(src)}/docs/design"))
+            if is_code and home:
+                candidates.append(os.path.relpath(target, f"{home}/docs/design"))
         candidates.append(target)
         for candidate in candidates:
             resolved, how = c.resolve(tree, src, candidate, owner, is_code)
@@ -720,9 +728,8 @@ class Plan:
             status = path[:-3] + ".status.md"
             name = os.path.basename(path)
             stem = name[:-3]
-            date = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
             self.rows[status] = [Row(None, 0, f"# {stem}: status\n"), Row(None, 0, "\n"),
-                                 Row(None, 0, f"{date}. Where the tree's code lags or departs from [{name}]({name}).\n"),
+                                 Row(None, 0, f"{self.date}. Where the tree's code lags or departs from [{name}]({name}).\n"),
                                  Row(None, 0, "\n")]
         for path in sorted(p for p in self.tracked if p.endswith(".status.md")):
             doc = c.doc_of_status(path)
@@ -842,7 +849,7 @@ class Plan:
         parts = []
         for target, numbers in groups:
             path_target = target[:-3] + ".status.md" if cite.target and cite.target.endswith(".status.md") and cite.kind == "path" else target
-            token = self.styled(after, source, path_target, cite.token or os.path.basename(path_target), cite.owner, is_code)
+            token = self.styled(after, source, path_target, cite, is_code)
             nums = list(numbers)
             if "" in nums:
                 suffix = ""
@@ -1108,7 +1115,7 @@ class Plan:
                     if qualify_owner:
                         resolved, how = c.resolve(after, source, cite.token, qualify_owner, is_code)
                         token = cite.token if resolved == target and how != "suffix-ambiguous" else self.styled(
-                            after, source, target, cite.token, qualify_owner, is_code)
+                            after, source, target, cite, is_code, owner=qualify_owner)
                         start, _ = self.reference_span(cite)
                         pre = self.lines(path)[start.line - 1][:start.column - 1]
                         named = re.search(r"(?i)\b" + qualify_owner + r"\s+$", pre)
@@ -1119,7 +1126,7 @@ class Plan:
                     elif target == cite.target and source == path and resolved == target and how != "suffix-ambiguous":
                         token = cite.token
                     else:
-                        token = self.styled(after, source, target, cite.token, cite.owner, is_code)
+                        token = self.styled(after, source, target, cite, is_code)
                     if expanded and destinations and all(d and not d[1] for d in destinations):
                         if cite.link:
                             self.edit(cite.start, cite.end, token)
@@ -1620,10 +1627,22 @@ def apply(plan, contents):
             raise
 
 
+def status_date(text):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+        try:
+            return datetime.date.fromisoformat(text)
+        except ValueError:
+            pass
+    raise argparse.ArgumentTypeError("expected a date in YYYY-MM-DD form")
+
+
 def main(argv):
-    if len(argv) not in (1, 2) or (len(argv) == 2 and argv[1] != "--dry-run") or argv[0].startswith("--"):
-        print(__doc__, file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser.add_argument("map", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--date", type=status_date, metavar="YYYY-MM-DD")
+    args = parser.parse_args(argv)
+    date = args.date or datetime.datetime.now(datetime.timezone.utc).date()
     try:
         root = Path.cwd()
         if Path(git("rev-parse", "--show-toplevel").strip()) != root:
@@ -1631,18 +1650,18 @@ def main(argv):
         if git("--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=no"):
             raise ValueError("working tree has tracked changes; commit or restore them first")
         tracked = set(git("ls-files", "-z").rstrip("\0").split("\0")) - {""}
-        entries, titles, errors = read_map(Path(argv[0]))
-        plan = Plan(root, tracked, entries, titles, errors)
+        entries, titles, errors = read_map(args.map)
+        plan = Plan(root, tracked, entries, titles, errors, date)
         if plan.errors:
             for error in plan.errors:
                 print(f"move: {error}", file=sys.stderr)
             return 2
         contents = plan.rewrite()
-        if len(argv) == 1:
+        if args.dry_run:
+            correct = plan.dry_verify(contents)
+        else:
             apply(plan, contents)
             correct = plan.verify(root)
-        else:
-            correct = plan.dry_verify(contents)
         plan.summary()
         return 0 if correct else 1
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

@@ -144,6 +144,7 @@ impl Fill {
                 | Request::Saved { outcome: Outcome::Refused { refusal }, .. } => Asked::Refused { refusal },
                 Request::Released { .. } => Asked::Released,
                 Request::Cancel { .. } => Asked::Cancel,
+                Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("ordinary prepares do not run hooks"),
             });
         }
         self.meter.check(measured, self.heap_ceiling, &self.env.limits);
@@ -226,7 +227,7 @@ impl Fill {
                 [Asked::Io { op: Kind::IsAncestor }]
             );
             assert_eq!(self.done(hold, Done::IsAncestor { contains: true })[..], [Asked::Io { op: Kind::DiffPaths }]);
-            assert_eq!(self.done(hold, Done::Paths { files: Box::new([]) })[..], [Asked::Io { op: Kind::Push }]);
+            assert_eq!(self.done(hold, Done::paths(Box::new([])))[..], [Asked::Io { op: Kind::Push }]);
             let timed_out = Done::Failed { fault: Fault::TimedOut };
             assert_eq!(self.done(hold, timed_out)[..], [Asked::Io { op: Kind::Fetch }], "verified");
             let next = self.done(hold, Done::Fetched { commit: head });

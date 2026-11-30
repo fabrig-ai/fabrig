@@ -1,49 +1,10 @@
 //! The notes child's store and caller vocabulary (jig's domain/engine/decisions.md, section 1.6, and domain/engine/briefs.md, section 2
 //! ). The parent commits writes and returns bounded loads.
 
-use alloc::boxed::Box;
-
-use skein_lib::{List, Token, Wall};
-
 use crate::{LineChange, LineRange};
-
-/// A connector's bounded resource pattern, preserving literal segment boundaries.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct Pattern {
-    pub segments: Box<[Box<[u8]>]>,
-    pub last: Last,
-}
-
-/// The terminal matching rule of a resource pattern.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Last {
-    Exact(Box<[u8]>),
-    Open(Box<[u8]>),
-}
-
-/// Where a note applies.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Scope {
-    /// The whole deployment.
-    Deployment,
-    /// One project.
-    Project { project: u32 },
-    /// One goal in a project.
-    Goal { project: u32, goal: u64 },
-    /// Resources matching a connector's pattern in a project.
-    Resources { project: u32, connector: u16, pattern: Pattern },
-    /// A person's own preferences, in no project (domain/engine/briefs.md, 2.1).
-    Party { party: u64 },
-}
-
-/// Who last wrote an entry.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Author {
-    /// A party corrected or made the entry.
-    Party { party: u64 },
-    /// A task's attempt wrote it.
-    Task { task: u64, attempt: u64 },
-}
+use alloc::boxed::Box;
+pub use jig_domain_contract::ops::notes::{Author, Last, New, Pattern, Refusal, Scope};
+use skein_lib::{List, Token, Wall};
 
 /// A note kept in the store and loaded on demand.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -57,17 +18,6 @@ pub struct Entry {
     pub revision: u32,
     /// Wall time of the decision that last saved this entry.
     pub changed: Wall,
-}
-
-/// The fields supplied for a new entry or correction.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct New {
-    pub name: u64,
-    pub scope: Scope,
-    pub description: Box<[u8]>,
-    pub body: Box<[u8]>,
-    pub references: List<u64>,
-    pub author: Author,
 }
 
 /// The durable line used to load a scope's index without its bodies.
@@ -141,29 +91,6 @@ pub enum Change {
     Correct { description: Box<[u8]>, body: Box<[u8]>, references: List<u64>, recalled: u32 },
     /// Remove the entry seen at `recalled`.
     Delete { recalled: u32 },
-}
-
-/// Why a write was refused without changing the store.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Refusal {
-    /// Another call is being served.
-    Busy,
-    /// A field exceeds its configured bound.
-    Oversized,
-    /// No more entries fit in this scope.
-    Full,
-    /// A new entry already has this name.
-    Exists,
-    /// The named entry is absent.
-    Missing,
-    /// The entry is newer than the revision the writer saw.
-    Moved { revision: u32 },
-    /// The entry's revision has reached its numeric bound.
-    RevisionExhausted,
-    /// The range starts before line 1 or runs past the body's end.
-    PastEnd { lines: u32 },
-    /// A body or a party's preference line would pass its bound; `bytes` saturates at `u32::MAX`.
-    PastBound { bytes: u32, bound: u32 },
 }
 
 /// Events from the parent and the store.

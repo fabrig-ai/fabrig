@@ -52,6 +52,7 @@ mod tiers;
 mod train_drills;
 mod trains;
 mod update_lost;
+mod waits;
 mod workflow_flights;
 mod writer;
 
@@ -68,6 +69,7 @@ mod fuzzy {
     mod history;
     mod lagging;
     pub(super) mod landing_batches;
+    mod landing_shares;
     mod member_message;
     mod opened;
     mod pull_cutoff;

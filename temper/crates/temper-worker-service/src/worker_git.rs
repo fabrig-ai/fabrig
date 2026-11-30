@@ -79,11 +79,13 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
     match op {
         git::Op::Store { identity, .. }
         | git::Op::CheckOut { identity, .. }
+        | git::Op::Contents { identity, .. }
         | git::Op::Merge { identity, .. }
         | git::Op::Replay { identity, .. }
         | git::Op::Fetch { identity, .. }
         | git::Op::Counts { identity, .. }
         | git::Op::Create { identity, .. }
+        | git::Op::ProjectHead { identity, .. }
         | git::Op::Commit { identity, .. }
         | git::Op::Push { identity, .. }
         | git::Op::PushLeased { identity, .. } => Some(*identity),
@@ -118,6 +120,7 @@ pub(crate) fn pick(
     let (repository_name, account) = match op {
         git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
         git::Op::CheckOut { at, account, .. }
+        | git::Op::Contents { at, account, .. }
         | git::Op::Merge { at, account, .. }
         | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }
@@ -126,7 +129,7 @@ pub(crate) fn pick(
         | git::Op::Push { at, account, .. }
         | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), account),
         git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), &snapshot.account),
-        git::Op::Commit { snapshot: None, .. } => {
+        git::Op::Commit { snapshot: None, .. } | git::Op::ProjectHead { .. } => {
             return Ok(Some(component::Identity {
                 token: skein_lib::Secret::new(Box::default()),
                 login: login.clone(),

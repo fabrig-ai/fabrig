@@ -3,7 +3,7 @@ use temper_qa_tool::TABLE;
 #[test]
 fn the_reference_documents_match_the_table() {
     let write = temper_test_env::rewrite();
-    let directory = skein_scratch::paths::tree().join("docs/design/cli");
+    let directory = skein_scratch::paths::package().join("reference");
     for (name, rendered) in
         [("temper-qa-args.md", TABLE.arguments_document()), ("temper-qa-env.md", TABLE.environment_document(&[&TABLE]))]
     {

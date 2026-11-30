@@ -2745,6 +2745,7 @@ pub fn unbounded_to_record(value: &jig_domain_core_vocabulary::waits::Unbounded)
         jig_domain_core_vocabulary::waits::Unbounded::Standing => jig_client_protocol_wire::v44::Unbounded::Standing,
         jig_domain_core_vocabulary::waits::Unbounded::Behind(held) => jig_client_protocol_wire::v44::Unbounded::Behind(jig_client_protocol_wire::v44::UnboundedBehind { task: *held }),
         jig_domain_core_vocabulary::waits::Unbounded::OperatorHold => jig_client_protocol_wire::v44::Unbounded::OperatorHold,
+        jig_domain_core_vocabulary::waits::Unbounded::Outage => jig_client_protocol_wire::v44::Unbounded::Outage,
     }
 }
 

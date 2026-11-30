@@ -1,20 +1,24 @@
 //! Durable goal closer progress and fresh containment (temper/docs/design/domain/forge/branches-closer.md, 1).
-use crate::{Domain, Key, Limits, Name, Request, Stored};
+use crate::domain::{outage, read_line};
+use crate::{Domain, DotGoal, Key, Limits, Name, Request, Stored, dot_goal};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall, bytes};
 use temper_engine_domain_forge_change::Status;
+use temper_engine_domain_forge_closer::LandingCheck;
 pub use temper_engine_domain_forge_vocabulary::closer::*;
 
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pub(crate) rows: Map<u64, CloserRow>,
+    pub(crate) projects: Map<u64, u32>,
     pub(crate) reads: Map<Token, Reading>,
     pub(crate) selection_reads: Map<Token, (u64, Repository)>,
     pub(crate) branch_waits: Map<u64, Name>,
-    checked: Map<u64, (u64, Result<bool, Error>)>,
+    checked: Map<u64, (u64, Result<LandingCheck, Error>)>,
     backoffs: Map<u64, Duration>,
     pub(crate) progress: Map<u64, Progress>,
+    roots: Option<Box<Map<Repository, Roots>>>,
 }
 #[derive(Hash, Debug)]
 pub(crate) struct Progress {
@@ -25,10 +29,19 @@ pub(crate) struct Progress {
 
 #[derive(Hash, Debug)]
 pub(crate) enum Wait {
-    Landing { read: Box<[u8]>, last: Option<LastAnswer> },
-    Reporting(ReportRead, Option<Error>),
-    Making,
+    Landing { forge: u16, read: Box<[u8]>, last: Option<LastAnswer> },
+    Reporting { forge: u16, read: ReportRead, last: Option<Error> },
+    Making { forge: u16 },
     OperatorHold,
+}
+
+impl Wait {
+    pub(crate) fn forge(&self) -> Option<u16> {
+        match self {
+            Self::Landing { forge, .. } | Self::Reporting { forge, .. } | Self::Making { forge } => Some(*forge),
+            Self::OperatorHold => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -50,39 +63,75 @@ pub(crate) struct Reading {
     step: u64,
     repository: Repository,
     base_branch: Box<[u8]>,
+    branch: Box<[u8]>,
+    own_plan: bool,
     read: Box<[u8]>,
-    covered: Option<(Commit, Commit)>,
+    prior: Option<Coverage>,
     stage: Stage,
 }
 #[derive(Hash, Debug)]
 enum Stage {
     Branch,
-    Base { head: Commit },
-    Contains { head: Commit, base: Commit },
+    Base { head: Commit, ancestor: Commit },
+    Contains { tips: Tips, ancestor: Commit },
+    Compare { tips: Tips, before: Commit },
+    PriorContains { tips: Tips, source: Commit },
+    ListHead(Tips),
+    ListBase { tips: Tips, head: dot_goal::Probe },
+}
+
+#[derive(Clone, Copy, Hash, Debug)]
+struct Tips {
+    head: Commit,
+    base: Commit,
+}
+
+#[derive(Hash, Debug)]
+struct Roots {
+    tips: Tips,
+    head: bool,
+    base: bool,
+}
+
+#[derive(Clone, Copy, Hash, Debug)]
+struct Coverage {
+    source: Commit,
+    merge: Commit,
 }
 impl State {
-    pub(crate) fn raise(&mut self, tasks: u32) {
+    pub(crate) fn raise(&mut self, tasks: u32, repositories: u32) {
         self.rows.raise(tasks);
+        self.projects.raise(tasks);
         self.reads.raise(tasks);
         self.selection_reads.raise(tasks);
         self.branch_waits.raise(tasks);
         self.checked.raise(tasks);
         self.backoffs.raise(tasks);
         self.progress.raise(tasks);
+        if let Some(roots) = &mut self.roots {
+            roots.raise(repositories);
+        }
     }
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
             rows: Map::with_capacity(tasks),
+            projects: Map::with_capacity(tasks),
             reads: Map::with_capacity(tasks),
             selection_reads: Map::with_capacity(tasks),
             branch_waits: Map::with_capacity(tasks),
             checked: Map::with_capacity(tasks),
             backoffs: Map::with_capacity(tasks),
             progress: Map::with_capacity(tasks),
+            roots: None,
         }
     }
 }
 impl Domain {
+    /// The root supplies the closer's project, so an outage edge can find its adopted home.
+    pub fn bind_closer_project(&mut self, task: u64, project: u32) {
+        self.closing.projects.insert(task, project).expect("one project per live closer task");
+    }
+
     #[must_use]
     pub fn closer(&self, task: u64) -> Option<&CloserRow> {
         self.closing.rows.get(&task)
@@ -122,9 +171,9 @@ impl Domain {
     }
 
     #[must_use]
-    pub fn closer_checked(&self, task: u64, step: u64) -> Option<Result<bool, Error>> {
+    pub fn closer_checked(&self, task: u64, step: u64) -> Option<&Result<LandingCheck, Error>> {
         let (checked_step, result) = self.closing.checked.get(&task)?;
-        if *checked_step == step { Some(*result) } else { None }
+        if *checked_step == step { Some(result) } else { None }
     }
 }
 pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut Queue<Request>) {
@@ -155,6 +204,7 @@ pub(crate) fn restored(d: &mut Domain, since: Wall, row: &CloserRow) {
 }
 
 pub(crate) fn ended(d: &mut Domain, task: u64) {
+    d.closing.projects.remove(&task);
     if d.closing.progress.remove(&task).is_some() {
         idle(d, task);
     }
@@ -188,7 +238,8 @@ fn idle(d: &mut Domain, task: u64) {
     }
     for owner in &owners {
         d.closing.reads.remove(owner);
-        crate::domain::outage::forget_read(d, *owner);
+        d.read_line.leave(read_line::Waiter::Closer(*owner));
+        outage::forget_read(d, *owner);
     }
     let mut owners = List::with_capacity(d.closing.selection_reads.len());
     for (owner, reading) in &d.closing.selection_reads {
@@ -198,7 +249,7 @@ fn idle(d: &mut Domain, task: u64) {
     }
     for owner in &owners {
         d.closing.selection_reads.remove(owner);
-        crate::domain::outage::forget_read(d, *owner);
+        outage::forget_read(d, *owner);
     }
 }
 
@@ -228,27 +279,29 @@ pub(crate) fn check(
     d.closing.branch_waits.remove(&task);
     if d.landing_held() {
         set_wait(d, task, Wait::OperatorHold);
-    } else if !matches_landing_wait(d, task) {
-        set_wait(d, task, Wait::Landing { read: branch_words(&branch), last: None });
+    } else if !same_landing_wait(d, task, repository.forge) {
+        set_wait(d, task, Wait::Landing { forge: repository.forge, read: branch_words(&branch), last: None });
     }
     let Some(sequence) = d.sequence.checked_add(1) else { return };
     d.sequence = sequence;
     let owner = Token::new(sequence | (1_u64 << 62));
-    let covered = covered(d, task);
-    d.closing
-        .reads
-        .insert(
-            owner,
-            Reading { task, step, repository, base_branch, read: branch_words(&branch), covered, stage: Stage::Branch },
-        )
-        .expect("one fresh check per closer");
-    crate::domain::child(
-        d,
-        env,
-        skein_forge_client::Event::Read { owner, repository, read: Read::Branch { branch } },
-        out,
-    );
+    let own_plan = d.dot_goal(&crate::branch_name(repository, &branch)) == DotGoal::Goal;
+    let read = Read::Branch { branch: branch.clone() };
+    let reading = Reading {
+        task,
+        step,
+        repository,
+        base_branch,
+        read: branch_words(&branch),
+        branch,
+        own_plan,
+        prior: None,
+        stage: Stage::Branch,
+    };
+    ask(d, env, owner, reading, read, out);
 }
+
+#[expect(clippy::too_many_lines, reason = "a single match advances the stages of the pinned landing check")]
 pub(crate) fn answered(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -257,140 +310,245 @@ pub(crate) fn answered(
     out: &mut Queue<Request>,
 ) {
     let Some(mut reading) = d.closing.reads.remove(&owner) else { return };
-    let base_branch = &reading.base_branch;
-    match reading.stage {
-        Stage::Contains { .. } => {
-            let refused = result.as_ref().err().copied();
-            let error = match &result {
-                Err(error) => *error,
-                Ok(_) => Error::InvalidAnswer,
-            };
-            let contained = match crate::domain::ancestry_status(result) {
-                Status::Passed => Ok(true),
-                Status::Failed => Ok(false),
-                Status::Unknown | Status::Pending => Err(error),
-            };
-            if contained.is_err() {
-                read_result(d, &reading, refused);
-            }
-            finish(d, env, reading, contained, out);
-            return;
+    let refused = result.as_ref().err().copied();
+    if refused == Some(Error::Busy) && !d.stopping && plan_read(&reading.stage, env).is_some() {
+        let waiter = read_line::Waiter::Closer(owner);
+        if d.read_line.retry_at(waiter).is_none() {
+            read_result(d, &reading, refused);
         }
-        Stage::Branch | Stage::Base { .. } => {}
+        d.closing.reads.insert(owner, reading).expect("the same pinned check waits for admission");
+        read_line::join(d, waiter, env.now, out);
+        return;
     }
-    let answer = match result {
-        Ok(answer) => observation(answer),
-        Err(error) => {
-            read_result(d, &reading, Some(error));
-            finish(d, env, reading, Err(error), out);
-            return;
+    let next = match core::mem::replace(&mut reading.stage, Stage::Branch) {
+        Stage::Branch => {
+            let Ok(Answer::Commit(head)) = result else {
+                unknown(d, env, reading, refused, out);
+                return;
+            };
+            let ancestor = covered(d, &mut reading, head);
+            reading.stage = Stage::Base { head, ancestor };
+            reading.read = branch_words(&reading.base_branch);
+            Read::Branch { branch: reading.base_branch.clone() }
         }
-    };
-    let next = match reading.stage {
-        Stage::Branch => match answer {
-            Observed::Head { commit } => {
-                let head = match reading.covered {
-                    Some((landed, merge)) if landed == commit => merge,
-                    Some(_) | None => commit,
-                };
-                reading.stage = Stage::Base { head };
-                Read::Branch { branch: base_branch.clone() }
-            }
-            Observed::Other => {
-                read_result(d, &reading, None);
-                finish(d, env, reading, Err(Error::InvalidAnswer), out);
+        Stage::Base { head, ancestor } => {
+            let Ok(Answer::Commit(base)) = result else {
+                unknown(d, env, reading, refused, out);
+                return;
+            };
+            crate::domain::child(
+                d,
+                env,
+                skein_forge_client::Event::Hint {
+                    hint: skein_forge::api::Hint {
+                        repository: reading.repository,
+                        change: skein_forge::api::Change::Branch(reading.base_branch.clone()),
+                        key: None,
+                    },
+                },
+                out,
+            );
+            if ancestor == base {
+                finish(d, env, reading, Ok(LandingCheck::Contained), out);
                 return;
             }
-        },
-        Stage::Base { head } => match answer {
-            Observed::Head { commit: base } => {
-                crate::domain::child(
-                    d,
-                    env,
-                    skein_forge_client::Event::Hint {
-                        hint: skein_forge::api::Hint {
-                            repository: reading.repository,
-                            change: skein_forge::api::Change::Branch(base_branch.clone()),
-                            key: None,
-                        },
-                    },
-                    out,
-                );
-                if head == base {
-                    finish(d, env, reading, Ok(true), out);
+            reading.stage = Stage::Contains { tips: Tips { head, base }, ancestor };
+            reading.read = contains_words(&reading.base_branch, base, ancestor);
+            Read::Commits { before: base, after: ancestor, page: 1 }
+        }
+        Stage::Contains { tips, ancestor } => {
+            match crate::domain::ancestry_status(result) {
+                Status::Passed => {
+                    finish(d, env, reading, Ok(LandingCheck::Contained), out);
                     return;
                 }
-                reading.stage = Stage::Contains { head, base };
-                Read::Commits { before: base, after: head, page: 1 }
+                Status::Failed => {}
+                Status::Unknown | Status::Pending => {
+                    unknown(d, env, reading, refused, out);
+                    return;
+                }
             }
-            Observed::Other => {
-                read_result(d, &reading, None);
-                finish(d, env, reading, Err(Error::InvalidAnswer), out);
+            if !reading.own_plan {
+                finish(d, env, reading, Ok(LandingCheck::HeldBranch), out);
+                return;
+            }
+            // The base no longer contains the recorded merge for this exact tip.
+            // Do not use it to excuse another landing in this check.
+            if ancestor != tips.head {
+                reading.prior = None;
+            }
+            compare(&mut reading, tips, tips.base)
+        }
+        Stage::Compare { tips, before } => {
+            let Ok(Answer::Compare { before: found_before, after, files, changed, behind, .. }) = result else {
+                unknown(d, env, reading, refused, out);
+                return;
+            };
+            if found_before != before || after != tips.head {
+                unknown(d, env, reading, None, out);
+                return;
+            }
+            if (before == tips.base || behind == 0)
+                && changed != 0
+                && changed == skein_lib::len_u64(files.len())
+                && only_plan(&files)
+            {
+                finish(d, env, reading, Ok(LandingCheck::OnlyPlan { head: tips.head }), out);
+                return;
+            }
+            // A squash's merge is not a parent of the source, so comparing to main can
+            // name content already landed. Only compare to a prior source if main still
+            // contains that landing's merge.
+            if before == tips.base
+                && let Some(prior) = reading.prior
+                && prior.source != tips.head
+                && prior.source != tips.base
+            {
+                if prior.merge == tips.base {
+                    compare(&mut reading, tips, prior.source)
+                } else {
+                    reading.stage = Stage::PriorContains { tips, source: prior.source };
+                    reading.read = contains_words(&reading.base_branch, tips.base, prior.merge);
+                    Read::Commits { before: tips.base, after: prior.merge, page: 1 }
+                }
+            } else {
+                list_head(&mut reading, tips, env.limits.client.answer_bytes)
+            }
+        }
+        Stage::PriorContains { tips, source } => match crate::domain::ancestry_status(result) {
+            Status::Passed => compare(&mut reading, tips, source),
+            Status::Failed => list_head(&mut reading, tips, env.limits.client.answer_bytes),
+            Status::Unknown | Status::Pending => {
+                unknown(d, env, reading, refused, out);
                 return;
             }
         },
-        Stage::Contains { .. } => unreachable!("ancestry answered above"),
+        Stage::ListHead(tips) => {
+            let Some(head) = dot_goal::result(tips.head, &result) else {
+                unknown(d, env, reading, refused, out);
+                return;
+            };
+            reading.stage = Stage::ListBase { tips, head };
+            reading.read = listing_words(tips.base);
+            dot_goal::read_bounded(tips.base, env.limits.client.answer_bytes)
+        }
+        Stage::ListBase { tips, head } => {
+            let Some(base) = dot_goal::result(tips.base, &result) else {
+                unknown(d, env, reading, refused, out);
+                return;
+            };
+            let roots = Roots { tips, head: head != dot_goal::Probe::None, base: base != dot_goal::Probe::None };
+            remember_roots(d, reading.repository, roots);
+            let checked = match head {
+                dot_goal::Probe::Holds { files, others } => LandingCheck::Prepared { files, others },
+                dot_goal::Probe::None => match base {
+                    dot_goal::Probe::None => LandingCheck::HeldBranch,
+                    dot_goal::Probe::Holds { .. } => LandingCheck::Prepared { files: Box::new([]), others: 0 },
+                },
+            };
+            finish(d, env, reading, Ok(checked), out);
+            return;
+        }
     };
+    ask(d, env, owner, reading, next, out);
+}
+
+fn remember_roots(d: &mut Domain, repository: Repository, roots: Roots) {
+    if d.closing.roots.is_none() {
+        d.closing.roots = Some(Box::new(Map::with_capacity(d.repositories.capacity())));
+    }
+    d.closing
+        .roots
+        .as_mut()
+        .expect("the first pair initializes the table")
+        .insert(repository, roots)
+        .expect("one pinned pair per adopted repository");
+}
+
+/// Reuse a decisive close probe only at the exact repository and commit that answered it.
+/// Closing still reads both tips afresh, and a restart keeps neither observation.
+pub(crate) fn goal_root(d: &Domain, repository: Repository, commit: Commit) -> Option<bool> {
+    let roots = d.closing.roots.as_ref()?.get(&repository)?;
+    if roots.tips.head == commit {
+        Some(roots.head)
+    } else if roots.tips.base == commit {
+        Some(roots.base)
+    } else {
+        None
+    }
+}
+
+fn only_plan(files: &[Box<[u8]>]) -> bool {
+    for path in files {
+        if !path.starts_with(b".goal/") {
+            return false;
+        }
+    }
+    true
+}
+
+fn compare(reading: &mut Reading, tips: Tips, before: Commit) -> Read {
+    reading.stage = Stage::Compare { tips, before };
+    let before_text = crate::commit::commit_text(&before);
+    let after_text = crate::commit::commit_text(&tips.head);
+    reading.read = bytes::concat(&[b"the comparison of ", prefix(&before_text), b" and ", prefix(&after_text)]);
+    Read::Compare { before, after: tips.head }
+}
+
+fn list_head(reading: &mut Reading, tips: Tips, bound: u32) -> Read {
+    reading.stage = Stage::ListHead(tips);
+    reading.read = listing_words(tips.head);
+    dot_goal::read_bounded(tips.head, bound)
+}
+
+fn plan_read(stage: &Stage, env: &Env<Limits>) -> Option<Read> {
+    match stage {
+        Stage::Compare { tips, before } => Some(Read::Compare { before: *before, after: tips.head }),
+        Stage::ListHead(tips) => Some(dot_goal::read_bounded(tips.head, env.limits.client.answer_bytes)),
+        Stage::ListBase { tips, .. } => Some(dot_goal::read_bounded(tips.base, env.limits.client.answer_bytes)),
+        Stage::Branch | Stage::Base { .. } | Stage::Contains { .. } | Stage::PriorContains { .. } => None,
+    }
+}
+
+pub(crate) fn ask_plan_read(d: &mut Domain, env: &Env<Limits>, owner: Token, out: &mut Queue<Request>) {
+    let Some(reading) = d.closing.reads.get(&owner) else { return };
+    let Some(read) = plan_read(&reading.stage, env) else { return };
     let repository = reading.repository;
-    let what = match reading.stage {
-        Stage::Branch => unreachable!("a branch answer asks for the base"),
-        Stage::Base { .. } => branch_words(base_branch),
-        Stage::Contains { head, base } => contains_words(base_branch, base, head),
-    };
-    let task = reading.task;
-    reading.read = what;
-    d.closing.reads.insert(owner, reading).expect("replaces check");
+    crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
+}
+
+fn listing_words(head: Commit) -> Box<[u8]> {
+    bytes::concat(&[b".goal at ", prefix(&crate::commit::commit_text(&head))])
+}
+
+fn prefix(commit: &[u8]) -> &[u8] {
+    commit.get(..12).expect("commit prefix")
+}
+
+fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, reading: Reading, read: Read, out: &mut Queue<Request>) {
+    let repository = reading.repository;
     // Keep the last answer across retries until another answer arrives.
-    if let Some(progress) = d.closing.progress.get_mut(&task)
-        && let Some(Wait::Landing { read, last: None }) = &mut progress.wait
+    if let Some(progress) = d.closing.progress.get_mut(&reading.task)
+        && let Some(Wait::Landing { read, last: None, .. }) = &mut progress.wait
     {
-        read.clone_from(&d.closing.reads.get(&owner).expect("next containment read").read);
+        read.clone_from(&reading.read);
     }
-    crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read: next }, out);
+    d.closing.reads.insert(owner, reading).expect("one fresh check per closer");
+    crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
-#[derive(Debug)]
-enum Observed {
-    Head { commit: Commit },
-    Other,
-}
-fn observation(answer: Answer) -> Observed {
-    match answer {
-        Answer::Commit(commit) => Observed::Head { commit },
-        Answer::Compare { .. }
-        | Answer::Located { .. }
-        | Answer::Items { .. }
-        | Answer::Item { .. }
-        | Answer::Pull(_)
-        | Answer::Reviews { .. }
-        | Answer::Statuses { .. }
-        | Answer::Remarks { .. }
-        | Answer::Branches(_)
-        | Answer::PullFiles { .. }
-        | Answer::Checks(_)
-        | Answer::JobState { .. }
-        | Answer::Job { .. }
-        | Answer::File { .. }
-        | Answer::Directory { .. }
-        | Answer::Protection(_)
-        | Answer::Settings(_)
-        | Answer::Collaborators { .. }
-        | Answer::Permission(_)
-        | Answer::Created(_)
-        | Answer::Commented(_)
-        | Answer::Reviewed(_)
-        | Answer::Merged(_)
-        | Answer::Queued
-        | Answer::Branch(_)
-        | Answer::Runs { .. }
-        | Answer::Run(_)
-        | Answer::Tree { .. }
-        | Answer::Commits { .. }
-        | Answer::Done => Observed::Other,
-    }
+fn unknown(d: &mut Domain, env: &Env<Limits>, reading: Reading, error: Option<Error>, out: &mut Queue<Request>) {
+    read_result(d, &reading, error);
+    finish(d, env, reading, Err(error.unwrap_or(Error::InvalidAnswer)), out);
 }
 
-fn finish(d: &mut Domain, env: &Env<Limits>, reading: Reading, result: Result<bool, Error>, out: &mut Queue<Request>) {
+fn finish(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    reading: Reading,
+    result: Result<LandingCheck, Error>,
+    out: &mut Queue<Request>,
+) {
     finish_wait(d, env, reading.task, result.is_err());
     d.closing.checked.insert(reading.task, (reading.step, result)).expect("one answer per closer");
     out.push(Request::CloserChecked { task: reading.task });
@@ -413,38 +571,35 @@ fn finish_wait(d: &mut Domain, env: &Env<Limits>, task: u64, retry: bool) {
 }
 
 // A squash's merge proves coverage of the head it landed (temper/docs/design/domain/forge/branches-closer.md, 1).
-fn covered(d: &Domain, task: u64) -> Option<(Commit, Commit)> {
-    let landing = d.closing.rows.get(&task)?.closer.landing?;
-    let row = d.change(landing)?;
-    let merge = match &row.change.state {
-        temper_engine_domain_forge_change::State::Landed { merge, .. }
-        | temper_engine_domain_forge_change::State::Red { merge, .. }
-        | temper_engine_domain_forge_change::State::Cleared { merge }
-        | temper_engine_domain_forge_change::State::Uncleared { merge } => *merge,
-        temper_engine_domain_forge_change::State::Taking { .. }
-        | temper_engine_domain_forge_change::State::Producing { .. }
-        | temper_engine_domain_forge_change::State::Opening { .. }
-        | temper_engine_domain_forge_change::State::Recreating { .. }
-        | temper_engine_domain_forge_change::State::Reopening { .. }
-        | temper_engine_domain_forge_change::State::Checking { .. }
-        | temper_engine_domain_forge_change::State::Judging { .. }
-        | temper_engine_domain_forge_change::State::Gating { .. }
-        | temper_engine_domain_forge_change::State::CancellingGates { .. }
-        | temper_engine_domain_forge_change::State::Ready { .. }
-        | temper_engine_domain_forge_change::State::Preparing { .. }
-        | temper_engine_domain_forge_change::State::Queued { .. }
-        | temper_engine_domain_forge_change::State::First { .. }
-        | temper_engine_domain_forge_change::State::Updating { .. }
-        | temper_engine_domain_forge_change::State::WaitingProducer { .. }
-        | temper_engine_domain_forge_change::State::Resolving { .. }
-        | temper_engine_domain_forge_change::State::WaitingCopy { .. }
-        | temper_engine_domain_forge_change::State::Repairing { .. }
-        | temper_engine_domain_forge_change::State::Landing { .. }
-        | temper_engine_domain_forge_change::State::Held { .. }
-        | temper_engine_domain_forge_change::State::NoChange { .. }
-        | temper_engine_domain_forge_change::State::Ended => return None,
-    };
-    Some((row.change.last_head?, merge))
+fn covered(d: &Domain, reading: &mut Reading, head: Commit) -> Commit {
+    let Some(closer) = d.closing.rows.get(&reading.task) else { return head };
+    if let Some(landing) = closer.closer.landing
+        && let Some(row) = d.change(landing)
+        && row.source.is_none()
+        && row.change.last_head == Some(head)
+        && let Some(merge) = crate::domain::landed_commit(&row.change.state)
+    {
+        return merge;
+    }
+    let mut exact = None;
+    for (_, row) in &d.changes {
+        if row.repository != reading.repository
+            || row.goal != Some(closer.goal)
+            || row.source.as_deref() != Some(reading.branch.as_ref())
+            || row.base != reading.base_branch
+        {
+            continue;
+        }
+        if let Some(source) = row.source_head
+            && let Some(merge) = crate::domain::landed_commit(&row.change.state)
+        {
+            reading.prior = Some(Coverage { source, merge });
+            if source == head {
+                exact = Some(merge);
+            }
+        }
+    }
+    exact.unwrap_or(head)
 }
 
 // Selection reads are safe while the closer is kept: they make no forge effect.
@@ -469,7 +624,7 @@ pub(crate) fn read_selection(
     d.sequence = d.sequence.checked_add(1).expect("closer read sequence");
     let owner = Token::new(d.sequence | (1_u64 << 62));
     d.closing.selection_reads.insert(owner, (task, repository)).expect("one selection read per closer");
-    set_wait(d, task, Wait::Reporting(report_read(&read), None));
+    set_wait(d, task, Wait::Reporting { forge: repository.forge, read: report_read(&read), last: None });
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
@@ -492,13 +647,18 @@ pub(crate) fn selection_answered(
     let read = temper_engine_domain_forge_closer::selection_read(&row.closer);
     save(d, env, row, out);
     match read {
-        Some(read) => set_wait(d, task, Wait::Reporting(report_read(&read), None)),
+        Some(read) => {
+            set_wait(d, task, Wait::Reporting { forge: repository.forge, read: report_read(&read), last: None });
+        }
         None => set_idle(d, task),
     }
     out.push(Request::CloserChecked { task });
 }
 
 pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
+    if let Some(roots) = &mut d.closing.roots {
+        roots.remove(&repository);
+    }
     let mut tasks = List::with_capacity(d.closing.branch_waits.len());
     for (task, name) in &d.closing.branch_waits {
         if name.forge == repository.forge && name.repository == repository.repository {
@@ -515,8 +675,8 @@ pub(crate) fn release_repository(d: &mut Domain, repository: Repository) {
         }
     }
     for key in keys.into_boxed() {
-        let row = d.closing.reads.remove(&key).expect("collected closing.reads");
-        idle(d, row.task);
+        let task = d.closing.reads.get(&key).expect("collected closing.reads").task;
+        idle(d, task);
     }
     let mut keys = List::with_capacity(d.closing.selection_reads.len());
     for (key, row) in &d.closing.selection_reads {
@@ -560,8 +720,9 @@ pub(crate) fn park(d: &mut Domain, task: u64, wait: CloserPark, out: &mut Queue<
         CloserPark::DelegateOrHeld => idle(d, task),
         CloserPark::Making(name) => {
             if d.goal_branch_waiting(&name) {
+                let forge = name.forge;
                 d.closing.branch_waits.insert(task, name).expect("one branch wait per closer");
-                set_wait(d, task, Wait::Making);
+                set_wait(d, task, Wait::Making { forge });
             } else {
                 set_idle(d, task);
                 out.push(Request::WakeProcedure { task });
@@ -574,13 +735,12 @@ pub(crate) fn park(d: &mut Domain, task: u64, wait: CloserPark, out: &mut Queue<
     }
 }
 
-fn matches_landing_wait(d: &Domain, task: u64) -> bool {
-    if let Some(progress) = d.closing.progress.get(&task)
-        && let Some(Wait::Landing { .. }) = progress.wait
-    {
-        return true;
+fn same_landing_wait(d: &Domain, task: u64, forge: u16) -> bool {
+    let Some(progress) = d.closing.progress.get(&task) else { return false };
+    match &progress.wait {
+        Some(Wait::Landing { forge: previous, .. }) => *previous == forge,
+        Some(Wait::Reporting { .. } | Wait::Making { .. } | Wait::OperatorHold) | None => false,
     }
-    false
 }
 
 fn branch_words(branch: &[u8]) -> Box<[u8]> {
@@ -590,14 +750,7 @@ fn branch_words(branch: &[u8]) -> Box<[u8]> {
 fn contains_words(base: &[u8], at: Commit, head: Commit) -> Box<[u8]> {
     let at = crate::commit::commit_text(&at);
     let head = crate::commit::commit_text(&head);
-    bytes::concat(&[
-        b"whether ",
-        base,
-        b" at ",
-        at.get(..12).expect("commit prefix"),
-        b" holds the goal's tip ",
-        head.get(..12).expect("commit prefix"),
-    ])
+    bytes::concat(&[b"whether ", base, b" at ", prefix(&at), b" holds the goal's tip ", prefix(&head)])
 }
 
 fn read_result(d: &mut Domain, reading: &Reading, error: Option<Error>) {
@@ -608,14 +761,18 @@ fn read_result(d: &mut Domain, reading: &Reading, error: Option<Error>) {
         Some(error) => LastAnswer::Refused(error),
         None => LastAnswer::NotThereYet,
     };
-    set_wait(d, reading.task, Wait::Landing { read: reading.read.clone(), last: Some(last) });
+    set_wait(
+        d,
+        reading.task,
+        Wait::Landing { forge: reading.repository.forge, read: reading.read.clone(), last: Some(last) },
+    );
 }
 
 // Shared forge outages can retain a read without sending it back to its owner.
 pub(crate) fn selection_unavailable(d: &mut Domain, owner: Token, error: Error) {
     if let Some((task, _)) = d.closing.selection_reads.get(&owner)
         && let Some(progress) = d.closing.progress.get_mut(task)
-        && let Some(Wait::Reporting(_, last)) = &mut progress.wait
+        && let Some(Wait::Reporting { last, .. }) = &mut progress.wait
     {
         *last = Some(error);
     }
@@ -632,20 +789,14 @@ fn report_read(read: &Read) -> ReportRead {
     }
 }
 
-fn bounded(wait: &Wait) -> bool {
-    match wait {
-        Wait::Landing { .. } | Wait::Reporting(..) | Wait::Making => true,
-        Wait::OperatorHold => false,
-    }
+pub(crate) fn bound(d: &Domain, progress: &Progress, figure: Duration) -> Option<Wall> {
+    outage::wall_bound(d, progress.wait.as_ref()?.forge()?, progress.since, figure)
 }
 
 pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
     let mut first: Option<Wall> = None;
     for (_, progress) in &d.closing.progress {
-        if let Some(wait) = &progress.wait
-            && bounded(wait)
-        {
-            let at = crate::waits::step_bound(progress.since, d.landing.limits.waits.step);
+        if let Some(at) = bound(d, progress, d.landing.limits.waits.step) {
             first = Some(match first {
                 Some(first) => first.min(at),
                 None => at,
@@ -658,9 +809,8 @@ pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
 pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut expired = List::with_capacity(d.closing.progress.len());
     for (task, progress) in &d.closing.progress {
-        if let Some(wait) = &progress.wait
-            && bounded(wait)
-            && crate::waits::step_bound(progress.since, env.limits.waits.step) <= env.wall
+        if let Some(at) = bound(d, progress, env.limits.waits.step)
+            && at <= env.wall
         {
             expired.push(*task).expect("one expiry per closer");
         }
@@ -676,7 +826,7 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
 
 fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]> {
     match wait {
-        Wait::Landing { read, last } => {
+        Wait::Landing { read, last, .. } => {
             let last = match last {
                 Some(LastAnswer::Refused(error)) => crate::effect_words::error_words(error),
                 Some(LastAnswer::NotThereYet) => Box::from(b"not there yet".as_slice()),
@@ -684,7 +834,7 @@ fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]>
             };
             crate::waits::stalled_words(b"landing", figure, &read, Some(&last))
         }
-        Wait::Reporting(read, last) => {
+        Wait::Reporting { read, last, .. } => {
             let what = match read {
                 ReportRead::Pull(number) => {
                     bytes::concat(&[b"pull request #", skein_lib::Decimal::of(number).as_bytes()])
@@ -695,7 +845,7 @@ fn stall_words(d: &Domain, task: u64, figure: Duration, wait: Wait) -> Box<[u8]>
             let last = crate::waits::read_answer(last);
             crate::waits::stalled_words(b"reporting", figure, &what, Some(&last))
         }
-        Wait::Making => {
+        Wait::Making { .. } => {
             let answer = match d.closing.branch_waits.get(&task) {
                 Some(name) => match crate::domain::goal_branch::last_answer(d, name) {
                     Some(error) => Some(crate::effect_words::error_words(error)),

@@ -161,15 +161,21 @@ impl World {
         story.pending_asks.insert(number);
         let mut key = [0; 16];
         key[..8].copy_from_slice(&number.to_le_bytes());
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Key {
-            reply_to: ReplyTo::new(Token::new(number)),
-            sign_in,
-            key,
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Own,
-                change: people::AccountChange::ReplaceKey { source, digest: [5; 32] },
-            }),
-            carried: jig_domain_core::Carried { number: 1_u64 << 63, digest: [5; 32] },
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(number)), sign_in, key },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Own,
+                    change: people::AccountChange::ReplaceKey { source, digest: [5; 32] },
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+                number: 1_u64 << 63,
+                digest: [5; 32],
+            })),
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
     }
 
@@ -181,7 +187,7 @@ impl World {
         let key = (assignment.task, assignment.attempt);
         let Some(seen) = f.observed_runs.get_mut(&key) else { return };
         let account = assignment.run.accounts.first().expect("account").account;
-        let run = format!("{}:{}", key.0, key.1);
+        let (task, attempt) = key;
         for fact in &self.lanes[0].process.agent().facts()[seen.facts..] {
             if let smith_domain::Fact::Session { fact } = fact
                 && let smith_domain_session::FactKind::CompletionStarted { opener, attempt, .. } = fact.kind
@@ -190,7 +196,7 @@ impl World {
                 f.runs.retried(
                     self.lanes[0].process.outer_time(fact.at),
                     &account.to_string(),
-                    &format!("{run}-{}-{}", opener.raw(), fact.response.expect("retry").number),
+                    &format!("{task}:{attempt}-{}-{}", opener.raw(), fact.response.expect("retry").number),
                     smith_faults::Retried::Session,
                 );
             }
@@ -205,7 +211,7 @@ impl World {
                     at,
                     Struck {
                         account: Some((credential + accounts::FIRST_ACCOUNT).to_string()),
-                        request: Some(format!("{run}:{}", call.raw())),
+                        request: Some(format!("{task}:{attempt}:{}", call.raw())),
                         ..Struck::default()
                     },
                 );
@@ -233,7 +239,7 @@ impl World {
                 .filter(|_| matches!(answer, run::Answer::Failed { failure: run::RunFailure::Model(_), .. }));
             // An interrupted run on the same account is not a provider ending.
             if ended == smith_faults::Ended::Completed || caused.is_some() {
-                f.runs.ended(self.env.now, &run, &account.to_string(), ended);
+                f.runs.ended(self.env.now, &format!("{task}:{attempt}"), &account.to_string(), ended);
             }
             if let Some(injection) = caused {
                 f.provider_failures.push((key, injection));

@@ -54,6 +54,14 @@ pub struct Place {
     pub git: Option<Box<[u8]>>,
 }
 
+/// Object ids of the trees supplied for a merge (protocol/git-operations.md, 1.6).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Trees {
+    pub head: Commit,
+    pub theirs: Commit,
+    pub base: Commit,
+}
+
 /// An operation, asked of io. Each ends in the terminals its documentation
 /// names, in [`Done::Succeeded`] if it names none, or in [`Done::Failed`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -116,14 +124,20 @@ pub enum Op {
     Brings { at: Place, head: Commit, base: Commit, upstream: Commit },
     /// Stream paths differing between two commits, including deletions, without
     /// rename detection. Ends Paths with the first name in git's order, or none;
-    /// `markdown: false` excludes Markdown names for design delivery. Each path is bounded; the file count is not.
+    /// `markdown: false` excludes Markdown names for design delivery and checks
+    /// the resulting plan if the diff adds or modifies an entry under `.goal/`.
+    /// Each path is bounded; the file count is not.
     DiffPaths { at: Place, before: Commit, after: Commit, markdown: bool },
     /// Name tracked work-tree changes and staged paths relative to the offered commit.
     /// The work tree and the run's index are inspected separately. Ends in Paths.
     Tracked { at: Place, commit: Commit },
     /// Merge fetched `theirs` into the checked-out commit, without committing;
-    /// leave conflict markers and merge state on disk. Ends Merged/Conflicted.
-    Merge { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
+    /// leave conflict markers and merge state on disk. With given trees, merge
+    /// those trees and leave the same parents. Ends Merged/Conflicted.
+    Merge { at: Place, theirs: Commit, trees: Option<Trees>, identity: u32, account: Option<u64> },
+    /// Fetch the missing contents of their tree and the merge bases' trees,
+    /// without changing the checkout (protocol/git-operations.md, 1.15).
+    Contents { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
     /// Commit the working tree exactly as it is, on `parent`, with the message `title` and `body`,
     /// authored as `identity`. Ends in `Committed`, or in `Unchanged` if the tree is `parent`'s and
     /// `merging` is None and `always` is false. With a second parent it always records both parents; before doing so io
@@ -168,6 +182,10 @@ pub enum Op {
         identity: u32,
         account: Option<u64>,
     },
+    /// Set the source tree's root `.goal` entry to the base's. Commit on tip and source
+    /// (one parent if identical), or end `Unchanged` if a distinct tip already represents source.
+    /// Local; does not touch the index, work tree or refs.
+    ProjectHead { at: Place, tip: Commit, source: Commit, base: Commit, title: Box<[u8]>, identity: u32 },
 }
 
 /// Whether a workspace was saved by a drain or was held when its worker stopped.
@@ -248,8 +266,8 @@ pub enum Done {
     ParentUnreachable { head: Commit, merging: Option<Commit>, parent: Commit },
     /// A bounded results file, removed after reading; one extra byte marks oversize.
     Results { bytes: Option<Box<[u8]>> },
-    /// Complete changed-path list, bounded by the checkout's conflict/path limits.
-    Paths { files: Box<[Box<[u8]>]> },
+    /// Complete changed-path list, bounded by the path limits, and any goal plan refusal.
+    Paths { files: Box<[Box<[u8]>]>, goal_plan: Option<crate::goal_plan::Why> },
     /// The directory holds the requested remote.
     Looked { holds: bool },
     /// The standalone local ancestry query.
@@ -286,6 +304,13 @@ pub enum Done {
     Failed { fault: Fault },
     /// Failed, with the bounded tail of git output supplied by io.
     FailedWithOutput { fault: Fault, diagnostic: PushDiagnostic },
+}
+
+impl Done {
+    #[must_use]
+    pub const fn paths(files: Box<[Box<[u8]>]>) -> Self {
+        Self::Paths { files, goal_plan: None }
+    }
 }
 
 /// Why an operation failed.
@@ -351,6 +376,7 @@ pub enum Kind {
     Replay,
     FinishHook,
     Merge,
+    Contents,
     IsAncestor,
     Message,
     Brings,
@@ -379,11 +405,12 @@ impl Op {
             Op::Replay { .. } => Kind::Replay,
             Op::FinishHook { .. } => Kind::FinishHook,
             Op::Merge { .. } => Kind::Merge,
+            Op::Contents { .. } => Kind::Contents,
             Op::IsAncestor { .. } => Kind::IsAncestor,
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
-            Op::Commit { .. } => Kind::Commit,
+            Op::Commit { .. } | Op::ProjectHead { .. } => Kind::Commit,
             Op::Push { .. } | Op::PushLeased { .. } => Kind::Push,
         }
     }
@@ -400,7 +427,8 @@ impl Op {
             | Op::PushLeased { .. }
             | Op::CheckOut { .. }
             | Op::Replay { .. }
-            | Op::Merge { .. } => true,
+            | Op::Merge { .. }
+            | Op::Contents { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
             | Op::Reset { .. }
@@ -411,6 +439,7 @@ impl Op {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
+            | Op::ProjectHead { .. }
             | Op::DiffPaths { .. }
             | Op::FinishHook { .. }
             | Op::Tracked { .. }

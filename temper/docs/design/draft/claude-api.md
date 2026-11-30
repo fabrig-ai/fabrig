@@ -179,7 +179,7 @@ What step 1 adds:
   key", rows under "Or an API key". A key's details read "An Anthropic
   API key", then "From the Claude Console, under API keys. What temper's
   agents use is billed to the key's organization." No new look.
-- **The help** (`../../help/account.md`) says a Claude subscription
+- **The help** (`../../../crates/temper-docs/help/account.md`) says a Claude subscription
   connects through Claude Code, and a Claude Console key through
   `add-key`.
 

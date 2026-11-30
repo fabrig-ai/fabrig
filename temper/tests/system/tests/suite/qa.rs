@@ -44,12 +44,23 @@ fn root() -> (Driver, engine::Assignment) {
     root.settle();
     root.sign_in();
     root.settle();
-    root.send(engine::Event::Party(engine::PartyInput::Ask {
+    root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = root.chat_ask(1, b"@director");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(401)),
+                    sign_in: root.session(),
+                    key: [41; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(401)),
-        sign_in: root.session(),
-        key: [41; 16],
-        ask: root.chat_ask(1, b"@director"),
+        kinds: Box::new([]),
     }));
     root.settle();
     let run = root.last_assignment();

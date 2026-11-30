@@ -45,16 +45,19 @@ pub fn saved_tags(resources: &[tasks::SavedResource], connector: u16) -> Option<
     Some(tags.into_boxed())
 }
 
-/// Build a generic people request from temper's forge repository options.
+/// Build a scoped adoption operation from the forge repository options.
 /// The people child retains only the resource name, role and opaque options.
 #[must_use]
-pub fn adopt_repository_ask(
+pub fn adopt_repository_part(
     adoption: forge::Adoption,
     repository: skein_forge::api::Repository,
     connector: u16,
-) -> Option<people::Ask> {
+) -> Option<people::PartyIntent> {
     let (project, adoption) = adoption_parts(adoption, repository, connector)?;
-    Some(people::Ask::Adopt { project, adoption })
+    Some(jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Adopt { adoption },
+    ))
 }
 
 pub fn adoption_parts(
@@ -460,7 +463,7 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
     let mut title = None;
     for parameter in parameters {
         match parameter {
-            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE, .. } => handed = true,
+            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE | PREPARED_SOURCE, .. } => handed = true,
             tasks::Parameter::Bytes { name: 10, value } => title = Some(value.as_ref()),
             tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
         }
@@ -539,6 +542,7 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
         forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. })
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
@@ -575,7 +579,10 @@ pub fn own_hold(task: &tasks::TaskRecord) -> bool {
 }
 
 /// The retained change-recipe text on a task made in a way (temper/docs/design/domain/ways/README.md, 6).
-pub const WAY_CHANGE: u32 = 21;
+pub use crate::change_way::WAY_CHANGE;
+
+/// The held goal branch projected by a prepared landing (temper/docs/design/domain/forge/goal-plan.md, 4).
+pub const PREPARED_SOURCE: u32 = 22;
 
 /// The code-2 procedure's repository and landing parameters, shared by chat
 /// changes and deployment queue repairs (domain/agent/tools-change.md, 1).
@@ -672,16 +679,16 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Timeout
         | skein_forge::api::Error::RateLimited { .. } => people::Outcome::Again(people::Again::Busy),
         skein_forge::api::Error::TooLarge(_) | skein_forge::api::Error::Full => {
-            people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Resource })
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Resource })
         }
         skein_forge::api::Error::NotInstalled
         | skein_forge::api::Error::Forbidden
         | skein_forge::api::Error::Protected
-        | skein_forge::api::Error::Refused => people::Outcome::Refused(people::Refusal::Authority {
+        | skein_forge::api::Error::Refused => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceAccess,
             proposable: None,
         }),
-        skein_forge::api::Error::Missing => people::Outcome::Refused(people::Refusal::Authority {
+        skein_forge::api::Error::Missing => people::Outcome::refused(people::Refusal::Authority {
             lacking: people::Lack::ResourceUnavailable,
             proposable: None,
         }),
@@ -693,7 +700,7 @@ pub fn adoption_failure(error: skein_forge::api::Error) -> people::Outcome {
         | skein_forge::api::Error::Stale
         | skein_forge::api::Error::BaseMoved { .. }
         | skein_forge::api::Error::Conflict
-        | skein_forge::api::Error::InvalidAnswer => people::Outcome::Refused(people::Refusal::Unknown),
+        | skein_forge::api::Error::InvalidAnswer => people::Outcome::refused(people::Refusal::Unknown),
     }
 }
 

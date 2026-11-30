@@ -67,7 +67,11 @@ fn configured_driver(
     driver.sign_in();
     driver.settle();
     let mut ask = driver.chat_ask(1, b"look after findings");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat ask") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat ask")
+    };
     batch[0].label = 3;
     batch[0].executor = people::TaskExecutor::Agent { charter };
     if person_delegates {
@@ -81,12 +85,23 @@ fn configured_driver(
     };
     batch[0].budget = people::Budget::Named;
     batch[0].authority.spend = 100;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(
@@ -145,17 +160,31 @@ fn send_settings(driver: &mut Driver, areas: Option<s::ProjectAreas>, triager: O
     let mut key = [0; 16];
     key[..8].copy_from_slice(&serial.to_be_bytes());
     let items = items.into_boxed_slice();
-    driver.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(serial)),
-        sign_in: driver.session(),
-        key,
-        digest: [2; 32],
-        kinds: kinds::decoded(&items),
-        change: Box::new(jig_domain_core::settings::Change {
+    driver.send(engine::Event::Party({
+        let kinds = kinds::decoded(&items);
+        let change = Box::new(jig_domain_core::settings::Change {
             against: kinds::revision(&driver.store.rows),
             items,
             running: jig_domain_core::settings::Running::Stays,
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(serial)),
+                    sign_in: driver.session(),
+                    key,
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [2; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     }));
 }
 pub(crate) fn area(owner: s::AreaOwner) -> s::ProjectAreas {
@@ -566,12 +595,23 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         people::TaskExecutor::Agent { charter: 1 },
         jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
     );
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(800)),
+                    sign_in: driver.session(),
+                    key: [80; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: ReplyTo::new(Token::new(800)),
-        sign_in: driver.session(),
-        key: [80; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let goal = driver

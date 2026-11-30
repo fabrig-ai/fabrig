@@ -2,10 +2,10 @@
 //! A caller waiting on a read behind the record keeps its bound across restart
 //! (temper/docs/design/domain/forge/writes.md, 5).
 use super::{
-    Domain, Env, Limits, PendingStep, Request, change, connection_wait, outage, step_owner, wait_for_forge,
-    waits_for_dependencies,
+    Domain, Env, Limits, PendingStep, Request, change, outage, step_owner, wait_for_forge, waits_for_dependencies,
 };
 use crate::BehindWait;
+use skein_forge::api::Repository;
 use skein_lib::{List, Queue, Wall};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -65,9 +65,9 @@ pub(super) fn forget(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
 }
 
 pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, task: u64, since: Wall, out: &mut Queue<Request>) {
-    if d.changes.contains_key(&task) {
+    if let Some(row) = d.changes.get(&task) {
         let mut session = Session::new(env, since.min(env.wall));
-        session.exempt = !super::fresh_reads_in(d);
+        session.exempt = !super::repository_fresh(d, row.repository);
         d.read_sessions.insert(task, session).expect("one clock per change");
         save(d, task, None, out);
     }
@@ -94,14 +94,8 @@ pub(crate) fn pause(d: &mut Domain, task: u64) {
 
 pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) {
     let Some(row) = d.changes.get(&pending.task) else { return };
-    let mut exempt = !super::fresh_reads_in(d)
-        || row.room.is_some()
-        || pending.heard.delegate_live
-        || waits_for_dependencies(row, pending)
-        || connection_wait::waiting(d, row.task, row.repository.forge);
-    if let Some(owner) = step_owner(d, row.task) {
-        exempt |= outage::exempts_change(d, pending.task, owner);
-    }
+    let fresh = super::repository_fresh(d, row.repository);
+    let exempt = !fresh || row.room.is_some() || pending.heard.delegate_live || waits_for_dependencies(row, pending);
     if !d.read_sessions.contains_key(&pending.task) {
         let since =
             if let change::State::Taking { .. } = row.change.state { row.change.since.min(env.wall) } else { env.wall };
@@ -109,7 +103,7 @@ pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, 
             Some(wait) => Session::restored(wait),
             None => Session::new(env, since),
         };
-        session.exempt = !super::fresh_reads_in(d);
+        session.exempt = !fresh;
         d.read_sessions.insert(pending.task, session).expect("one clock per change");
     }
     let session = d.read_sessions.get_mut(&pending.task).expect("known gather clock");
@@ -128,7 +122,8 @@ pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, 
 }
 
 pub(super) fn until(d: &Domain, task: u64) -> Option<Wall> {
-    if !super::fresh_reads_in(d) {
+    let row = d.changes.get(&task)?;
+    if d.change_outage(row) || !super::repository_fresh(d, row.repository) {
         return None;
     }
     let session = d.read_sessions.get(&task)?;
@@ -170,18 +165,29 @@ pub(super) fn readback_owed(d: &Domain, task: u64) -> bool {
     }
 }
 
-/// An outage cannot extend a caller's wait on a judgement already in progress.
-pub(crate) fn waiting_on_record(d: &Domain, task: u64) -> bool {
-    match d.read_sessions.get(&task) {
-        Some(session) => session.record != RecordWait::None,
-        None => false,
-    }
+pub(super) fn started(d: &Domain, task: u64) -> bool {
+    if let Some(session) = d.read_sessions.get(&task) { session.started } else { false }
 }
 
 /// The active read count is independent of any wait the policy last took.
+/// Its origin still names the clock while the forge is away.
 pub(crate) fn counting(d: &Domain, task: u64) -> Option<(Wall, Wall)> {
-    let until = inspection_bound(d, task)?;
-    Some((d.read_sessions.get(&task)?.since, until))
+    let session = d.read_sessions.get(&task)?;
+    if !session.started || session.exempt || !super::repository_reads::change_fresh(d, task) {
+        return None;
+    }
+    Some((session.since, session.until))
+}
+
+pub(super) fn ride_outage(d: &mut Domain, task: u64, start: Wall, end: Wall) {
+    if let Some(session) = d.read_sessions.get_mut(&task) {
+        session.until = crate::waits::step_bound(session.until, outage::gap(session.since, start, end));
+    }
+    if let Some(row) = d.changes.get_mut(&task)
+        && let Some(wait) = &mut row.behind_wait
+    {
+        wait.until = crate::waits::step_bound(wait.until, outage::gap(wait.since, start, end));
+    }
 }
 
 pub(super) fn inspection_bound(d: &Domain, task: u64) -> Option<Wall> {
@@ -192,13 +198,16 @@ pub(super) fn inspection_bound(d: &Domain, task: u64) -> Option<Wall> {
 }
 
 pub(super) fn deadline(d: &Domain) -> Option<Wall> {
-    if !super::fresh_reads_in(d) {
-        return None;
-    }
     let mut next: Option<Wall> = None;
     for (task, session) in &d.read_sessions {
         let Some(row) = d.changes.get(task) else { continue };
-        if !session.started || session.exempt || row.frozen() || row.room.is_some() {
+        if !session.started
+            || session.exempt
+            || row.frozen()
+            || row.room.is_some()
+            || d.change_outage(row)
+            || !super::repository_fresh(d, row.repository)
+        {
             continue;
         }
         if super::matches_held(&row.change.state) && row.change.released.is_none() {
@@ -213,12 +222,12 @@ pub(super) fn deadline(d: &Domain) -> Option<Wall> {
 }
 
 pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    if !super::fresh_reads_in(d) {
-        return;
-    }
     let mut due = List::with_capacity(env.limits.changes);
     for (task, session) in &d.read_sessions {
-        if session.started && !session.exempt && session.until <= env.wall {
+        if session.started
+            && let Some(until) = until(d, *task)
+            && until <= env.wall
+        {
             due.push(*task).expect("bounded read clocks");
         }
     }
@@ -234,7 +243,10 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         if super::matches_held(&row.change.state) && row.change.released.is_none() {
             continue;
         }
-        if row.room.is_some() || connection_wait::waiting(d, task, row.repository.forge) {
+        if d.change_outage(row) {
+            continue;
+        }
+        if row.room.is_some() {
             pause(d, task);
             continue;
         }
@@ -242,10 +254,6 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
             super::hold_read_session(d, env, task, None, out);
             continue;
         };
-        if outage::exempts_change(d, task, owner) {
-            pause(d, task);
-            continue;
-        }
         let pending = d.steps.remove(&owner).expect("due gather");
         refresh(d, env, &pending, out);
         let expired = match until(d, task) {
@@ -261,55 +269,29 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
 }
 
-/// The fresh pass arms saved read-behind bounds without moving them. Other
-/// gathers count from the fresh pass (temper/docs/design/domain/forge/catching-up.md, 4).
-pub(super) fn fresh(d: &mut Domain, env: &Env<Limits>) {
-    let mut sessions = skein_lib::Map::with_capacity(d.read_sessions.capacity());
-    for (task, prior) in &d.read_sessions {
-        let mut session = Session::new(env, env.wall);
-        session.started = prior.started;
-        sessions.insert(*task, session).expect("existing read clocks");
-    }
-    // Some callers have not taken their first step of this start. A saved
-    // read-behind wait still owns its timer; an ordinary taking counts from here.
+/// Arm a repository's saved read-behind bounds without moving them. Other
+/// gathers start counting once that repository's fresh reads are in.
+pub(super) fn fresh(d: &mut Domain, env: &Env<Limits>, repository: Repository) {
     for (task, row) in &d.changes {
-        if row.frozen() || super::matches_held(&row.change.state) && row.change.released.is_none() {
+        if row.repository != repository
+            || row.frozen()
+            || super::matches_held(&row.change.state) && row.change.released.is_none()
+        {
             continue;
         }
-        if let Some(wait) = row.behind_wait {
-            sessions.insert(*task, Session::restored(wait)).expect("one clock per change");
-        } else if let change::State::Taking { .. } = row.change.state
-            && !sessions.contains_key(task)
-        {
-            sessions.insert(*task, Session::new(env, env.wall)).expect("one clock per change");
-        }
-    }
-    d.read_sessions = sessions;
-}
-
-pub(super) fn connection(d: &mut Domain, env: &Env<Limits>, forge: u16, connected: bool, out: &mut Queue<Request>) {
-    let mut tasks = List::with_capacity(env.limits.changes);
-    for (task, _) in &d.read_sessions {
-        if let Some(row) = d.changes.get(task)
-            && row.repository.forge == forge
-        {
-            tasks.push(*task).expect("bounded connection clocks");
-        }
-    }
-    for task in tasks.into_boxed() {
-        if connected {
-            // The startup connection is not the end of a caller's exemption.
-            if let Some(row) = d.changes.get(&task)
-                && row.behind_wait.is_some()
-                && (!super::fresh_reads_in(d) || until(d, task).is_some())
-            {
-                continue;
-            }
-            ended(d, env, task, env.wall, out);
-            d.read_sessions.get_mut(&task).expect("resumed clock").exempt = false;
+        let session = if let Some(wait) = row.behind_wait {
+            Session::restored(wait)
+        } else if let Some(prior) = d.read_sessions.get(task) {
+            let mut session = Session::new(env, env.wall);
+            session.started = prior.started;
+            session
+        } else if let change::State::Taking { .. } = row.change.state {
+            Session::new(env, env.wall)
         } else {
-            pause(d, task);
-        }
+            continue;
+        };
+        d.read_sessions.insert(*task, session).expect("one clock per change");
+        d.wait_reports.changed(*task);
     }
 }
 

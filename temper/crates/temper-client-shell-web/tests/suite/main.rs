@@ -7,6 +7,7 @@ mod confirmations;
 mod host;
 mod memory;
 mod placeholder;
+mod stylesheet;
 mod switcher;
 
 #[test]

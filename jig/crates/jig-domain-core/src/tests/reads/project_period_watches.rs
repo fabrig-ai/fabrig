@@ -113,8 +113,7 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
         core,
         limits,
         Event::Read {
-            reply: ReplyTo::new(Token::new(90)),
-            sign_in: 10,
+            reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(90)), sign_in: 10 },
             read: crate::reads::Read::Project { project: 1 },
         },
     );

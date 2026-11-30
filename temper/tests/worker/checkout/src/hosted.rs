@@ -45,18 +45,23 @@ pub fn spawn_of(command: &Command) -> Spawn {
         | Command::WriteTree
         | Command::CommitTree { .. } => Some(git::Kind::Commit),
         Command::CheckOut { .. } => Some(git::Kind::CheckOut),
-        Command::Merge { .. } | Command::MergeHistory { .. } => Some(git::Kind::Merge),
-        Command::DiffPaths { .. } | Command::Tracked { .. } => Some(git::Kind::DiffPaths),
+        Command::Merge { .. } | Command::MergeHistory { .. } | Command::TreeMerge(_) => Some(git::Kind::Merge),
+        Command::Contents(_) => Some(git::Kind::Contents),
+        Command::DiffPaths { .. } | Command::GoalTree { .. } | Command::Tracked { .. } => Some(git::Kind::DiffPaths),
         Command::Copy(..)
         | Command::Version
         | Command::Clean
         | Command::UpdateCounts { .. }
-        | Command::DeleteCounts => None,
+        | Command::DeleteCounts
+        | Command::Project(_) => None,
         Command::Origin { .. } => Some(git::Kind::Look),
     };
     let mut pipes =
         vec![Pipe { child: 1, way: Way::Out, parent: None }, Pipe { child: 2, way: Way::Out, parent: None }];
-    if matches!(command, Command::CommitTree { .. } | Command::UpdateIndex { .. }) {
+    if matches!(
+        command,
+        Command::CommitTree { .. } | Command::UpdateIndex { .. } | Command::Project(invocation::Project::Make { .. })
+    ) {
         pipes.insert(0, Pipe { child: 0, way: Way::In, parent: None });
     }
     Spawn {

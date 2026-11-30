@@ -7,6 +7,7 @@ use super::{
 use serde_json::{Value, json};
 use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
 use std::{fs, os::unix::ffi::OsStrExt, path::Path};
+use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 
 #[must_use]
 pub fn llm(config: &Path) -> CtlLlm {
@@ -319,10 +320,7 @@ pub fn csv_task_steps(root: &Path) -> Vec<Step> {
         })),
         Step::Then(Box::new(|calls| {
             let charter = super::ctl::json(calls.last().expect("review charter"));
-            assert_eq!(
-                charter["value"]["instructions"],
-                include_str!("../../../crates/temper-engine-service-stock/src/stock/review.txt")
-            );
+            assert_eq!(charter["value"]["instructions"], REVIEW_INSTRUCTIONS);
             assert_eq!(charter["value"]["modify"], false);
             Call::new(&["change", "show", "2", "--json"])
         })),

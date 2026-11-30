@@ -105,8 +105,10 @@ fn each_frame_control_has_its_report() {
 #[test]
 fn story_a_has_its_own_description() {
     let (_, description) = STORIES.iter().find(|(name, _)| *name == "a").expect("story a");
-    assert_ne!(description.trim(), "");
-    assert!(description.contains("three suggested requests"));
+    assert_eq!(
+        *description,
+        "Try the playground, then ask the three suggested requests: the CSV export is delegated, pushed, passed by CI and landed on main; the dark theme and the empty search are answered in text."
+    );
 }
 
 #[test]
@@ -142,4 +144,23 @@ fn the_page_supplies_every_element_the_frame_and_failure_hook_need() {
     assert!(!page.contains("temper-sign-in"));
     assert!(!page.contains("temper-forge-sign-in"));
     assert!(page.contains("Download temper to use a real model and forge."));
+}
+
+#[test]
+fn the_playgrounds_headers_apply_policy_to_the_page_and_cache_the_bundle() {
+    let text = include_str!("../../playground/headers").replace("{bundle}", "/bundle/digest");
+    let fields_for = temper_playground_serve_tool::headers(&text);
+    let page = fields_for("/");
+    assert!(page["Content-Security-Policy"].contains("worker-src 'self'"));
+    for (name, value) in [
+        ("X-Content-Type-Options", "nosniff"),
+        ("Cross-Origin-Opener-Policy", "same-origin"),
+        ("Cross-Origin-Resource-Policy", "same-origin"),
+        ("Referrer-Policy", "no-referrer"),
+        ("Cache-Control", "no-cache"),
+    ] {
+        assert_eq!(page[name], value, "{name}");
+    }
+    let file = fields_for("/bundle/digest/boot.js");
+    assert_eq!(file["Cache-Control"], "public, max-age=31536000, immutable");
 }

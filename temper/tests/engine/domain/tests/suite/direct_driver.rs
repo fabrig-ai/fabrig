@@ -80,15 +80,30 @@ fn create_chat(driver: &mut Driver, key: u8) -> (u64, u64) {
     // Both chats must fit in the walking owner's 500-unit purse without ending either.
     const CHAT_CAP: u64 = 200;
     let mut ask = driver.chat_ask(PROJECT, b"hello");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(CHAT_CAP) };
     let token = Token::new(u64::from(key));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(token),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(token),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     // The number is committed before the unhosted chat can start a run.
     driver.pump();

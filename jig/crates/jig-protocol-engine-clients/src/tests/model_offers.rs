@@ -3,6 +3,10 @@ use super::fixtures;
 use jig_client_domain::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_people::{
+    ApplicationScope,
+    operations::{Actor, Op},
+};
 use skein_lib::{List, Reader};
 
 fn list<T, const N: usize>(items: [T; N]) -> List<T> {
@@ -239,19 +243,19 @@ fn model_acts_cross_link_and_wire_with_their_keyed_digest() {
         exchange.send(Message::Request(bytes.finish()));
         exchange.authenticate();
         let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
-        match (ask, *event) {
+        let jig_domain_core_vocabulary::Event::Act { act, carrying, models } = *event else { panic!("party act") };
+        let Actor::Party { sign_in, key, .. } = act.by else { panic!("party actor") };
+        assert!(!act.compound);
+        assert!(models.is_empty());
+        let [op] = act.ops.as_slice() else { panic!("single operation") };
+        match (ask, act.scope, op, carrying) {
             (
                 c::Ask::ReadLists { provider },
-                jig_domain_core_vocabulary::Event::People(p::Event::Ask {
-                    sign_in,
-                    key,
-                    ask: p::Ask::AccountChange { holder, change: p::AccountChange::ReadLists { provider: got } },
-                    models,
-                    ..
-                }),
+                ApplicationScope::Own,
+                Op::AccountChange { holder, change: p::AccountChange::ReadLists { provider: got } },
+                None,
             ) => {
-                assert_eq!((sign_in, key, holder, got), (41, [5; 16], p::AccountHolder::Own, provider));
-                assert!(models.is_empty());
+                assert_eq!((sign_in, key, *holder, *got), (41, [5; 16], p::AccountHolder::Own, provider));
                 assert_eq!(encoded.as_ref(), &[33, 0, 0, 0, 3]);
                 assert_eq!(digest, skein_lib::sha256::digest(&[33, 0, 0, 0, 3]));
                 for count in [0, u32::MAX] {
@@ -269,27 +273,21 @@ fn model_acts_cross_link_and_wire_with_their_keyed_digest() {
             }
             (
                 c::Ask::ChangeModel(c::ChangeModel { act: c::ModelAct::Picker { number, on } }),
-                jig_domain_core_vocabulary::Event::ChangeModel {
-                    sign_in,
-                    key,
-                    digest: got,
-                    act: ModelAct::Picker { number: set, on: value },
-                    ..
-                },
+                ApplicationScope::Deployment,
+                Op::ChangeSettings { against: 0, digest: got, projects },
+                Some(jig_domain_core_vocabulary::Carrying::Model(ModelAct::Picker { number: set, on: value })),
             ) => {
-                assert_eq!((sign_in, key, got, number, on), (41, [5; 16], digest, set, value));
+                assert!(projects.is_empty());
+                assert_eq!((sign_in, key, *got, number, on), (41, [5; 16], digest, set, value));
             }
             (
                 c::Ask::ChangeModel(c::ChangeModel { act: c::ModelAct::Add { provider, name } }),
-                jig_domain_core_vocabulary::Event::ChangeModel {
-                    sign_in,
-                    key,
-                    digest: got,
-                    act: ModelAct::Add { provider: set, name: added },
-                    ..
-                },
+                ApplicationScope::Deployment,
+                Op::ChangeSettings { against: 0, digest: got, projects },
+                Some(jig_domain_core_vocabulary::Carrying::Model(ModelAct::Add { provider: set, name: added })),
             ) => {
-                assert_eq!((sign_in, key, got, provider, name.bytes()), (41, [5; 16], digest, set, added.as_ref()));
+                assert!(projects.is_empty());
+                assert_eq!((sign_in, key, *got, provider, name.bytes()), (41, [5; 16], digest, set, added.as_ref()));
             }
             other => panic!("changed model request: {other:?}"),
         }

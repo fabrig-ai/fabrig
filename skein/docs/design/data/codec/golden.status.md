@@ -1,6 +1,7 @@
 # golden: status
 
-2026-11-23. Where the tree's code lags or departs from [golden.md](golden.md).
+2026-11-29. Where the tree's code lags or departs from [golden.md](golden.md).
+
 
 - **Departs:**
   - 1: skein-codegen's construct tests read `every-v3` from its file, because its owner is a private world whose library no other package may name (`fabrig-boundary`'s `skein_worlds` test). Decided by the goal's coordinator, 2026-11-19.

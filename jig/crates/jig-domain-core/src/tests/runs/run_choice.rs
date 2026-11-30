@@ -3320,14 +3320,14 @@ fn the_bound_alarm_counts_two_hours_from_an_unmoved_account_reset() {
     suspended_on_second(&mut core, &limits);
     let reset = Duration::from_secs(3_600).as_nanos();
     let start = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    crate::runs::waits::alarm::restore(&mut core, &start);
+    crate::runs::waits::alarm::restore(&mut core);
     drop(step(
         &mut core,
         &start,
         Event::Account(accounts::Event::Limited { account: 1, reset: Some(Time::from_nanos(reset)) }),
     ));
     let at = reset + Duration::from_secs(2 * 3_600).as_nanos();
-    assert_eq!(core.wait_alarms.at(TASK), Some(Time::from_nanos(at)));
+    assert_eq!(core.inspection_wait_bound(TASK), Some(Time::from_nanos(at)));
     // The account owner may make the wait move when it checks that reset.
     // Keep its input unchanged here and step only the bound alarm.
     for nanos in [at - 1, at] {

@@ -1,8 +1,8 @@
 # The chat and its copy
 
-Provisional, 2026-11-29, from `../../draft/pair.md`, sections 3 to 5,
+Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3 to 5,
 `../../draft/ways-recipes.md`, sections 2 and 3
-(`../../draft/pair.execution.md`, P1), and `../../draft/one-door.md`,
+(`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
 sections 3.1, 3.2, 4 and 7 (`../../draft/one-door.execution.md`, C1). A
 **chat** is an agent in a conversation with its person holding a
 **copy** of a repository of its own: a branch and an offer ref on the

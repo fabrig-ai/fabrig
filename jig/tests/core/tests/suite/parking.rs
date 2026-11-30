@@ -23,7 +23,10 @@ pub(super) fn cancel_event(world: &World, task: u64, key: u8) -> root::Event {
         52_000,
         world.sign_in.expect("requester signed in"),
         key,
-        people::Ask::Cancel { project: row.project, task, reason: Box::new([]), grace: None },
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(row.project),
+            jig_domain_contract::ops::Op::Cancel { task, reason: Box::new([]), grace: None },
+        ),
     )
 }
 
@@ -58,8 +61,12 @@ pub(super) fn finish_and_close(world: &mut World, spent: u64, words: &[u8], key:
 }
 
 /// A fixture that requires a successful or failed report rather than a conversation.
-pub(super) fn as_report(mut ask: people::Ask) -> people::Ask {
-    let people::Ask::Create { batch, .. } = &mut ask else { unreachable!("report creation") };
+pub(super) fn as_report(mut ask: people::PartyIntent) -> people::PartyIntent {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        unreachable!("report creation")
+    };
     batch[0].flags.ended_by = people::EndedBy::Result;
     batch[0].flags.conversation = false;
     ask

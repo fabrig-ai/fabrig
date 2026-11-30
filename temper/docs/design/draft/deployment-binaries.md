@@ -68,7 +68,7 @@ The four cover the processes. These commands of today's binary needed a home, an
 - **The engine host's commands:** `forge fetch`, `prepare`, `run`, `sign-in`, `source` and `remove`, the owned Forgejo's setup and run (`../protocol/setup/owned.md` and `../protocol/setup/box.md`, section 4). Also `versions` and `upgrade` (`../protocol/binaries.md`).
 - **The worker host's command:** `program-login`, signing a program's source in where the worker's agents run it (`../protocol/setup/owned.md`, 6).
 - **Help in each binary,** of its own commands. The `commands` reference page names each command's binary.
-- **Not in the set: `init`.** Writing a cluster's documents isn't designed: `../protocol/README.md`, section 11, leaves it open, and `init` writes a standalone deployment (`serve-without-box.md`, section 1). A deployment's engine and worker documents are written by hand, as `../../help/server.md` does, until a cluster's `init` is designed. That includes the worker's secret and its digest on the engine, `hosts.workers` and the shared limits. The design then gives the engine's and the worker's binaries their `init`.
+- **Not in the set: `init`.** Writing a cluster's documents isn't designed: `../protocol/README.md`, section 11, leaves it open, and `init` writes a standalone deployment (`serve-without-box.md`, section 1). A deployment's engine and worker documents are written by hand, as `../../../crates/temper-docs/help/server.md` does, until a cluster's `init` is designed. That includes the worker's secret and its digest on the engine, `hosts.workers` and the shared limits. The design then gives the engine's and the worker's binaries their `init`.
 - **Also not in the set,** staying in the box binary:
   - the fakes (`temper fake …`);
   - `temper box`;
@@ -185,7 +185,7 @@ For the plans, each in its area (`deployment-binaries.execution.md`):
    - smith's agent-document reader and program helpers move into a smith crate without the agent service, so the worker reads the document without linking the agent. That's a change of smith's.
 4. **The box's `temper`** links all of the above and keeps every command it has, so the box and the tests are unchanged.
 5. **The dependency rule's test** (section 4), in the repository's boundary tests.
-6. **The help:** `../../help/server.md` names the deployment's binaries and starts from a commit's `examples.tar.gz`, and the `commands` page names each command's binary.
+6. **The help:** `../../../crates/temper-docs/help/server.md` names the deployment's binaries and starts from a commit's `examples.tar.gz`, and the `commands` page names each command's binary.
 7. **The release job** (section 8), outside this repository.
 
 ## 10. Acceptance

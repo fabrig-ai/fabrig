@@ -11,7 +11,7 @@ fn clock_counts_closed_and_open_intervals_only_to_the_state_seen() {
         (40, Execution::Unknown, 10, 20, 0),
         (70, Execution::Running, 10, 20, 30),
     ] {
-        let next = Clock::observe(clock, at(0), HEAD, reading(execution), at(seconds));
+        let next = Clock::observe(clock, at(0), HEAD, reading(execution), at(seconds), Duration::ZERO);
         assert_eq!(next.at, at(seconds));
         assert_eq!(next.seen, execution);
         assert_eq!(
@@ -33,9 +33,32 @@ fn clock_counts_closed_and_open_intervals_only_to_the_state_seen() {
 }
 
 #[test]
+fn clock_counts_only_the_answered_part_of_an_interval() {
+    // The 40-minute interval either contains a 30-minute outage or stays answered.
+    const END: u64 = 40 * 60;
+    const GAP: Duration = Duration::from_secs(30 * 60);
+    const ANSWERED: Duration = Duration::from_secs(10 * 60);
+    const WHOLE: Duration = Duration::from_secs(END);
+    const ZERO: Duration = Duration::ZERO;
+    for (execution, outage, expected) in [
+        (Execution::Running, GAP, (ANSWERED, ZERO, ZERO)),
+        (Execution::Waiting, GAP, (ZERO, ANSWERED, ZERO)),
+        (Execution::Unknown, GAP, (ZERO, ZERO, ANSWERED)),
+        (Execution::Running, ZERO, (WHOLE, ZERO, ZERO)),
+        (Execution::Waiting, ZERO, (ZERO, WHOLE, ZERO)),
+        (Execution::Unknown, ZERO, (ZERO, ZERO, WHOLE)),
+    ] {
+        let first = Clock::observe(None, at(0), HEAD, reading(execution), at(0), ZERO);
+        let next = Clock::observe(Some(first), at(0), HEAD, reading(Execution::Unknown), at(END), outage);
+        assert_eq!((next.ran, next.waited, next.unknown), expected, "{execution:?} with {outage:?} away");
+        assert_eq!(next.at, at(END));
+    }
+}
+
+#[test]
 fn clock_resets_for_new_wait_head_run_or_attempt_but_not_missing_identifiers() {
-    let first = Clock::observe(None, at(0), HEAD, reading(Execution::Running), at(10));
-    let counted = Clock::observe(Some(first), at(0), HEAD, reading(Execution::Waiting), at(20));
+    let first = Clock::observe(None, at(0), HEAD, reading(Execution::Running), at(10), Duration::ZERO);
+    let counted = Clock::observe(Some(first), at(0), HEAD, reading(Execution::Waiting), at(20), Duration::ZERO);
     for (prior, since, head, run, attempt) in [
         (None, at(0), HEAD, 7, 1),
         (Some(counted), at(1), HEAD, 7, 1),
@@ -44,7 +67,7 @@ fn clock_resets_for_new_wait_head_run_or_attempt_but_not_missing_identifiers() {
         (Some(counted), at(0), HEAD, 7, 2),
     ] {
         let reading = Reading { execution: Execution::Unknown, run, attempt };
-        let fresh = Clock::observe(prior, since, head, reading, at(30));
+        let fresh = Clock::observe(prior, since, head, reading, at(30), Duration::ZERO);
         assert_eq!((fresh.ran, fresh.waited, fresh.unknown), (Duration::ZERO, Duration::ZERO, Duration::ZERO));
         assert_eq!(
             (fresh.since, fresh.head, fresh.run, fresh.attempt, fresh.at, fresh.seen),
@@ -52,10 +75,10 @@ fn clock_resets_for_new_wait_head_run_or_attempt_but_not_missing_identifiers() {
         );
     }
     let absent = Reading { execution: Execution::Unknown, run: 0, attempt: 0 };
-    let kept = Clock::observe(Some(counted), at(0), HEAD, absent, at(30));
+    let kept = Clock::observe(Some(counted), at(0), HEAD, absent, at(30), Duration::ZERO);
     assert_eq!((kept.ran, kept.waited), (Duration::from_secs(10), Duration::from_secs(10)));
     assert_eq!((kept.run, kept.attempt), (7, 1));
-    let kept = Clock::observe(Some(kept), at(0), HEAD, reading(Execution::Running), at(40));
+    let kept = Clock::observe(Some(kept), at(0), HEAD, reading(Execution::Running), at(40), Duration::ZERO);
     assert_eq!(
         (kept.ran, kept.waited, kept.unknown),
         (Duration::from_secs(10), Duration::from_secs(10), Duration::from_secs(10))
@@ -70,12 +93,13 @@ fn clock_saturates_durations_and_backwards_time() {
             ran: maximum,
             waited: maximum,
             unknown: maximum,
-            ..Clock::observe(None, at(0), HEAD, reading(execution), at(10))
+            ..Clock::observe(None, at(0), HEAD, reading(execution), at(10), Duration::ZERO)
         };
         assert_eq!((clock.ran(at(0)), clock.waited(at(0)), clock.unknown(at(0))), (maximum, maximum, maximum));
-        let next = Clock::observe(Some(clock), at(0), HEAD, reading(execution), Wall::from_nanos(u64::MAX));
+        let next =
+            Clock::observe(Some(clock), at(0), HEAD, reading(execution), Wall::from_nanos(u64::MAX), Duration::ZERO);
         assert_eq!((next.ran, next.waited, next.unknown), (maximum, maximum, maximum));
     }
-    let clock = Clock::observe(None, at(0), HEAD, reading(Execution::Running), at(10));
+    let clock = Clock::observe(None, at(0), HEAD, reading(Execution::Running), at(10), Duration::ZERO);
     assert_eq!(clock.ran(at(0)), Duration::ZERO);
 }

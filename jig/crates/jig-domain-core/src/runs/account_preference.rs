@@ -76,11 +76,7 @@ fn refused(account: u32, why: tasks::AccountWhy) -> tasks::Refusal {
 
 impl Core {
     pub(crate) fn account_refusal(&self, why: tasks::Refusal) -> jig_domain_people::Refusal {
-        let jig_domain_people::Outcome::Refused(why) = crate::routing::refusals::person_task_refusal(self, None, why)
-        else {
-            unreachable!("account admission has a permanent refusal");
-        };
-        why
+        crate::routing::refusals::permanent_task_refusal(self, None, why)
     }
 
     /// All members of a funded proposal take the accepter's financial source.

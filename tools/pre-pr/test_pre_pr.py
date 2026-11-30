@@ -50,21 +50,30 @@ def deny_result_replace(result):
 
 
 class Packages(unittest.TestCase):
+    maxDiff = None
+
     def setUp(self):
-        self.root = Path('/workspace')
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.packages = {}
-        for name, dep in [('leaf', None), ('middle', 'leaf'), ('top', 'middle')]:
-            directory = self.root / 'skein' / name
-            self.packages[name] = dict(name=name, manifest_path=str(directory / 'Cargo.toml'),
-                                       dependencies=[{'path': str(directory.parent / dep)}] if dep else [],
-                                       targets=[dict(name=target, kind=[kind], test=True, src_path=str(directory / path))
-                                                for target, kind, path in [(name, 'lib', 'src/lib.rs'),
-                                                                           ('suite', 'test', 'tests/suite.rs'),
-                                                                           ('live', 'test', 'tests/live.rs')]])
+        self.add_package('leaf', 'skein/leaf')
+        self.add_package('middle', 'skein/middle', ('leaf',))
+        self.add_package('top', 'skein/top', ('middle',))
         self.layers = {'skein': {name + '::live': 'end-to-end' for name in self.packages}}
 
+    def add_package(self, name, directory, deps=(), *, tests=('suite', 'live')):
+        directory = self.root / directory
+        sources = [(name, 'lib', 'src/lib.rs'), *((test, 'test', f'tests/{test}.rs') for test in tests)]
+        self.packages[name] = dict(
+            name=name, id=name, manifest_path=str(directory / 'Cargo.toml'),
+            dependencies=[{'path': str(Path(self.packages[dep]['manifest_path']).parent)} for dep in deps],
+            targets=[dict(name=target, kind=[kind], test=True, src_path=str(directory / path))
+                     for target, kind, path in sources])
+
+    def add_repository_step(self):
+        self.add_package('fabrig-boundary', 'tests/boundary', tests=('outward', 'repository'))
+
     def plan(self, *paths):
-        return PLAN.package_plan(self.root, paths, self.packages, self.layers)
+        return dict(PLAN.package_plan(self.root, paths, self.packages, self.layers))
 
     def test_only_changed_crate_and_direct_consumers(self):
         self.assertEqual(self.plan('skein/leaf/src/item.rs'), {(('--lib',), ('--test', 'suite')): ['leaf', 'middle']})
@@ -97,15 +106,19 @@ class Packages(unittest.TestCase):
         self.assertNotIn('quiet', expression)
 
     def test_boundary_filter_keeps_candidate_checks_and_the_profile(self):
+        self.add_repository_step()
+        groups = self.plan('skein/leaf/src/lib.rs')
         flag, expression = PLAN.workspace_filter(['fabrig-boundary', 'leaf'])
         self.assertEqual(flag, '-E')
-        self.assertIn('default() & not (package(=fabrig-boundary)', expression)
-        self.assertIn('test(=client_versions_are_frozen)', expression)
-        self.assertIn('test(=released_format_fixtures_are_frozen)', expression)
-        self.assertNotIn('changing_one_byte_of_a_released_fixture_is_refused', expression)
-        self.assertNotIn('a_field_added_at_the_same_version_passes', expression)
-        self.assertNotIn('generated_patch_modules_are_current', expression)
+        self.assertEqual(expression, 'default() & not (package(=fabrig-boundary) & '
+                         '((binary(=repository) & (test(=client_layouts::client_versions_are_frozen) | '
+                         'test(=formats::released_format_fixtures_are_frozen) | '
+                         'test(=host_tools::host_tool_contract_history_is_kept)))))')
         self.assertEqual(PLAN.workspace_filter(['leaf']), [])
+        command = PLAN.rust_test_command(groups, self.root / 'target/close', 'default', 'one-process')
+        self.assertTrue(command[-1].startswith('default() & '))
+        self.assertIn('((package(=fabrig-boundary)) & ((kind(test) & binary(=repository))))', command[-1])
+        self.assertIn(expression.removeprefix('default() & '), command[-1])
 
     def test_nested_test_helper_stays_with_its_owner(self):
         self.assertEqual(list(self.plan('skein/leaf/tests/shared/input.rs').values()), [['leaf']])
@@ -122,19 +135,78 @@ class Packages(unittest.TestCase):
         self.assertEqual(list(PLAN.rust_commands(self.plan('skein/top/src/lib.rs'), {}, None)),
                          [['cargo', 'check', '--offline', '--locked', '-p', 'top']])
 
-    def test_always_run_packages_add_no_dependents(self):
-        groups = PLAN.package_plan(self.root, [], self.packages, {}, also=['leaf'])
-        self.assertEqual(sorted(name for names in groups.values() for name in names), ['leaf'])
+    def close_plan(self, *paths):
+        tiers = self.root / 'tools/tiers'
+        tiers.mkdir(parents=True, exist_ok=True)
+        (tiers / 'layers.toml').touch()
+        (tiers / 'packages.toml').touch()
+        data = dict(packages=list(self.packages.values()), workspace_members=list(self.packages),
+                    target_directory=str(self.root / 'target'))
+        with mock.patch.multiple(PRE, metadata=mock.Mock(return_value=data),
+                                 format_changes=mock.Mock(return_value=[]),
+                                 citations=mock.Mock(return_value=(0, [])),
+                                 outward=mock.Mock(return_value=(0, [])),
+                                 close_test_profile=mock.Mock(return_value=([], set())),
+                                 close_budgets=mock.Mock(return_value=[])), redirect_stdout(io.StringIO()):
+            errors = []
+            suites = PRE.workspace_checks(self.root, paths, 'tree', {}, errors, {}, completed_goal=True)
+            self.assertEqual(errors, [])
+            if not suites:
+                PRE.close_test_profile.assert_not_called()
+                return {}
+            return dict(PRE.close_test_profile.call_args.args[4])
 
-    def test_close_inputs_reach_the_workspace_the_gate_lists_and_nothing_for_prose(self):
-        root = self.root
-        self.enterContext(mock.patch.object(PRE, 'lines', return_value=['leaf', 'middle skein/middle/', 'ghost']))
-        self.assertEqual(PRE.always_packages(root, ['skein/top/src/lib.rs'], self.packages), ['leaf'])
-        self.assertEqual(PRE.always_packages(root, ['skein/middle/src/lib.rs'], self.packages), ['leaf', 'middle'])
-        self.assertEqual(PRE.always_packages(root, ['tools/citations/maps/a.map'], self.packages), [])
+    def test_owned_change_adds_the_step_without_its_dependents(self):
+        self.add_repository_step()
+        self.add_package('consumer', 'skein/consumer', ('fabrig-boundary',))
+        self.assertEqual(self.plan('skein/leaf/src/lib.rs'), {
+            (('--lib',), ('--test', 'suite')): ['leaf', 'middle'],
+            (('--test', 'repository'),): ['fabrig-boundary'],
+        })
+
+    def test_unowned_code_adds_no_step_or_package(self):
+        self.add_repository_step()
+        self.assertEqual(self.close_plan('tools/x.py', '.config/x.toml'), {})
+
+    def test_workspace_wide_input_selects_every_package(self):
+        self.add_repository_step()
+        self.assertEqual(self.close_plan('.cargo/config.toml'), {
+            (('--lib',), ('--test', 'live'), ('--test', 'suite')): ['leaf', 'middle', 'top'],
+            (('--lib',), ('--test', 'outward'), ('--test', 'repository')): ['fabrig-boundary'],
+        })
+
+    def test_workspace_wide_paths(self):
         for path in ('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml', '.cargo/config.toml', '.config/nextest.toml'):
             self.assertTrue(PRE.workspace_wide(path), path)
         self.assertFalse(PRE.workspace_wide('skein/mid/Cargo.toml'))
+
+    def test_boundary_test_change_adds_the_step_to_the_changed_target(self):
+        self.add_repository_step()
+        self.assertEqual(self.plan('tests/boundary/tests/outward.rs'), {
+            (('--test', 'outward'), ('--test', 'repository')): ['fabrig-boundary'],
+        })
+
+    def test_boundary_library_change_keeps_the_whole_package(self):
+        self.add_repository_step()
+        self.assertEqual(self.plan('tests/boundary/src/lib.rs'), {
+            (('--lib',), ('--test', 'outward'), ('--test', 'repository')): ['fabrig-boundary'],
+        })
+
+    def test_declared_reference_selects_its_owner_and_direct_dependents(self):
+        self.add_repository_step()
+        self.add_package('a', 't/crates/a', tests=('suite',))
+        self.add_package('dependent', 't/crates/dependent', ('a',), tests=('suite',))
+        path = 't/crates/a/reference/a-args.md'
+        declarations = self.root / '.config/gate/read-by-tests.txt'
+        declarations.parent.mkdir(parents=True)
+        declarations.touch()
+        self.assertEqual(self.close_plan(path), {})
+        declarations.write_text('*/crates/*/reference/*-args.md\n*/crates/*/reference/*-env.md\n'
+                                '*/testing/*/reference/*-env.md\n')
+        self.assertEqual(self.close_plan(path), {
+            (('--lib',), ('--test', 'suite')): ['a', 'dependent'],
+            (('--test', 'repository'),): ['fabrig-boundary'],
+        })
 
     def test_helper_builds_once_before_suites(self):
         groups = self.plan('skein/leaf/src/lib.rs')
@@ -221,7 +293,7 @@ class Delivery(unittest.TestCase):
             for run, expected in [
                 (lambda: PRE.baselines('skein', self.root, {}), 'old-forms skein flavor'),
                 (lambda: PRE.citations('tree', self.root, {}), 'citations'),
-                (lambda: PRE.outward(self.root, {}), 'test fabrig-boundary::outward no_file_names_the_lab'),
+                (lambda: PRE.outward(self.root, {}), 'test fabrig-boundary::repository outward::no_file_names_the_lab'),
             ]:
                 with self.subTest(expected=expected):
                     _, errors = run()
@@ -751,7 +823,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual((receipt['comparison'], receipt['base'], receipt['destination']), ('tree-only', None, None))
 
     def test_known_outward_failure_requires_a_complete_scan(self):
-        key = ('test', 'fabrig-boundary::outward', 'no_file_names_the_lab')
+        key = ('test', 'fabrig-boundary::repository', 'outward::no_file_names_the_lab')
         with mock.patch.object(PRE, 'outward', return_value=(0, [])) as outward, \
              mock.patch.object(PRE, 'citations', return_value=(0, [])):
             PRE.workspace_checks(self.root, ['other'], 'tree', {}, self.errors, self.outcomes, [key])
@@ -1482,6 +1554,23 @@ class CloseBudgets(unittest.TestCase):
         entry, = receipt['failures']
         self.assertEqual(entry['figures'], [figure])
         self.assertIn('instruction growth over allowance', entry['detail'])
+
+    def test_repository_step_does_not_affect_close_instruction_judgement(self):
+        step, checks = 'fabrig-boundary::repository', 'fabrig-boundary::sizes'
+        for binary, count in ((step, 500 * self.G), (checks, 25 * self.G)):
+            self.profile['binaries'][binary] = dict(self.binary(count, 10), tree='repository', layer='checks')
+        self.publish()  # The old publication included the step in checks.
+        check = self.process(30 * self.G, binary=checks, tree='repository', layer='checks')
+        for layer in ('repository-step', 'checks'):
+            with self.subTest(layer=layer):
+                step_process = self.process(None, binary=step, tree='repository', layer=layer)
+                measured = self.result(check, step_process)
+                uncounted = self.result(step_process, counting=False, why='no counter')
+                error, = self.verdict(measured, uncounted)
+                figure, = error['figures']
+                self.assertEqual((figure['tree'], figure['layer'], figure['base'], figure['head']),
+                                 ('repository', 'checks', 25 * self.G, 30 * self.G))
+                self.assertEqual(figure['binaries'], [dict(binary=checks, growth=5 * self.G)])
 
     def test_the_fuzzy_profile_is_judged_by_its_own_counts(self):
         self.publish(profiles={'default': self.profile, 'fuzzy': json.loads(json.dumps(self.profile))})

@@ -81,7 +81,7 @@ impl Resolve {
         let mirror = Mirror::find(&pin).unwrap_or_else(|error| panic!("conformance requires the mirror: {error}"));
         assert!(
             mirror.index("main").is_file(),
-            "conformance requires testing/mirror/fetch: checked main index missing"
+            "conformance requires testing/hearth-test-mirror/mirror/fetch: checked main index missing"
         );
         Self { pin, mirror, version: format!("{mmdebstrap}-apt{apt}") }
     }

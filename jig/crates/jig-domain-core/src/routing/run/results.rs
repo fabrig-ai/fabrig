@@ -377,7 +377,7 @@ fn closed_outcome(
             },
             Some(_) | None => jig_domain_people::Refusal::Unknown,
         };
-        jig_domain_people::Outcome::Refused(why)
+        jig_domain_people::Outcome::refused(why)
     }
 }
 
@@ -443,7 +443,7 @@ fn concluded_outcome(
     if busy {
         return Outcome::Again(jig_domain_people::Again::Busy);
     }
-    let Some(row) = row else { return Outcome::Refused(Refusal::Unknown) };
+    let Some(row) = row else { return Outcome::refused(Refusal::Unknown) };
     let allowed = match core.people.role(party.person, party.project) {
         Some(Role::Owner | Role::Maintainer) => true,
         Some(Role::Member | Role::Observer | Role::Policy { .. }) => {
@@ -452,12 +452,12 @@ fn concluded_outcome(
         None => false,
     };
     if !allowed || row.number != task || row.project != party.project {
-        return Outcome::Refused(Refusal::Unknown);
+        return Outcome::refused(Refusal::Unknown);
     }
     match &row.phase {
-        tasks::Phase::Ended(ending) => Outcome::Refused(crate::routing::refusals::ended(ending)),
+        tasks::Phase::Ended(ending) => Outcome::refused(crate::routing::refusals::ended(ending)),
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
-            Outcome::Refused(Refusal::Unknown)
+            Outcome::refused(Refusal::Unknown)
         }
     }
 }

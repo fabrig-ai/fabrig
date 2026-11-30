@@ -86,6 +86,7 @@ fn proving_goal() -> ProvingGoal {
         raw::ManualMerges { allow_manual_merge: true, autodetect_manual_merge: true },
     );
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     world.send(hello_prepare(3));
     let (mut world, goal, branch) = running_goal_in(world);
     let main = branch_tip(&mut world, b"main");

@@ -179,12 +179,12 @@ impl WalkingReferee {
     pub fn started(&mut self, rows: &BTreeMap<Key, Record>, task: u64) -> Result<(), &'static str> {
         let person = self.person.ok_or("chat before sign-in")?;
         let key = people::RequestKey { person, key: [5; 16] };
-        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome, .. }))) =
+        let Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. }))) =
             rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(key))))
         else {
             return Err("chat reply before keyed answer commit");
         };
-        if ask.as_ref() != &crate::walking::walking_ask(self.story)
+        if intent.as_ref() != &crate::walking::walking_ask(self.story)
             || *outcome
                 != (people::Outcome::Created {
                     first: task,
@@ -335,8 +335,8 @@ impl WalkingReferee {
             || self.terminal_commits != 1
             || !matches!(
                 rows.get(&Key::Core(jig_domain_core::Key::People(people::Key::Answer(key)))),
-                Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { ask, outcome, .. })))
-                    if **ask == (people::Ask::Cancel { project: 1, task, reason: CLOSE_REASON.into(), grace: None })
+                Some(Record::Core(jig_domain_core::Record::People(people::Stored::Answer { intent, outcome, .. })))
+                    if **intent == people::PartyIntent::one(jig_domain_contract::requests::ApplicationScope::Project(1), jig_domain_contract::ops::Op::Cancel { task, reason: CLOSE_REASON.into(), grace: None })
                         && *outcome == (people::Outcome::Cancelled { task })
             )
         {

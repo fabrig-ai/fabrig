@@ -1,7 +1,7 @@
 # A chat's exits, its offers, and accepting one
 
-Provisional, 2026-11-29, from `../../draft/pair.md`, sections 3.4 to
-3.7 (`../../draft/pair.execution.md`, P1), and `../../draft/one-door.md`,
+Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3.4 to
+3.7 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
 4.1 to 4.3 and 5's first item (`../../draft/one-door.execution.md`, C1).
 What a chat (`README.md`) offers when it delivers, and for which of its
 exits; how its person accepts an offer, by code, with no agent turn; how
@@ -184,7 +184,7 @@ The engine decides it in one step, with no agent turn:
   and the copy's own refs are written by its chat alone (`README.md`,
   2); a newer offer, a replay and a close each refuse in step 1. A turn
   running meanwhile changes nothing of what lands
-  (`../../draft/pair.status.md`, *Design departs*).
+  (`../../draft/archive/pair.status.md`, *Design departs*).
 
 ## 4. The finish job
 
@@ -281,7 +281,7 @@ it (`../worker/jobs.md`):
 
 ## 7. Its states
 
-As both clients will draw them (`../../draft/pair.md`, 3.7;
+As both clients will draw them (`../../draft/archive/pair.md`, 3.7;
 `../../draft/one-door.md`, 8), from the records: talking, a turn
 running; paused, parked; asks you, a hold on the chat or on its change
 waiting for the person; landing, its change live; landed, its change
@@ -363,6 +363,6 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   (`../../draft/one-door.execution.md`, C2 and C3), each way's offer
   then pinned in a ref of its own.
 - **Duplicate checks** between `deliver` and `finish` beyond the link
-  rule, the user's "tbd" (`../../draft/pair.md`, opening).
+  rule, the user's "tbd" (`../../draft/archive/pair.md`, opening).
 - **A replay after a conflict** tried again, or offered to the agent as
   a merge.

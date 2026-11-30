@@ -21,6 +21,10 @@ temper-client-view.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
 web-sys.workspace = true
+
+[dev-dependencies]
+temper-playground-serve-tool.workspace = true
+
 [lints.rust] # binary: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"

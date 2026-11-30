@@ -71,6 +71,7 @@ fn a_closing_tasks_saved_work_is_deleted() {
             &[Request::Save {
                 record: Stored::Hold(Hold {
                     beside: None,
+                    dot_goal: DotGoal::Unrecorded,
                     design_writers: Box::new([]),
                     name: name(),
                     task: TASK,

@@ -6,7 +6,6 @@ use jig_core_world::reads::latest;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core::{self as core, documents, reads};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use skein_lib::Duration;
@@ -43,7 +42,13 @@ pub fn world_with_large_turn(seed: u64) -> World {
     read_world(seed, None, 2, None, true)
 }
 
-fn read_world(seed: u64, reply_bound: Option<u32>, rows: u32, initial: Option<people::Ask>, large_turn: bool) -> World {
+fn read_world(
+    seed: u64,
+    reply_bound: Option<u32>,
+    rows: u32,
+    initial: Option<jig_domain_people::PartyIntent>,
+    large_turn: bool,
+) -> World {
     let (configuration, mut limits) = jig_core_world::world::fixture(seed, false);
     if let Some(bound) = reply_bound {
         limits.core.tasks.inbox_messages = bound;
@@ -84,7 +89,7 @@ fn read_world(seed: u64, reply_bound: Option<u32>, rows: u32, initial: Option<pe
     world
 }
 
-pub fn request(world: &mut World, number: u8, ask: people::Ask) {
+pub fn request(world: &mut World, number: u8, ask: jig_domain_people::PartyIntent) {
     let event = party_ask(REQUEST_BASE, world.sign_in.expect("signed in"), number, ask);
     world.send(event);
 }

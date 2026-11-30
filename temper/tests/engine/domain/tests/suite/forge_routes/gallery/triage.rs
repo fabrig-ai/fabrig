@@ -102,13 +102,15 @@ fn the_triagers_milestone_is_made_only_by_its_person() {
     let accepted = milestones::ask(
         &mut world,
         ACCEPT_PROPOSAL,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(role.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(role.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
     let people::Outcome::Created { first, last, .. } = accepted else { panic!("acceptance: {accepted:?}") };
     assert_eq!((first, last), (milestone, milestone));

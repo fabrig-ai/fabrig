@@ -623,8 +623,6 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   `In::Hosting`'s run go. It waits for a workspace's plan to name the workstream its run
   continues, which temper's forge alone knows today and the fleet's start needs (2.7;
   `executors.md`, 1).
-- **A host's traffic as operations** (`temper/docs/design/draft/jig-domain-api.md`, 7): a run's
-  decoded call an act or a read, and the rest of `decoding.md`, 10.
 - **The public reads' cap.** A public read loads nothing (`../people/public-reading.md`, 9), so
   the cap that temper's root and the test root keep on public reads in flight stays theirs, with
   their public watermark, until the parties' port and admission take it

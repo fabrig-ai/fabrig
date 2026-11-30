@@ -447,19 +447,6 @@ def root_manifest_moves_more(repository, env, base, root):
         return True
 
 
-def always_packages(root, inputs, packages):
-    """The gate's always-run packages for these code inputs (.config/gate/README.md, The gate's lists):
-    a boundary package where the inputs reach a package, a prefixed one where an input has its prefix."""
-    directories = package_directories(packages)
-    reached = any(owner(root / path, directories) is not None for path in inputs)
-    selected = []
-    for line in lines(root, '.config/gate/always.txt'):
-        name, *prefix = line.split()
-        if name in packages and (any(path.startswith(prefix[0]) for path in inputs) if prefix else reached):
-            selected.append(name)
-    return selected
-
-
 def code_inputs(paths, data, root, *, local_manifests=False):
     """Use package ownership and the gate's declared readers (section 3)."""
     directories = package_directories(members(data))
@@ -471,8 +458,6 @@ def code_inputs(paths, data, root, *, local_manifests=False):
             if manifest.is_file() and (parent != Path('.') or 'package' in tomllib.loads(manifest.read_text())):
                 directories[(root / parent).parts] = True
     globs = test_input_globs(root)
-    prefixes = [fields[1] for line in lines(root, '.config/gate/always.txt')
-                if len(fields := line.split()) == 2]
     selected = []
     for path in paths:
         name = Path(path).name
@@ -487,7 +472,6 @@ def code_inputs(paths, data, root, *, local_manifests=False):
                 or path in ('.temper/hooks/deliver', '.temper/hooks/finish', HOOK_CONFIG,
                             '.temper/pre-pr')
                 or (path.startswith('skein/scripts/') and path.endswith('.sh'))
-                or any(path.startswith(prefix) for prefix in prefixes)
                 or owner(root / path, directories) is not None
                 or any(path in (f'{tree}/scripts/old_forms.py', f'{tree}/scripts/old-forms.txt')
                        for tree in ('skein', 'smith', 'jig', 'temper', 'hearth')))):
@@ -542,7 +526,7 @@ def budget_table(root):
     return []
 
 
-def close_measurements(runs, partial_binaries):
+def close_measurements(runs, cpu):
     """Read the counts of whole binaries from the focused steps (section 4.1)."""
     measured = {}
     landed = {f'fabrig-boundary::{name}' for name in planner()['LANDED_CASES']}
@@ -553,13 +537,19 @@ def close_measurements(runs, partial_binaries):
             continue
         counting = counting or {}
         if not counting.get('counted'):
+            # A run of only the step supplies no figures for the close to judge.
+            if results['processes'] and all(record['binary_id'] == cpu['REPOSITORY_STEP']
+                    for field in ('processes', 'tests', 'unobserved') for record in results[field]):
+                continue
             raise ValueError(counting.get('why') or 'counting did not start')
         # The gate measures these binaries with their landed cases included.
-        partial = partial_binaries(results) | landed
+        partial = cpu['partial_binaries'](results) | landed
         for process in results['processes']:
+            if not cpu['budget_process'](process):
+                continue
             binary = process['binary_id']
             key = process['tree'], process['layer']
-            if process['kind'] not in ('tests', 'fresh') or binary in partial or None in key:
+            if binary in partial or None in key:
                 continue
             count = process['instructions']
             if type(count) is not int or count < 0:
@@ -661,7 +651,7 @@ def close_budgets(root, repository, env, runs, published=UNSELECTED_COUNTS):
             print(f"budgets: no {which}counts in main's published counts; no {which}verdict at close", flush=True)
             continue
         try:
-            measured = close_measurements(profile_runs, cpu['partial_binaries'])
+            measured = close_measurements(profile_runs, cpu)
         except (OSError, ValueError, KeyError, TypeError) as error:
             print(f'budgets: no {which}verdict at close, instruction counts unavailable: {error_line(error)}',
                   flush=True)
@@ -828,6 +818,9 @@ def journeys(root, paths, base):
     return [failure('journeys', '\n'.join(log))]
 
 
+OUTWARD_KEY = ('fabrig-boundary::repository', 'outward::no_file_names_the_lab')
+
+
 def outward(root, env, paths=None):
     """A policy change or a known outward failure requires the repository-wide scan."""
     args = ['python3', '-I', '-B', 'tools/outward/outward.py']
@@ -845,8 +838,7 @@ def outward(root, env, paths=None):
             print(log, end='', flush=True)
         code = result.returncode
     if code == 1:
-        errors = [failure('test fabrig-boundary::outward no_file_names_the_lab', log,
-                          ('fabrig-boundary::outward', 'no_file_names_the_lab'))]
+        errors = [failure('test ' + ' '.join(OUTWARD_KEY), log, OUTWARD_KEY)]
     else:
         errors = command_errors('outward', code, log, name='check outward')
     return code, errors
@@ -1327,7 +1319,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     if completed_goal and packages:
         with (root / 'tools/tiers/layers.toml').open('rb') as file:
             layers = tomllib.load(file)
-        inputs, also = code_inputs(package_paths, data, root), ()
+        inputs = code_inputs(package_paths, data, root)
         if inputs:
             wide = [p for p in inputs if workspace_wide(p)]
             if base_id and counts_source:
@@ -1337,8 +1329,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
             if wide:
                 print(f"pre-pr: every package: {', '.join(wide)} changed", flush=True)
                 inputs = [str(Path(package['manifest_path']).relative_to(root)) for package in packages.values()]
-            also = always_packages(root, inputs, packages)
-        groups = plan['package_plan'](root, inputs, packages, layers, also=also)
+        groups = plan['package_plan'](root, inputs, packages, layers)
         suites = sorted(name for targets, names in groups.items() if targets for name in names)
         prerequisites = test_binaries(data, root)
     print(f'pre-pr: selection: {len(paths)} paths, {len(suites)} test packages, '
@@ -1375,7 +1366,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     if paths:
         errors += timed('citations', lambda: citations(tree_id, root, env, base_id))[1]
     if paths:
-        key = ('fabrig-boundary::outward', 'no_file_names_the_lab')
+        key = OUTWARD_KEY
         full_scan = ('test', *key) in reds or any(p.startswith('tools/outward/') for p in paths)
         rc, found = timed('outward', lambda: outward(root, env, None if full_scan else paths))
         errors += found

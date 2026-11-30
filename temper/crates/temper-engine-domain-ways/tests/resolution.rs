@@ -31,6 +31,8 @@ use temper_protocol_temper_dir::{
     WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes, write_llm,
 };
 
+use temper_protocol_ways::{Combine, Share};
+
 const FORGE: u16 = 27;
 const REQUESTER: PersonAddress = PersonAddress::Person(830);
 const RECIPE_TEXT_BYTES: u32 = 160_000;
@@ -276,6 +278,8 @@ freshness = "clean"
                 lens: None,
             }]),
             rules: Box::default(),
+            priority: None,
+            share: None,
         }
     );
     for (agent, number) in [(b"build".as_slice(), IMPLEMENTER), (b"review", REVIEWER)] {
@@ -317,6 +321,42 @@ freshness = "clean"
         recipe(&work, b"build").template.executor,
         RecipeExecutor::Agent(RecipeCharter::Deployment(IMPLEMENTER))
     );
+}
+
+#[test]
+fn change_text_records_only_the_recipe_share_and_own_priority() {
+    let room = Room::new();
+    let charters = project_charters();
+    let composed = composed();
+    let with_policy = PROJECT.replace("[tasks.goal]", "[tasks.goal]\npriority = 11\nshare = { alone = true }").replace(
+        "[tasks.change]",
+        "[tasks.change]\npriority = 3\nshare = { with = ['release'], at_most = 2, combine = 'squash' }",
+    );
+    let root_change =
+        with_policy.replace("start = \"goal\"", "start = \"change\"").replace("into = \"parent\"", "into = \"base\"");
+    let share = Share {
+        alone: false,
+        with: Some(Box::new([name(b"release")])),
+        at_most: Some(2),
+        combine: Some(Combine::Squash),
+    };
+    let branch_share = Share { alone: true, with: None, at_most: None, combine: None };
+    for (file, row, asked, priority, share) in [
+        (with_policy.as_str(), b"change".as_slice(), Some(7), Some(3), Some(share.clone())),
+        (root_change.as_str(), b"change", Some(7), Some(7), Some(share)),
+        (with_policy.as_str(), b"goal", Some(7), None, Some(branch_share)),
+        (PROJECT, b"change", None, None, None),
+    ] {
+        let way = read_way(b"release", file.as_bytes()).expect("way with a landing recipe");
+        let values = WorkValues { priority: asked, ..WorkValues::EMPTY };
+        let work = resolve(
+            &Resolving { stock: false, charters: &charters, composed: &composed, ..room.input(&way.name, &values) },
+            &way,
+        )
+        .expect("resolved recipe");
+        let recorded = change(&work, row);
+        assert_eq!((recorded.priority, recorded.share), (priority, share), "{row:?}, requested {asked:?}");
+    }
 }
 
 #[test]
@@ -399,6 +439,8 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::default(),
             rules: Box::default(),
+            priority: None,
+            share: None,
         }
     );
 }

@@ -288,7 +288,7 @@ tests catches a panic:
 
 **A world's library is its own.** No package depends on a world; its own suite
 reads its kit through its library, which re-exports it.
-`jig/tests/boundary/src/tests/kits.rs` holds this. Two packages named as worlds
+`jig/tests/boundary/src/repository/kits.rs` holds this. Two packages named as worlds
 are kits by design: skein's world harness, `skein-world`
 (`skein/docs/design/testing/layout.md`, 1), and smith's `smith-agent-process-world`.
 
@@ -483,13 +483,42 @@ task's waits as the core computes them (`engine/waits.md`) and judges:
   *since* or one of the reasons for none (`engine/waits.md`, 5). A wall
   stepped back moves no *since* and no deadline: a *since* is a fact
   the core keeps (`engine/waits.md`, 2).
-- **A record's bound is read, not enforced:** what happens at a bound,
-  and the check that none passes silently, are the tasks' and the
-  application's (the draft, 4.2), so no referee deadline is armed from
-  it.
+- **No record passes its bound silently** (the draft, 4.2 and 12): a
+  record whose bound is before the wall its component last read is a
+  finding, unless its outcome is *overdue*, which stands past its bound
+  by design (`engine/waits.md`, 5). A hold, a pass up and a failed read
+  each end the record or start another, with another *since*
+  (`engine/waits.md`, 2), so one still standing past its bound is one
+  whose outcome was not taken. Two states take it otherwise, and the
+  check reads each from the component, never a copy of its rule:
+  - **its task held,** or its hold decided and awaiting its run's end:
+    a record whose outcome is *hold* has become that hold;
+  - **its outcomes withheld:** while the component withholds the timers
+    that take them (settling or stopping, above), the next start
+    decides them afresh, and no record is judged.
 
-A finding names the task, the wait and what is missing, in the shared
-checks' form, and fails the driver as theirs do.
+  A bound equal to that wall is no finding: a timer due then has fired
+  before the quiet point (1.2). The judgement is one function over one
+  task's records, `jig_inspect::check_outcomes`, which every world that
+  keeps records calls: `records` for each live task in the walk it
+  already takes, the core's last wall its wall; and temper's forge
+  world, which holds no core, over the reports it keeps
+  (`temper/docs/design/testing/engine-checks.md`, 3.2).
+- **A record's bound arms nothing:** the outcomes are the tasks' and the
+  application's to take (the draft, 4.2), at the component's own alarms,
+  which the world fires before each quiet point; the check judges what
+  they left, and no referee deadline is armed from a record.
+
+```rust
+/// Whether the component takes one task's outcomes at their bounds now.
+pub enum Taking { Now, Held, Withheld }
+/// One task's records at a quiet point: none past its bound unless overdue, held or withheld.
+pub fn check_outcomes(task: u64, records: &[jig_domain_core::Wait], wall: skein_lib::Wall, taking: Taking, moment: skein_world::inspect::Moment) -> Result<(), String>;
+```
+
+A finding names the task, the wait and what is missing, or the bound it
+passed and its outcome, in the shared checks' form, and fails the
+driver as theirs do.
 
 ### 1.2 Where the checks run
 
@@ -498,7 +527,9 @@ checks' form, and fails the driver as theirs do.
   core, with the same moment, after them; an application's world over
   jig's core calls it as it calls them
   (`temper/docs/design/testing/engine-checks.md`, 3.1). The engine-clients
-  peer holds no core, and calls it not.
+  peer holds no core, and calls it not. Its judgement of outcomes (1.1)
+  runs at the same quiet points, with no seed, story or sweep of its own:
+  a world's existing seeds are what it judges.
 - **The core kit's `World`** (`jig_core_kit::world::World`) calls both
   shared checks (`skein/docs/design/testing/inspection.md`, 4) over
   `jig_inspect::core` at its driver's quiet point: where its loop returns
@@ -547,7 +578,11 @@ checks' form, and fails the driver as theirs do.
   wait, and a queue's waiter, judged past their bound are findings, and
   pass once it has fired; a kept answer past its retention is a finding,
   and passes within it and once the people's timer has fired. Small
-  stories pin the adapter's record of each kind and table.
+  stories pin the adapter's record of each kind and table. So for
+  outcomes: a task that keeps waking on its own timer, judged before the
+  world fires its `news` bound, is a finding, and passes once that alarm
+  has held it (`engine/waits.md`, 3); `check_outcomes`'s own cases judge
+  a record past its bound for each outcome and each `Taking`.
 
 ### 1.3 The open problems
 

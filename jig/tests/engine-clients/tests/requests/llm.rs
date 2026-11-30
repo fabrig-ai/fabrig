@@ -135,12 +135,16 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
             Some(named.clone())
         );
         peer.post(b"/jig/v1/request", keyed(key, &create(named)), Some(&bearer));
-        let Some(jig_domain_core::Event::People(jig_domain_people::Event::Ask { ask, reply_to, .. })) =
-            peer.take_core()
-        else {
+        let Some(jig_domain_core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
             panic!("core ask")
         };
-        let jig_domain_people::Ask::Create { batch, .. } = ask else { panic!("create") };
+        let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("core ask") };
+        let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.into_boxed().into_iter().next()
+        else {
+            panic!("create")
+        };
         peer.answer_request(
             reply_to,
             jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::Created { first: 8, last: 8, given: None }),

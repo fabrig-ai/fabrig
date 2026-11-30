@@ -17,6 +17,7 @@ skein-lib.workspace = true
 jig-domain-accounts.workspace = true
 
 [dev-dependencies]
+jig-domain-contract.workspace = true
 jig-core-kit.workspace = true
 jig-domain-core.workspace = true
 jig-domain-people.workspace = true

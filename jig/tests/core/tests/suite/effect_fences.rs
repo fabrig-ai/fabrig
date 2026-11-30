@@ -5,6 +5,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::{World, fixture};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_contract::{Up, effects};
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
@@ -469,11 +470,17 @@ fn add_dependency(world: &mut World, target: u64, dependency: u64) {
 fn dependency_edit(parent: (u64, u64), target: u64, dependency: u64) -> core::Event {
     let mut amendment = jig_test_profile::fixtures::unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
-    core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9950)),
-        key: core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
-        action: core::NamedAction::Amend { keep_parameters: false, target, revision: 0, amendment },
-    }
+    core::Event::run_act(
+        core::CallKey { task: parent.0, attempt: parent.1, completion: 3, position: 0 },
+        ReplyTo::new(Token::new(9950)),
+        1,
+        ops::Op::Amend {
+            task: target,
+            revision: 0,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: false },
+        },
+        None,
+    )
 }
 
 fn plan_core(world: &World, seed: u64, waits_for_dependencies: bool) -> (core::engine::Engine, Env<core::Limits>) {

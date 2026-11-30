@@ -87,7 +87,7 @@ pub fn worker_fault(world: &mut World, index: usize, fault: Fault) {
     let now = Time::from_nanos(world.wall_time().as_nanos());
     let peers = world.peers.as_mut().expect("scripted peers");
     let reports = peers.workers[index].fault(fault, now);
-    let events: Vec<_> = reports.into_iter().map(|up| peers.worker_event(up)).collect();
+    let events: Vec<_> = reports.into_iter().map(|up| peers.worker_event(&world.store, up)).collect();
     for event in events {
         world.send(event);
     }

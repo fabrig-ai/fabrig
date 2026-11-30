@@ -2,6 +2,7 @@ use super::{decide, make_delegate, program_world_with_batch};
 use jig_core_world::fixtures::live_row;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -40,15 +41,16 @@ fn question_world(seed: u64) -> (World, u64, u64, u64) {
 
 fn answer(world: &mut World, asker: u64, recipient: u64, question: u64) {
     let run = *world.assignments.iter().rev().find(|(task, _)| *task == recipient).expect("recipient agent's run");
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(9003)),
-        key: core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: asker,
+    world.send(world.run_act(
+        core::CallKey { task: run.0, attempt: run.1, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(9003)),
+        ops::Op::Message {
+            task: asker,
             kind: tasks::MessageKind::Answer { question },
             words: b"yes".as_slice().into(),
         },
-    }));
+        None,
+    ));
     assert!(live_row(world, asker).inbox.iter().any(|word| word.kind == tasks::MessageKind::Answer { question }));
 }
 

@@ -1050,6 +1050,10 @@ impl Worker {
             root::Request::CancelIo { owner } => {
                 self.git_request(temper_worker_protocol_git::Request::CancelIo { owner });
             }
+            root::Request::PreMerge { job, op } => self.pre_merge_request(job, op),
+            root::Request::PreMergeNote { run, attempt, text, stderr } => {
+                self.pre_merge_note(run, attempt, text, stderr);
+            }
             root::Request::Job { owner, op } => {
                 self.job_request(owner, op);
             }
@@ -1785,7 +1789,7 @@ mod merge_tests {
 
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
-    fn the_production_worker_declares_close_and_finish() {
+    fn the_production_worker_declares_close_finish_and_head() {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
@@ -1801,8 +1805,10 @@ mod merge_tests {
         assert!(hello.jobs.contains(&close));
         let finish =
             JobBound { kind: JobKind(5), spec: 4_096, result: 8_192, deadline: skein_lib::Duration::from_secs(86_400) };
-        assert_eq!(hello.jobs.len(), 4, "only the supported kinds are declared");
-        assert_eq!(hello.jobs.get(2..), Some([close, finish].as_slice()));
+        let head =
+            JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
+        assert_eq!(hello.jobs.len(), 5, "only the supported kinds are declared");
+        assert_eq!(hello.jobs.get(2..), Some([close, finish, head].as_slice()));
         let kinds = crate::worker_settings::job_kinds();
         let kind = &kinds[2];
         assert_eq!(kind.bound, close);
@@ -1812,6 +1818,10 @@ mod merge_tests {
         assert_eq!(kind.bound, finish);
         assert_eq!(kind.verb.as_ref(), b"finish");
         assert!(!kind.delivers, "the finish job governs its own leased push");
+        let kind = &kinds[4];
+        assert_eq!(kind.bound, head);
+        assert_eq!(kind.verb.as_ref(), b"head");
+        assert!(kind.delivers);
     }
     #[test]
     fn prepare_is_declared_on_the_worker() {

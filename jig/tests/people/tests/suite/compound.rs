@@ -1,19 +1,23 @@
-use jig_domain_people::{Ask, Operation, Outcome, Refusal, Reply};
+use jig_domain_people::{Outcome, PartyIntent, Refusal, Reply};
 use jig_people_world::{
     Settings, World,
     fixtures::{PROJECT, SIGN_IN, member},
 };
 use skein_lib::List;
 
-fn compound() -> Ask {
+fn compound() -> PartyIntent {
     let mut operations = List::with_capacity(2);
     operations
-        .push(Operation::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
+        .push(jig_domain_contract::ops::Op::Stop { task: 1, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("first operation");
     operations
-        .push(Operation::Stop { task: 2, reason: Box::from(b"Parking the task".as_slice()) })
+        .push(jig_domain_contract::ops::Op::Stop { task: 2, reason: Box::from(b"Parking the task".as_slice()) })
         .expect("second operation");
-    Ask::Compound { project: PROJECT, operations }
+    jig_domain_people::PartyIntent {
+        scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        ops: operations,
+        compound: true,
+    }
 }
 #[test]
 fn a_compound_answered_before_a_restart_is_answered_once_after_it() {
@@ -43,7 +47,7 @@ fn a_compound_refused_keeps_its_refusal_under_its_key_across_a_restart() {
     member(&mut world);
     let first = world.request(SIGN_IN, [1; 16], compound());
     world.commit_all();
-    let answer = Some(Reply::Outcome(Outcome::CompoundRefused { at: 1, why: Refusal::Unknown }));
+    let answer = Some(Reply::Outcome(Outcome::refused_at(Some(1), Refusal::Unknown)));
     assert_eq!(world.reply(first), answer);
     world.restart();
     let routes = world.stats().routes;

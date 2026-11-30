@@ -125,7 +125,7 @@ its tests, is `cluster.md`.
 16. **tooling.md:** the contract with a project's own `prepare` and
     `key` commands, run as jobs on a worker for a landing by turn.
     - **hooks.md:** a repository's hooks, `.temper/hooks/deliver`,
-      `finish`, `merge` and `close`: how long each may run, how each is
+      `finish`, `pre-merge`, `merge` and `close`: how long each may run, how each is
       found, and the rule by repository while the older paths and
       settings stay.
     - **temper-dir.md:** what temper reads of a repository's

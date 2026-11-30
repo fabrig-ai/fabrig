@@ -2,6 +2,7 @@
 use super::fixtures;
 use crate::codec;
 use jig_domain_authority as a;
+use jig_domain_contract::ops::{Batch, Op};
 use jig_domain_core_vocabulary::{self as core, settings as s};
 use jig_domain_fleet as fleet;
 use jig_domain_people as people;
@@ -522,7 +523,10 @@ fn a_members_absent_wake_round_trips_without_a_default() {
     let limits = codec::people::limits(&fixtures::CORE_LIMITS).expect("people store limits");
     let mut member = fixtures::people_member();
     member.wake = None;
-    let ask = people::Ask::Create { project: 1, batch: Box::new([member]) };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_people::ApplicationScope::Project(1),
+        Op::Create { batch: Batch::People(Box::new([member])) },
+    );
     let value = codec::people::encode_ask(&ask, &limits).expect("bounded batch");
     let bytes = value.encode(&limits).expect("bounded value");
     let value = crate::people_v17::Ask::decode(&limits, &mut skein_lib::Reader::new(&bytes)).expect("stored batch");

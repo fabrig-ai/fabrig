@@ -1,6 +1,7 @@
 # real-builds: status
 
-2026-11-10. Where the tree's code lags or departs from [real-builds.md](real-builds.md).
+2026-11-30. Where the tree's code lags or departs from [real-builds.md](real-builds.md).
+
 
 - **Not yet:** 1, 2, 3, 4, 5: the real-build tier, its fetched .debs
   and extras, shared base layers, prerequisite checks and per-step cost checks.

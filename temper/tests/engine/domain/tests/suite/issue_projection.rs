@@ -277,18 +277,29 @@ fn configured_chat(
             },
         },
     }));
-    let people::Ask::Create { project, mut batch } = world.chat(PROJECT, words) else {
+    let intent = world.chat(PROJECT, words);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat batch");
     };
     batch[0].contract = people::Contract::Report { words: 32 };
     batch[0].budget = people::Budget::AsAllowed { cap: None };
     batch[0].flags.ended_by = people::EndedBy::Requester;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(ASK_KEY))),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [ASK_KEY; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(ASK_KEY))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [ASK_KEY; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     advance(&mut world);
     let chat = world.assigned.first().expect("chat assigned").clone();

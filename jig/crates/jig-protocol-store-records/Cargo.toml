@@ -15,6 +15,7 @@ jig-protocol-store-families.workspace = true
 jig-protocol-store-people.workspace = true
 jig-protocol-store-settings.workspace = true
 jig-protocol-store-tasks.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-authority.workspace = true

@@ -59,6 +59,10 @@ pub(crate) fn judge_way(
             let parsed = way(&mut file, name);
             file.faults_mut().next_phase();
             charters(&mut file, &parsed.tasks, tree, deployment);
+            if let Some(tree) = tree {
+                file.faults_mut().next_phase();
+                share_links(&mut file, tree, &parsed.tasks);
+            }
             file.report(path, report);
         }
         Err(faults) => faults.report(path, report),
@@ -112,6 +116,34 @@ fn check_landing_exits(file: &mut File, tree: &Reading, offered: &[Name]) {
                 return;
             }
             first = Some(name);
+        }
+    }
+}
+
+fn share_links(file: &mut File, tree: &Reading, recipes: &[Recipe]) {
+    let Some(tasks) = file.table_at(file.root(), b"tasks") else { return };
+    for recipe in recipes {
+        let Some(share) = &recipe.share else { continue };
+        let Some(with) = &share.with else { continue };
+        let task = file.table_at(tasks, &recipe.name).expect("a read recipe has a table");
+        let share = file.table_at(task, b"share").expect("a read share has a table");
+        let array = file.array_at(share, b"with", false).expect("the names came from a `with` array");
+        let mut names = with.iter();
+        let mut next = names.next();
+        for index in file.elements(array) {
+            let raw = file.element(array, index);
+            if let Some(name) = next
+                && file.string(raw) == Some(name)
+            {
+                let path = way_path(name);
+                if missing(tree, WAYS, &path) {
+                    file.faults_mut().add(
+                        line(raw.line),
+                        bytes::concat(&[b"`share.with` names `", name, b"`, which has no file: ", &path]),
+                    );
+                }
+                next = names.next();
+            }
         }
     }
 }

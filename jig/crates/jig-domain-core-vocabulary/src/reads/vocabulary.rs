@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use core::mem::{size_of, size_of_val};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Wall, length::len_u64};
+use skein_lib::{List, ReplyTo, Wall, length::len_u64};
 
 /// Which inbox group the page selects.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -142,6 +142,29 @@ pub enum Side {
     Earlier,
     Later,
 }
+/// The authority under which a run reads (domain/operations.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Standing {
+    Itself,
+    Requester,
+}
+
+/// A party's sign-in or an admitted run call supplies the reader.
+#[derive(Hash, Debug)]
+pub enum Reader {
+    Party { reply: ReplyTo, sign_in: u64 },
+    Run { to: ReplyTo, key: crate::CallKey, standing: Standing },
+}
+
+/// Rendering route of an immediate run read. A missing value still needs its tool's words.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RunReadKind {
+    RelatedTaskText,
+    Settings,
+    Proposal,
+    Requester,
+}
+
 /// One document or bounded page, without a request key.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(
@@ -149,6 +172,18 @@ pub enum Side {
     reason = "the read carries two independent inline owner cursors, priced in the read bounds"
 )]
 pub enum Read {
+    /// A run's related task, with the room its application gives the answer.
+    RelatedTaskText {
+        task: u64,
+        field: super::TaskTextField,
+        from: u64,
+        room: u32,
+    },
+    /// A run's recorded recall by name or description.
+    Recall {
+        by: notes::Recall,
+        page: u32,
+    },
     Settings,
     Setting {
         setting: crate::settings::Setting,
@@ -502,6 +537,13 @@ pub enum EndedGroup {
 /// Exactly one terminal, held until its preceding decisions are durable.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
+    /// A run's source text with lifecycle and relationship facts.
+    RelatedTaskText(Box<Result<super::run_task::TaskRead, tasks::Refusal>>),
+    /// A run's bounded page of recalled entries, kept in its call record.
+    Recalled {
+        entries: Box<[notes::Entry]>,
+        more: bool,
+    },
     /// One source text chunk.
     TaskText(Box<super::TaskText>),
     Setting(Box<SettingDocument>),

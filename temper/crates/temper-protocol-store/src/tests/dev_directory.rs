@@ -15,16 +15,17 @@ use skein_codec::{Record as _, schema};
 use skein_lib::Token;
 use temper_engine_domain_forge_vocabulary as d;
 
-// Dev holds both change parts, but no person briefs, limit holds, branch writes, repository revisions or copies.
+// Dev holds both change parts, but no person briefs, limit holds, branch writes, repository revisions, copies or goal plans.
 // Of those, only limit holds are not registered in the current set.
-const NEW_TYPES: usize = 4;
+const NEW_TYPES: usize = 5;
 const fn after_dev(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::PERSON_BRIEF
             || from[0] == crate::keys::LIMIT_HOLD
             || from[0] == crate::keys::WRITES
             || from[0] == crate::keys::DOT_TEMPER_REVISION
-            || from[0] == crate::keys::COPY)
+            || from[0] == crate::keys::COPY
+            || from[0] == crate::keys::GOAL_PLAN)
 }
 const fn dev_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;

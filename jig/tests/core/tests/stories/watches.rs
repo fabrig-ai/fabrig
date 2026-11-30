@@ -208,13 +208,15 @@ fn inbox_across_projects_stories() {
     super::ask(
         &mut world,
         94,
-        people::Ask::SetRoles {
-            project: 2,
-            holdings: Box::new([
-                people::Holding { person: 1, role: people::Role::Owner },
-                people::Holding { person: 3, role: people::Role::Owner },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: 1, role: people::Role::Owner },
+                    people::Holding { person: 3, role: people::Role::Owner },
+                ]),
+            },
+        ),
     );
     let mut proposals = Vec::new();
     for project in [1, 2] {
@@ -245,13 +247,15 @@ fn inbox_across_projects_stories() {
     super::ask(
         &mut world,
         93,
-        people::Ask::DecideProposal {
-            project: 1,
-            proposer: people::Proposer::Party(1),
-            proposal: proposals[0],
-            decision: people::ProposalDecision::Reject { reason: b"later".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(1),
+                proposal: proposals[0],
+                decision: people::ProposalDecision::Reject { reason: b"later".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     a_proposal_decided_in_one_project_leaves_the_inbox_across_projects(&world, proposals[1]);
     world.watches.as_ref().expect("parties").finish();

@@ -247,7 +247,11 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     }));
     driver.settle();
     let mut ask = driver.chat_ask(1, b"Advise, then land two dependent changes");
-    let people::Ask::Create { batch, .. } = &mut ask else { unreachable!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        unreachable!("chat creation")
+    };
     let tasks::Contract::Report { words } = template.contract else { unreachable!("stock chat report") };
     batch[0].contract = people::Contract::Report { words };
     batch[0].flags = people::Flags {
@@ -258,12 +262,23 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     };
     batch[0].label = template.label;
     batch[0].llm = None;
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(41)),
-        sign_in: driver.session(),
-        key: [41; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(41)),
+                    sign_in: driver.session(),
+                    key: [41; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        ask,
+        kinds: Box::new([]),
     }));
     driver.pump();
     let chat = assigned(&driver, 1).expect("stock chat assigned");
@@ -652,17 +667,30 @@ pub(super) fn story() {
         panic!("question admitted");
     };
     assert!(inbox(&driver, chat.task, first.task, &tasks::MessageKind::Question, b"Green light?"));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat.task,
+                    words: b"Go ahead".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(45)),
+                    sign_in: driver.session(),
+                    key: [45; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(45)),
-        sign_in: driver.session(),
-        key: [45; 16],
-        ask: people::Ask::AnswerQuestion {
-            project: 1,
-            task: chat.task,
-            question,
-            words: b"Go ahead".as_slice().into(),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(

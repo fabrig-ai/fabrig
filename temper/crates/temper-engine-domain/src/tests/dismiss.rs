@@ -104,7 +104,7 @@ fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {
         settle(domain, env).as_ref(),
         [Request::Party(PartyRequest::Deliver(Delivery::WebReply {
             to: ReplyTo::new(REPLY),
-            reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })),
+            reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None })),
         })),]
     );
     assert!(domain.forge.dismissals(PARTY).is_empty());

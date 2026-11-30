@@ -3,13 +3,26 @@ use super::*;
 use engine::{FollowCall, FollowToolAnswer};
 
 fn role(world: &mut World, key: u8) -> engine::Assignment {
-    let people::Ask::Create { project, mut batch } = world.chat(2, b"Own the port") else { panic!("role defaults") };
+    let intent = world.chat(2, b"Own the port");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("role defaults")
+    };
     batch[0].label = 3;
     batch[0].tracked = None;
     batch[0].flags.conversation = false;
     batch[0].flags.ended_by = people::EndedBy::Standing;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    assigned_chat(world, key, people::Ask::Create { project, batch })
+    assigned_chat(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    )
 }
 fn owned_world() -> (World, engine::Assignment) {
     let mut world = unaccepted_follow(1000, Gate::default(), false, true);
@@ -113,11 +126,24 @@ fn follows_are_readable_in_the_project_but_only_the_owning_task_may_act() {
     let (mut world, owner) = owned_world();
     let a = push(&mut world, b"Fix handoff");
     let other = role(&mut world, 117);
-    let people::Ask::Create { project, mut batch } = world.chat(2, b"A goal") else { panic!("goal defaults") };
+    let intent = world.chat(2, b"A goal");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal defaults")
+    };
     batch[0].label = 2;
     batch[0].tracked = Some(1);
     batch[0].budget = people::Budget::AsAllowed { cap: Some(100) };
-    let goal = assigned_chat(&mut world, 118, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        118,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let before = row(&world).clone();
     for (number, caller) in [(180, &other), (181, &goal)] {
         let denied = tool(

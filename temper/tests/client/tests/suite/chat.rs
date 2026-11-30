@@ -346,17 +346,23 @@ fn a_prepared_close_expires_through_the_fronts_clock() {
     use temper_engine_domain::{self as engine, PartyInput};
     let mut front = temper_client_world::front::Joint::new(fixtures::SEED, fixtures::domain_limits());
     let task = fixtures::chat(&mut front, b"A chat to close");
-    front.engine.send(engine::Event::Party(PartyInput::Ask {
+    front.engine.send(engine::Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(CLOSE_REQUEST),
+                sign_in: front.engine.session(),
+                key: CLOSE_KEY,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task,
+                reason: b"Chat closed".as_slice().into(),
+                grace: Some(CLOSE_GRACE),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(CLOSE_REQUEST),
-        sign_in: front.engine.session(),
-        key: CLOSE_KEY,
-        ask: jig_domain_people::Ask::Cancel {
-            project: 1,
-            task,
-            reason: b"Chat closed".as_slice().into(),
-            grace: Some(CLOSE_GRACE),
-        },
+        kinds: Box::new([]),
     }));
     front.engine.settle();
     let _events = front.poll(AFTER_GRACE, skein_lib::Wall::from_nanos(AFTER_GRACE.as_nanos()));

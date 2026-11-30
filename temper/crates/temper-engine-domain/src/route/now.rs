@@ -1,6 +1,6 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge_route, relay_call};
+use super::{CallAnswer, Decision, Domain, Env, Limits, List, Request, forge, forge_route, relay_call};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
@@ -45,15 +45,33 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
-        core::Now::TaskRead { to, key: _, answer } => super::host_route::read(domain, to, CallAnswer::TaskRead(answer)),
-        core::Now::ProposalRead { to, key: _, answer } => super::see::proposal::answered(domain, to, answer),
-        core::Now::SettingsAnswer { to, key: _, answer } => super::host_route::settings(domain, to, answer),
-        core::Now::PersonAnswer { to, key: _, answer } => super::see::person::answered(domain, to, *answer),
-        core::Now::EffectAnswer { to, key: _, part } => {
+        core::Now::Read { to, key, kind, answer } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            match kind {
+                core::reads::RunReadKind::RelatedTaskText => {
+                    let core::reads::Answer::RelatedTaskText(answer) = *answer else {
+                        unreachable!("related task read")
+                    };
+                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
+                }
+                core::reads::RunReadKind::Proposal => {
+                    let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                    super::see::proposal::answered(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Settings => {
+                    let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
+                    super::host_route::settings(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
+            }
+        }
+        core::Now::EffectAnswer { to, key, part } => {
+            let to = super::host_route::bind_jig(domain, to, key);
             let answer = CallAnswer::from_core(&part).expect("effect wait answer");
             relay_call(domain, &env.limits, decision, to, answer);
         }
-        core::Now::NoteBusy { to, key: _ } => {
+        core::Now::NoteBusy { to, key } => {
+            let to = super::host_route::bind_jig(domain, to, key);
             relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
         }
         core::Now::RecipesMoved { root, result } => super::work::moved(domain, env, decision, root, result),
@@ -127,9 +145,20 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     } else {
         None
     };
-    let design = match &workspace {
-        Some(workspace) => !workspace.designs.is_empty(),
-        None => false,
+    let (design, dot_goal) = match &workspace {
+        Some(workspace) if !workspace.designs.is_empty() => {
+            let mut dot_goal = forge::DotGoal::Unrecorded;
+            if let Some(home) = domain.forge.home(context.project) {
+                for branch in &workspace.designs {
+                    if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
+                        dot_goal = domain.forge.dot_goal(branch);
+                        break;
+                    }
+                }
+            }
+            (true, dot_goal)
+        }
+        Some(_) | None => (false, forge::DotGoal::Unrecorded),
     };
     let workspace = match workspace {
         Some(workspace) => match keep_workspace(domain, env, context.task, workspace) {
@@ -138,7 +167,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         },
         None => parts::Workspace::Unprepared,
     };
-    finish_brief_plan(domain, env, &context, workspace, design);
+    finish_brief_plan(domain, env, &context, workspace, design, dot_goal);
 }
 
 fn keep_workspace(

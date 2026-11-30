@@ -23,15 +23,29 @@ fn an_account_rank_keeps_the_owner_and_changes_its_next_delegate() {
     add_second_account(&mut store);
     let mut driver = Driver::cold(store, configuration, &bounds);
     let owner = start_owner(&mut driver);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Deployment,
+                    change: people::AccountChange::MoveAccount { account: SECOND_LLM_ACCOUNT, place: 0 },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(80)),
+                    sign_in: driver.session(),
+                    key: [80; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(80)),
-        sign_in: driver.session(),
-        key: [80; 16],
-        ask: people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::MoveAccount { account: SECOND_LLM_ACCOUNT, place: 0 },
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let child = call_batch(&mut driver, &owner, 90, Box::new([report_delegate(b"survey", Box::new([]))]))[0];

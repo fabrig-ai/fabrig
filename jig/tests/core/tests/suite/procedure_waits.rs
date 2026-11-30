@@ -1,4 +1,6 @@
 //! Connector reports in the core world (jig/docs/design/domain/engine/waits.md, 6 and 7).
+mod rules;
+
 use jig_core_world::{
     fixtures::{PARTY, delegate, member},
     reads,
@@ -67,6 +69,14 @@ fn step_wait(world: &World, task: u64) -> core::Wait {
     wait
 }
 
+fn task_document(world: &mut World, task: u64) -> &core::documents::Task {
+    world.reads = Some(reads::Parties::new(world.store.applied));
+    reads::ask(world, 1, core::reads::Read::Task { task });
+    let core::reads::Answer::Document(document) = reads::latest(world) else { panic!("task read") };
+    let core::documents::Document::Task(document) = document.as_ref() else { panic!("task document") };
+    document
+}
+
 #[test]
 fn a_fake_procedures_clock_is_its_own_on_the_document_and_line() {
     let mut world = world(13601, ProcedureAction::ReportWait { state: 5 });
@@ -76,10 +86,7 @@ fn a_fake_procedures_clock_is_its_own_on_the_document_and_line() {
     let wait = step_wait(&world, task);
     assert_eq!(wait.since, since);
     assert_eq!(wait.bound, Bound::At { at: due, then: AtBound::Hold });
-    world.reads = Some(reads::Parties::new(world.store.applied));
-    reads::ask(&mut world, 1, core::reads::Read::Task { task });
-    let core::reads::Answer::Document(document) = reads::latest(&world) else { panic!("task read") };
-    let core::documents::Document::Task(document) = document.as_ref() else { panic!("task document") };
+    let document = task_document(&mut world, task);
     assert_eq!(document.wait_count, 1);
     assert_eq!(document.waits.as_slice(), std::slice::from_ref(&wait));
     let core = world.domain.core();
@@ -120,6 +127,30 @@ fn room_counts_from_floored_since_and_turn_keeps_the_task_ahead() {
         assert_eq!(behind.object, turn.object);
         assert_eq!(behind.bound, Bound::None(Unbounded::Behind(world.assignments[0].0)));
     }
+}
+
+#[test]
+fn a_reported_outage_replaces_the_procedures_wait_in_its_document() {
+    const CONNECTOR: u16 = 1;
+    const STEP_THING: Thing = Thing { what: 77, number: 97, owner: None };
+    const TICK: Duration = Duration::from_secs(1);
+    let mut world = world(13607, ProcedureAction::ReportWait { state: 5 });
+    let task = procedure(&mut world, 1, None);
+    world.advance(TICK);
+    let since = world.clocks().1;
+    world.advance(TICK);
+    let outage = reported(WaitKind::Step, since, ReportedBound::None(Unbounded::Outage), Box::new([STEP_THING]));
+    let object = outage.object.clone();
+    report(&mut world, CONNECTOR, task, Box::new([outage]));
+
+    let document = task_document(&mut world, task);
+    assert_eq!(document.wait_count, 1);
+    let [wait] = document.waits.as_slice() else { panic!("one reported wait") };
+    assert_eq!(wait.task, task);
+    assert_eq!(wait.kind, WaitKind::Step);
+    assert_eq!(wait.object, object);
+    assert_eq!(wait.since, since);
+    assert_eq!(wait.bound, Bound::None(Unbounded::Outage));
 }
 
 #[test]
@@ -181,12 +212,14 @@ fn an_invalid_wait_report_is_refused_whole_and_the_sender_is_told_why() {
     crate::read_support::request(
         &mut world,
         1,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: procedure,
-            reason: b"no longer needed".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: procedure,
+                reason: b"no longer needed".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     assert!(world.domain.core().tasks.task(procedure).is_none());
     report(&mut world, 1, procedure, Box::new([room]));

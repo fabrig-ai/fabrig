@@ -11,6 +11,7 @@ use fixtures::{BASE, CHANGE, HEAD, OPEN};
 use skein_forge::api;
 use temper_engine_domain_forge_landing as keys;
 use temper_engine_domain_forge_tiers as p;
+mod clock;
 pub(crate) mod filing;
 mod goals;
 mod hold;
@@ -294,12 +295,15 @@ fn workflow(d: &Domain, conclusion: api::Conclusion, failed_step: Option<u32>) -
     }
 }
 fn answer(d: &mut Domain, answer: api::Answer) -> Box<[Request]> {
+    answer_at(d, &env(), answer)
+}
+fn answer_at(d: &mut Domain, clock: &Env<Limits>, answer: api::Answer) -> Box<[Request]> {
     d.tier_ops
         .reads
         .insert(READ, crate::tiers::Read { tier: (REPO, TIER.into()), baseline: false, job_state: false })
         .unwrap();
     let mut out = Queue::uncapped();
-    crate::tiers::answered(d, &env(), READ, Ok(answer), &mut out);
+    crate::tiers::answered(d, clock, READ, Ok(answer), &mut out);
     collect(out)
 }
 fn completed(d: &mut Domain, conclusion: api::Conclusion, failed_step: Option<u32>) {

@@ -23,7 +23,7 @@ gives every wait its bound and names what happens at it.
   every one of its own.
 - **Every wait has a bound or a reason** (5): its own clock where it has
   one, else its kind's figure from the `waits` table of the core's
-  limits, else one of four reasons for none.
+  limits, else one of five reasons for none.
 - **A procedure reports its own** (6): its connector tells the core what
   its task waits on, in the same record, and the core lists it as its own.
 - **Old work starts its clock at the upgrade** (7): each kind's floor,
@@ -209,7 +209,14 @@ A closed set, so that every view, test and tool reads the same names.
     party's words;
   - *behind task N:* a wait behind another task, a turn or a room, which
     that task's own waits bound (the draft, 4.1), reported (6);
-  - *an operator's hold:* reported (6).
+  - *an operator's hold:* reported (6);
+  - *behind an outage:* a procedure's wait behind an outage its
+    connector records of what the wait's object names (the draft, 4.1
+    and 4.3), reported (6). Its *since* is the outage's start where the
+    wait began before it, so the views show the outage's age; once the
+    outage ends, the connector reports the wait's own bound again, moved
+    later by the outage's gap. The core keeps no outage of its own, and
+    a task's deadline stays as suspension alone moves it.
 - **What happens at the bound,** by kind:
 
 | At bound | Kinds |
@@ -254,6 +261,17 @@ A closed set, so that every view, test and tool reads the same names.
   its bounds, is refused whole, and the connector is told why.
 - **It lists them as its own:** the core floors their *since* (7) and
   makes a figure's bound from it, as for jig's kinds.
+- **One rule each, read by a world without a core:** what a report may
+  hold, whatever its task (at most four waits, each kind with its
+  object's form and at most four things, a figure only for a kind that
+  has one), and how a reported wait becomes a record are each one pure
+  function of the core's, which its admission and its listing call:
+  `jig_domain_core::check_report(waits: &[Reported], figures: Figures)
+  -> Result<(), ReportRefusal>`, and `jig_domain_core::reported_wait(task:
+  u64, wait: &Reported, since: Wall, figures: Figures, deadline:
+  Option<Wall>) -> Wait`, its *since* already floored. A world that keeps
+  a connector's reports with no core calls the same two, its *since* as
+  reported and no deadline (temper's `testing/engine-checks.md`, 3.2).
 
 ## 7. Across restarts and upgrades
 
@@ -287,7 +305,8 @@ A closed set, so that every view, test and tool reads the same names.
   first (`../../client/domain/contract/reads.md`, 1.2), and a need's
   bound on its inbox entry (`../../client/domain/contract/documents.md`,
   1, *an inbox*).
-- **The worlds' record check** at each driver's quiet point
+- **The worlds' record check** at each driver's quiet point, and its
+  judgement that no record stands past its bound but an *overdue* one
   (`../testing-fakes.md`, 1.1 and 1.2).
 - **A bound's outcome:** the tasks' own design for jig's kinds (5,
   *Taking the outcome*), the application's for a procedure's (the

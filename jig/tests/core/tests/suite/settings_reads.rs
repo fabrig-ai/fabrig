@@ -9,7 +9,8 @@ use support::*;
 
 fn run_read(world: &mut World, input: &[u8]) -> core::SettingsAnswer {
     world.tool_call(b"settings", input, false);
-    world.settings_answers.pop().expect("settings read answer").2
+    core::SettingsAnswer::from_read(world.settings_answers.pop().expect("settings read answer").2)
+        .expect("settings document")
 }
 
 #[test]
@@ -120,11 +121,11 @@ fn a_settings_read_keeps_no_record_and_is_read_again() {
     let rows = world.store.rows.clone();
     let applied = world.store.applied;
     world.tool_call_at(NAME, b"settings", br#"{"kind":"inventory"}"#, false);
-    let (_, first_key, core::SettingsAnswer::Inventory(first)) =
-        world.settings_answers.pop().expect("settings read fixture")
+    let (_, first_key, reads::Answer::Document(first)) = world.settings_answers.pop().expect("settings read fixture")
     else {
-        panic!("inventory")
+        panic!("settings inventory document");
     };
+    let documents::Document::Settings(first) = *first else { panic!("inventory") };
     assert_eq!(first.newest, 1);
     assert_eq!(world.store.rows, rows);
     assert_eq!(world.store.applied, applied);
@@ -132,11 +133,11 @@ fn a_settings_read_keeps_no_record_and_is_read_again() {
     changed(&change(&mut world, signed, 1, 1, Box::new([item])), 2);
     let rows = world.store.rows.clone();
     world.tool_call_at(NAME, b"settings", br#"{"kind":"inventory"}"#, false);
-    let (_, second_key, core::SettingsAnswer::Inventory(second)) =
-        world.settings_answers.pop().expect("settings read fixture")
+    let (_, second_key, reads::Answer::Document(second)) = world.settings_answers.pop().expect("settings read fixture")
     else {
-        panic!("fresh inventory")
+        panic!("settings inventory document");
     };
+    let documents::Document::Settings(second) = *second else { panic!("fresh inventory") };
     assert_eq!(first_key, second_key);
     assert_eq!(second.newest, 2);
     assert_eq!(world.store.rows, rows);
@@ -256,6 +257,10 @@ fn assert_decided_matches_party(world: &mut World, signed: u64, proposer: people
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn a_run_reads_a_proposal_waiting_and_decided() {
     let (mut world, signed, task) = proposing_run(true);
     let item = template_edit(&world, 7);
@@ -281,13 +286,15 @@ fn a_run_reads_a_proposal_waiting_and_decided() {
         &mut world,
         signed,
         102,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer,
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"Keep current settings".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer,
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"Keep current settings".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     assert!(matches!(
         rejected,
@@ -297,7 +304,10 @@ fn a_run_reads_a_proposal_waiting_and_decided() {
     assert_eq!(run_proposal_read(&mut world, proposer, u64::MAX), core::ProposalRead::Unknown);
     assert_eq!(run_proposal_read(&mut world, people::Proposer::Party(OWNER), u64::MAX), core::ProposalRead::Unknown);
     // A party's ordinary proposal is outside the settings family, live and retained.
-    let people::Ask::Create { project, mut batch } = fixtures::chat(&world, 1, b"Ordinary proposal".as_slice().into())
+    let intent = fixtures::chat(&world, 1, b"Ordinary proposal".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat batch")
     };
@@ -307,27 +317,42 @@ fn a_run_reads_a_proposal_waiting_and_decided() {
         &mut world,
         signed,
         103,
-        people::Ask::Propose { project, action: people::Action::Batch(batch), reason: b"Review".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"Review".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     ));
     assert_eq!(run_proposal_read(&mut world, people::Proposer::Party(OWNER), ordinary), core::ProposalRead::Unknown);
     ask(
         &mut world,
         signed,
         104,
-        people::Ask::DecideProposal {
-            project,
-            proposer: people::Proposer::Party(OWNER),
-            proposal: ordinary,
-            decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(OWNER),
+                proposal: ordinary,
+                decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     assert_eq!(run_proposal_read(&mut world, people::Proposer::Party(OWNER), ordinary), core::ProposalRead::Unknown);
 
     // A run in another project sees neither a live proposal nor its retained decision.
-    let people::Reply::Outcome(people::Outcome::ProjectMade { project: other_project }) =
-        ask(&mut world, signed, 105, people::Ask::MakeProject { name: "Other".into(), policy: 1 })
-    else {
+    let people::Reply::Outcome(people::Outcome::ProjectMade { project: other_project }) = ask(
+        &mut world,
+        signed,
+        105,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Other".into(), policy: 1, maker: None },
+        ),
+    ) else {
         panic!("other project")
     };
     world.send(jig_test_domain::Event::Core(core::Event::Period {

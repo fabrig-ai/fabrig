@@ -617,6 +617,7 @@ fn verification_row(
         base: b"main".as_slice().into(),
         goal: Some(rng.next_u64()),
         milestone: None,
+        opened_source: None,
         source: None,
         base_repair: false,
         way_policy: way_policy(rng),
@@ -667,6 +668,9 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
             lens: None,
         }]),
         rules: Box::new([]),
+        way: None,
+        priority: None,
+        share: None,
     }))
 }
 

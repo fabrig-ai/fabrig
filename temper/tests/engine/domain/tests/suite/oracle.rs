@@ -78,6 +78,10 @@ fn an_erased_forge_row_has_the_same_finding_without_kept_reads() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn closing_readback_is_identical_with_and_without_kept_reads() {
     use jig_domain_core::reads;
     use jig_domain_people as people;
@@ -102,38 +106,57 @@ fn closing_readback_is_identical_with_and_without_kept_reads() {
             driver.settle();
         }
         let sign_in = driver.session();
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = temper_engine_domain_world::walking::as_report(driver.chat_ask(1, b"What did you find?"));
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(1001)),
+                        sign_in,
+                        key: [31; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1001)),
-            sign_in,
-            key: [31; 16],
-            ask: temper_engine_domain_world::walking::as_report(driver.chat_ask(1, b"What did you find?")),
+            kinds: Box::new([]),
         }));
         driver.settle();
         let engine::Assignment { task, attempt, .. } = driver.last_assignment();
         let revision = driver.task(task).expect("live chat").revisions.spec;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
-            models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1002)),
-            sign_in,
-            key: [32; 16],
-            ask: people::Ask::Amend {
-                project: 1,
-                task,
-                revision,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: Some(b"Keep the report short.".as_slice().into()),
-                    spec: None,
-                    wake: None,
-                    dependencies: None,
-                    authority: None,
-                    llm: None,
-                    reason: b"Prefer a summary.".as_slice().into(),
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1002)),
+                    sign_in,
+                    key: [32; 16],
                 },
-            },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Amend {
+                    task,
+                    revision,
+                    change: jig_domain_contract::ops::Amending::People {
+                        amendment: Box::new(people::Amendment {
+                            tracked: None,
+                            addressed: None,
+                            instructions: Some(b"Keep the report short.".as_slice().into()),
+                            spec: None,
+                            wake: None,
+                            dependencies: None,
+                            authority: None,
+                            llm: None,
+                            reason: b"Prefer a summary.".as_slice().into(),
+                        }),
+                        release: None,
+                    },
+                },
+            )),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
         driver.settle();
         driver.send(protocol::turn(channel, task, attempt, 1, 1, None, b"checked the work"));

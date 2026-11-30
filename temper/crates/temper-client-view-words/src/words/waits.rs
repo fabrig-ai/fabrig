@@ -162,6 +162,7 @@ impl Words {
                 c::Unbounded::Standing => self.say(Word::WaitStanding, &[]),
                 c::Unbounded::Behind(task) => self.say(Word::WaitBehindTask, &[Hole::Number(task)]),
                 c::Unbounded::OperatorHold => self.say(Word::WaitOperatorHold, &[]),
+                c::Unbounded::Outage => self.say(Word::WaitOutage, &[]),
             },
             c::waits::Bound::At { at, then } if at > times.now => {
                 let word = match then {

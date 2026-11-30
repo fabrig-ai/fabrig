@@ -22,6 +22,7 @@ fn goal_world(merge_job: bool) -> (World, engine::Assignment, Box<[u8]>) {
         world = world.with_merge_job(b".temper/merge");
     }
     world.adopt();
+    super::goal_landing::project_plan(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     running_goal_in(world)
 }
@@ -45,12 +46,26 @@ fn wait_held(world: &mut World, task: u64) {
 }
 
 fn release(world: &mut World, task: u64, revision: u64) {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
 }
 
@@ -157,12 +172,26 @@ fn fail_merge_job(world: &mut World, child: u64, reason: &[u8]) {
         live_task(world, child).phase,
         tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
     ));
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task: child, reason: reason.into(), grace: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [95; 16],
-        ask: people::Ask::Cancel { project: 1, task: child, reason: reason.into(), grace: None },
+        kinds: Box::new([]),
     }));
 }
 

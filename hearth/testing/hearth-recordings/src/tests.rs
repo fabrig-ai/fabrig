@@ -1,4 +1,21 @@
 use super::*;
+
+#[test]
+fn all_finds_the_committed_recordings() {
+    let mmdebstrap = all("mmdebstrap");
+    for version in ["1.5.7-apt3.0.3", "1.5.7-apt3.0.4"] {
+        assert!(
+            mmdebstrap.iter().any(|(case, recording)| &**case == "test-min" && &*recording.version == version),
+            "missing mmdebstrap {version}/test-min"
+        );
+    }
+    assert!(
+        all("git").iter().any(|(case, recording)| &**case == "cat-file-blobs" && &*recording.version == "2.47.3"),
+        "missing git 2.47.3/cat-file-blobs"
+    );
+    assert_eq!(&*read("mmdebstrap", "1.5.7-apt3.0.4", "test-min").version, "1.5.7-apt3.0.4");
+}
+
 const MASK_CASES: &[(&[u8], &[u8])] = &[
     (b"/tmp/example/store", b"/scratch/store"),
     (b"tmp/example/store", b"scratch/store"),

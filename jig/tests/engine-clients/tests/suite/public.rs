@@ -102,7 +102,8 @@ fn public_reads_past_the_room_rate_and_bytes_are_busy_while_signed_in_reads_are_
         assert!(matches!(peer.public_reply(refused), Some(PublicReply::Busy)), "{label}");
         assert!(peer.take_core().is_none(), "{label}");
         let socket = peer.post(b"/jig/v1/read", signed_in_read(), Some(&bearer));
-        let Some(core::Event::Read { reply, sign_in, .. }) = peer.take_core() else {
+        let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) = peer.take_core()
+        else {
             panic!("signed-in read alongside {label}");
         };
         assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);
@@ -218,7 +219,7 @@ fn public_reads_with_no_credential_cookie_bearer_and_both_are_answered_alike() {
     let token = bearer.strip_prefix(b"Bearer ").expect("fixture bearer");
     let cookie = [b"jig-sign-in=".as_slice(), token].concat();
     let me = peer.http(Method::Post, b"/jig/v1/read", signed_in_read(), headers(Some(&cookie), None));
-    let Some(core::Event::Read { reply, sign_in, .. }) = peer.take_core() else {
+    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, .. }) = peer.take_core() else {
         panic!("the cookie belongs to a signed-in person");
     };
     assert_eq!(sign_in, fixtures::FIRST_SIGN_IN);

@@ -41,10 +41,7 @@ pub(crate) fn immediate(now: core::Now, admission: &mut Option<Token>) -> Option
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
         core::Now::EffectAnswer { .. }
-        | core::Now::TaskRead { .. }
-        | core::Now::ProposalRead { .. }
-        | core::Now::SettingsAnswer { .. }
-        | core::Now::PersonAnswer { .. }
+        | core::Now::Read { .. }
         | core::Now::SettledCallRefused { .. }
         | core::Now::Account(..)
         | core::Now::NotesIndexed { .. }
@@ -103,18 +100,26 @@ pub(crate) fn watcher(value: &core::Event) -> Option<Token> {
 }
 
 pub(crate) fn starting(value: core::Event) -> Option<kit::Event> {
-    if let core::Event::ProposeSettings { reply_to, .. }
-    | core::Event::ChangeModel { reply_to, .. }
-    | core::Event::ChangeSettings { reply_to, .. }
-    | core::Event::SignIn { reply_to, .. }
-    | core::Event::People(people::Event::Ask { reply_to, .. } | people::Event::SignOut { reply_to, .. }) = value
+    let value = if let core::Event::Act {
+        act,
+        carrying: None | Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_) | core::Carrying::Model(_)),
+        ..
+    } = value
     {
+        if let jig_domain_contract::ops::Actor::Party { reply, .. } = act.by {
+            return Some(kit::Event::Reply { to: reply, reply: people::Reply::Again(people::Again::NotReady) });
+        }
+        return None;
+    } else {
+        value
+    };
+    if let core::Event::SignIn { reply_to, .. } | core::Event::People(people::Event::SignOut { reply_to, .. }) = value {
         return Some(kit::Event::Reply { to: reply_to, reply: people::Reply::Again(people::Again::NotReady) });
     }
     if let core::Event::PublicRead { reply, .. } = value {
         return Some(kit::Event::Public { reply, answer: core::PublicAnswer::Busy });
     }
-    if let core::Event::Read { reply, .. } = value {
+    if let core::Event::Read { reader: core::reads::Reader::Party { reply, .. }, .. } = value {
         return Some(kit::Event::Read { reply, answer: core::reads::Answer::None(core::reads::Why::Busy) });
     }
     if let core::Event::Watch { watcher, .. } | core::Event::WatchRun { watcher, .. } = value {

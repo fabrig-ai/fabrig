@@ -57,9 +57,22 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
     world.adopt();
     adopt_library(&mut world);
     world.send(hello_prepare(3));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { unreachable!() };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(250) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let (first, producer) = make_change(&mut world, &chat, 95, REPOSITORY);
     push_change(&mut world, &producer, REPOSITORY);
     finish_producer(&mut world, &producer, LIB);

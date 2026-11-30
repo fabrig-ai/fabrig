@@ -907,7 +907,7 @@ impl Clients {
 
     pub fn not_ready(&mut self, value: root::PartyInput) {
         let mut unused = None;
-        if let root::PartyInput::Key { carried, .. } = &value {
+        if let root::PartyInput::Act { carrying: Some(core::Carrying::Key(carried)), .. } = &value {
             unused = Some(carried);
         }
         if let root::PartyInput::Application { carried, .. } = &value {

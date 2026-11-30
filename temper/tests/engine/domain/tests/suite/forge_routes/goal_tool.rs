@@ -100,12 +100,30 @@ fn answer_plan(
     words: &[u8],
 ) -> engine::Assignment {
     const ANSWER_KEY: u8 = 110; // Distinct from chat creation and tool call keys.
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat.task,
+                    words: words.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [ANSWER_KEY; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(ANSWER_KEY))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [ANSWER_KEY; 16],
-        ask: people::Ask::AnswerQuestion { project: 1, task: chat.task, question, words: words.into() },
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     let resumed = world.assigned.iter().rev().find(|a| a.task == run.task).expect("goal resumed").clone();
@@ -216,7 +234,13 @@ fn start_chat(
 ) -> (World, engine::Assignment) {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     if let Some(words) = person_words {
         batch[0].words = words.into();
     }
@@ -226,7 +250,14 @@ fn start_chat(
     batch[0].authority.tools = 1 | 2 | 4 | 512;
     batch[0].authority.delegation.tasks = tasks;
     batch[0].authority.delegation.depth = depth;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -876,12 +907,30 @@ fn an_agreed_brief_uses_the_persons_newest_consumed_chat_words() {
     const STEPS: u32 = 200; // The root world's durable round-trip bound.
     const NEWEST: &[u8] = b"Newest request: read both files, then ask me before changing either.";
     let (mut world, chat) = start_chat(World::configured(true, true), 400, 11, 3, Some(PERSON_REQUEST), None);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: chat.task,
+                    words: NEWEST.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(MESSAGE_KEY))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [MESSAGE_KEY; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(MESSAGE_KEY))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [MESSAGE_KEY; 16],
-        ask: people::Ask::Say { project: 1, task: chat.task, words: NEWEST.into() },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(STEPS);
     let read = Some(live(&world, chat.task).last_message);
@@ -908,13 +957,26 @@ fn a_held_goal_under_a_chat_waits_in_its_persons_inbox_at_once() {
     let mut world = World::configured(true, true);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("create") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("create")
+    };
     batch[0].flags.ended_by = people::EndedBy::Requester;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
     batch[0].authority.tools = 1 | 2 | 4 | 512;
     batch[0].authority.delegation.tasks = 11;
     batch[0].authority.delegation.depth = 3;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let task = delegated(call(
         &mut world,
         &chat,

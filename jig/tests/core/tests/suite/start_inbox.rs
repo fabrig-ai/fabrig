@@ -5,6 +5,7 @@ use jig_core_world::fixtures::phase;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_core_world::world::fixture;
+use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core,
     start::{Action, Phase, SweepInput},
@@ -65,7 +66,10 @@ fn stored_world_with_proposal(amendment: bool) -> World {
         &mut world,
         sign_in,
         101,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task: read, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: read, through: 1 } },
+        ),
     );
     let _unread = next_chat(&mut world, 102);
     finish(&mut world);
@@ -74,29 +78,31 @@ fn stored_world_with_proposal(amendment: bool) -> World {
     let mut delegate =
         jig_core_world::fixtures::member(&world, tasks::Executor::Agent { charter: 1 }, b"ask the parent");
     delegate.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(900)),
+    world.send(world.run_act(
         key,
-        batch: Box::new([delegate]),
-    }));
+        ReplyTo::new(Token::new(900)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([delegate])) },
+        None,
+    ));
     assert_ne!(world.task(), target, "delegate is assigned: {:?}", world.answers.last());
     let key = world.call_key(1);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(901)),
+    world.send(world.run_act(
         key,
-        action: core::NamedAction::Message {
-            target,
+        ReplyTo::new(Token::new(901)),
+        ops::Op::Message {
+            task: target,
             kind: tasks::MessageKind::Question,
             words: Box::from(b"what next?".as_slice()),
         },
-    }));
+        None,
+    ));
     assert!(
         matches!(world.answers.last(), Some((_, _, core::CallPart::Sent { .. }))),
         "message answer: {:?}",
         world.answers.last()
     );
-    let action = if amendment {
-        people::Action::Amend {
+    let proposed = if amendment {
+        jig_domain_contract::ops::Proposed::Amend {
             task: target,
             revision: 0,
             amendment: Box::new(people::Amendment {
@@ -110,13 +116,23 @@ fn stored_world_with_proposal(amendment: bool) -> World {
             }),
         }
     } else {
-        people::Action::Batch(Box::new([people_member(b"proposed work", 150)]))
+        jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(Box::new([people_member(
+            b"proposed work",
+            150,
+        )])))
     };
     ask_as(
         &mut world,
         sign_in,
         105,
-        people::Ask::Propose { project: 1, action, reason: Box::from(b"please approve".as_slice()) },
+        people::PartyIntent::one(
+            people::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Propose {
+                proposed,
+                reason: Box::from(b"please approve".as_slice()),
+                as_holder: false,
+            },
+        ),
     );
     assert!(
         matches!(world.people_answers.last(), Some(people::Reply::Outcome(people::Outcome::Proposed { .. }))),

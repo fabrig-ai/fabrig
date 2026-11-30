@@ -2,6 +2,7 @@
 use super::valid;
 use crate::tests::LIMITS;
 use crate::*;
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 
 #[test]
 fn largest_acts_are_valid() {
@@ -13,24 +14,31 @@ fn largest_acts_are_valid() {
         [(long_reason, short_adoption), (LIMITS.words, LIMITS.amendment_bytes), (LIMITS.words, short_adoption)]
     {
         let limits = Limits { program_hosts: 1, words, amendment_bytes, ..LIMITS };
-        let adopt = Act::Adopt {
-            project: 1,
-            adoption: Adoption {
-                resource: ResourceName {
-                    connector: 1,
-                    path: Box::new(
-                        [vec![0; usize::try_from(amendment_bytes).unwrap() - size_of::<Box<[u8]>>()].into()],
-                    ),
+        let adopt = (
+            ApplicationScope::Project(1),
+            Op::Adopt {
+                adoption: Adoption {
+                    resource: ResourceName {
+                        connector: 1,
+                        path: Box::new([
+                            vec![0; usize::try_from(amendment_bytes).unwrap() - size_of::<Box<[u8]>>()].into()
+                        ]),
+                    },
+                    role: ResourceRole::Owned,
+                    options: Box::new([]),
                 },
-                role: ResourceRole::Owned,
-                options: Box::new([]),
             },
-        };
-        let close =
-            Act::Close { project: 1, task: 1, grace: None, reason: vec![0; usize::try_from(words).unwrap()].into() };
-        let project = Act::MakeProject { maker: 1, name: "a".repeat(NAME_BYTES).into(), policy: 1 };
-        for act in [adopt, close, project] {
-            valid(&limits, &act).unwrap();
+        );
+        let close = (
+            ApplicationScope::Project(1),
+            Op::Close { task: 1, grace: None, reason: vec![0; usize::try_from(words).unwrap()].into() },
+        );
+        let project = (
+            ApplicationScope::Deployment,
+            Op::MakeProject { maker: Some(1), name: "a".repeat(NAME_BYTES).into(), policy: 1 },
+        );
+        for (scope, op) in [adopt, close, project] {
+            valid(&limits, scope, &op).unwrap();
         }
     }
 }

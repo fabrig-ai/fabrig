@@ -2608,6 +2608,7 @@ pub fn landing_wait_unbounded_to_record(value: &jig_domain_core::Unbounded) -> t
         jig_domain_core::Unbounded::Standing => temper_client_protocol_wire::v1::LandingWaitUnbounded::Standing,
         jig_domain_core::Unbounded::Behind(held) => temper_client_protocol_wire::v1::LandingWaitUnbounded::Behind(temper_client_protocol_wire::v1::LandingWaitBehind { task: *held }),
         jig_domain_core::Unbounded::OperatorHold => temper_client_protocol_wire::v1::LandingWaitUnbounded::OperatorHold,
+        jig_domain_core::Unbounded::Outage => temper_client_protocol_wire::v1::LandingWaitUnbounded::Outage,
     }
 }
 

@@ -672,6 +672,22 @@ pub fn prepare_in_with_inputs_and_limits(
     projects: &[jig_protocol_config::Project],
     limits: Option<(&jig_protocol_config::Limits, &service::limits::Limits)>,
 ) -> Result<Service, String> {
+    prepare_owned_in_with_inputs_and_limits(binary, environment, working, directories, given, program, projects, limits)
+        .map(|(service, _)| service)
+}
+
+/// Prepare a hosted service and name the descriptors opened by its shell.
+#[expect(clippy::too_many_arguments, reason = "in-process startup supplies shell facts, initial settings and limits")]
+pub fn prepare_owned_in_with_inputs_and_limits(
+    binary: &str,
+    environment: &[EnvironmentEntry],
+    working: &[u8],
+    directories: &Directories,
+    given: &service::stock::Given,
+    program: Option<&std::path::Path>,
+    projects: &[jig_protocol_config::Project],
+    limits: Option<(&jig_protocol_config::Limits, &service::limits::Limits)>,
+) -> Result<(Service, Vec<Fd>), String> {
     let read = temper_service_shell::configuration::read(directories, temper_config_shell::Shape::Standalone)
         .map_err(|why| serve_error(binary, &why))?;
     let bytes = &read.document;
@@ -697,10 +713,13 @@ pub fn prepare_in_with_inputs_and_limits(
         &programs,
     )
     .map(|(service, _, _)| service);
-    if result.is_err() {
-        close(owned);
+    match result {
+        Ok(service) => Ok((service, owned)),
+        Err(why) => {
+            close(owned);
+            Err(serve_error(binary, &read.problems(&why)))
+        }
     }
-    result.map_err(|why| serve_error(binary, &read.problems(&why)))
 }
 /// The same for an in-process world's service, with the supplied defaults.
 pub fn operations_in_with(

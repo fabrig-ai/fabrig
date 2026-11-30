@@ -1,5 +1,5 @@
 //! A run's read as its task's person (`jig/docs/design/domain/engine/executors-tools.md`, 1).
-use super::{Answer, Destination, Read, Why};
+use super::{Answer, Destination, Read, RunReadKind, Why};
 use crate::engine::store as engine_store;
 use crate::{CallKey, Core, Limits, Now, Request, ToolKind};
 use alloc::boxed::Box;
@@ -42,7 +42,9 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::Escalation { task }
         | Read::PersonTask { task }
         | Read::Proposal { proposer: Proposer::Task(task), .. } => return Admission::Task(*task),
-        Read::Frame
+        Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::Frame
         | Read::Waits { .. }
         | Read::Deployment
         | Read::Settings
@@ -121,13 +123,7 @@ pub(super) fn valid(core: &Core, key: CallKey, project: u32, party: u64) -> bool
 }
 
 pub(super) fn answer(to: ReplyTo, key: CallKey, answer: Answer) -> Queue<Request> {
-    let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::PersonAnswer {
-        to,
-        key,
-        answer: Box::new(super::withheld::person_answer(answer)),
-    })));
-    out
+    super::run_answer(to, key, RunReadKind::Requester, super::withheld::person_answer(answer))
 }
 
 fn unknown(to: ReplyTo, key: CallKey) -> Queue<Request> {

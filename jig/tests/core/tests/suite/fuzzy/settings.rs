@@ -145,7 +145,11 @@ fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
     })));
     for request in [2, 3] {
         let mut goal = fixtures::chat(world, 1, b"Keep working".as_slice().into());
-        let people::Ask::Create { batch, .. } = &mut goal else { panic!("goal fixture") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            goal.ops.get_mut(0)
+        else {
+            panic!("goal fixture")
+        };
         batch[0].flags.conversation = false;
         batch[0].flags.listed = true;
         batch[0].budget = people::Budget::Named;
@@ -194,16 +198,29 @@ fn draw_change(
     let before = world.domain.settings().value(item.setting).cloned();
     let answer = if operation == 3 {
         let old_holders = world.store.rows.values().any(|row| matches!(row, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) if task.settings.task < previous || task.settings.run.is_some_and(|run| run < previous)));
-        world.send(root::Event::Core(core::Event::ChangeSettings {
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
-            sign_in: signed,
-            key: [step + 10; 16],
-            digest: [step + 10; 32],
-            change: Box::new(settings::Change {
+        world.send(root::Event::Core({
+            let change = Box::new(settings::Change {
                 against,
                 items: Box::new([item.clone()]),
                 running: settings::Running::Moves,
-            }),
+            });
+            core::Event::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
+                        sign_in: signed,
+                        key: [step + 10; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [step + 10; 32],
+                        projects: core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(core::Carrying::Settings(change)),
+                models: Box::new([]),
+            }
         }));
         let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
             world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")
@@ -219,12 +236,12 @@ fn draw_change(
         assert_eq!(settings_rows(world), before_rows);
         assert_eq!(
             answer,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: previous }))
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::Stale { newest: previous }))
         );
     } else if world.domain.settings().value(item.setting) == before.as_ref() {
         assert_eq!(
             answer,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                 at: 0,
                 why: people::Malformed::SettingsUnchanged
             }))
@@ -237,6 +254,10 @@ fn draw_change(
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test run selects the gate seeds from the environment")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn random_small_settings_changes_and_stale_requests_survive_restarts() {
     let count =
         std::env::var("JIG_CORE_SETTINGS_SEEDS").ok().map_or(24, |value| value.parse::<u64>().expect("seed count"));
@@ -251,7 +272,19 @@ fn random_small_settings_changes_and_stale_requests_survive_restarts() {
             assert_eq!(revision(&world, 1, false).head.by, settings::Decider::FirstStart);
             assert!(world.store.rows.contains_key(&key(settings::Key::Default(settings::Setting::Rules))));
             assert!(matches!(
-                ask(&mut world, signed, 1, people::Ask::MakeProject { name: "Random project".into(), policy: 1 }),
+                ask(
+                    &mut world,
+                    signed,
+                    1,
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Deployment,
+                        jig_domain_contract::ops::Op::MakeProject {
+                            name: "Random project".into(),
+                            policy: 1,
+                            maker: None
+                        }
+                    )
+                ),
                 people::Reply::Outcome(people::Outcome::ProjectMade { .. })
             ));
             assert!(
@@ -280,7 +313,15 @@ fn random_small_settings_changes_and_stale_requests_survive_restarts() {
                         .collect();
                     let from = held[usize::try_from(rng.below(len_u64(held.len()))).expect("held index")];
                     reached[6] |= from != previous;
-                    let reply = ask(&mut world, signed, step + 10, people::Ask::MoveToNewest { revision: from });
+                    let reply = ask(
+                        &mut world,
+                        signed,
+                        step + 10,
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Deployment,
+                            jig_domain_contract::ops::Op::MoveToNewest { revision: from },
+                        ),
+                    );
                     assert!(
                         matches!(reply, people::Reply::Outcome(people::Outcome::MovedToNewest { .. })),
                         "{reply:?}"
@@ -463,7 +504,10 @@ fn random_settings_proposals_decisions_and_restarts_keep_all_three_owners_in_agr
                                     &mut world,
                                     signed,
                                     key,
-                                    people::Ask::Withdraw { project: 0, proposal: u64::from(proposal) },
+                                    jig_domain_people::PartyIntent::one(
+                                        jig_domain_contract::requests::ApplicationScope::Project(0),
+                                        jig_domain_contract::ops::Op::Withdraw { proposal: u64::from(proposal) },
+                                    ),
                                 );
                             }
                         }

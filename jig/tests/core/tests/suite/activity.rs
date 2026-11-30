@@ -2,6 +2,7 @@ use crate::read_support::REQUEST_BASE;
 use jig_core_world::fixtures::PARTY;
 use jig_core_world::fixtures::party_ask;
 use jig_core_world::world::Setup;
+use jig_domain_contract::ops;
 const FIRST_TURN: u32 = 1;
 const SECOND_TURN: u32 = 2;
 const THIRD_TURN: u32 = 3;
@@ -43,13 +44,23 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     });
     let parent = world.assignments[0];
     world.turn(1, 2, None, b"the first committed turn");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(5001)),
+                sign_in: world.sign_in.expect("signed-in person"),
+                key: [51; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: parent.0,
+                words: b"the person's complete words".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(5001)),
-        sign_in: world.sign_in.expect("signed-in person"),
-        key: [51; 16],
-        ask: people::Ask::Say { project: 1, task: parent.0, words: b"the person's complete words".as_slice().into() },
-    })));
+    }));
     let message = world
         .people_answers
         .iter()
@@ -71,35 +82,38 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     authority.grants = Box::new([]);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     authority.budget.spend = 20;
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(5002)),
-        key: world.call_key(1),
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"a delegate's work".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(5002)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"a delegate's work".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     let core::CallPart::Delegated(children) = &world.answers.last().expect("delegate answer").2 else {
         panic!("delegate was refused: {:?}", world.answers);
     };
@@ -121,7 +135,10 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     crate::read_support::request(
         &mut world,
         61,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task: parent.0, through: 2 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: parent.0, through: 2 } },
+        ),
     );
     world.send(root::Event::Answer {
         read: None,
@@ -255,7 +272,10 @@ fn all_replies_read_then_ended_survive_restart_and_forgetting(
     crate::read_support::request(
         world,
         62,
-        people::Ask::MarkSeen { seen: people::Seen::Results { through: owner.result_position } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: owner.result_position } },
+        ),
     );
     assert!(!world.store.rows.contains_key(&ended_key));
     assert!(!world.store.rows.contains_key(&read_key));
@@ -297,7 +317,14 @@ fn reading_an_ended_conversations_replies_then_forgets_it() {
         panic!("ended chat")
     };
     let through = row.result_position;
-    crate::read_support::request(&mut world, 62, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    crate::read_support::request(
+        &mut world,
+        62,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(world.store.rows.contains_key(&ended_key));
     let (_, before_forget) = world.clocks();
     mark_conversation(&mut world, task);
@@ -318,7 +345,10 @@ fn mark_conversation(world: &mut World, task: u64) {
     crate::read_support::request(
         world,
         61,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
 }
 
@@ -362,7 +392,10 @@ fn a_restart_restores_an_ended_conversations_read_position() {
     crate::read_support::request(
         &mut world,
         FIRST_MARK,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     crate::parking::finish_and_close(&mut world, 2, b"done", 59);
     assert_ended_position(&mut world, task, 1, 1);
@@ -378,7 +411,10 @@ fn a_conversation_mark_waits_for_its_concurrent_ending() {
     crate::read_support::request(
         &mut world,
         FIRST_MARK,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     let run = (task, world.attempt());
     world.end(
@@ -389,7 +425,15 @@ fn a_conversation_mark_waits_for_its_concurrent_ending() {
         2,
     );
     let seen = people::Seen::Conversation { task, through: 2 };
-    let mark = party_ask(REQUEST_BASE, world.sign_in.expect("signed in"), SECOND_MARK, people::Ask::MarkSeen { seen });
+    let mark = party_ask(
+        REQUEST_BASE,
+        world.sign_in.expect("signed in"),
+        SECOND_MARK,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     crate::parking::assert_parked(&world, run);
     world.store_delay = 3;
     let end = crate::parking::cancel_event(&world, task, 59);
@@ -410,13 +454,19 @@ fn a_second_conversation_mark_is_busy_while_loading() {
         REQUEST_BASE,
         world.sign_in.expect("signed in"),
         FIRST_MARK,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 2 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 2 } },
+        ),
     );
     let second = party_ask(
         REQUEST_BASE,
         world.sign_in.expect("signed in"),
         SECOND_MARK,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     world.send_all(vec![first, second]);
     assert!(
@@ -426,7 +476,14 @@ fn a_second_conversation_mark_is_busy_while_loading() {
         world.busy_events
     );
     let seen = people::Seen::Conversation { task, through: 1 };
-    crate::read_support::request(&mut world, SECOND_MARK, people::Ask::MarkSeen { seen });
+    crate::read_support::request(
+        &mut world,
+        SECOND_MARK,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::MarkedSeen { seen })));
     assert_ended_position(&mut world, task, 2, 1);
 }

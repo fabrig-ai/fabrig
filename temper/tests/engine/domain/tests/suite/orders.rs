@@ -57,31 +57,35 @@ fn completed_history_callbacks_precede_a_later_party_change() {
     let session = world.store.header().sign_ins;
     let mut driver = Driver::configured(world.store, [config(seed), config(seed)], &roles::limits());
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(HISTORY), sign_in: session, key: [9; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(archive.project),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: archive.task,
+                revision: archive.revision,
+                decision: people::EscalationDecision::Release,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(HISTORY),
-        sign_in: session,
-        key: [9; 16],
-        ask: people::Ask::DecideEscalation {
-            project: archive.project,
-            task: archive.task,
-            revision: archive.revision,
-            decision: people::EscalationDecision::Release,
-        },
+        kinds: Box::new([]),
     }));
     let loaded = take_history_load(&mut driver);
     fill_commits(&mut driver);
     driver.send(loaded);
     let returned = driver.returned;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(ROSTER), sign_in: session, key: [10; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(archive.project),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: archive.by, role: people::Role::Owner }]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(ROSTER),
-        sign_in: session,
-        key: [10; 16],
-        ask: people::Ask::SetRoles {
-            project: archive.project,
-            holdings: Box::new([people::Holding { person: archive.by, role: people::Role::Owner }]),
-        },
+        kinds: Box::new([]),
     }));
     assert_eq!(driver.returned, returned + 1, "the later party change is handed back at the backlog watermark");
     assert!(keyed_replies(&driver).is_empty(), "neither request answers before callback durability");

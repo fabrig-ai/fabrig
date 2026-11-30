@@ -51,7 +51,7 @@ Characters other than whitespace, at main `2267794d41`:
 
 ### 4.3 Contracts between a goal's changes
 
-The shapes that a goal's changes share and no other area reads (types, fields, signatures) are written, while the goal runs, in a document of the goal's own beside the area's design, named `contracts`, with its status file. They bind as any delivered design section does, and are revised the same way. The lasting documents keep only what 4.1 keeps and don't cite it. Once the goal's changes have landed, the code holds those shapes, and the goal's last change deletes the document.
+The shapes that a goal's changes share and no other area reads (types, fields, signatures) are written, while the goal runs, in the goal's own plan, at the path the goal's brief names (`.goal/contracts.md` today), with no status file ([any-project.md](any-project.md), 4.3; [../domain/forge/goal-plan.md](../domain/forge/goal-plan.md), 2). They bind as any delivered design section does, and are revised the same way. The lasting documents keep only what 4.1 keeps and don't cite it. Once the goal's changes have landed, the code holds those shapes; the plan never lands, so no change deletes it ([any-project.md](any-project.md), 5.2).
 
 ### 4.4 Documents
 
@@ -120,6 +120,7 @@ At two endpoints, counted the same way: the commit E2's goal starts from, and E2
   - "Contracts in the design", under "What usually pays", holds as written: while the goal runs, the contracts document is part of the design.
 - **Its `coordinator` part,** for a question: "Decide" gains "Among options that keep the design's shape, prefer the one with fewer concepts, and accept an implementer's simplification that keeps the behaviour and leaves the lasting design true. A missing shared shape goes in the goal's contracts document. A detail a change lacked is added where `temper/docs/design/draft/design-economy.md`, 6 says, and listed in your note. A change you cut while the contracts document's deletion waits joins that deletion's `after`."
 - **The implementer,** after "Not yours": "Where the design or your spec makes you write the same thing twice, or a type with no behaviour of its own, say so: as a question when the simpler form crosses your change's edge, otherwise under `## Simpler` in your report, naming the place and the simpler form."
+- **Since 2026-11-29** the contracts document is a file of the goal's plan (4.3), which never lands: the bullet cutting a last change that deletes it, and the coordinator's sentence joining that deletion's `after`, left the stock's words with it ([any-project.md](any-project.md), 4.3).
 - **How the template carries them is temper/dev's (E1).** Today a set of charter files overlays only charters 5 and 2 (`temper/docs/design/client/ctl/overlays.md`, 2). So the copies are either literal text or a set that `settings apply` lets serve another charter. Either way, they come with the rules, policy and delegation that let the goal run under the first copy and hand its coding changes to the second: a charter the run may not delegate to refuses the change (`temper/docs/design/domain/agent/tools.md`).
 
 ## 9. Adoption

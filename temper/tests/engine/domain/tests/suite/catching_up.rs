@@ -134,12 +134,23 @@ fn people_answer(world: &mut World) {
     world.until(Until::SignedIn);
     let before = world.web_replies.len();
     let ask = world.chat(1, b"Talk while the forge catches up");
-    world.send(Event::Party(PartyInput::Ask {
+    world.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(812)),
+                    sign_in: world.signed_in.expect("new sign-in answered"),
+                    key: [112; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(812)),
-        sign_in: world.signed_in.expect("new sign-in answered"),
-        key: [112; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();

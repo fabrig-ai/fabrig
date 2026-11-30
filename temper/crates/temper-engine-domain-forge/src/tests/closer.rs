@@ -1,5 +1,7 @@
 //! Closer reclamation (temper/docs/design/domain/forge/branches-closer.md, 1).
 use super::*;
+use skein_lib::List;
+use temper_engine_domain_forge_closer::LandingCheck;
 
 pub(super) fn closer(task: u64, goal: u64, done: bool) -> CloserRow {
     CloserRow {
@@ -54,8 +56,8 @@ fn checking(d: &mut Domain, step: u64) {
 }
 
 fn answer_tips(d: &mut Domain) {
-    fixtures::answer_next(d, Ok(skein_forge::api::Answer::Commit(fixtures::HEAD)));
-    fixtures::answer_next(d, Ok(skein_forge::api::Answer::Commit(fixtures::BASE)));
+    fixtures::answer_next(d, Ok(Answer::Commit(fixtures::HEAD)));
+    fixtures::answer_next(d, Ok(Answer::Commit(fixtures::BASE)));
 }
 
 fn checking_domain() -> Domain {
@@ -79,11 +81,11 @@ fn closer_checks_the_reverse_ancestry_first_page() {
         assert_eq!(op, Op::Read(Read::Commits { before: fixtures::BASE, after: fixtures::HEAD, page: 1 }));
         fixtures::answer_once(&mut d, call, result);
         let contained = match status {
-            Status::Passed => Some(true),
-            Status::Failed => Some(false),
+            Status::Passed => Some(&LandingCheck::Contained),
+            Status::Failed => Some(&LandingCheck::HeldBranch),
             Status::Unknown | Status::Pending => None,
         };
-        assert_eq!(d.closer_checked(3, 1).expect("checked").ok(), contained);
+        assert_eq!(d.closer_checked(3, 1).expect("checked").as_ref().ok(), contained);
     }
 }
 
@@ -98,7 +100,7 @@ fn unknown_closer_checks_double_their_wait_to_poll_max_and_known_resets() {
                 checking(&mut d, u64::try_from(step).unwrap());
                 let (call, _) = fixtures::next_call(&mut d);
                 fixtures::answer_once(&mut d, call, unknown.clone());
-                assert_eq!(d.closer_checked(3, u64::try_from(step).unwrap()).expect("checked").ok(), None);
+                assert_eq!(d.closer_checked(3, u64::try_from(step).unwrap()).expect("checked").as_ref().ok(), None);
                 assert_eq!(
                     d.next_wall_deadline(),
                     Some(Wall::from_nanos(env().wall.as_nanos() + seconds * 1_000_000_000))
@@ -112,7 +114,10 @@ fn unknown_closer_checks_double_their_wait_to_poll_max_and_known_resets() {
                 Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }])
             };
             fixtures::answer_next(&mut d, Ok(Answer::Commits { commits, more: false }));
-            assert_eq!(d.closer_checked(3, 8), Some(Ok(contained)));
+            assert_eq!(
+                d.closer_checked(3, 8),
+                Some(&Ok(if contained { LandingCheck::Contained } else { LandingCheck::HeldBranch }))
+            );
             assert_eq!(d.next_wall_deadline(), None);
             checking(&mut d, 9);
             let (call, _) = fixtures::next_call(&mut d);
@@ -152,31 +157,66 @@ fn expect_step(requests: &[Request], code: u32, since: Wall, bound: ReportedBoun
     assert_eq!((step, wait.since, wait.bound), (code, since, bound));
 }
 
+fn checking_containment(d: &mut Domain, clock: &Env<Limits>) -> Token {
+    let out = outputs(d, check(STEP));
+    expect_step(&out, CLOSER_LANDING, clock.wall, ReportedBound::Figure(AtBound::Hold));
+    answer_tips(d);
+    fixtures::next_call(d).0
+}
+
+fn assert_containment_hold(d: &mut Domain, clock: &Env<Limits>, at: Wall, why: &str) {
+    fire_at(d, clock, Wall::from_nanos(at.as_nanos().saturating_sub(1)));
+    assert_eq!(d.closer_stall_words(CLOSER), None);
+    let out = fire_at(d, clock, at);
+    assert!(out.contains(&Request::CloserChecked { task: CLOSER }));
+    let words = format!(
+        "no progress at landing for 30 minutes: waiting for whether main at 040404040404 holds the goal's tip 030303030303; the last answer: {why}"
+    );
+    assert_eq!(d.closer_stall_words(CLOSER), Some(words.as_bytes()));
+}
+
 #[test]
 fn unknown_containment_holds_at_the_original_step_figure() {
-    use skein_forge::api::{Answer, Error};
+    use skein_forge::api::Answer;
+    let mut d = checking_domain();
     let clock = env();
-    let bound = advanced_wall(clock.wall, clock.limits.waits.step);
-    for (result, why) in [
-        (Ok(Answer::Commits { commits: Box::new([]), more: true }), "not there yet"),
-        (Err(Error::Unavailable), "forge unavailable"),
-    ] {
-        let mut d = checking_domain();
-        let out = outputs(&mut d, check(STEP));
-        expect_step(&out, CLOSER_LANDING, clock.wall, ReportedBound::Figure(AtBound::Hold));
-        answer_tips(&mut d);
-        let (call, _) = fixtures::next_call(&mut d);
-        let retry = fixtures::answer_once(&mut d, call, result);
-        assert_eq!(wait_report(&retry, CLOSER), None, "a retry must not replace the wait");
-        fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos().saturating_sub(1)));
-        assert_eq!(d.closer_stall_words(CLOSER), None);
-        let out = fire_at(&mut d, &clock, bound);
-        assert!(out.contains(&Request::CloserChecked { task: CLOSER }));
-        let words = format!(
-            "no progress at landing for 30 minutes: waiting for whether main at 040404040404 holds the goal's tip 030303030303; the last answer: {why}"
-        );
-        assert_eq!(d.closer_stall_words(CLOSER), Some(words.as_bytes()));
-    }
+    let call = checking_containment(&mut d, &clock);
+    let retry = fixtures::answer_once(&mut d, call, Ok(Answer::Commits { commits: Box::new([]), more: true }));
+    assert_eq!(wait_report(&retry, CLOSER), None, "a retry must not replace the wait");
+    assert_containment_hold(&mut d, &clock, advanced_wall(clock.wall, clock.limits.waits.step), "not there yet");
+}
+
+#[test]
+fn a_containment_outage_moves_the_closers_step_bound() {
+    use jig_domain_core_vocabulary::waits::Unbounded;
+    use skein_forge::api::Error;
+    use temper_client_protocol_wire::waits::THING_FORGE;
+    let mut d = checking_domain();
+    let start = env();
+    let call = checking_containment(&mut d, &start);
+    let probe = fixtures::outage_probe(&mut d, &start);
+    let before_outage = Duration::from_secs(1);
+    let mut away = outbox_room::later(&start, before_outage);
+    away.limits.client.read_attempts = 1;
+    let retry = collected(fixtures::answer_at(&mut d, &away, call, Err(Error::Unavailable)));
+    let expected = step_wait(
+        CLOSER_LANDING,
+        away.wall,
+        ReportedBound::None(Unbounded::Outage),
+        &[wait_thing(THING_FORGE, u64::from(REPO.forge))],
+    );
+    assert_eq!(wait_report(&retry, CLOSER), Some([expected].as_slice()));
+    let original = advanced_wall(start.wall, start.limits.waits.step);
+    fire_at(&mut d, &away, original);
+    assert_eq!(d.closer_stall_words(CLOSER), None);
+
+    let gap = start.limits.waits.step.saturating_add(before_outage);
+    let back = outbox_room::later(&away, gap);
+    let resumed = collected(fixtures::answer_at(&mut d, &back, probe, Err(Error::Missing)));
+    let at = advanced_wall(original, gap);
+    expect_step(&resumed, CLOSER_LANDING, start.wall, ReportedBound::At { at, then: AtBound::Hold });
+    assert_eq!(d.next_wall_deadline(), Some(at));
+    assert_containment_hold(&mut d, &back, at, "forge unavailable");
 }
 
 #[test]
@@ -321,4 +361,152 @@ fn the_operator_hold_has_no_automatic_closer_bound() {
     let out = outputs(&mut d, Event::ParkCloser { task: CLOSER, wait: CloserPark::OperatorHold });
     expect_step(&out, CLOSER_LANDING, env().wall, ReportedBound::None(Unbounded::OperatorHold));
     assert_eq!(d.next_wall_deadline(), None);
+}
+
+fn with_plan_hold(ownership: DotGoal) -> Domain {
+    let mut d = checking_domain();
+    outputs(
+        &mut d,
+        Event::Restore {
+            record: Stored::Hold(Hold {
+                name: branch_name(REPO, b"g"),
+                task: GOAL,
+                writer: None,
+                design_writers: Box::new([]),
+                beside: None,
+                dot_goal: ownership,
+                drift: None,
+            }),
+        },
+    );
+    d
+}
+
+use skein_forge::api::{Answer, CommitMessage, Error, Op, Read};
+
+fn not_contained(d: &mut Domain, step: u64) {
+    checking(d, step);
+    fixtures::answer_next(
+        d,
+        Ok(Answer::Commits {
+            commits: Box::new([CommitMessage { id: fixtures::HEAD, parents: Box::new([]), message: Box::new([]) }]),
+            more: false,
+        }),
+    );
+}
+
+fn comparison(files: &[&[u8]], changed: u64) -> Answer {
+    let mut names = List::with_capacity(u32::try_from(files.len()).expect("fixture files"));
+    for file in files {
+        names.push(Box::from(*file)).expect("room for the fixture names");
+    }
+    Answer::Compare {
+        before: fixtures::BASE,
+        after: fixtures::HEAD,
+        files: names.into_boxed(),
+        changed,
+        ahead: 1,
+        behind: 0,
+    }
+}
+
+fn reply_to(d: &mut Domain, expected: Read, result: Result<Answer, Error>) -> Box<[Request]> {
+    let (call, op) = fixtures::next_call(d);
+    assert_eq!(op, Op::Read(expected));
+    fixtures::answer_once(d, call, result)
+}
+
+fn goal_listing(at: skein_forge::api::Commit) -> Read {
+    dot_goal::read_bounded(at, LIMITS.client.answer_bytes)
+}
+
+#[test]
+fn only_a_whole_plan_diff_skips_the_landing() {
+    const PLAN: &[u8] = b".goal/plan.md";
+    for (files, changed, check) in [
+        ([PLAN].as_slice(), 1, LandingCheck::OnlyPlan { head: fixtures::HEAD }),
+        ([PLAN].as_slice(), 2, LandingCheck::HeldBranch),
+        ([PLAN, b".goal"].as_slice(), 2, LandingCheck::HeldBranch),
+        ([PLAN, b"code.rs"].as_slice(), 2, LandingCheck::HeldBranch),
+        ([].as_slice(), 0, LandingCheck::HeldBranch),
+    ] {
+        let mut d = with_plan_hold(DotGoal::Goal);
+        not_contained(&mut d, STEP);
+        reply_to(
+            &mut d,
+            Read::Compare { before: fixtures::BASE, after: fixtures::HEAD },
+            Ok(comparison(files, changed)),
+        );
+        if d.closer_checked(CLOSER, STEP).is_none() {
+            reply_to(&mut d, goal_listing(fixtures::HEAD), Err(Error::Missing));
+            reply_to(&mut d, goal_listing(fixtures::BASE), Err(Error::Missing));
+        }
+        assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(check)));
+    }
+}
+
+#[test]
+fn a_closes_goal_observations_apply_only_to_the_pinned_commits() {
+    const UNSEEN: skein_forge::api::Commit = [0xff; 32];
+    let mut d = with_plan_hold(DotGoal::Goal);
+    not_contained(&mut d, STEP);
+    reply_to(&mut d, Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }, Ok(comparison(&[b"code.rs"], 1)));
+    reply_to(&mut d, goal_listing(fixtures::HEAD), Err(Error::Missing));
+    reply_to(
+        &mut d,
+        goal_listing(fixtures::BASE),
+        Ok(Answer::File {
+            head: fixtures::BASE,
+            path: b".goal".as_slice().into(),
+            bytes: Box::new([]),
+            truncated: false,
+        }),
+    );
+    for (commit, present) in [(fixtures::HEAD, Some(false)), (fixtures::BASE, Some(true)), (UNSEEN, None)] {
+        assert_eq!(crate::closer::goal_root(&d, REPO, commit), present, "root of {commit:?}");
+    }
+}
+
+#[test]
+fn goal_reads_retry_at_the_same_backoff_as_containment() {
+    const RETRY_SECONDS: [u64; 7] = [1, 2, 4, 8, 16, 30, 30];
+    let compare = Read::Compare { before: fixtures::BASE, after: fixtures::HEAD };
+    for blocked in [compare.clone(), goal_listing(fixtures::HEAD), goal_listing(fixtures::BASE)] {
+        let mut d = with_plan_hold(DotGoal::Goal);
+        for (step, seconds) in RETRY_SECONDS.into_iter().enumerate() {
+            let step = u64::try_from(step).expect("small step");
+            d.offered_change(CLOSER);
+            not_contained(&mut d, step);
+            if blocked != compare {
+                reply_to(&mut d, compare.clone(), Ok(comparison(&[b"code.rs"], 1)));
+            }
+            if blocked == goal_listing(fixtures::BASE) {
+                reply_to(&mut d, goal_listing(fixtures::HEAD), Err(Error::Missing));
+            }
+            reply_to(&mut d, blocked.clone(), Err(Error::Unavailable));
+            assert_eq!(d.closer_checked(CLOSER, step), Some(&Err(Error::Unavailable)));
+            assert_eq!(d.next_wall_deadline(), Some(advanced_wall(env().wall, Duration::from_secs(seconds))));
+        }
+    }
+}
+
+#[test]
+fn only_the_base_holding_a_plan_still_prepares() {
+    use skein_forge::api::{Entry, EntryKind};
+    let mut d = with_plan_hold(DotGoal::Goal);
+    not_contained(&mut d, STEP);
+    reply_to(&mut d, Read::Compare { before: fixtures::BASE, after: fixtures::HEAD }, Ok(comparison(&[b"code.rs"], 1)));
+    reply_to(&mut d, goal_listing(fixtures::HEAD), Err(Error::Missing));
+    reply_to(
+        &mut d,
+        goal_listing(fixtures::BASE),
+        Ok(Answer::Directory {
+            head: fixtures::BASE,
+            path: b".goal".as_slice().into(),
+            entries: Box::new([Entry { name: b"project.md".as_slice().into(), kind: EntryKind::File }]),
+            truncated: false,
+        }),
+    );
+    let expected = LandingCheck::Prepared { files: Box::new([]), others: 0 };
+    assert_eq!(d.closer_checked(CLOSER, STEP), Some(&Ok(expected)));
 }

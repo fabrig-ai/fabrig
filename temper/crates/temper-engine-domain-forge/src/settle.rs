@@ -14,6 +14,7 @@ pub(crate) struct Settle {
     open: Option<(Wall, Wall)>,
     pub(crate) branch: crate::domain::BranchRead,
     pub(crate) branch_push: Option<Push>,
+    pub(crate) source_push: Option<Push>,
     pub(crate) base_push: Option<Push>,
     pub(crate) contains_head: Option<HeadContainment>,
 }
@@ -41,6 +42,7 @@ impl Settle {
         open: None,
         branch: crate::domain::BranchRead::NEW,
         branch_push: None,
+        source_push: None,
         base_push: None,
         contains_head: None,
     };
@@ -92,6 +94,8 @@ pub(crate) fn hinted(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api:
                     settle.branch_push = Some(push);
                 } else if *branch == row.base {
                     settle.base_push = Some(push);
+                } else if row.source.as_deref() == Some(branch.as_ref()) {
+                    settle.source_push = Some(push);
                 } else {
                     continue;
                 }

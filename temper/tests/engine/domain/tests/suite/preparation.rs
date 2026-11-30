@@ -208,7 +208,11 @@ fn parked_windows_checked(
     let mut parked = Vec::new();
     for (key, turns) in CHAT_KEYS.into_iter().zip(lengths) {
         let dependency = with_results.then(|| ended_dependency(&mut driver, key));
-        let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, b"standing chat") else {
+        let intent = driver.chat_ask(PROJECT, b"standing chat");
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
             panic!("chat template creates a task")
         };
         if let Some(task) = dependency {
@@ -217,12 +221,19 @@ fn parked_windows_checked(
         batch[0].flags.ended_by = people::EndedBy::Requester;
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = CHAT_SPEND;
-        driver.send(engine::Event::Party(engine::PartyInput::Ask {
+        driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(1001)),
-            sign_in: driver.session(),
-            key: [key; 16],
-            ask: people::Ask::Create { project, batch },
+            kinds: Box::new([]),
         }));
         driver.settle();
         let run = driver.last_assignment();
@@ -264,16 +275,27 @@ fn large_window_row(limits: &engine::Limits, name: &str, bytes: u32, around: boo
     driver.settle();
     driver.sign_in();
     driver.settle();
-    let people::Ask::Create { project, mut batch } = driver.chat_ask(PROJECT, b"standing chat") else {
+    let intent = driver.chat_ask(PROJECT, b"standing chat");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat template creates a task")
     };
     batch[0].flags.ended_by = people::EndedBy::Requester;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(1001)),
+                sign_in: driver.session(),
+                key: [31; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let first = driver.last_assignment();
@@ -429,12 +451,20 @@ fn due_windows(checks: Option<&StoreChecks>) {
 
 fn ended_dependency(driver: &mut Driver, key: u8) -> u64 {
     let ask = walking::as_report(driver.chat_ask(PROJECT, b"result producer"));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(1001)),
+                sign_in: driver.session(),
+                key: [key + 60; 16],
+            },
+            scope: ask.scope,
+            ops: ask.ops,
+            compound: ask.compound,
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [key + 60; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let run = driver.last_assignment();
@@ -665,12 +695,19 @@ fn waiting_results() -> WaitingResults {
     for key in [95_u8, 96] {
         preparation_step(
             &mut driver,
-            engine::Event::Party(engine::PartyInput::Ask {
+            engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: session,
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Withdraw { proposal: u64::from(key) },
+                )),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(u64::from(key))),
-                sign_in: session,
-                key: [key; 16],
-                ask: people::Ask::Withdraw { project: PROJECT, proposal: u64::from(key) },
+                kinds: Box::new([]),
             }),
         );
         preparation_commits(&mut driver);
@@ -717,12 +754,17 @@ fn ended_tasks_wait_for_a_load_slot_and_keep_arrival_order() {
     let session = driver.session();
     preparation_step(
         &mut driver,
-        engine::Event::Party(engine::PartyInput::Ask {
+        engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(mark), sign_in: session, key: [97; 16] },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen {
+                    seen: people::Seen::Conversation { task: dependencies[0], through: 1 },
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(mark),
-            sign_in: session,
-            key: [97; 16],
-            ask: people::Ask::MarkSeen { seen: people::Seen::Conversation { task: dependencies[0], through: 1 } },
+            kinds: Box::new([]),
         }),
     );
     preparation_commits(&mut driver);

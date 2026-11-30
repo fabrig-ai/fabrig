@@ -275,21 +275,35 @@ fn end_change(d: &mut Driver, change: u64) {
 }
 
 fn erase_chat(d: &mut Driver, chat: u64) {
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(200)),
+                sign_in: session(d),
+                key: [200; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel { task: chat, reason: Box::new([]), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(200)),
-        sign_in: session(d),
-        key: [200; 16],
-        ask: people::Ask::Cancel { project: 1, task: chat, reason: Box::new([]), grace: None },
+        kinds: Box::new([]),
     }));
     d.pump();
     stop_cancelled_runs(d);
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(202)),
+                sign_in: session(d),
+                key: [202; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(202)),
-        sign_in: session(d),
-        key: [202; 16],
-        ask: people::Ask::RemoveProject { project: 1, grace: None },
+        kinds: Box::new([]),
     }));
     d.pump();
     reconnect(d);
@@ -428,12 +442,23 @@ fn an_ended_chat_reads_its_removed_forges_repository_until_its_project_is_delete
     removed(&mut d, forge::Event::SecretsErased { forge: FORGE });
     removed(&mut d, forge::Event::BoxRemoved { forge: FORGE });
     end_change(&mut d, change);
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(204)),
+                sign_in: session(&d),
+                key: [204; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: chat,
+                reason: b"close the chat".as_slice().into(),
+                grace: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(204)),
-        sign_in: session(&d),
-        key: [204; 16],
-        ask: people::Ask::Cancel { project: 1, task: chat, reason: b"close the chat".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     d.pump();
     stop_cancelled_runs(&mut d);

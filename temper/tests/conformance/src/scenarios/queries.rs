@@ -47,7 +47,7 @@ fn read(world: &mut World, from: Option<reads::Cursor>) {
         }),
     );
 }
-fn query_task(world: &World) -> people::Ask {
+fn query_task(world: &World) -> people::PartyIntent {
     temper_engine_domain_world::walking::as_report(crate::chat(&world.peers, &world.store, 1, b"query task"))
 }
 

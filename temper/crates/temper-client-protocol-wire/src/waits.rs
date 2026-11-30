@@ -37,6 +37,8 @@ pub const LANDING_READ: u32 = 211;
 pub const LANDING_READY: u32 = 212;
 pub const LANDING_JUDGEMENT: u32 = 213;
 pub const LANDING_ROOM: u32 = 214;
+pub const LANDING_READ_RUN: u32 = 215;
+pub const LANDING_READ_JOB: u32 = 216;
 
 pub const CLOSER_CLOSING: u32 = 301;
 pub const CLOSER_LANDING: u32 = 302;
@@ -61,6 +63,7 @@ pub const THING_WRITE_RECORD: u32 = 11;
 pub const THING_WRITE_ENTRY: u32 = 12;
 pub const THING_HELD_ANSWER: u32 = 13;
 pub const THING_MESSAGE_ROOM: u32 = 14;
+pub const THING_FRESH_READS: u32 = 16;
 
 #[must_use]
 pub const fn step_name(code: u32) -> Option<&'static [u8]> {
@@ -100,6 +103,8 @@ pub const fn step_name(code: u32) -> Option<&'static [u8]> {
         LANDING_READ => Some(b"read"),
         LANDING_JUDGEMENT => Some(b"judgement"),
         LANDING_ROOM => Some(b"room"),
+        LANDING_READ_RUN => Some(b"read run"),
+        LANDING_READ_JOB => Some(b"read job state"),
         CLOSER_CLOSING => Some(b"closing"),
         CLOSER_REPORTING => Some(b"reporting"),
         CLOSER_MAKING => Some(b"its goal branch's making"),
@@ -117,7 +122,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_GATE => Some(b"gate"),
         THING_ROLE => Some(b"role"),
         THING_RULE => Some(b"rule"),
-        THING_FORGE => Some(b"forge"),
+        THING_FORGE | THING_FRESH_READS => Some(b"forge"),
         THING_LANDINGS => Some(b"the forge's"),
         THING_LANDING_MAKE => Some(b"landing"),
         THING_TRAIN_RETRY => Some(b"next try at"),
@@ -142,13 +147,14 @@ pub const fn thing_suffix(code: u32) -> &'static [u8] {
         THING_LANDINGS => b" landings",
         THING_LANDING_MAKE => b"'s make, refused by jig",
         THING_WRITE_RECORD => b" writes",
+        THING_FRESH_READS => b"'s fresh reads",
         _ => b"",
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{THING_LANDING_MAKE, THING_LANDINGS, thing_name, thing_suffix};
+    use super::{THING_FRESH_READS, THING_LANDING_MAKE, THING_LANDINGS, thing_name, thing_suffix};
     use alloc::boxed::Box;
 
     fn named(code: u32, number: &[u8]) -> Box<[u8]> {
@@ -159,6 +165,12 @@ mod tests {
     fn names_the_forges_landings() {
         assert_eq!(named(9, b"2").as_ref(), b"the forge's 2 landings");
         assert_eq!(THING_LANDINGS, 9);
+    }
+
+    #[test]
+    fn names_the_forges_fresh_reads() {
+        assert_eq!(named(16, b"1").as_ref(), b"forge 1's fresh reads");
+        assert_eq!(THING_FRESH_READS, 16);
     }
 
     #[test]

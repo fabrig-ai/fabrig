@@ -218,7 +218,7 @@ fn a_restored_copy_hold_releases_to_one_waking_message() {
     row.person = Some(1);
     row.change.task = CHANGE;
     row.branch = CHANGE_BRANCH.into();
-    row.source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: None });
+    row.opened_source = Some(top::ChangeSource { branch: OFFER.into(), at: Some(head), finish: None });
     row.kept = Some(head);
     row.change.state = change::State::Queued { head, ready_since: world.wall() };
     row.change.last_head = Some(head);

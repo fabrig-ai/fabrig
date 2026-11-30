@@ -25,6 +25,7 @@ pub enum Case {
     ConflictedHook,
     NoHookConflicted,
     NoHookClean,
+    PreMergeTrees,
 }
 
 fn kind() -> tooling::Kind {
@@ -50,6 +51,17 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let program = if find || case == Case::ConflictedHook { HOOK_COMMAND } else { b"fabrig/tools/merge" };
     let path = if case == Case::ConflictedHook { HOOK_PATH } else { b"code" };
     let main_path = if case == Case::NoHookClean { b"from-main".as_slice() } else { path };
+    if case == Case::PreMergeTrees {
+        let original = world.forge.branch(REMOTE, b"main").expect("initial merge base");
+        world.forge.advance(REMOTE, b"topic", b".temper/hooks/pre-merge", b"checked hook\n");
+        let ours = world.forge.advance(REMOTE, b"topic", b"left-only", b"left\n");
+        let theirs = world.forge.advance(REMOTE, b"main", b"right-only", b"right\n");
+        world.pre_merge_trees = Some(temper_worker_domain::checkout::git::Trees {
+            head: translate::commit(ours),
+            theirs: translate::commit(theirs),
+            base: translate::commit(original),
+        });
+    }
     let head = world.forge.advance(REMOTE, b"topic", path, b"head\n");
     let base = world.forge.advance(REMOTE, b"main", main_path, b"base\n");
     world.event(Event::Ready)?;
@@ -59,22 +71,23 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         world.written()?;
         assert!(world.operations.is_empty(), "an unmerged hook never reaches the spawn boundary");
     } else if find {
-        world.absent(program, case == Case::NoHookClean)?;
+        world.absent(program, case != Case::NoHookConflicted)?;
     } else {
         let owner = world.start(program)?;
         command(&mut world, owner, head, base, case)?;
     }
     let commit = world.forge.branch(REMOTE, b"topic").expect("delivery branch");
     let answer = world.report.answer.as_ref().expect("one terminal answer");
-    let delivered = case == Case::Settled || case == Case::NoHookClean;
+    let delivered = case == Case::Settled || case == Case::NoHookClean || case == Case::PreMergeTrees;
     match case {
-        Case::Settled | Case::Left | Case::NoHookConflicted | Case::NoHookClean => {
+        Case::Settled | Case::Left | Case::NoHookConflicted | Case::NoHookClean | Case::PreMergeTrees => {
             let host::JobEnding::Finished { result: received, work } = answer else { panic!("finished: {answer:?}") };
             let expected = match case {
                 Case::Settled => SETTLED,
                 Case::Left => LEFT,
                 Case::NoHookConflicted => br#"{"settled":[],"hook":"none"}"#,
                 Case::NoHookClean => br#"{"settled":[]}"#,
+                Case::PreMergeTrees => br#"{"pre-merge":"replayed the split","settled":[]}"#,
                 Case::Marked | Case::ConflictedHook => unreachable!("the job finished"),
             };
             assert_eq!(received.as_ref(), expected);
@@ -117,7 +130,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
 }
 
 fn no_hook(case: Case) -> bool {
-    case == Case::NoHookClean || case == Case::NoHookConflicted
+    case == Case::NoHookClean || case == Case::NoHookConflicted || case == Case::PreMergeTrees
 }
 
 fn assign(world: &mut World, head: u64, base: u64, program: &[u8], find: bool) -> Result<(), String> {

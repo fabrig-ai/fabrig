@@ -387,8 +387,13 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
     let fresh = domain.preparing.insert(owner, id).expect("a prepare for every slot");
     assert!(fresh.is_none(), "a run's workspace is prepared once");
     let mut spec = translate::spec(workstream, spec);
-    crate::jobs::checkout_spec(domain, owner, &mut spec);
-    let then = Then { checkout: Some(checkout::Event::Prepare { client: id.token(), spec }), host: None };
+    let client = id.token();
+    let prepare = if crate::jobs::checkout_spec(domain, owner, &mut spec) {
+        checkout::Event::PrepareMergeJob { client, spec }
+    } else {
+        checkout::Event::Prepare { client, spec }
+    };
+    let then = Then { checkout: Some(prepare), host: None };
     follow(domain, env, id, then);
 }
 

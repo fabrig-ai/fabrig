@@ -54,33 +54,48 @@ impl World {
     pub fn pick(&mut self, model: u8, effort: Option<u8>, key: [u8; 16]) {
         let task = self.assignment().task;
         let revision = self.next_turn_task().revisions.spec;
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: None,
+                                authority: None,
+                                llm: Some(people::LlmChoice {
+                                    later: None,
+                                    account: None,
+                                    main: people::ModelEffort { model, effort, speed: None },
+                                    subagents: Box::default(),
+                                }),
+                                reason: b"Change next run".as_slice().into(),
+                            }),
+                            release: None,
+                        },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(PICK),
+                        sign_in: self.party.sign_in.expect("authenticated picker"),
+                        key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            reply_to: ReplyTo::new(PICK),
-            sign_in: self.party.sign_in.expect("authenticated picker"),
-            key,
-            ask: people::Ask::Amend {
-                project: 1,
-                task,
-                revision,
-                release: None,
-                amendment: people::Amendment {
-                    tracked: None,
-                    addressed: None,
-                    instructions: None,
-                    spec: None,
-                    wake: None,
-                    dependencies: None,
-                    authority: None,
-                    llm: Some(people::LlmChoice {
-                        later: None,
-                        account: None,
-                        main: people::ModelEffort { model, effort, speed: None },
-                        subagents: Box::default(),
-                    }),
-                    reason: b"Change next run".as_slice().into(),
-                },
-            },
+            kinds: Box::new([]),
         }));
         for _ in 0..STEPS {
             self.tick();

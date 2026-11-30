@@ -2,6 +2,7 @@
 use super::{ask_now, sign_in};
 use crate::tests::*;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops;
 
 const OTHER: u64 = 2;
 const TARGET: u64 = 10;
@@ -96,7 +97,14 @@ fn amend(core: &mut Core, limits: &Limits, key: u8, change: people::Amendment) -
         core,
         limits,
         key,
-        people::Ask::Amend { project: 1, task: TARGET, revision, amendment: change, release: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: TARGET,
+                revision,
+                change: jig_domain_contract::ops::Amending::People { amendment: Box::new(change), release: None },
+            },
+        ),
     )
 }
 
@@ -148,10 +156,23 @@ fn an_authority_only_widening_opens_the_givers_pool_alone_or_in_a_compound() {
         if compound {
             let mut operations = List::with_capacity(1);
             operations
-                .push(people::Operation::Amend { task: TARGET, revision: 0, amendment: Box::new(edit), release: None })
+                .push(jig_domain_contract::ops::Op::Amend {
+                    task: TARGET,
+                    revision: 0,
+                    change: jig_domain_contract::ops::Amending::People { amendment: Box::new(edit), release: None },
+                })
                 .expect("one amendment");
             assert_eq!(
-                ask_now(&mut core, &limits, 10, people::Ask::Compound { project: 1, operations }),
+                ask_now(
+                    &mut core,
+                    &limits,
+                    10,
+                    jig_domain_people::PartyIntent {
+                        scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+                        ops: operations,
+                        compound: true
+                    }
+                ),
                 people::Outcome::Compound { project: 1, operations: 1, first_message: 1 }
             );
         } else {
@@ -235,16 +256,27 @@ fn a_compound_widening_uses_the_projected_funder_and_rebased_budget() {
     let mut operations = List::with_capacity(2);
     for (offset, spend) in [(0, 150), (1, 140)] {
         operations
-            .push(people::Operation::Amend {
+            .push(jig_domain_contract::ops::Op::Amend {
                 task: TARGET,
                 revision: revision.checked_add(offset).expect("revision"),
-                amendment: Box::new(change(spend, None)),
-                release: None,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(change(spend, None)),
+                    release: None,
+                },
             })
             .expect("two amendments");
     }
     assert_eq!(
-        ask_now(&mut core, &limits, 10, people::Ask::Compound { project: 1, operations }),
+        ask_now(
+            &mut core,
+            &limits,
+            10,
+            jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops: operations,
+                compound: true
+            }
+        ),
         people::Outcome::Compound { project: 1, operations: 2, first_message: 2 }
     );
     let task = core.tasks.task(TARGET).expect("target");
@@ -265,11 +297,17 @@ fn a_run_widening_takes_back_a_delegate_then_resizes_its_own_reservation() {
         drop(watch_outputs(
             &mut core,
             &limits,
-            Event::NamedAction {
-                to: ReplyTo::new(Token::new(90 + u64::from(completion))),
-                key: CallKey { task: PARENT, attempt: 7, completion, position: 0 },
-                action: NamedAction::Amend { target: TARGET, revision, keep_parameters: false, amendment: change },
-            },
+            Event::run_act(
+                CallKey { task: PARENT, attempt: 7, completion, position: 0 },
+                ReplyTo::new(Token::new(90 + u64::from(completion))),
+                1,
+                ops::Op::Amend {
+                    task: TARGET,
+                    revision,
+                    change: ops::Amending::Tasks { amendment: Box::new(change), keep_parameters: false },
+                },
+                None,
+            ),
         ));
         let task = core.tasks.task(TARGET).expect("target");
         assert_eq!((task.funder, task.numbers.budget, task.numbers.spent), (tasks::Funder::Task(PARENT), budget, 0));

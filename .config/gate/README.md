@@ -22,7 +22,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 1. **Format:** `cargo fmt --all --check`. Rule: the root `rustfmt.toml`.
 2. **Clippy, warnings denied:** `cargo clippy --workspace --all-targets -- -D warnings`.
    For a selection, replace `--workspace` with a `-p` for each package the change
-   reaches and each in `.config/gate/always.txt`. Rules: `skein/clippy.toml`,
+   reaches. Rules: `skein/clippy.toml`,
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
    `tests/clippy.toml` and `AGENTS.md`, 2 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
@@ -35,12 +35,16 @@ with product or build inputs also run the regular Gate. A failed replay is red.
    binaries in parallel (`tools/tiers/design.md`, 11), with nextest as their front
    end, selecting and building. One-process runs by default the layers that
    replay, step tests and domain, system, machine, protocol, io and simulated
-   worlds, with the repository's checks, by `tools/tiers/layers.toml`, and leaves
+   worlds, with the repository's checks, by `tools/tiers/layers.toml`, and the
+   repository step, `fabrig-boundary::repository`, charged to no layer
+   (`tools/repository-step/design.md`, 5), and leaves
    out the real-loop and end-to-end binaries, which run after landing; it judges
    only the layers it ran, with or without `--gate` (`tools/tiers/layers.md`, 9.1;
    `tools/tiers/budgets.md`, 4.1). A rerun of named tests, `-E 'binary_id(=B) &
    test(=T)'`, selects within those layers too. For a selection, add a `-p` for each package, as
-   in item 2; with none, each runs the whole workspace. The walls file holds
+   in item 2, and `-p fabrig-boundary` whatever the change reaches, so that the
+   repository step runs on every gate (`tools/repository-step/design.md`, 5);
+   with none, each runs the whole workspace. The walls file holds
    the gate's wall limits, 270 s focused and 215 s fuzzy, in place of the
    profiles' own (`tools/tiers/design.md`, 11.7), until the user sets the
    figures of the runs without the real loop and end to end
@@ -68,7 +72,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
 6. **Citations:** `python3 -I -B tools/citations/citations.py --all`, at 0 broken.
    Rules: `DESIGN.md`, 4; `tools/citations/README.md`.
 7. **The outward check:** `tools/tiers/one-process default -p fabrig-boundary`,
-   part of item 4's focused suite. Rule: `tests/boundary/tests/outward.rs`'s module doc and `AGENTS.md`, 1.
+   part of item 4's focused suite. Rule: `tests/boundary/tests/repository/outward.rs`'s module doc and `AGENTS.md`, 1.
    The rule is absolute: any match fails, and the check has no inventory.
 8. **Lint profiles and the count of catches:** `python3 -I -B tools/lints/lints.py` and
    `python3 -I -B tools/lints/panics.py`, each at 0 findings, and their tests,
@@ -76,11 +80,11 @@ with product or build inputs also run the regular Gate. A failed replay is red.
    Rules: `tools/lints/design.md`, 5 and 7.
 9. **The fail-stop check:** `tools/tiers/one-process default -p fabrig-boundary`,
    part of item 4's focused suite. Rule: `skein/docs/foundation/programming-model.md`, 2, and
-   `tests/boundary/tests/fail_stop.rs`'s module doc: every binary's `main` installs
+   `tests/boundary/tests/repository/fail_stop.rs`'s module doc: every binary's `main` installs
    `skein_fail_stop`'s hook first.
 10. **The command line's checks:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `skein/docs/foundation/cli.md`, 9, and
-    `tests/boundary/tests/cli.rs` and `tests/boundary/tests/cli_names.rs`'s
+    `tests/boundary/tests/repository/cli.rs` and `tests/boundary/tests/repository/cli_names.rs`'s
     module docs: the layout, `main.rs`'s size, no features, and declared
     environment names (check 5), with their exceptions.
 12. **The size check:** `tools/tiers/one-process default -p fabrig-boundary`,
@@ -89,13 +93,13 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     with their shrinking exceptions.
 13. **The client layouts' check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `jig/docs/design/protocol/client/versions.md`, 1,
-    and `tests/boundary/tests/layouts.rs`: each listed wire's versions rise by one,
-    the last line is its schema's version and family fingerprint, and git's landed
-    list stands unchanged at the head. The base is the branch's merge base with
+    and `tests/boundary/tests/repository/client_layouts.rs`: `client_versions_are_frozen`
+    compares each listed family's schema version with the landing base and refuses
+    a changed version. Without a landing base, it uses the branch's merge base with
     `origin/main`, or `HEAD` when that reference is absent.
 14. **The features check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `tools/crates/design.md`, 3.3, and
-    `tests/boundary/tests/features.rs`'s module doc: external entries carry every
+    `tests/boundary/tests/repository/features.rs`'s module doc: external entries carry every
     context's feature union, platform entries stay on their platforms, and
     `.cargo/config.toml` enables Cargo's workspace feature unification.
 15. **The generated-tests check:** `tools/tiers/one-process default -p fabrig-boundary`,
@@ -105,7 +109,7 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     exceptions.
 16. **The layers check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `tools/tiers/layers.md`, 7, and
-    `tests/boundary/tests/layers.rs`: every test binary of a tree has its layer
+    `tests/boundary/tests/repository/layers.rs`: every test binary of a tree has its layer
     in `tools/tiers/layers.toml`, by rule or by its line, and every line names a
     test binary of its tree, placed by no rule, at a layer the file names.
 17. **The figures:** `python3 -I -B tools/tiers/figures.py --base BASE`, on
@@ -123,24 +127,20 @@ with product or build inputs also run the regular Gate. A failed replay is red.
     `tools/merge/README.md` and `temper/docs/design/protocol/tooling.md`, 4.1.
 19. **The released format fixtures' check:** `tools/tiers/one-process default -p fabrig-boundary`,
     part of item 4's focused suite. Rule: `temper/docs/design/protocol/configuration/file-formats.md`, 7,
-    and `tests/boundary/tests/formats.rs`: each fixture in the landing base stays at its path with the
+    and `tests/boundary/tests/repository/formats.rs`: each fixture in the landing base stays at its path with the
     same bytes. New files and directories pass.
 
 ## The gate's lists
 
 Each list has one entry per line; `#` starts a comment line.
 
-- **`.config/gate/always.txt`:** package names whose tests read other packages'
-  files by path, so changes outside their dependencies can break them. A gate
-  selecting the packages a change reaches runs these too. The branch adding such
-  a test adds its package; adding a line runs that package's tests for every change.
-  A line `PACKAGE PATH-PREFIX` runs them only for a change to a path that starts with
-  the prefix, as written: for a test whose reads all lie under it. The full CI
-  check reads the list too (`tools/pre-pr/design.md`, 3): a line without a prefix
-  is a boundary package, whose focused and fuzzy tests run, with
-  `fabrig-boundary`'s, for every full check that selects packages, a docs-only one
-  included; a prefixed line adds its package where a changed code input starts
-  with the prefix.
+- **No list of packages read by path:** a package reads only its own files and
+  what the packages it depends on export
+  (`temper/docs/design/draft/own-files.md`, 2), so the packages a change reaches
+  are the ones it can break. The repository step, which reads the whole
+  repository, runs on every gate (item 4), and a read across packages that
+  remains is its guard's to count and bring down
+  (`tools/repository-step/design.md`, 4), never a list's to select.
 - **`.config/gate/read-by-tests.txt`:** checkout-root globs of the inputs, under
   `docs/` (any format) or elsewhere, that tests compile in or read (`AGENTS.md`, 2).
   A matching change changes test inputs and runs their tests as for code; Markdown,

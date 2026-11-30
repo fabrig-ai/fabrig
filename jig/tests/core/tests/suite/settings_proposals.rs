@@ -197,7 +197,11 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             },
         })));
         let mut goal = fixtures::chat(&world, 1, b"Review settings".as_slice().into());
-        let people::Ask::Create { batch, .. } = &mut goal else { panic!("goal creation") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            goal.ops.get_mut(0)
+        else {
+            panic!("goal creation")
+        };
         batch[0].flags.conversation = false;
         batch[0].flags.listed = true;
         batch[0].budget = people::Budget::Named;
@@ -219,11 +223,9 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             completion: 1,
             position: 0,
         };
-        world.send(root::Event::Core(core::Event::NamedAction {
-            to: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
-            key,
-            action: core::NamedAction::ProposeSettings { against: 1, items, reason: b"Review".as_slice().into() },
-        }));
+        let (op, carrying) =
+            (core::settings::Proposed { against: 1, items, reason: b"Review".as_slice().into() }).into_act_parts();
+        world.send(world.run_act(key, skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)), op, Some(carrying)));
         let number = run_proposed(&world.answers.last().expect("run proposal answer").2);
         if case == 4 {
             let root::Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Proposal {
@@ -389,7 +391,7 @@ fn rejected_settings_keep_the_reason_and_notify_the_project_member() {
     let item = template_edit(&world, 8);
     let withdrawn = proposed(&propose(&mut world, signed, 2, 1, Box::new([item])));
     assert!(matches!(
-        ask(&mut world, signed, 3, people::Ask::Withdraw { project: 0, proposal: withdrawn }),
+        ask(&mut world, signed, 3, jig_domain_people::PartyIntent::one(jig_domain_contract::requests::ApplicationScope::Project(0), jig_domain_contract::ops::Op::Withdraw { proposal: withdrawn })),
         people::Reply::Outcome(people::Outcome::Withdrawn { proposal }) if proposal == withdrawn
     ));
     assert!(!world.store.rows.contains_key(&proposal_set_key(member, withdrawn)));
@@ -431,7 +433,7 @@ fn an_acceptance_refused_as_full_keeps_the_proposal_and_set_pending() {
             let cancellations = world.cancellations.clone();
             assert_eq!(
                 decide(&mut world, owner, request, OWNER, proposal, people::ProposalDecision::Accept, Some(running)),
-                people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+                people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
                     revision: 1,
                     tasks: Box::new([first]),
                     more: 0
@@ -561,7 +563,7 @@ fn the_pending_settings_bound_admits_two_and_names_the_thirds_refusal() {
     assert_eq!(inventory(&mut world, owner).pending.len(), PENDING);
     assert_eq!(
         propose(&mut world, second, 1, 1, Box::new([item])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::SettingsProposals
         }))
     );
@@ -592,7 +594,7 @@ fn numbers_refuse_person_and_run_proposals_at_entrance() {
     let item = stock_hole_template(&world);
     assert_eq!(
         propose(&mut world, signed, 110, 1, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(stock_hole_refusal()))
+        people::Reply::Outcome(people::Outcome::refused(stock_hole_refusal()))
     );
     assert_eq!(run_propose(&mut world, 1, Box::new([item])), core::CallPart::SettingsRefused(stock_hole_refusal()));
     assert_eq!(settings_rows(&world), before);
@@ -620,7 +622,7 @@ fn a_restored_out_of_range_proposal_is_refused_and_left_pending() {
     let before = settings_rows(&world);
     assert_eq!(
         decide(&mut world, signed, 2, OWNER, number, people::ProposalDecision::Accept, Some(people::Running::Stays)),
-        people::Reply::Outcome(people::Outcome::Refused(stock_hole_refusal()))
+        people::Reply::Outcome(people::Outcome::refused(stock_hole_refusal()))
     );
     assert_eq!(settings_rows(&world), before);
     assert_eq!(inventory(&mut world, signed).pending.len(), 1);
@@ -657,12 +659,12 @@ fn entrance_refusals_keep_nothing_and_only_deployment_owners_accept() {
     for (key, against, items, why) in cases {
         assert_eq!(
             propose(&mut world, owner, key, against, items),
-            people::Reply::Outcome(people::Outcome::Refused(why))
+            people::Reply::Outcome(people::Outcome::refused(why))
         );
     }
     assert_eq!(
         propose(&mut world, outsider, 1, 1, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None }))
     );
     assert_eq!(settings_rows(&world), before);
     let proposal = proposed(&propose(&mut world, signed, 1, 1, Box::new([item])));
@@ -676,11 +678,11 @@ fn entrance_refusals_keep_nothing_and_only_deployment_owners_accept() {
             people::ProposalDecision::Accept,
             Some(people::Running::Stays)
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held: None }))
     );
     assert_eq!(
         decide(&mut world, owner, 4, project_owner, proposal, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -712,7 +714,7 @@ fn settings_proposal_reads_hide_pending_and_retained_values_from_project_only_pa
     assert!(matches!(read(&mut world, signed, point.clone()), reads::Answer::Ended(_)));
     assert_eq!(
         decide(&mut world, owner, 2, member, proposal, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -727,7 +729,10 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
     let mut world = start(64);
     let owner = sign_in(&mut world);
     let (_, other) = party(&mut world, b"other-owner", Some((1, people::Role::Owner)));
-    let people::Ask::Create { project, mut batch } = fixtures::chat(&world, 1, b"proposed chat".as_slice().into())
+    let intent = fixtures::chat(&world, 1, b"proposed chat".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat batch")
     };
@@ -737,7 +742,14 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
         &mut world,
         owner,
         1,
-        people::Ask::Propose { project, action: people::Action::Batch(batch), reason: b"Review".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Propose {
+                reason: b"Review".as_slice().into(),
+                as_holder: false,
+                proposed: jig_domain_contract::ops::Proposed::Batch(jig_domain_contract::ops::Batch::People(batch)),
+            },
+        ),
     ) else {
         panic!("ordinary proposal")
     };
@@ -745,13 +757,15 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
         &mut world,
         owner,
         2,
-        people::Ask::DecideProposal {
-            project,
-            proposer: people::Proposer::Party(OWNER),
-            proposal,
-            decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(OWNER),
+                proposal,
+                decision: people::ProposalDecision::Reject { reason: b"Keep it".as_slice().into() },
+                running: None,
+            },
+        ),
     );
     let point = reads::Read::Proposal { proposer: people::Proposer::Party(OWNER), proposal };
     assert_eq!(read(&mut world, other, point.clone()), reads::Answer::None(reads::Why::Unknown));
@@ -761,15 +775,17 @@ fn ordinary_party_proposal_history_stays_private_to_its_proposer() {
             &mut world,
             owner,
             3,
-            people::Ask::DecideProposal {
-                project,
-                proposer: people::Proposer::Party(OWNER),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            }
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Party(OWNER),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays)
+                }
+            )
         ),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
             at: 0,
             why: people::Malformed::Running
         }))
@@ -1065,7 +1081,7 @@ fn an_owners_decision_of_a_replaced_proposal_changes_nothing() {
     }))));
     assert_eq!(
         run_decide(&mut world, signed, task, old, people::ProposalDecision::Accept, None),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
     assert_eq!(world.domain.settings().newest(), 1);
     assert_eq!(settings_rows(&world), before);
@@ -1074,13 +1090,15 @@ fn an_owners_decision_of_a_replaced_proposal_changes_nothing() {
         &mut world,
         signed,
         103,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal: fresh,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal: fresh,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     ));
     assert_eq!(world.domain.settings().newest(), 2);
     assert_eq!(
@@ -1139,13 +1157,15 @@ fn run_decide(
         world,
         signed,
         102,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision,
-            running,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision,
+                running,
+            },
+        ),
     )
 }
 fn task_set(task: u64, proposal: u64) -> root::Key {
@@ -1250,15 +1270,13 @@ fn a_run_proposes_settings_and_an_owner_accepts_moving_its_work() {
     assert!(world.store.rows.contains_key(&task_set(task, proposal)));
     let before_replay = settings_rows(&world);
     let key = world.answers.last().expect("typed answer").1;
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: skein_lib::ReplyTo::new(skein_lib::Token::new(39_001)),
-        key,
-        action: core::NamedAction::ProposeSettings {
-            against: 1,
-            items: Box::new([run_charter(&world, b"Replay cannot replace this set")]),
-            reason: b"again".as_slice().into(),
-        },
-    }));
+    let (op, carrying) = (core::settings::Proposed {
+        against: 1,
+        items: Box::new([run_charter(&world, b"Replay cannot replace this set")]),
+        reason: b"again".as_slice().into(),
+    })
+    .into_act_parts();
+    world.send(world.run_act(key, skein_lib::ReplyTo::new(skein_lib::Token::new(39_001)), op, Some(carrying)));
     assert_eq!(run_proposed(&world.answers.last().expect("typed answer").2), proposal);
     assert_eq!(settings_rows(&world), before_replay);
     let reads::Answer::Document(document) =
@@ -1451,7 +1469,7 @@ fn exhausted_stale_outcome_numbers_refuse_before_changing_settings() {
     let direct = run_charter(&world, b"Direct change");
     assert_eq!(
         change(&mut world, signed, 106, 1, Box::new([direct])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::Arithmetic
         }))
     );
@@ -1523,12 +1541,26 @@ fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
     }
 }
 fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, reason: &str) -> u64 {
-    world.send(root::Event::Core(core::Event::ProposeSettings {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
-        sign_in: signed,
-        key: [1; 16],
-        digest: [1; 32],
-        change: Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() }),
+    world.send(root::Event::Core({
+        let change =
+            Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
+                    sign_in: signed,
+                    key: [1; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings { against: change.against, digest: [1; 32] },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(core::Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
     }));
     let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
         world.client_peer.as_mut().expect("client").delivered.pop().expect("proposal reply")
@@ -1975,9 +2007,9 @@ fn overlays_are_reviewed_accepted_rejected_and_withdrawn_when_stale() {
     assert_eq!(world.domain.settings().value(item.setting), Some(&value));
     assert!(matches!(
         change(&mut world, owner, 7, 2, Box::new([item.clone()])),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-            why: people::Malformed::SettingsUnchanged,
-            ..
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotWellFormed { why: people::Malformed::SettingsUnchanged, .. })
         }))
     ));
     let stale_item = settings::Item {

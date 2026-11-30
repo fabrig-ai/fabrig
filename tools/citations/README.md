@@ -5,6 +5,8 @@
 headings, and a status file's labels ("**Not yet:** 3.2:") against its document. It also holds
 design documents under the size limit and the 48 KB mark, and each tree's `STATUS.md` to its
 fixed page. `status.py`, beside it, rolls up the status files and prints that page (below).
+`move.py` moves documents and sections from a map, and `replay.py` replays the maps each side
+of a merge added on the other side, so that edits follow the moves (below).
 
 ```sh
 python3 -I -B tools/citations/citations.py --base origin/main   # a branch: nothing new broken
@@ -20,7 +22,9 @@ python3 -I -B tools/citations/test_citations.py
 - **The full run** (`--all`) lists every broken citation; the count is to stay at zero. The
   landing's gate and the delivery check run it.
 - Both read committed trees through `git archive`: commit before checking.
-- **What is read:** every tree's `docs/`, the root `DESIGN.md`, Markdown under `tools/`, every
+- **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
+  help pages and reference example, which that crate compiles in and exports:
+  `temper/docs/design/draft/own-files.md`, 3.2), the root `DESIGN.md`, Markdown under `tools/`, every
   `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
   Paths may lead up any number of directories (`../../a.md`);
   Markdown links may name any tracked file, with a query or anchor ignored when resolving it.
@@ -267,8 +271,9 @@ heading skein/docs/design/forge/markers.md 1: The markers
 - **Headings** can be retitled with `heading PATH N: TEXT`. The path must be a created
   document and N its number after section placement, before renumbering. Links' anchors
   follow both the title and the final number. Every text file written ends with one newline.
-- **New documents** made from sections require a `title` entry. Destinations must be under
-  one of the five trees' `docs/`. Missing sources, duplicate destinations and occupied
+- **New documents** made from sections require a `title` entry. Sources and destinations must
+  be where the checker reads documents: under one of the five trees' `docs/`, or under
+  `temper/crates/temper-docs/` (above). Missing sources, duplicate destinations and occupied
   destinations that are not moved away are errors. All map errors are listed before any
   change; an exception during application rolls back the operation. Document destinations
   must end in `.md`. A tree with tracked changes is refused. A map comment begins at the
@@ -299,7 +304,8 @@ heading skein/docs/design/forge/markers.md 1: The markers
   Runtime paths, interpolated paths and document paths used to read files remain listed
   under **By hand** when they are not citation-shaped.
 - **Status entries** follow their labels into created documents. Each created document gets
-  a dated UTC status header, and `No gap.` when it receives no entry. An emptied source
+  a dated UTC status header, today's or the one `--date YYYY-MM-DD` gives, and `No gap.`
+  when it receives no entry. An emptied source
   status gets `No gap.` too. Split entries copy their full text, keeping only each
   destination's labels; whole-document gaps follow every extracted part. Each moved or
   split entry is listed once for review and trimming.
@@ -329,3 +335,53 @@ heading skein/docs/design/forge/markers.md 1: The markers
 - **Dry runs** perform the same final check in a temporary copy and print the same report,
   without changing the working tree or index. Review the staged changes and By hand list,
   repair those items, commit, then run the citation gate before pushing.
+
+## Replaying moves at a merge
+
+A split moves sections another branch may still edit. Before each merge temper makes for a
+goal, a merge job's, the repository's `.temper/hooks/pre-merge` runs `replay.py`, which
+applies each side's new maps to the other side, so that git's merge carries an edit to where
+its section went (`temper/docs/design/draft/design-upkeep.md`, 4.5). The hook's contract is
+temper's (`temper/docs/design/protocol/tooling.md`, 4.3): it is given the merge's request,
+gives three trees or nothing, and temper merges what it gives.
+
+```sh
+python3 -I -B tools/citations/test_replay.py
+```
+
+- **The sides** are the head merged into and the commit merged in, the request's `head` and
+  `base`. Their merge base is git's (`git merge-base --all`); with none, or more than one,
+  the replay gives nothing.
+- **A side's new maps** are the files `tools/citations/maps/*.map` its tip has and the merge
+  base hasn't, in the order its history added them, the earliest first (`git log --reverse
+  --topo-order --diff-filter=A`, from the merge base to the side's tip, without rename
+  detection), each read from the side's tip. A map with no entry, only blank lines and
+  comments, moves nothing and is passed over. A map both sides added is applied to neither:
+  each side holds its moves already, and git's merge takes a move both made as one. Where
+  neither side has a new map, there is nothing to replay, and the replay gives nothing.
+- **Three trees:** the head's with the commit merged in's maps applied; the commit merged
+  in's with the head's maps applied; and the merge base's with both sides' maps applied, the
+  commit merged in's first, then the head's. A side with no new map leaves the other side's
+  tree as it is.
+- **Each map with `move.py`,** the head's own copy beside `replay.py`, on a clean scratch
+  tree of the commit, a detached worktree of the checkout removed once done: one map at a
+  time, its staged result committed in the scratch before the next, and the last index
+  written as the tree (`git write-tree`). Each map is applied with `--date`, the UTC date of
+  the commit that added it to its side, so a status file it makes carries the date the split
+  gave it whichever day the replay runs. The scratch reads only what the checkout holds:
+  its git fetches nothing, and the checkout's work tree, index, HEAD and references stay as
+  the hook was given them.
+- **A map that doesn't apply** leaves the merge untouched: `move.py` exiting other than 0 on
+  it, as for a source the other side moved or renumbered, or readings it finds **Wrong**. The
+  replay then gives nothing, and its words name the map and the tree, as
+  `tools/citations/maps/x.map doesn't apply to the head: ...`, with `move.py`'s first line of
+  error. A **By hand** list doesn't stop a map: what it lists is left to the merge's checks,
+  as any change's citations are.
+- **Its words** go first in the merge job's result, within its bound: what it replayed, each
+  map and the tree it went to, as `replayed tools/citations/maps/a.map on the head`, naming
+  how many it leaves out where they don't fit; or why it gave nothing, as `no new maps`.
+- **Deterministic:** the same head and base give the same trees and the same words.
+- **Its tests** make branches in a scratch repository, run the hook on a request, and merge
+  the trees it gives as temper merges them: a branch's edit to a section the other side
+  moved lands in its new place, from either side, and a map that doesn't apply leaves the
+  merge as git makes it.

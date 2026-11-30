@@ -36,7 +36,7 @@
     temper is for, in fixed words: "**temper box** · on this machine,
     to try it · more later, from Settings · Run temper on a server ↗",
     the last an external link to temper's help on running a server
-    (`temper/docs/help/server.md`), the welcome being a quick way to
+    (`temper/crates/temper-docs/help/server.md`), the welcome being a quick way to
     try temper, not a deployment's wizard (the user, 2026-11-04).
   - *Its steps,* after the mark, before the top bar's right, are
     a list named Steps of four links,

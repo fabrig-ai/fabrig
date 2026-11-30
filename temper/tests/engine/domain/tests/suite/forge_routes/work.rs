@@ -9,8 +9,8 @@ use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
 
 const PROJECT: u32 = 1;
 const WAY_FILE: &[u8] = b".temper/ways.toml";
-const CHARTER: &[u8] = b".temper/charters/careful.md";
-const CHARTER_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brief, then name the risk.\n";
+pub(super) const CHARTER: &[u8] = b".temper/charters/careful.md";
+pub(super) const CHARTER_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brief, then name the risk.\n";
 const OFFER: &[u8] = b"offer = ['talk', 'give', 'grind', 'deliver', 'gather']\n[default]\ngoal = 'deliver'\n";
 const TALK: &[u8] = b"headline = 'Talk it through'\nline = 'Ask about the code.'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\nconversation = true\n";
 const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'careful' }\ncontract = 'change'\n";
@@ -19,8 +19,22 @@ const GOAL_FILE: &str =
 const GOAL: &[u8] = GOAL_FILE.as_bytes();
 const GATHER: &[u8] = b"headline = 'Bring the pieces together'\nstart = 'milestone'\n[tasks.milestone]\nexecutor = 'gathering'\ngathers = 'goal'\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
 const BOUND: u64 = 256;
+const SHARE_WAY: &[u8] = b"share-batch";
+const SHARE_RECIPE_PRIORITY: u32 = 5;
+const SHARING: &[u8] = br"headline = 'Share a landing'
+start = 'change'
+[tasks.change]
+executor = 'change'
+producer = 'build'
+gates = []
+priority = 5
+share = { with = ['share-batch'], at_most = 2 }
+[tasks.build]
+executor = { agent = 'careful' }
+contract = 'change'
+";
 
-fn unadopted() -> World {
+pub(super) fn unadopted() -> World {
     unadopted_with(&goal_branch::stock_defaults())
 }
 
@@ -104,7 +118,21 @@ fn installed() -> World {
     method_world(unadopted(), METHOD)
 }
 
-fn call(command: Command, way: Option<&[u8]>) -> StartWork {
+pub(super) fn sharing_method(mut world: World) -> World {
+    const METHOD_FILE_BYTES: u32 = 2048; // The adopted method files exceed the tiny forge fixture's content bound.
+    world.fake_env.limits.limits.content_bytes = METHOD_FILE_BYTES;
+    method_world(
+        world,
+        &[
+            (WAY_FILE, b"offer = ['talk', 'share-batch']\n"),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/talk.toml", TALK),
+            (b".temper/ways/share-batch.toml", SHARING),
+        ],
+    )
+}
+
+pub(super) fn call(command: Command, way: Option<&[u8]>) -> StartWork {
     StartWork {
         project: PROJECT,
         command,
@@ -139,13 +167,13 @@ fn application(world: &mut World, key: u8, reply: u64, request: Application) -> 
     panic!("work application {key} didn't answer: {:?}", world.web_replies);
 }
 
-fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
+pub(super) fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationAnswer {
     application(world, key, u64::from(key), Application::StartWork(Box::new(call)))
 }
 
 type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
 
-fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
+pub(super) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
     let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
         panic!("start refused: {answer:?}");
     };
@@ -602,19 +630,39 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
 fn prerequisite(world: &mut World, key: u8) -> u64 {
     const OWNER: u64 = 1; // The first person in the world, signed in by adoption.
     // A person can report or fail a prerequisite without provisioning an agent run.
-    let people::Ask::Create { project, mut batch } = adoption_chat(world) else { panic!("creation fixture") };
+    let intent = adoption_chat(world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("creation fixture")
+    };
     let member = &mut batch[0];
     member.executor = people::TaskExecutor::Person(people::PersonAddress::Person(OWNER));
     member.flags = people::Flags::PLAIN;
     member.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let outcome = milestones::ask(world, key, people::Ask::Create { project, batch });
+    let outcome = milestones::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let people::Outcome::Created { first, .. } = outcome else { panic!("prerequisite refused: {outcome:?}") };
     first
 }
 
 fn end_dependency(world: &mut World, key: u8, task: u64, result: people::PersonResult) {
     let revision = live_task(world, task).revisions.person;
-    let outcome = milestones::ask(world, key, people::Ask::AnswerPerson { project: PROJECT, task, revision, result });
+    let outcome = milestones::ask(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::AnswerPerson { task, revision, result },
+        ),
+    );
     assert_eq!(outcome, people::Outcome::PersonAnswered { task });
 }
 
@@ -801,24 +849,70 @@ fn a_milestones_later_goal_does_not_take_start_overrides() {
 
 #[test]
 fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
-    let mut world = world();
+    const START_PRIORITY: u32 = 7;
+    let mut world = sharing_method(unadopted());
     let task_rows =
         |world: &World| world.store.rows.keys().filter(|key| matches!(key, Key::Core(core::Key::Tasks(_)))).count();
     let before = task_rows(&world);
-    let mut request = call(Command::Change, None);
-    request.values.priority = Some(3);
+    let mut request = call(Command::Chat, Some(b"talk"));
+    request.values.priority = Some(START_PRIORITY);
     let answer = start(&mut world, 151, request);
     let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
     assert_eq!(
         words.as_ref(),
-        b"--priority: `change`, the start of way `hand-it-over`, isn't tracked; only tracked work has a priority"
+        b"--priority: `talk`, the start of way `talk`, isn't tracked; only tracked work has a priority"
     );
     assert_eq!(task_rows(&world), before);
 
+    let task = start_sharing_change(&mut world, 152, b"Use the flag", Some(START_PRIORITY));
+    let row = recorded_change(&mut world, task);
+    assert_eq!(row.way_policy.expect("recorded change's way").priority, Some(START_PRIORITY));
+    assert_eq!(row.priority, 7);
+    assert_eq!(live_task(&world, task).tracked, None);
+    world.close();
+
+    let mut tracked = self::world();
     let mut request = call(Command::Milestone, Some(b"milestone"));
     request.values.priority = Some(0);
-    let (task, _, _) = started(start(&mut world, 152, request), b"milestone");
-    assert_eq!(live_task(&world, task).tracked, Some(0));
+    let (task, _, _) = started(start(&mut tracked, 153, request), b"milestone");
+    assert_eq!(live_task(&tracked, task).tracked, Some(0));
+    tracked.close();
+}
+
+pub(super) fn start_sharing_change(world: &mut World, key: u8, words: &[u8], priority: Option<u32>) -> u64 {
+    const BUDGET: u64 = 95_000; // Funds the producer and the change's work through landing.
+    let mut request = call(Command::Change, Some(SHARE_WAY));
+    request.words = words.into();
+    request.values.budget = Some(tasks::TemplateBudget::Amount(BUDGET));
+    request.values.priority = priority;
+    started(start(world, key, request), SHARE_WAY).0
+}
+
+fn recorded_change(world: &mut World, task: u64) -> forge_top::ChangeRow {
+    for _ in 0..BOUND {
+        if let Some(row) = world.store.change(task) {
+            return row;
+        }
+        world.tick();
+    }
+    panic!("change {task} was not recorded")
+}
+
+#[test]
+fn a_change_records_its_work_way_share_and_priority() {
+    use forge_top::change_way::ChangeShare;
+    let mut world = sharing_method(unadopted());
+    let task = start_sharing_change(&mut world, 151, b"Keep this change's way", None);
+    let row = recorded_change(&mut world, task);
+    let policy = row.way_policy.expect("recorded change's way");
+    let work = world.root.core().work(task).expect("jig's recorded work");
+    assert_eq!(policy.way.as_ref(), Some(&work.name));
+    assert_eq!(policy.priority, Some(SHARE_RECIPE_PRIORITY));
+    assert_eq!(row.priority, 5);
+    assert_eq!(
+        policy.share,
+        Some(ChangeShare { alone: false, with: Some(Box::new([SHARE_WAY.into()])), at_most: Some(2), combine: None })
+    );
     world.close();
 }
 
@@ -840,12 +934,23 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(world.root.core().work(gather).unwrap().revision, 0);
 
     let ask = adoption_chat(&world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(158)),
+                    sign_in: world.signed_in.unwrap(),
+                    key: [158; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(158)),
-        sign_in: world.signed_in.unwrap(),
-        key: [158; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     let plain = (0..BOUND)
         .find_map(|_| {

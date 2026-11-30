@@ -78,6 +78,10 @@ pub struct Git<T: Transport> {
 }
 impl<T: Transport> Git<T> {
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the fake dispatches the git invocations accepted by both delivery paths"
+    )]
     pub fn new(spawn: &k::Spawn, start: Start, transport: T) -> Self {
         let mut broken = None;
         let checked = match check(spawn) {
@@ -97,13 +101,18 @@ impl<T: Transport> Git<T> {
         let owned = start.owned.into_vec().into_iter().collect();
         let mut jobs = VecDeque::new();
         if let Some(checked) = &checked {
-            if matches!(checked.command, Command::CommitTree { .. }) {
-                jobs.push_back(Job::Input(*pipes.get(&0).expect("commit stdin")));
+            if matches!(
+                checked.command,
+                Command::CommitTree { .. }
+                    | Command::Project(temper_worker_protocol_git::invocation::Project::Make { .. })
+            ) {
+                jobs.push_back(Job::Input(*pipes.get(&0).expect("git stdin")));
             }
             match &checked.command {
                 Command::Copy(..) => unreachable!("copy sequences use real git fixtures"),
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+                Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
                 Command::Version
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
@@ -128,8 +137,10 @@ impl<T: Transport> Git<T> {
                 | Command::Create { .. }
                 | Command::Unmerged
                 | Command::DiffPaths { .. }
+                | Command::GoalTree { .. }
                 | Command::DiffIndex { .. }
                 | Command::WriteTree
+                | Command::Project(_)
                 | Command::CommitTree { .. }
                 | Command::MergeBases { .. }
                 | Command::ReadMessage { .. }
@@ -189,6 +200,7 @@ impl<T: Transport> Git<T> {
         match &checked.command {
             Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
+            Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"
@@ -223,9 +235,11 @@ impl<T: Transport> Git<T> {
             Command::WriteTree => name == b"temper-index",
             Command::Create { .. }
             | Command::DiffPaths { .. }
+            | Command::GoalTree { .. }
             | Command::MergeBases { .. }
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
+            | Command::Project(_)
             | Command::Push { .. } => name == b"objects",
         }
     }

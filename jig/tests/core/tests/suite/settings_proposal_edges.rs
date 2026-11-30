@@ -50,12 +50,28 @@ fn charter_item(words: &[u8]) -> s::Item {
 }
 
 fn proposal_event(sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) -> root::Event {
-    root::Event::Core(core::Event::ProposeSettings {
-        reply_to: ReplyTo::new(Token::new(30_000 + u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        digest: [key; 32],
-        change: Box::new(s::Proposed { against, items, reason: b"QA proposal".as_slice().into() }),
+    root::Event::Core({
+        let change = Box::new(s::Proposed { against, items, reason: b"QA proposal".as_slice().into() });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(30_000 + u64::from(key))),
+                    sign_in,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings {
+                        against: change.against,
+                        digest: [key; 32],
+                    },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(core::Carrying::Proposed(change)),
+            models: Box::new([]),
+        }
     })
 }
 
@@ -72,16 +88,18 @@ fn decide(world: &mut World, sign_in: u64, key: u8, proposer: u64, proposal: u64
         world,
         sign_in,
         key,
-        people::Ask::DecideProposal {
-            project: DEPLOYMENT,
-            proposer: people::Proposer::Party(proposer),
-            proposal,
-            running: match decision {
-                people::ProposalDecision::Accept => Some(people::Running::Stays),
-                people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => None,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(proposer),
+                proposal,
+                running: match decision {
+                    people::ProposalDecision::Accept => Some(people::Running::Stays),
+                    people::ProposalDecision::Reject { .. } | people::ProposalDecision::Pass => None,
+                },
+                decision,
             },
-            decision,
-        },
+        ),
     );
 }
 
@@ -96,12 +114,25 @@ fn proposal_document(world: &mut World, sign_in: u64, proposer: u64, proposal: u
 }
 
 fn change(world: &mut World, sign_in: u64, key: u8, against: u32, items: Box<[s::Item]>) {
-    world.send(root::Event::Core(core::Event::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(31_000 + u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        digest: [key; 32],
-        change: Box::new(s::Change { against, items, running: people::Running::Stays }),
+    world.send(root::Event::Core({
+        let change = Box::new(s::Change { against, items, running: people::Running::Stays });
+        core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(31_000 + u64::from(key))),
+                    sign_in,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(core::Carrying::Settings(change)),
+            models: Box::new([]),
+        }
     }));
 }
 
@@ -132,7 +163,7 @@ fn one_past_the_proposal_limit_is_refused() {
     world.send(proposal_event(fifth, 24, 1, Box::new([charter_item(b"one too many")])));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit {
             which: people::LimitKind::SettingsProposals
         })))
     );
@@ -154,7 +185,15 @@ fn proposal_state(world: &World, number: u64) -> tasks::PersonProposalState {
 }
 
 fn withdraw(world: &mut World, sign_in: u64, key: u8, proposal: u64) {
-    fixtures::ask_as(world, sign_in, key, people::Ask::Withdraw { project: DEPLOYMENT, proposal });
+    fixtures::ask_as(
+        world,
+        sign_in,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+            jig_domain_contract::ops::Op::Withdraw { proposal },
+        ),
+    );
 }
 
 #[test]
@@ -202,15 +241,15 @@ fn settings_edge_propose(world: &mut World, signed: u64, proposer: people::Propo
         )),
         people::Proposer::Task(task) => {
             let attempt = world.assigned.as_ref().expect("proposing run").attempt;
-            world.send(root::Event::Core(core::Event::NamedAction {
-                to: ReplyTo::new(Token::new(SEED)),
-                key: core::CallKey { task, attempt, completion: position, position: 0 },
-                action: core::NamedAction::ProposeSettings {
-                    against,
-                    items,
-                    reason: b"Review these instructions".as_slice().into(),
-                },
-            }));
+            let (op, carrying) =
+                (core::settings::Proposed { against, items, reason: b"Review these instructions".as_slice().into() })
+                    .into_act_parts();
+            world.send(world.run_act(
+                core::CallKey { task, attempt, completion: position, position: 0 },
+                ReplyTo::new(Token::new(SEED)),
+                op,
+                Some(carrying),
+            ));
             let core::CallPart::Proposed { proposal, .. } = &world.answers.last().expect("proposal answer").2 else {
                 panic!("task settings proposal: {:?}", world.answers.last())
             };
@@ -244,10 +283,21 @@ fn ended_settings_decisions_keep_the_first_choice_and_pending_replacement() {
                 &mut world,
                 signed,
                 150,
-                people::Ask::DecideProposal { project: DEPLOYMENT, proposer, proposal, decision, running },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+                    jig_domain_contract::ops::Op::DecideProposal { proposer, proposal, decision, running },
+                ),
             );
         } else if !task_proposer {
-            support::ask(&mut world, signed, 150, people::Ask::Withdraw { project: DEPLOYMENT, proposal });
+            support::ask(
+                &mut world,
+                signed,
+                150,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+                    jig_domain_contract::ops::Op::Withdraw { proposal },
+                ),
+            );
         }
         let through = fixtures::live_row(&world, task).inbox.iter().last().map(|word| word.number);
         world.turn(1, 0, through, b"Read the first proposal decision");
@@ -268,13 +318,15 @@ fn ended_settings_decisions_keep_the_first_choice_and_pending_replacement() {
             &mut world,
             signed,
             151,
-            people::Ask::DecideProposal {
-                project: DEPLOYMENT,
-                proposer,
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(running),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer,
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(running),
+                },
+            ),
         );
         assert_eq!(support::inventory(&mut world, signed), settings);
         assert_eq!(support::read(&mut world, signed, ended_read), ended);
@@ -286,7 +338,7 @@ fn ended_settings_decisions_keep_the_first_choice_and_pending_replacement() {
             people::Reply::Outcome(match choice {
                 Some(choice) =>
                     people::Outcome::ProposalDecided { proposer, proposal, by: OWNER, at, choice, repeated: true },
-                None => people::Outcome::Refused(people::Refusal::Unknown),
+                None => people::Outcome::refused(people::Refusal::Unknown),
             }),
             "{proposer:?}, {choice:?}, {running:?}"
         );
@@ -316,17 +368,19 @@ fn missing_proposals_are_unknown_with_or_without_running() {
             &mut world,
             owner,
             54,
-            people::Ask::DecideProposal {
-                project: DEPLOYMENT,
-                proposer,
-                proposal: u64::MAX,
-                decision: people::ProposalDecision::Accept,
-                running,
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer,
+                    proposal: u64::MAX,
+                    decision: people::ProposalDecision::Accept,
+                    running,
+                },
+            ),
         );
         assert_eq!(
             world.people_answers.last(),
-            Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))),
+            Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))),
             "{proposer:?}, {running:?}"
         );
         assert_eq!(settings_document(&mut world, owner), settings);
@@ -600,9 +654,9 @@ fn a_proposal_without_an_owner_is_refused_at_admission() {
     world.send(proposal_event(owner, 126, 1, Box::new([charter_item(b"nobody can accept")])));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Authority {
-            proposable: Some(people::Accepter::Nobody),
-            ..
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Authority { proposable: Some(people::Accepter::Nobody), .. })
         })))
     ));
     assert!(
@@ -688,7 +742,7 @@ fn a_stale_proposal_reports_the_newest_revision() {
     world.send(proposal_event(owner, 133, 1, Box::new([charter_item(b"obsolete suggestion")])));
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Stale { newest: 2 })))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Stale { newest: 2 })))
     );
     assert!(settings_document(&mut world, owner).pending.is_empty());
 }
@@ -705,13 +759,15 @@ fn acceptance_can_move_tasks_without_changing_a_live_run() {
         &mut world,
         owner,
         135,
-        people::Ask::DecideProposal {
-            project: DEPLOYMENT,
-            proposer: people::Proposer::Party(OWNER),
-            proposal: number,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Moves),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(OWNER),
+                proposal: number,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Moves),
+            },
+        ),
     );
     assert_eq!(settings_document(&mut world, owner).newest, 2);
     assert!(settings_revision(&world, 2).head.moved, "acceptance records the owner's Moves choice");
@@ -734,7 +790,10 @@ fn a_party_without_any_role_cannot_propose_settings() {
     world.send(proposal_event(outsider, 136, 1, Box::new([charter_item(b"unauthorized suggestion")])));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held: None })))
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Role { held: None })
+        })))
     ));
     assert!(settings_document(&mut world, owner).pending.is_empty());
 }
@@ -766,13 +825,15 @@ fn acceptance_moves_work_created_after_a_real_first_start() {
         &mut world,
         owner,
         138,
-        people::Ask::DecideProposal {
-            project: DEPLOYMENT,
-            proposer: people::Proposer::Party(OWNER),
-            proposal: number,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Moves),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(OWNER),
+                proposal: number,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Moves),
+            },
+        ),
     );
     assert_eq!(settings_document(&mut world, owner).newest, 2);
     assert!(settings_revision(&world, 2).head.moved, "acceptance records the owner's Moves choice");
@@ -844,21 +905,25 @@ fn held_versions_past_the_limit_keep_the_pending_set_across_restart() {
         &mut world,
         owner,
         151,
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision: 0,
-            release: None,
-            amendment: people::Amendment {
-                llm: Some(people::LlmChoice {
-                    later: None,
-                    account: None,
-                    main: people::ModelEffort { model: 0, effort: Some(0), speed: None },
-                    subagents: Box::new([]),
-                }),
-                ..jig_test_profile::fixtures::person_unchanged(b"keep the current model")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        llm: Some(people::LlmChoice {
+                            later: None,
+                            account: None,
+                            main: people::ModelEffort { model: 0, effort: Some(0), speed: None },
+                            subagents: Box::new([]),
+                        }),
+                        ..jig_test_profile::fixtures::person_unchanged(b"keep the current model")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     let task_before = fixtures::live_row(&world, task).clone();
     let policy_before = world.assigned.as_ref().expect("live run").run.policy.clone();
@@ -871,7 +936,15 @@ fn held_versions_past_the_limit_keep_the_pending_set_across_restart() {
     assert_eq!(settings_document(&mut world, owner).newest, 2);
     assert_eq!(fixtures::live_row(&world, task), &task_before, "acceptance keeps the old task's version");
     assert_eq!(world.assigned.as_ref().expect("same live run").run.policy, policy_before);
-    fixtures::ask_as(&mut world, owner, 154, people::Ask::MoveToNewest { revision: 1 });
+    fixtures::ask_as(
+        &mut world,
+        owner,
+        154,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MoveToNewest { revision: 1 },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 0, stayed: 1 }))
@@ -899,7 +972,7 @@ fn held_versions_past_the_limit_keep_the_pending_set_across_restart() {
     decide(&mut world, owner, 157, OWNER, number, people::ProposalDecision::Accept);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Full {
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::Full {
             revision: 1,
             tasks: Box::new([task]),
             more: 0,

@@ -1,5 +1,4 @@
-//! A store-room refusal defers only the next activation; a real notes
-//! operation still wakes its waiting briefs when that operation completes.
+//! Notes readers keep their preparations while waiting for the shared work lane.
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -179,6 +178,156 @@ fn finish_index(core: &mut Core, limits: &Limits, task: u64, mut owner: Token, p
     expected.attempt = after.attempt;
     same_accounting(&expected, after);
     out
+}
+
+const THIRD: u64 = 3;
+const PROJECT: u32 = 1;
+const PLANNER: u16 = super::briefs::SERVING;
+const GOALS: [u64; 3] = [FIRST, SECOND, THIRD];
+const FIRST_RESULT: u64 = 12;
+const SECOND_RESULT: u64 = 13;
+const SECOND_INPUT: u64 = 14;
+const THIRD_RESULT: u64 = 15;
+
+fn cold_goals() -> (Core, Limits) {
+    let bounds = brief::Limits { sections: 6, ..limits().brief };
+    let (mut core, mut limits) = super::briefs::tree_core_with_sections(&[PLANNER], bounds);
+    limits.load_slots = 1;
+    core.opened = true;
+    let funder = tasks::Funder::Period { project: PROJECT, period: 1 };
+    let rows = GOALS.map(|task| new_row(&core, task, funder, Some(1)));
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new(rows));
+    let rows = [(FIRST, FIRST_RESULT), (SECOND, SECOND_RESULT), (THIRD, THIRD_RESULT)].map(|(task, dependency)| {
+        let mut row = core.tasks.task(task).unwrap().clone();
+        row.dependencies = Box::new([dependency]);
+        if task == SECOND {
+            row.spec.inputs = Box::new([SECOND_INPUT]);
+        }
+        row
+    });
+    let ledger = *core.tasks.funding(funder).unwrap();
+    fixtures::restore(&mut core, &limits, Box::new(rows));
+    send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
+    send_task(&mut core, &limits, tasks::Event::Check);
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    runs::run_choice::host(&mut core, &limits, CHANNEL, &[b"scripted"]);
+    runs::run_choice::account(&mut core, &limits, accounts::Event::Want);
+    runs::run_choice::granted(&mut core, &limits, 1);
+    (core, limits)
+}
+
+fn work_load(out: &[Request], expected: engine_store::Range) -> Token {
+    no_brief_failure(out);
+    let mut token = None;
+    for request in out {
+        if let Request::Held(held) = request
+            && let Held::Store(engine_store::Out::Load { load, range }) = held.as_ref()
+        {
+            assert_eq!(*range, expected);
+            assert!(token.replace(*load).is_none(), "one work slot");
+        }
+    }
+    token.expect("the next waiting load takes the slot")
+}
+
+fn result_load(out: &[Request], task: u64) -> Token {
+    work_load(out, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(task))))
+}
+
+fn scope_load(out: &[Request], scope: notes::Scope) -> Token {
+    work_load(out, engine_store::Range::Notes(notes::Range::Lines { scope, after: None }))
+}
+
+fn result_loaded(core: &mut Core, limits: &Limits, load: Token, task: u64) -> Box<[Request]> {
+    let row = fixtures::ended_report(task, tasks::Party::Person(1));
+    watch_store_outputs(core, limits, ended_answer(load, Some(Box::new(row)), false))
+}
+
+fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Request], task: u64) {
+    let mut attempt = None;
+    for request in out {
+        if let Request::Ask {
+            connector: PLANNER,
+            ask: Ask::Connector(contract::Ask::Parts(contract::parts::Ask::Plan(context))),
+        } = request
+        {
+            assert_eq!(context.task, task);
+            assert!(attempt.replace(context.attempt).is_none());
+        }
+    }
+    let attempt = attempt.expect("the task reaches workspace planning");
+    let part = Token::new(task);
+    let out = watch_connector_outputs(
+        core,
+        limits,
+        PLANNER,
+        contract::Up::Parts(contract::parts::Up::Planned {
+            task,
+            sections: Box::new([]),
+            workspace: contract::parts::Workspace::Items(contract::parts::Items {
+                token: part,
+                size: 0,
+                guide_limit: 0,
+                writes: Box::new([]),
+                holds: Box::new([]),
+                credentials: Box::new([]),
+            }),
+        }),
+    );
+    no_brief_failure(&out);
+    let mut claim = None;
+    for request in &out {
+        if let Request::Ask { connector: PLANNER, ask: Ask::Connector(contract::Ask::Parts(ask)) } = request {
+            assert!(claim.replace(ask).is_none(), "one workspace request");
+        }
+    }
+    assert_eq!(claim, Some(&contract::parts::Ask::Claim { task, attempt, part }));
+}
+
+#[test]
+fn simultaneous_first_runs_take_turns_until_workspaces_are_ready() {
+    let (mut core, limits) = cold_goals();
+    let before = GOALS.map(|task| core.tasks.task(task).unwrap().clone());
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    for task in GOALS {
+        crate::routing::children::remember_due(&mut core, task, false);
+    }
+    let out = watch_decision(fire(&mut core, &env, Timer::Activate));
+    let first = result_load(&out, FIRST_RESULT);
+    for _ in [SECOND, THIRD] {
+        let out = watch_decision(fire(&mut core, &env, Timer::Activate));
+        no_brief_failure(&out);
+    }
+
+    let out = result_loaded(&mut core, &limits, first, FIRST_RESULT);
+    assert_eq!(
+        core.tasks.task(FIRST).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Preparing),
+        "a queued result must not send the first goal back to Due at its cold notes index"
+    );
+    let second = result_load(&out, SECOND_RESULT);
+    let out = result_loaded(&mut core, &limits, second, SECOND_RESULT);
+    let third = result_load(&out, THIRD_RESULT);
+    let out = result_loaded(&mut core, &limits, third, THIRD_RESULT);
+    let goal = scope_load(&out, notes::Scope::Goal { project: PROJECT, goal: FIRST });
+    let out = empty_page(&mut core, &limits, goal);
+    let input = result_load(&out, SECOND_INPUT);
+    let out = result_loaded(&mut core, &limits, input, SECOND_INPUT);
+    let project = scope_load(&out, notes::Scope::Project { project: PROJECT });
+    let out = empty_page(&mut core, &limits, project);
+    let deployment = scope_load(&out, notes::Scope::Deployment);
+    let mut out = empty_page(&mut core, &limits, deployment);
+    for (task, next) in [(FIRST, SECOND), (SECOND, THIRD)] {
+        prepare_workspace(&mut core, &limits, &out, task);
+        let page = scope_load(&out, notes::Scope::Goal { project: PROJECT, goal: next });
+        out = empty_page(&mut core, &limits, page);
+    }
+    prepare_workspace(&mut core, &limits, &out, THIRD);
+    assert!(load(&out).is_none());
+    assert!(core.due.is_empty());
+    for row in before {
+        same_accounting(&row, core.tasks.task(row.number).unwrap());
+    }
 }
 
 #[test]
@@ -686,24 +835,37 @@ fn a_full_store_work_lane_does_not_delay_an_agent_without_a_window() {
     }
 }
 
-#[test]
-fn cold_notes_yield_the_preparation_without_spending_a_try_when_windows_hold_the_room() {
-    let (mut core, limits) = ready();
+fn behind_window() -> (Core, Limits, Token, tasks::TaskRecord, Box<[Request]>) {
+    const WINDOW_TASK: u64 = 100;
+    let (mut core, mut limits) = ready();
+    limits.load_slots = 1;
+    let window = fixture_window(&mut core, WINDOW_TASK, (1, 1));
     let before = core.tasks.task(FIRST).expect("due task").clone();
-    for n in 0..limits.load_slots {
-        fixture_window(&mut core, u64::from(n) + 100, (1, 1));
-    }
     let out = prepare(&mut core, &limits, FIRST);
+    (core, limits, window, before, out)
+}
+
+#[test]
+fn cold_notes_wait_for_a_window_to_release_its_slot() {
+    let (mut core, limits, window, before, out) = behind_window();
     assert!(load(&out).is_none());
     no_brief_failure(&out);
-    let after = core.tasks.task(FIRST).expect("returned to due");
-    assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Due));
+    let after = core.tasks.task(FIRST).expect("preparing task");
+    assert_eq!(after.phase, tasks::Phase::Active(tasks::Active::Preparing));
     same_accounting(&before, after);
-    assert!(core.contexts.is_empty());
+    assert!(core.contexts.contains_key(&FIRST));
+    assert_eq!(core.note_flights(), 1);
+    assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "no reactivation to poll load room");
+    let out = failed(&mut core, &limits, window);
+    assert!(load(&out).is_some(), "the queued page takes the freed slot without a new activation");
+}
+
+#[test]
+fn stopping_releases_a_notes_reader_waiting_for_room() {
+    let (mut core, limits, window, _, _) = behind_window();
+    watch_outputs(&mut core, &limits, Event::Stopping);
+    let out = failed(&mut core, &limits, window);
+    assert!(load(&out).is_none(), "stopping does not issue the queued page");
+    assert!(!core.notes.busy(), "the child received a terminal for its unsent page");
     assert_eq!(core.note_flights(), 0);
-    assert_ne!(core.due(core.run_now, core.run_wall), Some(Timer::Activate), "a cold notes retry waits for room");
-    core.loads.cancel_window(100);
-    assert_eq!(core.due(core.run_now, core.run_wall), Some(Timer::Activate));
-    let out = prepare(&mut core, &limits, FIRST);
-    assert!(load(&out).is_some(), "the preparation can ask for cold notes once room returns");
 }

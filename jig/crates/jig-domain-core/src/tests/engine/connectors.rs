@@ -3,6 +3,7 @@
 use super::*;
 use crate::{Ask, Held, engine::Peer};
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_contract::{
     self as contract, Connector, Declaration, Released, Up, effects, lifecycle, parts, procedures, resources, topics,
 };
@@ -280,6 +281,10 @@ fn held_connector_outputs_reach_the_port_in_order() {
 
 #[test]
 fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
+    use jig_domain_contract::{
+        ops::{Act, Actor, Op},
+        requests::ApplicationScope,
+    };
     let env = environment();
     let mut cfg = config(SEED);
     cfg.grants = Box::new([people::ActGrant { connector: DECLARER.0, may: Box::new([people::ActKind::Close]) }]);
@@ -290,12 +295,17 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     };
     let mut core = setup();
     let mut engine = Engine::from_core(setup());
-    let act =
-        || Box::new(people::Act::Close { project: 1, task: TASK, grace: None, reason: Box::from(b"close".as_slice()) });
+    let act = |reply| {
+        Box::new(Act::one(
+            Actor::Deployment { connector: DECLARER, key: KEY, reply },
+            ApplicationScope::Project(1),
+            Op::Close { task: TASK, grace: None, reason: Box::from(b"close".as_slice()) },
+        ))
+    };
     let old = crate::step(
         &mut core,
         &env,
-        Event::Act { reply_to: ReplyTo::new(OWNER), connector: DECLARER.0, key: KEY, act: act(), carried: None },
+        Event::Act { act: act(Some(ReplyTo::new(OWNER))), carrying: None, models: Box::new([]) },
     );
     let mut expected = None;
     for request in &old {
@@ -309,7 +319,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     if let people::Outcome::Again(_) | people::Outcome::Refused(_) = expected {
         panic!("act was refused: {expected:?}");
     }
-    let input = In::Connector(DECLARER, Up::Act { key: KEY, act: act(), carried: None });
+    let input = In::Connector(DECLARER, Up::Act { act: act(None), carried: None });
     assert!(input.new_work());
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
@@ -528,11 +538,7 @@ fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
 #[test]
 fn the_core_settles_subscriptions_after_any_connector_notification() {
     const UNSUBSCRIBE: crate::CallKey = crate::CallKey { position: 1, ..CALL };
-    let subscribe = |kind| Event::NamedAction {
-        to: ReplyTo::new(OWNER),
-        key: CALL,
-        action: crate::NamedAction::Subscribe { kind },
-    };
+    let subscribe = |kind| Event::run_act(CALL, ReplyTo::new(OWNER), 1, ops::Op::Subscribe { kind }, None);
     for (call, subscribed, unsubscribed) in [
         (
             Event::SubscribeTopic {
@@ -553,11 +559,13 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
         (subscribe(tasks::SubscriptionKind::Timer { at: fixtures::TASK_ALARM_AT, period: None }), None, None),
     ] {
         let (mut engine, env) = engine_with_subscribing_run();
-        let unsubscribe = Event::NamedAction {
-            to: ReplyTo::new(OWNER),
-            key: UNSUBSCRIBE,
-            action: crate::NamedAction::Unsubscribe { subscription: SUBSCRIPTION },
-        };
+        let unsubscribe = Event::run_act(
+            UNSUBSCRIBE,
+            ReplyTo::new(OWNER),
+            1,
+            ops::Op::Unsubscribe { subscription: SUBSCRIPTION },
+            None,
+        );
         for (call, key, ask, part) in [
             (call, CALL, subscribed, crate::CallPart::Subscribed { subscription: SUBSCRIPTION }),
             (unsubscribe, UNSUBSCRIBE, unsubscribed, crate::CallPart::Unsubscribed),
@@ -573,7 +581,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
 
 #[test]
 fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
-    use crate::routing::{Work, run::calls::named_action};
+    use crate::routing::{Work, run::calls};
     const WATCHED_TASK: u64 = 2;
     for (kind, ask) in [
         (
@@ -585,8 +593,9 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
         let (mut engine, env) = engine_with_subscribing_run();
         let core = engine.core_mut();
         let mut work = Queue::uncapped();
-        let requests =
-            named_action(core, &env, &mut work, ReplyTo::new(OWNER), CALL, crate::NamedAction::Subscribe { kind });
+        let event = core.run_act(CALL, ReplyTo::new(OWNER), ops::Op::Subscribe { kind }, None).expect("run task");
+        let Event::Act { act, carrying, models } = event else { panic!("run act") };
+        let requests = calls::act(core, &env, &mut work, *act, carrying, &models);
         let Some(Work::Event(Event::Tasks(tasks::Event::Subscribe { reply_to, .. }))) = work.pop() else {
             panic!("a task subscription was routed: {requests:?}");
         };

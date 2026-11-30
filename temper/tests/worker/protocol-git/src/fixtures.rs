@@ -89,6 +89,7 @@ fn scenario(op: git::Op, cases: &[&str], expected: Expected) -> Scenario {
         | git::Op::Counts { at, .. }
         | git::Op::Point { at, .. }
         | git::Op::CheckOut { at, .. }
+        | git::Op::Contents { at, .. }
         | git::Op::Merge { at, .. }
         | git::Op::Commit { at, .. }
         | git::Op::Reset { at, .. } => Some(at),
@@ -206,7 +207,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
         (
             "merge",
             scenario(
-                git::Op::Merge { at: at(), theirs: TWO, identity: 1, account: None },
+                git::Op::Merge { at: at(), theirs: TWO, trees: None, identity: 1, account: None },
                 &["merge-clean"],
                 Expected::done(git::Done::Merged),
             ),
@@ -249,7 +250,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
 }
 fn merge_conflict() -> Scenario {
     let mut scenario = scenario(
-        git::Op::Merge { at: at(), theirs: TWO, identity: 1, account: None },
+        git::Op::Merge { at: at(), theirs: TWO, trees: None, identity: 1, account: None },
         &["merge-conflict", "merge-conflict-2"],
         Expected::done(git::Done::Conflicted { files: Box::new([Box::from(&b"conflict.txt"[..])]), cut: false }),
     );

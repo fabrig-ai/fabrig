@@ -29,8 +29,8 @@ fn full_people_answers_reach_the_carried_clients_outcome_with_facts() {
         .rows
         .values()
         .find_map(|row| {
-            if let root::Record::Core(core::Record::People(people::Stored::Answer { ask, at, .. })) = row
-                && matches!(ask.as_ref(), people::Ask::Create { .. })
+            if let root::Record::Core(core::Record::People(people::Stored::Answer { intent, at, .. })) = row
+                && matches!(intent.single(), Some(jig_domain_contract::ops::Op::Create { .. }))
             {
                 Some(*at)
             } else {
@@ -47,7 +47,10 @@ fn full_people_answers_reach_the_carried_clients_outcome_with_facts() {
         &mut world,
         sign_in,
         FILL_KEY,
-        people::Ask::Stop { project: 1, task: u64::MAX, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: u64::MAX, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     let mut peer = Peer::started(&real_core_settings());
     let bearer = bearer(&mut peer, world.sign_in.expect("member"), PARTY);

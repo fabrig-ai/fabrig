@@ -15,14 +15,24 @@ const CANCEL_MEMBER: u8 = 104;
 const CANCEL_PREPARE: u8 = 105;
 
 pub(crate) fn stop(world: &mut World, key: u8, task: u64) {
-    person(world, key, people::Ask::Stop { project: PROJECT, task, reason: b"Park the task".as_slice().into() });
+    person(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Stop { task, reason: b"Park the task".as_slice().into() },
+        ),
+    );
 }
 
 pub(crate) fn cancel(world: &mut World, key: u8, task: u64) {
     person(
         world,
         key,
-        people::Ask::Cancel { project: PROJECT, task, reason: b"Withdraw the task".as_slice().into(), grace: None },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Cancel { task, reason: b"Withdraw the task".as_slice().into(), grace: None },
+        ),
     );
 }
 

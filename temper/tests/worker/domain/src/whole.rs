@@ -21,6 +21,7 @@ use crate::protocol;
 
 pub mod close;
 pub mod faults;
+pub mod head;
 pub mod jobs;
 pub mod merge;
 pub mod orders;
@@ -304,6 +305,8 @@ impl World {
             Request::EncodeGuides { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. } => {
                 panic!("unscripted request")

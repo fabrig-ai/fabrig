@@ -7,10 +7,6 @@
 - **Not yet:** 1 and 2: `upgrade --check` has no per-job timing: each `Event::Ran` job line ends `time unavailable` (`temper-engine-shell/src/upgrade/report.rs`). The whole rehearsal/tool time is printed separately.
 
 
-- **Not yet:** 1, 4 and 5: `temper-service`'s worker half is its `worker` feature, which `temper-worker-shell`, the box and the worlds switch on, so `temper-worker`'s closure holds the engine's domain, `temper-engine-smith` and `temper-box-machine` as its row's exceptions, and the rows exclude neither `temper-service` nor, from the worker, `temper-forge-setup` and `temper-protocol-records-forge` (`services.status.md`)
-
-- **Not yet:** 4: the closures are held by two tests of two shapes, `tests/boundary/tests/binaries.rs` the engine's row alone, the agent's in a second file; the client's and the worker's have no row, and the client links `jig-protocol-accounts` through `crates/temper-client-shell-cli/Cargo.toml`, which no code of it uses
-
 - **Not yet:** the whole document: the restored-forge link gap remains `../domain/root-restart.status.md`, 1.1.  the deferred setup-close gap remains `service-routing.status.md`, 1.
 
 - **Departs:** the whole document: the group-file departure remains `forge/engine.status.md`, 2 and 8.  the source-name admission departure remains `service-routing.status.md`, 1 and 2.  the retired cluster-description departure remains `cluster.status.md`, 5 and 6.
@@ -28,7 +24,7 @@ the forge's commands are `temper-engine-shell`'s, which the box's
 `temper-box` runs too, under its own name and with its worker's half
 (`crates/temper-box-shell/src/worker_half.rs`). `temper-engine` links
 the engine's service alone, where a start of any shape but an engine
-alone is refused. `tests/boundary/tests/binaries.rs` holds `temper-engine`'s
+alone is refused. `tests/boundary/tests/repository/binaries.rs` holds `temper-engine`'s
 row: the worker's domain and smith's agent excluded, but its four named
 exceptions (1). It also holds the box's machine, `temper-box-machine`, and the
 fakes' crates, `temper-fake` with skein's fake forge, LLM and OAuth

@@ -18,7 +18,9 @@ forge runs on its records are `effects.md`, section 2.
   entry looked at once. Neither waits for the other (section 2).
 - **It reports each half,** and it has **caught up** once both have
   ended. Nothing bounds it: a forge that stays down keeps catching up
-  while the engine serves.
+  while the engine serves. A procedure waiting on it is bounded by what
+  it waits behind: the forge's outage while there is one, else the step
+  figure from the start (`waits.md`, 2).
 - **A write waits for the restored entries on its lane** and nothing
   else: writes on other lanes go ahead (section 3).
 - **A decision on a forge fact** is made on its own read, or waits for
@@ -97,7 +99,12 @@ forge runs on its records are `effects.md`, section 2.
   retrying, each as its owner's rule says (skein's `forge/client.md`, 4.2, and `forge/client-effects.md`, 1.5
   ); a read rate-limited at every attempt keeps its pass
   open. None of it holds the engine: only the procedures and writes
-  that wait on it, as `catching-up.md`, sections 3 and 4 say.
+  that wait on it, as `catching-up.md`, sections 3 and 4 say. Each such
+  procedure's wait has a bound (2026-11-29, `waits.md`, 2, *Waiting on
+  the fresh reads*): while its forge is in an outage (`keeping-up.md`,
+  5) the wait names the outage, which shows its own age, and once the
+  forge answers it holds at the step figure from the start if its reads
+  still haven't come.
 
 ## 3. Writes while it catches up
 
@@ -131,7 +138,8 @@ A decision that judges a forge fact after a restart is made on one of:
   of a repository before that repository's reads are in, and is woken
   as they come in (section 2). Where the table says **the forge's**
   fresh reads, the fact spans the forge, and the procedure waits for
-  `fresh_reads_in`;
+  `fresh_reads_in`. A change's and a landing's wait on them is reported
+  and bounded as `waits.md`, 2 has it;
 - **its entries:** a procedure whose restored state names entries of
   its own waits for each one's first look, its outcome or its find's
   answer, as it waits for any entry's outcome: a find that finds nothing

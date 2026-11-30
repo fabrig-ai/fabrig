@@ -69,14 +69,25 @@ fn goal(world: &mut World, key: u8, words: &[u8]) -> engine::Assignment {
     run
 }
 
-fn person(world: &mut World, key: u8, ask: people::Ask) {
+fn person(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
     tiers::sign_in(world);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
 }
@@ -85,23 +96,27 @@ fn wait_on(world: &mut World, task: u64, latch: u64) {
     person(
         world,
         u8::try_from(100 + task).expect("small task"),
-        people::Ask::Amend {
-            project: 1,
-            task,
-            revision: live_task(world, task).revisions.spec,
-            release: None,
-            amendment: people::Amendment {
-                tracked: None,
-                addressed: None,
-                instructions: None,
-                spec: None,
-                wake: None,
-                dependencies: Some(Box::new([latch])),
-                authority: None,
-                llm: None,
-                reason: b"Ready together".as_slice().into(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task,
+                revision: live_task(world, task).revisions.spec,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: None,
+                        addressed: None,
+                        instructions: None,
+                        spec: None,
+                        wake: None,
+                        dependencies: Some(Box::new([latch])),
+                        authority: None,
+                        llm: None,
+                        reason: b"Ready together".as_slice().into(),
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     assert_eq!(live_task(world, task).waiting_on.as_ref(), [latch]);
 }
@@ -167,12 +182,14 @@ fn release(world: &mut World, latch: u64, revision: u64) {
     person(
         world,
         120,
-        people::Ask::AnswerPerson {
-            project: 1,
-            task: latch,
-            revision,
-            result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::AnswerPerson {
+                task: latch,
+                revision,
+                result: people::PersonResult::Report { words: b"Ready together".as_slice().into() },
+            },
+        ),
     );
 }
 
@@ -315,4 +332,60 @@ fn two_goals_land_in_one_green_turn() {
     assert!(gate.blocking);
     let forge_top::GateProof::Passed(proof) = &gate.proof else { panic!("passed gate proof: {gate:?}") };
     assert_eq!(proof.id, run.id);
+}
+
+#[test]
+fn a_ways_share_splits_three_ready_changes_across_two_turns() {
+    use super::super::{goal_branch, goal_closes, reviews, ways, work};
+    const BATCH: u16 = 3; // All three changes fit in the project batch, but only two in the way's share.
+    const HEAD_FILES: u32 = 16; // Room for the repository method and every change's own path.
+    const TURNS: [usize; 2] = [2, 1]; // The way's at_most of two leaves one for the next landing.
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    limits.forge.landing_members = u32::from(BATCH);
+    limits.forge.resources_per_task = u32::from(BATCH) + 1; // Prefixes plus main.
+    let world = World::configured_stock_turn_with(
+        &goal_branch::stock_defaults(),
+        &stock::box_model(),
+        &limits,
+        StoryLimits { batch: Some(BATCH), forge_files: Some(HEAD_FILES), ..StoryLimits::default() },
+    )
+    .with_landing_deployment(Box::new([]))
+    .with_landing_held(true);
+    let mut world = work::sharing_method(world);
+    let spend = world.root.core().authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
+
+    let changes = [(101, b"first".as_slice()), (102, b"second"), (103, b"third")].map(|(key, path)| {
+        let task = work::start_sharing_change(&mut world, key, path, None);
+        let producer = reviews::producer_for(&mut world, task);
+        ways::produce(&mut world, task, &producer, &[(path, b"fixed")], raw::Check::Passed);
+        task
+    });
+    for _ in 0..PAIR_TICKS {
+        if batch_waiting(&world, &changes) {
+            break;
+        }
+        world.tick();
+    }
+    assert!(batch_waiting(&world, &changes), "all three changes wait before forming");
+    world.release_landings();
+    for _ in 0..PAIR_TICKS {
+        restarts::tick(&mut world);
+        if changes.iter().all(|task| ended(&world, *task))
+            && landing_rows(&world).iter().all(|row| ended(&world, row.landing.task))
+        {
+            break;
+        }
+    }
+    let landings = landing_rows(&world);
+    assert_eq!(landings.len(), TURNS.len(), "two turns: {landings:?}");
+    let mut landed = Vec::new();
+    for (row, size) in landings.iter().zip(TURNS) {
+        assert_eq!(row.landing.phase, forge_top::LandingPhase::Landed);
+        assert_eq!(row.landing.members.len(), size);
+        landed.extend(row.landing.members.iter().map(|member| member.change));
+    }
+    landed.sort_unstable();
+    assert_eq!(landed, changes);
+    world.close();
 }

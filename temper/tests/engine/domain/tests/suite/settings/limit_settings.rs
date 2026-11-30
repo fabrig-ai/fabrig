@@ -77,18 +77,24 @@ fn limit_setting_words_wait_for_durability_and_snapshot_both_kinds_once() {
             }
         })
         .expect("owner's proposal");
-    driver.send(Event::Party(PartyInput::Ask {
-        reply_to: ReplyTo::new(Token::new(74)),
-        sign_in: driver.session(),
-        key: [74; 16],
+    driver.send(Event::Party(PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(74)),
+                sign_in: driver.session(),
+                key: [74; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Party(1),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        ask: people::Ask::DecideProposal {
-            project: 0,
-            proposer: people::Proposer::Party(1),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     word(&mut driver, 4, &[], &overrides(b"forge.entries", 16));

@@ -101,14 +101,13 @@ impl Domain {
                         });
                     }
                     // Only successful roster asks retain their members as required references.
-                    link_roster(self, &mut missing, source, &answer.ask);
+                    link_roster(self, &mut missing, source, &answer.intent);
                 }
                 OutcomeFamily::Again(_)
                 | OutcomeFamily::SignedOut
                 | OutcomeFamily::ServiceReissued
                 | OutcomeFamily::Compound
                 | OutcomeFamily::Refused
-                | OutcomeFamily::CompoundRefused
                 | OutcomeFamily::ProjectMade(_)
                 | OutcomeFamily::Settled => {}
             }
@@ -191,8 +190,8 @@ fn discarded(domain: &Domain, limits: &Limits, record: &Stored) -> bool {
     let at = domain.start_at.expect("start captured its wall");
     match record {
         Stored::SignIn { expires, .. } => *expires <= at,
-        Stored::Answer { ask, at: saved, .. } => {
-            !super::requests::reserves_answer(ask) || answer_expiry(*saved, limits) <= at
+        Stored::Answer { intent, at: saved, .. } => {
+            !super::requests::reserves_answer(intent) || answer_expiry(*saved, limits) <= at
         }
         Stored::Acted { at: saved, .. } => answer_expiry(*saved, limits) <= at,
         Stored::Deletion { .. }
@@ -252,10 +251,10 @@ pub(super) fn load(domain: &mut Domain, env: &Env<Limits>, record: Stored, out: 
         Stored::ReadConversation { party, task, through } => {
             domain.conversations_seen.insert((party, task), through).expect("read fit checked");
         }
-        Stored::Answer { key, ask, models, outcome, at } => {
+        Stored::Answer { key, intent, models, outcome, at } => {
             domain
                 .answers
-                .insert(key, Answered { ask: *ask, models, outcome, at, due: Time::ZERO })
+                .insert(key, Answered { intent: *intent, models, outcome, at, due: Time::ZERO })
                 .expect("answer fit checked");
         }
         Stored::Acted { key, act, outcome, at } => super::acts::load(domain, key, act, outcome, at),
@@ -263,8 +262,8 @@ pub(super) fn load(domain: &mut Domain, env: &Env<Limits>, record: Stored, out: 
     }
 }
 
-fn link_roster(domain: &Domain, missing: &mut Option<RestoreFailure>, source: Key, ask: &crate::Ask) {
-    if let Some((_, holdings)) = ask.roster() {
+fn link_roster(domain: &Domain, missing: &mut Option<RestoreFailure>, source: Key, intent: &crate::PartyIntent) {
+    if let Some((_, holdings)) = intent.roster() {
         for holding in holdings {
             link(domain, missing, source, holding.person);
         }
@@ -320,9 +319,9 @@ fn fits(domain: &Domain, env: &Env<Limits>, record: &Stored) -> Result<(), crate
                 domain.conversations_seen.capacity(),
             )
         }
-        Stored::Answer { key: request, ask, models, outcome, .. } => {
+        Stored::Answer { key: request, intent, models, outcome, .. } => {
             assert!(!domain.answers.contains_key(request), "duplicate {key:?}");
-            fit::ask(&key, &env.limits, ask)?;
+            fit::intent(&key, &env.limits, intent)?;
             fit::models(&key, models)?;
             fit::outcome(&key, &env.limits, outcome)?;
             fit::occupancy(&key, RestoreBound::Requests, domain.answers.len(), domain.acted.len(), env.limits.requests)

@@ -1,6 +1,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -55,11 +56,12 @@ fn a_runs_delegate_is_refused_a_model_outside_its_charter() {
     let mut world = two_charter_world(158);
     let before = task_records(&world);
     let member = research_on_first_charter(&world);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9001)),
-        key: world.call_key(1),
-        batch: Box::new([member]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9001)),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) },
+        None,
+    ));
     assert!(matches!(
         &world.answers.last().expect("delegation answered").2,
         core::CallPart::DelegationRefused(tasks::Problem {
@@ -86,7 +88,10 @@ fn a_partys_create_is_refused_a_model_outside_its_charter() {
         &mut world,
         sign_in,
         92,
-        people::Ask::Create { project: 1, batch: Box::new([member]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
     );
     jig_core_world::fixtures::refusal(&world, people::Refusal::Llm { model: 1, why: people::LlmWhy::Charter });
     assert_eq!(task_records(&world), before, "the refused Create writes no task records");
@@ -106,7 +111,12 @@ fn a_procedure_hears_its_step_refused_for_a_model_outside_its_charter() {
         &mut world,
         sign_in,
         93,
-        people::Ask::Create { project: 1, batch: Box::new([procedure]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([procedure])),
+            },
+        ),
     );
     let (step, connector, code, context) = world.procedure_inputs.last().expect("procedure started");
     let (task, step, connector, code) = (context.task, *step, *connector, u32::from(*code));
@@ -300,19 +310,29 @@ fn rejoin(world: &mut World) {
 }
 
 fn set_goal(world: &mut World, charter: u32) {
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::goal(
+                world,
+                1,
+                b"Research this goal".as_slice().into(),
+                people::TaskExecutor::Agent { charter },
+                jig_test_profile::fixtures::Goal { budget: 20, priority: 1, ..Default::default() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9000)),
+                    sign_in: world.sign_in.expect("signed in party"),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9000)),
-        sign_in: world.sign_in.expect("signed in party"),
-        key: [31; 16],
-        ask: jig_core_world::fixtures::goal(
-            world,
-            1,
-            b"Research this goal".as_slice().into(),
-            people::TaskExecutor::Agent { charter },
-            jig_test_profile::fixtures::Goal { budget: 20, priority: 1, ..Default::default() },
-        ),
-    })));
+    }));
 }
 
 #[test]
@@ -338,12 +358,13 @@ fn a_goal_naming_an_unoffered_charter_is_refused_not_offered() {
     let (config, limits) = jig_test_profile::two_charters(145);
     let mut world = World::new(Setup { seed: 145, configuration: Some(config), limits, ..Setup::default() });
     set_goal(&mut world, 9);
-    assert!(
-        world.people_answers.iter().any(|reply| matches!(
-            reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotOffered))
-        ))
-    );
+    assert!(world.people_answers.iter().any(|reply| matches!(
+        reply,
+        people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::NotOffered)
+        }))
+    )));
 }
 
 fn host_world(seed: u64, kinds: jig_domain_fleet::Kinds) -> World {
@@ -570,8 +591,10 @@ fn wake_world(seed: u64) -> World {
     let (mut configuration, limits) = jig_core_world::world::fixture(seed, false);
     configuration.core.defaults.charters[0].wake = coordinator_wake();
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
-    let people::Ask::Create { project, mut batch } =
-        jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate".as_slice().into())
+    let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("initial chat")
     };
@@ -580,7 +603,10 @@ fn wake_world(seed: u64) -> World {
         seed,
         configuration: Some(configuration),
         limits,
-        initial: Some(people::Ask::Create { project, batch }),
+        initial: Some(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
         ..Setup::default()
     })
 }
@@ -641,7 +667,10 @@ fn a_procedure_naming_no_wake_takes_the_default() {
         &mut world,
         sign_in,
         91,
-        people::Ask::Create { project: 1, batch: Box::new([member]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+        ),
     );
     let (_, _, _, context) = world.procedure_inputs.last().expect("procedure created");
     assert_eq!(task_wake(&world, context.task), tasks::WakePolicy::DEFAULT);

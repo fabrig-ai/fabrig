@@ -52,12 +52,19 @@ impl Tui {
         let engine = &mut world.front().engine;
         engine.sign_in();
         engine.settle();
-        engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+        engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2_000)),
+                    sign_in: engine.session(),
+                    key: [42; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Rename { name: "Hello".into() },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(2_000)),
-            sign_in: engine.session(),
-            key: [42; 16],
-            ask: jig_domain_people::Ask::Rename { project: 1, name: "Hello".into() },
+            kinds: Box::new([]),
         }));
         engine.settle();
         let mut tui = Self::start(world, who, None);

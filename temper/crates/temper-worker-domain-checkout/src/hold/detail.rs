@@ -63,6 +63,7 @@ pub(super) fn preparation_detail(
             },
             Some(repository),
         ),
+        PrepareStep::Head { repository, step } => (step.label(), Some(repository)),
         PrepareStep::Unkeep => (b"consume kept workspace", None),
         PrepareStep::CompareKept { repository } => (b"compare saved workspace", Some(repository)),
         PrepareStep::Reds { .. } | PrepareStep::Pack { .. } | PrepareStep::Mark | PrepareStep::Marked => {
@@ -90,9 +91,10 @@ pub(super) fn preparation_detail(
         PrepareStep::FetchBase { repository, .. } => (b"fetch base", Some(repository)),
         PrepareStep::PointBase { repository, .. } => (b"point base", Some(repository)),
         PrepareStep::CheckOutMerge { repository, .. } => (b"check out merge", Some(repository)),
+        PrepareStep::PreMerge { repository, phase } => (phase.operation(), Some(repository)),
         PrepareStep::CompareBase { repository, .. } => (b"compare base", Some(repository)),
         PrepareStep::CompareHead { repository, .. } => (b"compare head", Some(repository)),
-        PrepareStep::Merge { repository, theirs, head: Some(_) } if conflicted => {
+        PrepareStep::Merge { repository, theirs, head: Some(_), .. } if conflicted => {
             conflict_head = Some((repository, theirs));
             (b"merge", Some(repository))
         }
@@ -146,6 +148,7 @@ pub(super) fn preparation_detail(
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }
+            | Start::Head { .. }
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

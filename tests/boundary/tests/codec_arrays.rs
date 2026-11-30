@@ -1,58 +1,8 @@
 //! Generated codecs name widths, not schema counts (temper's draft/archive/codec-shape.md, 6.1).
 
-use std::{fs, path::Path, process::Command};
+use std::{fs, process::Command};
 
-use syn::visit::Visit;
-
-#[derive(Default)]
-struct CountedArrays(usize);
-
-impl<'ast> Visit<'ast> for CountedArrays {
-    fn visit_type_array(&mut self, array: &'ast syn::TypeArray) {
-        let fixed_bytes = if let syn::Type::Path(element) = array.elem.as_ref() {
-            element.qself.is_none() && element.path.is_ident("u8")
-        } else {
-            false
-        };
-        if !fixed_bytes {
-            self.0 += 1;
-        }
-        syn::visit::visit_type_array(self, array);
-    }
-}
-
-fn counted_arrays(source: &str) -> usize {
-    if !fabrig_boundary::may_have_counted_arrays(source) {
-        return 0;
-    }
-    let source = syn::parse_file(source).expect("codec source is valid Rust");
-    let mut arrays = CountedArrays::default();
-    arrays.visit_file(&source);
-    arrays.0
-}
-
-fn findings(root: &Path) -> Vec<String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["ls-files", "-z", "--", "*.rs"])
-        .output()
-        .expect("list tracked codecs");
-    assert!(output.status.success(), "git ls-files: {}: {}", output.status, String::from_utf8_lossy(&output.stderr));
-    let mut failures = Vec::new();
-    for raw in output.stdout.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-        let path = std::str::from_utf8(raw).expect("tracked path is UTF-8");
-        if path.contains("/src/generated/") || path.starts_with("skein/tests/codec/src/") {
-            let source = fs::read_to_string(root.join(path)).unwrap_or_else(|why| panic!("{path}: {why}"));
-            let count = counted_arrays(&source);
-            if count != 0 {
-                failures
-                    .push(format!("{path}: {count} array types count schema items; only [u8; N] widths are permitted"));
-            }
-        }
-    }
-    failures
-}
+use fabrig_boundary::codec_arrays::{counted_arrays, findings, parsed_counted_arrays};
 
 #[test]
 fn only_fixed_byte_array_types_are_permitted() {
@@ -81,19 +31,16 @@ fn the_prefilter_keeps_every_counted_array_candidate() {
         ("#[expect(clippy::too_many_lines, reason = \"[bool; 4]\")] fn fine() {}", false),
     ] {
         let parsed = syn::parse_file(source).expect("prefilter fixture is Rust");
-        let mut arrays = CountedArrays::default();
-        arrays.visit_file(&parsed);
+        let arrays = parsed_counted_arrays(&parsed);
         let candidate = fabrig_boundary::may_have_counted_arrays(source);
         assert_eq!(candidate, expected, "{source}");
-        assert_eq!(counted_arrays(source), arrays.0, "{source}");
+        assert_eq!(counted_arrays(source), arrays, "{source}");
     }
 }
 
 #[test]
 fn the_check_reads_tracked_generated_modules_and_skein_codec_fixtures() {
-    let base = skein_scratch::paths::workspace().join("target");
-    fs::create_dir_all(&base).expect("scratch parent within the checkout");
-    let scratch = skein_scratch::Scratch::new_in(&base, "codec-arrays");
+    let scratch = skein_scratch::Scratch::new("codec-arrays");
     let root = scratch.path();
     let tracked = [
         ("one/src/generated/codec.rs", "struct Bad { flags: [bool; 4] }"),
@@ -118,10 +65,4 @@ fn the_check_reads_tracked_generated_modules_and_skein_codec_fixtures() {
     for path in tracked.iter().take(3).map(|(path, _)| path) {
         assert!(failures.iter().any(|failure| failure.starts_with(path)), "{path}: {failures:?}");
     }
-}
-
-#[test]
-fn generated_codecs_name_no_array_counts() {
-    let failures = findings(&skein_scratch::paths::workspace());
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

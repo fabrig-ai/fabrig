@@ -13,6 +13,7 @@ use crate::{
 };
 use core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -586,14 +587,15 @@ fn a_decoded_action_is_decided_and_relayed_once() {
             attempt,
             b"n1",
             true,
-            host::Decoded::Action {
+            host::Decoded::Act {
                 completion: 1,
                 position: 0,
-                action: crate::NamedAction::Message {
-                    target: 1,
+                op: Box::new(ops::Op::Message {
+                    task: 1,
                     kind: tasks::MessageKind::Words,
                     words: b"hello".as_slice().into(),
-                },
+                }),
+                carrying: None,
             },
         ),
     );

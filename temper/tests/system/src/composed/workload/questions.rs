@@ -45,23 +45,27 @@ impl World {
             self.workload.as_mut().expect("workload").widened.insert(task);
             self.workload_enqueue(
                 party,
-                people::Ask::Amend {
-                    project: 1,
-                    task,
-                    revision,
-                    release: None,
-                    amendment: people::Amendment {
-                        tracked: None,
-                        addressed: None,
-                        instructions: None,
-                        spec: None,
-                        wake: None,
-                        dependencies: None,
-                        authority: Some(authority),
-                        llm: None,
-                        reason: b"Permit the workload's one question to its person.".as_slice().into(),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: None,
+                                authority: Some(authority),
+                                llm: None,
+                                reason: b"Permit the workload's one question to its person.".as_slice().into(),
+                            }),
+                            release: None,
+                        },
                     },
-                },
+                ),
             );
         }
     }
@@ -85,12 +89,16 @@ impl World {
             self.workload.as_mut().expect("workload").answered.insert(task);
             self.workload_enqueue(
                 party,
-                people::Ask::AnswerPerson {
-                    project: 1,
-                    task,
-                    revision,
-                    result: people::PersonResult::Report { words: b"Yes, deliver the named files.".as_slice().into() },
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::AnswerPerson {
+                        task,
+                        revision,
+                        result: people::PersonResult::Report {
+                            words: b"Yes, deliver the named files.".as_slice().into(),
+                        },
+                    },
+                ),
             );
         }
     }
@@ -123,23 +131,27 @@ impl World {
             self.workload.as_mut().expect("workload").linked.insert(task);
             self.workload_enqueue(
                 party,
-                people::Ask::Amend {
-                    project: 1,
-                    task,
-                    revision,
-                    release: None,
-                    amendment: people::Amendment {
-                        tracked: None,
-                        addressed: None,
-                        instructions: None,
-                        spec: None,
-                        wake: None,
-                        dependencies: Some(dependencies.into()),
-                        authority: None,
-                        llm: None,
-                        reason: b"Keep the workload's already-landed cross-goal dependency.".as_slice().into(),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: Some(dependencies.into()),
+                                authority: None,
+                                llm: None,
+                                reason: b"Keep the workload's already-landed cross-goal dependency.".as_slice().into(),
+                            }),
+                            release: None,
+                        },
                     },
-                },
+                ),
             );
         }
     }
@@ -169,23 +181,27 @@ impl World {
             self.workload.as_mut().expect("workload").latched.insert(task);
             self.workload_enqueue(
                 goal.party,
-                people::Ask::Amend {
-                    project: 1,
-                    task,
-                    revision,
-                    release: None,
-                    amendment: people::Amendment {
-                        tracked: None,
-                        addressed: None,
-                        instructions: None,
-                        spec: None,
-                        wake: None,
-                        dependencies: Some(dependencies.into()),
-                        authority: None,
-                        llm: None,
-                        reason: b"Make the train's readiness wait on its person latch.".as_slice().into(),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Amend {
+                        task,
+                        revision,
+                        change: jig_domain_contract::ops::Amending::People {
+                            amendment: Box::new(people::Amendment {
+                                tracked: None,
+                                addressed: None,
+                                instructions: None,
+                                spec: None,
+                                wake: None,
+                                dependencies: Some(dependencies.into()),
+                                authority: None,
+                                llm: None,
+                                reason: b"Make the train's readiness wait on its person latch.".as_slice().into(),
+                            }),
+                            release: None,
+                        },
                     },
-                },
+                ),
             );
         }
         let ready = goal.changes.iter().all(|change| {
@@ -200,19 +216,21 @@ impl World {
         if ready && self.workload.as_mut().expect("workload").answered.insert(latch) {
             self.workload_enqueue(
                 goal.party,
-                people::Ask::AnswerPerson {
-                    project: 1,
-                    task: latch,
-                    revision,
-                    result: people::PersonResult::Report {
-                        words: b"The train's members are ready together.".as_slice().into(),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::AnswerPerson {
+                        task: latch,
+                        revision,
+                        result: people::PersonResult::Report {
+                            words: b"The train's members are ready together.".as_slice().into(),
+                        },
                     },
-                },
+                ),
             );
         }
     }
 
-    pub(super) fn workload_enqueue(&mut self, party: Party, ask: people::Ask) {
+    pub(super) fn workload_enqueue(&mut self, party: Party, ask: jig_domain_people::PartyIntent) {
         let story = self.workload.as_mut().expect("workload");
         let number = story.next_reply;
         story.next_reply += 1;
@@ -224,12 +242,23 @@ impl World {
         .expect("party");
         let mut key = [0; 16];
         key[..8].copy_from_slice(&number.to_le_bytes());
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(number)),
+                        sign_in,
+                        key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            reply_to: skein_lib::ReplyTo::new(Token::new(number)),
-            sign_in,
-            key,
-            ask,
+            kinds: Box::new([]),
         }));
     }
 }

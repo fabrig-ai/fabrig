@@ -21,7 +21,7 @@ pub(crate) use members::{Making, Member, make};
 pub(super) use offers::{catalog, ways};
 
 struct Prepared {
-    ask: Box<people::Ask>,
+    ops: Box<people::PartyIntent>,
     description: forge::WorkDescription,
 }
 
@@ -43,7 +43,7 @@ pub(super) fn admitted(
     let project = call.project;
     let prepared = start(domain, env, decision, person, call);
     match prepared {
-        Ok(Prepared { ask, description }) => {
+        Ok(Prepared { ops, description }) => {
             let mut out = Queue::uncapped();
             let ready = domain.forge.work_creation(
                 &crate::translate::environment_forge(env),
@@ -55,7 +55,7 @@ pub(super) fn admitted(
             );
             forge_route::outputs(domain, env, decision, &mut out);
             if ready {
-                domain.work.push(Work::Core(core::Event::ApplicationPart { request: admission.request, ask }));
+                domain.work.push(Work::Core(core::Event::ApplicationPart { request: admission.request, ops }));
             }
         }
         Err(why) => refuse(domain, env, decision, admission, project, why),
@@ -83,7 +83,13 @@ fn start(
             make(domain, env.wall, parent, None, Making { call: &call, requester })?;
         let description = description(domain.engine.core().work(parent).expect("member of a work"), ignored);
         let batch = Box::new([party(delegate, symbols)?]);
-        return Ok(Prepared { ask: Box::new(people::Ask::Delegate { project, task: parent, batch }), description });
+        return Ok(Prepared {
+            ops: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::Delegate { task: parent, batch },
+            )),
+            description,
+        });
     }
     if call.command == Command::Chat
         && let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, project)
@@ -100,7 +106,12 @@ fn start(
     let Member { delegate, symbols, ignored } = root_member(domain, env, decision, requester, &call, selection)?;
     let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
     Ok(Prepared {
-        ask: Box::new(people::Ask::Create { project, batch: Box::new([party(delegate, symbols)?]) }),
+        ops: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([party(delegate, symbols)?])),
+            },
+        )),
         description,
     })
 }
@@ -129,7 +140,7 @@ fn root_member(
     let chat = call.command == Command::Chat;
     let resolved = resolution(domain, env, decision, call.project, selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    if call.values.priority.is_some() && recipe.template.tracked.is_none() {
+    if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
         if chat {
             return Err(words(b"--priority: the chat isn't tracked; only tracked work has a priority"));
         }

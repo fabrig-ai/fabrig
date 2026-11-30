@@ -9,7 +9,7 @@ import sys
 
 
 LIST = 'tools/outward/names.txt'
-OWN = 'tests/boundary/tests/outward.rs'
+OWN = ('tests/boundary/tests/outward.rs', 'tests/boundary/tests/repository/outward.rs')
 WORD = rb'[a-z0-9_]'
 
 
@@ -40,7 +40,7 @@ def names(text):
 
 def left_out(path):
     parts = path.split('/')
-    return path in (LIST, OWN) or (len(parts) >= 5 and parts[1:3] == ['docs', 'plan'])
+    return path in (LIST, *OWN) or (len(parts) >= 5 and parts[1:3] == ['docs', 'plan'])
 
 
 def scan(pattern, prefilter, paths=None):

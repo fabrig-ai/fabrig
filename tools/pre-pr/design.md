@@ -8,7 +8,9 @@ its flakes and its results, `temper/docs/design/draft/archive/branch-reds.md`,
 for where its tests sit, `temper/docs/design/draft/archive/focused-pyramid.md`,
 for the failures file, `temper/docs/design/draft/archive/pre-pr-failure-list.md`,
 for the boundary packages and the fuzzy tests, the user's word of 2026-11-15,
-after a landing's gate caught three reds in tests no delivery had run, and,
+after a landing's gate caught three reds in tests no delivery had run, for
+the repository step in the boundary packages' place,
+`temper/docs/design/draft/own-files.md`, 6, and,
 for the failures file's place in the tree and a prose-only delivery's check
 with no build, `temper/docs/design/draft/archive/small-fixes-1116.md`, 1 and 3,
 and, for the budgets it holds where its builder keeps main's ledgers,
@@ -69,8 +71,9 @@ serving fabrig runs the same checked close, whichever path its project's
 `close_job` names. Close builds and tests there, warm with the
 worker's build cache, rather than in a copy. It selects the focused targets
 and helpers of the changed packages and their direct dependents using the
-current package map, with the gate's always-run packages
-(`.config/gate/always.txt`) whenever a code input changed, and every package
+current package map, with the repository step, fabrig-boundary's test
+program `repository` alone (`tools/repository-step/design.md`, 5), whenever
+a code input belongs to a package, and every package
 when an input every package builds with changed (`Cargo.lock`, the root
 manifest, the toolchain, `.cargo/`, `.config/nextest.toml`). A lock that
 moved no package from outside the workspace, or a root manifest that only
@@ -79,11 +82,11 @@ manifests of the crates that use them. Prose reaches
 tests only where `.config/gate/read-by-tests.txt` or the fixture readers
 declare it. It runs the Python suites of changed Python files alone, runs the
 tests through one-process and judges instruction growth at the goal's base
-(section 4.1). Only candidate checks run in the snapshot. The boundary tests that compare landed
-client layouts, retained host-tool contracts, released format fixtures, and
-stored-schema changes require repository history. At landing, those tests read the
-exact destination commit supplied by the gate in `CI_GATE_LANDING_BASE`. Their
-current-tree validators and fixture tests still run.
+(section 4.1). Only candidate checks run in the snapshot. Close omits the
+repository step's three tests that compare landed client layouts, retained
+host-tool contracts and released format fixtures (`tools/repository-step/design.md`, 2).
+At landing, those tests read the exact destination commit supplied by the gate in
+`CI_GATE_LANDING_BASE`. Their current-tree validators and fixture tests still run at close.
 Close reads main's published counts from the checkout's `refs/temper/counts`
 alone, once a run, for its base and its budgets alike, and fetches
 nothing (*Only what its checkout holds*, below). Where the checkout holds
@@ -130,11 +133,11 @@ receipts, this section takes precedence.
   every file under a `docs/` directory select citations and design size
   limits. Declared documentation inputs to tests select both (sections 3
   and 4).
-- **The boundary packages, whatever was selected.** Every delivery that
-  selects either set also tests the boundary packages: `fabrig-boundary`
-  and each package on a `.config/gate/always.txt` line without a prefix,
-  whose tests read files across the tree. A docs-only delivery runs their
-  focused and fuzzy tests beside citations, so a name the outward rule
+- **The repository step, whatever was selected.** Every delivery that
+  selects either set also runs the repository step, fabrig-boundary's test
+  program `repository`, which reads files across the tree
+  (`tools/repository-step/design.md`, 1). A docs-only delivery runs it
+  beside citations, so a name the outward rule
   forbids (`AGENTS.md`, 1) never reaches a pushed branch unchecked
   (section 3), unless it is prose only (below).
 - **Prose only, no build.** A delivery whose every changed path is
@@ -142,7 +145,7 @@ receipts, this section takes precedence.
   as its input (`.config/gate/read-by-tests.txt`,
   `.config/fixture-readers.toml`) runs the outward scan as a text check
   (`tools/outward/design.md`) and citations, and no cargo command at all:
-  the boundary packages' tests read no such file but through the outward
+  the repository step reads no such file but through the outward
   scan, which the text check gives the same verdict as the Rust test
   (section 3).
 - **A binary is a process.** The focused tests, then the fuzzy tests of
@@ -187,8 +190,8 @@ receipts, this section takes precedence.
   pushes, and a failure refuses the push with the check's output
   (`temper/docs/design/domain/forge/branches.md`, 3; smith's domain/run-delivery.md, 1.1).
   The worker pins its checkout's `refs/temper/landing` at g's tip as for a
-  change, so a design delivery runs this check's docs set and the boundary
-  packages' tests, with no check of its own; one of status files and other
+  change, so a design delivery runs this check's docs set and the
+  repository step, with no check of its own; one of status files and other
   prose under `docs/` alone is prose only, and builds nothing.
 - **One hold for the check.** With `TIERS_HOLD` set, the check holds its
   build directory, and the build places its environment admits builds to,
@@ -342,7 +345,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   `skein/scripts/*.sh` (the boundary profile check's
   inputs); each tree's
   `scripts/old_forms.py` and `scripts/old-forms.txt`; and non-docs paths
-  owned by workspace packages or matching a prefixed path reader below.
+  owned by workspace packages.
   Package ownership includes fixtures, generated goldens and build-script
   inputs of any format, without guessing from their extension. The
   tooling directories include the checks' programs, configuration and
@@ -356,17 +359,17 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   classifies inputs here; it does not add package mappings to the
   selection below.
 - **Select the sets before running checks:** code inputs select checks
-  1–4, docs inputs select check 5 and check 4 over the boundary packages
+  1–4, docs inputs select check 5 and check 4 over the repository step
   alone (below), and both select both sets. With neither, no check runs,
-  the boundary packages' tests included. Docs alone read cargo metadata
-  for the boundary packages and nothing else of cargo before check 4. Each
+  the repository step included. Docs alone read cargo metadata
+  for the repository step and nothing else of cargo before check 4. Each
   selected set gets one line naming its checks and a changed input that
   selected it:
   `pre-pr: docs only: citations and design size limits (docs input …)`,
   `pre-pr: code only: format, counted baselines, clippy, focused and fuzzy tests (code input …)`,
   or a line each starting `pre-pr: code and docs:`; then, once, the
-  boundary line, `pre-pr: boundary tests: <packages>`, the boundary
-  packages joined by a space, or `none`. With neither, print
+  boundary line, `pre-pr: boundary tests: fabrig-boundary::repository`,
+  or `none`. With neither, print
   `pre-pr: no code or docs inputs changed`. A prose-only delivery
   (below) prints its own two lines instead of the docs-only line and the
   boundary line.
@@ -374,7 +377,7 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   every changed path, deletions included, ends in `.md` and has a `docs`
   directory component, is prose only. It runs check 5 and check 6 (the
   outward text check, section 4) and nothing else, and reads nothing of
-  cargo: no `cargo metadata`, no boundary packages, no build, no test and
+  cargo: no `cargo metadata`, no repository step, no build, no test and
   no hold (section 4, *The hold*). Its lines, in place of the docs-only
   line and the boundary line:
   `pre-pr: prose only: outward names, citations and design size limits (docs input …)`,
@@ -382,23 +385,24 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
   sets are empty.
   - **Why it needs no test:** a test that reads a Markdown file by path
     or compiles it in declares it (*Declared readers*, above), which makes
-    it a code input; of the boundary packages' tests, only
-    `fabrig-boundary`'s outward scan (`tests/boundary/tests/outward.rs`)
+    it a code input; of the repository step's tests, only
+    the outward scan (`tests/boundary/tests/repository/outward.rs`)
     reads undeclared Markdown under `docs/`, and check 6 gives its verdict
     with no build (`tools/outward/design.md`, 1).
-  - **Why under `docs/`:** `fabrig-boundary`'s `cli_names` test scans
+  - **Why under `docs/`:** the repository step's `cli_names` test scans
     every tracked file outside a `docs/` directory for an environment
     variable's name, Markdown included (a package's README, `AGENTS.md`,
     `DESIGN.md`), and a glob of `read-by-tests.txt` cannot name that set.
     A delivery that changes Markdown outside `docs/` stays docs only, with
-    the boundary packages' tests.
-  - **The declarations it rests on:** each boundary package's test that
-    reads Markdown under `docs/` is declared in
-    `.config/gate/read-by-tests.txt`: among them every tree's
-    `docs/design/cli/*-env.md` and `*-args.md`, which the command-line
-    tools' reference tests compare whole, and
-    `temper/docs/design/testing/qa/setups.md`, whose recipe the QA tool's
-    tests compare. A new test that reads Markdown declares it there
+    the repository step.
+  - **The declarations it rests on:** each test that
+    reads Markdown is declared in
+    `.config/gate/read-by-tests.txt`, wherever the file lies: among them
+    each command-line reference beside its crate's table
+    (`skein/docs/foundation/cli.md`, 8), which its crate's reference test
+    compares whole, and
+    `temper/docs/design/testing/qa/setups.md`, whose recipe block the
+    repository step compares. A new test that reads Markdown declares it there
     (`AGENTS.md`, 2).
 - **The workspace's packages:** `cargo metadata --offline --no-deps
   --format-version 1` at the tree. A member's directory is its
@@ -411,29 +415,31 @@ the same code (`temper/docs/design/protocol/hooks.md`, 5).
 - **Direct dependents (D):** the members outside C one of whose
   `dependencies` entries, of any kind and any target, has a `path` and
   names a member of C by its package name.
-- **Path readers (R):** each `.config/gate/always.txt` line of the form
-  `PACKAGE PATH-PREFIX` whose prefix, as written, starts a changed code input
-  adds its package, where it is a member. A line without a prefix names
-  a boundary package instead (A, below). A line naming no member is
-  skipped and printed.
-- **Boundary packages (A):** `fabrig-boundary`, then the package of each
-  `.config/gate/always.txt` line without a prefix, each where it is a
-  member; one that is not is skipped and printed, `pre-pr: boundary
-  package <name>: not a workspace member, skipped`. Their tests read
-  files of the whole tree by path (the outward rule, a kit's vocabulary),
-  so any change, prose included, can break them: every delivery that
-  selects either set adds them, whatever its inputs, but a prose-only one
-  (above), whose prose they read only through the outward scan. A package
-  on both a prefixed and an unprefixed line is in A.
-- **The lints' set** is C; **the tests' set** is C ∪ D ∪ R ∪ A. Each is
-  ordered by package name and passed as one `-p` per package. A
-  docs-only delivery's C, D and R are empty: its tests' set is A, and a
-  prose-only one's is empty.
-- **No package selected for code:** the lints' set and C ∪ D ∪ R empty,
+- **No path readers:** a package reads only its own files and what the
+  packages it depends on export
+  (`temper/docs/design/draft/own-files.md`, 2), so C and D hold every
+  package a change can break, and no list adds a package that reads
+  another's files by path: a read across packages that remains is the
+  repository step's guard's to count (`tools/repository-step/design.md`, 4).
+- **The repository step (A):** fabrig-boundary's test program
+  `repository` alone, where fabrig-boundary is a member; where it is
+  not, A is empty and `pre-pr: boundary package fabrig-boundary: not a
+  workspace member, skipped` is printed. The step reads files of the
+  whole tree by path (`tools/repository-step/design.md`, 1 and 2), so
+  any change, prose included, can break it: every delivery that selects
+  either set adds it, whatever its inputs, but a prose-only one (above),
+  whose prose it reads only through the outward scan. It adds no
+  dependents, and fabrig-boundary's other test programs, its rules'
+  fixture tests, are selected as any package's are, in C or D.
+- **The lints' set** is C; **the tests' set** is C ∪ D, with A's program
+  beside them. Each is ordered by package name and passed as one `-p`
+  per package. A docs-only delivery's C and D are empty: its tests' set
+  is A, and a prose-only one's is empty.
+- **No package selected for code:** the lints' set and C ∪ D empty,
   code still runs checks 1 and 2, printing `pre-pr: no package changed`,
   and check 4 over A. Docs still run check 5 and check 4 over A when
   selected. Without a base, section 2's fallback remains checks 1 and 2
-  alone, with no boundary packages: selection needs a base.
+  alone, with no repository step: selection needs a base.
 
 ## 4. What it runs
 
@@ -601,7 +607,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    checker warns and holds the document to the limit alone: the deliveries
    into the goal held the mark against their own bases. A docs-only
    delivery runs no formatter, counted baseline or clippy,
-   and check 4 over the boundary packages alone (section 3), before this
+   and check 4 over the repository step alone (section 3), before this
    check. A code-only delivery runs no full citation checker; smith's
    counted `comment:dead_citation` baseline still checks Markdown path
    existence in Rust comments as part of check 2, as before
@@ -617,9 +623,9 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
    - **1:** the scan found a name: one failure, its log the scan's
      output, the verdict's lines (`tools/outward/design.md`, 3). It stands
      for the Rust test the delivery does not run, and is named and keyed
-     as that test's failure would be: `test fabrig-boundary::outward
-     no_file_names_the_lab`, binary id `fabrig-boundary::outward`, name
-     `no_file_names_the_lab`, so that a goal's red naming that test
+     as that test's failure would be: `test fabrig-boundary::repository outward::no_file_names_the_lab`,
+     binary id `fabrig-boundary::repository`, name `outward::no_file_names_the_lab`,
+     so that a goal's red naming that test
      inherits it (section 5) and the failures file keys it as a test
      (section 6);
    - **any other:** a failure of the check itself, `check outward`, its
@@ -1250,11 +1256,12 @@ tree that passed here.
 ## 8. Time
 
 - No `cargo clean` and no whole-workspace run: the sets are what the
-  delivery changed, their direct dependents and the boundary packages, on
+  delivery changed, their direct dependents and the repository step, on
   the checkout's warm target directory.
-- **What the boundary packages and the fuzzy run cost** every delivery
+- **What the repository step and the fuzzy run cost** every delivery
   that selects a set: a docs-only one, which ran citations alone, builds
-  and runs the boundary packages' tests twice, focused then fuzzy, and a
+  and runs the step with the focused profile, whose fuzzy profile selects
+  none of its tests (`tools/repository-step/design.md`, 5), and a
   code delivery adds the fuzzy run of its tests' set. That is the price
   of catching before the push what the landing's gate would catch after
   it (the user, 2026-11-15). Their seconds are on each run's end line; the
@@ -1262,7 +1269,7 @@ tree that passed here.
   in its description. They count against the checks' deadline as every
   check does (below).
 - **A prose-only delivery builds nothing** (section 3): in a checkout
-  with no `target/`, the boundary packages' tests were a cold compile,
+  with no `target/`, the boundary tests were a cold compile,
   and a goal delivering only status files ran past the checks' deadline
   three times (`temper/docs/design/draft/archive/small-fixes-1116.md`, 3). It
   costs citations and the outward text check, which reads each tracked
@@ -1311,7 +1318,7 @@ The target for the entire suite is ten seconds.
 ## 10. Later
 
 - **Inputs read by tests** (`.config/gate/read-by-tests.txt`) outside
-  workspace packages and prefixed path readers still map to no package:
+  workspace packages still map to no package:
   they select the code set, but no lint or test package. The landing's CI
   runs their readers.
 - **What no package owns** (the root manifest and lock, a tree's

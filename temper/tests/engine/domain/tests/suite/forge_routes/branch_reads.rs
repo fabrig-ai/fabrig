@@ -182,7 +182,13 @@ fn both_phases_of_a_branch_file_read_require_resource_authority() {
     let mut world = World::configured(true, true);
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 1, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].authority.grants = Box::new([people::Grant {
         connector: 0,
         kind: 1,
@@ -191,7 +197,14 @@ fn both_phases_of_a_branch_file_read_require_resource_authority() {
             last: people::Last::Exact(b"main".as_slice().into()),
         },
     }]);
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let head = fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"contents", 1)
         .expect("file head");
     let head = translate::commit(head);

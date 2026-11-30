@@ -928,12 +928,19 @@ impl World {
 
     fn close_chat(&mut self, task: u64) {
         self.queue(
-            engine::Event::Party(engine::PartyInput::Ask {
+            engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(103)),
+                        sign_in: self.session.expect("requester signed in"),
+                        key: [6; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Cancel { task, reason: CLOSE_REASON.into(), grace: None },
+                )),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(103)),
-                sign_in: self.session.expect("requester signed in"),
-                key: [6; 16],
-                ask: people::Ask::Cancel { project: 1, task, reason: CLOSE_REASON.into(), grace: None },
+                kinds: Box::new([]),
             }),
             0,
         );
@@ -1087,12 +1094,23 @@ impl World {
                 self.referee.signed_in(&self.store.rows, person, sign_in).expect("durable sign-in");
                 self.session = Some(sign_in);
                 self.queue(
-                    engine::Event::Party(engine::PartyInput::Ask {
+                    engine::Event::Party(engine::PartyInput::Act {
+                        act: Box::new({
+                            let intent = walking_ask(self.story);
+                            jig_domain_contract::ops::Act {
+                                by: jig_domain_contract::ops::Actor::Party {
+                                    reply: ReplyTo::new(Token::new(102)),
+                                    sign_in,
+                                    key: [5; 16],
+                                },
+                                scope: intent.scope,
+                                ops: intent.ops,
+                                compound: intent.compound,
+                            }
+                        }),
+                        carrying: None,
                         models: Box::new([]),
-                        reply_to: ReplyTo::new(Token::new(102)),
-                        sign_in,
-                        key: [5; 16],
-                        ask: walking_ask(self.story),
+                        kinds: Box::new([]),
                     }),
                     0,
                 );
@@ -1332,11 +1350,10 @@ mod tests {
 mod creating;
 pub use creating::{as_report, chat, configured_chat, goal, goal_from};
 
-pub(crate) fn walking_ask(story: Story) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = chat(1, QUESTION) else { unreachable!("walking task template") };
+pub(crate) fn walking_ask(story: Story) -> people::PartyIntent {
+    let ask = chat(1, QUESTION);
     // The report recovery stories exercise a Finite task outside a conversation.
-    batch[0].flags.conversation = story == Story::Chat;
-    people::Ask::Create { project, batch }
+    if story == Story::Chat { ask } else { as_report(ask) }
 }
 
 fn provider_setting() -> jig_domain_core::settings::ProviderSetting {

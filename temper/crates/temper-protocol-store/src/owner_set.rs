@@ -346,6 +346,12 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     keys: &[KeyRange { from: &[crate::keys::COPY], to: &[55] }],
                 },
                 ValueType {
+                    number: 55,
+                    root: "Row",
+                    variant: Some("goal_plan"),
+                    keys: &[KeyRange { from: &[crate::keys::GOAL_PLAN], to: &[56] }],
+                },
+                ValueType {
                     number: 41,
                     root: "Row",
                     variant: Some("history_project"),
@@ -425,7 +431,8 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 Keys { from: &[50], to: &[51], root: "Row" },
                 Keys { from: &[crate::keys::WRITES], to: &[53], root: "Row" },
                 Keys { from: &[crate::keys::DOT_TEMPER_REVISION], to: &[crate::keys::COPY], root: "Row" },
-                Keys { from: &[crate::keys::COPY], to: &[55], root: "Row" },
+                Keys { from: &[crate::keys::COPY], to: &[crate::keys::GOAL_PLAN], root: "Row" },
+                Keys { from: &[crate::keys::GOAL_PLAN], to: &[56], root: "Row" },
                 Keys { from: &[127], to: &[128], root: "Row" },
                 Keys { from: &[128], to: &[129], root: "Row" },
                 Keys { from: &[129], to: &[130], root: "Row" },

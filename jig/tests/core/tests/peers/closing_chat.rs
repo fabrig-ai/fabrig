@@ -3,6 +3,7 @@ use jig_core_world::peers::Peers;
 use jig_core_world::peers::fixture;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -89,16 +90,17 @@ fn fixture_with_delegates() -> (World, root::Config, u64, [u64; 2]) {
     };
     let mut delegates = [0; 2];
     for (index, slot) in delegates.iter_mut().enumerate() {
-        world.send(root::Event::Core(core::Event::Delegate {
-            to: ReplyTo::new(Token::new(70_500 + u64::try_from(index).expect("close story fixture"))),
-            key: core::CallKey {
+        world.send(world.run_act(
+            core::CallKey {
                 task: run.0,
                 attempt: run.1,
                 completion: u32::try_from(index + 1).expect("close story fixture"),
                 position: 0,
             },
-            batch: Box::new([delegate.clone()]),
-        }));
+            ReplyTo::new(Token::new(70_500 + u64::try_from(index).expect("close story fixture"))),
+            ops::Op::Create { batch: ops::Batch::Tasks(Box::new([delegate.clone()])) },
+            None,
+        ));
         let core::CallPart::Delegated(numbers) = &world.answers.last().expect("close story fixture").2 else {
             panic!("delegates admitted: {:?}", world.answers)
         };

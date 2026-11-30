@@ -6,6 +6,7 @@ use jig_core_world::fixtures::{
 use jig_core_world::world::{Setup, World};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -23,7 +24,7 @@ fn root_task(world: &mut World, project: u32, sign_in: u64, role: people::Role, 
     request_root(world, sign_in, request)
 }
 
-fn request_root(world: &mut World, sign_in: u64, request: people::Ask) -> u64 {
+fn request_root(world: &mut World, sign_in: u64, request: jig_domain_people::PartyIntent) -> u64 {
     ask_as(world, sign_in, ROOT_KEY, request);
     let Some(people::Reply::Outcome(people::Outcome::Created { first, last, .. })) = world.people_answers.last() else {
         panic!("root was not created: {:?}", world.people_answers.last());
@@ -41,13 +42,9 @@ fn key(run: (u64, u64), completion: u32) -> core::CallKey {
     core::CallKey { task: run.0, attempt: run.1, completion, position: 0 }
 }
 
-fn call(world: &mut World, run: (u64, u64), completion: u32, action: core::NamedAction) -> core::CallPart {
+fn call(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) -> core::CallPart {
     let key = key(run, completion);
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(CALL + u64::from(completion))),
-        key,
-        action,
-    }));
+    world.send(world.run_act(key, ReplyTo::new(Token::new(CALL + u64::from(completion))), action, None));
     answer(world, key)
 }
 
@@ -66,11 +63,12 @@ fn dependent(world: &World, target: u64) -> core::Delegate {
 
 fn refused_delegate(world: &mut World, run: (u64, u64), completion: u32, target: u64) -> tasks::Problem {
     let key = key(run, completion);
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(CALL + u64::from(completion))),
+    world.send(world.run_act(
         key,
-        batch: Box::new([dependent(world, target)]),
-    }));
+        ReplyTo::new(Token::new(CALL + u64::from(completion))),
+        ops::Op::Create { batch: ops::Batch::Tasks(Box::new([dependent(world, target)])) },
+        None,
+    ));
     let core::CallPart::DelegationRefused(problem) = answer(world, key) else {
         panic!("expected a dependency refusal: {:?}", world.answers.last());
     };
@@ -107,8 +105,7 @@ fn a_task_waits_on_another_tree_its_requester_reads() {
     assert_eq!(&*live_row(&world, child).waiting_on, &[prerequisite]);
     assert_eq!(live_row(&world, child).phase, tasks::Phase::Waiting);
     let kind = tasks::SubscriptionKind::Task { target: prerequisite, held: false, result: true };
-    let core::CallPart::Subscribed { subscription } =
-        call(&mut world, requester, 2, core::NamedAction::Subscribe { kind })
+    let core::CallPart::Subscribed { subscription } = call(&mut world, requester, 2, ops::Op::Subscribe { kind })
     else {
         panic!("watch was not admitted: {:?}", world.answers.last());
     };
@@ -138,16 +135,22 @@ fn watch_fixture() -> (root::Config, root::Limits) {
 
 fn watch(world: &mut World, run: (u64, u64), completion: u32, target: u64, held: bool) -> u64 {
     let kind = tasks::SubscriptionKind::Task { target, held, result: true };
-    let core::CallPart::Subscribed { subscription } =
-        call(world, run, completion, core::NamedAction::Subscribe { kind })
-    else {
+    let core::CallPart::Subscribed { subscription } = call(world, run, completion, ops::Op::Subscribe { kind }) else {
         panic!("watch was not admitted: {:?}", world.answers.last());
     };
     subscription
 }
 
 fn set_roles(world: &mut World, owner: u64, key: u8, holdings: Box<[people::Holding]>) {
-    ask_as(world, owner, key, people::Ask::SetRoles { project: PROJECT, holdings });
+    ask_as(
+        world,
+        owner,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles { holdings },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: PROJECT }))
@@ -176,7 +179,11 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
     let owner = world.sign_in.expect("owner signed in");
     let signed = second_party(&mut world, b"member who watches", people::Role::Member);
     let mut ask = chat_for(&world, PROJECT, people::Role::Member.number(), b"watch the other tree".as_slice().into());
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].wake = Some(people::WakePolicy {
         words: people::WakeRule::Never,
         notices: people::WakeRule::Batch { count: 2, age: Duration::from_secs(60) },
@@ -325,10 +332,12 @@ fn removing_the_tree_requesters_role_removes_new_reading_reach() {
         &mut world,
         owner,
         49,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+            },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -337,7 +346,7 @@ fn removing_the_tree_requesters_role_removes_new_reading_reach() {
     assert_eq!(refused_delegate(&mut world, requester, 1, target).why, tasks::Refusal::Dependencies);
     let kind = tasks::SubscriptionKind::Task { target, held: false, result: true };
     assert!(matches!(
-        call(&mut world, requester, 2, core::NamedAction::Subscribe { kind }),
+        call(&mut world, requester, 2, ops::Op::Subscribe { kind }),
         core::CallPart::SubscriptionRefused(tasks::Problem { why: tasks::Refusal::Reference, .. })
     ));
 }
@@ -361,11 +370,8 @@ fn reading_does_not_grant_a_reference_to_message_or_amend() {
     let mut world = plan_world(12_206);
     let requester = world.assignments[0];
     let target = other_root(&mut world, PROJECT);
-    let message = core::NamedAction::Message {
-        target,
-        kind: tasks::MessageKind::Words,
-        words: b"not a reference".as_slice().into(),
-    };
+    let message =
+        ops::Op::Message { task: target, kind: tasks::MessageKind::Words, words: b"not a reference".as_slice().into() };
     let reply = call(&mut world, requester, 1, message);
     assert!(
         matches!(&reply,
@@ -383,7 +389,16 @@ fn amend(world: &mut World, run: (u64, u64), completion: u32, target: u64, depen
     let mut amendment = unchanged(b"a new prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     let revision = live_row(world, target).revisions.spec;
-    call(world, run, completion, core::NamedAction::Amend { keep_parameters: true, target, revision, amendment })
+    call(
+        world,
+        run,
+        completion,
+        ops::Op::Amend {
+            task: target,
+            revision,
+            change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: true },
+        },
+    )
 }
 
 #[test]

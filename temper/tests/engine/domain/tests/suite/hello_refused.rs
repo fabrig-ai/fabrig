@@ -13,20 +13,33 @@ fn a_charter_set_after_start_refuses_with_its_new_figures() {
     driver.settle();
     let mut charter = walking::charter();
     charter.policy.turns = 9;
-    driver.send(Event::Party(PartyInput::ChangeSettings {
-        kinds: Box::default(),
-        reply_to: ReplyTo::new(Token::new(20)),
-        sign_in: driver.session(),
-        key: [20; 16],
-        digest: [20; 32],
-        change: Box::new(s::Change {
+    driver.send(Event::Party({
+        let change = Box::new(s::Change {
             against: 1,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
             }]),
             running: s::Running::Stays,
-        }),
+        });
+        PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(20)),
+                    sign_in: driver.session(),
+                    key: [20; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [20; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::default(),
+        }
     }));
     driver.settle();
     assert!(

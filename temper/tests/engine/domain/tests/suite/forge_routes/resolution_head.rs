@@ -32,6 +32,10 @@ fn observe(world: &mut World, facts: &mut Vec<engine::Fact>) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn moved_head(conflict: bool) {
     // This producer-created branch is not a requester's held branch: a push
     // without a delegate in its writer slot is drift, even by temper's identity.
@@ -111,12 +115,26 @@ fn moved_head(conflict: bool) {
     assert!(contains(&shown.stdout, b"its branch moved:"));
     assert!(!contains(&shown.stdout, format!("its resolution, task {resolution}, was cancelled").as_bytes()));
     let revision = live_task(&world, change).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(980)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [98; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(980)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [98; 16],
-        ask: people::Ask::Release { project: 1, task: change, revision, again: None },
+        kinds: Box::new([]),
     }));
     if conflict {
         let fresh = fresh_resolution(&mut world, change, resolution, moved_commit);

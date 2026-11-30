@@ -2,8 +2,11 @@
 #![expect(clippy::disallowed_types, clippy::disallowed_methods, reason = "step stories collect and inspect requests")]
 use super::*;
 use jig_domain_contract as contract;
+use jig_domain_core_vocabulary::waits::{AtBound, Unbounded};
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
+use temper_client_protocol_wire::waits::{LANDING_READ, THING_FORGE, THING_FRESH_READS};
 use temper_engine_domain_forge_change as c;
+use temper_engine_domain_forge_landing as policy;
 
 const OTHER: api::Repository = api::Repository { forge: 1, repository: 3 };
 const BRANCH: &[u8] = b"temper/51";
@@ -18,12 +21,15 @@ fn restore(d: &mut Domain, record: Stored) {
 }
 fn watched() -> Domain {
     let mut d = fixtures::connected_domain();
-    for (repository, task) in [(REPO, TASK), (OTHER, OTHER_TASK)] {
-        restore(&mut d, Stored::Repository(Repository { provider: repository, ..adopted() }));
-        restore(&mut d, Stored::Names { task, resources: Box::new([name(repository)]) });
-        restore(&mut d, Stored::BranchHead(BranchHead { name: name(repository), commit: fixtures::HEAD, owned: true }));
-    }
+    watch(&mut d);
     d
+}
+fn watch(d: &mut Domain) {
+    for (repository, task) in [(REPO, TASK), (OTHER, OTHER_TASK)] {
+        restore(d, Stored::Repository(Repository { provider: repository, ..adopted() }));
+        restore(d, Stored::Names { task, resources: Box::new([name(repository)]) });
+        restore(d, Stored::BranchHead(BranchHead { name: name(repository), commit: fixtures::HEAD, owned: true }));
+    }
 }
 fn begin(d: &mut Domain) {
     outputs(d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
@@ -121,7 +127,15 @@ fn no_report(requests: &[Request]) {
     }))));
 }
 fn hold(repository: api::Repository, task: u64) -> Hold {
-    Hold { name: name(repository), task, writer: None, design_writers: Box::new([]), beside: None, drift: None }
+    Hold {
+        name: name(repository),
+        task,
+        writer: None,
+        dot_goal: DotGoal::Unrecorded,
+        design_writers: Box::new([]),
+        beside: None,
+        drift: None,
+    }
 }
 fn release(task: u64) -> ReleaseRow {
     ReleaseRow {
@@ -443,6 +457,134 @@ fn landing_judgement_waits_for_all_member_repositories() {
     held.repository = temper_engine_domain_forge_landing::Repository { forge: REPO.forge, repository: REPO.repository };
     row.landing.members = vec![row.landing.members[0].clone(), held].into_boxed_slice();
     assert_eq!(landing::judge(&d, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]), Some(JudgeVerdict::Wait));
+
+    let (mut restored, _, mut clock) = landing_with_unread_facts(false);
+    let row = restored.landing(LANDING).unwrap().clone();
+    assert_eq!(
+        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]),
+        Some(JudgeVerdict::Wait)
+    );
+    let seen = retry_available(&mut restored, &mut clock, false);
+    assert!(seen.contains(&Request::WakeProcedure { task: LANDING }));
+    assert_eq!(
+        landing::judge(&restored, &row, Criterion::UpToDate, fixtures::HEAD, &evidence, &[]),
+        Some(JudgeVerdict::Met)
+    );
+    assert!(waits::landing::waited(&restored, &clock.limits, LANDING).is_none());
+}
+
+const LANDING: u64 = 61;
+const MERGE: u64 = 91;
+
+fn fresh_report(clock: &Env<Limits>, since: Wall, gap: Duration) -> WaitReport {
+    let at = advanced_wall(since, clock.limits.waits.step.saturating_add(gap));
+    step_wait(LANDING_READ, since, ReportedBound::At { at, then: AtBound::Hold }, &[wait_thing(THING_FRESH_READS, 1)])
+}
+
+fn landing_with_unread_facts(defer: bool) -> (Domain, Env<Limits>, Env<Limits>) {
+    let mut started = env();
+    started.limits.client.read_attempts = 1;
+    started.limits.client.lifetime = started.limits.waits.step.saturating_add(Duration::from_secs(120));
+    let mut d = domain_with_limits(&started.limits);
+    fixtures::connect(&mut d);
+    d.restore_begin_at(&started);
+    watch(&mut d);
+    let mut change = fixtures::opening_row();
+    change.pending = None;
+    change.change.state = c::State::Ready { head: fixtures::HEAD, ready_since: started.wall };
+    restore(&mut d, Stored::Change(Box::new(change)));
+    let mut row = landing_routes::merge_landing_row(false);
+    // On restart, a merge with a kept choice owes its judgement. A manual
+    // record learns the same wait only when authority defers its entry.
+    row.entries = Box::new([LandingEntry {
+        entry: MERGE,
+        member: 0,
+        gate: 0,
+        operation: if defer { Operation::Record } else { Operation::Merge },
+        run: None,
+        preparation: Some(row.landing.preparation),
+        base: Some(fixtures::BASE),
+    }]);
+    if defer {
+        let mut entry = status(MERGE, LANDING);
+        entry.effect.write =
+            Write::Merge { number: 1, head: fixtures::HEAD, how: api::MergeHow::Recorded { commit: fixtures::HEAD } };
+        let pull = fixtures::open_pull();
+        entry.effect.condition = skein_forge_client::Condition::Merge { base: pull.base };
+        // Authority has not handed this entry to the client.
+        landing_routes::admit_turn_merge(&mut d, entry, &pull.head);
+    }
+    restore(&mut d, Stored::Landing(row));
+    let clock = outbox_room::later(&started, Duration::from_secs(3));
+    let mut out = Queue::uncapped();
+    step(&mut d, &clock, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, &mut out);
+    out = Queue::uncapped();
+    step(&mut d, &clock, Event::CatchUp, &mut out);
+    if defer {
+        out = Queue::uncapped();
+        step(&mut d, &clock, Event::DeferLandingMerge { task: LANDING, entry: MERGE }, &mut out);
+        assert!(out.iter().any(|r| *r == Request::Erase { key: Key::Entry(MERGE) }));
+    }
+    let expected = fresh_report(&clock, started.wall, Duration::ZERO);
+    assert_eq!(wait_report(&collected(out), LANDING), Some([expected].as_slice()));
+    (d, started, clock)
+}
+
+#[test]
+fn a_landings_unread_repositories_hold_at_the_step_figure_from_start() {
+    let (mut d, started, clock) = landing_with_unread_facts(false);
+    fresh_reads_hold_at(&mut d, &started, clock, Duration::ZERO);
+}
+
+#[test]
+fn a_deferred_landings_unread_repositories_ride_the_outage() {
+    let (mut d, started, mut clock) = landing_with_unread_facts(true);
+    let (call, _) = fixtures::next_at(&mut d, &clock);
+    let down = collected(fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable)));
+    let expected =
+        step_wait(LANDING_READ, clock.wall, ReportedBound::None(Unbounded::Outage), &[wait_thing(THING_FORGE, 1)]);
+    assert_eq!(wait_report(&down, LANDING), Some([expected].as_slice()));
+
+    let gap = clock.limits.waits.step.saturating_add(Duration::from_secs(1));
+    let out = collected(fixtures::advance(&mut d, &mut clock, gap));
+    assert!(!out.contains(&Request::WakeProcedure { task: LANDING }));
+    assert!(d.landing_hold_words(LANDING).is_none());
+    assert!(d.inspection_landing_stall_wake(LANDING).is_none());
+
+    // The forge answers, but rate limits the still-unread repository.
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    assert!(matches!(op, Op::Read(_)), "the deferred merge never writes");
+    let out = fixtures::answer_at(&mut d, &clock, call, Err(Error::RateLimited { after: clock.limits.waits.step }));
+    assert!(!d.repository_fresh(REPO));
+    let expected = fresh_report(&clock, started.wall, gap);
+    assert_eq!(wait_report(&collected(out), LANDING), Some([expected].as_slice()));
+    fresh_reads_hold_at(&mut d, &started, clock, gap);
+}
+
+fn fresh_reads_hold_at(d: &mut Domain, started: &Env<Limits>, mut clock: Env<Limits>, gap: Duration) {
+    let at = started.now.saturating_add(clock.limits.waits.step).saturating_add(gap);
+    assert_eq!(d.inspection_landing_stall_wake(LANDING), Some(at));
+    let before = Duration::from_nanos(at.as_nanos().checked_sub(clock.now.as_nanos()).unwrap().checked_sub(1).unwrap());
+    let out = collected(fixtures::advance(d, &mut clock, before));
+    assert!(!out.contains(&Request::WakeProcedure { task: LANDING }));
+    let due = collected(fixtures::advance(d, &mut clock, Duration::from_nanos(1)));
+    one_wake(&due, LANDING);
+    let mut out = Queue::uncapped();
+    step(
+        d,
+        &clock,
+        Event::StepLanding { task: LANDING, entry: MERGE + 1, heard: landing_routes::preparing_heard(None) },
+        &mut out,
+    );
+    assert!(out.iter().any(|r| matches!(
+        r,
+        Request::LandingDecision { task: LANDING, decision: policy::Decision::Hold(policy::Hold::Read), .. }
+    )));
+    assert_eq!(
+        d.landing_hold_words(LANDING).as_deref(),
+        Some(b"read: forge 1's fresh reads since the start: not there yet".as_slice())
+    );
+    assert_eq!(wait_report(&collected(out), LANDING), Some([].as_slice()));
 }
 
 #[test]

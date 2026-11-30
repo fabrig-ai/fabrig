@@ -1,7 +1,5 @@
 //! Service reissue and its durable decision (domain/people/acts.md, 1).
-use jig_domain_people::{
-    Ask, DEPLOYMENT, Entry, EntryKind, Holding, InitialOwner, Key, Outcome, Reply, Role, Stored, Whom,
-};
+use jig_domain_people::{DEPLOYMENT, Entry, EntryKind, Holding, InitialOwner, Key, Outcome, Reply, Role, Stored, Whom};
 use jig_people_world::{
     Settings, World,
     fixtures::{OWNER, PROJECT, SIGN_IN, create},
@@ -34,7 +32,10 @@ fn with_service(deployment_owner: bool) -> (World, u64) {
     let made = world.request(
         SIGN_IN,
         [MAKE; 16],
-        Ask::MakeService { project: PROJECT, name: SERVICE_NAME.into(), role: Role::Member },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService { name: SERVICE_NAME.into(), role: Role::Member },
+        ),
     );
     world.commit_all();
     let Some(Reply::Outcome(Outcome::ServiceMade { person: service })) = world.reply(made) else {
@@ -49,7 +50,14 @@ fn with_service(deployment_owner: bool) -> (World, u64) {
 }
 
 fn reissue(world: &mut World, party: u64) -> u64 {
-    world.request(SIGN_IN, [REISSUE; 16], Ask::ReissueService { party })
+    world.request(
+        SIGN_IN,
+        [REISSUE; 16],
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::ReissueService { party },
+        ),
+    )
 }
 
 fn request_work(world: &mut World, sign_in: u64, key: u8) -> u64 {

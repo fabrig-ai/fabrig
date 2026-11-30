@@ -74,7 +74,10 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   marked and named in the refusal, for the run to settle and deliver again,
   committing the merge. Every path differing between the tip and commit
   must end in `.md`; the first that does not, in git's order, refuses it
-  naming the path, since code goes through a change. The scan streams every
+  naming the path, since code goes through a change. Where it adds or
+  modifies a path under `.goal/`, `.goal/`'s files must also be regular
+  Markdown files at its top level, within its bounds
+  (`../forge/goal-plan.md`, 3). The scan streams every
   name, without the conflict count limiting changed files. The push is a
   fast-forward, never forced, leased on the fetched tip. Movement meanwhile
   is fetched and merged afresh, up to three tries; then refusal says the

@@ -447,16 +447,10 @@ pub(crate) fn amendment_admit_places_in(
         return Err(people::Refusal::Unknown);
     }
     if let Err(why) = admission.address_admit(task, &amendment.addressed) {
-        let people::Outcome::Refused(why) = crate::routing::refusals::person_task_refusal(core, Some(task), why) else {
-            unreachable!("address refusal is permanent");
-        };
-        return Err(why);
+        return Err(crate::routing::refusals::permanent_task_refusal(core, Some(task), why));
     }
     if let Err(why) = tasks::instruction_admit(limits, row.executor, &amendment.instructions) {
-        let people::Outcome::Refused(why) = crate::routing::refusals::person_task_refusal(core, Some(task), why) else {
-            unreachable!("instruction shape refusal is permanent");
-        };
-        return Err(why);
+        return Err(crate::routing::refusals::permanent_task_refusal(core, Some(task), why));
     }
     if let Err(why) = crate::runs::account_preference::executor(row.executor, amendment.llm.as_ref()) {
         return Err(core.account_refusal(why));

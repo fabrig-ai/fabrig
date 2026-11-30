@@ -11,6 +11,7 @@ use jig_core_world::{
 use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::{ops::Op, requests::ApplicationScope};
 use jig_domain_core::{self as core, documents};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -127,7 +128,14 @@ fn deleted_world(seed: u64) -> World {
     );
     let ended = world.task();
     world.turn(1, 7, None, b"retained reply");
-    request(&mut world, 60, people::Ask::MarkSeen { seen: people::Seen::Conversation { task: ended, through: 1 } });
+    request(
+        &mut world,
+        60,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: ended, through: 1 } },
+        ),
+    );
     crate::parking::finish_and_close(&mut world, 7, b"retained result", 59);
     world.send(root::Event::Core(core::Event::Period { project: PROJECT, period: 2, budget: 1000, next: None }));
     let next = fixtures::chat(&world, PROJECT, b"live conversation".as_slice().into());
@@ -135,13 +143,23 @@ fn deleted_world(seed: u64) -> World {
     request(&mut world, 61, next);
     let chat = world.task();
     world.turn(1, 0, None, b"read reply");
-    request(&mut world, 62, people::Ask::MarkSeen { seen: people::Seen::Conversation { task: chat, through: 1 } });
+    request(
+        &mut world,
+        62,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task: chat, through: 1 } },
+        ),
+    );
     world.turn(2, 0, None, b"unread reply");
     let (held, other) = delegate_pair(&mut world);
     request(
         &mut world,
         63,
-        people::Ask::Stop { project: PROJECT, task: held, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Stop { task: held, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     assert!(live_row(&world, held).placed.is_some(), "fixture has a placed hold");
     let attempt = live_row(&world, held).attempt;
@@ -181,22 +199,22 @@ fn deleted_world(seed: u64) -> World {
     world
 }
 
-fn act(world: &mut World, key: u8, act: people::Act) {
-    world.send(root::Event::Core(core::Event::Act {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        connector: 1,
-        key: [key; 16],
-        act: Box::new(act),
-        carried: None,
-    }));
+fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
+    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
+        1,
+        [key; 16],
+        ReplyTo::new(Token::new(u64::from(key))),
+        scope,
+        op,
+    )));
 }
 
 fn remove(world: &mut World, key: u8) {
-    act(world, key, people::Act::RemoveProject { project: PROJECT, grace: None });
+    act(world, key, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }));
 }
 
 fn remove_graced(world: &mut World) {
-    act(world, REMOVE_GRACED, people::Act::RemoveProject { project: PROJECT, grace: Some(GRACE) });
+    act(world, REMOVE_GRACED, (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: Some(GRACE) }));
 }
 
 fn deletion() -> root::Key {
@@ -313,70 +331,14 @@ fn scope_names(scope: &notes::Scope, project: u32) -> bool {
     }
 }
 
-fn ask_names(ask: &people::Ask, project: u32) -> bool {
-    match ask {
-        people::Ask::RemoveProject { project: owner, .. }
-        | people::Ask::SetVisibility { project: owner, .. }
-        | people::Ask::Compound { project: owner, .. }
-        | people::Ask::Create { project: owner, .. }
-        | people::Ask::Delegate { project: owner, .. }
-        | people::Ask::EditNote { project: owner, .. }
-        | people::Ask::MakeService { project: owner, .. }
-        | people::Ask::Adopt { project: owner, .. }
-        | people::Ask::Propose { project: owner, .. }
-        | people::Ask::Withdraw { project: owner, .. }
-        | people::Ask::Stop { project: owner, .. }
-        | people::Ask::Conclude { project: owner, .. }
-        | people::Ask::Cancel { project: owner, .. }
-        | people::Ask::Measure { project: owner, .. }
-        | people::Ask::Release { project: owner, .. }
-        | people::Ask::TakePerson { project: owner, .. }
-        | people::Ask::HandBackPerson { project: owner, .. }
-        | people::Ask::AnswerPerson { project: owner, .. }
-        | people::Ask::Move { project: owner, .. }
-        | people::Ask::DecideProposal { project: owner, .. }
-        | people::Ask::Talk { project: owner, .. }
-        | people::Ask::Leave { project: owner, .. }
-        | people::Ask::Say { project: owner, .. }
-        | people::Ask::AnswerQuestion { project: owner, .. }
-        | people::Ask::Amend { project: owner, .. }
-        | people::Ask::SetRoles { project: owner, .. }
-        | people::Ask::ChangePolicy { project: owner, .. }
-        | people::Ask::Rename { project: owner, .. }
-        | people::Ask::SetPool { project: owner, .. }
-        | people::Ask::DecideEscalation { project: owner, .. }
-        | people::Ask::Application { scope: people::ApplicationScope::Project(owner), .. } => *owner == project,
-        people::Ask::Restore { .. }
-        | people::Ask::Application {
-            scope: people::ApplicationScope::Own | people::ApplicationScope::Deployment,
-            ..
-        }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::MarkSeen { .. }
-        | people::Ask::Lift { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. } => false,
-    }
-}
-
 fn people_names(row: &people::Stored, project: u32) -> bool {
     match row {
         people::Stored::Roles { project: owner, .. }
         | people::Stored::Policy { project: owner, .. }
         | people::Stored::Deletion { project: owner, .. }
         | people::Stored::Public { project: owner } => *owner == project,
-        people::Stored::Acted { act, .. } => match act {
-            people::Act::Close { project: owner, .. }
-            | people::Act::Adopt { project: owner, .. }
-            | people::Act::RemoveProject { project: owner, .. } => *owner == project,
-            people::Act::MakeProject { .. } | people::Act::AddKey { .. } | people::Act::RemoveAccount { .. } => false,
-        },
-        people::Stored::Answer { ask, .. } => ask_names(ask, project),
+        people::Stored::Acted { act, .. } => act.scope == ApplicationScope::Project(project),
+        people::Stored::Answer { intent, .. } => intent.named_project() == Some(project),
         // Every task and conversation in this fixture belongs to the removed project.
         people::Stored::ReadConversation { .. } | people::Stored::EndedRead { .. } => true,
         people::Stored::Deleted { .. }
@@ -476,8 +438,11 @@ fn an_owner_ends_live_work_then_removes_under_a_new_key() {
         ..Setup::default()
     });
     let chat = world.task();
-    let ask = people::Ask::RemoveProject { project: PROJECT, grace: None };
-    let refused = people::Reply::Outcome(people::Outcome::Refused(people::Refusal::LiveTasks {
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    );
+    let refused = people::Reply::Outcome(people::Outcome::refused(people::Refusal::LiveTasks {
         tasks: Box::new([chat]),
         more: 0,
     }));
@@ -600,13 +565,15 @@ fn a_roles_answer_survives_restart_during_deletion_then_is_forgotten() {
         ..Setup::default()
     });
     let chat = world.task();
-    let ask = people::Ask::SetRoles {
-        project: PROJECT,
-        holdings: Box::new([
-            people::Holding { person: PARTY, role: people::Role::Owner },
-            people::Holding { person: MEMBER, role: people::Role::Member },
-        ]),
-    };
+    let ask = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::SetRoles {
+            holdings: Box::new([
+                people::Holding { person: PARTY, role: people::Role::Owner },
+                people::Holding { person: MEMBER, role: people::Role::Member },
+            ]),
+        },
+    );
     request(&mut world, SET_ROLES, ask.clone());
     assert_eq!(
         world.people_answers.last(),
@@ -616,7 +583,11 @@ fn a_roles_answer_survives_restart_during_deletion_then_is_forgotten() {
         person: PARTY,
         key: [SET_ROLES; 16],
     })));
-    act(&mut world, 89, people::Act::Close { project: PROJECT, task: chat, grace: Some(GRACE), reason: Box::new([]) });
+    act(
+        &mut world,
+        89,
+        (ApplicationScope::Project(PROJECT), Op::Close { task: chat, grace: Some(GRACE), reason: Box::new([]) }),
+    );
     assert!(live_row(&world, chat).grace.is_some());
     // The deployment can remove the project while its conversation is still live.
     remove_graced(&mut world);
@@ -743,7 +714,7 @@ fn a_deletion_cut_around_its_decision_and_last_step_ends_the_same() {
     a_cut_deletion_ends_the_same(first, &cuts, &expected);
 }
 
-fn party_answer(world: &mut World, key: u8, ask: people::Ask) -> people::Reply {
+fn party_answer(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Reply {
     let before = world.people_answers.len();
     request(world, key, ask);
     assert_eq!(world.people_answers.len(), before + 1, "one party terminal");
@@ -758,15 +729,34 @@ fn adoption() -> people::Adoption {
     }
 }
 
-fn party_entries(project: u32, chat: u64) -> [people::Ask; 4] {
+fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4] {
     [
-        people::Ask::Say { project, task: chat, words: b"too late".as_slice().into() },
-        people::Ask::Create { project, batch: Box::new([jig_test_profile::fixtures::conversation_member(false)]) },
-        people::Ask::Rename { project, name: "Another name".into() },
-        people::Ask::SetRoles {
-            project,
-            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Owner }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Message {
+                task: chat,
+                words: b"too late".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create {
+                batch: jig_domain_contract::ops::Batch::People(Box::new([
+                    jig_test_profile::fixtures::conversation_member(false),
+                ])),
+            },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Rename { name: "Another name".into() },
+        ),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Owner }]),
+            },
+        ),
     ]
 }
 
@@ -803,8 +793,10 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
         assert_eq!(party_answer(&mut world, key + 1, closed), expected, "party entrance {index}");
         assert!(matches!(
             expected,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))
-                | people::Reply::Refused(people::Refusal::Unknown)
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Unknown)
+            })) | people::Reply::Refused(people::Refusal::Unknown)
         ));
     }
     let mut application = Vec::new();
@@ -830,16 +822,16 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
     ));
     for (index, (closed, unknown)) in [
         (
-            people::Act::Close { project: PROJECT, task: chat, grace: None, reason: Box::new([]) },
-            people::Act::Close { project: UNKNOWN, task: chat, grace: None, reason: Box::new([]) },
+            (ApplicationScope::Project(PROJECT), Op::Close { task: chat, grace: None, reason: Box::new([]) }),
+            (ApplicationScope::Project(UNKNOWN), Op::Close { task: chat, grace: None, reason: Box::new([]) }),
         ),
         (
-            people::Act::Adopt { project: PROJECT, adoption: adoption() },
-            people::Act::Adopt { project: UNKNOWN, adoption: adoption() },
+            (ApplicationScope::Project(PROJECT), Op::Adopt { adoption: adoption() }),
+            (ApplicationScope::Project(UNKNOWN), Op::Adopt { adoption: adoption() }),
         ),
         (
-            people::Act::RemoveProject { project: PROJECT, grace: None },
-            people::Act::RemoveProject { project: UNKNOWN, grace: None },
+            (ApplicationScope::Project(PROJECT), Op::RemoveProject { grace: None }),
+            (ApplicationScope::Project(UNKNOWN), Op::RemoveProject { grace: None }),
         ),
     ]
     .into_iter()
@@ -850,7 +842,7 @@ fn a_closed_project_refuses_every_entry_as_one_never_made() {
         let expected = world.act_answers.last().expect("unknown act answer").1.clone();
         act(&mut world, key + 1, closed);
         assert_eq!(world.act_answers.last().expect("closed act answer").1, expected);
-        assert_eq!(expected, people::Outcome::Refused(people::Refusal::Unknown));
+        assert_eq!(expected, people::Outcome::refused(people::Refusal::Unknown));
     }
     let expected = watch_end(&mut world, UNKNOWN, 800);
     assert_eq!(watch_end(&mut world, PROJECT, 801), expected);
@@ -939,7 +931,7 @@ fn a_resent_removal_answers_removed_then_unknown() {
     finish(&mut world);
     let rows = world.store.rows.clone();
     remove(&mut world, REMOVE);
-    assert_eq!(world.act_answers.last().expect("resend answer").1, people::Outcome::Refused(people::Refusal::Unknown));
+    assert_eq!(world.act_answers.last().expect("resend answer").1, people::Outcome::refused(people::Refusal::Unknown));
     assert_eq!(world.store.rows, rows, "unknown does not recreate the retained answer");
 }
 
@@ -951,14 +943,24 @@ fn a_deletion_holds_its_place_until_it_ends() {
     const NEXT: u32 = PROJECT_ROOM + 1; // The seed is 1; the refusal takes no number.
     let mut world = deleted_world(SEED);
     for (key, name) in [(FILL, "Tally"), (FILL + 1, "Ledger")] {
-        let _reply = party_answer(&mut world, key, people::Ask::MakeProject { name: name.into(), policy: 1 });
+        let _reply = party_answer(
+            &mut world,
+            key,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: name.into(), policy: 1, maker: None },
+            ),
+        );
     }
     remove_graced(&mut world);
 
-    let make = people::Ask::MakeProject { name: "Project 1".into(), policy: 1 };
+    let make = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Deployment,
+        jig_domain_contract::ops::Op::MakeProject { name: "Project 1".into(), policy: 1, maker: None },
+    );
     assert_eq!(
         party_answer(&mut world, REFUSED, make.clone()),
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Projects }))
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Projects }))
     );
     world.advance(GRACE);
     finish(&mut world);
@@ -974,7 +976,14 @@ fn a_deleted_projects_name_is_free_and_its_number_never_comes_back() {
     remove(&mut world, REMOVE);
     removed(&world);
     assert!(world.store.rows.contains_key(&deletion()));
-    let answer = party_answer(&mut world, 130, people::Ask::MakeProject { name: "Project 1".into(), policy: 1 });
+    let answer = party_answer(
+        &mut world,
+        130,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Project 1".into(), policy: 1, maker: None },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: made }) = answer else {
         panic!("name free in the closing decision: {answer:?}")
     };
@@ -982,7 +991,14 @@ fn a_deleted_projects_name_is_free_and_its_number_never_comes_back() {
     restart_world(&mut world);
     finish(&mut world);
     assert!(world.domain.ready(), "restart completes with the replacement project");
-    let answer = party_answer(&mut world, 131, people::Ask::MakeProject { name: "Later project".into(), policy: 1 });
+    let answer = party_answer(
+        &mut world,
+        131,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Later project".into(), policy: 1, maker: None },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: later }) = answer else {
         panic!("later project made: {answer:?}")
     };

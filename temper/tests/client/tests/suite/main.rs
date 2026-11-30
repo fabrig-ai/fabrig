@@ -33,7 +33,6 @@ mod kept_message;
 mod landed_draft;
 mod limits;
 mod milestone_tools;
-mod names;
 mod only_you;
 mod open_chat;
 mod paging;

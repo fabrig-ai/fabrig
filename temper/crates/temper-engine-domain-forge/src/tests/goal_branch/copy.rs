@@ -164,8 +164,8 @@ fn a_copy_make_retries_at_its_base_then_holds_at_the_bound() {
 }
 
 const ATTEMPT: u64 = 5;
-const AFTER: skein_forge::api::Commit = [31; 32];
-const ONTO: skein_forge::api::Commit = [32; 32];
+const AFTER: Commit = [31; 32];
+const ONTO: Commit = [32; 32];
 
 fn ready_copy(due: Option<CopyDue>) -> Domain {
     let mut d = fresh_with_home_read();

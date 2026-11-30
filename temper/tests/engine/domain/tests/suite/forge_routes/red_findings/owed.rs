@@ -175,7 +175,14 @@ fn a_complete_milestones_reds_follow_drops_and_clearing_in_reads_and_cached_part
     );
     counts(&mut world, milestone, 1);
     goal_landing::finish_goal(&mut world, &goal);
-    milestones::ask(&mut world, 182, people::Ask::Conclude { project: 1, task: milestone });
+    milestones::ask(
+        &mut world,
+        182,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Conclude { task: milestone },
+        ),
+    );
     let ended = milestones::stored(&world, milestone).ended.clone().expect("milestone ended");
     assert_eq!(ended.outcome, forge_top::MilestoneOutcome::Complete);
     assert_eq!((ended.done, ended.failed), (1, 0));

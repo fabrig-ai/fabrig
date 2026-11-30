@@ -4,7 +4,8 @@
 
 A run reaches the engine through smith's host tools, declared in its
 charter, which its host relays; their schemas, decoding and rendering
-are the protocol layer's (../hosts/charters.md). Each is checked against
+are the protocol layer's (../hosts/charters.md). A call to one is the run's act of one
+operation, or its read (../operations.md, 1 and 4). Each is checked against
 its task's authority (../authority-checks.md, section 1), decided, committed, and
 answered after the commit:
 

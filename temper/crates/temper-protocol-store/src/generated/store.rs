@@ -354,8 +354,26 @@ pub fn head_beside_to_domain(record: crate::v25::HeadBeside) -> temper_engine_do
     }
 }
 
+#[must_use]
+pub fn dot_goal_to_record(value: &temper_engine_domain_forge_vocabulary::DotGoal) -> crate::v25::DotGoal {
+    match value {
+        temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded => crate::v25::DotGoal::Unrecorded,
+        temper_engine_domain_forge_vocabulary::DotGoal::Goal => crate::v25::DotGoal::Goal,
+        temper_engine_domain_forge_vocabulary::DotGoal::Project => crate::v25::DotGoal::Project,
+    }
+}
+
+#[must_use]
+pub fn dot_goal_to_domain(record: crate::v25::DotGoal) -> temper_engine_domain_forge_vocabulary::DotGoal {
+    match record {
+        crate::v25::DotGoal::Unrecorded => temper_engine_domain_forge_vocabulary::DotGoal::Unrecorded,
+        crate::v25::DotGoal::Goal => temper_engine_domain_forge_vocabulary::DotGoal::Goal,
+        crate::v25::DotGoal::Project => temper_engine_domain_forge_vocabulary::DotGoal::Project,
+    }
+}
+
 pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Result<crate::v25::Hold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, dot_goal: field_000006 } = value;
     Ok(crate::v25::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -389,12 +407,13 @@ pub fn hold_to_record(value: &temper_engine_domain_forge_vocabulary::Hold) -> Re
                 Some(converted)
             }
             None => None,
-        }
+        },
+        dot_goal: dot_goal_to_record(field_000006)
     })
 }
 
 pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::Hold, crate::v25::Problem> {
-    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005 } = record;
+    let crate::v25::Hold { beside: field_000000, name: field_000001, task: field_000002, writer: field_000003, design_writers: field_000004, drift: field_000005, dot_goal: field_000006 } = record;
     Ok(temper_engine_domain_forge_vocabulary::Hold {
         beside: match field_000000 {
             Some(item) => {
@@ -428,7 +447,8 @@ pub fn hold_to_domain(record: crate::v25::Hold, context: &crate::records::Contex
                 Some(converted)
             }
             None => None,
-        }
+        },
+        dot_goal: dot_goal_to_domain(field_000006)
     })
 }
 
@@ -2641,6 +2661,9 @@ pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -
         }),
         temper_engine_domain_forge_change::Delegate::Close => crate::v25::Delegate::Close,
         temper_engine_domain_forge_change::Delegate::Finish => crate::v25::Delegate::Finish,
+        temper_engine_domain_forge_change::Delegate::Head { before: field_000000 } => crate::v25::Delegate::Head(crate::v25::Commit {
+            commit: *field_000000
+        }),
     }
 }
 
@@ -2683,6 +2706,12 @@ pub fn delegate_to_domain(record: crate::v25::Delegate) -> temper_engine_domain_
         },
         crate::v25::Delegate::Close => temper_engine_domain_forge_change::Delegate::Close,
         crate::v25::Delegate::Finish => temper_engine_domain_forge_change::Delegate::Finish,
+        crate::v25::Delegate::Head(held) => {
+            let crate::v25::Commit { commit: field_000000 } = held;
+            temper_engine_domain_forge_change::Delegate::Head {
+                before: field_000000
+            }
+        },
     }
 }
 
@@ -10611,8 +10640,83 @@ pub fn way_path_rule_to_domain(record: crate::v25::WayPathRule) -> temper_engine
     }
 }
 
+pub fn change_share_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::ChangeShare) -> Result<crate::v25::ChangeShare, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::change_way::ChangeShare { alone: field_000000, with: field_000001, at_most: field_000002, combine: field_000003 } = value;
+    Ok(crate::v25::ChangeShare {
+        alone: *field_000000,
+        with: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CHANGE_SHARE_WITH.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = item.clone();
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        at_most: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        combine: match field_000003 {
+            Some(item) => {
+                let converted = landing_combine_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn change_share_to_domain(record: crate::v25::ChangeShare) -> temper_engine_domain_forge_vocabulary::change_way::ChangeShare {
+    let crate::v25::ChangeShare { alone: field_000000, with: field_000001, at_most: field_000002, combine: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::change_way::ChangeShare {
+        alone: field_000000,
+        with: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        at_most: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        combine: match field_000003 {
+            Some(item) => {
+                let converted = landing_combine_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::ChangeWay) -> Result<crate::v25::ChangeWay, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = value;
     Ok(crate::v25::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -10641,13 +10745,34 @@ pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::chang
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        way: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        priority: match field_000005 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        share: match field_000006 {
+            Some(item) => {
+                let converted = change_share_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
-    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003 } = record;
+    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -10676,109 +10801,137 @@ pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_doma
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        way: match field_000004 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        priority: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        share: match field_000006 {
+            Some(item) => {
+                let converted = change_share_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::ChangeCold) -> Result<crate::v25::ChangeCold, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::ChangeCold { way_policy: field_000000, person: field_000001, goal_title: field_000002, draft: field_000003, milestone: field_000004, source: field_000005, goal: field_000006, task: field_000007, repository: field_000008, branch: field_000009, base: field_000010, title: field_000011, body: field_000012, base_repair: field_000013, producing_charter: field_000014, review_charter: field_000015, producing_llm: field_000016, review_llm: field_000017, report: field_000018, repairs: field_000019, follows: field_000020, catch_up: field_000021, close: field_000022 } = value;
+    let temper_engine_domain_forge_vocabulary::ChangeCold { source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, opened_source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023 } = value;
     Ok(crate::v25::ChangeCold {
-        way_policy: match field_000000 {
+        prepared_source: match field_000000 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        way_policy: match field_000001 {
             Some(item) => {
                 let converted = change_way_to_record(item)?;
                 Some(converted)
             }
             None => None,
         },
-        person: match field_000001 {
+        person: match field_000002 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        goal_title: match field_000002 {
+        goal_title: match field_000003 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
         },
-        draft: match field_000003 {
+        draft: match field_000004 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
         },
-        milestone: match field_000004 {
+        milestone: match field_000005 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        source: match field_000005 {
+        source: match field_000006 {
             Some(item) => {
                 let converted = change_source_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        goal: match field_000006 {
+        goal: match field_000007 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        task: *field_000007,
-        repository: repository_to_record(field_000008),
-        branch: field_000009.clone(),
-        base: field_000010.clone(),
-        title: field_000011.clone(),
-        body: field_000012.clone(),
-        base_repair: *field_000013,
-        producing_charter: *field_000014,
-        review_charter: *field_000015,
-        producing_llm: match field_000016 {
+        task: *field_000008,
+        repository: repository_to_record(field_000009),
+        branch: field_000010.clone(),
+        base: field_000011.clone(),
+        title: field_000012.clone(),
+        body: field_000013.clone(),
+        base_repair: *field_000014,
+        producing_charter: *field_000015,
+        review_charter: *field_000016,
+        producing_llm: match field_000017 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        review_llm: match field_000017 {
+        review_llm: match field_000018 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        report: field_000018.clone(),
-        repairs: match field_000019 {
+        report: field_000019.clone(),
+        repairs: match field_000020 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        follows: match field_000020 {
+        follows: match field_000021 {
             Some(item) => {
                 let converted = change_follows_to_record(item)?;
                 Some(converted)
             }
             None => None,
         },
-        catch_up: match field_000021 {
+        catch_up: match field_000022 {
             Some(item) => {
                 let converted = *item;
                 Some(converted)
             }
             None => None,
         },
-        close: match field_000022 {
+        close: match field_000023 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
@@ -10791,103 +10944,110 @@ pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::Chan
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn change_cold_to_domain(record: crate::v25::ChangeCold) -> temper_engine_domain_forge_vocabulary::ChangeCold {
-    let crate::v25::ChangeCold { way_policy: field_000000, person: field_000001, goal_title: field_000002, draft: field_000003, milestone: field_000004, source: field_000005, goal: field_000006, task: field_000007, repository: field_000008, branch: field_000009, base: field_000010, title: field_000011, body: field_000012, base_repair: field_000013, producing_charter: field_000014, review_charter: field_000015, producing_llm: field_000016, review_llm: field_000017, report: field_000018, repairs: field_000019, follows: field_000020, catch_up: field_000021, close: field_000022 } = record;
+    let crate::v25::ChangeCold { prepared_source: field_000000, way_policy: field_000001, person: field_000002, goal_title: field_000003, draft: field_000004, milestone: field_000005, source: field_000006, goal: field_000007, task: field_000008, repository: field_000009, branch: field_000010, base: field_000011, title: field_000012, body: field_000013, base_repair: field_000014, producing_charter: field_000015, review_charter: field_000016, producing_llm: field_000017, review_llm: field_000018, report: field_000019, repairs: field_000020, follows: field_000021, catch_up: field_000022, close: field_000023 } = record;
     temper_engine_domain_forge_vocabulary::ChangeCold {
-        way_policy: match field_000000 {
+        source: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        way_policy: match field_000001 {
             Some(item) => {
                 let converted = Box::new(change_way_to_domain(item));
                 Some(converted)
             }
             None => None,
         },
-        person: match field_000001 {
+        person: match field_000002 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        goal_title: match field_000002 {
+        goal_title: match field_000003 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        draft: match field_000003 {
+        draft: match field_000004 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        milestone: match field_000004 {
+        milestone: match field_000005 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        source: match field_000005 {
+        opened_source: match field_000006 {
             Some(item) => {
                 let converted = change_source_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        goal: match field_000006 {
+        goal: match field_000007 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        task: field_000007,
-        repository: repository_to_domain(field_000008),
-        branch: field_000009,
-        base: field_000010,
-        title: field_000011,
-        body: field_000012,
-        base_repair: field_000013,
-        producing_charter: field_000014,
-        review_charter: field_000015,
-        producing_llm: match field_000016 {
+        task: field_000008,
+        repository: repository_to_domain(field_000009),
+        branch: field_000010,
+        base: field_000011,
+        title: field_000012,
+        body: field_000013,
+        base_repair: field_000014,
+        producing_charter: field_000015,
+        review_charter: field_000016,
+        producing_llm: match field_000017 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        review_llm: match field_000017 {
+        review_llm: match field_000018 {
             Some(item) => {
                 let converted = crate::records::by_hand::llm_choice_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        report: field_000018,
-        repairs: match field_000019 {
+        report: field_000019,
+        repairs: match field_000020 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        follows: match field_000020 {
+        follows: match field_000021 {
             Some(item) => {
                 let converted = change_follows_to_domain(item);
                 Some(converted)
             }
             None => None,
         },
-        catch_up: match field_000021 {
+        catch_up: match field_000022 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
         },
-        close: match field_000022 {
+        close: match field_000023 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
@@ -12845,6 +13005,24 @@ pub fn dot_temper_revision_to_domain(record: crate::v25::DotTemperRevision) -> t
             }
             None => None,
         }
+    }
+}
+
+#[must_use]
+pub fn goal_plan_file_to_record(value: &temper_engine_domain_forge_vocabulary::GoalPlanFile) -> crate::v25::GoalPlanFile {
+    let temper_engine_domain_forge_vocabulary::GoalPlanFile { name: field_000000, bytes: field_000001 } = value;
+    crate::v25::GoalPlanFile {
+        name: field_000000.clone(),
+        bytes: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn goal_plan_file_to_domain(record: crate::v25::GoalPlanFile) -> temper_engine_domain_forge_vocabulary::GoalPlanFile {
+    let crate::v25::GoalPlanFile { name: field_000000, bytes: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::GoalPlanFile {
+        name: field_000000,
+        bytes: field_000001
     }
 }
 

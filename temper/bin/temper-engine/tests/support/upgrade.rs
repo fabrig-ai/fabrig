@@ -12,7 +12,7 @@ pub fn empty_directory_check(binary: &str) {
         std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700)).expect("private fixture directory");
     }
     let mut document: serde_json::Value =
-        serde_json::from_slice(include_bytes!("../../../../docs/examples/owned.json")).expect("example JSON");
+        serde_json::from_slice(temper_service_core::startup::OWNED.as_bytes()).expect("example JSON");
     temper_agent_fixtures::providers::input(&mut document)["providers"][0]["sources"]
         .as_object_mut()
         .expect("sources")

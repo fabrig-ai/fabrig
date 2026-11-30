@@ -12,14 +12,16 @@ fn successful() -> people::Reply {
 }
 
 fn refused(refusal: people::Refusal) -> people::Reply {
-    people::Reply::Outcome(people::Outcome::Refused(refusal))
+    people::Reply::Outcome(people::Outcome::refused(refusal))
 }
 
-fn roster(world: &World, owner: usize) -> people::Ask {
-    people::Ask::SetRoles {
-        project: 1,
-        holdings: Box::new([people::Holding { person: world.people[owner], role: people::Role::Owner }]),
-    }
+fn roster(world: &World, owner: usize) -> jig_domain_people::PartyIntent {
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles {
+            holdings: Box::new([people::Holding { person: world.people[owner], role: people::Role::Owner }]),
+        },
+    )
 }
 
 fn economic_rows(world: &World) -> Vec<(Key, Record)> {
@@ -66,17 +68,22 @@ fn owner_policy_roster_and_requester_loss_commit_together_then_old_holder_has_no
     world.ask(1, 70, ask, successful(), false);
     world.run();
     assert_eq!(world.referee.replacements, 1, "durable key replay does not reroute again");
-    let conflict = people::Ask::SetRoles { project: 1, holdings: Box::new([]) };
+    let conflict = jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) },
+    );
     world.ask(1, 70, conflict, people::Reply::Refused(people::Refusal::KeyConflict), false);
     world.ask(
         0,
         71,
-        people::Ask::DecideEscalation {
-            project: 1,
-            task: world.task,
-            revision: 1,
-            decision: people::EscalationDecision::Release,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: world.task,
+                revision: 1,
+                decision: people::EscalationDecision::Release,
+            },
+        ),
         refused(people::Refusal::NotWaiting),
         false,
     );
@@ -153,13 +160,25 @@ fn role_admission_checks_current_authority_payload_bounds_and_revision_room() {
             people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Roles }),
         ),
     ] {
-        world.ask(1, key, people::Ask::SetRoles { project: 1, holdings }, reply, false);
+        world.ask(
+            1,
+            key,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles { holdings },
+            ),
+            reply,
+            false,
+        );
         world.run();
     }
     world.ask(
         1,
         79,
-        people::Ask::SetRoles { project: 0, holdings: Box::new([known]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(0),
+            jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([known]) },
+        ),
         refused(people::Refusal::Unknown),
         false,
     );
@@ -194,7 +213,16 @@ fn current_owner_policy_and_session_expiry_are_separate_real_checks() {
         people::Holding { person: member.people[0], role: people::Role::Owner },
         people::Holding { person: member.people[1], role: people::Role::Member },
     ]);
-    member.ask(0, 82, people::Ask::SetRoles { project: 1, holdings }, successful(), false);
+    member.ask(
+        0,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings },
+        ),
+        successful(),
+        false,
+    );
     member.run();
     member.ask(1, 83, roster(&member, 1), refused(people::Refusal::Role { held: Some(people::Role::Member) }), false);
     member.run();

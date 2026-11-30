@@ -486,18 +486,24 @@ fn a_deployments_proposal_shows_in_each_project_its_owner_owns() {
             _ => None,
         })
         .expect("owner's sign-in number");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2004)),
+                sign_in: session,
+                key: [203; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(3),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: other, role: people::Role::Owner },
+                    people::Holding { person: fixtures::PARTY, role: people::Role::Member },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(2004)),
-        sign_in: session,
-        key: [203; 16],
-        ask: people::Ask::SetRoles {
-            project: 3,
-            holdings: Box::new([
-                people::Holding { person: other, role: people::Role::Owner },
-                people::Holding { person: fixtures::PARTY, role: people::Role::Member },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let person = world.client(fixtures::PARTY, project_inbox(PROJECT));

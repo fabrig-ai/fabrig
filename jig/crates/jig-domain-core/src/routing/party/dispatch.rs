@@ -1,13 +1,7 @@
 //! Owned party routing values (domain/engine/vocabulary.md, section 1.4).
 use crate::{Request, admission::compound::PartyTask, routing::Work};
 use jig_domain_people as people;
-use skein_lib::{Queue, ReplyTo, Token};
-
-pub(crate) struct Signed {
-    pub reply_to: ReplyTo,
-    pub sign_in: u64,
-    pub key: [u8; 16],
-}
+use skein_lib::{Queue, Token};
 
 #[derive(Clone, Copy, Hash, Debug)]
 pub(crate) struct Party {

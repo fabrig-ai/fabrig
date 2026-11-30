@@ -24,7 +24,7 @@ Draft, 2026-11-16, on the user's word. Three small defects seen on 11-15 and 11-
 - **Today:**
   - A delivery that touches only Markdown selects the docs checks. pre-pr also adds `fabrig-boundary` and the packages in `.config/gate/always.txt`, and runs their focused and fuzzy tests (`tools/pre-pr/pre_pr.py`, `main`). It does so on purpose: boundary readers can be affected by prose (`tools/pre-pr/design.md`).
   - In a checkout with no `target/`, that's a cold compile. A goal delivering only status files timed out three times.
-  - The outward boundary check (`tests/boundary/tests/outward.rs`) only scans tracked text, but it runs as a Rust test, so it needs a build.
+  - The outward boundary check (`tests/boundary/tests/repository/outward.rs`) only scans tracked text, but it runs as a Rust test, so it needs a build.
 - **Wanted:**
   - The outward scan also runs as a build-free text check, a small script beside `tools/citations/` or within pre-pr, with the same list of names and the same verdict.
   - A delivery whose files are all Markdown that no registered reader declares as its input runs that scan and the citations check, and no compile.

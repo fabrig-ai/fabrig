@@ -363,7 +363,7 @@ fn design_refusals_keep_the_run_going_and_name_the_offending_path() {
     use crate::checkout::Landing;
     for (landing, path, words) in [
         (
-            Landing::DesignCode { path: b"src/lib.rs".as_slice().into() },
+            Landing::DesignCode { path: b"src/lib.rs".as_slice().into(), goal_plan: None },
             Some(b"src/lib.rs".as_slice()),
             b"a delivery to the goal branch carries Markdown only; code goes through a change".as_slice(),
         ),
@@ -387,6 +387,35 @@ fn design_refusals_keep_the_run_going_and_name_the_offending_path() {
             .expect("bounded refusal"),
         );
         assert_eq!(delivered, expected);
+    }
+}
+
+#[test]
+fn goal_plan_refusals_render_the_path_and_exact_reason_without_ending_stale() {
+    use crate::checkout::{Landing, goal_plan::Why};
+    for (why, name, words) in [
+        (Why::Link, b".goal/link.md".as_slice(), b"a link".as_slice()),
+        (Why::Submodule, b".goal/sub.md", b"a submodule"),
+        (Why::Directory, b".goal/notes/a.md", b"in a directory"),
+        (Why::Name, b".goal/long.md", b"a name past 128 bytes"),
+        (Why::FileBytes, b".goal/big.md", b"past 65,536 bytes"),
+        (Why::Files, b".goal/33.md", b"past 32 files"),
+        (Why::TotalBytes, b".goal/05.md", b"past 262,144 bytes in all"),
+    ] {
+        let got = crate::smith_delivery::landings(
+            &[Landing::DesignCode { path: name.into(), goal_plan: Some(why) }],
+            &[Some(b"g".as_slice().into())],
+            false,
+        );
+        let agent::Delivery::Refused(refusal) = got else { panic!("correctable refusal, not stale: {got:?}") };
+        assert_eq!(refusal.marker().expect("named path").path(), name);
+        let rest = refusal
+            .explanation()
+            .strip_prefix(b"a goal's .goal/ holds regular Markdown files at its top level, within bounds: ")
+            .expect("exact prefix")
+            .strip_prefix(name)
+            .expect("exact path");
+        assert_eq!(rest.strip_prefix(b": "), Some(words));
     }
 }
 

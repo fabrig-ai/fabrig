@@ -135,6 +135,7 @@ pub(super) fn timing(wait: &w::LandingWait, out: &mut Text) {
                         out.number(behind.task);
                     }
                     w::LandingWaitUnbounded::OperatorHold => out.put(b"an operator's hold"),
+                    w::LandingWaitUnbounded::Outage => out.put(b"behind an outage"),
                 }
             }
         }
@@ -219,6 +220,7 @@ fn bound_json(bound: Option<&w::LandingWaitBound>, out: &mut Encoder) {
                 w::LandingWaitUnbounded::NoDeadline => out.string(b"no_deadline"),
                 w::LandingWaitUnbounded::Standing => out.string(b"standing"),
                 w::LandingWaitUnbounded::OperatorHold => out.string(b"operator_hold"),
+                w::LandingWaitUnbounded::Outage => out.string(b"outage"),
                 w::LandingWaitUnbounded::Behind(behind) => {
                     out.object_start();
                     out.key(b"behind");

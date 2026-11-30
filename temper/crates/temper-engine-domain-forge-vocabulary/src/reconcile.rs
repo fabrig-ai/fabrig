@@ -38,6 +38,7 @@ pub enum RecordKind {
     Dismissed,
     ProjectFacts,
     DotTemperRevision,
+    GoalPlan,
     PersonBrief,
     Looked,
     Away,
@@ -88,6 +89,7 @@ impl RecordKind {
             | RecordKind::HistoryProject
             | RecordKind::PersonBrief
             | RecordKind::DotTemperRevision
+            | RecordKind::GoalPlan
             | RecordKind::ProjectFacts
             | RecordKind::Device
             | RecordKind::LandedDraft
@@ -135,6 +137,7 @@ pub fn capacity(l: &Limits) -> Option<u32> {
         .checked_add(l.entries.checked_mul(3)?)? // Entry: repository/task; Flight: entry/task.
         .checked_add(l.client.repositories)? // Client::Repository.
         .checked_add(l.tasks.checked_mul(2)?)? // Closer: live task and goal.
+        .checked_add(l.tasks.checked_mul(2)?)? // GoalPlan: repository and goal.
         .checked_add(l.changes)? // Change: repository; task is historical.
         .checked_add(l.issues.checked_mul(2)?)? // Issue: repository and live goal.
         .checked_add(l.tasks.checked_mul(3)?)? // Release: task, root, pending name.

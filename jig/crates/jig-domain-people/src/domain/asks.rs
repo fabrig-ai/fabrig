@@ -1,9 +1,94 @@
 //! Request shape and payload validation (domain/people/acts.md, 1).
-use crate::{Ask, LimitKind, Limits, Refusal, Seen};
+use crate::{ApplicationScope, LimitKind, Limits, PartyIntent, Refusal, Seen};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};
 
-pub(super) fn project(ask: &Ask) -> u32 {
-    ask.family().named_project().unwrap_or(crate::DEPLOYMENT)
+/// Shape refusals precede lookup; the operation's actor/form was checked at the core entrance.
+pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
+    if intent.compound {
+        if intent.named_project().is_none() || intent.ops.is_empty() || intent.ops.len() > limits.operations {
+            return Some(Refusal::Limit { which: LimitKind::Operations });
+        }
+        for op in &intent.ops {
+            if !crate::compound::allowed(op) {
+                return Some(Refusal::Limit { which: LimitKind::Operations });
+            }
+        }
+        for op in &intent.ops {
+            if let Some(why) = crate::compound::oversized(limits, op) {
+                return Some(why);
+            }
+            if !valid_op(limits, intent.scope, op) {
+                return Some(invalid_op(limits, op));
+            }
+        }
+        return None;
+    }
+    let Some(op) = intent.single() else { return Some(Refusal::Limit { which: LimitKind::Operations }) };
+    if !valid_scope(intent.scope, op) {
+        return Some(Refusal::Unknown);
+    }
+    if !valid_op(limits, intent.scope, op) {
+        return Some(invalid_op(limits, op));
+    }
+    None
+}
+
+fn valid_scope(scope: ApplicationScope, op: &Op) -> bool {
+    match op {
+        Op::Application { .. } | Op::Propose { proposed: Proposed::Settings { .. }, .. } => true,
+        Op::PauseWorker { .. }
+        | Op::Restore { .. }
+        | Op::ChangeSettings { .. }
+        | Op::MoveToNewest { .. }
+        | Op::MakeProject { .. }
+        | Op::ReissueService { .. } => scope == ApplicationScope::Deployment,
+        Op::Seen { .. }
+        | Op::Lift { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. } => scope == ApplicationScope::Own,
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Message { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::EditNote { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. } => match scope {
+            ApplicationScope::Project(_) => true,
+            ApplicationScope::Own | ApplicationScope::Deployment => false,
+        },
+        Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. } => false,
+    }
 }
 
 pub(super) fn valid_adoption(limits: &Limits, adoption: &crate::Adoption) -> bool {
@@ -95,40 +180,42 @@ fn valid_person_result(limits: &Limits, result: &crate::PersonResult) -> bool {
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive entrance bounds every party request shape")]
-pub(crate) fn valid_ask(limits: &Limits, ask: &Ask) -> bool {
-    if !crate::words::valid(ask) {
+fn valid_op(limits: &Limits, scope: ApplicationScope, op: &Op) -> bool {
+    if !crate::words::valid(op) {
         return false;
     }
-    match ask {
-        Ask::Restore { reason, .. } => reason.len() <= skein_lib::length::usize_of(limits.words),
-        Ask::Compound { operations, .. } => crate::compound::refusal(limits, operations).is_none(),
-        Ask::MarkSeen { seen } => match seen {
+    match op {
+        Op::Restore { reason, .. } => reason.len() <= skein_lib::length::usize_of(limits.words),
+        Op::Seen { seen } => match seen {
             Seen::Results { .. } => true,
             Seen::Conversation { task, .. } => *task != 0,
         },
-        Ask::AccountChange {
+        Op::AccountChange {
             change: crate::AccountChange::DeclareProgram { name, .. } | crate::AccountChange::LoginProgram { name, .. },
             ..
         } => jig_domain_link::SourceName::new(name).is_some(),
-        Ask::AccountChange { change: crate::AccountChange::SetUses { uses: Some(uses), .. }, .. } => {
+        Op::AccountChange { change: crate::AccountChange::SetUses { uses: Some(uses), .. }, .. } => {
             uses.len() <= skein_lib::length::usize_of(crate::USES)
                 && match uses.len().checked_mul(size_of::<crate::Use>()) {
                     Some(bytes) => bytes <= skein_lib::length::usize_of(limits.words),
                     None => false,
                 }
         }
-        Ask::ReissueService { .. }
-        | Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::Application { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. }
-        | Ask::AccountChange { .. } => true,
-        Ask::EditNote { name, scope, change, .. } => valid_note(limits, *name, scope, change),
-        Ask::MakeService { name, .. } => {
+        Op::ReissueService { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Application { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. } => true,
+        Op::EditNote { name, place, change } => match place.as_ref() {
+            NotePlace::People(scope) => valid_note(limits, *name, scope, change),
+            NotePlace::Notes(_) => false,
+        },
+        Op::MakeService { name, .. } => {
             let Some(bytes) = name.len().checked_add(size_of::<u64>()) else {
                 return false;
             };
@@ -136,52 +223,54 @@ pub(crate) fn valid_ask(limits: &Limits, ask: &Ask) -> bool {
                 && name.len() <= skein_lib::length::usize_of(limits.words)
                 && bytes <= skein_lib::length::usize_of(limits.identity_bytes)
         }
-        Ask::Move { task, reason, .. } | Ask::Cancel { task, reason, .. } => {
+        Op::Move { task, reason, .. } | Op::Cancel { task, reason, .. } => {
             *task != 0 && reason.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::Stop { task, reason, .. } => {
+        Op::Stop { task, reason, .. } => {
             *task != 0 && !reason.is_empty() && reason.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::Lift { hold, .. } => *hold != 0,
-        Ask::TakePerson { task, .. }
-        | Ask::HandBackPerson { task, .. }
-        | Ask::Conclude { task, .. }
-        | Ask::Leave { task, .. }
-        | Ask::Measure { task, .. }
-        | Ask::Release { task, .. } => *task != 0,
-        Ask::AnswerPerson { task, result, .. } => *task != 0 && valid_person_result(limits, result),
-        Ask::Adopt { adoption, .. } => valid_adoption(limits, adoption),
-        Ask::SetRoles { holdings, .. } => holdings.len() <= skein_lib::length::usize_of(limits.holdings),
-        Ask::Rename { name, .. } | Ask::MakeProject { name, .. } => name.len() <= crate::NAME_BYTES,
-        Ask::ChangePolicy { change, .. } => match crate::policy_change_bytes(change) {
+        Op::Lift { hold, .. } => *hold != 0,
+        Op::TakePerson { task, .. }
+        | Op::HandBackPerson { task, .. }
+        | Op::Conclude { task, .. }
+        | Op::Leave { task, .. }
+        | Op::Measure { task, .. }
+        | Op::Release { task, .. } => *task != 0,
+        Op::AnswerPerson { task, result, .. } => *task != 0 && valid_person_result(limits, result),
+        Op::Adopt { adoption, .. } => valid_adoption(limits, adoption),
+        Op::SetRoles { holdings, .. } => holdings.len() <= skein_lib::length::usize_of(limits.holdings),
+        Op::Rename { name, .. } | Op::MakeProject { name, .. } => name.len() <= crate::NAME_BYTES,
+        Op::ChangePolicy { change, .. } => match crate::policy_change_bytes(change) {
             Some(bytes) => bytes <= u64::from(limits.amendment_bytes),
             None => false,
         },
-        Ask::SetPool { person, .. } => *person != 0,
-        Ask::Create { batch, .. } | Ask::Delegate { batch, .. } => crate::batch::valid(limits, batch),
-        Ask::Propose { action: crate::Action::Batch(batch), reason, .. } => {
+        Op::SetPool { person, .. } => *person != 0,
+        Op::Create { batch: Batch::People(batch) } | Op::Delegate { batch, .. } => crate::batch::valid(limits, batch),
+        Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), reason, .. } => {
             crate::batch::valid(limits, batch) && reason.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::Propose { action: crate::Action::Amend { task, amendment, .. }, reason, .. } => {
+        Op::Propose { proposed: Proposed::Amend { task, amendment, .. }, reason, .. } => {
             *task != 0
                 && reason.len() <= skein_lib::length::usize_of(limits.words)
                 && crate::amendment::valid(limits, amendment)
         }
-        Ask::Propose { project, action: crate::Action::Settings { .. }, reason } => {
-            *project == crate::DEPLOYMENT && reason.len() <= skein_lib::length::usize_of(limits.words)
+        Op::Propose { proposed: Proposed::Settings { .. }, reason, .. } => {
+            scope == ApplicationScope::Deployment && reason.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::Withdraw { proposal, .. } => *proposal != 0,
-        Ask::Talk { task, words, .. } | Ask::Say { task, words, .. } => {
+        Op::Withdraw { proposal, .. } => *proposal != 0,
+        Op::Talk { task, words, .. } | Op::Message { task, kind: MessageKind::Words, words } => {
             *task != 0 && !words.is_empty() && words.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::AnswerQuestion { task, question, words, .. } => {
+        Op::Message { task, kind: MessageKind::Answer { question }, words } => {
             *task != 0
                 && *question != 0
                 && !words.is_empty()
                 && words.len() <= skein_lib::length::usize_of(limits.words)
         }
-        Ask::Amend { task, amendment, .. } => *task != 0 && crate::amendment::valid(limits, amendment),
-        Ask::DecideEscalation { task, revision, decision, .. } => {
+        Op::Amend { task, change: Amending::People { amendment, .. }, .. } => {
+            *task != 0 && crate::amendment::valid(limits, amendment)
+        }
+        Op::DecideEscalation { task, revision, decision, .. } => {
             *task != 0
                 && *revision != 0
                 && match decision {
@@ -191,7 +280,7 @@ pub(crate) fn valid_ask(limits: &Limits, ask: &Ask) -> bool {
                     }
                 }
         }
-        Ask::DecideProposal { proposer, proposal, decision, running, .. } => {
+        Op::DecideProposal { proposer, proposal, decision, running, .. } => {
             (running.is_none() || *decision == crate::ProposalDecision::Accept)
                 && proposer.number() != 0
                 && *proposal != 0
@@ -202,89 +291,98 @@ pub(crate) fn valid_ask(limits: &Limits, ask: &Ask) -> bool {
                     }
                 }
         }
+        Op::Create { batch: Batch::Tasks(_) }
+        | Op::Propose {
+            proposed: Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_), ..
+        }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::Message { .. } => false,
     }
 }
 
+pub(super) fn invalid_context(limits: &Limits, intent: &PartyIntent) -> Refusal {
+    if let Some(op) = intent.single() { invalid_op(limits, op) } else { Refusal::Unknown }
+}
+
 // Admission identifies the bounded payload before any keyed flight is made.
-pub(crate) fn invalid_ask(limits: &Limits, ask: &Ask) -> Refusal {
-    let which = match ask {
-        Ask::Compound { operations, .. } => {
-            return crate::compound::refusal(limits, operations).expect("invalid compound");
-        }
-        Ask::EditNote { name, .. } => {
-            if *name == 0 {
-                return Refusal::Unknown;
-            }
-            LimitKind::Notes
-        }
-        Ask::MakeService { name, .. } => {
-            if name.is_empty() {
-                LimitKind::Empty
-            } else {
-                LimitKind::Identity
-            }
-        }
-        Ask::Move { task, .. } | Ask::Cancel { task, .. } | Ask::AnswerPerson { task, .. } => {
+fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
+    let which = match op {
+        Op::Move { task, .. } | Op::Cancel { task, .. } | Op::AnswerPerson { task, .. } => {
             if *task == 0 {
                 return Refusal::Unknown;
             }
             LimitKind::Words
         }
-        Ask::MarkSeen { .. }
-        | Ask::ReissueService { .. }
-        | Ask::Application { .. }
-        | Ask::TakePerson { .. }
-        | Ask::HandBackPerson { .. }
-        | Ask::Conclude { .. }
-        | Ask::Lift { .. }
-        | Ask::Leave { .. }
-        | Ask::Measure { .. }
-        | Ask::Release { .. }
-        | Ask::SetPool { .. }
-        | Ask::Withdraw { .. }
-        | Ask::AccountSignIn { .. }
-        | Ask::AccountSignOut { .. } => return Refusal::Unknown,
-        Ask::Adopt { .. } => LimitKind::Resource,
-        Ask::SetRoles { .. } => LimitKind::Roles,
-        Ask::ChangePolicy { .. } => LimitKind::Policy,
-        Ask::Create { batch, .. }
-        | Ask::Delegate { batch, .. }
-        | Ask::Propose { action: crate::Action::Batch(batch), .. } => crate::batch::invalid(limits, batch),
-        Ask::RemoveProject { .. }
-        | Ask::SetVisibility { .. }
-        | Ask::Restore { .. }
-        | Ask::Rename { .. }
-        | Ask::MakeProject { .. }
-        | Ask::ChangeSettings { .. }
-        | Ask::PauseWorker { .. }
-        | Ask::MoveToNewest { .. }
-        | Ask::AccountChange { .. }
-        | Ask::Propose { action: crate::Action::Amend { .. } | crate::Action::Settings { .. }, .. } => LimitKind::Words,
-        Ask::Talk { task, words, .. } | Ask::Say { task, words, .. } | Ask::Stop { task, reason: words, .. } => {
+        Op::Seen { .. }
+        | Op::ReissueService { .. }
+        | Op::Application { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::Conclude { .. }
+        | Op::Lift { .. }
+        | Op::Leave { .. }
+        | Op::Measure { .. }
+        | Op::Release { .. }
+        | Op::SetPool { .. }
+        | Op::Withdraw { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::EditNote { name: 0, .. } => return Refusal::Unknown,
+        Op::EditNote { .. } => LimitKind::Notes,
+        Op::MakeService { name, .. } if name.is_empty() => LimitKind::Empty,
+        Op::MakeService { .. } => LimitKind::Identity,
+        Op::Adopt { .. } => LimitKind::Resource,
+        Op::SetRoles { .. } => LimitKind::Roles,
+        Op::ChangePolicy { .. } => LimitKind::Policy,
+        Op::Create { batch: Batch::People(batch) }
+        | Op::Delegate { batch, .. }
+        | Op::Propose { proposed: Proposed::Batch(Batch::People(batch)), .. } => crate::batch::invalid(limits, batch),
+        Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::Restore { .. }
+        | Op::Rename { .. }
+        | Op::MakeProject { .. }
+        | Op::ChangeSettings { .. }
+        | Op::PauseWorker { .. }
+        | Op::MoveToNewest { .. }
+        | Op::AccountChange { .. }
+        | Op::Propose { proposed: Proposed::Amend { .. } | Proposed::Settings { .. }, .. } => LimitKind::Words,
+        Op::Talk { task, words, .. }
+        | Op::Message { task, kind: MessageKind::Words, words }
+        | Op::Stop { task, reason: words, .. } => {
             if *task == 0 {
                 return Refusal::Unknown;
             }
             if words.is_empty() { LimitKind::Empty } else { LimitKind::Words }
         }
-        Ask::AnswerQuestion { task, question, words, .. } => {
+        Op::Message { task, kind: MessageKind::Answer { question }, words } => {
             if *task == 0 || *question == 0 {
                 return Refusal::Unknown;
             }
             if words.is_empty() { LimitKind::Empty } else { LimitKind::Words }
         }
-        Ask::Amend { task, .. } => {
+        Op::Amend { task, .. } => {
             if *task == 0 {
                 return Refusal::Unknown;
             }
             LimitKind::Spec
         }
-        Ask::DecideEscalation { task, revision, .. } => {
+        Op::DecideEscalation { task, revision, .. } => {
             if *task == 0 {
                 return Refusal::Unknown;
             }
             if *revision == 0 { LimitKind::Revision } else { LimitKind::Words }
         }
-        Ask::DecideProposal { proposer, proposal, decision, running, .. } => {
+        Op::DecideProposal { proposer, proposal, decision, running, .. } => {
             if running.is_some() && *decision != crate::ProposalDecision::Accept {
                 return Refusal::NotWellFormed { at: 0, why: crate::Malformed::Running };
             }
@@ -293,6 +391,20 @@ pub(crate) fn invalid_ask(limits: &Limits, ask: &Ask) -> Refusal {
             }
             LimitKind::Words
         }
+        Op::Create { batch: Batch::Tasks(_) }
+        | Op::Propose {
+            proposed: Proposed::Batch(Batch::Tasks(_)) | Proposed::Goal { .. } | Proposed::Task(_), ..
+        }
+        | Op::Introduce { .. }
+        | Op::MarkRead { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Message { .. } => return Refusal::NotOffered,
     };
     Refusal::Limit { which }
 }
@@ -301,47 +413,40 @@ pub(crate) fn invalid_ask(limits: &Limits, ask: &Ask) -> Refusal {
 mod classifications {
     use super::*;
     use crate::tests::{LIMITS, ask_classes};
-    use crate::{ApplicationScope, AskFamily, Domain, Holding, Identity, IdentityKey, Outcome, RequestKey, Role};
+    use crate::{Domain, Holding, Identity, IdentityKey, Outcome, RequestKey, Role};
     use skein_lib::{Env, List, Queue, Time, Wall};
 
     #[test]
     fn ask_classes_keep_all_three_scopes_and_answer_reservations() {
-        for (ask, family) in ask_classes() {
-            assert_eq!(ask.family(), family, "{ask:?}");
-            let (scope, capacity, deletion, reserved) = match family {
-                AskFamily::Project(project) | AskFamily::Application(ApplicationScope::Project(project)) => {
-                    (project, Some(project), Some(project), true)
-                }
-                AskFamily::Restore | AskFamily::Deployment | AskFamily::Application(ApplicationScope::Deployment) => {
-                    (crate::DEPLOYMENT, Some(crate::DEPLOYMENT), None, true)
-                }
-                AskFamily::Application(ApplicationScope::Own) | AskFamily::Account | AskFamily::Lift => {
-                    (0, None, None, true)
-                }
-                AskFamily::Seen => (0, None, None, false),
-                AskFamily::ReissueService => (crate::DEPLOYMENT, Some(crate::DEPLOYMENT), None, false),
+        for (ask, scope, reserved) in ask_classes() {
+            let intent = ask;
+            assert_eq!(intent.scope, scope, "{intent:?}");
+            let (project, capacity, deletion) = match scope {
+                ApplicationScope::Project(project) => (project, Some(project), Some(project)),
+                ApplicationScope::Deployment => (crate::DEPLOYMENT, Some(crate::DEPLOYMENT), None),
+                ApplicationScope::Own => (crate::DEPLOYMENT, None, None),
             };
-            assert_eq!(project(&ask), scope, "{ask:?}");
-            assert_eq!(crate::capacity::project(&ask), capacity, "{ask:?}");
-            assert_eq!(super::super::deletion::ask_project(&ask), deletion, "{ask:?}");
-            assert_eq!(super::super::requests::reserves_answer(&ask), reserved, "{ask:?}");
+            assert_eq!(intent.project(), project, "{intent:?}");
+            assert_eq!(crate::capacity::project(&intent), capacity, "{intent:?}");
+            assert_eq!(intent.named_project(), deletion, "{intent:?}");
+            assert_eq!(super::super::requests::reserves_answer(&intent), reserved, "{intent:?}");
         }
     }
 
     #[test]
     #[expect(
-        clippy::wildcard_enum_match_arm,
         clippy::disallowed_methods,
         reason = "step tests use ordinary Rust to read expected roster members from every table row"
     )]
     fn every_ask_only_applies_rosters_with_their_exact_members() {
-        for (ask, _) in ask_classes() {
-            let expected = match &ask {
-                Ask::SetRoles { project, holdings } => Some((*project, holdings.clone())),
+        for (ask, _, _) in ask_classes() {
+            let expected = match ask.single() {
+                Some(Op::SetRoles { holdings }) => Some((ask.project(), holdings.clone())),
                 _ => None,
             };
             let expected_roster = expected.as_ref().map(|(project, holdings)| (*project, holdings.as_ref()));
-            assert_eq!(ask.roster(), expected_roster, "{ask:?}");
+            let intent = ask.clone();
+            assert_eq!(intent.roster(), expected_roster, "{ask:?}");
             let mut domain = Domain::new(&LIMITS, Box::new([]), 2, Box::new([]));
             let env = Env { limits: LIMITS, now: Time::ZERO, wall: Wall::EPOCH };
             domain.start_restore(env.wall);
@@ -366,7 +471,7 @@ mod classifications {
                 .pending
                 .insert(super::super::requests::Pending::Party(super::super::requests::PartyPending {
                     key: RequestKey { person: 9, key: [8; 16] },
-                    ask: ask.clone(),
+                    intent,
                     models: Box::new([]),
                     replies: List::with_capacity(0),
                     part: None,
@@ -380,7 +485,7 @@ mod classifications {
                     assert_eq!(domain.roles.get(&project), Some(&holdings));
                 }
                 None => {
-                    assert_eq!(result, Err(Outcome::Refused(Refusal::Unknown)), "{ask:?}");
+                    assert_eq!(result, Err(Outcome::refused(Refusal::Unknown)), "{ask:?}");
                     assert!(out.pop().is_none());
                 }
             }

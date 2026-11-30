@@ -238,8 +238,18 @@ fn an_asking_chat_answers_after_acceptance_and_failed_resume() {
 
 fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingChat, task: u64) {
     use fixtures::worker_peers::{DESCRIPTION, ResumeAttempt, asking_attempt};
-    use jig_domain_people as people;
-    chat.ask(30, people::Ask::Say { project: 1, task, words: DESCRIPTION.into() });
+
+    chat.ask(
+        30,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: DESCRIPTION.into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let run = chat.driver.last_assignment();
     let up = asking_attempt(run, ResumeAttempt::Transcript);
     chat.answer(up);
@@ -249,7 +259,17 @@ fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingCha
     let up = asking_attempt(fresh, ResumeAttempt::Answer);
     assert_description(&up);
     chat.answer(up);
-    chat.ask(31, people::Ask::Say { project: 1, task, words: DESCRIPTION.into() });
+    chat.ask(
+        31,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: DESCRIPTION.into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     let mut run = chat.driver.last_assignment();
     for _ in 0..=chat.driver.env.limits.tasks.retries.agent.retries {
         let up = asking_attempt(run, ResumeAttempt::Fault);
@@ -266,7 +286,13 @@ fn asking_refusal_and_hold_controls(chat: &mut fixtures::worker_peers::AskingCha
     };
     let hold = row.revisions.hold;
     assert_eq!(hold, 1, "release hold 1 from the walk");
-    chat.ask(32, people::Ask::Release { project: 1, task, revision: hold, again: Some(true) });
+    chat.ask(
+        32,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision: hold, again: Some(true) },
+        ),
+    );
     let released = chat.driver.last_assignment();
     let up = asking_attempt(released, ResumeAttempt::Answer);
     assert_description(&up);

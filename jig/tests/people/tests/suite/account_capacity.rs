@@ -1,6 +1,7 @@
 //! Account diagnostics carry kinds and room limits, independent of credential payloads.
 use jig_domain_people::{
-    AccountChange, AccountHolder, Ask, CapacityAction, CapacityCause, CapacityRefusal, LimitKind, Reply, RequestKey,
+    AccountChange, AccountHolder, CapacityAction, CapacityCause, CapacityRefusal, LimitKind, PartyIntent, Reply,
+    RequestKey,
 };
 use jig_people_world::{Settings, World, fixtures::SIGN_IN};
 use skein_lib::{Duration, Wall};
@@ -8,15 +9,30 @@ const KEY: u8 = 7;
 const SEED: u64 = 73;
 const PROVIDER: u32 = 987;
 const SOURCE: u32 = 654;
-fn asks() -> [(Ask, CapacityAction); 3] {
+fn asks() -> [(PartyIntent, CapacityAction); 3] {
     [
-        (Ask::AccountSignIn { holder: AccountHolder::Own, provider: PROVIDER }, CapacityAction::AccountSignIn),
-        (Ask::AccountSignOut { holder: AccountHolder::Own, source: SOURCE }, CapacityAction::AccountSignOut),
         (
-            Ask::AccountChange {
-                holder: AccountHolder::Own,
-                change: AccountChange::AddKey { provider: PROVIDER, join: None, digest: [255; 32] },
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountSignIn { holder: AccountHolder::Own, provider: PROVIDER },
+            ),
+            CapacityAction::AccountSignIn,
+        ),
+        (
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountSignOut { holder: AccountHolder::Own, source: SOURCE },
+            ),
+            CapacityAction::AccountSignOut,
+        ),
+        (
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: AccountHolder::Own,
+                    change: AccountChange::AddKey { provider: PROVIDER, join: None, digest: [255; 32] },
+                },
+            ),
             CapacityAction::AccountChange,
         ),
     ]
@@ -28,7 +44,7 @@ fn world(settings: Settings) -> (World, u64) {
     let Some(Reply::SignedIn { person, .. }) = world.reply(signed_in) else { panic!("signed in fixture") };
     (world, person)
 }
-fn refused(which: LimitKind, ask: Ask) -> (World, u64) {
+fn refused(which: LimitKind, ask: PartyIntent) -> (World, u64) {
     let (mut world, party) = world(Settings { account_limit: Some(which), ..Settings::calm(SEED) });
     world.request(SIGN_IN, [KEY; 16], ask);
     world.commit_all();
@@ -170,7 +186,13 @@ fn program_requests_classify_as_account_changes() {
         AccountChange::DeclareProgram { provider: PROVIDER, join: None, name: b"personal".as_slice().into() },
         AccountChange::CheckProgram { source: SOURCE },
     ] {
-        let (world, _) = refused(LimitKind::Sources, Ask::AccountChange { holder: AccountHolder::Own, change });
+        let (world, _) = refused(
+            LimitKind::Sources,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange { holder: AccountHolder::Own, change },
+            ),
+        );
         assert_eq!(
             world.capacity_refusals().get(0).expect("one content-free room refusal").action,
             CapacityAction::AccountChange

@@ -6,20 +6,24 @@ use jig_domain_core::{
 };
 use skein_lib::Queue;
 
+fn catalogue_model(number: u32, model: core::Model, source: ModelSource, picker: bool) -> CatalogueModel {
+    CatalogueModel {
+        first_read: None,
+        number,
+        model,
+        shown: None,
+        description: None,
+        picker,
+        withdrawn: false,
+        source,
+        estimated: false,
+    }
+}
+
 #[test]
 fn an_ask_for_the_catalogue_tells_the_store_then_the_clients() {
     let (mut domain, env) = crate::tests::resume_fixture::root();
-    let models: Box<[CatalogueModel]> = Box::new([CatalogueModel {
-        first_read: None,
-        number: 1,
-        model: core::Model::hole(),
-        shown: None,
-        description: None,
-        picker: false,
-        withdrawn: false,
-        source: ModelSource::Stock,
-        estimated: false,
-    }]);
+    let models: Box<[CatalogueModel]> = Box::new([catalogue_model(1, core::Model::hole(), ModelSource::Stock, false)]);
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
     decision.write(&env.limits.journal, crate::Write::Wires).unwrap();
     super::application(&mut domain, &env, &mut decision, core::Ask::Catalogue { models: models.clone() });
@@ -57,19 +61,9 @@ fn numbered_models(stock: u32, highest: u32) -> Box<[CatalogueModel]> {
         let name = skein_lib::bytes::concat(&[b"m", skein_lib::Decimal::of(u64::from(number)).as_bytes()]);
         let efforts =
             if number.is_multiple_of(2) { Box::default() } else { Box::from([Box::from(b"high".as_slice())]) };
-        models
-            .push(CatalogueModel {
-                first_read: None,
-                number,
-                model: core::Model { name, efforts, ..core::Model::hole() },
-                shown: None,
-                description: None,
-                picker: true,
-                withdrawn: false,
-                source: if number <= stock { ModelSource::Stock } else { ModelSource::Person },
-                estimated: false,
-            })
-            .expect("one row per numbered model");
+        let source = if number <= stock { ModelSource::Stock } else { ModelSource::Person };
+        let model = core::Model { name, efforts, ..core::Model::hole() };
+        models.push(catalogue_model(number, model, source, true)).expect("one row per numbered model");
     }
     models.into_boxed()
 }

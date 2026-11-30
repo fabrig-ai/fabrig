@@ -153,7 +153,9 @@ fn completed(core: &mut Core, limits: &Limits, load: Token, result: engine_store
     );
     let answer = match out.pop() {
         Some(Request::Now(now)) => {
-            let Now::PersonAnswer { key, answer, .. } = *now else { panic!("person answer") };
+            let Now::Read { kind: reads::RunReadKind::Requester, key, answer, .. } = *now else {
+                panic!("person answer")
+            };
             assert_eq!(key, KEY);
             Some(*answer)
         }

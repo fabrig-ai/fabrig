@@ -12,7 +12,7 @@ pub const SEED: u64 = 9763;
 /// Kind 9 includes the chat's words at charter 17.
 pub const STOCK_CHARTER_NUMBER: u32 = 17;
 /// Twelve charters, four procedures, four jobs and three roles.
-pub const STOCK_EXECUTORS: u32 = 23;
+pub const STOCK_EXECUTORS: u32 = 24;
 
 /// Stock kinds, with the walking world's small agents and deterministic clock.
 #[must_use]
@@ -82,25 +82,56 @@ pub fn decoded(items: &[s::Item]) -> Box<[engine::KindValue]> {
 
 #[must_use]
 pub fn change(sign_in: u64, against: u32, key: u8, items: Box<[s::Item]>) -> engine::Event {
-    engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        digest: [key; 32],
-        kinds: decoded(&items),
-        change: Box::new(s::Change { against, items, running: s::Running::Stays }),
+    let kinds = decoded(&items);
+    engine::Event::Party({
+        let change = Box::new(s::Change { against, items, running: s::Running::Stays });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [key; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds,
+        }
     })
 }
 
 #[must_use]
 pub fn proposal(sign_in: u64, against: u32, key: u8, items: Box<[s::Item]>) -> engine::Event {
-    engine::Event::Party(engine::PartyInput::ProposeSettings {
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        digest: [key; 32],
-        kinds: decoded(&items),
-        change: Box::new(s::Proposed { against, items, reason: b"change the landing rules".as_slice().into() }),
+    let kinds = decoded(&items);
+    engine::Event::Party({
+        let change = Box::new(s::Proposed { against, items, reason: b"change the landing rules".as_slice().into() });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in,
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::Propose {
+                    proposed: jig_domain_contract::ops::Proposed::Settings {
+                        against: change.against,
+                        digest: [key; 32],
+                    },
+                    reason: change.reason.clone(),
+                    as_holder: false,
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Proposed(change)),
+            models: Box::new([]),
+            kinds,
+        }
     })
 }
 
@@ -144,15 +175,28 @@ pub fn goal(world: &mut crate::forge_routes::World) -> engine::Assignment {
     use jig_domain_people as people;
     world.adopt();
     world.send(crate::protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = crate::tier_runs::goal(world) else { panic!("goal batch") };
+    let intent = crate::tier_runs::goal(world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     batch[0].symbols = Box::new([people::Symbol { connector: 0, symbol: 1 }]);
     batch[0].contract = people::Contract::Report { words: 128 };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(92)),
+                sign_in: world.signed_in.expect("owner session"),
+                key: [92; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask: people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     world.assigned[0].clone()
@@ -273,12 +317,22 @@ pub fn restart_after_rule_commit(world: &mut crate::forge_routes::World, key: u8
 /// (jig/docs/design/domain/engine/settings.md, 10).
 #[must_use]
 pub fn restore(sign_in: u64, revision: u32, key: u8) -> engine::Event {
-    engine::Event::Party(engine::PartyInput::Ask {
+    engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(key))),
+                sign_in,
+                key: [key; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::Restore {
+                revision,
+                reason: b"Return to the reviewed rules".as_slice().into(),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in,
-        key: [key; 16],
-        ask: jig_domain_people::Ask::Restore { revision, reason: b"Return to the reviewed rules".as_slice().into() },
+        kinds: Box::new([]),
     })
 }
 

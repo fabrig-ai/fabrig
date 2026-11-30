@@ -35,7 +35,13 @@ impl World {
             self.workload_act(
                 f,
                 &action,
-                people::Ask::Stop { project: 1, task: target, reason: Box::from(b"Parking the task".as_slice()) },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Stop {
+                        task: target,
+                        reason: Box::from(b"Parking the task".as_slice()),
+                    },
+                ),
             )?;
             return Ok(());
         }
@@ -75,7 +81,10 @@ impl World {
                 self.workload_act(
                     f,
                     &action,
-                    people::Ask::Release { project: 1, task: target, revision: held, again: None },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::Release { task: target, revision: held, again: None },
+                    ),
                 )?;
                 return Ok(());
             }
@@ -90,7 +99,12 @@ impl World {
         Ok(())
     }
 
-    fn workload_act(&mut self, f: &mut Faults, action: &Action, ask: people::Ask) -> Result<(), String> {
+    fn workload_act(
+        &mut self,
+        f: &mut Faults,
+        action: &Action,
+        ask: jig_domain_people::PartyIntent,
+    ) -> Result<(), String> {
         eprintln!("act {action:?} at {:?}", self.env.now);
         let at = self.env.now;
         let sign_in = match action.party {

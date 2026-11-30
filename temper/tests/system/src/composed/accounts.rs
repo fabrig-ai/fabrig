@@ -97,15 +97,25 @@ impl World {
     /// The authenticated engine input sent by ctl's account replace-key command.
     pub fn replace_provider_key(&mut self) {
         self.account_generation = Some(2);
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Key {
-            carried: jig_domain_core::Carried { number: 1_u64 << 63, digest: [7; 32] },
-            reply_to: ReplyTo::new(Token::new(903)),
-            sign_in: self.party.sign_in.expect("signed in"),
-            key: [45; 16],
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Deployment,
-                change: people::AccountChange::ReplaceKey { source: 1, digest: [7; 32] },
-            }),
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(903)),
+                    sign_in: self.party.sign_in.expect("signed in"),
+                    key: [45; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Deployment,
+                    change: people::AccountChange::ReplaceKey { source: 1, digest: [7; 32] },
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+                number: 1_u64 << 63,
+                digest: [7; 32],
+            })),
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
     }
 
@@ -353,7 +363,7 @@ impl World {
         world
     }
 
-    pub(super) fn account_goal(&self, ask: people::Ask) -> people::Ask {
+    pub(super) fn account_goal(&self, ask: jig_domain_people::PartyIntent) -> jig_domain_people::PartyIntent {
         if self.account_case.is_none() {
             return ask;
         }
@@ -703,15 +713,25 @@ impl World {
             }
             if !matches!(fault.strike, Strike::Window { .. }) {
                 let sign_in = if account == FIRST_ACCOUNT { self.party.sign_in } else { story.other.sign_in };
-                self.root_events.push_back(engine::Event::Party(engine::PartyInput::Key {
-                    reply_to: skein_lib::ReplyTo::new(Token::new(905)),
-                    sign_in: sign_in.expect("faulted account's holder signed in"),
-                    key: [55; 16],
-                    ask: Box::new(people::Ask::AccountChange {
-                        holder: people::AccountHolder::Own,
-                        change: people::AccountChange::ReplaceKey { source: credential(account), digest: [5; 32] },
-                    }),
-                    carried: jig_domain_core::Carried { number: 1_u64 << 63, digest: [5; 32] },
+                self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party {
+                            reply: skein_lib::ReplyTo::new(Token::new(905)),
+                            sign_in: sign_in.expect("faulted account's holder signed in"),
+                            key: [55; 16],
+                        },
+                        jig_domain_contract::requests::ApplicationScope::Own,
+                        jig_domain_contract::ops::Op::AccountChange {
+                            holder: people::AccountHolder::Own,
+                            change: people::AccountChange::ReplaceKey { source: credential(account), digest: [5; 32] },
+                        },
+                    )),
+                    carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+                        number: 1_u64 << 63,
+                        digest: [5; 32],
+                    })),
+                    models: Box::new([]),
+                    kinds: Box::new([]),
                 }));
             }
         }
@@ -919,7 +939,7 @@ fn run_name(assignment: &engine::Assignment) -> String {
     format!("{}:{}", assignment.task, assignment.attempt)
 }
 
-fn walking_goal(ask: people::Ask) -> people::Ask {
+fn walking_goal(ask: jig_domain_people::PartyIntent) -> jig_domain_people::PartyIntent {
     super::walking::goal_from(
         ask,
         people::TaskExecutor::Agent { charter: 1 },
