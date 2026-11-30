@@ -166,7 +166,15 @@ fn is_home(d: &Domain, project: u32, repository: Repository) -> bool {
     false
 }
 
-pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>) {
+pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    for (&project, row) in &d.temper_revisions.rows {
+        if let Some(commit) = row.commit
+            && let Some(file) = crate::findings::areas_bytes(row)
+            && temper_protocol_temper_dir::read_areas(file).is_err()
+        {
+            out.push(Request::UnreadableAreas { project, commit });
+        }
+    }
     let mut projects = List::with_capacity(d.repositories.len());
     for (_, row) in &d.repositories {
         if row.home && !projects.as_slice().contains(&row.project) {
@@ -413,8 +421,7 @@ fn take(
     out: &mut Queue<Request>,
 ) {
     let project = pending.project;
-    let rows = &mut d.temper_revisions.rows;
-    let mut row = rows.remove(&project).unwrap_or(DotTemperRevision {
+    let mut row = d.temper_revisions.rows.remove(&project).unwrap_or(DotTemperRevision {
         project,
         number: 0,
         home: pending.home,
@@ -426,14 +433,20 @@ fn take(
     });
     let previous = row.number;
     row.observed = pending.observed;
+    let mut old_areas = None;
     match result {
         Ok(good) => {
             if row.number == 0 || row.home != pending.home || row.method != good.method || row.files != good.files {
+                let before = d.areas_at(project, Some(&row));
                 row.number = row.number.saturating_add(1);
                 row.home = pending.home;
                 row.commit = commit;
                 row.method = good.method;
                 row.files = good.files;
+                let after = d.areas_at(project, Some(&row));
+                if areas_moved(&before, &after) {
+                    old_areas = Some(before.areas);
+                }
             }
             row.refused = None;
         }
@@ -441,9 +454,22 @@ fn take(
             row.refused = Some(refusal(commit, row.observed, words));
         }
     }
-    rows.insert(project, row.clone()).expect("one revision per observed project");
+    d.temper_revisions.rows.insert(project, row.clone()).expect("one revision per observed project");
     let moved = row.number != previous;
-    out.push(Request::SaveTemperRevision { row, moved });
+    out.push(Request::SaveTemperRevision { row, moved, old_areas });
+}
+
+fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {
+    // A revision of other method files does not move the areas.
+    let before_home = match before.source {
+        Some(source) => Some(source.home),
+        None => None,
+    };
+    let after_home = match after.source {
+        Some(source) => Some(source.home),
+        None => None,
+    };
+    before_home != after_home || before.areas != after.areas
 }
 
 // Only a home known to have method has its own branch observer. Its tip

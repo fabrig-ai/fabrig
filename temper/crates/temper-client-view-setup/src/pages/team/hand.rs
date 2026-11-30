@@ -89,7 +89,7 @@ fn areas(b: &mut Builder, root: &Domain, open: &Open, w: &Words, bindings: &mut 
             b.close();
             let owner = match &area.holder {
                 Some(holder) => super::areas::holder_name(w, &open.facts, holder),
-                None => super::areas::absent(w, &area.owner, &open.project_name),
+                None => super::areas::absent(w, area.owner.as_ref(), &open.project_name),
             };
             b.open(Role::Text);
             b.style(look::SHEET_MUTED);

@@ -281,7 +281,7 @@ fn open(root: &mut dyn Routing, give: bool) {
                 && holder.number == task
             {
                 names.push(area.name.clone()).expect("one name per area");
-                if let w::AreaOwner::Charter(charter) = &area.owner {
+                if let Some(w::AreaOwner::Charter(charter)) = &area.owner {
                     charters.push(charter.number).expect("at most one charter per area");
                 }
             }

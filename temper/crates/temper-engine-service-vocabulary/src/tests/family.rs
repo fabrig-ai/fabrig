@@ -4868,6 +4868,10 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
             }
         );
     }
+    findings_document_keeps_rows_and_source();
+}
+
+fn findings_document_keeps_rows_and_source() {
     let (row, expected_row) = finding_row_pair();
     let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
@@ -4876,12 +4880,13 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         areas: Box::new([forge::AreaRow {
             name: repeated(b'a', 32),
             words: repeated(b'w', 480),
-            owner: forge::settings::AreaOwner::Charter(6),
+            owner: Some(forge::settings::AreaOwner::Charter(6)),
             holder: None,
         }]),
         triager: Some(forge::settings::AreaOwner::Party(19)),
         holder: forge::Holder::Party(19),
         cut: true,
+        areas_from: Some(forge::AreaRevision { number: 8, commit: [0xab; 32] }),
     };
     let bytes =
         family::document(forge::Document::Findings(document.clone()), &fixtures::forge_table(&[]), &w::CEILINGS)
@@ -4890,12 +4895,19 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
     assert_eq!(got.project, 3);
     assert_eq!(got.rows.as_slice(), &[expected_retired, expected_row]);
     assert!(got.cut);
+    assert_eq!(
+        got.areas_from,
+        Some(w::FileRevision {
+            number: 8,
+            commit: b"abababababababababababababababababababababababababababababababab".as_slice().into()
+        })
+    );
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));
     let area = got.areas.iter().next().unwrap();
     assert_eq!(area.name.as_ref(), repeated(b'a', 32).as_ref());
     assert_eq!(area.words.as_ref(), repeated(b'w', 480).as_ref());
-    assert_eq!(&area.owner, &w::AreaOwner::Charter(w::AreaCharter { number: 6 }));
+    assert_eq!(&area.owner, &Some(w::AreaOwner::Charter(w::AreaCharter { number: 6 })));
     assert_eq!(&area.holder, &None);
     assert!(
         family::document(

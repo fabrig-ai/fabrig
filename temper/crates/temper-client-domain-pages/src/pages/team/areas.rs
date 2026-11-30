@@ -10,12 +10,13 @@ pub struct Areas {
     pub rows: List<Area>,
     pub triager: Option<w::AreaOwner>,
     pub holder: w::Holder,
+    pub source: Option<Box<w::FileRevision>>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Area {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
-    pub owner: w::AreaOwner,
+    pub owner: Option<w::AreaOwner>,
     pub holder: Option<w::Holder>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,7 +47,15 @@ pub(super) fn gather(document: &w::Findings) -> Areas {
         })
         .expect("one area per document row");
     }
-    Areas { rows, triager: document.triager.clone(), holder: document.holder.clone() }
+    Areas {
+        rows,
+        triager: document.triager.clone(),
+        holder: document.holder.clone(),
+        source: match &document.areas_from {
+            Some(source) => Some(Box::new(source.clone())),
+            None => None,
+        },
+    }
 }
 
 pub(super) fn parts(facts: &Facts, parts: &mut Parts) {
@@ -64,7 +73,7 @@ pub(super) fn parts(facts: &Facts, parts: &mut Parts) {
                     .push(AreaPart {
                         name: AreaName::Named(area.name.clone()),
                         words: area.words.clone(),
-                        owner: Some(area.owner.clone()),
+                        owner: area.owner.clone(),
                         holder: area.holder.clone(),
                         role: None,
                         first: false,

@@ -4239,7 +4239,16 @@ fn outputs_judging(
                 super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
-            forge::Request::SaveTemperRevision { row, moved } => {
+            forge::Request::UnreadableAreas { project, commit } => {
+                super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
+            }
+            forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+                if let Some(areas) = old_areas {
+                    let project = row.project;
+                    let before = super::findings::open_holders(domain, project, &areas);
+                    super::findings::owners_changed(domain, env, decision, project, before.as_slice(), out);
+                    forge::findings::mark_findings(project, out);
+                }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
                 }

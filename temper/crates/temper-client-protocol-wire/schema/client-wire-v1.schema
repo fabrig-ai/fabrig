@@ -683,8 +683,8 @@ record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 
-record AreaRow { name: text 32 words: text 480 owner: AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool }
+record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }

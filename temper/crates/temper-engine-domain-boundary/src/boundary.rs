@@ -319,6 +319,10 @@ pub struct WorkClassesDiagnostic {
 pub enum Fact {
     ProjectCharters(ProjectChartersDiagnostic),
     WorkClassesUnreadable(WorkClassesDiagnostic),
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
+    },
     /// A forge table full past its bound or free again (protocol/service-process.md, 1.3).
     ForgeTable {
         words: Box<[u8]>,

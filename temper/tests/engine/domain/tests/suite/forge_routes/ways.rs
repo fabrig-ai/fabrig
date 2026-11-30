@@ -1,4 +1,5 @@
 //! The same home before and after it lands its ways (temper/docs/design/domain/ways/README.md, 12).
+mod areas;
 #[path = "ways/triager.rs"]
 mod triager;
 

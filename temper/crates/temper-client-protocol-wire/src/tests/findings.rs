@@ -402,7 +402,7 @@ fn owner() -> v1::AreaOwner {
 fn findings_documents_and_details_round_trip_at_their_caps() {
     const TIER_NAME_BYTES: usize = 64; // FindingRow's bound in client/forge/records.md.
     let limits = &v1::CEILINGS;
-    let area = v1::AreaRow { name: filled(32), words: filled(480), owner: owner(), holder: Some(holder()) };
+    let area = v1::AreaRow { name: filled(32), words: filled(480), owner: Some(owner()), holder: Some(holder()) };
     let mut rows = List::with_capacity(128);
     for _ in 0_u32..128 {
         rows.push(row()).unwrap();
@@ -412,7 +412,15 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         areas.push(area.clone()).unwrap();
     }
     let named = v1::AreaOwner::CharterNamed(v1::AreaCharterNamed { name: filled(32) });
-    let document = v1::Findings { project: 3, rows, areas, triager: Some(named), holder: holder(), cut: true };
+    let document = v1::Findings {
+        project: 3,
+        rows,
+        areas,
+        triager: Some(named),
+        holder: holder(),
+        cut: true,
+        areas_from: Some(v1::FileRevision { number: 7, commit: filled(64) }),
+    };
     let bytes = crate::findings(&document);
     assert_eq!(crate::decode_findings(&bytes, limits), Some(document.clone()));
     let mut trailing = Writer::new(bytes.len().checked_add(1).unwrap());
@@ -452,7 +460,7 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
         Err(v1::Problem { path: v1::paths::FINDINGS_AREAS, reason: skein_codec::Reason::Bound })
     );
     for (name, words) in [(33, 480), (32, 481)] {
-        (v1::AreaRow { name: filled(name), words: filled(words), owner: owner(), holder: None })
+        (v1::AreaRow { name: filled(name), words: filled(words), owner: Some(owner()), holder: None })
             .encode(limits)
             .unwrap_err();
     }

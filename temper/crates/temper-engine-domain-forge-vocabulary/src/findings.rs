@@ -1,9 +1,6 @@
 //! Findings (temper/docs/design/domain/findings.md, 2, 6, 9; domain/areas.md, 3 to 7;
 //! domain/red-findings.md, 3, 6, 7, 9; domain/red-repairs.md, 3, 8).
-use crate::{
-    Request,
-    settings::{AreaOwner, ProjectAreas},
-};
+use crate::{Request, settings::AreaOwner};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
@@ -356,13 +353,14 @@ pub fn reply_bytes(reply: &FindingReply) -> Option<u64> {
 #[must_use]
 pub fn owner(
     area: Option<&[u8]>,
-    areas: &ProjectAreas,
+    areas: &[AreaInForce],
     triager: Option<&AreaOwner>,
     stands: &[(&AreaOwner, Holder)],
 ) -> Holder {
-    for row in &areas.areas {
+    for row in areas {
         if area == Some(row.name.as_ref())
-            && let Some(holder) = standing(&row.owner, stands)
+            && let Some(owner) = &row.owner
+            && let Some(holder) = standing(owner, stands)
         {
             return holder;
         }
@@ -478,11 +476,29 @@ pub struct FindingClearing {
     pub run: u64,
     pub at: Wall,
 }
+/// Areas read for a decision, with the last good home revision when file-held.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AreasInForce {
+    pub areas: Box<[AreaInForce]>,
+    pub source: Option<AreasSource>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AreasSource {
+    pub home: skein_forge::api::Repository,
+    pub revision: AreaRevision,
+}
+pub use crate::ChecksRevision as AreaRevision;
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AreaInForce {
+    pub name: Box<[u8]>,
+    pub words: Box<[u8]>,
+    pub owner: Option<AreaOwner>,
+}
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AreaRow {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
-    pub owner: AreaOwner,
+    pub owner: Option<AreaOwner>,
     pub holder: Option<Holder>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -493,6 +509,7 @@ pub struct Findings {
     pub triager: Option<AreaOwner>,
     pub holder: Holder,
     pub cut: bool,
+    pub areas_from: Option<AreaRevision>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingAnswer {

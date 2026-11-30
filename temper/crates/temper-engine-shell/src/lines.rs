@@ -713,6 +713,10 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             String::from_utf8_lossy(&note.way),
             note.why
         ),
+        temper_engine_service::Note::UnreadableAreas { project, commit } => format!(
+            "{binary} serve: using kind 14 areas for project={project}: unreadable .temper/areas.toml at {}\n",
+            String::from_utf8_lossy(&temper_engine_domain_forge::commit_text(&commit)),
+        ),
         temper_engine_service::Note::ForgeTable { words } => {
             let mut line = format!("{binary} serve: {}", String::from_utf8_lossy(&words));
             line = line.replace(['\r', '\n'], " ");

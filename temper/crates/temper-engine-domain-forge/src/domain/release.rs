@@ -317,6 +317,7 @@ fn outputs(
             | Request::Waits { .. }
             | Request::Marked { .. }
             | Request::FullTableFact { .. }
+            | Request::UnreadableAreas { .. }
             | Request::CatchUpLanding { .. }
             | Request::CatchUpMade { .. }
             | Request::MarkedForges

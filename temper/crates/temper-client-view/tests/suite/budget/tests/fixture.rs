@@ -630,6 +630,7 @@ impl Project {
                 triager: None,
                 holder: f::Holder::Party(f::HolderParty { number: PARTY }),
                 cut: false,
+                areas_from: None,
             }),
             f::Watch::Trials => {
                 let record = f::Trials { rows: List::with_capacity(0) };

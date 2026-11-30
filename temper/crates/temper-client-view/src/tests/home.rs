@@ -4009,6 +4009,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                 triager: None,
                 holder,
                 cut,
+                areas_from: None,
             };
             drive(
                 &mut root,

@@ -225,17 +225,28 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
 }
 fn list_lines(doc: &f::Findings) -> Result<List<Box<[u8]>>, Problem> {
     let mut lines = List::uncapped();
+    if let Some(revision) = doc.areas_from {
+        let mut text = Text::new();
+        let commit = f::commit_text(&revision.commit);
+        text.add(b"areas from .temper/areas.toml at ")?;
+        text.add(commit.get(..12).expect("commit digits"))?;
+        lines.push(text.finish(false)?.into_parts().0).expect("one areas source");
+    }
     for area in &doc.areas {
         let mut text = Text::new();
         text.literal(&area.name)?;
-        text.add(b" (")?;
-        owner(&mut text, Some(&area.owner))?;
-        text.add(b", ")?;
-        match area.holder {
-            Some(held) => holder(&mut text, held)?,
-            None => text.add(b"-")?,
+        if let Some(area_owner) = &area.owner {
+            text.add(b" (")?;
+            owner(&mut text, Some(area_owner))?;
+            text.add(b", ")?;
+            match area.holder {
+                Some(held) => holder(&mut text, held)?,
+                None => text.add(b"-")?,
+            }
+            text.add(b"): ")?;
+        } else {
+            text.add(b" no owner: ")?;
         }
-        text.add(b"): ")?;
         text.literal(&area.words)?;
         lines.push(text.finish(false)?.into_parts().0).expect("bounded project entries");
     }

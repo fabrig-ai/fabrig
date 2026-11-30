@@ -674,7 +674,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
     let area = w::AreaRow {
         name: b"view".as_slice().into(),
         words: b"What the person sees".as_slice().into(),
-        owner: w::AreaOwner::Party(w::AreaParty { number: 1 }),
+        owner: Some(w::AreaOwner::Party(w::AreaParty { number: 1 })),
         holder: Some(holder.clone()),
     };
     w::Findings {
@@ -684,6 +684,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         triager: None,
         holder,
         cut: false,
+        areas_from: None,
     }
 }
 fn finding_actions(root: &mut Domain, name: &str, out: &mut Queue<Request>) {

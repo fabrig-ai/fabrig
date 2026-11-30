@@ -285,6 +285,7 @@ fn at_with(
                             triager: None,
                             holder,
                             cut: cut && subject.project == PROJECT && project_home,
+                            areas_from: None,
                         })
                     }
                     w::Watch::Decided(subject) => wire::decisions(&w::Decisions {

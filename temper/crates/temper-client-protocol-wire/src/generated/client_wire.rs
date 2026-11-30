@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x4d, 0x51, 0xe2, 0xd6, 0xf9, 0xec, 0x7e, 0x23, 0xe4, 0x45, 0x00, 0x76, 0x5e, 0x20, 0x62, 0x0d, 0x7d, 0x9b, 0x23,
-    0x4c, 0x48, 0x7b, 0x02, 0x1b, 0x9c, 0x07, 0x15, 0xa0, 0xe7, 0xb1, 0xad, 0x4a,
+    0x03, 0x8e, 0x3f, 0x6f, 0xe3, 0x0d, 0xce, 0xb2, 0x30, 0xf6, 0x9d, 0x1e, 0x35, 0x65, 0x44, 0x30, 0x53, 0xd5, 0x42,
+    0xcd, 0x04, 0x52, 0x07, 0x32, 0x36, 0xee, 0x04, 0xc9, 0x49, 0x82, 0xb1, 0xbe,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4371,6 +4371,7 @@ pub mod paths {
     pub const FINDINGS_TRIAGER: Path = Path::new("Findings.triager");
     pub const FINDINGS_HOLDER: Path = Path::new("Findings.holder");
     pub const FINDINGS_CUT: Path = Path::new("Findings.cut");
+    pub const FINDINGS_AREAS_FROM: Path = Path::new("Findings.areas_from");
     pub const FINDINGS_VERSION: Path = Path::new("Findings (version)");
     pub const FINDINGS_TAIL: Path = Path::new("Findings (tail)");
     pub const AGENT_FIGURE_NAME: Path = Path::new("AgentFigure.name");
@@ -40200,7 +40201,7 @@ impl Record for Welcome {
 pub struct AreaRow {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
-    pub owner: AreaOwner,
+    pub owner: Option<AreaOwner>,
     pub holder: Option<Holder>,
 }
 
@@ -40210,13 +40211,14 @@ impl AreaRow {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, area_row_name) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, area_row_words) },
         skein_codec::bounds::Node::Named("AreaOwner"),
+        skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("Holder"),
-        skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 27;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for AreaRow {
@@ -40243,7 +40245,7 @@ impl Record for AreaRow {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.area_row_name.min(CEILINGS.area_row_name) }, &self.name, limits, out, paths::AREA_ROW_NAME)?;
         field::write(field::Text { limit: limits.area_row_words.min(CEILINGS.area_row_words) }, &self.words, limits, out, paths::AREA_ROW_WORDS)?;
-        field::write(field::Nested, &self.owner, limits, out, paths::AREA_ROW_OWNER)?;
+        field::write(field::Optional { item: field::Nested }, &self.owner, limits, out, paths::AREA_ROW_OWNER)?;
         field::write(field::Optional { item: field::Nested }, &self.holder, limits, out, paths::AREA_ROW_HOLDER)?;
         Ok(())
     }
@@ -40252,7 +40254,7 @@ impl Record for AreaRow {
         Ok(Self {
             name: field::read(field::Text { limit: limits.area_row_name.min(CEILINGS.area_row_name) }, limits, reader, paths::AREA_ROW_NAME)?,
             words: field::read(field::Text { limit: limits.area_row_words.min(CEILINGS.area_row_words) }, limits, reader, paths::AREA_ROW_WORDS)?,
-            owner: field::read(field::Nested, limits, reader, paths::AREA_ROW_OWNER)?,
+            owner: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AREA_ROW_OWNER)?,
             holder: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AREA_ROW_HOLDER)?,
         })
     }
@@ -40267,6 +40269,7 @@ pub struct Findings {
     pub triager: Option<AreaOwner>,
     pub holder: Holder,
     pub cut: bool,
+    pub areas_from: Option<FileRevision>,
 }
 
 // Record: Findings.
@@ -40281,11 +40284,13 @@ impl Findings {
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Named("Holder"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8] },
+        skein_codec::bounds::Node::Named("FileRevision"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 4, 6, 7, 8, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 34;
+    pub const ENCODED_AT_ZERO: u64 = 47;
 }
 
 impl Record for Findings {
@@ -40313,10 +40318,11 @@ impl Record for Findings {
         field::put(out, &VERSION.to_be_bytes(), paths::FINDINGS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::FINDINGS_PROJECT)?;
         field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
-        field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
+        field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
         field::write(field::Optional { item: field::Nested }, &self.triager, limits, out, paths::FINDINGS_TRIAGER)?;
         field::write(field::Nested, &self.holder, limits, out, paths::FINDINGS_HOLDER)?;
         field::write(field::Boolean, &self.cut, limits, out, paths::FINDINGS_CUT)?;
+        field::write(field::Optional { item: field::Nested }, &self.areas_from, limits, out, paths::FINDINGS_AREAS_FROM)?;
         Ok(())
     }
 
@@ -40325,10 +40331,11 @@ impl Record for Findings {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::FINDINGS_PROJECT)?,
             rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
-            areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
+            areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
             triager: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_TRIAGER)?,
             holder: field::read(field::Nested, limits, reader, paths::FINDINGS_HOLDER)?,
             cut: field::read(field::Boolean, limits, reader, paths::FINDINGS_CUT)?,
+            areas_from: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_AREAS_FROM)?,
         })
     }
 }

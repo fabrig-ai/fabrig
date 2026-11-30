@@ -120,12 +120,13 @@ fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings 
         areas: List::from_boxed(Box::new([w::AreaRow {
             name: b"view".as_slice().into(),
             words: b"What the person sees".as_slice().into(),
-            owner: w::AreaOwner::Party(w::AreaParty { number: f::PARTY }),
+            owner: Some(w::AreaOwner::Party(w::AreaParty { number: f::PARTY })),
             holder: Some(holder.clone()),
         }])),
         triager: None,
         holder,
         cut,
+        areas_from: None,
     }
 }
 fn deliver(root: &mut Domain, watch: Token, document: w::Findings) -> Queue<Request> {
@@ -208,7 +209,7 @@ fn team_areas_read_the_findings_document_and_its_triager() {
             .push(w::AreaRow {
                 name: name.into(),
                 words: name.into(),
-                owner: w::AreaOwner::Task(w::AreaTask { number: 40 }),
+                owner: Some(w::AreaOwner::Task(w::AreaTask { number: 40 })),
                 holder,
             })
             .unwrap();

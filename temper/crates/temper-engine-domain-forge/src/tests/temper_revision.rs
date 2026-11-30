@@ -29,6 +29,7 @@ pub(crate) struct World {
     pub(super) subjects: Vec<api::Repository>,
     pub(crate) saved: Vec<DotTemperRevision>,
     pub(crate) saved_repositories: Vec<RepositoryRevision>,
+    unreadable_areas: Vec<(u32, Commit)>,
     pub(super) erased: Vec<Key>,
     pub(super) plans: Vec<KeptDocuments>,
     pub(super) corrections: Vec<(u64, Commit, Commit, Box<DocumentsChange>)>,
@@ -68,6 +69,7 @@ impl World {
             subjects: Vec::new(),
             saved: Vec::new(),
             saved_repositories: Vec::new(),
+            unreadable_areas: Vec::new(),
             erased: Vec::new(),
             plans: Vec::new(),
             corrections: Vec::new(),
@@ -105,6 +107,8 @@ impl World {
                 self.calls.push((call, repository, read));
             } else if let Request::SaveTemperRevision { row, .. } = request {
                 self.saved.push(row);
+            } else if let Request::UnreadableAreas { project, commit } = request {
+                self.unreadable_areas.push((project, commit));
             } else if let Request::Save { record: Stored::RepositoryRevision(row), .. } = request {
                 self.saved_repositories.push(row);
             } else if let Request::Save { record: Stored::KeptDocuments(row), .. } = request {
@@ -792,4 +796,121 @@ fn refusal_and_tree_size_bounds_leave_the_last_good_revision() {
     w.trigger(None);
     w.settle();
     assert_eq!(w.revision().refused.as_ref().unwrap().words.len(), 1024);
+}
+
+#[test]
+fn the_home_file_supplies_order_words_and_admitted_area_names() {
+    use crate::settings::{Area, AreaOwner, Asked, Edit, ProjectAreas, SizedValue, Value};
+
+    const PATH: &[u8] = temper_protocol_temper_dir::AREAS_TOML;
+    const FILE: &[u8] =
+        b"[[areas]]\nname = 'store'\nwords = 'The store'\n[[areas]]\nname = 'core'\nwords = 'The protocol'\n";
+    let mut w = World::new(30, vec![file(PATH, FILE)]);
+    let kept = ProjectAreas {
+        areas: vec![
+            Area {
+                name: b"core".as_slice().into(),
+                words: b"Old core words".as_slice().into(),
+                owner: AreaOwner::Role(1),
+            },
+            Area {
+                name: b"stale".as_slice().into(),
+                words: b"Stale words".as_slice().into(),
+                owner: AreaOwner::Role(0),
+            },
+        ]
+        .into_boxed_slice(),
+    };
+    let mut out = Queue::uncapped();
+    w.d.keep_settings(
+        &w.env,
+        2,
+        None,
+        &[Asked {
+            kind: 14,
+            scope: PROJECT,
+            number: 1,
+            edit: Edit::Set(SizedValue { value: Value::ProjectAreas(kept), size: 64 }),
+        }],
+        &mut out,
+    );
+    let stock = w.d.project_areas(PROJECT);
+    assert_eq!(stock.areas.iter().map(|row| row.name.as_ref()).collect::<Vec<_>>(), [b"core".as_slice(), b"stale"]);
+    assert!(stock.source.is_none());
+    w.restore_home();
+    assert_eq!(w.d.project_areas(PROJECT), stock, "an unread home still gives kind 14");
+
+    w.trigger(None);
+    w.settle();
+    let from_file = w.d.project_areas(PROJECT);
+    assert_eq!(from_file.source.unwrap().revision, AreaRevision { number: 1, commit: w.tip() });
+    assert_eq!(
+        from_file.areas.iter().map(|row| (row.name.as_ref(), row.words.as_ref(), &row.owner)).collect::<Vec<_>>(),
+        [(b"store".as_slice(), b"The store".as_slice(), &None), (b"core", b"The protocol", &Some(AreaOwner::Role(1)))]
+    );
+
+    let filer = Filer::Party(1);
+    let call = |name: &[u8]| FileFinding {
+        project: PROJECT,
+        kind: FindingKind::Qa,
+        severity: Severity::Low,
+        area: Some(name.into()),
+        title: b"A finding".as_slice().into(),
+        body: b"What went wrong".as_slice().into(),
+    };
+    let write = w.d.prepare_file_finding(&w.env.limits, w.env.wall, filer, call(b"store")).expect("a file-only name");
+    let number = write.row.number;
+    w.d.commit_finding(&w.env.limits, write, &mut out);
+    let hand =
+        |name: &[u8]| HandFinding { project: PROJECT, number, area: name.into(), why: b"Scope".as_slice().into() };
+    assert_eq!(w.d.prepare_hand_finding(filer, hand(b"core")).unwrap().row.area.as_deref(), Some(b"core".as_slice()));
+    for refused in [
+        w.d.prepare_file_finding(&w.env.limits, w.env.wall, filer, call(b"stale")),
+        w.d.prepare_hand_finding(filer, hand(b"stale")),
+    ] {
+        let why = refused.expect_err("the file drops stale names");
+        assert!(matches!(why, FindingRefusal::NoArea(_)));
+        assert_eq!(
+            why.words(PROJECT, number, b"stale").as_ref(),
+            b"no area stale in project 5; its areas: store, core"
+        );
+    }
+
+    let refused = w.advance(PATH, b"areas = false\n");
+    w.trigger(Some(refused));
+    w.settle();
+    assert!(w.revision().refused.is_some());
+    assert_eq!(w.d.project_areas(PROJECT), from_file);
+
+    let empty = w.advance(PATH, b"# No areas\n");
+    w.trigger(Some(empty));
+    w.settle();
+    let areas = w.d.project_areas(PROJECT);
+    assert_eq!(areas.source.unwrap().revision.commit, empty);
+    assert!(areas.areas.is_empty(), "an empty file overrides kind 14 too");
+}
+
+#[test]
+fn an_unreadable_retained_area_file_falls_back_and_is_reported_once() {
+    const PATH: &[u8] = temper_protocol_temper_dir::AREAS_TOML;
+    const BAD: &[u8] = b"areas = false\n";
+    let mut w = World::new(31, vec![file(PATH, BAD)]);
+    let commit = w.tip();
+    w.restart(Some(DotTemperRevision {
+        project: PROJECT,
+        number: 1,
+        home: REPO,
+        commit: Some(commit),
+        method: true,
+        files: Box::new([DotTemperFile { path: PATH.into(), bytes: BAD.into() }]),
+        observed: 1,
+        refused: None,
+    }));
+    w.settle();
+    assert_eq!(w.unreadable_areas, [(PROJECT, commit)]);
+    assert!(w.d.project_areas(PROJECT).source.is_none());
+    w.trigger(None);
+    w.settle();
+    assert!(w.d.project_areas(PROJECT).source.is_none());
+    assert_eq!(w.unreadable_areas, [(PROJECT, commit)]);
 }

@@ -177,7 +177,7 @@ fn combine_word(method: &w::SettingsCombine) -> &'static [u8] {
     }
 }
 
-fn short_commit(commit: &[u8]) -> &[u8] {
+pub(crate) fn short_commit(commit: &[u8]) -> &[u8] {
     commit.get(..commit.len().min(12)).expect("bounded commit prefix")
 }
 
@@ -261,7 +261,7 @@ pub(crate) fn details_json(kind: u32, page: &Readout, out: &mut skein_json::writ
     }
 }
 
-fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {
+pub(crate) fn revision_json(revision: &w::FileRevision, out: &mut skein_json::writer::Encoder) {
     out.key(b"number");
     out.unsigned(revision.number);
     out.key(b"commit");

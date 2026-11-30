@@ -80,12 +80,12 @@ fn fixture(owner: bool, rows: &[(&[u8], w::AreaOwner)]) -> Reads {
             .push(team::Area {
                 name: row.name.clone(),
                 words: row.words.clone(),
-                owner: row.owner.clone(),
+                owner: Some(row.owner.clone()),
                 holder: Some(held),
             })
             .unwrap();
     }
-    areas::send(&mut f, team::Areas { rows: areas, triager: Some(task(52)), holder: holder() });
+    areas::send(&mut f, team::Areas { rows: areas, triager: Some(task(52)), holder: holder(), source: None });
     let settings = f.settings;
     super::super::welcome::deliver(
         &mut f.root,
