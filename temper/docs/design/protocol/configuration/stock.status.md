@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [stock.md](stock.md).
 
-- **Not yet:** 2, *What the stock brings to every project*: the stock brings no executor to a project made before [in flight: change 26136].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [settings.md](settings.md).
 
-- **Not yet:** 2, *What follows it*: a project made before gains no delegation the application brings (`settings-store.md`, 1) [in flight: change 26136].
 
 
 - **Not yet:**  engine slots, hello and placement remain `fleet.status.md` (Not yet, the whole document).  the point-load fences remain `vocabulary.status.md`, 1.2, and `decisions.status.md`, 1.3.
