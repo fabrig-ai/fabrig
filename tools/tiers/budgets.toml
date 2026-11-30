@@ -312,7 +312,9 @@ instructions = 641_400_000_000
 # 886 G is a drafter's raise on the user's standing approval (11-30) over the user's 885 G above, for the watches' focused
 # tests (885.105 G with main at 884.014 G), to be brought down in the later pass. 889 G is another, for one door's chat's 23
 # copy scenarios (887.854 G with main at 880.471 G, no saving found that keeps the checks), to be brought down in that pass too.
-accepted_instructions = 889_000_000_000
+# 908 G is another, for one door's offers, handovers, milestones and following (905.943 G with main at 883.283 G, gate 2936;
+# its eight repaired stories cut no check), with 2 G for main's growth while it lands, to be brought down in that pass too.
+accepted_instructions = 908_000_000_000
 ideal_s = 20
 ideal_instructions = 89_800_000_000
 
@@ -339,7 +341,10 @@ reference_s = 1
 [gate.default.temper.simulated]
 cpu_s = 470
 instructions = 2_321_400_000_000
-accepted_instructions = 896_000_000_000
+# 906 G is a drafter's raise on the user's standing approval (11-30) over 896 G, for one door's offers, handovers, milestones
+# and following (904.041 G with main at 893.836 G, gate 2936), with 2 G for main's growth while it lands, to be brought down
+# in the later pass.
+accepted_instructions = 906_000_000_000
 ideal_s = 15
 ideal_instructions = 74_100_000_000
 reference_s = 2
@@ -662,7 +667,10 @@ instructions = 7_800_000_000
 [gate.fuzzy.temper.simulated]
 cpu_s = 196
 instructions = 966_800_000_000
-accepted_instructions = 180_300_000_000
+# 182 G is a drafter's raise on the user's standing approval (11-30) over 180.3 G, for one door's work (180.546 G with main
+# at 174.565 G, gate 2936; making the fuzzy upgrade story cheaper without checking less saved nothing measurable), with 1.5 G
+# for main's growth while it lands, to be brought down in the later pass.
+accepted_instructions = 182_000_000_000
 
 [gate.fuzzy.temper.real-loop]
 cpu_s = 198
