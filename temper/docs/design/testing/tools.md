@@ -245,8 +245,7 @@ directory (`../cli/README.md`, 9).
   `temper-playground-serve`, which `tools/tiers/packages.toml` lists
   among `browser-temper`'s binaries.
 - **The gate's and the tiers' lists** name the packages as they now are:
-  `.config/gate/always.txt` the packages whose tests read other
-  packages' files, `.config/fixture-readers.toml` the twin's fixtures,
+  `.config/fixture-readers.toml` the twin's fixtures,
   and `.config/nextest.toml`'s filters, whose `package(=git-transcripts)`
   goes since the transcripts' packages take temper's prefix.
 - **Documents:** each design document, status file, `README.md` and

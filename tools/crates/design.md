@@ -106,7 +106,8 @@ about 43,000 are its `src/`, outside its generated families.
 ## 3. The checks
 
 Each check is in `tests/boundary/`, in the focused suite. It reads `cargo metadata` and the sources,
-builds nothing, and runs on every change (`.config/gate/always.txt`). It carries exceptions, each
+builds nothing, and runs on every change, in the repository step (`tools/repository-step/design.md`,
+5). It carries exceptions, each
 with what removes it. An exception that matches nothing fails its check, so the change that brings a
 crate into line removes its exception, as `skein/docs/foundation/cli.md`, 9 has it.
 
