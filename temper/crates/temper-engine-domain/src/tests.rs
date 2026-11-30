@@ -14,6 +14,7 @@ use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, bytes, turn};
 
 temper_engine_step_kit::journal_fixture!(crate);
 temper_engine_step_kit::start_fixture!(crate);
+temper_engine_step_kit::room_fixture!(crate);
 temper_engine_step_kit::project_charter_fixture!(crate, super::step_start_fixture);
 pub(crate) use temper_engine_step_kit::project_charters::owned_repository;
 

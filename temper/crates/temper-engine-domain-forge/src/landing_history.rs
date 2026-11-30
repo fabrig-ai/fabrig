@@ -91,6 +91,7 @@ fn departed(d: &mut Domain, wall: Wall, before: &LandingRow, after: &LandingRow,
             | policy::Leave::Refused { .. }
             | policy::Leave::Failed { .. }
             | policy::Leave::Blamed { .. }
+            | policy::Leave::TemperDir { .. }
             | policy::Leave::Unit { .. }
             | policy::Leave::Dependency { .. } => None,
         };
