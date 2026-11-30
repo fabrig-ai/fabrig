@@ -24,7 +24,7 @@ The reasons behind [deferred-questions.md](deferred-questions.md), and what it r
 - **Three `until`s: an answer, a task, a time.** A person's answer comes as a person task's end or an answer. A change landing is a task's end. Fewer forms keep the act's admission and the walk's edges small.
 - **A deferral is a member of a wait, not a new wait kind:** the kinds are a closed set read by every view, test and client (`jig/docs/design/domain/engine/waits.md`, 3).
 - **One reminder for a question left without a word,** mirroring unrecorded words, rather than no wake at all: a run that forgot the act gets one chance to use it before the bound takes over.
-- **The pause is dropped.** With unseen messages converging in one run and seen questions deferred or reminded once, nothing is left for a growing pause to slow.
+- **The pause is dropped.** Unseen messages keep today's rules, and a seen question is deferred or reminded once, so a growing pause has nothing left to slow.
 
 ## The review round
 
