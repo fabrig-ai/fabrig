@@ -29,6 +29,16 @@ impl Domain {
         self.copies.get(&task)
     }
 
+    /// Retained copies in task order, for the root to join to live requesters.
+    #[must_use]
+    pub fn copy_tasks(&self) -> Box<[u64]> {
+        let mut tasks = List::with_capacity(self.copies.len());
+        for (task, _) in &self.copies {
+            tasks.push(*task).expect("retained copy count");
+        }
+        tasks.into_boxed()
+    }
+
     /// Whether this destination is a copy's offer ref, rather than its saved tree.
     #[must_use]
     pub fn is_copy_offer(&self, name: &Name) -> bool {
@@ -71,6 +81,7 @@ impl Domain {
             state: CopyState::Paused,
             exits: Box::default(),
             started: Box::default(),
+            attended: false,
         })
     }
 
@@ -141,7 +152,7 @@ impl Domain {
     }
 }
 
-fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
+pub(super) fn offer_title(offer: &CopyOffer) -> Box<[u8]> {
     let title = bytes::utf8_replaced(&offer.title);
     let mut end = title.len();
     let mut characters = 0_u8;
@@ -156,12 +167,16 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
         }
         characters = characters.saturating_add(1);
     }
+    bytes::copy_of(title.get(..end).expect("title's character boundary"))
+}
+
+fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     CopyOfferView {
         goals: offer.goals.clone(),
         number: offer.number,
         commit: offer.commit,
         documents: offer.documents,
-        title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
+        title: offer_title(offer),
         saves_after,
         prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },
         way: offer.way.clone(),
@@ -247,6 +262,10 @@ pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Q
         {
             super::copy_repair::surrender(d, env, linked.task, task, out);
         }
+        let was_leased = d.attendance.forget(task);
+        if was_leased || copy_has_standing(&copy) {
+            mark_offers(out);
+        }
         emit(out, Request::Erase { key: Key::Copy(task) });
         marked(task, out);
     }
@@ -322,12 +341,31 @@ fn marked(task: u64, out: &mut Queue<Request>) {
     emit(out, Request::Marked { tasks: Box::new([crate::copy_subject(task)]) });
 }
 
+fn mark_offers(out: &mut Queue<Request>) {
+    emit(out, Request::Marked { tasks: Box::new([crate::OFFERS_SUBJECT]) });
+}
+
+fn copy_has_standing(row: &CopyRecord) -> bool {
+    if let Some(offer) = &row.offer
+        && offer.state == CopyOfferState::Standing
+    {
+        return true;
+    }
+    for entry in &row.offers {
+        if entry.offer.state == CopyOfferState::Standing {
+            return true;
+        }
+    }
+    false
+}
+
 /// Reuse the checked offer without writing its ref or counting another save.
 pub(crate) fn reoffer(
     d: &mut Domain,
     task: u64,
     previous: u32,
     exit: OfferExit,
+    wall: Wall,
     out: &mut Queue<Request>,
 ) -> Option<u32> {
     let row = d.copies.get_mut(&task)?;
@@ -341,9 +379,11 @@ pub(crate) fn reoffer(
     }
     let number = row.next_offer;
     offer.number = number;
+    offer.kept_at = wall;
     let ways = set_exit(&mut offer, exit);
     keep_offer(row, offer, saves_after, Some(previous), &ways)?;
     save(row, out);
+    mark_offers(out);
     Some(number)
 }
 
@@ -443,6 +483,7 @@ pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: 
     let offer = row.mutable_offer(number).expect("an accept's selected offer");
     offer.state = CopyOfferState::Started { task };
     save(row, out);
+    mark_offers(out);
 }
 
 pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
@@ -455,6 +496,9 @@ pub(super) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         commit: Some(offer.offer.commit),
     });
     if let Some(current) = row.mutable_offer(offer.offer.number) {
+        if current.state == CopyOfferState::Standing {
+            mark_offers(out);
+        }
         current.state = CopyOfferState::Landed;
     }
     save(row, out);
@@ -474,7 +518,9 @@ pub(super) fn finish_change(
         return;
     }
     if let Some(onto) = merge {
-        retire(row, None);
+        if retire(row, None) {
+            mark_offers(out);
+        }
         change.landed = true;
         change.onto = Some(onto);
         row.change = Some(change);
@@ -575,19 +621,23 @@ pub(super) fn answered(
 }
 
 // A rewind can settle after an offer already checked at the new base.
-fn retire(row: &mut CopyRecord, keep_base: Option<Commit>) {
+fn retire(row: &mut CopyRecord, keep_base: Option<Commit>) -> bool {
+    let mut retired = false;
     if let Some(offer) = &mut row.offer {
-        retire_offer(offer, keep_base);
+        retired |= retire_offer(offer, keep_base);
     }
     for entry in &mut row.offers {
-        retire_offer(&mut entry.offer, keep_base);
+        retired |= retire_offer(&mut entry.offer, keep_base);
     }
+    retired
 }
 
-fn retire_offer(offer: &mut CopyOffer, keep_base: Option<Commit>) {
+fn retire_offer(offer: &mut CopyOffer, keep_base: Option<Commit>) -> bool {
     if offer.state == CopyOfferState::Standing && Some(offer.base) != keep_base {
         offer.state = CopyOfferState::Retired;
+        return true;
     }
+    false
 }
 
 fn count_saved(row: &mut CopyRecord, head: Commit) {
@@ -701,7 +751,13 @@ fn leased(d: &Domain, name: &Name, sender: Sender, expected: Option<Commit>) -> 
 }
 
 /// Project only settled writes onto the copy record. A pending offer is consumed once.
-pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, CopyWrite)]>, out: &mut Queue<Request>) {
+pub(super) fn settled(
+    d: &mut Domain,
+    name: &Name,
+    facts: Box<[(u64, Commit, CopyWrite)]>,
+    wall: Wall,
+    out: &mut Queue<Request>,
+) {
     // Settle the side row even if the copy was released before readback.
     let mut settled = List::with_capacity(u32::try_from(facts.len()).expect("bounded writes"));
     for (order, commit, fact) in facts {
@@ -722,6 +778,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
         return;
     }
     let mut changed = head(row, name) != tip;
+    let mut offers_changed = false;
     if offer_ref(name) {
         row.offer_head = tip;
     } else {
@@ -734,6 +791,7 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
         match fact {
             CopyWrite::Offer { base, facts, repairs, exit } => {
                 let mut offer = CopyOffer {
+                    kept_at: wall,
                     goals: Box::default(),
                     documents,
                     number: row.next_offer,
@@ -764,11 +822,11 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
                     }
                     None => Box::default(),
                 };
-                changed |= keep_offer(row, offer, 0, None, &ways).is_some();
+                offers_changed |= keep_offer(row, offer, 0, None, &ways).is_some();
             }
             CopyWrite::Rewind { from, onto } => {
                 if row.due == Some(CopyDue::Replay { from, onto }) {
-                    retire(row, Some(onto));
+                    offers_changed |= retire(row, Some(onto));
                     row.base = onto;
                     row.due = None;
                     row.conflicts = Box::new([]);
@@ -777,8 +835,11 @@ pub(super) fn settled(d: &mut Domain, name: &Name, facts: Box<[(u64, Commit, Cop
             }
         }
     }
-    if changed {
+    if changed || offers_changed {
         save(row, out);
+    }
+    if offers_changed {
+        mark_offers(out);
     }
 }
 
@@ -796,6 +857,9 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     change.offer = update.number;
     row.due = None;
     if let Some(offer) = row.mutable_offer(update.number) {
+        if offer.state == CopyOfferState::Standing {
+            mark_offers(out);
+        }
         offer.state = CopyOfferState::Landed;
     }
     save(row, out);
@@ -817,6 +881,7 @@ mod tests {
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
+            kept_at: Wall::EPOCH,
             goals: Box::default(),
             documents: None,
             number: 1,

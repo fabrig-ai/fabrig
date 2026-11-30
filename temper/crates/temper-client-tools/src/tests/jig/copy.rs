@@ -20,6 +20,7 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
         *byte = digit;
     }
     w::CopyAnswer {
+        attended: false,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
@@ -191,6 +192,7 @@ fn task_show_appends_copy_exits_and_standing_offers() {
         asks: task 31 hold 3: 2 checks failed at 1a2b3c4: task 7 repairs it\n\
         conflicts: src/button.rs\n\
         state: asks you\n\
+        attended: no\n\
         documents: none\n";
     assert_eq!(printed.status, 0);
     let document = printed.stdout.strip_suffix(lines.as_bytes()).expect("copy follows the task document");
@@ -373,5 +375,24 @@ fn offered_is_a_usage_error_for_tree_and_run() {
     for read in [f::WAIT_TREE, f::WAIT_RUN] {
         let args = f::extended(read, UNTIL_OFFERED);
         assert_eq!(f::parse(args.as_slice()), Err(crate::jig::argv::Usage::Condition));
+    }
+}
+
+#[test]
+fn task_show_prints_whether_the_copy_is_attended() {
+    for (attended, text, json) in [
+        (false, b"attended: no\n".as_slice(), br#""attended":false"#.as_slice()),
+        (true, b"attended: yes\n".as_slice(), br#""attended":true"#.as_slice()),
+    ] {
+        let mut copy = copy_record(w::CopySaveOutcome::Landed);
+        copy.attended = attended;
+        for (json_mode, expected) in [(false, text), (true, json)] {
+            let mut root = task_show(page(Some(&copy)), json_mode);
+            let answer = root.answer(root.next).expect("task with copy");
+            assert!(
+                skein_lib::bytes::find(&answer.stdout, expected).is_some(),
+                "missing attendance for attended={attended}, json={json_mode}"
+            );
+        }
     }
 }

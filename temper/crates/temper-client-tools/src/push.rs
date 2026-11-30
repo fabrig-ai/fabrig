@@ -241,6 +241,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::SetAway(_)
                 | w::Request::SetDraft(_)
                 | w::Request::OpenChange(_)
+                | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
@@ -405,6 +406,7 @@ fn answer(request: &Ask, outcome: &Outcome, number: u32, json: bool, limits: &Li
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
         | w::Outcome::OfferLanding(_)
+        | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)
         | w::Outcome::LandRefused(_)
         | w::Outcome::Tier(_)

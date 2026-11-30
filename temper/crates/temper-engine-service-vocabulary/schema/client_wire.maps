@@ -150,6 +150,7 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
+record Attend = f::Attend to domain
 record AcceptOffer = f::AcceptOffer to domain
 record OfferWork
 record OfferRequester
@@ -304,6 +305,8 @@ enum ExitTake = f::CopyExitTake
 record ChatExit = f::CopyExitView { takes slice }
 record OfferGoal = f::OfferGoal { after slice }
 record StandingOffer = f::CopyOfferView { goals slice }
+record StandingOfferRow = f::StandingOffer
+record Offers = f::Offers { rows slice }
 record CopyChange = f::CopyChangeView
 record CopyStarted = f::CopyStartedView
 record CopyAsk = f::CopyAsk

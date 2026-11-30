@@ -1,7 +1,7 @@
 //! A holder's readable copy (temper/docs/design/domain/copies/README.md, 6; offers.md, 7).
 use super::{Domain, Limits, forge, people, tasks};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Env, List, Writer, bytes};
+use skein_lib::{Decimal, Env, List, Wall, Writer, bytes};
 use temper_engine_domain_ways::work::{change, offers::exits};
 use temper_protocol_temper_dir::{ExitKind, Take};
 
@@ -36,9 +36,39 @@ pub(super) fn document(
     Ok(view(domain, env, holder))
 }
 
+pub(super) fn chat_person(domain: &Domain, task: u64) -> Option<u64> {
+    let row = domain.tasks().task(task)?;
+    if !row.flags.conversation || !domain.core().open_project(row.project) {
+        return None;
+    }
+    match row.phase {
+        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => return None,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {}
+    }
+    match row.requester {
+        tasks::Party::Person(person) => Some(person),
+        tasks::Party::Task(_) | tasks::Party::Deployment { .. } => None,
+    }
+}
+
+pub(super) fn offers(domain: &Domain, wall: Wall, party: u64) -> forge::Offers {
+    let copies = domain.forge.copy_tasks();
+    let mut chats = List::with_capacity(u32::try_from(copies.len()).expect("bounded copy count"));
+    for chat in copies {
+        if chat_person(domain, chat) == Some(party) {
+            chats.push(chat).expect("a subset of the forge's copies");
+        }
+    }
+    domain.forge.offers(party, chats.as_slice(), wall)
+}
+
 fn view(domain: &Domain, env: &Env<Limits>, holder: &tasks::TaskRecord) -> Option<Box<forge::CopyView>> {
     let copy = domain.forge.copy(holder.number)?;
     let mut view = domain.forge.copy_view(copy, holder.project, holder.root, env.limits.forge.name_bytes)?;
+    view.attended = match chat_person(domain, holder.number) {
+        Some(person) => domain.forge.attended(person, holder.number, env.wall),
+        None => false,
+    };
     view.exits = read_exits(domain, holder.project);
     if let Some(offer) = &mut view.offer
         && offer.way.is_none()

@@ -131,6 +131,8 @@ fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     }
     out.put(b"state: ");
     out.put(state(&copy.state));
+    out.put(b"\nattended: ");
+    out.put(crate::attention::yes_no(copy.attended));
     out.put(b"\n");
 }
 
@@ -199,6 +201,8 @@ fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     }
     out.array_end();
     links_json(copy, out);
+    out.key(b"attended");
+    out.boolean(copy.attended);
     out.object_end();
 }
 

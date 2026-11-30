@@ -279,6 +279,7 @@ pub(crate) fn adopted(domain: &mut Domain, token: Token, outcome: Option<forge::
             | forge::Answered::TriageFinding(_)
             | forge::Answered::Looked(_)
             | forge::Answered::Dismiss(_)
+            | forge::Answered::Attend(_)
             | forge::Answered::RemoveForge(_)
             | forge::Answered::StartPlayground(_)
             | forge::Answered::EndPlayground(_)

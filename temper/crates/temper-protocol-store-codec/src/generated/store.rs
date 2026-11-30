@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x23, 0x13, 0x3e, 0x8a, 0xa0, 0xbd, 0xa6, 0x53, 0x18, 0x22, 0xfa, 0x3e, 0xa0, 0x01, 0x51, 0x0e, 0x1e, 0xc9, 0xca,
-    0x5b, 0x34, 0xc7, 0x36, 0xe1, 0x1b, 0x80, 0xed, 0x55, 0x5f, 0x71, 0x42, 0x0d,
+    0xe3, 0x9f, 0xcf, 0x02, 0xfd, 0x1d, 0xa5, 0x41, 0xc3, 0xea, 0x66, 0x86, 0x80, 0x6e, 0xc0, 0x68, 0x36, 0xd7, 0x11,
+    0x43, 0x9f, 0xe5, 0x5a, 0x4e, 0xf9, 0x40, 0x52, 0xc9, 0x7f, 0x01, 0xa6, 0xac,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3024,6 +3024,7 @@ pub mod paths {
     pub const COPY_OFFER_DOCUMENTS: Path = Path::new("CopyOffer.documents");
     pub const COPY_OFFER_RECIPE_DIGEST: Path = Path::new("CopyOffer.recipe_digest");
     pub const COPY_OFFER_GOALS: Path = Path::new("CopyOffer.goals");
+    pub const COPY_OFFER_KEPT_AT: Path = Path::new("CopyOffer.kept_at");
     pub const COPY_OFFER_TAIL: Path = Path::new("CopyOffer (tail)");
     pub const COPY_EXIT_OFFER_OFFER: Path = Path::new("CopyExitOffer.offer");
     pub const COPY_EXIT_OFFER_SAVES_AFTER: Path = Path::new("CopyExitOffer.saves_after");
@@ -8233,6 +8234,7 @@ pub struct CopyOffer {
     pub documents: Option<[u8; 32]>,
     pub recipe_digest: Option<[u8; 32]>,
     pub goals: List<OfferGoal>,
+    pub kept_at: u64,
 }
 
 // Record: CopyOffer.
@@ -8262,11 +8264,12 @@ impl CopyOffer {
         skein_codec::bounds::Node::Option { item: 20 },
         skein_codec::bounds::Node::Named("OfferGoal"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_offer_goals), item: 22, size: size_of::<OfferGoal>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 19, 21, 23] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 19, 21, 23, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 232;
+    pub const ENCODED_AT_ZERO: u64 = 240;
 }
 
 impl Record for CopyOffer {
@@ -8308,6 +8311,7 @@ impl Record for CopyOffer {
         field::write(field::Optional { item: field::Fixed::<32> }, &self.documents, limits, out, paths::COPY_OFFER_DOCUMENTS)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.recipe_digest, limits, out, paths::COPY_OFFER_RECIPE_DIGEST)?;
         field::write(field::Sequence { limit: limits.copy_offer_goals.min(CEILINGS.copy_offer_goals), minimum: 25, item: field::Nested }, &self.goals, limits, out, paths::COPY_OFFER_GOALS)?;
+        field::write(field::U64, &self.kept_at, limits, out, paths::COPY_OFFER_KEPT_AT)?;
         Ok(())
     }
 
@@ -8330,6 +8334,7 @@ impl Record for CopyOffer {
             documents: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_OFFER_DOCUMENTS)?,
             recipe_digest: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_OFFER_RECIPE_DIGEST)?,
             goals: field::read(field::Sequence { limit: limits.copy_offer_goals.min(CEILINGS.copy_offer_goals), minimum: 25, item: field::Nested }, limits, reader, paths::COPY_OFFER_GOALS)?,
+            kept_at: field::read(field::U64, limits, reader, paths::COPY_OFFER_KEPT_AT)?,
         })
     }
 }
@@ -8350,7 +8355,7 @@ impl CopyExitOffer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 236;
+    pub const ENCODED_AT_ZERO: u64 = 244;
 }
 
 impl Record for CopyExitOffer {
@@ -8741,7 +8746,7 @@ impl CopyRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 636;
+    pub const ENCODED_AT_ZERO: u64 = 644;
 }
 
 impl Record for CopyRecord {
@@ -8780,7 +8785,7 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_asks.min(CEILINGS.copy_record_asks), minimum: 8, item: field::U64 }, &self.asks, limits, out, paths::COPY_RECORD_ASKS)?;
         field::write(field::U32, &self.saves_after, limits, out, paths::COPY_RECORD_SAVES_AFTER)?;
         field::write(field::Optional { item: field::Nested }, &self.turn, limits, out, paths::COPY_RECORD_TURN)?;
-        field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 108, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
+        field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 116, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
         Ok(())
@@ -8802,7 +8807,7 @@ impl Record for CopyRecord {
             asks: field::read(field::Sequence { limit: limits.copy_record_asks.min(CEILINGS.copy_record_asks), minimum: 8, item: field::U64 }, limits, reader, paths::COPY_RECORD_ASKS)?,
             saves_after: field::read(field::U32, limits, reader, paths::COPY_RECORD_SAVES_AFTER)?,
             turn: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_RECORD_TURN)?,
-            offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 108, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
+            offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 116, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
         })

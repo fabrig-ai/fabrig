@@ -3540,7 +3540,7 @@ fn a_release_reads_back_an_uncertain_update_before_adopting_its_head() {
     let sender = Sender::Entry { task, entry: fixtures::OPEN };
     d.admit(&name, Operation::Create { after: head }, sender, &mut writes).expect("first head");
     assert!(matches!(
-        d.observe(&name, Some(head), Actor::Unknown, &mut writes),
+        d.observe(&name, Some(head), Actor::Unknown, env().wall, &mut writes),
         Seen::Current | Seen::Explained { .. }
     ));
     let update = Operation::Update { pull: 1, before: head, base: fixtures::BASE, after: None };

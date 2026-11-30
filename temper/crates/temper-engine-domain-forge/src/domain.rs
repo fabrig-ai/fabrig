@@ -25,6 +25,7 @@ mod catching_up;
 mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
+mod copy_attention;
 pub(crate) mod copy_branch;
 
 pub(crate) mod copy_repair;
@@ -340,6 +341,7 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    attendance: copy_attention::Attendance,
     pub(crate) documents: Map<u64, crate::Documents>,
     // One payload per unsettled correction, bounded by the ledger's admission.
     pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
@@ -1218,6 +1220,7 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            attendance: copy_attention::Attendance::new(l.tasks),
             documents: Map::with_capacity(l.tasks),
             pending_documents_changes: Map::uncapped(),
             pending_offer_documents: Map::uncapped(),
@@ -2516,6 +2519,15 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::Looked { request, token, party, project } => {
             crate::status::looked(d, env, request, token, party, project, out);
+        }
+        Event::Attend { request, token, party, call, authorized } => {
+            let answer = if authorized && d.copies.contains_key(&call.chat) {
+                d.attendance.attend(party, call, env.wall, out);
+                crate::AttendAnswer::Attended
+            } else {
+                crate::AttendAnswer::Unknown
+            };
+            d.connect.answer(request, token, crate::Answered::Attend(answer), out);
         }
         Event::Dismiss { request, token, party, what } => {
             crate::dismissed::dismiss(d, request, token, party, what, out);
@@ -4236,7 +4248,7 @@ fn pin_ending_push(
     out: &mut Queue<Request>,
 ) {
     let sender = crate::Sender::Attempt { task: pending.task, attempt: pending.attempt };
-    if writes::observed_push(d, &pending.name, sender, commit, out) {
+    if writes::observed_push(d, &pending.name, sender, commit, env.wall, out) {
         record_delegate_head(d, env, pending.task, &pending.name, commit, false, out);
     }
 }

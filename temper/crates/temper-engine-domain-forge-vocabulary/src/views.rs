@@ -42,6 +42,7 @@ pub enum Document {
     Devices(crate::DevicesView),
     Drafts(crate::DraftsView),
     Copy(Option<Box<crate::CopyView>>),
+    Offers(crate::Offers),
 }
 /// One landing, its members, gate proofs and the project's turn holder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -205,6 +206,15 @@ impl Document {
             Self::Copy(copy) => {
                 if let Some(copy) = copy {
                     size = size.saturating_add(copy.owned_bytes());
+                }
+            }
+            Self::Offers(view) => {
+                size = size.saturating_add(size_of_val(view.rows.as_ref()));
+                for row in &view.rows {
+                    size = size.saturating_add(row.title.len());
+                    for field in [&row.way, &row.prompt].into_iter().flatten() {
+                        size = size.saturating_add(field.len());
+                    }
                 }
             }
             Self::Drafts(view) => {

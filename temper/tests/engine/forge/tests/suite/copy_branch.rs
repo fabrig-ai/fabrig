@@ -194,8 +194,11 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
                 offered_ways: Box::default(),
             }),
         );
+        let before_settlement = world.wall();
         assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
         finish_turn(&mut world, attempt);
+        let offer = world.domain().copy(HOLDER).unwrap().offer(u32::try_from(attempt).unwrap()).unwrap();
+        assert!((before_settlement..=world.wall()).contains(&offer.kept_at));
         assert_eq!(world.branch(OFFER), commit);
         let id = translate::commit(commit);
         assert_eq!(world.domain().copy(HOLDER).unwrap().offer_head, id);
@@ -217,6 +220,10 @@ fn settled_deliveries_keep_the_other_exits_at_their_commits() {
         row.older_offers.as_ref(),
         [top::OlderOffer { number: 2, way: Some(b"hand-it-over".as_slice().into()), landing: false, started: None }]
     );
+    world.restart();
+    let offers = world.domain().offers(1, &[HOLDER], world.wall());
+    assert_eq!(offers.rows.iter().map(|offer| offer.number).collect::<Vec<_>>(), [1, 3, 4]);
+    assert!(!offers.cut);
 }
 
 const CHANGE: u64 = 73;

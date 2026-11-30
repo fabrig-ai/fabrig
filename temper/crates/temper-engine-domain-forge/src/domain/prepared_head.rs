@@ -151,7 +151,7 @@ fn source(
         Ok(_) | Err(_) => return retry(d, env, &pending, out),
     };
     let expected = row.source_head.or(d.branch_head(&name));
-    let seen = d.observe(&name, observed, source_actor(d, &row, observed), out);
+    let seen = d.observe(&name, observed, source_actor(d, &row, observed), env.wall, out);
     let explained = match seen {
         Seen::Current => observed == expected || writes::record_head(d, &name) == observed,
         Seen::Explained { .. } => true,

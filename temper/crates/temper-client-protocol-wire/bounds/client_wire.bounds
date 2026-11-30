@@ -32,6 +32,7 @@ AreaRole: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaRow: ceilings encoded=567 decoded=544; at_most(3) encoded=33 decoded=9
 AreaTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Asked: ceilings encoded=1268 decoded=1280; at_most(3) encoded=87 decoded=63
+Attend: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Attention: ceilings encoded=526 decoded=512; at_most(3) encoded=24 decoded=3
 AttentionFailed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AttentionForgeHeld: ceilings encoded=525 decoded=512; at_most(3) encoded=16 decoded=3
@@ -81,7 +82,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=1791446 decoded=1875680; at_most(3) encoded=1464 decoded=3055
+CopyAnswer: ceilings encoded=1791447 decoded=1875680; at_most(3) encoded=1465 decoded=3055
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -384,6 +385,7 @@ OfferRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferStarted: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 OfferWork: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OfferedWay: ceilings encoded=4524 decoded=4600; at_most(3) encoded=50 decoded=66
+Offers: ceilings encoded=543431 decoded=545792; at_most(3) encoded=115 decoded=219
 OpenAmount: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 OpenBudget: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 OpenChange: ceilings encoded=20845 decoded=20800; at_most(3) encoded=66 decoded=21
@@ -512,6 +514,7 @@ SetupStage: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 SeveralRepositories: ceilings encoded=131588 decoded=133120; at_most(3) encoded=46 decoded=114
 Severity: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StandingOffer: ceilings encoded=86203 decoded=90256; at_most(3) encoded=277 decoded=495
+StandingOfferRow: ceilings encoded=8491 decoded=8464; at_most(3) encoded=36 decoded=9
 Stands: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StartFailed: ceilings encoded=261 decoded=256; at_most(3) encoded=8 decoded=3
 StartFailure: ceilings encoded=261 decoded=256; at_most(3) encoded=8 decoded=3
@@ -529,7 +532,7 @@ Stop: ceilings encoded=1228 decoded=1296; at_most(3) encoded=90 decoded=129
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-TaskDetailsAnswer: ceilings encoded=1792521 decoded=1876704; at_most(3) encoded=1518 decoded=3058
+TaskDetailsAnswer: ceilings encoded=1792522 decoded=1876704; at_most(3) encoded=1519 decoded=3058
 TaskDetailsRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3

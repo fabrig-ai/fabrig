@@ -1214,6 +1214,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     let new = schema::parse(family.current.as_bytes()).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        kept_at: skein_lib::Wall::EPOCH,
         goals: Box::default(),
         documents: Some([6; 32]),
         number: 1,

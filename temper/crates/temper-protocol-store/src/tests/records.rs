@@ -13,6 +13,7 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.offer_head = [4; 32];
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
     copy.offer = Some(forge::CopyOffer {
+        kept_at: Wall::from_nanos(123_000_000_000),
         goals: Box::default(),
         documents: Some([6; 32]),
         number: 1,

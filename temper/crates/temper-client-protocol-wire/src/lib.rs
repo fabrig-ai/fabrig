@@ -491,6 +491,7 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
         | v1::Request::Checkpoint
         | v1::Request::StartWork(_)
         | v1::Request::MoveWork(_)
+        | v1::Request::Attend(_)
         | v1::Request::AcceptOffer(_)
         | v1::Request::EndPlayground => {}
     }

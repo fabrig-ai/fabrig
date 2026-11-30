@@ -226,7 +226,7 @@ fn tip_answered(
     let base = member.base;
     let candidate = candidate(row, top);
     let branch = row.landing.branch.clone();
-    let seen = landing::observe_tip(d, &env.limits, landing::repository(member), &branch, tip, out);
+    let seen = landing::observe_tip(d, env, landing::repository(member), &branch, tip, out);
     if let Seen::Behind { .. } | Seen::Owed = seen {
         d.landing.unmade.get_mut(&task).expect("readback").stage = due;
     } else if tip == Some(candidate) {

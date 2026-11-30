@@ -7,6 +7,8 @@ use jig_domain_contract::{
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "copies/attention.rs"]
+mod attention;
 #[path = "copies/delegate.rs"]
 mod delegate;
 #[path = "copies/exits.rs"]

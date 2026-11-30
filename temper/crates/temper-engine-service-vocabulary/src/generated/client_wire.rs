@@ -1082,6 +1082,15 @@ pub fn open_refusal_to_record(value: &temper_engine_domain_forge::OpenRefusal) -
 }
 
 #[must_use]
+pub fn attend_to_domain(record: temper_client_protocol_wire::v1::Attend) -> temper_engine_domain_forge::Attend {
+    let temper_client_protocol_wire::v1::Attend { chat: field_000000, leave: field_000001 } = record;
+    temper_engine_domain_forge::Attend {
+        chat: field_000000,
+        leave: field_000001
+    }
+}
+
+#[must_use]
 pub fn accept_offer_to_domain(record: temper_client_protocol_wire::v1::AcceptOffer) -> temper_engine_domain_forge::AcceptOffer {
     let temper_client_protocol_wire::v1::AcceptOffer { project: field_000000, task: field_000001, offer: field_000002, budget: field_000003 } = record;
     temper_engine_domain_forge::AcceptOffer {
@@ -2390,6 +2399,48 @@ pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferVie
 }
 
 #[must_use]
+pub fn standing_offer_row_to_record(value: &temper_engine_domain_forge::StandingOffer) -> temper_client_protocol_wire::v1::StandingOfferRow {
+    let temper_engine_domain_forge::StandingOffer { chat: field_000000, number: field_000001, way: field_000002, title: field_000003, prompt: field_000004, attended: field_000005 } = value;
+    temper_client_protocol_wire::v1::StandingOfferRow {
+        chat: *field_000000,
+        number: *field_000001,
+        way: match field_000002 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        title: field_000003.clone(),
+        prompt: match field_000004 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        attended: *field_000005
+    }
+}
+
+pub fn offers_to_record(value: &temper_engine_domain_forge::Offers) -> Result<temper_client_protocol_wire::v1::Offers, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::Offers { rows: field_000000, cut: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::Offers {
+        rows: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::OFFERS_ROWS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = standing_offer_row_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        cut: *field_000001
+    })
+}
+
+#[must_use]
 pub fn copy_change_to_record(value: &temper_engine_domain_forge::CopyChangeView) -> temper_client_protocol_wire::v1::CopyChange {
     let temper_engine_domain_forge::CopyChangeView { task: field_000000, state: field_000001 } = value;
     temper_client_protocol_wire::v1::CopyChange {
@@ -2420,7 +2471,7 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
 }
 
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -2496,7 +2547,8 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        attended: *field_000012
     })
 }
 

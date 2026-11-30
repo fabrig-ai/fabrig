@@ -140,6 +140,17 @@ pub fn to_root(
                         request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
+                w::Request::Attend(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::Attend(maps::attend_to_domain(value)),
+                    }));
+                }
                 w::Request::AcceptOffer(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -273,6 +284,7 @@ pub fn to_root(
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
                         | w::Request::AcceptOffer(_)
+                        | w::Request::Attend(_)
                         | w::Request::StartWork(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
@@ -690,6 +702,11 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(forge::status_subject(subject.project)),
                     },
+                    w::Watch::Offers => jig_domain_core::documents::Watched::Application {
+                        scope: jig_domain_people::ApplicationScope::Own,
+                        connector: wire::FORGE,
+                        subject: Token::new(forge::OFFERS_SUBJECT),
+                    },
                     w::Watch::Devices => jig_domain_core::documents::Watched::Application {
                         scope: jig_domain_people::ApplicationScope::Own,
                         connector: wire::FORGE,
@@ -958,6 +975,7 @@ pub fn answer(
         Some(root::ApplicationAnswer::Try(root::TryAnswer::Tried)) => w::Outcome::Tried,
         Some(root::ApplicationAnswer::Try(root::TryAnswer::NotTheirs)) => w::Outcome::NotTheirs,
         Some(root::ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)) => w::Outcome::Dismissed,
+        Some(root::ApplicationAnswer::Attend(forge::AttendAnswer::Attended)) => w::Outcome::Attended,
         Some(root::ApplicationAnswer::Looked(forge::LookedAnswer::Looked)) => w::Outcome::Looked,
         Some(root::ApplicationAnswer::Device(answer)) => match answer {
             forge::DeviceAnswer::Added { number } => w::Outcome::DeviceAdded(w::DeviceAdded { number }),
@@ -1078,7 +1096,7 @@ pub fn answer(
         Some(root::ApplicationAnswer::EndPlayground(forge::EndAnswer::NotOffered)) => {
             w::Outcome::EndRefused(w::EndRefused { why: w::EndRefusal::NotOffered })
         }
-        None => w::Outcome::Unknown,
+        Some(root::ApplicationAnswer::Attend(forge::AttendAnswer::Unknown)) | None => w::Outcome::Unknown,
         Some(temper_engine_domain::ApplicationAnswer::SetUp(forge::SetUpAnswer::SettingUp)) => w::Outcome::SettingUp,
         Some(temper_engine_domain::ApplicationAnswer::SetUp(forge::SetUpAnswer::Refused(why))) => {
             w::Outcome::SetUpRefused(w::SetUpRefused { why: maps::set_up_refusal_to_record(&why) })
@@ -1412,6 +1430,7 @@ pub fn document(value: forge::Document, forges: &crate::forges::Forges, limits: 
             panel.encode(limits).ok()
         }
         forge::Document::Devices(value) => devices(value, limits),
+        forge::Document::Offers(value) => maps::offers_to_record(&value).ok()?.encode(limits).ok(),
         forge::Document::Findings(value) => findings::document(&value, limits),
         forge::Document::Aways(value) => aways(value, limits),
         forge::Document::Decisions(value) => decisions(value, limits),

@@ -427,6 +427,7 @@ mod tests {
             let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
             row.next_offer = 3;
             row.offer = Some(forge::CopyOffer {
+                kept_at: skein_lib::Wall::EPOCH,
                 goals: Box::default(),
                 documents: None,
                 number: 2,

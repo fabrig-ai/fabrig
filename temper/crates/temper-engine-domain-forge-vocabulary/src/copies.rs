@@ -1,7 +1,40 @@
 //! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
-use skein_lib::Wall;
+use skein_lib::{Duration, Wall};
+
+/// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
+pub const OFFERS_SUBJECT: u64 = 1 << 57;
+pub const STANDING_OFFERS: u32 = 64;
+pub const ATTEND_LEASE: Duration = Duration::from_secs(90);
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Attend {
+    pub chat: u64,
+    pub leave: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum AttendAnswer {
+    Attended,
+    Unknown,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct StandingOffer {
+    pub chat: u64,
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    pub title: Box<[u8]>,
+    pub prompt: Option<Box<[u8]>>,
+    pub attended: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Offers {
+    pub rows: Box<[StandingOffer]>,
+    pub cut: bool,
+}
 
 const COPY_SUBJECT_BIT: u64 = 1 << 63;
 
@@ -32,6 +65,7 @@ pub struct CopyView {
     pub state: CopyState,
     pub exits: Box<[CopyExitView]>,
     pub started: Box<[CopyStartedView]>,
+    pub attended: bool,
 }
 
 impl CopyView {
@@ -377,6 +411,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub kept_at: Wall,
     pub goals: Box<[OfferGoal]>,
     pub documents: Option<Commit>,
     pub number: u32,

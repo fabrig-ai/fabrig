@@ -5,7 +5,7 @@ use crate::{CopyPush, CopyWrite};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_forge_client::{Resource, What as ClientWhat};
-use skein_lib::List;
+use skein_lib::{List, Wall};
 use temper_engine_domain_forge_vocabulary::writes::{Full, Operation, Sender, WRITES, WriteState, Writes, Written};
 
 pub(super) mod documents;
@@ -49,6 +49,7 @@ pub(super) fn observed_push(
     name: &Name,
     sender: Sender,
     commit: Commit,
+    wall: Wall,
     out: &mut Queue<Request>,
 ) -> bool {
     let Some(row) = d.writes.get(name) else { return false };
@@ -62,7 +63,7 @@ pub(super) fn observed_push(
         }
     }
     let Some(order) = order else { return false };
-    if let Seen::Current | Seen::Explained { .. } = d.observe(name, Some(commit), Actor::Unknown, out)
+    if let Seen::Current | Seen::Explained { .. } = d.observe(name, Some(commit), Actor::Unknown, wall, out)
         && let Some(entry) = d.write_entry(name, order)
     {
         entry.state == WriteState::Confirmed
@@ -316,7 +317,7 @@ impl Domain {
         } else {
             None
         };
-        let admitted = self.admit_with_head(name, operation, sender, None, copy, out);
+        let admitted = self.admit_with_head(name, operation, sender, None, copy, env.wall, out);
         if let (Ok(order), Some(commit)) = (&admitted, documents) {
             self.pending_offer_documents.insert((name.clone(), *order), commit).expect("one commit per admitted offer");
             emit(
@@ -349,9 +350,10 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
-        self.admit_with_head(name, operation, sender, None, None, out)
+        self.admit_with_head(name, operation, sender, None, None, Wall::EPOCH, out)
     }
 
+    #[expect(clippy::too_many_arguments, reason = "a leased worker write can settle a copy offer at this wall")]
     fn admit_with_head(
         &mut self,
         name: &Name,
@@ -359,6 +361,7 @@ impl Domain {
         sender: Sender,
         initial: Option<Commit>,
         copy: Option<Box<CopyWrite>>,
+        wall: Wall,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
         let What::Branch(_) = &name.what else { unreachable!("a write record is keyed by a branch") };
@@ -414,7 +417,7 @@ impl Domain {
             let full = Full { name: name.clone(), senders: senders(row) };
             if leased {
                 save_changed(row, previous, &mut self.write_heads, out);
-                copy_branch::settled(self, name, facts.into_boxed(), out);
+                copy_branch::settled(self, name, facts.into_boxed(), wall, out);
             }
             return Err(full);
         };
@@ -434,7 +437,7 @@ impl Domain {
             readback::forget(self, name, erase);
         }
         if leased && copy_ref {
-            copy_branch::settled(self, name, facts.into_boxed(), out);
+            copy_branch::settled(self, name, facts.into_boxed(), wall, out);
         }
         Ok(order)
     }
@@ -577,7 +580,14 @@ impl Domain {
     }
 
     /// Judge a branch observation without deciding its caller's policy.
-    pub fn observe(&mut self, name: &Name, observed: Option<Commit>, actor: Actor, out: &mut Queue<Request>) -> Seen {
+    pub fn observe(
+        &mut self,
+        name: &Name,
+        observed: Option<Commit>,
+        actor: Actor,
+        wall: Wall,
+        out: &mut Queue<Request>,
+    ) -> Seen {
         use judge::Judgement;
         if readback::previous::owed(self, name, observed, actor, out) {
             return Seen::Owed;
@@ -621,7 +631,7 @@ impl Domain {
                 for order in finished.into_boxed() {
                     readback::forget(self, name, order);
                 }
-                copy_branch::settled(self, name, facts.into_boxed(), out);
+                copy_branch::settled(self, name, facts.into_boxed(), wall, out);
                 Seen::Explained { order }
             }
             Judgement::Order { order, head, observed } => {
@@ -653,8 +663,15 @@ impl Domain {
     }
 
     /// Judge the pull's own state and base, and the two commits in its view.
-    pub fn observe_pull(&mut self, head_branch: &Name, number: u64, read: &Pull, out: &mut Queue<Request>) -> Seen {
-        self.observe_pull_state(head_branch, number, read, None, out).seen
+    pub fn observe_pull(
+        &mut self,
+        head_branch: &Name,
+        number: u64,
+        read: &Pull,
+        wall: Wall,
+        out: &mut Queue<Request>,
+    ) -> Seen {
+        self.observe_pull_state(head_branch, number, read, None, wall, out).seen
     }
 
     pub(super) fn observe_pull_state(
@@ -663,13 +680,14 @@ impl Domain {
         number: u64,
         read: &Pull,
         target: Option<&[u8]>,
+        wall: Wall,
         out: &mut Queue<Request>,
     ) -> PullSeen {
         if read.number != number || !crate::items::branch_matches(head_branch, &read.head) {
             let drift = self.pull_drift(head_branch);
             return PullSeen { state: drift, head: Seen::Current, base: Seen::Current, seen: drift };
         }
-        let head = self.observe(head_branch, Some(read.commit), Actor::Unknown, out);
+        let head = self.observe(head_branch, Some(read.commit), Actor::Unknown, wall, out);
         // The provider's names have already passed the read bound. Use the
         // tracked Name itself, rather than making an untracked base record.
         let mut base = None;
@@ -685,7 +703,7 @@ impl Domain {
             }
         }
         let base = match base {
-            Some(base) => self.observe(&base, read.base_commit, Actor::Unknown, out),
+            Some(base) => self.observe(&base, read.base_commit, Actor::Unknown, wall, out),
             None => Seen::Current,
         };
         let state = match self.writes.get(head_branch) {
@@ -699,7 +717,7 @@ impl Domain {
         if let Seen::Explained { order } = state
             && let Seen::Current | Seen::Explained { .. } = seen
         {
-            readback::settle(self, head_branch, order, WriteState::Confirmed, None, Some(number), out);
+            readback::settle(self, head_branch, order, WriteState::Confirmed, None, Some(number), wall, out);
         }
         PullSeen { state, head, base, seen }
     }

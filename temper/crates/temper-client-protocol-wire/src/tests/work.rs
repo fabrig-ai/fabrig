@@ -163,6 +163,7 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
     let read = w::Reading { read: w::Read::Copy(w::CopyRead { task: 7 }) };
     assert_eq!(crate::decode_reading(&read.encode(limits).unwrap(), limits), Some(read));
     let answer = w::CopyAnswer {
+        attended: false,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),

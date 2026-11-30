@@ -41,7 +41,7 @@ pub(in crate::domain) fn moved(
 
 fn judge(d: &mut Domain, env: &Env<Limits>, name: Name, movement: Movement, out: &mut Queue<Request>) {
     let seen = if d.writes.contains_key(&name) {
-        d.observe(&name, movement.observed, movement.actor, out)
+        d.observe(&name, movement.observed, movement.actor, env.wall, out)
     } else {
         // Previous-layout watches can still have an expected head without
         // a record. They have no entries that can explain a move.

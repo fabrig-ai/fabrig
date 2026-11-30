@@ -280,7 +280,7 @@ fn a_change_waiting_on_the_write_record_moves_its_bound_by_the_outage_gap() {
         let mut writes = Queue::uncapped();
         let attempt = Sender::Attempt { task, attempt: 1 };
         d.admit(&name, Operation::Create { after: head }, attempt, &mut writes).expect("first head");
-        assert!(matches!(d.observe(&name, Some(head), Actor::Unknown, &mut writes), Seen::Explained { .. }));
+        assert!(matches!(d.observe(&name, Some(head), Actor::Unknown, env.wall, &mut writes), Seen::Explained { .. }));
         let order = if readback {
             use skein_forge::api::{UpdateStyle, Write};
             let mut entry = status(2, task);
@@ -292,7 +292,10 @@ fn a_change_waiting_on_the_write_record_moves_its_bound_by_the_outage_gap() {
         } else {
             let operation = Operation::Push { before: Some(head), after: newer };
             let order = d.admit(&name, operation, attempt, &mut writes).expect("second head");
-            assert!(matches!(d.observe(&name, Some(newer), Actor::Unknown, &mut writes), Seen::Explained { .. }));
+            assert!(matches!(
+                d.observe(&name, Some(newer), Actor::Unknown, env.wall, &mut writes),
+                Seen::Explained { .. }
+            ));
             order
         };
         let bound = d.inspection_change_read_bound(task).expect("gather's bound");

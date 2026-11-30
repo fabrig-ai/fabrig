@@ -110,7 +110,7 @@ impl Domain {
             return Err(b"the commit is already the documents' head".as_slice().into());
         }
         let operation = Operation::Push { before: expected, after: commit };
-        let Ok(order) = self.admit_with_head(name, operation, sender, lease, None, out) else {
+        let Ok(order) = self.admit_with_head(name, operation, sender, lease, None, Wall::EPOCH, out) else {
             return Err(super::room_account(self, limits, name));
         };
         if head.is_some() {

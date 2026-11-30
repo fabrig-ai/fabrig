@@ -459,6 +459,7 @@ fn answer(pending: &Pending, outcome: &Outcome, json: bool, limits: &Limits) -> 
             | w::Outcome::Opened(_)
             | w::Outcome::OpenRefused(_)
             | w::Outcome::OfferLanding(_)
+            | w::Outcome::Attended
             | w::Outcome::OfferStarted(_)
             | w::Outcome::LandRefused(_)
             | w::Outcome::Tier(_)

@@ -24,7 +24,8 @@ pub const GROUPS: &[Group] = &[
     Group { name: rows::WAITS.name, line: rows::WAITS.line },
     Group { name: b"task", line: b"Tasks: read one and its parts, and act on it" },
     Group { name: b"documents", line: b"Documents: read a task's files, their versions and their changes" },
-    Group { name: b"chat", line: b"Chats: start one, read its conversation, close it" },
+    Group { name: b"chat", line: b"Chats: start, read, attend or close one" },
+    Group { name: b"offer", line: b"Offers: read your chats' standing offers" },
     Group { name: b"milestone", line: b"Milestones: make one, say whole, list and show its goals" },
     Group {
         name: b"goal",
@@ -199,6 +200,8 @@ pub const TOOLS: &[&Tool] = &[
     &crate::documents::SHOW,
     &crate::documents::VERSIONS,
     &crate::documents::CHANGE,
+    &crate::attention::ATTEND,
+    &crate::attention::OFFERS,
 ];
 
 /// Local copy command (temper/docs/design/client/ctl/ways.md, 3).

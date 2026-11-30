@@ -338,6 +338,7 @@ pub enum Answered {
     Accept(AcceptAnswer),
     Reachable(ReachableAnswer),
     Dismiss(crate::DismissAnswer),
+    Attend(crate::AttendAnswer),
     Looked(crate::LookedAnswer),
     SetAway(crate::SetAwayAnswer),
     Overturn(crate::OverturnAnswer),
@@ -2889,6 +2890,14 @@ pub enum Event {
         token: Token,
         party: u64,
         what: crate::PersonFact,
+    },
+    /// A chat lease, after the root has checked its requester.
+    Attend {
+        request: Token,
+        token: Token,
+        party: u64,
+        call: crate::Attend,
+        authorized: bool,
     },
     /// The core's answer to the application's adoption part.
     ApplicationAnswered {
