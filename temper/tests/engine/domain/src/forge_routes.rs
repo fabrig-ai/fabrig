@@ -2842,6 +2842,17 @@ impl World {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
 
+    /// Restart a release over the same store and peers, changing only its rules,
+    /// policy 1 and brought list. The existing project's policy stays in the store.
+    pub fn restart_with_delegation_defaults(&mut self, defaults: &jig_domain_core::settings::Defaults) {
+        let mut config = crate::oracle::config::copy(&self.restart_config);
+        config.core.defaults.rules = defaults.rules.clone();
+        config.core.defaults.brought.clone_from(&defaults.brought);
+        let policy = defaults.policies.get(&1).expect("stock policy 1");
+        config.core.defaults.policies.insert(1, policy.clone()).expect("stock policy 1 fits");
+        self.restart_domain(config, true);
+    }
+
     /// Crash at a tick boundary, not a drained cut (draft/reconciling-start.md, 7).
     /// The independent forge keeps running; only this process's reply rights and
     /// uncommitted store work are lost. Hosted worker attempts survive as on `restart_same`.

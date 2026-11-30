@@ -52,6 +52,12 @@ impl Engine {
         self.core.tasks.task(task).is_some()
     }
 
+    /// Delegation gains and omissions from the completed start.
+    #[must_use]
+    pub fn settings_brought(&self) -> &crate::settings::Brought {
+        self.core.settings_brought()
+    }
+
     /// Shared access to the core for the application's reads.
     #[must_use]
     pub fn core(&self) -> &Core {
