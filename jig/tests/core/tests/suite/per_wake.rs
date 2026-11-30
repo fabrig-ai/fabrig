@@ -568,6 +568,100 @@ fn a_reminder_reserves_start_room_before_older_words_but_keeps_number_order() {
 }
 
 #[test]
+fn an_unrecorded_answer_wakes_once_and_survives_in_the_brief_after_restart() {
+    const SEED: u64 = 872;
+    let (mut world, run) = first(SEED, true, false);
+    let tasks::Party::Task(caller) = live_row(&world, run.0).requester else { panic!("delegate's requester") };
+    let caller = (caller, live_row(&world, caller).attempt);
+    let question = story::question_from(&mut world, run, caller.0);
+    let text = b"The second form: 3.2's table is wrong.\nUse both lines.";
+    question_action(&mut world, caller, 2, run.0, tasks::MessageKind::Answer { question: question.number }, text);
+    let answer = live_row(&world, run.0).inbox[0].clone();
+    assert_eq!(answer.kind, tasks::MessageKind::Answer { question: question.number });
+    assert_eq!(world.inbound.last(), Some(&answer), "the live run hears the whole answer");
+    story::turn(&mut world, run, Some(answer.number));
+    assert!(live_row(&world, run.0).inbox.is_empty());
+    story::park(&mut world, run, Some(answer.number));
+    assert_eq!(world.assigned.as_ref().expect("answer wake").task, run.0, "answer wakes its asker");
+    let second = next_attempt(&world, run);
+    assert_assignment(&world, run.0, b"S", story::M1, &[]);
+    let row = live_row(&world, run.0);
+    assert_eq!(row.last_message, answer.number, "the wake numbers no notice");
+    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.reasons, tasks::Reasons::EMPTY);
+    let expected = format!(
+        "Answers to your questions, not yet recorded, oldest first:\nTask {1} answered your question {2} (message {0}); once it is in a spec or a note, mark_read messages=[{0}], or name {0} in that note's records:\n{3}\n",
+        answer.number,
+        caller.0,
+        question.number,
+        std::str::from_utf8(text).expect("answer's text")
+    );
+    assert_eq!(waiting(&world), Some(expected.as_bytes()));
+    story::park(&mut world, second, None);
+    assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
+    story::turn(&mut world, caller, Some(question.number));
+    story::park(&mut world, caller, None);
+    world.stop();
+    let assignments = world.assignments.len();
+    world.restart_with(story::setup(SEED, true).configuration.expect("same configuration"));
+    reconnect_worker(&mut world);
+    assert_eq!(world.assignments.len(), assignments, "a restart does not wake it again");
+    let message = person_words(&mut world, run.0, 92);
+    let row = live_row(&world, run.0);
+    assert!(row.attempt > second.1, "words wake their recipient: {:?}", row.phase);
+    assert_eq!(world.assigned.as_ref().expect("fresh run").messages[0].number, message);
+    assert_eq!(waiting(&world), Some(expected.as_bytes()), "the unread starting word is not in Waiting");
+    world.close();
+}
+
+#[test]
+fn waiting_orders_open_questions_then_kept_answers_then_words() {
+    use std::fmt::Write as _;
+
+    let mut setup = story::setup(873, false);
+    setup.limits.core.brief.read_bytes = 768;
+    setup.limits.core.brief.brief_bytes = 1024;
+    let (mut world, run) = start_question_holder(setup, tasks::WakePolicy::DEFAULT);
+    let tasks::Party::Task(caller) = live_row(&world, run.0).requester else { panic!("delegate's requester") };
+    let caller = (caller, live_row(&world, caller).attempt);
+    let directions = person_words(&mut world, run.0, 94);
+    question_action(&mut world, run, 2, caller.0, tasks::MessageKind::Question, b"Which first?");
+    let question = live_row(&world, caller.0).inbox.last().expect("first question").number;
+    question_action(&mut world, caller, 2, run.0, tasks::MessageKind::Answer { question }, b"first");
+    question_action(&mut world, run, 3, caller.0, tasks::MessageKind::Question, b"And then?");
+    let later = live_row(&world, caller.0).inbox.last().expect("second question").number;
+    question_action(&mut world, caller, 3, run.0, tasks::MessageKind::Answer { question: later }, b"second\n");
+    let answers = live_row(&world, run.0).inbox[1..].to_vec();
+    assert_eq!(answers.len(), 2);
+    story::turn(&mut world, caller, Some(later));
+    story::park(&mut world, caller, None);
+    let child = story::child(&mut world, run);
+    let open = story::question_from(&mut world, child, run.0);
+    story::turn(&mut world, run, Some(open.number));
+    assert!(live_row(&world, run.0).inbox.is_empty());
+    story::park(&mut world, run, Some(open.number));
+    next_attempt(&world, run);
+    let mut expected = format!(
+        "Questions asked of you, still open, oldest first:\nTask {0} asks (question {1}); answer with message target={0}, form=answer, question={1}:\nWhich next?\n\nAnswers to your questions, not yet recorded, oldest first:\n",
+        child.0, open.number
+    );
+    for (answer, (question, text)) in answers.iter().zip([(question, "first"), (later, "second")]) {
+        assert_eq!(answer.kind, tasks::MessageKind::Answer { question });
+        writeln!(
+            expected,
+            "Task {0} answered your question {question} (message {1}); once it is in a spec or a note, mark_read messages=[{1}], or name {1} in that note's records:\n{text}",
+            caller.0, answer.number
+        ).expect("write answer to expected text");
+    }
+    writeln!(
+        expected,
+        "\nWords sent to you, not yet recorded, oldest first:\nPerson 1 wrote (message {directions}); once it is in a spec or a note, mark_read messages=[{directions}], or name {directions} in that note's records:\nother words"
+    ).expect("write words to expected text");
+    assert_eq!(waiting(&world), Some(expected.as_bytes()));
+    world.close();
+}
+
+#[test]
 fn unrecorded_person_words_survive_a_park_in_the_next_brief() {
     let (mut world, run) = first(869, true, false);
     let words = b"Also add a /ready endpoint beside /health.";
@@ -907,6 +1001,16 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
             if end.task == task && end.attempt == attempt && end.end == tasks::End::Recheck
     )));
     world.restart_with(setup().configuration.expect("same configuration"));
+    reconnect_worker(&mut world);
+    assert!(live_row(&world, task).attempt > attempt);
+    assert_assignment(&world, task, b"S\n\nF", story::M1, &[]);
+    assert_eq!(live_row(&world, task).reasons, tasks::Reasons::FIRST);
+    let next = live_row(&world, task).attempt;
+    story::park(&mut world, (task, next), None);
+    world.close();
+}
+
+fn reconnect_worker(world: &mut World) {
     world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: skein_lib::Token::new(7),
@@ -923,12 +1027,6 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
     })));
     world.grant_account(1);
     world.grant_account(2);
-    assert!(live_row(&world, task).attempt > attempt);
-    assert_assignment(&world, task, b"S\n\nF", story::M1, &[]);
-    assert_eq!(live_row(&world, task).reasons, tasks::Reasons::FIRST);
-    let next = live_row(&world, task).attempt;
-    story::park(&mut world, (task, next), None);
-    world.close();
 }
 
 fn covered_escalation(seed: u64) -> (World, (u64, u64), u64, tasks::Word) {
