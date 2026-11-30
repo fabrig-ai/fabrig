@@ -11,7 +11,6 @@
 
 - **Not yet:** 1 and 2: a standing task's Now, its own scope, no contract and no transcript tail on a session's first run (`../tasks/standing.md`, sections 2 and 6).
 - **Not yet:** 1.2: the waiting section's open questions, with their askers, numbers, words and answer form; nothing plans `Core::Waiting` yet [in flight: change 838].
-- **Not yet:** 1.2: a question passed up to the task and seen there, its passed-up line, and the deferral and context lines; a holding entry carried at the start leaving its question in the section [in flight: change 26339].
 - **Not yet:** 1.1, *A dependency's result*: every failed result read, busy, no row, another's row or one not ended, counts as transient with the one reason `results: a dependency's result could not be read`, naming neither the task nor what was read (`jig-domain-core/src/routing/run/results.rs`, `loaded`; `runs/retained.rs`, `dependency_result`).
 
 - **Not yet:**  engine slots, hello and placement remain `fleet.status.md` (Not yet, the whole document).  the point-load fences remain `vocabulary.status.md`, 1.2, and `decisions.status.md`, 1.3.
