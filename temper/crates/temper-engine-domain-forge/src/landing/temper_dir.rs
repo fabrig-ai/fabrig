@@ -168,7 +168,10 @@ fn compare(
         if check.base.is_none() || check.head.is_none() {
             let base = check.base.is_none();
             let commit = if base { before } else { after };
-            let reading = Reading::new(commit, env.limits.client.answer_bytes);
+            let Some(reading) = crate::workflows::temper_reading(d, env, repo, commit) else {
+                read_failed(d, row, &p, Some(Error::NotInstalled), out);
+                return;
+            };
             let read = reading.next().expect("new probe lists the root");
             check.progress = Progress::Probe { index: index_u16, base, reading };
             p.stage = Stage::TemperDir;
@@ -203,9 +206,12 @@ fn compare(
         }
     }
     if could_cover(&check.touches, Presence { method: true, ci: true }, true) {
-        let candidate = Reading::new(check.target.tree, env.limits.client.answer_bytes);
-        let read = candidate.next().expect("candidate root read");
         let repo = repository(row.landing.members.get(usize::from(check.target.member)).expect("target member"));
+        let Some(candidate) = crate::workflows::temper_reading(d, env, repo, check.target.tree) else {
+            read_failed(d, row, &p, Some(Error::NotInstalled), out);
+            return;
+        };
+        let read = candidate.next().expect("candidate root read");
         check.progress = Progress::Candidate(candidate);
         p.stage = Stage::TemperDir;
         p.temper_dir = Some(check);

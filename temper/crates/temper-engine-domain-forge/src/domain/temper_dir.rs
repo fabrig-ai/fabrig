@@ -275,8 +275,12 @@ fn probe_root(
 ) {
     // The earlier gather has finished; this probe still owes its reads.
     // Refresh retains the count when probing the next endpoint of the pair.
+    let Some(row) = d.changes.get(&pending.task) else { return };
+    let Some(root) = crate::workflows::temper_reading(d, env, row.repository, commit) else {
+        finish_step(d, env, pending, out);
+        return;
+    };
     super::arm_gather(d, env, &pending, out);
-    let root = Reading::new(commit, env.limits.client.answer_bytes);
     let read = root.next().expect("new reader lists the root");
     pending.temper_dir.probe = Some(Box::new(Probe::Temper { root, head }));
     ask(d, env, owner, pending, StepStage::TemperProbe, read, out);
@@ -586,7 +590,13 @@ pub(super) fn after_paths(
     } else {
         pending.temper_dir.reading = match pending.temper_dir.head_listing.take() {
             Some(listing) => Some(listing),
-            None => Some(Box::new(Reading::new(pair.head, env.limits.client.answer_bytes))),
+            None => {
+                let Some(reading) = crate::workflows::temper_reading(d, env, row.repository, pair.head) else {
+                    finish_step(d, env, pending, out);
+                    return;
+                };
+                Some(Box::new(reading))
+            }
         };
         next(d, env, owner, pending, out);
     }

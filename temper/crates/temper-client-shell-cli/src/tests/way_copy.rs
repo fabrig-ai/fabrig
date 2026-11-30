@@ -5,7 +5,7 @@ use super::fixtures::{
 use jig_client_protocol_wire as w;
 use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
-use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Signers, Verdict};
+use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Signers, Verdict, Workflows};
 use temper_protocol_ways::{gallery, read_ways_toml};
 
 const HAND_IT_OVER: &[u8] = b"hand-it-over";
@@ -239,7 +239,7 @@ fn judge(case: &Case) -> Verdict {
     const HEAD: [u8; 32] = [0x53; 32];
     const FILE_BYTES: u32 = 65_536; // temper/docs/design/protocol/temper-dir.md, 3.
     const CHARTER_FILES: u32 = 3;
-    let mut reading = Reading::new(HEAD, FILE_BYTES);
+    let mut reading = Reading::new(HEAD, FILE_BYTES, Workflows::Forgejo);
     while let Some(request) = reading.next() {
         let Read::File { head, path, max_bytes } = request else { panic!("not a file read") };
         let result = if let Some(bytes) = case.tree.get(path.as_ref()) {

@@ -239,7 +239,7 @@ fn queue(d: &mut Domain, env: &Env<Limits>, project: u32, tip: Option<Commit>, p
     let owner = Token::new(sequence | (1_u64 << 60_u32));
     let (tree, read) = match tip {
         Some(commit) => {
-            let tree = tree(env, commit);
+            let tree = tree(d, env, repository, commit);
             let read = tree.reading.next().expect("a new tree asks for its root");
             (Some(tree), read)
         }
@@ -249,12 +249,9 @@ fn queue(d: &mut Domain, env: &Env<Limits>, project: u32, tip: Option<Commit>, p
     d.temper_revisions.reads.insert(owner, pending).expect("one read per observed project");
 }
 
-fn tree(env: &Env<Limits>, commit: Commit) -> Tree {
-    Tree { commit, reading: reading(env, commit) }
-}
-
-pub(crate) fn reading(env: &Env<Limits>, commit: Commit) -> Reading {
-    Reading::new(commit, env.limits.client.answer_bytes)
+fn tree(d: &Domain, env: &Env<Limits>, repository: Repository, commit: Commit) -> Tree {
+    let reading = crate::workflows::temper_reading(d, env, repository, commit).expect("watched home is configured");
+    Tree { commit, reading }
 }
 
 fn next(d: &Domain) -> Option<Token> {
@@ -334,7 +331,7 @@ pub(crate) fn answered(
                 error = Some(result.err().unwrap_or(Error::InvalidAnswer));
             }
         } else if let Ok(Answer::Commit(commit)) = result {
-            pending.tree = Some(tree(env, commit));
+            pending.tree = Some(tree(d, env, pending.home, commit));
         } else {
             error = Some(result.err().unwrap_or(Error::InvalidAnswer));
         }

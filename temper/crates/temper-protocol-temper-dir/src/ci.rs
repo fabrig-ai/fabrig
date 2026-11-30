@@ -5,18 +5,20 @@ use skein_lib::{List, Map, bytes};
 use skein_toml::{Array, Document, Table, Value, ValueKind};
 use temper_protocol_ways::judgement::{as_table, line, open_toml};
 
+pub(crate) mod tree;
 mod write;
+pub use tree::Workflows;
 pub use write::write_ci;
 
 pub const CI_TOML: &[u8] = b".temper/ci.toml";
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CiFile {
     pub gates: Box<[CiGate]>,
     pub tiers: Box<[CiTier]>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CiGate {
     /// The line of its `[[gates]]` header, from 1; 0 where written out.
     pub line: u32,
@@ -30,7 +32,7 @@ pub struct CiGate {
     pub gate_timeout_ms: Option<u64>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CiReport {
     pub artifact: Box<[u8]>,
     pub format: CiFormat,
@@ -39,13 +41,13 @@ pub struct CiReport {
     pub rest: Option<Box<[u8]>>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CiFormat {
     Junit,
     Lines,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CiTier {
     /// The line of its `[[tiers]]` header, from 1; 0 where written out.
     pub line: u32,
@@ -61,7 +63,7 @@ pub struct CiTier {
     pub tier_retries: Option<u8>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CiBranch {
     Landing,
     Goals,

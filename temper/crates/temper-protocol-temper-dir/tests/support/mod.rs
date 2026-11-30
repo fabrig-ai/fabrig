@@ -1,6 +1,6 @@
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
-use temper_protocol_temper_dir::Reading;
+use temper_protocol_temper_dir::{Reading, Workflows};
 
 pub const HEAD: Commit = [0x53; 32];
 pub const ROOT: &str = ".temper";
@@ -20,6 +20,7 @@ pub const MAX_FAULTS: usize = 16;
 #[derive(Default)]
 pub struct Tree {
     nodes: BTreeMap<String, Node>,
+    pub branches: BTreeSet<&'static str>,
 }
 
 enum Node {
@@ -72,16 +73,34 @@ impl Tree {
         }
     }
 
-    pub fn read(&self, answer_bytes: u32) -> (Reading, Vec<String>) {
-        let mut reading = Reading::new(HEAD, answer_bytes);
-        let mut paths = Vec::new();
-        while let Some(request) = reading.next() {
-            let (head, path, bytes) = request_file(request);
-            assert!(!paths.contains(&path), "a path was read twice: {path}");
-            reading.take(&self.answer(head, &path, bytes)).expect("the tree answers the request");
-            paths.push(path);
+    pub fn answer_for(&self, request: &Read) -> Result<Answer, Error> {
+        match request {
+            Read::File { head, path, max_bytes } => {
+                let path = core::str::from_utf8(path).expect("fixture paths are UTF-8");
+                self.answer(*head, path, *max_bytes)
+            }
+            Read::Branch { branch } => {
+                let branch = core::str::from_utf8(branch).expect("fixture branches are UTF-8");
+                if self.branches.contains(branch) { Ok(Answer::Commit(HEAD)) } else { Err(Error::Missing) }
+            }
+            other => panic!("unexpected read: {other:?}"),
         }
-        (reading, paths)
+    }
+
+    pub fn read(&self, answer_bytes: u32) -> (Reading, Vec<String>) {
+        let (reading, reads) = self.read_with_workflows(answer_bytes, Workflows::Forgejo);
+        (reading, reads.into_iter().map(|request| request_file(request).1).collect())
+    }
+
+    pub fn read_with_workflows(&self, answer_bytes: u32, workflows: Workflows) -> (Reading, Vec<Read>) {
+        let mut reading = Reading::new(HEAD, answer_bytes, workflows);
+        let mut reads = Vec::new();
+        while let Some(request) = reading.next() {
+            assert!(!reads.contains(&request), "a request was read twice: {request:?}");
+            reading.take(&self.answer_for(&request)).expect("the tree answers the request");
+            reads.push(request);
+        }
+        (reading, reads)
     }
 }
 

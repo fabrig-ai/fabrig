@@ -155,18 +155,21 @@ fn queue(d: &mut Domain, env: &Env<Limits>, repository: Repository, tip: Option<
     d.sequence = sequence;
     let owner = Token::new(sequence | (1_u64 << 60_u32));
     let phase = match tip {
-        Some(commit) => tree(env, commit),
+        Some(commit) => tree(d, env, repository, commit),
         None => Phase::Tip { before },
     };
     let pending = Pending { owner, project, branch, observed, phase, in_flight: false, again: false };
+    let state = &mut d.repository_revisions;
     state.timers.remove(&repository);
     state.stamped.insert(repository, observed).expect("one stamp per adopted repository");
     state.owners.insert(owner, repository).expect("one owner per repository read");
     state.pending.insert(repository, pending).expect("one read per adopted repository");
 }
 
-fn tree(env: &Env<Limits>, commit: Commit) -> Phase {
-    Phase::Tree { commit, reading: temper_revision::reading(env, commit) }
+fn tree(d: &Domain, env: &Env<Limits>, repository: Repository, commit: Commit) -> Phase {
+    let reading =
+        crate::workflows::temper_reading(d, env, repository, commit).expect("writable repository is configured");
+    Phase::Tree { commit, reading }
 }
 
 fn next(d: &Domain) -> Option<Repository> {
@@ -258,7 +261,7 @@ fn advance(
                     }
                     pending.phase = Phase::Compare { before, after };
                 } else {
-                    pending.phase = tree(env, after);
+                    pending.phase = tree(d, env, repository, after);
                 }
                 return true;
             }
@@ -275,7 +278,7 @@ fn advance(
                 watch(d, env, repository, after);
                 return false;
             }
-            pending.phase = tree(env, after);
+            pending.phase = tree(d, env, repository, after);
             return true;
         }
         Phase::Tree { commit, reading } => {

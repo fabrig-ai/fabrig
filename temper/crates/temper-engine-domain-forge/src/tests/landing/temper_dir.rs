@@ -375,6 +375,47 @@ fn the_turn_requires_an_owner_for_ci_even_with_sign_off_off() {
 }
 
 #[test]
+fn a_missing_ci_workflow_holds_the_covered_change_at_the_candidate() {
+    use crate::tests::ci_checks::GATE_A;
+    use temper_protocol_temper_dir::CI_TOML;
+
+    let mut turn = Turn::with_method(
+        false,
+        false,
+        false,
+        &[
+            file(CI_TOML, GATE_A.as_bytes()),
+            file(b".forgejo/workflows/other.yml", b""),
+            file(b".github/workflows/alpha.yml", b""),
+        ],
+    );
+    let requests = turn.step(91, ReadFault::None);
+    assert!(requests.iter().any(|r| matches!(
+        r,
+        Request::LandingDecision { decision: policy::Decision::Leave { member: 0, why: policy::Leave::Held }, .. }
+    )));
+    let change::State::Held { hold, .. } = &turn.d.change(FIRST).expect("covered change").change.state else {
+        panic!("missing workflow did not hold the change");
+    };
+    assert!(
+        hold.words.ends_with(
+            b"\n.temper/ci.toml:1: `workflow` names `alpha.yml`, and .forgejo/workflows/alpha.yml is missing"
+        )
+    );
+    let workflow_reads: Vec<_> = turn
+        .reads
+        .iter()
+        .filter_map(|read| match read {
+            Read::File { head, path, .. } if path.ends_with(b"/workflows") => Some((*head, path.as_ref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(workflow_reads, [(turn.candidate, b".forgejo/workflows".as_slice())]);
+    assert!(turn.d.landing(TASK).unwrap().landing.members[1].left.is_none());
+    assert_eq!(turn.forge.branch_tip(MAIN), turn.base);
+}
+
+#[test]
 fn a_green_prefix_gets_its_own_judgement() {
     let mut turn = Turn::new(false, true, true);
     let round = open(&mut turn.forge, LOWER);

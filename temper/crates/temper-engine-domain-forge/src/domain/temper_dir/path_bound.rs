@@ -6,24 +6,22 @@ use jig_domain_core_vocabulary::ProjectCharter;
 use skein_forge::api;
 use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_engine_domain_ways::{self as ways, Inputs, NESTED_STOPS, Start, candidate_start, stop_count};
-use temper_protocol_temper_dir::{
-    Fault, Holding, Into, MethodFile, Reading, Verdict, read_ci, read_way, read_ways_toml,
-};
+use temper_protocol_temper_dir::{Fault, Holding, Into, MethodFile, Reading, Verdict, read_way, read_ways_toml};
 
 pub(crate) fn judge(d: &Domain, provider: api::Repository, reading: &Reading, limits: &Limits) -> Verdict {
     let faults = way_faults(d, provider, reading);
-    let ci_faults = match reading.ci() {
-        Some(body) => match read_ci(body) {
-            Ok(file) => ci_checks(&file, provider, limits).err().unwrap_or_default(),
-            Err(faults) => faults,
-        },
-        None => Box::default(),
-    };
     let signers = match d.repository(provider) {
         Some(repository) => d.signers(repository.project, provider.forge),
         None => &crate::Signers::Owners,
     };
-    reading.judge_with_ci_faults(super::home(d, provider), d.deployment_charters(), signers, &faults, ci_faults)
+    let home = super::home(d, provider);
+    let deployment = d.deployment_charters();
+    if let Some(file) = reading.ci_file() {
+        let ci_faults = ci_checks(file, provider, limits).err().unwrap_or_default();
+        reading.judge_with_ci_faults(home, deployment, signers, &faults, ci_faults)
+    } else {
+        reading.judge_with_way_faults(home, deployment, signers, &faults)
+    }
 }
 
 fn way_faults(d: &Domain, provider: api::Repository, reading: &Reading) -> Box<[Fault]> {

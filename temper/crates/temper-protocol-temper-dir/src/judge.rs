@@ -24,7 +24,7 @@ impl Reading {
         signers: &Signers,
         faults: &[Fault],
     ) -> Verdict {
-        let ci_faults = match self.ci() {
+        let ci_faults = match self.ci().filter(|_| self.ci_tree.is_none()) {
             Some(bytes) => read_ci(bytes).err().unwrap_or_default(),
             None => Box::default(),
         };
@@ -78,6 +78,9 @@ impl Reading {
                         for fault in &mut ci_faults {
                             report.add(path, fault.line, fault.why);
                         }
+                        if let Some(tree) = &self.ci_tree {
+                            tree.check(&mut report);
+                        }
                     }
                 },
                 Kept::File { held: Held::Pending | Held::OverBudget, .. } | Kept::Directory { .. } | Kept::Fault(_) => {
@@ -114,7 +117,7 @@ fn signers_words(signers: &Signers) -> Option<Box<[u8]>> {
     }
 }
 
-fn cut_words() -> Box<[u8]> {
+pub(crate) fn cut_words() -> Box<[u8]> {
     bytes::copy_of(b"past what temper reads, 65,536 bytes")
 }
 

@@ -8,6 +8,8 @@
 
 extern crate alloc;
 
+#[path = "judgement/ci_tree.rs"]
+mod ci_tree;
 mod support;
 
 use skein_forge::api::{EntryKind, Error};
@@ -15,7 +17,7 @@ use skein_lib::Writer;
 use std::path::Path;
 use support::*;
 use temper_protocol_temper_dir::{
-    CharterRoom, DeploymentCharters, Fault, Home, Reading, Signers, Touch, Unread, Verdict, touched,
+    CharterRoom, DeploymentCharters, Fault, Home, Reading, Signers, Touch, Unread, Verdict, Workflows, touched,
 };
 
 const GOOD_WAY: &[u8] = b"headline = 'A way'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
@@ -261,7 +263,7 @@ fn a_non_home_ci_file_at_the_bound_is_not_method() {
     let verdict =
         reading.judge(Home::Elsewhere { name: b"org/home".as_slice().into() }, &deployment(), &Signers::Owners);
     assert_eq!(verdict, Verdict { method: false, ci: true, faults: Box::new([]), more: 0 });
-    assert_eq!(paths, [ROOT, CI]);
+    assert_eq!(paths, [ROOT, CI, ".forgejo/workflows", ".github/workflows"]);
     assert_eq!(reading.ci(), Some(body.as_slice()));
     assert!(reading.method_files().is_empty());
 }
@@ -479,7 +481,7 @@ fn reading_requests_sorted_listings_then_sorted_regular_files() {
         Entry(".temper/ignored", EntryKind::Directory),
     ]);
     for budget in [HOOK_BYTES / 2, ANSWER_BUDGET, FILE_BYTES + 1] {
-        let mut reading = Reading::new(HEAD, budget);
+        let mut reading = Reading::new(HEAD, budget, Workflows::Forgejo);
         for (path, limit) in [
             (ROOT, FILE_BYTES),
             (CHARTERS, FILE_BYTES),
@@ -514,7 +516,7 @@ fn reading_requests_sorted_listings_then_sorted_regular_files() {
 #[test]
 fn wrong_answer_does_not_advance_the_pending_read() {
     const OTHER_HEAD: [u8; 32] = [0x37; 32];
-    let mut reading = Reading::new(HEAD, FILE_BYTES);
+    let mut reading = Reading::new(HEAD, FILE_BYTES, Workflows::Forgejo);
     let initial = reading.next();
     for response in [
         Ok(directory(OTHER_HEAD, ROOT, &[], false)),

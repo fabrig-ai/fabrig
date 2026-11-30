@@ -13,7 +13,7 @@ mod reading;
 mod way_judgement;
 
 pub use charter::{CharterRoom, DeploymentCharters, FloorReviewer, read_project_charter};
-pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, read_ci, write_ci};
+pub use ci::{CI_TOML, CiBranch, CiFile, CiFormat, CiGate, CiReport, CiTier, Workflows, read_ci, write_ci};
 pub use reading::{MethodFile, Reading, Unread};
 pub use temper_protocol_ways::{
     AgentCharter, Approval, CatchUp, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,

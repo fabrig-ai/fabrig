@@ -384,7 +384,14 @@ fn ci_roots(d: &mut Domain, base_ci: bool, head_ci: bool) {
 }
 
 fn read_ci_file(d: &mut Domain) -> Box<[Request]> {
-    file_read(d, HEAD, CI, Ok(Answer::File { head: HEAD, path: CI.into(), bytes: GOOD_CI.into(), truncated: false }))
+    file_read(d, HEAD, CI, Ok(Answer::File { head: HEAD, path: CI.into(), bytes: GOOD_CI.into(), truncated: false }));
+    let path = b".forgejo/workflows";
+    file_read(
+        d,
+        HEAD,
+        path,
+        Ok(Answer::Directory { head: HEAD, path: path.as_slice().into(), entries: Box::default(), truncated: false }),
+    )
 }
 
 fn owner_check(requests: &[Request]) -> (Token, TemperDirEvidence) {

@@ -573,11 +573,24 @@ fn too_many_ci_gates_leave_the_last_good_home_revision() {
 
     let mut env = env();
     env.limits.gates = 1;
-    let mut w = World::with_env(23, vec![file(WAYS, GOOD), file(CI_TOML, GATE_A.as_bytes())], env);
+    let mut w = World::with_env(
+        23,
+        vec![
+            file(WAYS, GOOD),
+            file(CI_TOML, GATE_A.as_bytes()),
+            file(b".forgejo/workflows/alpha.yml", b""),
+            file(b".forgejo/workflows/beta.yml", b""),
+        ],
+        env,
+    );
     w.restore_home();
     let good = w.tip();
     w.trigger(Some(good));
     w.settle();
+
+    assert!(w.seen.iter().any(|read| matches!(read, Read::File { head, path, .. }
+        if *head == good && path.as_ref() == b".forgejo/workflows")));
+    assert_eq!((w.revision().commit, &w.revision().refused), (Some(good), &None));
 
     let too_many = w.advance(CI_TOML, [GATE_A, GATE_B].concat().as_bytes());
     w.trigger(Some(too_many));
