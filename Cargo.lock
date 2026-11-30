@@ -9008,7 +9008,6 @@ dependencies = [
  "skein-checks",
  "skein-io",
  "skein-lib",
- "skein-scratch",
  "skein-world",
  "temper-worker-domain-checkout",
  "temper-worker-inspect",
