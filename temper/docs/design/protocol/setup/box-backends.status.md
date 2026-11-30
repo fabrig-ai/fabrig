@@ -2,9 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [box-backends.md](box-backends.md).
 
-- **Not yet:** 1: the generated scripts hold no copy chat (*A chat in
-  its own copy, scripted*), and no one-process story plays one to its
-  landing. [in flight: change 26142]
 - **Design departs:** 1: the request of 2026-11-30 (QA gaps 65 and 71)
   asked that a chat in its own copy and a pair, each started on a fresh
   box, offer their work and land it. "Pair" names no way since

@@ -6,12 +6,6 @@ Unlisted sections have no known gap.
 
 
 - **Not yet:** 6: a fake mail sink, as mail itself (`../domain/forge/attention.md`, 7.4).
-- **Not yet:** 3: the fake git program takes no copy's check out and
-  no finish hook's reads (`../protocol/git-operations.md`, 1.16), so a
-  chat in its own copy fails at its prepare on the fake git. [in flight: change 26140]
-- **Not yet:** 3: the fake git program takes no copy's replay
-  (`../protocol/git-operations.md`, 1.16) and no rewind's forced push
-  (1.8 there). [in flight: change 26141]
 
 
 - **Not yet:**  the remaining GitHub real-loop stories remain `real-loop.status.md` (Not yet).
