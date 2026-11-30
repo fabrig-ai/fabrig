@@ -1,23 +1,27 @@
 //! Decode stored heads by their own texts before the open plans any change
 //! (protocol/store/opening-rehearsal.md, 1, and protocol/store/layouts.md, 4).
-use super::{Layouts, head, rehead, rows, texts};
-use crate::{OpenRefusal, Store};
+use super::{Digest, Layouts, head, rehead, rows, texts};
+use crate::{
+    OpenRefusal, Store,
+    owner_set::{RETENTION_TYPE, TASKS_FAMILY, WORK_TYPE},
+};
 use alloc::boxed::Box;
 use skein_codec::{
-    schema::{FieldIx, Held, Schema, Shape, Type},
+    schema::{DeclIx, FieldIx, Held, Root, Schema, Shape, Type},
     value::{Node, Value},
 };
 
 #[derive(Debug)]
 pub(crate) struct Decoder {
     layouts: Box<Layouts>,
+    legacy_work: Option<Digest>,
 }
 impl Decoder {
     pub(crate) fn load(store: &mut Store) -> Result<Self, OpenRefusal> {
         let mut layouts = Box::new(Layouts::new());
         layouts.prepared_schemas = store.prepared_schemas;
         rows::open(store, &mut layouts, false)?;
-        Ok(Self { layouts })
+        Ok(Self { layouts, legacy_work: None })
     }
 
     pub(crate) fn family(&mut self) {
@@ -27,6 +31,30 @@ impl Decoder {
     pub(crate) fn decode(&mut self, family: &str, number: u16, value: &mut Value, bytes: Box<[u8]>) -> Result<(), u16> {
         self.decoded(family, number, value, bytes)?;
         Ok(())
+    }
+
+    // Work rows without their own registration carry the retention layout id (13).
+    // The first Work registration uses that same id, so those rows need no rewrite.
+    fn legacy_work_schema(&mut self, id: u16) -> Option<&Schema> {
+        if id != jig_protocol_store_tasks::tasks_v13::VERSION
+            || self.layouts.orders.contains_key(&(Box::from(TASKS_FAMILY), WORK_TYPE))
+        {
+            return None;
+        }
+        let retention = &self.layouts.rows.get(&(Box::from(TASKS_FAMILY), RETENTION_TYPE, id))?.value;
+        if retention.root.as_ref() != b"Row" || retention.variant.as_deref() != Some(b"retention") {
+            return None;
+        }
+        let digest = match self.legacy_work {
+            Some(digest) => digest,
+            None => {
+                let digest = texts::keep(&mut self.layouts, jig_protocol_store_tasks::SCHEMA.as_bytes(), false)?;
+                self.legacy_work = Some(digest);
+                digest
+            }
+        };
+        texts::parse(&mut self.layouts, digest)?;
+        self.layouts.texts.get(&digest)?.schema()
     }
 
     pub(crate) fn transcript(
@@ -57,8 +85,8 @@ impl Decoder {
         family: &str,
         number: u16,
         value: &mut Value,
-        mut bytes: Box<[u8]>,
-    ) -> Result<(&Schema, skein_codec::schema::DeclIx, Node), u16> {
+        bytes: Box<[u8]>,
+    ) -> Result<(&Schema, DeclIx, Node), u16> {
         let id = head(&bytes).ok_or(0_u16)?;
         let key = (Box::from(family), number, id);
         if let Some(row) = self.layouts.rows.get(&key) {
@@ -68,24 +96,35 @@ impl Decoder {
             let text = self.layouts.texts.get(&digest).ok_or(id)?;
             let schema = text.schema().ok_or(id)?;
             let root = schema.root(&row.value.root, row.value.variant.as_deref()).ok_or(id)?;
-            // Generic decoders, like generated ones, read the family's version,
-            // not the layout id. Only this owned copy's head is changed.
-            rehead(&mut bytes, schema.version());
-            let Ok(node) = value.decode(schema, root.decl, bytes) else { return Err(schema.version()) };
-            if let Some(expected) = root.variant {
-                let node = match schema.declaration(root.decl).shape {
-                    Shape::Enum { .. } => node,
-                    Shape::Record { first, .. } => match value.field(node, first) {
-                        Ok(node) => node,
-                        Err(_) => return Err(schema.version()),
-                    },
-                };
-                if value.tag(node) != Ok(expected) {
-                    return Err(schema.version());
-                }
-            }
-            return Ok((schema, root.decl, node));
+            return decode_root(schema, root, value, bytes);
+        }
+        if family == TASKS_FAMILY && number == WORK_TYPE {
+            let schema = self.legacy_work_schema(id).ok_or(id)?;
+            let root = schema.root(b"Row", Some(b"work")).ok_or(id)?;
+            return decode_root(schema, root, value, bytes);
         }
         Err(id)
     }
+}
+
+fn decode_root<'a>(
+    schema: &'a Schema,
+    root: Root,
+    value: &mut Value,
+    mut bytes: Box<[u8]>,
+) -> Result<(&'a Schema, DeclIx, Node), u16> {
+    let version = schema.version();
+    // Decoders read the family's version. Only this owned copy's head is changed.
+    rehead(&mut bytes, version);
+    let node = value.decode(schema, root.decl, bytes).or(Err(version))?;
+    if let Some(expected) = root.variant {
+        let tagged = match schema.declaration(root.decl).shape {
+            Shape::Enum { .. } => node,
+            Shape::Record { first, .. } => value.field(node, first).or(Err(version))?,
+        };
+        if value.tag(tagged) != Ok(expected) {
+            return Err(version);
+        }
+    }
+    Ok((schema, root.decl, node))
 }

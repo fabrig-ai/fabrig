@@ -276,6 +276,124 @@ fn rehearse_registered(disk: &mut Disk, reach: Reach) -> Box<[Event]> {
     )
 }
 
+fn way_started_gathering() -> (jig_domain_tasks::TaskRecord, jig_domain_core_vocabulary::Record) {
+    use jig_domain_core_vocabulary::{GATHERING, RECURRING, Record};
+    use jig_domain_tasks as tasks;
+
+    let name: Box<[u8]> = Box::from(b"milestone".as_slice());
+    let mut gathering = fixtures::task_record();
+    gathering.number = 15;
+    gathering.root = 15;
+    gathering.executor = tasks::Executor::Procedure { connector: RECURRING, code: GATHERING };
+    gathering.flags = tasks::Flags { ended_by: tasks::EndedBy::Requester, ..tasks::Flags::PLAIN };
+    gathering.proposal = None;
+    gathering.recurring = None;
+    gathering.work = gathering.number;
+    gathering.recipe = Some(name.clone());
+    let work = Record::Tasks(tasks::Stored::Work(Box::new(tasks::WorkRecord {
+        root: gathering.work,
+        project: gathering.project,
+        charters: gathering.charters,
+        start: name.clone(),
+        recipes: Box::new(tasks::Recipes {
+            name: name.clone(),
+            source: Box::from(b".temper/ways.toml".as_slice()),
+            revision: 1,
+            parameters: Box::new([]),
+            recipes: Box::new([tasks::Recipe {
+                name,
+                template: tasks::RecipeTemplate {
+                    executor: tasks::RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING },
+                    contract: gathering.contract.clone(),
+                    shallower: 1,
+                    budget: tasks::TemplateBudget::Given,
+                    deadline: tasks::TemplateDeadline::Given,
+                    tracked: None,
+                    flags: gathering.flags,
+                    label: gathering.label,
+                    grace: None,
+                    llm: None,
+                    resources: Box::new([]),
+                    wake: None,
+                },
+                delegates: Box::new([]),
+                gathers: None,
+                parameters: Box::new([]),
+            }]),
+        }),
+    })));
+    (gathering, work)
+}
+
+fn assert_served_work(disk: &mut Disk, store: &mut crate::Store, work: &jig_domain_core_vocabulary::Record) {
+    let events = disk.request(store, Request::Get { owner: Token::new(1), key: crate::Get::Jig(work.key()) });
+    let [Event::Got { row: Some(crate::Row::Jig(read)), .. }] = events.as_ref() else { panic!("{events:?}") };
+    assert_eq!(read, work);
+}
+
+#[test]
+fn rehearsal_decodes_the_work_of_a_way_started_gathering() {
+    use crate::owner_set::{TASKS_FAMILY, WORK_TYPE};
+    use jig_domain_core_vocabulary::Record;
+    use jig_domain_tasks::Stored;
+
+    let families = crate::STORE_FAMILIES.map(|family| {
+        if family.name == TASKS_FAMILY {
+            crate::KeptFamily { types: fixtures::types_before_work(&family), ..family }
+        } else {
+            family
+        }
+    });
+    let release = crate::OwnerSets {
+        sets: Box::leak(Box::new([
+            crate::SKEIN_SET,
+            crate::SMITH_SET,
+            crate::OwnerSet { families: Box::leak(Box::new(families)), ..crate::JIG_STORE_SET },
+        ])),
+    };
+    let layout = crate::keys::Own::Layout {
+        family: TASKS_FAMILY.into(),
+        number: WORK_TYPE,
+        id: jig_protocol_store_tasks::tasks_v13::VERSION,
+    };
+    let layout = crate::keys::encode_own(&layout, fixtures::KEY_LIMIT).unwrap();
+    for legacy in [true, false] {
+        let mut source = Disk::new(&[]);
+        let mut store = registered(&source);
+        if legacy {
+            store.owner_sets(release);
+        }
+        let events = source.open(&mut store);
+        let Some(Event::Opened { .. }) = events.first() else { panic!("{events:?}") };
+        let (gathering, work) = way_started_gathering();
+        let writes = Box::new([
+            fixtures::header(1),
+            fixtures::save(Record::Tasks(Stored::Live(Box::new(gathering)))),
+            fixtures::save(work.clone()),
+        ]);
+        let events = source.request(&mut store, fixtures::commit(1, writes));
+        let [Event::Committed { .. }] = events.as_ref() else { panic!("{events:?}") };
+        assert_eq!(fixtures::get_kv(&mut store, &layout).is_none(), legacy);
+        assert_served_work(&mut source, &mut store, &work);
+
+        let items = source.items();
+        let events = rehearse_registered(&mut Disk::new(&items), Reach::Whole);
+        assert!(events.iter().any(|event| if let Event::Decoded { .. } = event { true } else { false }), "{events:?}");
+        assert!(events.iter().any(|event| if let Event::Opened { .. } = event { true } else { false }), "{events:?}");
+        let mut restarted = Disk::new(&items);
+        let mut store = registered(&restarted);
+        let events = restarted.open(&mut store);
+        let Some(Event::Opened { pending, .. }) = events.first() else { panic!("{events:?}") };
+        assert_eq!(*pending, legacy);
+        if legacy {
+            let events = restarted.request(&mut store, Request::Switch { owner: Token::new(1) });
+            let [Event::Switched { .. }] = events.as_ref() else { panic!("{events:?}") };
+        }
+        assert!(fixtures::get_kv(&mut store, &layout).is_some());
+        assert_served_work(&mut restarted, &mut store, &work);
+    }
+}
+
 fn raw(disk: &mut Disk, store: &mut crate::Store, key: Box<[u8]>, value: Box<[u8]>) {
     let number = store.stores.store.last().checked_add(1).unwrap();
     let header = fixtures::header_record(number);

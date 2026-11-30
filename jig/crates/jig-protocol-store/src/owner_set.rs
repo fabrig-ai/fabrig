@@ -16,6 +16,9 @@ pub const JIG_STORE_SET: OwnerSet = OwnerSet {
 };
 
 pub(crate) const CHANGED_SETTINGS: u16 = 1;
+pub(crate) const TASKS_FAMILY: &str = "jig-store-tasks";
+pub(crate) const RETENTION_TYPE: u16 = 23;
+pub(crate) const WORK_TYPE: u16 = 24;
 
 /// Every store-owned family, in owner-set order.
 pub const STORE_FAMILIES: [KeptFamily; 10] = [
@@ -251,13 +254,19 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
                 keys: &[KeyRange { from: &[1, 1, 30], to: &[1, 1, 31] }],
             },
             ValueType {
-                number: 23,
+                number: RETENTION_TYPE,
                 root: "Row",
                 variant: Some("retention"),
-                keys: &[KeyRange { from: &[1, 1, 31], to: &[1, 2] }],
+                keys: &[KeyRange { from: &[1, 1, 31], to: &[1, 1, 32] }],
+            },
+            ValueType {
+                number: WORK_TYPE,
+                root: "Row",
+                variant: Some("work"),
+                keys: &[KeyRange { from: &[1, 1, 32], to: &[1, 2] }],
             },
         ],
-        name: "jig-store-tasks",
+        name: TASKS_FAMILY,
         map: KeptMap::Store,
         keys: &[
             Keys { from: &[1, 1], to: &[1, 1, 10], root: "Row" },
