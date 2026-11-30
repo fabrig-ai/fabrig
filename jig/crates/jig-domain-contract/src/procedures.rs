@@ -176,7 +176,7 @@ pub enum Up {
     Repair(Box<Repair>),
 }
 
-/// A connector's control on jig's tasks (`jig/docs/design/domain/engine/contracts.md`, 7).
+/// A connector's control on jig's tasks (`jig/docs/design/domain/engine/peers.md`, 5).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Control {
     Cancel(Cancel),
