@@ -145,3 +145,21 @@ fn remaining(bound: Option<u64>, base: u64, overhead: u64) -> Option<u64> {
     // Distinguish a passing empty file from an overlay that already fails on its own.
     Some(bound?.checked_sub(base)?.saturating_sub(overhead))
 }
+
+/// Room for all of a project's words and parts, under jig's charter bounds.
+#[must_use]
+pub fn whole_room(base: &Charter, run_bytes: u32, charter_parts: u32) -> (Option<u64>, u32) {
+    let held = u32::try_from(base.parts.len()).expect("bounded overlay parts");
+    let parts = charter_parts.saturating_sub(held);
+    let bytes = if held > charter_parts { None } else { whole_bytes(base, run_bytes) };
+    (bytes, parts)
+}
+
+fn whole_bytes(base: &Charter, run_bytes: u32) -> Option<u64> {
+    use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
+    // All project words could be instructions. Reserve their join to the
+    // overlay; parts already pay their own joins in jig's count.
+    let join = if base.policy.instructions.is_empty() { 0 } else { 2 };
+    let jig = policy_owned_bytes(&base.policy)?.checked_add(parts_owned_bytes(&base.parts)?)?;
+    Some(u64::from(run_bytes).checked_sub(jig)?.saturating_sub(join))
+}

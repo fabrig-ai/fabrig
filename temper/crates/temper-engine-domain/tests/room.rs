@@ -1,6 +1,12 @@
 //! Brief-room admission and its diagnostic (temper/docs/design/domain/agent/tools.md).
 #![cfg(test)]
 
+temper_engine_step_kit::start_fixture!(temper_engine_domain);
+temper_engine_step_kit::room_fixture!(temper_engine_domain);
+
+#[path = "room/entrances.rs"]
+mod entrances;
+
 use jig_domain_tasks::Reasons;
 use temper_engine_domain::room::{BRIEF_ROOM, Cost, HostPart, Measure, Short, Unfit, Wake};
 const ZERO: Cost = Cost { rendered: 0, owned: 0, encoded: 0 };

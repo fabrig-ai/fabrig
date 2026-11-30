@@ -2,17 +2,17 @@
 //! (temper/docs/design/protocol/temper-dir.md, 8.1).
 use alloc::boxed::Box;
 use jig_domain_core::{
-    self as core, Charter, Core,
+    self as core, Core,
     settings::{Current, Edit, Item, Setting, Value, check},
 };
-use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
 use jig_domain_people::Refusal;
 use skein_forge::api::Commit;
 use skein_lib::{List, Overflow, Writer};
 use temper_engine_domain_forge::{self as forge, CharterRoom, DeploymentCharters, FloorReviewer};
+use temper_engine_domain_room::whole_room;
 use temper_protocol_temper_dir::Fault;
 
-use crate::room::{HostPart, RUN_BYTES_SETTING, carried_charter, next_limits};
+use crate::room::{HostPart, RUN_BYTES_SETTING, carried_charter, limit_change};
 use crate::{Domain, KindValue, Limits};
 
 const FLOOR_REVIEWER: Setting = Setting::Application { kind: 3, scope: 0, number: 2 };
@@ -50,9 +50,7 @@ pub fn snapshot_after(
             base.policy.instructions = Box::new([]);
             base.parts = Box::new([]);
         }
-        let held = u32::try_from(base.parts.len()).expect("bounded overlay parts");
-        let parts = bounds.tasks.charter_parts.saturating_sub(held);
-        let bytes = if held > bounds.tasks.charter_parts { None } else { whole_room(&base, bounds.run_bytes) };
+        let (bytes, parts) = whole_room(&base, bounds.run_bytes, bounds.tasks.charter_parts);
         offered
             .push(CharterRoom { name: name.clone(), bytes, parts, wakes: host.word_rooms(&base) })
             .expect("bounded offered charters");
@@ -71,7 +69,7 @@ pub(crate) fn revision_refusal(domain: &Domain, items: &[Item], kinds: &[KindVal
     let core = domain.engine.core();
     let now = domain.forge.deployment_charters();
     let live_limits = crate::limits::core_limits(&domain.limits);
-    let limits = next_limits(domain, items, kinds, &live_limits);
+    let limits = limit_change(domain, kinds).after(&core.current, items, &live_limits);
     let reviewer = reviewer_after(&domain.forge, items, kinds);
     let next = snapshot_after(&core.current, reviewer, &limits, &domain.host_part, items);
     // Charter, model and floor edits can take effect before next-start limits do.
@@ -156,12 +154,4 @@ fn write_refusal(words: &mut Writer, project: &[u8], commit: &[u8], fault: &Faul
     words.put(commit)?;
     words.put(b" would fail: ")?;
     fault.write(words)
-}
-
-fn whole_room(base: &Charter, run_bytes: u32) -> Option<u64> {
-    // All project words could be instructions. Reserve their join to the
-    // overlay; parts already pay their own joins in jig's count.
-    let join = if base.policy.instructions.is_empty() { 0 } else { 2 };
-    let jig = policy_owned_bytes(&base.policy)?.checked_add(parts_owned_bytes(&base.parts)?)?;
-    Some(u64::from(run_bytes).checked_sub(jig)?.saturating_sub(join))
 }

@@ -10,9 +10,13 @@ use jig_domain_core_vocabulary::{Charter, ToolFamilies};
 use jig_domain_tasks::Reasons;
 use skein_lib::{Decimal, Writer};
 
+mod settings;
+pub use settings::{LimitChange, ModelLimits, RUN_BYTES_SETTING, carried_charter, journal_run_bytes, settings_refusal};
+#[cfg(test)]
+mod tests;
 mod wake;
 use wake::Joined;
-pub use wake::{Measure, WAKES, Wake, WakeRoom};
+pub use wake::{Measure, WAKES, Wake, WakeRoom, whole_room};
 
 /// A run's least brief room (temper/docs/design/domain/agent/tools.md).
 pub const BRIEF_ROOM: u64 = 2_048;

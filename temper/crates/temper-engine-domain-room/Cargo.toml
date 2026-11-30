@@ -12,5 +12,8 @@ jig-domain-core-vocabulary.workspace = true
 jig-domain-tasks.workspace = true
 skein-lib.workspace = true
 
+[dev-dependencies]
+jig-test-profile.workspace = true
+
 [lints]
 workspace = true

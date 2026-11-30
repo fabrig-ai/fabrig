@@ -1003,116 +1003,17 @@ pub(crate) fn room_refusal(
     kinds: &[crate::KindValue],
 ) -> Option<people::Refusal> {
     let in_force = core_limits(&domain.limits);
-    let next = crate::room::next_limits(domain, items, kinds, &in_force);
-    let mut found = room_in(domain, items, kinds, &in_force, &next, true);
-    if (next.settings.alternatives != in_force.settings.alternatives || next.run_bytes != in_force.run_bytes)
-        && let Some(live) = room_in(domain, items, kinds, &in_force, &in_force, false)
-        && earlier(live.0, found)
-    {
-        // Charter and model edits take effect now, even when new limits wait for restart.
-        found = Some(live);
-    }
-    let (index, short) = found?;
+    let change = crate::room::limit_change(domain, kinds);
+    let (index, short) = temper_engine_domain_room::settings_refusal(
+        &domain.engine.core().current,
+        &domain.host_part,
+        items,
+        &in_force,
+        &change,
+    )?;
     Some(people::Refusal::Judged {
         at: u32::try_from(index).expect("bounded settings items"),
         setting: items.get(index).expect("checked item position").setting,
         why: short.words(),
     })
-}
-
-fn room_in(
-    domain: &Domain,
-    items: &[core::settings::Item],
-    kinds: &[crate::KindValue],
-    in_force: &core::Limits,
-    limits: &core::Limits,
-    prospective: bool,
-) -> Option<(usize, crate::room::Refusal)> {
-    use core::settings::{Edit, Setting, check};
-    let current = &domain.engine.core().current;
-    let mut first = None;
-    let mut indirect_checked = false;
-    for (index, item) in items.iter().enumerate() {
-        if let Setting::Charter(number) = item.setting {
-            if let Edit::Set(_) = &item.edit
-                && let Some(charter) = crate::room::carried_charter(current, number, items, limits)
-                && let Err(short) = domain.host_part.check(&charter)
-            {
-                return Some((index, short));
-            }
-            if let Some(link) = current.charter_capabilities
-                && (number == link.source || number == link.target)
-                && let Some(charter) = crate::room::carried_charter(current, link.target, items, limits)
-                && let Err(short) = domain.host_part.check(&charter)
-            {
-                return Some((index, short));
-            }
-        } else if !indirect_checked && moves_models(item.setting) {
-            indirect_checked = true;
-            for setting in check::offered(current, false, items).into_boxed() {
-                let Setting::Charter(number) = setting else { continue };
-                if let Some(charter) = crate::room::carried_charter(current, number, items, limits)
-                    && let Err(short) = domain.host_part.check(&charter)
-                    && let Some(at) = indirect_cause(domain, &charter, items, kinds, in_force, limits, prospective)
-                    && earlier(at, first)
-                {
-                    first = Some((at, short));
-                }
-            }
-        }
-        if let Some((at, short)) = first
-            && at == index
-        {
-            return Some((index, short));
-        }
-    }
-    None
-}
-
-fn earlier(index: usize, found: Option<(usize, crate::room::Refusal)>) -> bool {
-    match found {
-        Some((at, _)) => index < at,
-        None => true,
-    }
-}
-
-fn moves_models(setting: core::settings::Setting) -> bool {
-    use core::settings::Setting;
-    if let Setting::Model(_) = setting { true } else { limit_item(setting) }
-}
-
-fn limit_item(setting: core::settings::Setting) -> bool {
-    setting == core::settings::Setting::Limits || setting == crate::room::RUN_BYTES_SETTING
-}
-
-fn indirect_cause(
-    domain: &Domain,
-    charter: &core::Charter,
-    items: &[core::settings::Item],
-    kinds: &[crate::KindValue],
-    in_force: &core::Limits,
-    limits: &core::Limits,
-    prospective: bool,
-) -> Option<usize> {
-    let current = &domain.engine.core().current;
-    for (index, item) in items.iter().enumerate() {
-        if !moves_models(item.setting) || (!prospective && limit_item(item.setting)) {
-            continue;
-        }
-        // Price the full change; only for a refusal, omit each possible cause
-        // to find the first item that moves this charter's resolution.
-        let mut without = List::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
-        for (at, kept) in items.iter().enumerate() {
-            if at != index {
-                without.push(kept.clone()).expect("bounded settings items");
-            }
-        }
-        let without = without.as_slice();
-        let limits =
-            if limit_item(item.setting) { crate::room::next_limits(domain, without, kinds, in_force) } else { *limits };
-        if crate::room::carried_charter(current, charter.number, without, &limits).as_ref() != Some(charter) {
-            return Some(index);
-        }
-    }
-    None
 }
