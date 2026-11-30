@@ -9,13 +9,11 @@ use skein_fake_forge_domain::Observation;
 use skein_fake_llm_domain::api::Query;
 use smith_protocol_llm_world::fixture::Dialect;
 use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
+use temper_recordings::b0::{FORGE, LLM as TAPE, PERSON};
 use temper_system_world::composed::{World, provider::Playback, review_rule};
 
 use super::twin::{calls, chat_text, done, heard_tool, hex, query, replies, repository, told, utf8};
 
-const TAPE: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b0/llm.json");
-const FORGE: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b0/forge.json");
-const PERSON: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b0/person.json");
 const SEED: u64 = 17;
 
 const CHAT: u64 = 1;

@@ -124,6 +124,7 @@ bin/temper-box/tests/proof_live.rs   B0's offline driver proof, its twin's walk 
 testing/temper-box-kit              what temper-box's test binaries share, compiled once for them all (tools/crates/design.md, 3.2): the stories' processes, forges, people and fixtures
 testing/temper-box-kit/src/github.rs   GitHub's App as processes (2.6): the fake GitHub, the fake LLM, an engine alone and a worker alone, the App made on the layer and connected through ctl
 testing/temper-box-kit/src/cluster.rs  the cluster's reader: `testing/temper-box-kit/fixtures/cluster/` started, awaited and stopped on skein-world's `Binary` (../protocol/cluster.md, 5)
+testing/temper-recordings           the B0 and B1 rung recordings and turn-landing scripts, exported as bytes for tests
 testing/temper-process-guard        the kit's process guard: step observes scripted read/exit results, parent observes real /bin/cat identities
 testing/temper-box-kit/fixtures/cluster  the retained cluster's description, read by the process tier
 testing/temper-box-kit/fixtures/github   the GitHub App's documents, its key and its workers' secrets, read by the kit's GitHub stories

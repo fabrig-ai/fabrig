@@ -30,8 +30,6 @@ smith-local-protocol 1
 smith-protocol-events 5
 smith-protocol-llm 1
 smith-session-world 1
-temper-box 1
-temper-box-kit 1
 temper-box-shell 4
 temper-client-bundle 1
 temper-client-gallery-tool 1
@@ -55,5 +53,4 @@ temper-protocol-store 2
 temper-protocol-temper-dir 4
 temper-service 3
 temper-service-shell 1
-temper-system-world 7
 temper-twin-tool 3

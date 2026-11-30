@@ -1,28 +1,29 @@
 //! One source for the twins and their QA scripts (testing/qa/setups.md, 2, 4–5).
 use serde_json::{Value, json};
 use std::path::Path;
+use temper_recordings::{b0, b1};
 
 #[test]
 fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let twin = std::fs::read(root.join("tests/real-loop/tests/fixtures/b1/llm.json")).expect("B1 twin");
+    let twin = b1::LLM;
     let scripts = std::fs::read(root.join("docs/development/qa/setups/b1-plan/scripts.json")).expect("B1 QA scripts");
-    let fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
+    let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     assert!(
         setup == json!({"cued":fixture["cued"], "asked":fixture["asked"]}),
         "only the fixture's cued and asked, with no otherwise"
     );
-    temper_fake::llm::Document::decode_with_scripts(&twin, Some(&scripts)).expect("box --scripts form");
+    temper_fake::llm::Document::decode_with_scripts(twin, Some(&scripts)).expect("box --scripts form");
 }
 
 #[test]
 fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let twin = std::fs::read(root.join("tests/real-loop/tests/fixtures/b0/llm.json")).expect("B0 twin");
+    let twin = b0::LLM;
     let scripts =
         std::fs::read(root.join("docs/development/qa/setups/ctl-hello/scripts.json")).expect("ctl-hello scripts");
-    let fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
+    let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let mut review = fixture["cued"]
         .as_array()
@@ -37,15 +38,15 @@ fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form(
     finish["arguments"]["text"] =
         json!("Approve. QA's scripted review read the pull request, the files it changes and its checks.");
     assert_eq!(setup, json!({"cued": [review]}), "only B0's review, all but its verdict text");
-    temper_fake::llm::Document::decode_with_scripts(&twin, Some(&scripts)).expect("box --scripts form");
+    temper_fake::llm::Document::decode_with_scripts(twin, Some(&scripts)).expect("box --scripts form");
 }
 
 #[test]
 fn b0_plan_scripts_match_the_twin_without_the_chat_wakeup() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let twin = std::fs::read(root.join("tests/real-loop/tests/fixtures/b0/llm.json")).expect("B0 twin");
+    let twin = b0::LLM;
     let scripts = std::fs::read(root.join("docs/development/qa/setups/b0-plan/scripts.json")).expect("B0 QA scripts");
-    let mut fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
+    let mut fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let chat = fixture["cued"]
         .as_array_mut()
@@ -74,5 +75,5 @@ fn b0_plan_scripts_match_the_twin_without_the_chat_wakeup() {
         setup == json!({"cued":fixture["cued"], "asked":fixture["asked"]}),
         "only the twin's cued and asked, without the chat's question to the work and with the matching plan reply"
     );
-    temper_fake::llm::Document::decode_with_scripts(&twin, Some(&scripts)).expect("box --scripts form");
+    temper_fake::llm::Document::decode_with_scripts(twin, Some(&scripts)).expect("box --scripts form");
 }

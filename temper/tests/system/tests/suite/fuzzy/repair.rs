@@ -7,14 +7,11 @@ use jig_domain_tasks::{self as tasks, TaskResult};
 use serde_json::Value;
 use skein_fake_forge_domain::{Observation, api};
 use smith_protocol_llm_world::fixture::Dialect;
+use temper_recordings::b1::{FORGE, LLM as TAPE, PERSON, TAKES};
 use temper_system_world::composed::{World, provider::Playback, review_rule, stretches};
 
 use super::twin::{HOST, calls, chat_text, done, hex, query, replies, repository, told, utf8};
 
-const TAPE: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b1/llm.json");
-const FORGE: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b1/forge.json");
-const PERSON: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b1/person.json");
-const TAKES: &[u8] = include_bytes!("../../../../real-loop/tests/fixtures/b1/takes.json");
 const SEED: u64 = 17;
 const CHAT: u64 = 1;
 const GOAL: u64 = 2;

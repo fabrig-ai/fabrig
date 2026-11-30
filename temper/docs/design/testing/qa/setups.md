@@ -197,7 +197,7 @@ and adds to them is `places.md`.
 
 ### 4.3 B0's
 
-From `temper/tests/real-loop/tests/fixtures/b0/`, the rung's walk
+From `temper/testing/temper-recordings/b0/`, the rung's walk
 (`../../../development/acceptance.md`, 6):
 
 | Recipe | After | Its lines | Reaches |
@@ -218,7 +218,7 @@ From `temper/tests/real-loop/tests/fixtures/b0/`, the rung's walk
 
 ### 4.4 B1's
 
-From `temper/tests/real-loop/tests/fixtures/b1/`, the rung's walk
+From `temper/testing/temper-recordings/b1/`, the rung's walk
 (`../../../development/acceptance.md`, 7), from `widget`:
 
 | Recipe | After | Its lines | Reaches |

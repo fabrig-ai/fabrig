@@ -43,6 +43,7 @@ disallowed_macros = "deny"
 disallowed_methods = "deny"
 
 [dev-dependencies]
+temper-recordings.workspace = true
 skein-scratch.workspace = true
 jig-domain-core.workspace = true
 skein-fake-llm-domain.workspace = true

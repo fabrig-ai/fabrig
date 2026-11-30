@@ -4,10 +4,11 @@ use smith_domain_run as run;
 use std::path::Path;
 use temper_box_kit::{
     cluster::{self, Cluster},
-    fake_opening::{answer, calls, read, says},
+    fake_opening::{answer, calls, says},
     github,
     github_land::overlay_llm,
 };
+use temper_recordings::{b0, b1};
 
 fn llm_fixture(directory: &Path) -> Value {
     let mut description = Cluster::description_from(Path::new("/fixture/opening"), directory);
@@ -48,18 +49,10 @@ fn cluster_chat_fixtures_select_their_opening_requests() {
 
 #[test]
 fn recorded_walk_chat_fixtures_select_their_opening_requests() {
-    let tree = skein_scratch::paths::tree();
-    for walk in ["b0", "b1"] {
-        let directory = tree.join("tests/real-loop/tests/fixtures").join(walk);
-        let words = read(&directory.join("person.json"));
-        calls(
-            &answer(
-                &read(&directory.join("llm.json")),
-                words["request"].as_str().expect("person request"),
-                run::Mode::Open,
-            ),
-            "goal",
-        );
+    for (person, llm) in [(b0::PERSON, b0::LLM), (b1::PERSON, b1::LLM)] {
+        let words: Value = serde_json::from_slice(person).expect("person recording");
+        let scripts = serde_json::from_slice(llm).expect("LLM recording");
+        calls(&answer(&scripts, words["request"].as_str().expect("person request"), run::Mode::Open), "goal");
     }
 }
 
