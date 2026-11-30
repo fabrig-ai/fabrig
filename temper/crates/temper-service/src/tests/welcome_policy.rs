@@ -136,10 +136,6 @@ fn a_fresh_init_names_the_standard_profiles() {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the same story checks admission, effects and replay through the scoped acts"
-)]
 fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
     const EMPTY: Token = Token::new(901);
     const READ: Token = Token::new(902);
