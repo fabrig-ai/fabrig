@@ -36,7 +36,7 @@ fn codec_module(kit: &Path, name: &str) -> bool {
         "crates/jig-protocol-store-people/schema",
         "crates/jig-protocol-store-settings/schema",
         "crates/jig-protocol-store-tasks/schema",
-        "crates/jig-client-view/schema",
+        "crates/jig-client-view-codec/schema",
         "crates/jig-client-protocol-wire/schema",
         "crates/jig-protocol-engine-clients-codec/schema",
     ]

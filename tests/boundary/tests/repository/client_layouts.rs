@@ -10,7 +10,7 @@ const FAMILIES: &[(&str, &str)] = &[
     ("jig-client-wire", "jig/crates/jig-client-protocol-wire"),
     ("jig-public-wire", "jig/crates/jig-client-protocol-wire"),
     ("jig-engine-cursor", "jig/crates/jig-protocol-engine-clients-codec"),
-    ("jig-client-view-records", "jig/crates/jig-client-view"),
+    ("jig-client-view-records", "jig/crates/jig-client-view-codec"),
     ("temper-client-wire", "temper/crates/temper-client-protocol-wire"),
     ("temper-public-wire", "temper/crates/temper-client-protocol-wire"),
 ];
@@ -55,12 +55,13 @@ fn client_versions_are_frozen() {
         let owner = root.join(owner);
         let current = family_text(&current_files(&owner), family).expect("current family header exists");
         let before = family_text(&base_files(&owner, &base), family).or_else(|| {
-            // The base can hold the cursor schema in the translation crate.
-            if family == "jig-engine-cursor" {
-                family_text(&base_files(&root.join("jig/crates/jig-protocol-engine-clients"), &base), family)
-            } else {
-                None
-            }
+            // The base can hold these schemas in the translation crates.
+            let translation = match family {
+                "jig-engine-cursor" => "jig/crates/jig-protocol-engine-clients",
+                "jig-client-view-records" => "jig/crates/jig-client-view",
+                _ => return None,
+            };
+            family_text(&base_files(&root.join(translation), &base), family)
         });
         if let Some(finding) = versions(before.as_deref(), &current) {
             failures.push(finding.to_string());

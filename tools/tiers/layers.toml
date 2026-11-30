@@ -119,6 +119,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "jig-client-shell-native::suite" = "simulated" # Native shell over simulated sockets and a scripted HTTP engine.
 "jig-client-test-kit::suite" = "step" # Referee transitions and connector-value admission/pricing.
 "jig-client-test-protocol-wire-codec::drift" = "step" # Test client schema, records and bounds.
+"jig-client-view-codec::drift" = "step" # View schema, generated records and bounds.
 "jig-client-views-world::suite" = "domain" # step + domain: retained-run fixtures and views stories.
 "jig-client-wire-world::suite" = "step" # Codecs, fixed-rule values, byte and layout compatibility, and decoder bounds.
 "jig-client-world::b_scripted" = "domain"

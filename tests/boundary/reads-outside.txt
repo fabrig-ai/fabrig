@@ -1,7 +1,6 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
 github-conformance 1
-jig-client-view-codec 1
 skein-browser-world 1
 skein-codec 1
 skein-codegen 1
