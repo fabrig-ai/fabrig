@@ -2,9 +2,9 @@
 
 2026-11-30. Where the design lags or departs from [bounded-waits.md](bounded-waits.md), once its milestone's seven goals and the goals that followed them have landed (`bounded-waits.execution.md`, 1 and 3).
 
-- **Design lags:**
-  - 3.2: a follow's steps report no `step` wait of their own: its idle time is jig's `news` (`../domain/forge/waits.md`, 2 and 12).
+- **Design lags:** none.
 - **Design departs:**
+  - 4.1: a follow's wait for its source's next landing has no bound, its reason *standing*, where 4.1 bounds every wait it doesn't name: waiting for the source's next landing is the follow's work, as a standing role's news is (`../domain/forge/waits.md`, 12). The user's answer of 2026-11-30, kept by the waits goal's design.
   - 4.1: a tier's run that runs has no bound, its reason *no deadline*, where 4.1 bounds every wait it doesn't name: a bound on a running run would be a new figure, the user's (`../domain/after-landing-runs.md`, 4; `../domain/forge/waits.md`, 11). The user's request of 2026-11-21, kept by the waits goal's design, 2026-11-30.
   - 4.1 and 4.3: a wait behind a recorded forge outage has no bound while the outage lasts, its reason `behind an outage`, and takes its own bound back at the outage's end, moved later by the gap (jig's `domain/engine/waits.md`, 5; `../domain/forge/waits.md`, 2): an open gap gives no instant to show. The forge-outage goal's design, 2026-11-29.
   - 4.3: a forge outage moves no task's deadline, which only its worker's suspension moves: a task with a deadline whose wait is behind an outage is still held at that deadline (`../domain/forge/waits.md`, 2). Decided by the drafter, 2026-11-29.

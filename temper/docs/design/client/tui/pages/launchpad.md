@@ -258,7 +258,14 @@ each as the view's `shared::need_prompts` reads it:
 - *when it asked,* " · " and "asked AGO" (`tui-hint`), AGO its `since`
   in the view's *ago* form (`../../view.md`, 6): "asked 20 min ago", "asked
   just now", "asked at 08:12", "asked yesterday", "asked Tue"; left out
-  with no `since`. It is cut with the row's words, from their end.
+  with no `since`. It is cut with the row's words, from their end;
+- *overdue,* " · overdue" (`tui-signal`) after when it asked, where the
+  need's bound is *overdue* and has passed by the view's clock: a card's
+  inbox row's bound, a sign-off's approval row's `bound`
+  (`../../forge/records.md`, 12), every kind of need alike, as Needs
+  you's page marks them (`../../pages/needs-you.md`, 1.2; the user's
+  answer, 2026-11-30). It is kept whole: the row's words are cut before
+  it.
 
 The section's last row ends with "/needs walks them" (`tui-hint`) at the
 row's end, the row's words cut at a word with "…" where they and two
