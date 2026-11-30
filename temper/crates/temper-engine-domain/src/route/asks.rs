@@ -426,6 +426,10 @@ pub(super) fn connector_ask(
                 drop(domain.forge_subscribing.remove(&request));
             }
         }
+        Ask::Requests(requests::Ask::Kept { .. } | requests::Ask::Reserved { .. })
+        | Ask::Lifecycle(lifecycle::Ask::Adopted { .. }) => {
+            unreachable!("the connector takes these notifications in the step that asked for them")
+        }
         Ask::Requests(requests::Ask::Call { owner, to, key, deadline: _ }) => {
             assert_eq!(connector, domain.config.forge_connector, "staged calls name temper's forge connector");
             super::host_route::take_up(domain, env, decision, owner, to, key);

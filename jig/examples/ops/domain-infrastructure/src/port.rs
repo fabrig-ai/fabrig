@@ -167,7 +167,7 @@ fn ask_engine(
                 out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Released { project })));
             }
             // Task reliance is released with the task; there are no separate adoptions or project settings.
-            lifecycle::Ask::Adopt { .. } => {}
+            lifecycle::Ask::Adopt { .. } | lifecycle::Ask::Adopted { .. } => {}
         },
         jig::Ask::Resources(ask) => resources(domain, env, ask, system, out),
         jig::Ask::Effects(ask) => effects(domain, env, ask, system, out),
@@ -199,7 +199,7 @@ fn ask_engine(
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
-            requests::Ask::PartAnswered { .. } => {}
+            requests::Ask::PartAnswered { .. } | requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => {}
         },
         jig::Ask::Topics(_) | jig::Ask::Projections(_) | jig::Ask::Settings(_) => {}
     }

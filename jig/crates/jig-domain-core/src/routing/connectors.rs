@@ -20,6 +20,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
     match up {
         Up::Lifecycle(up) => match up {
             lifecycle::Up::Done { .. } => stopping::empty(), // catch-up reports go to the start
+            lifecycle::Up::Adopt { .. } => unreachable!("adoption preflight is answered by the engine port"),
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
             lifecycle::Up::Decided { request, outcome } => {
                 super::step_one(core, env, crate::Event::People(people::Event::Decided { request, outcome }), work)
@@ -220,6 +221,7 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Requests(up) => match up {
+            requests::Up::Reserve { .. } => unreachable!("call reservations are answered by the engine port"),
             // An admitted party's part can finish while the engine drains.
             requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {

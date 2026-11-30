@@ -224,7 +224,11 @@ impl Stand {
                 self.prepared.remove(&owner).expect("one prepared fixture call");
                 TakeUp::Dropped
             }
-            requests::Ask::Decide { .. } | requests::Ask::PartAnswered { .. } | requests::Ask::Asked { .. } => {
+            requests::Ask::Decide { .. }
+            | requests::Ask::PartAnswered { .. }
+            | requests::Ask::Asked { .. }
+            | requests::Ask::Kept { .. }
+            | requests::Ask::Reserved { .. } => {
                 unreachable!("fixture calls only")
             }
         }

@@ -387,6 +387,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                     lifecycle::ResourceRole::Context => crate::ResourceRole::Context,
                 },
             },
+            lifecycle::Ask::Adopted { .. } => return,
             lifecycle::Ask::ReleaseProject { project } => {
                 if let Some(releases) = &mut domain.port.releases {
                     releases.push(project);
@@ -447,6 +448,7 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
+            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => return,
             requests::Ask::PartAnswered { request, outcome } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
             }

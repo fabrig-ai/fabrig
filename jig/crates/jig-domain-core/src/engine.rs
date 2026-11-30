@@ -6,7 +6,7 @@ pub use jig_domain_core_vocabulary::engine::*;
 use crate::{Ask, Config, Core, Event, Held, Limits, Now, Request, Timer, host_work::HostWork, start::port};
 
 pub(crate) mod hosts;
-use jig_domain_contract::{Connector, Declaration, StartProblem};
+use jig_domain_contract::{self as contract, Connector, Declaration, StartProblem, Up, lifecycle, requests};
 use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
@@ -105,6 +105,15 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
         In::Hosting(host::Hosting::Rendered { to, key, call }) => {
             hosts::calls::rendered(&mut engine.core, &env.limits, to, key, call, out);
         }
+        // The connector keeps the reply right. This exchange records only the core part.
+        In::Hosting(host::Hosting::ConnectorDecided { connector, key, part }) => {
+            let core = &mut engine.core;
+            if core.decide_named_call(key, part) {
+                out.push(Out::Ask(connector, contract::Ask::Requests(requests::Ask::Kept { key })));
+                let record = core.call_record(key).expect("kept named call has a record");
+                out.push(Out::Write(store::Write::Save(crate::Record::Core(crate::CoreRecord::Call(record)))));
+            }
+        }
         In::Hosting(host::Hosting::Assembled(input)) => {
             let event = hosts::assembled(&mut engine.core.hosting.port, input);
             core_event(engine, env, event, out);
@@ -134,6 +143,15 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             if let Some(read) = engine.core.public_resumes.take(resume) {
                 core_event(engine, env, Event::PublicResume { read }, out);
             }
+        }
+        // These exchanges answer before the caller continues; they advance no other work.
+        In::Connector(connector, Up::Requests(requests::Up::Reserve { request, key })) => {
+            let reserved = engine.core.reserve_connector_call(key);
+            out.push(Out::Ask(connector, contract::Ask::Requests(requests::Ask::Reserved { request, reserved })));
+        }
+        In::Connector(connector, Up::Lifecycle(lifecycle::Up::Adopt { request, project, provider, parties })) => {
+            let outcome = engine.core.connector_adopt_parties(&env.limits.people, project, provider, parties);
+            out.push(Out::Ask(connector, contract::Ask::Lifecycle(lifecycle::Ask::Adopted { request, outcome })));
         }
         input @ (In::Store(_) | In::Connector(..) | In::Resume(_)) => {
             step_port(engine, env, input, out);

@@ -221,7 +221,7 @@ impl Core {
     /// Reserve identities and admit the connector's adopted parties as one
     /// atomic seed for the people child.
     #[expect(clippy::result_large_err, reason = "return the bounded contract outcome by value to the caller")]
-    pub fn connector_adopt_parties(
+    pub(crate) fn connector_adopt_parties(
         &mut self,
         limits: &people::Limits,
         project: u32,

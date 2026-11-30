@@ -4,12 +4,13 @@ mod task_operations;
 
 use super::*;
 use crate::engine::Class;
-use crate::engine::{application, host::Assemble};
+use crate::engine::{application, host::Assemble, store::Write};
 use crate::{Held, engine::Peer};
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_contract::{
-    self as contract, Connector, Declaration, Released, Up, effects, lifecycle, parts, procedures, resources, topics,
+    self as contract, Connector, Declaration, Released, Up, effects, lifecycle, parts, procedures, requests, resources,
+    topics,
 };
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -93,10 +94,78 @@ fn lifecycle_port() {
 }
 
 #[test]
-fn preflighted_collaborators_install_an_identity_and_its_project_role() {
-    use crate::effects::connector::AdoptedParty;
-    use crate::engine::store::Write;
+fn reservation_answers_in_the_step() {
+    let (_, mut engine, env) = port_twins();
+    let mut out = Queue::uncapped();
+    for expected in [true, false] {
+        let input = In::Connector(DECLARER, Up::Requests(requests::Up::Reserve { request: OWNER, key: CALL }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Out::Ask(DECLARER, contract::Ask::Requests(requests::Ask::Reserved { request: OWNER, reserved }))) =
+            out.pop()
+        else {
+            panic!("the reservation answers its connector within the step: {out:?}");
+        };
+        assert_eq!(reserved, expected);
+        assert!(out.is_empty(), "a reservation produces no other outputs");
+        assert!(engine.core().call_pending(CALL));
+    }
+}
 
+#[test]
+fn connector_decision_notifies_then_saves_without_relay() {
+    let (core, limits) = crate::tests::claimed_call_room();
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let key = crate::tests::ROOM_CALL;
+    let part = crate::CallPart::Connector { connector: DECLARER.0 };
+    let input =
+        || In::Hosting(engine::host::Hosting::ConnectorDecided { connector: DECLARER, key, part: part.clone() });
+    let mut out = Queue::uncapped();
+    assert_eq!(engine::class(&input()), Class::Taken);
+    engine::step(&mut engine, &env, input(), &mut out);
+    let Some(Out::Ask(DECLARER, contract::Ask::Requests(requests::Ask::Kept { key: kept }))) = out.pop() else {
+        panic!("the engine first notifies the connector: {out:?}");
+    };
+    let Some(Out::Write(Write::Save(crate::Record::Core(crate::CoreRecord::Call(row))))) = out.pop() else {
+        panic!("the engine then saves the core call: {out:?}");
+    };
+    assert_eq!((kept, row.key, &row.part, row.settled.as_ref()), (key, key, &part, None));
+    assert_eq!(engine.core().call_record(key), Some(row));
+    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert!(out.is_empty(), "the connector owns the relay");
+
+    engine::step(&mut engine, &env, input(), &mut out);
+    assert!(out.is_empty(), "a second decision for a kept call emits neither notice nor write");
+    assert_eq!(engine.core().counters.deployment.calls, 1);
+}
+
+#[test]
+fn adoption_preflight_refuses_with_only_a_notification() {
+    let (_, mut engine, env) = port_twins();
+    let mut out = Queue::uncapped();
+    let project = u32::MAX;
+    let parties =
+        Box::new([lifecycle::AdoptedParty { subject: b"collaborator".as_slice().into(), role: ops::Role::Member }]);
+    let input =
+        In::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Adopt { request: OWNER, project, provider: 0, parties }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(
+        DECLARER,
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopted {
+            request: OWNER,
+            outcome: Err(people::Outcome::Again(people::Again::Busy)),
+        }),
+    )) = out.pop()
+    else {
+        panic!("the refused adoption answers its connector with Again(Busy): {out:?}");
+    };
+    assert!(out.is_empty(), "a refused preflight produces no other outputs");
+}
+
+#[test]
+fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     const PROVIDER: u16 = 0;
     const SUBJECT: &[u8] = b"collaborator";
     const ROLE: ops::Role = ops::Role::Maintainer;
@@ -105,15 +174,26 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     core.counters.deployment.people = PERSON;
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let collaborators = engine
-        .core_mut()
-        .connector_adopt_parties(
-            &env.limits.people,
-            PROJECT,
-            PROVIDER,
-            Box::new([AdoptedParty { subject: SUBJECT.into(), role: ROLE }]),
-        )
-        .expect("room for one collaborator");
+    let mut out = Queue::uncapped();
+    let input = In::Connector(
+        DECLARER,
+        Up::Lifecycle(lifecycle::Up::Adopt {
+            request: OWNER,
+            project: PROJECT,
+            provider: PROVIDER,
+            parties: Box::new([lifecycle::AdoptedParty { subject: SUBJECT.into(), role: ROLE }]),
+        }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(
+        DECLARER,
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopted { request: OWNER, outcome: Ok(collaborators) }),
+    )) = out.pop()
+    else {
+        panic!("preflight answers its connector with the numbered parties: {out:?}");
+    };
+    assert!(out.is_empty(), "preflight produces no other outputs");
     let [collaborator] = collaborators.as_ref() else { panic!("one preflighted collaborator") };
     let identity = collaborator.identity.clone();
     let person = collaborator.candidate;
@@ -124,7 +204,6 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     assert_eq!(engine::class(&input) == Class::New, event.new_work());
     assert_eq!(engine::class(&input), Class::New);
 
-    let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
     let Some(Out::Write(Write::Save(crate::Record::People(people::Stored::Person { number, identity: saved })))) =
         out.pop()

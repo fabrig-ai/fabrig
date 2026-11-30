@@ -29,6 +29,7 @@ use jig_domain_contract::{
     Ask, Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources, topics,
 };
 use jig_domain_core::effects::connector::EffectDescription;
+use jig_domain_core::engine::Out;
 
 pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
@@ -367,7 +368,7 @@ pub(crate) fn effect_call(
             return;
         }
         Err(why) => {
-            decide_call(domain, &env.limits, decision, to, key, CallAnswer::ForgeEffectRefused(why));
+            decide_call(domain, env, decision, to, key, CallAnswer::ForgeEffectRefused(why));
             return;
         }
     };
@@ -465,7 +466,7 @@ pub(crate) fn subscribe_named_call(
     let Ok(adopted) = named_repository(domain, project, repository.as_deref()) else {
         decide_call(
             domain,
-            &env.limits,
+            env,
             decision,
             to,
             key,
@@ -556,7 +557,7 @@ pub(crate) fn subscribe_call(
             assert_eq!(answered, request, "subscription call's numbering refusal");
             decide_call(
                 domain,
-                &env.limits,
+                env,
                 decision,
                 ReplyTo::new(token),
                 key,
@@ -578,7 +579,7 @@ pub(crate) fn subscribe_call(
         };
         decide_call(
             domain,
-            &env.limits,
+            env,
             decision,
             to,
             key,
@@ -615,7 +616,7 @@ pub(crate) fn subscribe_call(
 
 /// Take an in-place topics notification without draining work queued before it.
 pub(super) fn topic_exchange(domain: &mut Domain, env: &Env<Limits>, up: topics::Up) -> topics::Ask {
-    use jig_domain_core::engine::{In, Out};
+    use jig_domain_core::engine::In;
     let connector = Connector(domain.config.forge_connector);
     let mut outputs = crate::engine::step(&mut domain.engine, env, In::Connector(connector, Up::Topics(up)));
     let Some(Out::Ask(source, Ask::Topics(answer))) = outputs.pop() else {
@@ -1847,11 +1848,7 @@ fn watch_change(domain: &mut Domain, env: &Env<Limits>, row: &forge::ChangeRow) 
     }
 }
 
-pub(super) fn step_engine(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    input: jig_domain_core::engine::In,
-) -> Queue<jig_domain_core::engine::Out> {
+pub(super) fn step_engine(domain: &mut Domain, env: &Env<Limits>, input: jig_domain_core::engine::In) -> Queue<Out> {
     let makings = waiting_makings(domain, env);
     let requests = crate::engine::step(&mut domain.engine, env, input);
     retry_makings(domain, makings);
@@ -5192,7 +5189,7 @@ fn outputs_judging(
                 super::diagnostics::emit(domain, crate::Fact::ForgeLink { forge, note });
             }
             forge::Request::Decided { to, key, took, reach } => {
-                decide_call(domain, &env.limits, decision, to, core_call(key), CallAnswer::Decided { took, reach });
+                decide_call(domain, env, decision, to, core_call(key), CallAnswer::Decided { took, reach });
             }
 
             forge::Request::MakingCopied { key } => {
@@ -5500,7 +5497,7 @@ fn outputs_judging(
                             if let Some(role) = seeded_role(domain, adopted.repository.project, collaborator.permission)
                             {
                                 parties
-                                    .push(jig_domain_core::effects::connector::AdoptedParty {
+                                    .push(lifecycle::AdoptedParty {
                                         subject: forge::user_key(adopted.repository.provider.forge, collaborator.user)
                                             .subject,
                                         role,
@@ -5508,12 +5505,29 @@ fn outputs_judging(
                                     .expect("bounded collaborators");
                             }
                         }
-                        match domain.engine.core_mut().connector_adopt_parties(
-                            &env.limits.people,
-                            adopted.repository.project,
-                            forge::FORGE_PROVIDER,
-                            parties.into_boxed(),
-                        ) {
+                        let connector = Connector(domain.config.forge_connector);
+                        let input = jig_domain_core::engine::In::Connector(
+                            connector,
+                            Up::Lifecycle(lifecycle::Up::Adopt {
+                                request,
+                                project: adopted.repository.project,
+                                provider: forge::FORGE_PROVIDER,
+                                parties: parties.into_boxed(),
+                            }),
+                        );
+                        let mut outputs = crate::engine::step(&mut domain.engine, env, input);
+                        let Some(Out::Ask(
+                            source,
+                            Ask::Lifecycle(lifecycle::Ask::Adopted { request: answered, outcome }),
+                        )) = outputs.pop()
+                        else {
+                            unreachable!("the engine answers the adoption preflight in the same step");
+                        };
+                        assert!(
+                            source == connector && answered == request && outputs.is_empty(),
+                            "one answer to this adoption"
+                        );
+                        match outcome {
                             Ok(seeds) => {
                                 report_adoption(domain, &adopted.repository);
                                 let was_home = match previous {

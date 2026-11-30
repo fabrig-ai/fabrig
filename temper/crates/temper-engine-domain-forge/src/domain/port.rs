@@ -12,7 +12,9 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
     match ask {
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => decide(d, env, Event::CatchUp, out),
         Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }) => adoption::release(d, env, project, out),
-        Ask::Lifecycle(lifecycle::Ask::Adopt { .. }) => unreachable!("the root seeds an adoption's parties"),
+        Ask::Lifecycle(lifecycle::Ask::Adopt { .. } | lifecycle::Ask::Adopted { .. }) => {
+            unreachable!("the root translates the adoption and its parties")
+        }
         Ask::Resources(ask) => resource(d, env, ask, out),
         Ask::Effects(ask) => effect(d, env, ask, out),
         Ask::Topics(topics::Ask::Ended { task, subscription }) => {
@@ -60,6 +62,9 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         Ask::Settings(ask) => setting(d, env, ask, out),
         Ask::Requests(requests::Ask::PartAnswered { request, outcome }) => {
             adoption::answered(d, env, request, outcome, out);
+        }
+        Ask::Requests(requests::Ask::Kept { .. } | requests::Ask::Reserved { .. }) => {
+            unreachable!("the root owns named call replies and goal reads")
         }
         Ask::Requests(
             requests::Ask::Decide { .. }

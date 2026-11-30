@@ -160,6 +160,13 @@ pub enum Hosting {
         key: CallKey,
         part: CallPart,
     },
+    /// Keep the core part of a named answer whose reply the connector relays.
+    /// Replies with `requests::Ask::Kept` only if the call was recorded.
+    ConnectorDecided {
+        connector: Connector,
+        key: CallKey,
+        part: CallPart,
+    },
     /// Subscribe to an offered connector topic after checking every read resource.
     Subscribe {
         to: ReplyTo,
@@ -187,7 +194,8 @@ impl Hosting {
             | Self::Answered { .. }
             | Self::Rendered { .. }
             | Self::Asked { .. }
-            | Self::Decided { .. } => Class::Taken,
+            | Self::Decided { .. }
+            | Self::ConnectorDecided { .. } => Class::Taken,
         }
     }
 }

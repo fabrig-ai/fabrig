@@ -178,7 +178,8 @@ pub(crate) fn gate(core: &mut Core, event: Event) -> Result<Event, Queue<Request
             | Hosting::Assembled(_)
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
-            | Hosting::Asked { .. },
+            | Hosting::Asked { .. }
+            | Hosting::ConnectorDecided { .. },
         )
         | Event::RunCall { .. }
         | Event::RunInput { .. }

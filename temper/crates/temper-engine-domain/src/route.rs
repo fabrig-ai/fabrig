@@ -56,9 +56,9 @@ use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out, Peer, application as application_port, party, store};
+use jig_domain_core::engine::{In, Out, Peer, application as application_port, host::Hosting, party, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -669,7 +669,7 @@ pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
 
 pub(crate) fn decide_call(
     domain: &mut Domain,
-    limits: &Limits,
+    env: &Env<Limits>,
     decision: &mut Decision,
     to: ReplyTo,
     key: CallKey,
@@ -711,22 +711,28 @@ pub(crate) fn decide_call(
         | core::CallPart::HoldOwner { .. }
         | core::CallPart::Unavailable => false,
     };
-    if !domain.engine.core_mut().decide_named_call(key, part) {
-        relay_call(domain, limits, decision, to, answer);
-        return;
+    let connector = jig_domain_contract::Connector(domain.config.forge_connector);
+    let input = In::Hosting(Hosting::ConnectorDecided { connector, key, part });
+    let mut outputs = crate::engine::step(&mut domain.engine, env, input);
+    if !outputs.is_empty() {
+        let Some(Out::Ask(source, jig_domain_contract::Ask::Requests(requests::Ask::Kept { key: kept }))) =
+            outputs.pop()
+        else {
+            unreachable!("named call decision notifies its connector before its write");
+        };
+        assert!(source == connector && kept == key, "notice for this named call");
+        if connector_owned {
+            assert!(keep_connector_answer(domain, key, answer.clone()) == Ok(None), "connector answer room reserved");
+        }
+        save_connector_answer(domain, &env.limits, decision, key);
+        let Some(Out::Write(store::Write::Save(record))) = outputs.pop() else {
+            unreachable!("kept named call saves its core record");
+        };
+        save(decision, &env.limits, Write::Save(Record::Core(record)));
+        assert!(outputs.is_empty(), "named call decision only keeps its core record");
     }
-    if connector_owned {
-        assert!(keep_connector_answer(domain, key, answer.clone()) == Ok(None), "connector answer room reserved");
-    }
-    save_connector_answer(domain, limits, decision, key);
-    save(
-        decision,
-        limits,
-        Write::Save(Record::Core(core::Record::Core(core::CoreRecord::Call(
-            domain.engine.core().call_record(key).expect("admitted core call"),
-        )))),
-    );
-    relay_call(domain, limits, decision, to, answer);
+    // The connector's full answer, including render-only fields, stays on this relay.
+    relay_call(domain, &env.limits, decision, to, answer);
 }
 
 pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, key: CallKey, batch: Box<[Delegate]>) {

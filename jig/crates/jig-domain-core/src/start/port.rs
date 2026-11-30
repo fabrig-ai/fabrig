@@ -132,7 +132,8 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
             | lifecycle::Up::Released { .. }
             | lifecycle::Up::Adopted { .. }
             | lifecycle::Up::Decided { .. }
-            | lifecycle::Up::Collaborators { .. },
+            | lifecycle::Up::Collaborators { .. }
+            | lifecycle::Up::Adopt { .. },
         )
         | Up::Resources(_)
         | Up::Effects(_)

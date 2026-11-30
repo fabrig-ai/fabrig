@@ -94,5 +94,5 @@ pub(crate) fn call(
         );
     }
     let reply = forge::RedReply { goal, key: red_key, result };
-    decide_call(domain, &env.limits, decision, to, key, CallAnswer::Red(Box::new(RedToolAnswer::Write(reply))));
+    decide_call(domain, env, decision, to, key, CallAnswer::Red(Box::new(RedToolAnswer::Write(reply))));
 }

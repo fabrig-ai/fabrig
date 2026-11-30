@@ -95,7 +95,8 @@ fn connector_class(up: &Up) -> Class {
             lifecycle::Up::Done { .. }
             | lifecycle::Up::Released { .. }
             | lifecycle::Up::Adopted { .. }
-            | lifecycle::Up::Decided { .. },
+            | lifecycle::Up::Decided { .. }
+            | lifecycle::Up::Adopt { .. },
         )
         | Up::Parts(
             parts::Up::Made { .. }
@@ -122,9 +123,12 @@ fn connector_class(up: &Up) -> Class {
             | settings::Up::Defaults { .. }
             | settings::Up::Unfit { .. },
         )
-        | Up::Requests(requests::Up::Decided { .. } | requests::Up::Marked { .. } | requests::Up::Part { .. }) => {
-            Class::Taken
-        }
+        | Up::Requests(
+            requests::Up::Decided { .. }
+            | requests::Up::Marked { .. }
+            | requests::Up::Part { .. }
+            | requests::Up::Reserve { .. },
+        ) => Class::Taken,
     }
 }
 

@@ -120,13 +120,16 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | requests::Ask::Call { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. }
-            | requests::Ask::PartAnswered { .. },
+            | requests::Ask::PartAnswered { .. }
+            | requests::Ask::Kept { .. }
+            | requests::Ask::Reserved { .. },
         )
         | contract::Ask::Lifecycle(
             lifecycle::Ask::Restore
             | lifecycle::Ask::CatchUp
             | lifecycle::Ask::Adopt { .. }
-            | lifecycle::Ask::ReleaseProject { .. },
+            | lifecycle::Ask::ReleaseProject { .. }
+            | lifecycle::Ask::Adopted { .. },
         )
         | contract::Ask::Topics(
             topics::Ask::TopicNumbered { .. }

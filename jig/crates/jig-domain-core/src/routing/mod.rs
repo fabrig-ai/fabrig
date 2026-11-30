@@ -71,7 +71,7 @@ pub(crate) fn amendment_funder(
 impl Core {
     /// Retain a numbered connector call until its translated answer arrives.
     #[must_use]
-    pub fn reserve_connector_call(&mut self, key: CallKey) -> bool {
+    pub(crate) fn reserve_connector_call(&mut self, key: CallKey) -> bool {
         self.start_runtime_input();
         self.reserve_call(key, CallHolder::Application)
     }
@@ -646,6 +646,7 @@ fn step_work(core: &mut Core, env: &Env<Limits>, next: Work, work: &mut Queue<Wo
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher for core events")]
 fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<Work>) -> Queue<Request> {
     let event = match stopping::gate(core, event) {
         Ok(event) => event,
@@ -739,7 +740,11 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: Event, work: &mut Queue<W
         }
         Event::Hosting(Hosting::Decided { to, key, part }) => route_named_answer(core, to, key, part),
         Event::Hosting(
-            Hosting::Assembled(_) | Hosting::Answered { .. } | Hosting::Rendered { .. } | Hosting::Asked { .. },
+            Hosting::Assembled(_)
+            | Hosting::Answered { .. }
+            | Hosting::Rendered { .. }
+            | Hosting::Asked { .. }
+            | Hosting::ConnectorDecided { .. },
         ) => {
             unreachable!("host continuations enter through the engine")
         }

@@ -52,7 +52,7 @@ pub(crate) fn call(
     };
     decide_call(
         domain,
-        &env.limits,
+        env,
         decision,
         to,
         key,
