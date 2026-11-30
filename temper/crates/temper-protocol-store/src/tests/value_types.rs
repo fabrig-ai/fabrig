@@ -85,5 +85,5 @@ fn registered_value_type_numbers_are_pinned() {
         }
     }
     assert!(registered);
-    assert!(crate::keys::KEYSPACES.families.contains(&(56, "temper.repository-revision")));
+    assert!(crate::keys::KEYSPACES.families.contains(&(59, "temper.repository-revision")));
 }

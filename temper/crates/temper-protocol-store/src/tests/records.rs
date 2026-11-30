@@ -5114,7 +5114,7 @@ fn a_repository_revision_round_trips_at_the_body_limit() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let row = forge::Stored::RepositoryRevision(revision);
     let encoded_key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
-    assert_eq!(encoded_key[0], 56);
+    assert_eq!(encoded_key[0], 59);
     assert_eq!(
         crate::keys::decode(&encoded_key, &fixtures::LIMITS),
         Some(forge::Key::RepositoryRevision { forge: u16::MAX, repository: u32::MAX })
