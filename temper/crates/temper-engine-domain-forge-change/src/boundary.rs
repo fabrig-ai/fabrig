@@ -532,6 +532,7 @@ pub enum TemperDir {
     Update,
     Passed,
     Fault { head: Commit },
+    Inherited,
     AwaitingOwner { until: Wall },
     OwnerRequested { head: Commit },
     GoalRemake { at: Commit },

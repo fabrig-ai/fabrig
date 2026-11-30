@@ -1623,6 +1623,7 @@ fn gate_verdict(
 fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits: &Limits) -> Option<Stepped> {
     let until = match facts.temper_dir {
         TemperDir::Uncovered | TemperDir::Passed | TemperDir::Update => return None,
+        TemperDir::Inherited => return Some(hold(change.clone(), Cause::Failed, now)),
         TemperDir::GoalBase => return Some(hold(change.clone(), Cause::GoalBase, now)),
         TemperDir::GoalRemake { at } => {
             let mut change = change.clone();
@@ -2222,6 +2223,15 @@ fn repairing(
         }
     }
     if !requested {
+        if let Repair::TemperDir { head } = why {
+            let Some(observed) = facts.branch else { return waiting(change, facts, now, limits) };
+            if observed != head {
+                return take_pushed_head(change, observed, now);
+            }
+            if standing.delegate_live {
+                return waiting_on_agent(change, facts, standing, now, limits);
+            }
+        }
         return repair_due(change, why, facts, now, limits);
     }
     if why.ci()

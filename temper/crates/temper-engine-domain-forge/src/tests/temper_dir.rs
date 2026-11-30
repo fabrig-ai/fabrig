@@ -1,4 +1,6 @@
 //! Commit-pinned reads of the change's method (domain/forge/temper-dir.md, 4).
+#![expect(clippy::disallowed_types, reason = "the fake forge's read trace")]
+
 use super::*;
 use fixtures::{BASE, CHANGE, HEAD};
 use skein_forge::api::{Answer, Commit, CommitMessage, Entry, EntryKind, Error, Op, Read};
@@ -34,16 +36,25 @@ fn gating() -> policy::State {
 }
 
 fn gather(d: &mut Domain, base: Commit, contains_base: Status) -> Box<[Request]> {
+    gather_head(d, HEAD, base, contains_base)
+}
+
+fn gather_head(d: &mut Domain, head: Commit, base: Commit, contains_base: Status) -> Box<[Request]> {
     let row = d.change(CHANGE).expect("change");
     let branch_name = row.branch.clone();
     let source = row.source.clone().zip(row.source_head);
-    let pull = skein_forge::api::Pull { base: row.base.clone(), base_commit: Some(base), ..fixtures::open_pull() };
+    let pull = skein_forge::api::Pull {
+        commit: head,
+        base: row.base.clone(),
+        base_commit: Some(base),
+        ..fixtures::open_pull()
+    };
     fixtures::step_change(d);
     for _ in 0_u32..16 {
         let (call, op) = fixtures::next_call(d);
         if let Op::Read(Read::Branch { branch }) = op {
             let tip = if branch == branch_name {
-                HEAD
+                head
             } else if let Some((name, tip)) = &source
                 && *name == branch
             {
@@ -57,19 +68,19 @@ fn gather(d: &mut Domain, base: Commit, contains_base: Status) -> Box<[Request]>
         } else if let Op::Read(Read::Checks { .. }) = op {
             fixtures::answer(d, call, Ok(fixtures::checks(skein_forge::api::Check::Passed)));
         } else if let Op::Read(Read::Commits { before, .. }) = op {
-            let commits: Box<[CommitMessage]> = if before == HEAD && contains_base == Status::Passed {
+            let commits: Box<[CommitMessage]> = if before == head && contains_base == Status::Passed {
                 Box::new([])
             } else {
                 Box::new([CommitMessage {
                     time: 0,
-                    id: if before == HEAD { base } else { HEAD },
+                    id: if before == head { base } else { head },
                     parents: Box::new([]),
                     message: Box::new([]),
                 }])
             };
             fixtures::answer(d, call, Ok(Answer::Commits { commits, more: false }));
         } else if let Op::Read(Read::Compare { before, after }) = op {
-            assert_eq!((before, after), (BASE, MOVED), "an independent landing observation");
+            assert!(after == base || after == head, "an independent branch observation");
             fixtures::answer(
                 d,
                 call,
@@ -169,6 +180,15 @@ fn offers(d: &mut Domain, bytes: &[u8]) -> Box<[Request]> {
     file_read(d, HEAD, WAYS, Ok(Answer::File { head: HEAD, path: WAYS.into(), bytes: bytes.into(), truncated: false }))
 }
 
+fn decided(requests: &[Request]) -> bool {
+    for request in requests {
+        if let Request::ChangeDecision { .. } = request {
+            return true;
+        }
+    }
+    false
+}
+
 fn decision(requests: &[Request]) -> (Decision, Option<&ChangeEvidence>) {
     for request in requests {
         if let Request::ChangeDecision { task: CHANGE, decision, evidence, .. } = request {
@@ -265,7 +285,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
         directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
         compare(&mut d, BASE, CHARTER, true);
         directory(&mut d, HEAD, b".temper/charters", b"careful.md", EntryKind::File);
-        let checked = file_read(
+        let red = file_read(
             &mut d,
             HEAD,
             CHARTER,
@@ -276,6 +296,8 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
                 truncated: false,
             }),
         );
+        assert!(!decided(&red));
+        let checked = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&checked).0, Decision::Delegate(Delegate::Repair(why)));
         let row = d.change(CHANGE).expect("repairing change");
@@ -307,7 +329,8 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
         gather(&mut d, BASE, Status::Passed);
         directory(&mut d, HEAD, b".temper", b"ways.toml", EntryKind::File);
         compare(&mut d, BASE, WAYS, true);
-        let fault = offers(&mut d, b"offer = [\"pair\"]\n");
+        offers(&mut d, b"offer = [\"pair\"]\n");
+        let fault = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
         let why = Repair::TemperDir { head: HEAD };
         assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why)));
         let row = d.change(CHANGE).expect("repairing change");
@@ -326,6 +349,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     directory(&mut bounded, HEAD, b".temper", b"ways.toml", EntryKind::File);
     compare(&mut bounded, BASE, WAYS, true);
     offers(&mut bounded, b"offer = [\"pair\"]\na=0\nb=0\nc=0\nd=0\ne=0\nf=0\ng=0\nh=0\ni=0\nj=0\nk=0\nl=0\nm=0\nn=0\no=0\np=0\nq=0\nr=0\ns=0\nt=0\n");
+    file_read(&mut bounded, BASE, b".temper", Err(Error::Missing));
     let reason = bounded.change(CHANGE).expect("repairing change").temper_dir_fault.as_deref().expect("fault text");
     assert!(reason.ends_with(b"\nand 5 more"));
     let mut breaks = 0_u32;
@@ -345,7 +369,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
     gather(&mut d, BASE, Status::Passed);
     directory(&mut d, HEAD, b".temper", b"charters", EntryKind::Directory);
     compare(&mut d, BASE, b".temper/charters/intro.md", true);
-    let done = file_read(
+    file_read(
         &mut d,
         HEAD,
         b".temper/charters",
@@ -356,6 +380,7 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
             truncated: false,
         }),
     );
+    let done = file_read(&mut d, BASE, b".temper", Err(Error::Missing));
     assert_eq!(decision(&done).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: HEAD })));
     assert!(
         d.change(CHANGE)
@@ -365,4 +390,165 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
             .expect("fault words")
             .ends_with(b".temper/charters: a project's ways live in its home repository, org/method")
     );
+}
+
+const BASE_FAULT: &[u8] = b"offer = [\"base\"]\n";
+const HEAD_FAULT: &[u8] = b"offer = [\"head\"]\n";
+const CLEAN_OFFERS: &[u8] = b"offer = [\"pair\"]\n";
+
+fn judge_own_head(
+    d: &mut Domain,
+    forge: &mut temper_revision::World,
+    head: Commit,
+    base: Commit,
+    unknown: bool,
+) -> (Box<[Request]>, Vec<Commit>) {
+    let mut requests = gather_head(d, head, base, Status::Passed);
+    let mut files = Vec::new();
+    for _ in 0_u32..16 {
+        if decided(&requests) {
+            return (requests, files);
+        }
+        let (call, op) = fixtures::next_call(d);
+        let Op::Read(read) = op else { panic!("judgement only reads, got {op:?}") };
+        let answer = if unknown && matches!(read, Read::Compare { before, after } if before == base && after == head) {
+            Ok(Answer::Compare { before: base, after: head, changed: 1, files: Box::new([]), ahead: 1, behind: 0 })
+        } else {
+            if let Read::File { head, .. } = read
+                && files.last() != Some(&head)
+            {
+                files.push(head);
+            }
+            forge.answer_for(REPO, &read)
+        };
+        requests = fixtures::answer(d, call, answer);
+    }
+    panic!("check of the own head did not decide");
+}
+
+struct OwnTrees {
+    forge: temper_revision::World,
+    d: Domain,
+    head: Commit,
+    base: Commit,
+}
+
+impl OwnTrees {
+    fn new(way: Way, base_faults: bool) -> Self {
+        use skein_fake_forge_domain::{api as raw, commit_count};
+        let mut forge = temper_revision::World::new(
+            33,
+            vec![temper_revision::file(b".temper/ways/pair.toml", temper_revision::GOOD)],
+        );
+        for branch in [b"main".as_slice(), b"temper/51"] {
+            forge
+                .call(raw::Op::Write(raw::Write::CreateBranch {
+                    branch: branch.into(),
+                    commit: commit_count(&forge.tip()).unwrap(),
+                }))
+                .unwrap();
+        }
+        let base = forge.push(b"main", WAYS, if base_faults { BASE_FAULT } else { CLEAN_OFFERS });
+        let head = forge.push(b"temper/51", WAYS, HEAD_FAULT);
+        let state = if way == Way::Turn {
+            policy::State::Gating { head, asked: Box::new([]) }
+        } else {
+            policy::State::First { head, ready_since: env().wall }
+        };
+        let mut d = fixture(state, way, b"main");
+        d.changes.get_mut(&CHANGE).unwrap().change.last_head = Some(head);
+        Self { forge, d, head, base }
+    }
+
+    fn judge(&mut self, unknown: bool) -> (Box<[Request]>, Vec<Commit>) {
+        for _ in 0_u32..3 {
+            let (requests, reads) = judge_own_head(&mut self.d, &mut self.forge, self.head, self.base, unknown);
+            if !reads.is_empty() || decision(&requests).0 != Decision::Ready {
+                return (requests, reads);
+            }
+            // Release rejoins the queue; only the step at the front may merge.
+            assert_eq!(self.d.change(CHANGE).unwrap().change.way, Way::Queue);
+        }
+        panic!("released change did not reach the front of the queue");
+    }
+
+    fn mend(&mut self) {
+        self.base = self.forge.push(b"main", WAYS, CLEAN_OFFERS);
+        self.head = self.forge.push(b"temper/51", WAYS, CLEAN_OFFERS);
+        // The updated head has been delivered by the change's writer.
+        let name = crate::tiers::name(REPO, b"temper/51");
+        domain::record_owned_head(&mut self.d, &env(), &name, self.head, Some(CHANGE), &mut Queue::uncapped());
+        self.d.changes.get_mut(&CHANGE).unwrap().change.last_head = Some(self.head);
+    }
+
+    fn inherited(&mut self) {
+        let (requests, reads) = self.judge(true);
+        assert_eq!(reads, [self.head, self.base], "{requests:?}");
+        assert_eq!(decision(&requests).0, Decision::Hold(policy::Cause::Failed));
+        let row = self.d.change(CHANGE).unwrap();
+        let policy::State::Held { hold, .. } = &row.change.state else { panic!("inherited fault should hold") };
+        assert_eq!(row.change.repairs, 0);
+        assert!(row.temper_dir_fault.is_none());
+        assert_eq!(
+            hold.words.as_ref(),
+            skein_lib::bytes::concat(&[
+                b"temper's check of .temper/ at ",
+                &commit_text(&self.base),
+                b", the tree this change lands on, found faults no change here made; mend the base, then release:\n",
+                b".temper/ways.toml:1: `offer` names `base`, and `.temper/ways/base.toml` is missing",
+            ])
+            .as_ref()
+        );
+    }
+}
+
+#[test]
+fn queue_repairs_its_own_fault_only_after_judging_the_base() {
+    let mut own = OwnTrees::new(Way::Queue, false);
+    let (requests, reads) = own.judge(false);
+    assert_eq!(reads, [own.head, own.base]);
+    let why = Repair::TemperDir { head: own.head };
+    assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(why)));
+    let row = own.d.change(CHANGE).unwrap();
+    assert_eq!(row.change.repairs, 1);
+    let words = change_words::repair_words(row, why, None, &[], 4096).unwrap();
+    assert!(words.starts_with(&skein_lib::bytes::concat(&[
+        b"temper's check of .temper/ at ",
+        &commit_text(&own.head),
+        b":\n.temper/ways.toml:1: `offer` names `head`, and `.temper/ways/head.toml` is missing\n",
+    ])));
+}
+
+#[test]
+fn queue_holds_an_inherited_fault_and_rejudges_after_release() {
+    let mut own = OwnTrees::new(Way::Queue, true);
+    own.inherited();
+    outputs(&mut own.d, Event::ReleaseChange { task: CHANGE, release: None });
+    own.inherited();
+    outputs(&mut own.d, Event::ReleaseChange { task: CHANGE, release: None });
+    own.mend();
+    let (requests, _) = own.judge(true);
+    let (choice, evidence) = decision(&requests);
+    assert_eq!(choice, Decision::Effect(Effect::Merge { head: own.head, base: own.base }));
+    assert_eq!(evidence.unwrap().temper_dir, TemperDirEvidence::Passed { tree: own.head });
+    assert_eq!(own.d.change(CHANGE).unwrap().change.repairs, 0);
+}
+
+#[test]
+fn before_a_turn_a_change_repairs_its_own_fault_but_holds_an_inherited_one() {
+    let mut own = OwnTrees::new(Way::Turn, false);
+    let (requests, reads) = own.judge(false);
+    assert_eq!(reads, [own.head, own.base]);
+    assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(Repair::TemperDir { head: own.head })));
+    assert_eq!(own.d.change(CHANGE).unwrap().change.repairs, 1);
+    let mut inherited = OwnTrees::new(Way::Turn, true);
+    inherited.inherited();
+    outputs(&mut inherited.d, Event::ReleaseChange { task: CHANGE, release: None });
+    inherited.inherited();
+    outputs(&mut inherited.d, Event::ReleaseChange { task: CHANGE, release: None });
+    inherited.mend();
+    let (requests, reads) = inherited.judge(true);
+    assert_eq!(reads, [inherited.head]);
+    assert_eq!(decision(&requests).0, Decision::Ready);
+    assert_eq!(inherited.d.change(CHANGE).unwrap().change.repairs, 0);
 }

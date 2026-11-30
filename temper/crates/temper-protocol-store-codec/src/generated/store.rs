@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x06, 0x88, 0x58, 0xf0, 0xfc, 0xee, 0xde, 0x45, 0xe7, 0x13, 0xf4, 0xa0, 0xa6, 0x1c, 0xfd, 0x48, 0xa5, 0xf1, 0x07,
-    0x21, 0x38, 0x31, 0xf6, 0x13, 0xaf, 0x02, 0xe9, 0x7c, 0xee, 0x0b, 0x48, 0xb9,
+    0x39, 0xab, 0x2c, 0xe2, 0xdc, 0xe0, 0x90, 0xc4, 0xce, 0x2e, 0xfe, 0x24, 0x44, 0x7c, 0xc0, 0x2a, 0x10, 0xfb, 0x6b,
+    0xd0, 0xd3, 0x95, 0x42, 0x73, 0x32, 0xd6, 0x48, 0x73, 0x42, 0xdc, 0xb6, 0x33,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3770,6 +3770,9 @@ pub mod paths {
     pub const LANDING_BLAMED_RED: Path = Path::new("LandingBlamed.red");
     pub const LANDING_BLAMED_GREEN: Path = Path::new("LandingBlamed.green");
     pub const LANDING_BLAMED_TAIL: Path = Path::new("LandingBlamed (tail)");
+    pub const LANDING_TEMPER_DIR_RED: Path = Path::new("LandingTemperDir.red");
+    pub const LANDING_TEMPER_DIR_GREEN: Path = Path::new("LandingTemperDir.green");
+    pub const LANDING_TEMPER_DIR_TAIL: Path = Path::new("LandingTemperDir (tail)");
     pub const LANDING_LEAVE_TAG: Path = Path::new("LandingLeave (tag)");
     pub const LANDING_COMBINE_TAG: Path = Path::new("LandingCombine (tag)");
     pub const LANDING_MEMBER_ROUND: Path = Path::new("LandingMember.round");
@@ -23899,6 +23902,60 @@ impl Record for LandingBlamed {
     }
 }
 
+// Type: LandingTemperDir.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingTemperDir {
+    pub red: [u8; 32],
+    pub green: [u8; 32],
+}
+
+// Record: LandingTemperDir.
+impl LandingTemperDir {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 64;
+}
+
+impl Record for LandingTemperDir {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_TEMPER_DIR_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingTemperDir")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingTemperDir")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.red, limits, out, paths::LANDING_TEMPER_DIR_RED)?;
+        field::write(field::Fixed::<32>, &self.green, limits, out, paths::LANDING_TEMPER_DIR_GREEN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            red: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_TEMPER_DIR_RED)?,
+            green: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_TEMPER_DIR_GREEN)?,
+        })
+    }
+}
+
 // Type: LandingLeave.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum LandingLeave {
@@ -23913,6 +23970,7 @@ pub enum LandingLeave {
     Dependency(LandingLeftChange),
     Fallback(LandingFallback),
     Blamed(LandingBlamed),
+    TemperDir(LandingTemperDir),
 }
 
 // Record: LandingLeave.
@@ -23929,7 +23987,8 @@ impl LandingLeave {
         skein_codec::bounds::Node::Named("LandingLeftChange"),
         skein_codec::bounds::Node::Named("LandingFallback"),
         skein_codec::bounds::Node::Named("LandingBlamed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        skein_codec::bounds::Node::Named("LandingTemperDir"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -23970,6 +24029,7 @@ impl Record for LandingLeave {
             Self::Dependency(value) => { field::put(out, &[8], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
             Self::Fallback(value) => { field::put(out, &[9], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
             Self::Blamed(value) => { field::put(out, &[10], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
+            Self::TemperDir(value) => { field::put(out, &[11], paths::LANDING_LEAVE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -23987,7 +24047,8 @@ impl Record for LandingLeave {
             8 => Ok(Self::Dependency(LandingLeftChange::read(limits, reader)?)),
             9 => Ok(Self::Fallback(LandingFallback::read(limits, reader)?)),
             10 => Ok(Self::Blamed(LandingBlamed::read(limits, reader)?)),
-            11..=u8::MAX => Err(Problem { path: paths::LANDING_LEAVE_TAG, reason: skein_codec::Reason::Tag }),
+            11 => Ok(Self::TemperDir(LandingTemperDir::read(limits, reader)?)),
+            12..=u8::MAX => Err(Problem { path: paths::LANDING_LEAVE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48730,6 +48791,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingStuckMember", nodes: LandingStuckMember::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckTrain", nodes: LandingStuckTrain::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckWake", nodes: LandingStuckWake::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingTemperDir", nodes: LandingTemperDir::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingTimeout", nodes: LandingTimeout::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingWaitGate", nodes: LandingWaitGate::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingWaitMember", nodes: LandingWaitMember::SHAPE },

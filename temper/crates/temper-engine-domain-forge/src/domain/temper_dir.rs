@@ -88,10 +88,12 @@ pub(crate) struct Check {
     started: bool,
     probe: Option<Box<Probe>>,
     head_listing: Option<Box<Reading>>,
+    base_listing: Option<Box<Reading>>,
     fact: change::TemperDir,
     judged: Option<Judged>,
     pub(super) fault: Option<Box<[u8]>>,
     reading: Option<Box<Reading>>,
+    faulted_head: Option<Box<Reading>>,
 }
 
 impl Check {
@@ -113,10 +115,12 @@ impl Check {
             started: false,
             probe: None,
             head_listing: None,
+            base_listing: None,
             fact: change::TemperDir::Uncovered,
             judged: None,
             fault: None,
             reading: None,
+            faulted_head: None,
         }
     }
 }
@@ -277,7 +281,9 @@ pub(super) fn probe_answered(
                 return;
             };
             let pair = Pair::at(&pending).expect("probe has current endpoints");
-            if !base {
+            if base {
+                pending.temper_dir.base_listing = Some(Box::new(root));
+            } else {
                 pending.temper_dir.head_listing = Some(Box::new(root));
                 if !method && pair.head != pair.base {
                     probe_root(d, env, owner, pending, pair.base, true, out);
@@ -583,30 +589,70 @@ pub(super) fn answered(
 
 fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingStep, out: &mut Queue<Request>) {
     let Some(row) = d.changes.get(&pending.task) else { return };
-    let reader = pending.temper_dir.reading.as_ref().expect("working reading");
-    if let Some(read) = reader.next() {
+    let repo = row.repository;
+    let reader = pending.temper_dir.reading.take().expect("working reading");
+    let below = pending.temper_dir.faulted_head.is_some();
+    if (!below || reader.method_present() != Some(false))
+        && let Some(read) = reader.next()
+    {
+        pending.temper_dir.reading = Some(reader);
         ask(d, env, owner, pending, StepStage::TemperDir, read, out);
         return;
     }
     let pair = Pair::at(&pending).expect("judgement has endpoints");
-    let root_known = reader.method_present().is_some();
-    let verdict = judge_tree(d, row.repository, reader);
-    pending.temper_dir.reading = None;
-    if (verdict.method || !root_known) && !verdict.faults.is_empty() {
-        pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
-        pending.temper_dir.fault = fault_words(pair.head, &verdict, 65_536);
+    if let Some(head) = pending.temper_dir.faulted_head.take() {
+        // Both judgements must use the deployment's current charters.
+        if let Some(red) = tree_fault(d, repo, &head) {
+            if let Some(below) = tree_fault(d, repo, &reader) {
+                inherited(&mut pending, pair.base, &below);
+            } else {
+                pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
+                pending.temper_dir.fault = fault_words(FaultAt::Head(pair.head), &red, 65_536);
+            }
+            finish_step(d, env, pending, out);
+            return;
+        }
+    } else if let Some(fault) = tree_fault(d, repo, &reader) {
+        let base = match pending.temper_dir.base_listing.take() {
+            Some(base) => base,
+            None => Box::new(Reading::new(pair.base, env.limits.client.answer_bytes)),
+        };
+        if pair.head == pair.base {
+            inherited(&mut pending, pair.base, &fault);
+        } else if let Some(read) = base.next() {
+            pending.temper_dir.faulted_head = Some(reader);
+            pending.temper_dir.reading = Some(base);
+            ask(d, env, owner, pending, StepStage::TemperDir, read, out);
+            return;
+        } else if let Some(below) = tree_fault(d, repo, &base) {
+            inherited(&mut pending, pair.base, &below);
+        } else {
+            pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
+            pending.temper_dir.fault = fault_words(FaultAt::Head(pair.head), &fault, 65_536);
+        }
         finish_step(d, env, pending, out);
-    } else {
-        let probed = d.temper_dir_probes.get(&pending.task).expect("judgement follows the probe");
-        keep_pass(
-            d,
-            env,
-            owner,
-            pending,
-            Judged { pair, tree: pair.head, goal: probed.goal.is_some(), temper: true },
-            out,
-        );
+        return;
     }
+    let probed = d.temper_dir_probes.get(&pending.task).expect("judgement follows the probe");
+    keep_pass(d, env, owner, pending, Judged { pair, tree: pair.head, goal: probed.goal.is_some(), temper: true }, out);
+}
+
+pub(crate) fn tree_fault(d: &Domain, repo: skein_forge::api::Repository, reader: &Reading) -> Option<Verdict> {
+    if reader.method_present() == Some(false) {
+        return None;
+    }
+    let verdict = judge_tree(d, repo, reader);
+    if verdict.faults.is_empty() { None } else { Some(verdict) }
+}
+
+fn inherited(pending: &mut PendingStep, base: Commit, verdict: &Verdict) {
+    pending.temper_dir.fact = change::TemperDir::Inherited;
+    pending.temper_dir.fault = Some(inherited_words(base, verdict));
+}
+
+pub(crate) fn inherited_words(base: Commit, verdict: &Verdict) -> Box<[u8]> {
+    fault_words(FaultAt::Base(base), verdict, skein_lib::usize_of(jig_domain_tasks::HOLD_ACCOUNT_BYTES))
+        .expect("task hold fits the check's heading and count")
 }
 
 pub(crate) fn home(d: &Domain, provider: skein_forge::api::Repository) -> Home {
@@ -624,14 +670,20 @@ pub(crate) fn home(d: &Domain, provider: skein_forge::api::Repository) -> Home {
     }
 }
 
-pub(crate) fn fault_words(head: Commit, verdict: &Verdict, bound: usize) -> Option<Box<[u8]>> {
-    let digits = crate::commit_text(&head);
+#[derive(Clone, Copy)]
+pub(crate) enum FaultAt {
+    Head(Commit),
+    Base(Commit),
+    Boundary { red: Commit, green: Commit },
+}
+
+pub(crate) fn fault_words(at: FaultAt, verdict: &Verdict, bound: usize) -> Option<Box<[u8]>> {
     let mut size = Writer::measure(bound);
     let mut count = verdict.faults.len();
     loop {
-        if write_faults(&mut size, &digits, verdict, count).is_ok() {
+        if write_faults(&mut size, at, verdict, count).is_ok() {
             let mut words = Writer::new(size.written());
-            write_faults(&mut words, &digits, verdict, count).expect("measured fault words");
+            write_faults(&mut words, at, verdict, count).expect("measured fault words");
             return Some(words.finish());
         }
         count = count.checked_sub(1)?;
@@ -639,10 +691,27 @@ pub(crate) fn fault_words(head: Commit, verdict: &Verdict, bound: usize) -> Opti
     }
 }
 
-fn write_faults(words: &mut Writer, head: &[u8], verdict: &Verdict, count: usize) -> Result<(), Overflow> {
+fn write_faults(words: &mut Writer, at: FaultAt, verdict: &Verdict, count: usize) -> Result<(), Overflow> {
     words.put(b"temper's check of .temper/ at ")?;
-    words.put(head)?;
-    words.put(b":")?;
+    match at {
+        FaultAt::Head(head) => {
+            words.put(&crate::commit_text(&head))?;
+            words.put(b":")?;
+        }
+        FaultAt::Base(base) => {
+            words.put(&crate::commit_text(&base))?;
+            words.put(
+                b", the tree this change lands on, found faults no change here made; mend the base, then release:",
+            )?;
+        }
+        FaultAt::Boundary { red, green } => {
+            words.put(&crate::commit_text(&red))?;
+            words.put(b", above ")?;
+            words.put(&crate::commit_text(&green))?;
+            words.put(b":")?;
+        }
+    }
+
     for fault in verdict.faults.get(..count).expect("bounded fault count") {
         words.put(b"\n")?;
         fault.write(words)?;
@@ -779,6 +848,7 @@ impl Domain {
                 | change::TemperDir::Update
                 | change::TemperDir::Passed
                 | change::TemperDir::Fault { .. }
+                | change::TemperDir::Inherited
                 | change::TemperDir::OwnerRequested { .. }
                 | change::TemperDir::GoalRemake { .. }
                 | change::TemperDir::GoalBase => false,

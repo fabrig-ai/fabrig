@@ -2175,6 +2175,54 @@ fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -
 }
 
 #[test]
+fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
+    use forge::history as h;
+    use temper_engine_domain_forge_landing as l;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    let why = l::Leave::TemperDir { red: [7; 32], green: [2; 32] };
+    let forge::Stored::Landing(mut row) = landing_with_clock(None) else { panic!("landing fixture") };
+    row.landing.members = Box::new([l::Member {
+        round: Some(1),
+        unit: 0,
+        branch: b"temper/1/l61".as_slice().into(),
+        combined: Some(l::Combine::Merge),
+        recorded: false,
+        told: false,
+        judging: false,
+        leave_told: true,
+        left: Some(why),
+        change: 51,
+        repository: l::Repository { forge: 1, repository: 2 },
+        pull: 7,
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        candidate: Some([7; 32]),
+        gates: Box::new([]),
+        asked: None,
+        landed: None,
+    }]);
+    row.landing.last_left = Some(0);
+    let event = forge::Stored::HistoryEvent(h::Event {
+        project: 5,
+        number: 9,
+        at: Wall::from_nanos(17),
+        source_at: None,
+        change: 51,
+        repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+        landing: Some(h::InLanding { task: 61, round: 1, unit: 0 }),
+        head: Some([1; 32]),
+        base: None,
+        operation: 61,
+        attempt: 1,
+        what: h::What::Departed { line: h::Line::Landing, cause: h::Departure::Landing(why) },
+    });
+    for row in [forge::Stored::Landing(row), event] {
+        let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).expect("stored key");
+        assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+    }
+}
+
+#[test]
 fn landing_own_holds_keep_their_exact_reasons() {
     use temper_engine_domain_forge_landing as l;
     type HoldCase = (l::Hold, Option<&'static [u8]>, Option<&'static [u8]>, Option<&'static [u8]>);

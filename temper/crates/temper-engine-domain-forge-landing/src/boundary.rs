@@ -188,6 +188,7 @@ pub enum Leave {
     Unit { change: u64 },
     Dependency { change: u64 },
     Blamed { gate: u16, run: u64, red: Commit, green: Commit },
+    TemperDir { red: Commit, green: Commit },
 }
 
 /// The top-owned landing task record (domain/landing.md, 12).

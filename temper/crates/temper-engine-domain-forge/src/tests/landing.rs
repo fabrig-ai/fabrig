@@ -2154,6 +2154,9 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
                 }),
             },
         },
+        policy::Leave::TemperDir { .. } => {
+            c::State::Repairing { requested: false, why: c::Repair::TemperDir { head: fixtures::HEAD } }
+        }
         policy::Leave::Failed { .. } => c::State::Repairing {
             requested: true,
             why: c::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None },

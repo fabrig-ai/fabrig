@@ -3865,7 +3865,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         let target = temper_dir::Target::new(&row, &p, member, candidate);
         if let Some(check) = temper_dir::checked(&p, target) {
             if let temper_dir::Judgement::Fault(fault) = check {
-                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.covered);
+                stepped = policy::candidate_fault(row.landing.clone(), &facts, &fault.departing, fault.why);
                 candidate_fault = Some(temper_dir::take_fault(&mut p));
             }
         } else {
@@ -4232,7 +4232,8 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Leave::Refused { .. }
                 | policy::Leave::EarlierConflict
                 | policy::Leave::Unit { .. }
-                | policy::Leave::Dependency { .. } => None,
+                | policy::Leave::Dependency { .. }
+                | policy::Leave::TemperDir { .. } => None,
                 policy::Leave::Blamed { gate, red, green, .. } => {
                     Some(change::Ask::Repair { gate, candidate: red, below: Some(repair_below(&row, green)) })
                 }
@@ -4530,7 +4531,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         row.turn_since = Some(env.wall);
     }
     if let Some(fault) = candidate_fault {
-        temper_dir::hold_members(d, env, &row, fault, out);
+        temper_dir::tell_members(d, env, &row, fault, out);
     }
     save(d, env, row, out);
     if let Some(step) = news {
@@ -6186,6 +6187,9 @@ impl Domain {
                 b", above ",
                 &commit_hex(green),
             ]),
+            policy::Leave::TemperDir { red, green } => {
+                concat(&[b"temper's check of .temper/ failed at ", &commit_hex(red), b", above ", &commit_hex(green)])
+            }
             policy::Leave::HeadMoved { head } => concat(&[b"head moved to ", &commit_hex(head)]),
             policy::Leave::Cancelled => Box::from(b"cancelled".as_slice()),
             policy::Leave::Held => Box::from(b"held".as_slice()),
@@ -6306,7 +6310,8 @@ impl Domain {
                     | policy::Leave::HeadMoved { .. }
                     | policy::Leave::Cancelled
                     | policy::Leave::Held
-                    | policy::Leave::Refused { .. },
+                    | policy::Leave::Refused { .. }
+                    | policy::Leave::TemperDir { .. },
                 ) => false,
             };
             if measured {
@@ -6362,7 +6367,8 @@ impl Domain {
                         | policy::Leave::HeadMoved { .. }
                         | policy::Leave::Cancelled
                         | policy::Leave::Held
-                        | policy::Leave::Refused { .. },
+                        | policy::Leave::Refused { .. }
+                        | policy::Leave::TemperDir { .. },
                     ) => {}
                 }
             }

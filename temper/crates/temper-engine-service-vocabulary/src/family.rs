@@ -20,7 +20,9 @@ mod refusals;
 mod ways;
 mod work;
 pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
-pub(crate) use history::{history_cursor_to_domain, history_cursor_to_record, priority_to_record};
+pub(crate) use history::{
+    history_cursor_to_domain, history_cursor_to_record, history_departure_to_record, priority_to_record,
+};
 pub(crate) use landing_views::{prefix_gate_to_record, train_to_record};
 pub use ways::ways_panel;
 pub(crate) use ways::{opens_to_record, proposal_item_to_record, roles_view_to_record, way_role_to_record};

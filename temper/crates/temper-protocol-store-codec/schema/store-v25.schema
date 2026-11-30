@@ -338,7 +338,8 @@ record LandingGateFailed { gate: u16 run: u64 }
 record LandingLeftChange { change: u64 }
 record LandingFallback { units: u16 top: fixed 32 }
 record LandingBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
-enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed }
+record LandingTemperDir { red: fixed 32 green: fixed 32 }
+enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed, temper_dir: LandingTemperDir }
 enum LandingCombine { merge, squash }
 record LandingMember { round: option u16 change: u64 repository: Repository pull: u64 head: option fixed 32 base: option fixed 32 candidate: option fixed 32 gates: list 64 GateProof asked: option u16 landed: option fixed 32 left: option LandingLeave unit: u16 branch: bytes 4096 combined: option LandingCombine recorded: bool told: bool judging: bool leave_told: bool }
 enum LandingRoundEnd { stale, leave, conflict, cut }

@@ -40,7 +40,7 @@ pub enum Home {
 }
 
 /// A tree's method and the first sixteen faults, with the count past them.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Verdict {
     pub method: bool,
     pub faults: Box<[Fault]>,

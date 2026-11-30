@@ -447,6 +447,7 @@ pub struct Domain {
     pub(crate) held_rules: crate::settings::HeldRules,
     pub(crate) held_charters: crate::ForgeCharters,
     pub(crate) deployment_charters: Box<crate::DeploymentCharters>,
+    pub(crate) charter_revision: u64,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
     pub(crate) verifications: Map<(skein_forge::api::Repository, skein_forge::api::Commit), crate::Verification>,
     /// Restored timers stay passive until the scripted fresh-read stage (domain/root-restart.md, 1.1).
@@ -1325,6 +1326,7 @@ impl Domain {
             setting_stock: None,
             held_rules: empty_rules(l),
             held_charters: crate::ForgeCharters { change: 0, review: 0 },
+            charter_revision: 0,
             deployment_charters: Box::new(crate::DeploymentCharters {
                 reviewer: None,
                 offered: Box::new([]),
@@ -6955,6 +6957,52 @@ pub(crate) fn hold_candidate_member(
     let change::State::Held { hold, .. } = &mut row.change.state else { unreachable!("held member") };
     hold.words = Box::from(words);
     row.change.released = None;
+    save_candidate_member(d, env, row, before, out);
+    emit(
+        out,
+        Request::ChangeDecision {
+            task,
+            decision: change::Decision::Hold(cause),
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+}
+
+pub(crate) fn repair_candidate_member(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    head: Option<skein_forge::api::Commit>,
+    words: &[u8],
+    out: &mut Queue<Request>,
+) {
+    let Some(mut row) = d.changes.get(&task).cloned() else { return };
+    let Some(head) = head else { return };
+    if row.change.last_head != Some(head) || row.terminal() || matches_held(&row.change.state) {
+        return;
+    }
+    let before = crate::panel::ready(&row);
+    // Keep the repair owed in the change row. Its own step takes it, fences
+    // the head and applies the normal repair count and delegation limits.
+    row.change.state = change::State::Repairing { requested: false, why: change::Repair::TemperDir { head } };
+    row.change.since = env.wall;
+    row.change.released = None;
+    row.temper_dir_fault = Some(Box::from(words));
+    save_candidate_member(d, env, row, before, out);
+    emit(out, Request::WakeProcedure { task });
+}
+
+fn save_candidate_member(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut row: ChangeRow,
+    before: Option<change::Ready>,
+    out: &mut Queue<Request>,
+) {
+    let task = row.task;
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
     if let Some(owner) = step_owner(d, task) {
@@ -6970,17 +7018,6 @@ pub(crate) fn hold_candidate_member(
     crate::room::pass(d, task);
     wake_after_turn(d, &row, owned);
     save_queue_change(d, env, before, row, out);
-    emit(
-        out,
-        Request::ChangeDecision {
-            task,
-            decision: change::Decision::Hold(cause),
-            entry: None,
-            evidence: None,
-            close_at: None,
-            close_refusal: None,
-        },
-    );
 }
 
 pub(super) fn hold_room_change(
@@ -7333,6 +7370,12 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             None
         };
         row.change = stepped.change;
+        if facts.temper_dir == change::TemperDir::Inherited
+            && stepped.decision == change::Decision::Hold(change::Cause::Failed)
+            && let change::State::Held { hold, .. } = &mut row.change.state
+        {
+            hold.words = pending.temper_dir.fault.take().expect("inherited fault account");
+        }
         if let Some(cause) = released
             && (stepped.decision == change::Decision::EndHold || effect_prior.released.is_some())
             && !matches_held(&row.change.state)
@@ -7389,8 +7432,11 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             };
         }
         if let change::Decision::Delegate(change::Delegate::Repair(why)) = stepped.decision {
-            row.temper_dir_fault =
-                if let change::Repair::TemperDir { .. } = why { pending.temper_dir.fault.take() } else { None };
+            row.temper_dir_fault = if let change::Repair::TemperDir { .. } = why {
+                pending.temper_dir.fault.take().or(row.temper_dir_fault.take())
+            } else {
+                None
+            };
             row.regate = None;
             row.ci_recheck = None;
         }

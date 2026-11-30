@@ -383,6 +383,7 @@ LandingStuckHold: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
 LandingStuckMember: ceilings encoded=18 decoded=0; at_most(3) encoded=18 decoded=0
 LandingStuckTrain: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 LandingStuckWake: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+LandingTemperDir: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
 LandingTimeout: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 LandingWaitGate: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LandingWaitMember: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
