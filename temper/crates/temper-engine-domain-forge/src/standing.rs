@@ -341,7 +341,7 @@ impl Domain {
         };
         if temper && self.landing_settings(project)?.temper_dir_sign_off {
             Some(Criterion::Approval {
-                role: jig_domain_people::Role::Owner.number(),
+                role: jig_domain_core_vocabulary::people::Role::Owner.number(),
                 people: 1,
                 freshness: JudgeFreshness::Clean,
             })

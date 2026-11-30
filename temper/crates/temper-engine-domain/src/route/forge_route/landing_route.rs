@@ -853,7 +853,7 @@ fn prepare_delegate(
         recipe: None,
         recipes: None,
         charter: None,
-        charter_scope: jig_domain_tasks::CharterScope::Project,
+        charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
         spec: tasks::Spec {
             job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline: bound.deadline })),
@@ -868,7 +868,7 @@ fn prepare_delegate(
         tracked: None,
         label: 0,
         flags: tasks::Flags::PLAIN,
-        budget: jig_domain_people::Budget::Named,
+        budget: jig_domain_core_vocabulary::people::Budget::Named,
         symbolic_grants: Box::new([]),
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),

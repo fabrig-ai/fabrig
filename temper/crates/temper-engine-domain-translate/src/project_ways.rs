@@ -3,7 +3,7 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_people::TemplateExecutor;
+use jig_domain_core_vocabulary::people::TemplateExecutor;
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_ways as ways;
@@ -27,7 +27,7 @@ pub fn inputs(
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     items: &[ways::Item],
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
@@ -63,7 +63,8 @@ pub fn inputs(
                     number: role.number,
                     name: role_name(role.number),
                     holders: holders(facts, role.number),
-                    yours: facts.role.number() == role.number && kind == jig_domain_people::Kind::Person,
+                    yours: facts.role.number() == role.number
+                        && kind == jig_domain_core_vocabulary::people::Kind::Person,
                 },
             )
             .expect("one policy role per number");
@@ -107,7 +108,7 @@ pub fn inputs(
 fn holders(facts: &ProjectFacts, role: u32) -> u32 {
     let mut count = 0_u32;
     for member in &facts.members {
-        if member.role.number() == role && member.kind == jig_domain_people::Kind::Person {
+        if member.role.number() == role && member.kind == jig_domain_core_vocabulary::people::Kind::Person {
             count = count.saturating_add(1);
         }
     }
@@ -248,7 +249,7 @@ pub fn start(
     let mut chosen: Option<&jig_domain_core::Template> = None;
     for template in templates {
         if template.tracked.is_some()
-            && template.flags.ended_by != jig_domain_tasks::EndedBy::Requester
+            && template.flags.ended_by != jig_domain_core_vocabulary::tasks::EndedBy::Requester
             && ((value.way != 0 && template.number == value.way)
                 || (value.way == 0
                     && match chosen {
@@ -298,7 +299,7 @@ pub fn document(
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     stock: &[ways::StockWay],
 ) -> ways::WaysDocument {
     let mut entries = List::uncapped();
@@ -337,14 +338,14 @@ pub fn document(
         own,
         words: forge.project_words(project).cloned(),
         rules: ways::rules_by_path(&own_inputs),
-        may_change: facts.role == jig_domain_people::Role::Owner,
+        may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
     }
 }
 
 /// Whether the deployment ceiling or owner role is missing delegation needed by a stock way.
 #[must_use]
-pub fn lacks_delegation(policy: &jig_domain_authority::Policy) -> bool {
-    use jig_domain_authority::Executor;
+pub fn lacks_delegation(policy: &jig_domain_core_vocabulary::authority::Policy) -> bool {
+    use jig_domain_core_vocabulary::authority::Executor;
     let mut owner = None;
     for role in &policy.roles {
         if role.number == 0 {

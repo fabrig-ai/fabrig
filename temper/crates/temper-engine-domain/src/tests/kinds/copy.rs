@@ -45,7 +45,7 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
         for (ask, (task, words)) in copy.asks.iter().zip([(holder, IDLE), (change, REPAIR)]) {
-            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, domain.tasks().task(task).expect("live held task").revisions.hold, words));
+            assert_eq!((ask.task, ask.revision, ask.words.as_ref()), (task, test_access::core(&domain.engine).tasks.task(task).expect("live held task").revisions.hold, words));
         }
 
         for (task, sign_in, scope) in [
@@ -209,7 +209,7 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
             &mut Queue::uncapped(),
         );
     }
-    let context = domain.tasks().run_context(holder).unwrap();
+    let context = test_access::core(&domain.engine).tasks.run_context(holder).unwrap();
     domain.forge.resource_claimed(
         jig_domain_contract::resources::Name { connector: 1, path: Box::new([Box::from(b"copy-branch".as_slice())]) },
         context,
@@ -288,6 +288,6 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
     new.recipes = Some(Box::new(recipes));
     new.contract = template.contract;
     start_task(domain, env, tasks::Party::Deployment { project: PROJECT }, [READ_REPLY, READ_REPLY], true, new);
-    assert!(domain.tasks().task(task).is_some(), "copy holder fixture starts");
+    assert!(test_access::core(&domain.engine).tasks.task(task).is_some(), "copy holder fixture starts");
     task
 }

@@ -3,8 +3,8 @@
 use crate::task_lineage::{TaskRow, fit, next};
 use alloc::boxed::Box;
 use jig_domain_core::{Template, documents::Member};
-use jig_domain_people::TemplateExecutor;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people::TemplateExecutor;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Map};
 use temper_engine_domain_forge as forge;
 

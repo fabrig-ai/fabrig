@@ -4,7 +4,7 @@ use super::{Decision, Domain, Env, Limits, page_reads};
 use crate::ways;
 use jig_domain_contract::{Up, requests};
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_people::Kind;
+use jig_domain_core_vocabulary::people::Kind;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
@@ -60,11 +60,13 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record) {
             mark_all(domain);
         }
         Record::People(
-            jig_domain_people::Stored::Roles { project, .. } | jig_domain_people::Stored::Policy { project, .. },
+            jig_domain_core_vocabulary::people::Stored::Roles { project, .. }
+            | jig_domain_core_vocabulary::people::Stored::Policy { project, .. },
         ) => mark(domain, *project),
-        Record::Tasks(jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task))
-            if task.label == 3 =>
-        {
+        Record::Tasks(
+            jig_domain_core_vocabulary::tasks::Stored::Live(task)
+            | jig_domain_core_vocabulary::tasks::Stored::Ended(task),
+        ) if task.label == 3 => {
             mark(domain, task.project);
         }
         Record::Core(_) | Record::People(_) | Record::Tasks(_) | Record::Notes(_) | Record::Accounts(_) => {}

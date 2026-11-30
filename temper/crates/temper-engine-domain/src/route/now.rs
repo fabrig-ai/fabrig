@@ -156,11 +156,13 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
             let _sent = super::now(domain, request);
         }
         party::Out::CharterRoom { to, at, setting, failure } => {
-            let reply = jig_domain_people::Reply::Refused(jig_domain_people::Refusal::Judged {
-                at,
-                setting,
-                why: crate::room::engine_words(failure),
-            });
+            let reply = jig_domain_core_vocabulary::people::Reply::Refused(
+                jig_domain_core_vocabulary::people::Refusal::Judged {
+                    at,
+                    setting,
+                    why: crate::room::engine_words(failure),
+                },
+            );
             let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
             assert!(super::now(domain, request), "settings refusal door reserved");
         }

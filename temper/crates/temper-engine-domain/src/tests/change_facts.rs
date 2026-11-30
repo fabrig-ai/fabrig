@@ -3,6 +3,7 @@
 use super::{projection_settled::live_task, resume_fixture as fixture};
 use crate::{Decision, Domain, Event, Limits, Record, Request, StoreInput, StoreRequest};
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Token, Wall};
@@ -17,7 +18,7 @@ const LONE: u64 = 5;
 
 pub(super) fn lineage() -> [tasks::TaskRecord; 3] {
     let (root, _, task) = live_task(Some(1), tasks::Executor::Procedure { connector: 0, code: 1 });
-    let mut milestone = root.engine.core().tasks.task(task).unwrap().clone();
+    let mut milestone = test_access::core(&root.engine).tasks.task(task).unwrap().clone();
     milestone.number = 1;
     milestone.root = 1;
     milestone.spec.words = b"Store shape\nMilestone words".as_slice().into();
@@ -44,8 +45,10 @@ pub(super) fn lineage() -> [tasks::TaskRecord; 3] {
 
 fn ledger() -> Record {
     let (root, _, number) = live_task(None, tasks::Executor::Procedure { connector: 0, code: 1 });
-    let row = root.engine.core().tasks.task(number).unwrap();
-    Record::Core(core::Record::Tasks(tasks::Stored::Ledger(*root.engine.core().tasks.funding(row.funder).unwrap())))
+    let row = test_access::core(&root.engine).tasks.task(number).unwrap();
+    Record::Core(core::Record::Tasks(tasks::Stored::Ledger(
+        *test_access::core(&root.engine).tasks.funding(row.funder).unwrap(),
+    )))
 }
 
 fn root(rows: &[tasks::TaskRecord]) -> (Domain, Env<Limits>) {

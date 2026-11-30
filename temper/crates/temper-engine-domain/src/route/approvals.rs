@@ -7,7 +7,7 @@ use jig_domain_contract::{
     parts::{self, Signer},
 };
 use jig_domain_core::documents::Member;
-use jig_domain_people::Role;
+use jig_domain_core_vocabulary::people::Role;
 use skein_lib::{Env, List, Token};
 use temper_engine_domain_forge::{self as forge, settings};
 
@@ -226,7 +226,7 @@ fn outer_goal(
     let mut task = task;
     for _ in 0..=depth {
         let row = rows.get(&task)?;
-        if row.tracked && !jig_domain_tasks::gathering::executor(row.executor) {
+        if row.tracked && !jig_domain_core_vocabulary::tasks::gathering::executor(row.executor) {
             goal = Some(task);
         }
         let Some(parent) = row.parent() else { return goal };

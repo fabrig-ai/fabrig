@@ -6,6 +6,7 @@
 )]
 use super::fixtures;
 use crate::stock::{ASK_INSTRUCTIONS, CHAT_INSTRUCTIONS};
+use jig_domain_core::test_access;
 use jig_protocol_config as config;
 use temper_client_protocol_wire::v1::Record;
 
@@ -1614,7 +1615,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     step(&mut jig, &env, input, &mut out);
     drop(out);
     // The landing has reached prepare with no task budget and no delegate.
-    let mut authority = jig.core().tasks.delegation(task).expect("landing authority").authority;
+    let mut authority = test_access::core(&jig).tasks.delegation(task).expect("landing authority").authority;
     assert_eq!(authority.budget.spend, 0);
     authority.tools.0 = 0;
     authority.delegation.kinds = Box::new([]);
@@ -1645,7 +1646,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         wake: Some(tasks::WakePolicy::DEFAULT),
         llm: None,
     };
-    let (_, _, number) = jig.core().tasks.procedure_due(task).expect("prepare step due");
+    let (_, _, number) = test_access::core(&jig).tasks.procedure_due(task).expect("prepare step due");
     let mut out = Queue::uncapped();
     step(
         &mut jig,
@@ -1693,7 +1694,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         &mut out,
     );
     drop(out);
-    let core = jig.core();
+    let core = test_access::core(&jig);
     let child = *core.tasks.task(task).expect("landing").delegates.first().expect("prepare delegate");
     assert_eq!(core.tasks.task(child).expect("prepare task").executor, tasks::Executor::Job { kind: prepare.kind.0 });
 }

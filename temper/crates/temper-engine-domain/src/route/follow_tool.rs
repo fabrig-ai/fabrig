@@ -61,7 +61,7 @@ pub(crate) fn call(
 fn view(domain: &Domain, env: &Env<Limits>, project: u32) -> forge::FollowsView {
     if let Some(forge::Document::Follows(view)) = domain.forge.document(
         forge::follows_subject(project),
-        jig_domain_people::ApplicationScope::Project(project),
+        jig_domain_core_vocabulary::people::ApplicationScope::Project(project),
         0,
         env.wall,
         &env.limits.forge,

@@ -1,8 +1,8 @@
 //! Make the forge's whole document from its records and the watcher's reads (domain/routing.md, 1).
 use super::{Decision, Delivery, Domain, Env, Limits, Queue, Token, core, emit};
 use alloc::boxed::Box;
-use jig_domain_people::ApplicationScope;
-use jig_domain_views as views;
+use jig_domain_core_vocabulary::people::ApplicationScope;
+use jig_domain_core_vocabulary::views;
 use temper_engine_domain_forge::{self as forge, Document};
 
 #[expect(clippy::too_many_arguments, reason = "the core document ask carries the watcher and its party")]

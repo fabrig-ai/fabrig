@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
 
 pub(crate) use temper_engine_domain_translate::document::{heading, made};

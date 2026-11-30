@@ -94,7 +94,7 @@ pub(crate) fn refusal(
     match follow.owner {
         FollowOwner::Person(owner) => {
             let person = match super::member(facts, asked.scope, owner) {
-                Some(member) => member.kind == jig_domain_people::Kind::Person,
+                Some(member) => member.kind == jig_domain_core_vocabulary::people::Kind::Person,
                 None => false,
             };
             if !person {

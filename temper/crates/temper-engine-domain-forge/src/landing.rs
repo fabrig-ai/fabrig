@@ -803,7 +803,7 @@ impl Domain {
     /// The hold account for a unit beyond this milestone (domain/landing.md, 4.1).
     #[must_use]
     pub fn unit_words(&self, joined: &[u64]) -> Box<[u8]> {
-        let mut words = List::with_capacity(jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+        let mut words = List::with_capacity(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
         append_words(&mut words, b"unit of ");
         append_words(&mut words, skein_lib::Decimal::of(u64::try_from(joined.len()).expect("change count")).as_bytes());
         append_words(&mut words, b" changes: ");
@@ -6129,7 +6129,7 @@ impl Domain {
                         return Some(self.ci_stall_words(
                             row.landing.task,
                             words.as_slice(),
-                            jig_domain_tasks::HOLD_ACCOUNT_BYTES,
+                            jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES,
                         ));
                     }
                     policy::Hold::Cleanup

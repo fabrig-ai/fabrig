@@ -32,7 +32,7 @@ pub fn adoption_up(connector: u16, repository: &crate::Repository) -> jig_domain
         crate::Role::Fork => AdoptionRole::Fork,
         crate::Role::Context => AdoptionRole::Context,
     };
-    let name = jig_domain_tasks::Name {
+    let name = jig_domain_core_vocabulary::tasks::Name {
         connector,
         path: Box::new([
             Box::from(repository.provider.forge.to_be_bytes()),

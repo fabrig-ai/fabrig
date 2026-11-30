@@ -87,7 +87,7 @@ fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask:
 #[expect(clippy::manual_map, reason = "fixture boxes optional charter facts without closures")]
 pub(crate) fn facts(domain: &Domain) -> Box<jig_domain_contract::settings::Facts> {
     use jig_domain_contract::settings::{CharterFacts, Facts, Member, Project, Roster};
-    let core = domain.engine.core();
+    let core = test_access::core(&domain.engine);
     let mut facts = Facts::rules_only(core.current.newest(), core.current.rules().clone());
     let mut projects = List::with_capacity(core.projects.len());
     for &number in &core.projects {
@@ -281,7 +281,7 @@ fn a_refusal_carries_the_forges_words() {
 fn a_named_charter_owner_is_judged_by_form_not_existence() {
     use settings::{Area, AreaOwner, ProjectAreas, ProjectTriager};
     let (mut domain, env) = root();
-    assert_eq!(domain.engine.core().charter_named(b"nobody"), None);
+    assert_eq!(test_access::core(&domain.engine).charter_named(b"nobody"), None);
     for (owner, owner_bytes, refused) in [
         (AreaOwner::CharterNamed(b"Triager".as_slice().into()), 1 + 4 + 7, Some("charter Triager")),
         (AreaOwner::Charter(65), 1 + 4, Some("charter 65")),
@@ -715,7 +715,7 @@ fn the_rules_default_carries_the_standing_requirements() {
     supplied.push(standing[0].clone()).unwrap();
     config.core.defaults.rules.requirements = supplied.into_boxed();
     let (domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
-    let requirements = &domain.engine.core().current.rules().requirements;
+    let requirements = &test_access::core(&domain.engine).current.rules().requirements;
     assert_eq!(requirements.len(), base.len() + 2);
     for (number, guard, must_be_guarded) in [
         (5, authority::Guard::Guarded, true),
@@ -1011,7 +1011,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
     use jig_domain_people::{ApplicationScope, Role};
     for has_value in [false, true] {
         let (mut domain, env) = reader_in(Some(Role::Member), PROJECT);
-        let revision = domain.engine.core().current.newest();
+        let revision = test_access::core(&domain.engine).current.newest();
         domain.forge.keep_settings(
             &crate::translate::environment_forge(&env),
             u64::from(revision),
@@ -1020,7 +1020,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
-            head: domain.engine.core().current.newest_head().clone(),
+            head: test_access::core(&domain.engine).current.newest_head().clone(),
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
@@ -1089,7 +1089,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     let setting = s::Setting::Application { kind: 7, scope: PROJECT, number: 1 };
     let query = crate::ForgeRead::Setting { kind: 7, scope: PROJECT, number: 1 };
     let read = |domain: &mut Domain, expected, revision| {
-        let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
+        let inventory = jig_domain_core::documents::settings_inventory(test_access::core(&domain.engine));
         let mut found = None;
         for line in &inventory.settings {
             if line.setting == setting {
@@ -1135,7 +1135,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             settings::Edit::Set(value) => Box::from([KindValue { kind, scope: PROJECT, number: 1, value }]),
             settings::Edit::Remove | settings::Edit::Reset => Box::from([]),
         };
-        let against = domain.engine.core().current.newest();
+        let against = test_access::core(&domain.engine).current.newest();
         assert_eq!(
             room_checks::settled(&mut domain, &env, {
                 let change = Box::new(s::Change {
@@ -1640,7 +1640,7 @@ fn make_follow_owner_task(
 fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
     use jig_domain_tasks as tasks;
     let (source, _, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
-    let standing = source.tasks().task(task).unwrap().clone();
+    let standing = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     let refusal = "follow 1: its owner task 52 is not a live standing role of project 2";
     for (project, label, present, ended, expected) in [
         (2, 3, true, false, None),
@@ -1652,7 +1652,7 @@ fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
         let (mut domain, env) = follow_root();
         if present {
             make_follow_owner_task(&mut domain, &env, project, label, &standing);
-            assert!(domain.engine.core().tasks.task(52).is_some());
+            assert!(test_access::core(&domain.engine).tasks.task(52).is_some());
             if ended {
                 for event in [
                     tasks::Event::Cancel {
@@ -1670,7 +1670,7 @@ fn a_follow_task_owner_must_be_a_live_standing_role_of_its_project() {
                         &mut Queue::uncapped(),
                     );
                 }
-                assert!(domain.engine.core().tasks.task(52).is_none(), "the standing role ended");
+                assert!(test_access::core(&domain.engine).tasks.task(52).is_none(), "the standing role ended");
             }
         }
         let mut value = follow_value();
@@ -1984,7 +1984,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
             &mut Queue::uncapped(),
         );
         let before = domain.forge.setting(3, 0, 1).cloned();
-        let current = domain.engine.core().current.newest();
+        let current = test_access::core(&domain.engine).current.newest();
         restore_proposal(
             &mut domain,
             &env,
@@ -2000,7 +2000,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
         let judged = restored_answer(&mut domain, RESTORE_OWNER);
         assert_eq!(judged.as_ref(), &[connector::Judged::Refuse { why: words.into() }]);
         assert_eq!(domain.forge.setting(3, 0, 1).cloned(), before);
-        assert_eq!(domain.engine.core().current.newest(), current);
+        assert_eq!(test_access::core(&domain.engine).current.newest(), current);
         assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
     }
 }

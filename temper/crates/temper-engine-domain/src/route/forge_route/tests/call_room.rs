@@ -7,6 +7,7 @@ use crate::{
 use jig_domain_authority as authority;
 use jig_domain_contract::effects::{Ask, EffectRefusal};
 use jig_domain_contract::{Connector, Up, effects, procedures, resources};
+use jig_domain_core::test_access;
 use skein_forge::api::{self, Answer, Error, Op};
 use skein_lib::{Env, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -35,8 +36,8 @@ fn fixture_with_proposal(full: bool, proposal: bool) -> (Domain, Env<Limits>, Ca
 fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain, Env<Limits>, CallKey) {
     use jig_domain_tasks as tasks;
     let (source, _, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
-    let mut caller = source.engine.core().tasks.task(task).unwrap().clone();
-    let funding = *source.engine.core().tasks.funding(caller.funder).unwrap();
+    let mut caller = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
+    let funding = *test_access::core(&source.engine).tasks.funding(caller.funder).unwrap();
     let mut change_task = caller.clone();
     change_task.number = CHANGE;
     change_task.root = CHANGE;
@@ -153,7 +154,9 @@ fn entry(number: u64, task: u64) -> skein_forge_client::Entry {
 
 fn call_deadline(domain: &Domain, env: &Env<Limits>, key: CallKey) -> skein_lib::Wall {
     skein_lib::Wall::from_nanos(
-        env.wall.as_nanos().saturating_add(domain.engine.core().charter_of(key.task).policy.call_timeout.as_nanos()),
+        env.wall
+            .as_nanos()
+            .saturating_add(test_access::core(&domain.engine).charter_of(key.task).policy.call_timeout.as_nanos()),
     )
 }
 
@@ -204,7 +207,7 @@ fn keep(
             project: None,
             roster: None,
             key: jig_domain_core::EffectKey {
-                deployment: domain.engine.core().counters.deployment().id,
+                deployment: test_access::core(&domain.engine).counters.deployment().id,
                 task: key.task,
                 origin: jig_domain_core::EffectPurpose::Call {
                     attempt: key.attempt,
@@ -293,7 +296,8 @@ fn assert_wait(out: &Queue<forge::Request>) {
 }
 
 fn assert_unheld(domain: &Domain, key: CallKey) {
-    if let jig_domain_tasks::Phase::Held { .. } = domain.engine.core().tasks.task(key.task).unwrap().phase {
+    if let jig_domain_tasks::Phase::Held { .. } = test_access::core(&domain.engine).tasks.task(key.task).unwrap().phase
+    {
         panic!("a call's lack of room never holds its task");
     }
 }
@@ -471,7 +475,7 @@ fn a_proposal_description_waits_for_room_and_reserves_its_acceptance() {
             assert!(domain.forge.effect_room(&env.limits.forge), "entry consumed, not leaked, its reservation");
         }
         assert!(domain.forge.proposed_effect(71).is_some());
-        assert!(domain.engine.core().tasks.proposal(key.task, 71).is_some());
+        assert!(test_access::core(&domain.engine).tasks.proposal(key.task, 71).is_some());
         assert!(domain.work.is_empty());
         assert_unheld(&domain, key);
     }
@@ -544,9 +548,9 @@ fn a_forge_call_during_project_deletion_is_forbidden() {
         )
         .unwrap();
     let caller = requests::Caller {
-        context: domain.engine.core().tasks.run_context(key.task).expect("caller is live during grace"),
-        delegation: domain.engine.core().tasks.delegation(key.task).unwrap(),
-        project_open: domain.engine.core().open_project(PROJECT),
+        context: test_access::core(&domain.engine).tasks.run_context(key.task).expect("caller is live during grace"),
+        delegation: test_access::core(&domain.engine).tasks.delegation(key.task).unwrap(),
+        project_open: test_access::core(&domain.engine).open_project(PROJECT),
         tools: jig_domain_tasks::Tools(0),
         tool_families: core::ToolFamilies::JIG,
         creating_offer: None,

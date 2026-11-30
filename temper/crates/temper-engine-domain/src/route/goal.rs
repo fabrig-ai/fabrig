@@ -2,7 +2,7 @@
 use super::{Delegate, Domain, Env, Limits, forge_route::ChangeRefused, work};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Up, requests};
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, Writer};
 use temper_engine_domain_forge as forge;
 
@@ -94,7 +94,7 @@ pub(crate) fn goal(
         tracked,
         label,
         flags,
-        budget: jig_domain_people::Budget::Named,
+        budget: jig_domain_core_vocabulary::people::Budget::Named,
     })
 }
 
@@ -162,10 +162,12 @@ fn milestone_reason(member: &Delegate, bound: usize) -> Result<Box<[u8]>, Change
     ]);
     let amount = Decimal::of(member.authority.budget.spend);
     let funding = match member.budget {
-        jig_domain_people::Budget::Named => {
+        jig_domain_core_vocabulary::people::Budget::Named => {
             bytes::concat(&[b", funded from your pool at the way's amount of ", amount.as_bytes(), b" microdollars"])
         }
-        jig_domain_people::Budget::AsAllowed { .. } => b", funded as allowed from your pool".as_slice().into(),
+        jig_domain_core_vocabulary::people::Budget::AsAllowed { .. } => {
+            b", funded as allowed from your pool".as_slice().into()
+        }
     };
     let room = bound
         .checked_sub(prefix.len().saturating_add(funding.len()))
@@ -301,7 +303,7 @@ fn requester_question(row: &tasks::RunContext) -> Option<u64> {
 pub(crate) struct Facts {
     task: Box<tasks::RunContext>,
     delegation: tasks::DelegationContext,
-    read: jig_domain_authority::Tools,
+    read: jig_domain_core_vocabulary::authority::Tools,
     tail_priority: u32,
 }
 

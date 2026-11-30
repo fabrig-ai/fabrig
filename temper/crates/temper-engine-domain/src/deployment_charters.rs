@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{Charter, CharterFacts};
 use jig_domain_core_vocabulary::limits::{parts_owned_bytes, policy_owned_bytes};
-use jig_domain_tasks::{REASON_NAMES, Reasons};
+use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
 use skein_lib::List;
 use temper_engine_domain_forge::{CharterRoom, DeploymentCharters, FloorReviewer};
 

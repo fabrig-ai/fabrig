@@ -2,7 +2,7 @@
 use super::{OfferedWorkWay, Refusal, WorkWays, WorkWaysState, bounded_text, words};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::ProjectCharters;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_temper_dir::{self as method, AgentCharter, Command, Recipe, Way, WaysToml};

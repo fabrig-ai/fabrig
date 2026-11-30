@@ -104,8 +104,8 @@ pub(crate) mod limit_holds;
 mod relay;
 mod seeding;
 pub(crate) use holds::{hold as hold_reason, refused_step, start_refused};
-pub(super) use relay::live_producer;
 pub(crate) use relay::{ChangeStep, own_agents_words, refused as relay_refused, refused_answer};
+pub(super) use relay::{delegate_state, live_producer};
 pub(super) use seeding::{Draft as SeedDraft, seeded};
 
 mod close;
@@ -4007,7 +4007,7 @@ fn build_change(
         recipe: None,
         recipes: None,
         charter: None,
-        charter_scope: jig_domain_tasks::CharterScope::Project,
+        charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE },
         spec: tasks::Spec {
@@ -4341,7 +4341,7 @@ fn change_delegate(
         tracked: None,
         label: 0,
         flags: tasks::Flags::PLAIN,
-        budget: jig_domain_people::Budget::Named,
+        budget: people::Budget::Named,
         executor,
         spec: tasks::Spec { job: None, asks: false, words, parameters: parameters.into_boxed(), inputs: Box::new([]) },
         contract,

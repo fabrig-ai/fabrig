@@ -2,11 +2,11 @@
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{Facts, Values};
 use jig_domain_core_vocabulary::Limits;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{
     Model,
     settings::{CatalogueModel, catalogue, charters, check},
 };
-use jig_domain_tasks as tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge::settings::{NamedLlm, NamedModel, RepairGoal, RepairSettings, Repairs};

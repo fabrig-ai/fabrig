@@ -1,5 +1,6 @@
 //! Exits in the chat's assigned brief (temper/docs/design/domain/copies/README.md, 4).
 use super::*;
+use jig_domain_core::test_access;
 
 const STOCK: &[u8] = b"- `land`, a landing exit: Land what you and the agent made. The change you made together, checked by CI, lands in main. Deliver with way `land`.";
 const SHIP: &[u8] = b".temper/ways/ship.toml";
@@ -46,7 +47,7 @@ fn a_restored_pair_lists_the_stock_exit() {
     seed_stock_pair(&mut world, chat.task);
     let pair = b"pair".as_slice();
     let next = say(&mut world, chat.task, 182);
-    assert_eq!(world.root.core().work(chat.task).expect("restored Pair").name.as_ref(), pair);
+    assert_eq!(test_access::core(world.root.test_engine()).work(chat.task).expect("restored Pair").name.as_ref(), pair);
     assert_eq!(section(&next).as_deref(), Some(STOCK));
     reply(&mut world, &next, engine::Parts::none());
     world.close();
@@ -71,7 +72,7 @@ fn a_chats_exits_follow_the_latest_good_revision_each_turn() {
         section(&first).as_deref(),
         Some(b"- `ship`, a landing exit: Ship the patch. Use the release queue. Deliver with way `ship`.".as_slice())
     );
-    let started_at = world.root.core().work(first.task).expect("chat work").revision;
+    let started_at = test_access::core(world.root.test_engine()).work(first.task).expect("chat work").revision;
     reply(&mut world, &first, engine::Parts::none());
 
     let offered = observe_revision(
@@ -81,7 +82,10 @@ fn a_chats_exits_follow_the_latest_good_revision_each_turn() {
     assert!(offered > started_at);
     let next = say(&mut world, first.task, 182);
     assert!(next.attempt > first.attempt);
-    assert_eq!(world.root.core().work(first.task).expect("same chat work").revision, started_at);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).work(first.task).expect("same chat work").revision,
+        started_at
+    );
     assert_eq!(
         section(&next).as_deref(),
         Some(b"- `send`, a landing exit: Send the patch. Deliver with way `send`.".as_slice())

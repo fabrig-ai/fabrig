@@ -1,4 +1,5 @@
 use super::*;
+use jig_domain_core::test_access;
 
 pub(super) const DEFAULTS: &str = r#"offer = ["release"]
 [defaults]
@@ -164,7 +165,7 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
         };
         rows.push(Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set))));
         temper_engine_step_kit::start::start_engine(&mut engine, &env, rows, false);
-        assert!(engine.core().project_charter_set(context.project, 1).is_some(), "{case}: set kept");
+        assert!(test_access::core(&engine).project_charter_set(context.project, 1).is_some(), "{case}: set kept");
         let text = format!(
             r#"into = "base"
 questions = "none"
@@ -181,7 +182,9 @@ scope = "project"
 {extra}
 "#,
         );
-        let way = read_policy(engine.core(), &context, text.as_bytes(), number).expect("recorded change policy").way;
+        let way = read_policy(test_access::core(&engine), &context, text.as_bytes(), number)
+            .expect("recorded change policy")
+            .way;
         let expected = if shared {
             WayCharter::Deployment(number)
         } else {

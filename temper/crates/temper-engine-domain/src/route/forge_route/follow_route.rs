@@ -527,7 +527,7 @@ fn person(
         recipe: None,
         recipes: None,
         charter: None,
-        charter_scope: jig_domain_tasks::CharterScope::Project,
+        charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Person(tasks::PersonAddress::Person(owner)),
         spec: tasks::Spec {
             job: None,

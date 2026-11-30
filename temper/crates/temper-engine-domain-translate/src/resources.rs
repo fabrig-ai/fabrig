@@ -1,8 +1,8 @@
 //! Literal forge and task resource identities (temper/docs/design/domain/forge/branches.md, 1).
 use crate::append;
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 

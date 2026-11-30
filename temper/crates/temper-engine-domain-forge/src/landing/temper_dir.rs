@@ -292,8 +292,12 @@ fn read_tree(
             None
         } else {
             Some(
-                fault_words(check.target.tree, &verdict, usize_of(jig_domain_tasks::HOLD_ACCOUNT_BYTES))
-                    .expect("task hold fits the check's heading and count"),
+                fault_words(
+                    check.target.tree,
+                    &verdict,
+                    usize_of(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES),
+                )
+                .expect("task hold fits the check's heading and count"),
             )
         }
     } else {

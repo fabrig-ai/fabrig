@@ -7,8 +7,10 @@ use crate::resolving::{gate_charter, landing};
 use crate::work::change::{ReviewerWords, charter_files, copies_reviewer};
 use crate::{RECIPE_CHANGE, RECIPE_LLM, WorkValues};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks::{
+    EndedBy, Parameter, Recipe, RecipeCharter, RecipeExecutor, RecipeName, Recipes,
+};
 use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharter, ProjectCharters, RECURRING};
-use jig_domain_tasks::{EndedBy, Parameter, Recipe, RecipeCharter, RecipeExecutor, RecipeName, Recipes};
 use skein_lib::{List, Stack, bytes};
 use temper_protocol_temper_dir::{
     self as dir, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, WayChange, WayLlm,

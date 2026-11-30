@@ -354,7 +354,8 @@ mod tests {
         let executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
         let (mut domain, env, _) = crate::tests::live_task(None, executor);
         let task = crate::tests::make_task(&mut domain, &env, None, executor, tasks::Party::Person(1));
-        let project = domain.tasks().task(task).expect("live holder fixture").project;
+        let project =
+            jig_domain_core::test_access::core(&domain.engine).tasks.task(task).expect("live holder fixture").project;
         let task = if live { task } else { task.checked_add(1).expect("fixture task") };
         if let Some(state) = state {
             let mut row = forge::CopyRecord::new(task, 1, [1; 32]);

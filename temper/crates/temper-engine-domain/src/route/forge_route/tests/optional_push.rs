@@ -2,6 +2,7 @@ use super::{BriefEnv, adopted, ask_brief, fresh_procedure_forge, restore_forge_w
 use crate::{Decision, Domain, ForgeStart, Work, route::forge_route};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Up, effects, ops, parts};
+use jig_domain_core::test_access;
 use temper_engine_domain_forge as forge;
 
 #[test]
@@ -17,7 +18,7 @@ fn a_run_claims_its_branch_push_only_where_the_engine_kept_it() {
         let mut plan = crate::tests::brief_plan(&env, task, requester, task, Box::new([]));
         let executor = plan.executor;
         plan.write_verdict = verdict;
-        let tools = domain.engine.core().charter(1).unwrap().policy.tools;
+        let tools = test_access::core(&domain.engine).charter(1).unwrap().policy.tools;
         plan.workspace_policy = Some(parts::WorkspacePolicy { tools, inspect: true, modify, shell: false });
         ask_brief(&mut domain, &env, parts::Ask::Plan(Box::new(plan)));
         let Some(Work::Connector(_, Up::Parts(parts::Up::Planned { workspace: parts::Workspace::Items(items), .. }))) =
@@ -102,7 +103,7 @@ fn fixture() -> Fixture {
     };
     restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Repository(repository));
     let resource = forge_route::hub_name(domain.config.forge_connector, &name, &env.limits.tasks).unwrap();
-    let context = domain.engine.core().tasks.run_context(task).unwrap();
+    let context = test_access::core(&domain.engine).tasks.run_context(task).unwrap();
     domain.forge.resource_taken(resource.clone(), context);
     Fixture { domain, env, task, name, branch, resource }
 }

@@ -8,6 +8,7 @@ use crate::forge_routes::{
     tasks, ways,
 };
 use engine::ways::{Opens, Step};
+use jig_domain_core::test_access;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::Status;
 use temper_protocol_reaches::{Class, Kind};
@@ -20,14 +21,17 @@ const SAFETY_CHARTER: &[u8] = b"data-safety-reviewer";
 #[test]
 fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
     let mut world = gallery_world(WAY);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([]));
     let request = ways::start_request(wire::Command::Change, 95_000, b"Improve the first example");
     assert!(request.way.is_none());
     let outcome = ways::application(&mut world, 102, wire::Request::StartWork(request));
     let forge_top::WorkOutcome::Started { task: change, way, .. } = outcome else { panic!("start: {outcome:?}") };
     assert_eq!(way.as_ref(), WAY);
-    let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let person = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner session"))
+        .expect("owner");
     let path = world.work_path(change, person, None).expect("a second-opinion path");
     let reviews: Vec<_> = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens).collect();
     let [Opens::Gate { number: FLOOR, .. }, Opens::Recipe(safety)] = reviews.as_slice() else {
@@ -83,7 +87,7 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
 fn careful_newcomer_asks_its_person_even_away_and_lands() {
     let way_name = b"careful-newcomer";
     let mut world = gallery_world(way_name);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([]));
     let mut request = ways::start_request(wire::Command::Change, 95_000, b"Improve the first example");
     request.way = Some(way_name.as_slice().into());
@@ -93,7 +97,10 @@ fn careful_newcomer_asks_its_person_even_away_and_lands() {
     };
     assert_eq!(way.as_ref(), way_name);
     assert!(source.starts_with(b"org/repo at "));
-    let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let person = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner session"))
+        .expect("owner");
     decided::away(&mut world, true, None);
 
     let producer = producer_for(&mut world, change);

@@ -1,5 +1,6 @@
 //! Mixed finite faults over the composed draw (temper/docs/design/testing/workloads-sweeps.md, 1.2).
 use super::World;
+use jig_domain_core::test_access;
 use skein_lib::Time;
 use skein_world::{
     faults::{Counter, FaultLedger, Injection, Kind, Struck},
@@ -409,8 +410,8 @@ impl World {
         }
         for goal in &self.workload().goals {
             if self.workload_names().task(&goal.name).is_some_and(|task| {
-                self.root
-                    .tasks()
+                test_access::core(self.root.test_engine())
+                    .tasks
                     .task(task)
                     .is_some_and(|row| !matches!(row.phase, crate::composed::tasks::Phase::Waiting))
             }) {

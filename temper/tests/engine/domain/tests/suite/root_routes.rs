@@ -30,6 +30,7 @@ use jig_domain_authority as authority;
 use jig_domain_brief as brief;
 use jig_domain_contract::StartProblem;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_link::{Form, Hosting, Problem, Scheme};
 use jig_domain_notes as notes;
@@ -3925,7 +3926,10 @@ fn root_restore_loads_linked_task_shapes_and_refuses_a_missing_charter() {
             restarted.send(protocol::hello(Token::new(7), Box::new([hosting])));
             restarted.settle();
             assert!(restarted.root.ready());
-            let loaded = restarted.root.tasks().task(assignment.task).expect("linked task serves");
+            let loaded = test_access::core(restarted.root.test_engine())
+                .tasks
+                .task(assignment.task)
+                .expect("linked task serves");
             assert_eq!(loaded.requester, expected.requester);
             assert_eq!(loaded.contract, expected.contract);
             assert_eq!(loaded.attempt, expected.attempt);

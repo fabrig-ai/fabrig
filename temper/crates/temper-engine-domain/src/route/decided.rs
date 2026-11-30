@@ -1,7 +1,7 @@
 //! A task's live decision for its person (temper/docs/design/domain/forge/attention.md, 5–6).
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, ReplyTo, Work, decide_call, forge};
 use jig_domain_contract::ops::Parameter;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use temper_protocol_reaches::Classes;
 
 /// Text parameter of the work's recipes (temper/docs/design/domain/ways/README.md, 6).

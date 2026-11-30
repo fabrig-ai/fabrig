@@ -3,6 +3,7 @@ use super::*;
 use engine::{Application, ApplicationAnswer, StartWork, WorkCommand as Command, WorkWaysState};
 use forge_top::{ApplicationOutcome, WorkOutcome};
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1::{self as wire, Record as _};
 use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
@@ -342,7 +343,7 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
         assert!(matches!(row.requester, tasks::Party::Person(_)));
         assert_eq!((row.work, row.recipe.as_deref()), (task, Some(recipe)));
         assert_eq!(at, source);
-        let work = world.root.core().work(task).unwrap();
+        let work = test_access::core(world.root.test_engine()).work(task).unwrap();
         assert_eq!((work.revision, work.name.as_ref()), (listed, name));
         let offer = own.offered.iter().find(|way| way.name.as_ref() == name).unwrap();
         assert_eq!((offer.command, offer.default), (Some(command), marked));
@@ -355,8 +356,8 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
             let tasks::Executor::Agent { charter } = row.executor else { panic!("goal doesn't name an agent") };
             assert_eq!(row.llm, None, "the unsupported choice is not on the task");
             assert_eq!(
-                world.root.core().charter_of(task).policy.model.name,
-                world.root.core().charter(charter).unwrap().policy.model.name,
+                test_access::core(world.root.test_engine()).charter_of(task).policy.model.name,
+                test_access::core(world.root.test_engine()).charter(charter).unwrap().policy.model.name,
                 "the task takes its settings charter's default"
             );
         } else {
@@ -575,7 +576,7 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
 
     let mut goal = call(Command::Goal, Some(b"delegate"));
     // Fund the caller's live run and leave two run budgets to split with its child.
-    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
     let (parent, _, _) = started(start(&mut world, 153, goal), b"delegate");
     let channel = Token::new(7);
@@ -915,7 +916,7 @@ fn a_change_records_its_work_way_share_and_priority() {
     let task = start_sharing_change(&mut world, 151, b"Keep this change's way", None);
     let row = recorded_change(&mut world, task);
     let policy = row.way_policy.expect("recorded change's way");
-    let work = world.root.core().work(task).expect("jig's recorded work");
+    let work = test_access::core(world.root.test_engine()).work(task).expect("jig's recorded work");
     assert_eq!(policy.way.as_ref(), Some(&work.name));
     assert_eq!(policy.priority, Some(SHARE_RECIPE_PRIORITY));
     assert_eq!(row.priority, 5);
@@ -940,8 +941,8 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"hand-it-over");
     assert!(source.starts_with(b"stock at temper-engine "));
     let (gather, _, _) = started(start(&mut world, 152, call(Command::Milestone, Some(b"milestone"))), b"milestone");
-    assert_eq!(world.root.core().work(change).unwrap().revision, 0);
-    assert_eq!(world.root.core().work(gather).unwrap().revision, 0);
+    assert_eq!(test_access::core(world.root.test_engine()).work(change).unwrap().revision, 0);
+    assert_eq!(test_access::core(world.root.test_engine()).work(gather).unwrap().revision, 0);
 
     let ask = adoption_chat(&world);
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -971,7 +972,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
             })
         })
         .expect("plain jig creation");
-    assert_eq!(world.root.core().work(plain), None);
+    assert_eq!(test_access::core(world.root.test_engine()).work(plain), None);
     let row = live_task(&world, plain);
     let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };
     assert!(world.work_path(plain, person, None).is_none());
@@ -1060,7 +1061,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     request.values.approvals = Some(Box::new([]));
     let original = start(&mut world, 151, request.clone());
     let (task, _, _) = started(original.clone(), b"give");
-    let held = world.root.core().work(task).unwrap().clone();
+    let held = test_access::core(world.root.test_engine()).work(task).unwrap().clone();
     assert_eq!(held.revision, first.number);
     let new = publish(
         &mut world,
@@ -1072,11 +1073,11 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
         )],
         false,
     );
-    assert_eq!(world.root.core().work(task), Some(&held));
+    assert_eq!(test_access::core(world.root.test_engine()).work(task), Some(&held));
     let moved = ApplicationAnswer::Work(WorkOutcome::Moved { revision: new.number });
     let move_work = Application::MoveWork { task };
     assert_eq!(application(&mut world, 152, 152, move_work.clone()), moved);
-    let updated = world.root.core().work(task).unwrap();
+    let updated = test_access::core(world.root.test_engine()).work(task).unwrap();
     assert_eq!(updated.revision, new.number);
     assert_ne!(updated.source, held.source);
     let values = |parameters: &[tasks::Parameter]| {
@@ -1132,7 +1133,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     world.crash_restart(94);
     world.sign_in();
     refused(application(&mut world, 159, 159, move_work), "does not resolve: charter `missing` isn't offered");
-    assert_eq!(world.root.core().work(task).unwrap().revision, new.number);
+    assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().revision, new.number);
     world.close();
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use jig_domain_core::test_access;
 use skein_lib::Queue;
 
 #[test]
@@ -156,7 +157,7 @@ fn every_offer_of_a_job_attempt_carries_its_items_until_it_answers() {
 fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
     use crate::tests::{live_task, resume_fixture};
     let (source, env, task) = live_task(None, tasks::Executor::Agent { charter: 1 });
-    let mut child = source.engine.core().tasks.task(task).unwrap().clone();
+    let mut child = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     let mut parent = child.clone();
     parent.number = 7;
     child.requester = tasks::Party::Task(7);
@@ -166,7 +167,7 @@ fn review_root() -> (Domain, skein_lib::Env<crate::Limits>, u64) {
         &env.limits,
         &[
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Ledger(
-                *source.engine.core().tasks.funding(child.funder).unwrap(),
+                *test_access::core(&source.engine).tasks.funding(child.funder).unwrap(),
             ))),
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(parent)))),
             crate::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(child)))),
@@ -244,7 +245,7 @@ fn text_pieces_reach_the_core_with_their_identity_and_offsets() {
     let (mut domain, env, task) = review_root();
     for offset in [0, u32::MAX - 5] {
         live(&mut domain, &env, task, host::LiveKind::Text, u64::from(offset), b"words");
-        let kept = jig_domain_views::writing(&domain.engine.core().views, Token::new(task), 20).unwrap();
+        let kept = jig_domain_views::writing(&test_access::core(&domain.engine).views, Token::new(task), 20).unwrap();
         assert_eq!(kept.turn, jig_domain_views::TurnName { attempt: 1, turn: 3, retry: 2 });
         assert_eq!((kept.from, kept.to), (offset, offset + 5));
         assert_eq!(kept.text.as_ref(), b"words");
@@ -265,7 +266,7 @@ fn input_pieces_reach_the_core_with_their_provider_identity_and_offsets() {
             u64::from(offset),
             b"{}",
         );
-        let kept = jig_domain_views::writing(&domain.engine.core().views, Token::new(task), 20).unwrap();
+        let kept = jig_domain_views::writing(&test_access::core(&domain.engine).views, Token::new(task), 20).unwrap();
         assert_eq!(kept.turn, jig_domain_views::TurnName { attempt: 1, turn: 3, retry: 2 });
         let input = kept.writing.unwrap();
         assert_eq!((input.from, input.through), (offset, offset + 2));
@@ -292,7 +293,7 @@ fn unkept_piece_kinds_and_offsets_are_dropped_and_counted() {
     .enumerate()
     {
         live(&mut domain, &env, task, kind, offset, b"words");
-        assert_eq!(jig_domain_views::position(&domain.engine.core().views, Token::new(task)), None);
+        assert_eq!(jig_domain_views::position(&test_access::core(&domain.engine).views, Token::new(task)), None);
         assert_eq!(domain.pieces_dropped(), u64::try_from(index + 1).expect("three cases"));
     }
 }

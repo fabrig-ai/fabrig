@@ -96,8 +96,8 @@ fn owner_of_project(facts: &Facts, bounds: &settings::Bounds, project: u32, owne
         }
         settings::AreaOwner::Party(number) => member(facts, project, *number).is_some(),
         settings::AreaOwner::Role(number) => *number < bounds.roles,
-        settings::AreaOwner::Charter(number) => *number > 0 && *number <= jig_domain_people::NUMBERS,
-        settings::AreaOwner::CharterNamed(name) => jig_domain_people::is_name(name),
+        settings::AreaOwner::Charter(number) => *number > 0 && *number <= jig_domain_core_vocabulary::people::NUMBERS,
+        settings::AreaOwner::CharterNamed(name) => jig_domain_core_vocabulary::people::is_name(name),
     }
 }
 

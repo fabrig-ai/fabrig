@@ -113,7 +113,8 @@ mod tests {
         jig_domain_core::test_access::core_mut(&mut domain.engine).counters =
             jig_domain_core::Counters::new(domain.deployment());
         let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT), number: 1 };
-        let context = domain.engine.core().tasks.run_context(task).expect("claimed task context");
+        let context =
+            jig_domain_core::test_access::core(&domain.engine).tasks.run_context(task).expect("claimed task context");
         let owner = domain.fresh_part();
         domain.staged_asks.insert(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);

@@ -6,6 +6,7 @@ use crate::room::{Measure, Refusal, Short, Unfit};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     settings::{self as settings, Edit, Item, Setting, Value},
@@ -256,14 +257,14 @@ fn restored_overlay(
     let old = settings::overlaid(&old_default, &overlay);
     assert_eq!(host.check(&old), Ok(()), "the overlay fit before the default grew");
     let mut store = resume_fixture::StartStore::new();
-    let mut deployment = root.engine.core().counters.deployment();
+    let mut deployment = test_access::core(&root.engine).counters.deployment();
     deployment.commits = 1;
     store.keep(crate::Record::Core(core::Record::Core(core::CoreRecord::Deployment(deployment))));
-    for setting in root.engine.core().current.offered().into_boxed() {
+    for setting in test_access::core(&root.engine).current.offered().into_boxed() {
         let value = if setting == Setting::Charter(CHARTER) {
             Value::Charter(Box::new(old_default.clone()))
         } else {
-            root.engine.core().current.default_value(setting).unwrap().clone()
+            test_access::core(&root.engine).current.default_value(setting).unwrap().clone()
         };
         store.keep(crate::Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Default {
             setting,
@@ -375,7 +376,7 @@ fn a_reset_carries_its_previously_admitted_value() {
         }
     });
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
-    assert_eq!(root.engine.core().current.charter(CHARTER), Some(&resume_fixture::charter()));
+    assert_eq!(test_access::core(&root.engine).current.charter(CHARTER), Some(&resume_fixture::charter()));
 }
 
 const FIXED_WORDS: &[u8] = b"charter 1 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families";
@@ -630,7 +631,7 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
             );
             settings::Overlay::empty()
         };
-        let core = root.engine.core();
+        let core = test_access::core(&root.engine);
         let fields = core.charter(CHARTER).unwrap();
         let at = composed(fields, &words, BYTES, 0);
         let past = composed(fields, &words, BYTES + 1, 0);
@@ -784,12 +785,15 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     store.run(&mut root, &env, false);
     assert!(root.ready());
     assert_eq!(root.start_stop(), None);
-    assert_eq!(root.engine.core().current.charter(CHARTER).unwrap().policy.instructions, super::bytes(INSTRUCTIONS));
+    assert_eq!(
+        test_access::core(&root.engine).current.charter(CHARTER).unwrap().policy.instructions,
+        super::bytes(INSTRUCTIONS)
+    );
 }
 
 fn run_root(host: &crate::room::HostPart) -> (Domain, Env<Limits>, u64) {
     let (source, _, task) = super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
-    let mut row = source.engine.core().tasks.task(task).unwrap().clone();
+    let mut row = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     row.authority.tools = core::RunPolicy::EVERY_FAMILY;
     let mut config = resume_fixture::config(7);
     config.host_part = *host;
@@ -800,7 +804,7 @@ fn run_root(host: &crate::room::HostPart) -> (Domain, Env<Limits>, u64) {
         &resume_fixture::limits(),
         &[
             crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
-                *source.engine.core().tasks.funding(row.funder).unwrap(),
+                *test_access::core(&source.engine).tasks.funding(row.funder).unwrap(),
             ))),
             crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
         ],
@@ -924,8 +928,8 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
     let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
-    assert!(!root.engine.core().call_parts.contains_key(&key));
-    assert_eq!(root.engine.core().current.newest(), 1);
+    assert!(!test_access::core(&root.engine).call_parts.contains_key(&key));
+    assert_eq!(test_access::core(&root.engine).current.newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
         &mut root,
@@ -938,9 +942,9 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
         None,
     );
     crate::route::route_into(&mut root, &env, &mut decision);
-    assert_eq!(root.engine.core().call_parts.get(&next), Some(&core::CallPart::Unavailable));
-    assert!(root.engine.core().current_proof(task, 1));
-    assert!(root.engine.core().tasks.task(task).is_some());
+    assert_eq!(test_access::core(&root.engine).call_parts.get(&next), Some(&core::CallPart::Unavailable));
+    assert!(test_access::core(&root.engine).current_proof(task, 1));
+    assert!(test_access::core(&root.engine).tasks.task(task).is_some());
 }
 
 fn owner_root() -> (Domain, Env<Limits>) {
@@ -1035,7 +1039,7 @@ fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
         panic!("the stored proposal is accepted: {reply:?}");
     };
     assert_eq!(
-        root.engine.core().current.charter(CHARTER).unwrap().policy.instructions.len(),
+        test_access::core(&root.engine).current.charter(CHARTER).unwrap().policy.instructions.len(),
         usize::try_from(SHORT_INSTRUCTIONS).unwrap()
     );
 }

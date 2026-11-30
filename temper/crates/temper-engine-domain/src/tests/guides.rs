@@ -59,7 +59,8 @@ pub(super) fn place_claim(
             &mut tasks_out,
         );
     }
-    let open = root.engine.core().tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
+    let open =
+        test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
     crate::tests::place_run_proof(&mut root, task, Some(0), ATTEMPT, CHANNEL);
     let run = Token::new(task);
@@ -95,7 +96,10 @@ pub(super) fn place_claim(
     ] {
         fleet::step(&mut test_access::core_mut(&mut root.engine).fleet, &env.with(env.limits.fleet), event, &mut out);
     }
-    assert!(root.engine.core().fleet.owns_attempt(CHANNEL, run, attempt), "worker adopted the hosted answer: {out:?}");
+    assert!(
+        test_access::core(&root.engine).fleet.owns_attempt(CHANNEL, run, attempt),
+        "worker adopted the hosted answer: {out:?}"
+    );
     (root, env, task)
 }
 
@@ -183,7 +187,7 @@ fn a_guides_replay_after_the_attempt_closed_is_dropped() {
         &mut test_access::core_mut(&mut root.engine).fleet,
         &mut test_access::core_mut(&mut before.engine).fleet,
     );
-    assert!(root.engine.core().fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
+    assert!(test_access::core(&root.engine).fleet.owns_attempt(CHANNEL, Token::new(task), Token::new(ATTEMPT)));
     assert!(send_guides(&mut root, &env, task, CHANNEL).is_none(), "the late report cannot write an attempt row");
 }
 

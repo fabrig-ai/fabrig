@@ -2,6 +2,7 @@
 use super::super::{Work, forge, landing, landing_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, procedures, topics};
+use jig_domain_core::test_access;
 use skein_lib::List;
 
 const STUCK: landing::Stuck = landing::Stuck::Train { landing: 41 };
@@ -60,7 +61,9 @@ fn ending_wakes(choice: landing::Decision) {
         assert_eq!(operation.task, task);
         assert_eq!(operation.reason.as_ref(), REASON);
         drop(crate::engine::step(&mut domain.engine, &env, jig_domain_core::Event::Connector(connector, up)));
-        let tasks::Phase::Closing(closing) = &domain.engine.core().tasks.task(task).expect("landing task").phase else {
+        let tasks::Phase::Closing(closing) =
+            &test_access::core(&domain.engine).tasks.task(task).expect("landing task").phase
+        else {
             panic!("jig accepted the cancel")
         };
         let tasks::Ending::Cancelled { reason, .. } = &closing.ending else { panic!("cancelled ending") };

@@ -5,7 +5,7 @@ use crate::{Application, ApplicationAnswer, Decision, Delivery, Limits, PartyReq
 use alloc::boxed::Box;
 use jig_domain_contract::requests::{NamedTask, PartyFacts, PartyKind};
 use jig_domain_core as core;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_lib::{Duration, Env, ReplyTo, Token};
 
 /// The application's admission as the core decides it, before its owner is named.

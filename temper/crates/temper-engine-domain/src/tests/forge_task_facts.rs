@@ -186,9 +186,9 @@ impl Story {
     }
 
     fn restart_rows(&self, resource: &resources::Name) -> [Record; 4] {
-        let row = self.root.tasks().task(self.task).unwrap();
-        let funding = *self.root.tasks().funding(row.funder).unwrap();
-        let slot = self.root.tasks().writer(resource).unwrap();
+        let row = test_access::core(&self.root.engine).tasks.task(self.task).unwrap();
+        let funding = *test_access::core(&self.root.engine).tasks.funding(row.funder).unwrap();
+        let slot = test_access::core(&self.root.engine).tasks.writer(resource).unwrap();
         [
             Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row.clone())))),
             Record::Core(core::Record::Tasks(tasks::Stored::Ledger(funding))),

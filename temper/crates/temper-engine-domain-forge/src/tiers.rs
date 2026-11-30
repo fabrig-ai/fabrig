@@ -967,7 +967,7 @@ fn held(d: &mut Domain, env: &Env<Limits>, row: &TierRow, out: &mut Queue<Reques
         b" ",
         &hold_reason(d, row),
     ]);
-    let words = d.ci_stall_words(task, &base, jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+    let words = d.ci_stall_words(task, &base, jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
     decision(task, crate::TierDecision::Held { words }, None, out);
 }
 fn effect(d: &mut Domain, row: &mut TierRow, entry: u64, write: Write, release: bool, out: &mut Queue<Request>) {

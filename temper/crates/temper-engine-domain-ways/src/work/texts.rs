@@ -2,7 +2,7 @@
 use super::{Refusal, Unresolved, WorkValues};
 use crate::WORK_LANDING;
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, bytes};
 use temper_protocol_temper_dir as method;
 

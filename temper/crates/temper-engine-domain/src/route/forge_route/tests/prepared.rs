@@ -3,6 +3,7 @@ use super::super::{ChangeOrigin, forge, forge_change as change, tasks};
 use super::{SHA1, SHA256, change_start_fixture, restore_forge, task_change_row, turn_project};
 use alloc::boxed::Box;
 use forge::settings::{SizedValue, Stock, Value};
+use jig_domain_core::test_access;
 use jig_domain_link::{JobBound, JobKind};
 use skein_lib::Duration;
 use temper_protocol_worker_wire::v1::{self, Record};
@@ -31,7 +32,7 @@ fn prepared_change_uses_parameter_21_and_head_job_pins() {
         Stock { kind: 3, scope: 0, number: 2, value: SizedValue { size: 4, value: Value::Charter(1) } },
     ]));
     domain.config.head_kind = Some(HEAD_BOUND);
-    let terms = domain.engine.core().tasks.delegation(task).unwrap();
+    let terms = test_access::core(&domain.engine).tasks.delegation(task).unwrap();
     let origin = ChangeOrigin { authority: terms.authority, tasks_left: 10, source: None };
     let change = crate::ChangeCall::words(b"Land the goal\nIts summary".as_slice().into(), None);
     let adopted = domain.forge.repository(repository).unwrap();

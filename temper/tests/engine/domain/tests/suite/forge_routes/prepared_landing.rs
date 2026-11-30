@@ -2,6 +2,7 @@
 use super::goal_branch::{branch_tip, goal_request};
 use super::light_rules::change_row;
 use super::*;
+use jig_domain_core::test_access;
 use skein_forge::api::{Error, Read};
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
@@ -83,7 +84,7 @@ pub(super) fn made(
 }
 
 pub(super) fn head_delegate(world: &World, goal: &engine::Assignment, source: &[u8]) -> engine::Delegate {
-    let terms = world.root.core().tasks.delegation(goal.task).expect("goal can delegate");
+    let terms = test_access::core(world.root.test_engine()).tasks.delegation(goal.task).expect("goal can delegate");
     let origin = engine::ChangeOrigin::plain(terms.authority, terms.tasks_left);
     let change = engine::ChangeCall::words(b"Land the goal".as_slice().into(), None);
     let key = Key::Forge(forge_top::Key::Repository(forge_world::REPO));

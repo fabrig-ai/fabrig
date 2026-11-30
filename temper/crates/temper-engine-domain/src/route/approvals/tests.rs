@@ -12,7 +12,7 @@ use skein_lib::{Queue, Wall};
 fn fixture_roster(domain: &Domain, scope: u32) -> jig_domain_contract::settings::Roster {
     use jig_domain_contract::settings::{Member, PartyKind, Roster};
     let mut members = List::uncapped();
-    let people = &domain.engine.core().people;
+    let people = &test_access::core(&domain.engine).people;
     for member in people.project_members(scope).unwrap_or_default() {
         let identity = people.identity(member.person).unwrap();
         let kind = match people.kind(member.person).unwrap() {
@@ -28,7 +28,7 @@ fn fixture_roster(domain: &Domain, scope: u32) -> jig_domain_contract::settings:
 
 fn fixture_members(domain: &Domain) -> List<Member> {
     let mut members = List::uncapped();
-    let people = &domain.engine.core().people;
+    let people = &test_access::core(&domain.engine).people;
     for member in people.project_members(1).unwrap_or_default() {
         let identity = people.identity(member.person).unwrap();
         members
@@ -154,13 +154,13 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
     for tracked in [None, Some(1)] {
         let (domain, env, task) =
             crate::tests::live_task(tracked, jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 });
-        let parent = domain.engine.core().tasks.task(task).unwrap().clone();
+        let parent = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
         let mut child = parent.clone();
         child.number = task + 1;
         child.depth = 1;
         child.requester = jig_domain_tasks::Party::Task(task);
         child.tracked = None;
-        let funding = *domain.engine.core().tasks.funding(parent.funder).unwrap();
+        let funding = *test_access::core(&domain.engine).tasks.funding(parent.funder).unwrap();
         let child_task = child.number;
         let records = [
             crate::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ledger(funding))),

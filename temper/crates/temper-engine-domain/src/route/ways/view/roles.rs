@@ -2,8 +2,8 @@
 use super::super::super::forge_route::{ASKING_TEMPLATE, DRAFTING_TEMPLATE, STATUS_CHARTER};
 use crate::{Domain, ways};
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_people::Kind;
-use jig_domain_people::TemplateExecutor;
+use jig_domain_core_vocabulary::people::Kind;
+use jig_domain_core_vocabulary::people::TemplateExecutor;
 use skein_lib::List;
 use temper_engine_domain_forge::settings;
 use temper_engine_domain_translate::project_ways;

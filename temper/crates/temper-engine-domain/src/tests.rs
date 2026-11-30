@@ -138,7 +138,7 @@ fn a_sign_in_cap_routes_from_the_party_input_to_the_core() {
             until: Some(cap),
         }),
     );
-    assert_eq!(domain.engine.core().people.next_wall_expiry(), Some(cap));
+    assert_eq!(test_access::core(&domain.engine).people.next_wall_expiry(), Some(cap));
 }
 
 #[test]
@@ -733,7 +733,7 @@ pub(crate) fn restore_people(
 }
 
 pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32>, attempt: u64, placement: Token) {
-    if let Some(row) = domain.engine.core().tasks.task(task) {
+    if let Some(row) = test_access::core(&domain.engine).tasks.task(task) {
         let facts = crate::link::Run {
             attempt,
             project: row.project,
@@ -780,17 +780,17 @@ pub(crate) fn place_core_run_proof(
 /// A fixture that writes directly to the tasks child bypasses the connector port.
 /// Supply the live procedure facts (and the fences of callbacks it will invoke).
 pub(crate) fn fixture_procedures(domain: &mut Domain) {
-    for row in domain.engine.core().tasks.view_tasks() {
+    for row in test_access::core(&domain.engine).tasks.view_tasks() {
         fixture_procedure(domain, row.number);
     }
 }
 
 pub(crate) fn fixture_procedure(domain: &mut Domain, task: u64) {
-    let Some(context) = domain.engine.core().tasks.run_context(task) else { return };
+    let Some(context) = test_access::core(&domain.engine).tasks.run_context(task) else { return };
     if let jig_domain_tasks::Executor::Procedure { connector, .. } = context.executor
         && connector == domain.config.forge_connector
     {
-        if let Some((connector, code, step)) = domain.engine.core().tasks.procedure_due(task) {
+        if let Some((connector, code, step)) = test_access::core(&domain.engine).tasks.procedure_due(task) {
             domain.forge.offer_procedure_step(connector, code, step, context);
         } else {
             if let Some((_, _, step)) = domain.forge.offered_step(task) {

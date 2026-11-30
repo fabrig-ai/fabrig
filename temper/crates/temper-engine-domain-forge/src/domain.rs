@@ -5087,7 +5087,7 @@ fn failed_delegate_words(
     for part in tail {
         tail_bytes = tail_bytes.checked_add(part.len()).expect("bounded recovery words");
     }
-    let bound = skein_lib::usize_of(jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+    let bound = skein_lib::usize_of(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len()).expect("bounded delegate account");
@@ -5128,7 +5128,7 @@ fn cancelled_delegate_words(kind: change::Delegate, child: u64, words: &[u8]) ->
     }
     Some(crate::text::fit(
         &account.finish(),
-        usize::try_from(jig_domain_tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
+        usize::try_from(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
         b"...",
     ))
 }
@@ -5191,7 +5191,7 @@ fn producer_result(row: &mut ChangeRow, no_change: bool, failed: bool, words: &[
     row.producer_failure = if (failed && !words.is_empty()) || (no_change && held_producing) {
         Some(crate::text::fit(
             words,
-            usize::try_from(jig_domain_tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
+            usize::try_from(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
             b"...",
         ))
     } else {

@@ -184,7 +184,7 @@ pub(crate) fn source_show(
     json: bool,
 ) -> (crate::jig::Printed, skein_lib::List<u64>) {
     let (engine, limits, row) = source_task(words);
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let mut root = super::signed_in(super::PARTY);
     root.limits.tools = *tools;
     let argv = if json { &["task", "show", "1", "--json"][..] } else { &["task", "show", "1"][..] };

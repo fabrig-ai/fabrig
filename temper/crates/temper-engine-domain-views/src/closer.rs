@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use forge::closer_words::{append_ending, branch_reason};
 use forge::routing::{append, decimal};
 use jig_domain_contract::ops::{DueReason, GoalContext};
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_closer as c;

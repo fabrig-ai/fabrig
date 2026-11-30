@@ -53,8 +53,9 @@ pub(crate) fn call(
     let read = match address {
         Address::Ways => {
             let party = match caller {
-                jig_domain_tasks::Party::Person(party) => party,
-                jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
+                jig_domain_core_vocabulary::tasks::Party::Person(party) => party,
+                jig_domain_core_vocabulary::tasks::Party::Task(_)
+                | jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
                     deliver(env, decision, to, line, from, SeeAnswer::Unknown);
                     return;
                 }

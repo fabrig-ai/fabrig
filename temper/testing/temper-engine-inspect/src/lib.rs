@@ -3,6 +3,7 @@ mod landings;
 mod tables;
 mod waits;
 
+use jig_domain_core::test_access;
 pub use tables::check_room_census;
 
 use jig_domain_tasks as tasks;
@@ -54,7 +55,7 @@ pub const KINDS: &[&str] = &[
 /// The root's forge waits and tables, using its task arena for ownership and prepare jobs.
 pub fn inspect(root: &Domain, into: &mut Inspection) {
     let view = View::new(root.forge(), Some(root));
-    landings::inspect(&view, into, |task| root.tasks().procedure_due(task).is_some());
+    landings::inspect(&view, into, |task| test_access::core(root.test_engine()).tasks.procedure_due(task).is_some());
     waits::inspect(&view, into);
     tables::inspect(&view, into);
 }
@@ -108,7 +109,10 @@ impl<'a> View<'a> {
 
     fn ended(&self, task: u64) -> bool {
         if let Some(root) = self.root {
-            return root.tasks().task(task).is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_)));
+            return test_access::core(root.test_engine())
+                .tasks
+                .task(task)
+                .is_none_or(|row| matches!(row.phase, tasks::Phase::Ended(_)));
         }
         if let Some(row) = self.forge.landing(task) {
             return landing_ended(&row.landing.phase);
@@ -122,10 +126,10 @@ impl<'a> View<'a> {
 
     fn prepare(&self, row: &forge::LandingRow) -> Vec<Wake> {
         if let Some(root) = self.root
-            && let Some(task) = root.tasks().task(row.landing.task)
+            && let Some(task) = test_access::core(root.test_engine()).tasks.task(row.landing.task)
         {
             for child in task.delegates.iter().rev() {
-                if let Some(child) = root.tasks().task(*child)
+                if let Some(child) = test_access::core(root.test_engine()).tasks.task(*child)
                     && child.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
                     && !matches!(child.phase, tasks::Phase::Ended(_))
                 {
@@ -161,7 +165,7 @@ impl<'a> View<'a> {
         }
         // A gather refused client admission retains its read-line timer even
         // after its merge write ended and before another call is admitted.
-        if self.root.is_none_or(|root| root.tasks().procedure_due(task).is_some())
+        if self.root.is_none_or(|root| test_access::core(root.test_engine()).tasks.procedure_due(task).is_some())
             && let Some(at) = self.forge.inspection_landing_read_retry(task)
         {
             wakes.push(Wake::Timer(at));
@@ -186,7 +190,7 @@ impl<'a> View<'a> {
 
     fn answerer(&self, task: u64) -> Wake {
         if let Some(root) = self.root
-            && let Some(row) = root.tasks().task(task)
+            && let Some(row) = test_access::core(root.test_engine()).tasks.task(task)
             && let tasks::Party::Task(requester) = row.requester
         {
             return self.waiter(requester);

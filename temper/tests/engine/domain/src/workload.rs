@@ -1,5 +1,6 @@
 //! Seeded goals over the forge-route world (`temper/docs/design/testing/workloads.md`, 4.1).
 
+use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet};
 
 use jig_domain_core as core;
@@ -1055,7 +1056,10 @@ impl Driver {
                                     verdict.status == temper_engine_domain_forge_change::Status::Passed
                                         && Some(verdict.head) == row.change.last_head
                                 })
-                        }) && self.world.root.tasks().procedure_due(number).is_none())
+                        }) && test_access::core(self.world.root.test_engine())
+                            .tasks
+                            .procedure_due(number)
+                            .is_none())
                 })
             });
             if ready {

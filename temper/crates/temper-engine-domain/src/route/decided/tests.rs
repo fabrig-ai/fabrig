@@ -1,11 +1,12 @@
 use super::{person, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{AncestorContext, ChatContext};
+use jig_domain_core::test_access;
 
 #[test]
 fn a_chat_requested_changes_delegate_does_not_decide_for_the_chats_person() {
     let (domain, _, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
-    let mut caller = domain.engine.core().tasks.run_context(task).expect("caller facts");
+    let mut caller = test_access::core(&domain.engine).tasks.run_context(task).expect("caller facts");
     let forge = domain.config.forge_connector;
     let change = task + 1;
     let chat = task + 2;

@@ -6,7 +6,7 @@ use jig_domain_core::{
     engine::{self, application},
     reads::{Answer, ApplicationFacts, Cursor, Read, Reader},
 };
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::{Decimal, List, ReplyTo, Token};
 
 const MOST: u32 = 8;

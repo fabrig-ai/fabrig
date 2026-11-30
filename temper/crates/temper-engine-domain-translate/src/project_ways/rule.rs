@@ -12,7 +12,7 @@ pub fn rule_card(
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    reader: jig_domain_people::Kind,
+    reader: jig_domain_core_vocabulary::people::Kind,
     kind: u32,
     number: u32,
 ) -> ways::View {

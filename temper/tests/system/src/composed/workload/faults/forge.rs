@@ -1,6 +1,7 @@
 //! Forge faults on the composed world's forge calls (temper/docs/design/testing/composed-catalogue.md, 2).
 use super::{Faults, World, forge_faults as kinds, stale};
 use crate::composed::{Key, engine, tasks};
+use jig_domain_core::test_access;
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
 use skein_lib::{Duration, Env, Time, Token, Wall};
@@ -65,7 +66,7 @@ impl World {
                     return Some(&goal.name);
                 }
             }
-            let row = self.root.tasks().task(task)?;
+            let row = test_access::core(self.root.test_engine()).tasks.task(task)?;
             let tasks::Party::Task(parent) = row.requester else { return None };
             task = parent;
         }
@@ -496,7 +497,7 @@ impl World {
             })
             .map(|row| row.landing.task);
         let Some(task) = cleanup else { return };
-        let Some(row) = self.root.tasks().task(task) else { return };
+        let Some(row) = test_access::core(self.root.test_engine()).tasks.task(task) else { return };
         let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } = &row.phase else { return };
         let tasks::HoldSource::Account { words, .. } = source.as_ref() else { return };
         if !words.strip_prefix(b"cleanup: ").is_some_and(|account| account.starts_with(close_protected)) {
@@ -775,7 +776,7 @@ impl World {
         self.stop_close_refusal(f);
         self.release_restored_close(f);
         if let Some(task) = f.stale_release
-            && let Some(row) = self.root.tasks().task(task)
+            && let Some(row) = test_access::core(self.root.test_engine()).tasks.task(task)
             && matches!(row.phase, tasks::Phase::Held { .. })
         {
             let revision = row.revisions.hold;

@@ -10,9 +10,7 @@ publish.workspace = true
 [dependencies]
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
-jig-domain-people.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-tasks.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 temper-protocol-ways.workspace = true
 temper-protocol-reaches.workspace = true
@@ -21,6 +19,8 @@ temper-engine-domain-forge-vocabulary.workspace = true
 temper-engine-domain-forge-change.workspace = true
 
 [dev-dependencies]
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
 temper-engine-step-kit.workspace = true
 jig-test-profile.workspace = true
 

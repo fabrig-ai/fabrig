@@ -1,7 +1,7 @@
 //! The owner's act waits for the store's terminal (temper/docs/design/protocol/checkpoints.md, 3).
 use super::{Domain, applications};
 use crate::{CheckpointWhy, Checkpointed};
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_lib::{Map, Token};
 
 type Answer = Result<Checkpointed, CheckpointWhy>;

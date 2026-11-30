@@ -5,8 +5,8 @@ use skein_lib::List;
 use temper_protocol_temper_dir as dir;
 
 use forge::change_way::{ChangeShare, ChangeWay, LandingCombine, WayCharter, WayGate, WayPathRule, WayRequirements};
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{Charter, ProjectCharter, ProjectCharters};
-use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_ways::Combine;

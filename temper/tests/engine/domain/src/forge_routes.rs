@@ -5,6 +5,7 @@ use crate::journal_limits as journal;
 use jig_domain_authority as authority;
 use jig_domain_core::documents;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -2710,7 +2711,8 @@ impl World {
         for _ in 0..self.env.limits.tasks.tasks {
             if (self.forge_resume_on_tick && self.root.forge_work_ready())
                 || self.events.iter().any(|event| matches!(event, engine::Event::Released(_)))
-                || self.root.core().due(self.env.now, self.env.wall) != Some(jig_domain_core::Timer::Activate)
+                || test_access::core(self.root.test_engine()).due(self.env.now, self.env.wall)
+                    != Some(jig_domain_core::Timer::Activate)
             {
                 break;
             }
@@ -3926,7 +3928,10 @@ impl World {
         self.check_ends()?;
         // A surviving job can use its link again only after the new engine
         // has adopted the worker's hello, not merely opened its store.
-        if self.auto_prepare && self.root.ready() && self.root.core().fleet.channel_worker(Token::new(7)).is_some() {
+        if self.auto_prepare
+            && self.root.ready()
+            && test_access::core(self.root.test_engine()).fleet.channel_worker(Token::new(7)).is_some()
+        {
             self.complete_prepare();
         }
         Ok(())

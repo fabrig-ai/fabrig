@@ -4,6 +4,7 @@ use jig_domain_contract::{
     ops::{Act, Actor, MessageKind, Op},
     requests::ApplicationScope,
 };
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
@@ -102,7 +103,10 @@ fn park_after_reply(world: &mut World, run: &engine::Assignment, words: &[u8], e
             return;
         }
     }
-    panic!("holder did not park: {:?}", world.root.tasks().task(run.task).map(|row| &row.phase));
+    panic!(
+        "holder did not park: {:?}",
+        test_access::core(world.root.test_engine()).tasks.task(run.task).map(|row| &row.phase)
+    );
 }
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
@@ -383,7 +387,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
         assert_eq!(answer_source, source);
         assert!(ignored.is_empty());
         assert_eq!(live_task(&world, task).scope, Some(tasks::CharterRef::Project(charter.into())));
-        let work = world.root.core().work(task).expect("chat record");
+        let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
         assert_eq!((work.name.as_ref(), work.revision, &work.source), (b"chat".as_slice(), revision, &source));
         let [recipe] = work.recipes.as_ref() else { panic!("no landing exit: only the chat is recorded") };
         assert_eq!(recipe.name.as_ref(), b"chat");
@@ -410,7 +414,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
 fn a_project_without_a_chat_charter_can_offer_ways_but_cannot_start_the_chat() {
     let mut world = installed();
     assert!(matches!(ways(&mut world).state, WorkWaysState::Own { .. }));
-    let project = world.root.core().project_name(PROJECT).expect("the test project is named");
+    let project = test_access::core(world.root.test_engine()).project_name(PROJECT).expect("the test project is named");
     let words = format!(
         "{project}'s ways hold no chat charter: .temper/charters/chat.md; temper ctl charter copy chat writes the stock's"
     );
@@ -471,7 +475,7 @@ fn accept_refuses_the_changed_recipe_and_reoffers_the_same_checked_commit() {
     let latest = publish(&mut world, &[(EXIT_FILE, edited.as_bytes())], false);
     assert!(latest.number > revision);
     host_stock(&mut world);
-    let work = world.root.core().work(task).unwrap();
+    let work = test_access::core(world.root.test_engine()).work(task).unwrap();
     assert_eq!(work.revision, revision);
     assert_eq!(work.recipes.len(), 1);
     let request = accept_request(task, 1);
@@ -807,7 +811,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
     let latest = publish(&mut world, &[(EXIT_FILE, revised.as_bytes())], false);
     assert!(latest.number > first_revision);
     assert_eq!(
-        world.root.core().work(task).expect("chat work").revision,
+        test_access::core(world.root.test_engine()).work(task).expect("chat work").revision,
         first_revision,
         "the chat itself has not moved"
     );
@@ -868,7 +872,8 @@ fn seed_stock_pair(world: &mut World, task: u64) {
     const KEPT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\nlanding = { ci = true, up_to_date = true, approvals = [] }";
     world.drain_cut();
     let mut row = live_task(world, task).clone();
-    let mut work = world.root.tasks().work_record(task).expect("chat work record").clone();
+    let mut work =
+        test_access::core(world.root.test_engine()).tasks.work_record(task).expect("chat work record").clone();
     row.recipe = Some(PAIR.into());
     work.start = PAIR.into();
     work.recipes.name = PAIR.into();
@@ -1097,7 +1102,7 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     assert_eq!(ways(&mut world).state, WorkWaysState::Stock);
     let (task, source, _) = started(start(&mut world, 181, chat_request()), b"chat");
     assert!(source.starts_with(b"stock at temper-engine "));
-    let work = world.root.core().work(task).expect("chat record");
+    let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
     assert_eq!((work.name.as_ref(), &work.source, work.revision), (b"chat".as_slice(), &source, 0));
     let run = first_turn(&mut world, task);
     let [item] = run.workspace.repositories.as_ref() else { panic!("one home") };
@@ -1226,9 +1231,8 @@ fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit
             .find(|run| {
                 run.task != task
                     && !reviewed.contains(&run.task)
-                    && world
-                        .root
-                        .tasks()
+                    && test_access::core(world.root.test_engine())
+                        .tasks
                         .task(run.task)
                         .is_some_and(|row| matches!(row.contract, tasks::Contract::Verdict { .. }))
             })
@@ -1253,7 +1257,7 @@ fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit
         copy(world, task).due.is_some(),
         "stuck change: {:?}; task {:?}",
         world.store.change(change).map(|row| (row.change.state, row.effect, row.effect_account, row.pending)),
-        world.root.tasks().task(change).map(|row| (&row.phase, row.due_reason))
+        test_access::core(world.root.test_engine()).tasks.task(change).map(|row| (&row.phase, row.due_reason))
     );
 }
 
@@ -1394,12 +1398,12 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     }
     let [job] = world.jobs.as_slice() else {
         let delegate = world.store.change(change).and_then(|row| row.delegate);
-        let job = delegate.and_then(|(job, _)| world.root.tasks().task(job));
+        let core = test_access::core(world.root.test_engine());
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            job.map(|row| (&row.phase, &row.invalid_result)),
-            world.root.core().fleet.channel_worker(capable),
-            delegate.and_then(|(job, _)| world.root.core().fleet.job_refusal(Token::new(job), bound))
+            delegate.and_then(|(job, _)| core.tasks.task(job)).map(|row| (&row.phase, &row.invalid_result)),
+            core.fleet.channel_worker(capable),
+            delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
         );
     };
     assert_eq!(job.kind, bound.kind);
@@ -1500,11 +1504,11 @@ fn chat_request() -> StartWork {
 }
 
 fn ordinary_start(world: &mut World, key: u8) -> u64 {
-    let before = world.root.tasks().view_tasks().len();
+    let before = test_access::core(world.root.test_engine()).tasks.view_tasks().len();
     let ask = adoption_chat(world);
     review_person(world, key, ask);
     world.until(Until::Ready);
-    let live = world.root.tasks().view_tasks();
+    let live = test_access::core(world.root.test_engine()).tasks.view_tasks();
     assert_eq!(live.len(), before + 1, "ordinary chat starts");
     live.last().expect("new ordinary chat").number
 }
@@ -1525,7 +1529,7 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
     assert!(world.root.forge().copy(second).is_none(), "the admitted recipe counts before its refs exist");
     let holders = world.root.forge().copy_holders(PROJECT, world.env.limits.forge.name_bytes);
     assert!(holders.iter().any(|holder| holder.task == second && holder.phase == tasks::Phase::Waiting));
-    let before = world.root.tasks().view_tasks();
+    let before = test_access::core(world.root.test_engine()).tasks.view_tasks();
     let writes = world.writes.len();
     let response = start(&mut world, 196, chat_request());
     assert_eq!(
@@ -1536,7 +1540,7 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
                 .into_boxed_slice(),
         })
     );
-    assert_eq!(world.root.tasks().view_tasks(), before, "the refusal makes no task");
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.view_tasks(), before, "the refusal makes no task");
     assert_eq!(world.writes.len(), writes, "the refusal makes no ref");
     ordinary_start(&mut world, 197);
     world.close();
@@ -1724,9 +1728,8 @@ fn held_chat() -> (World, u64, u64, u64) {
             .find(|run| {
                 run.task != holder
                     && !reviewed.contains(&run.task)
-                    && world
-                        .root
-                        .tasks()
+                    && test_access::core(world.root.test_engine())
+                        .tasks
                         .task(run.task)
                         .is_some_and(|row| matches!(row.contract, tasks::Contract::Verdict { .. }))
             })

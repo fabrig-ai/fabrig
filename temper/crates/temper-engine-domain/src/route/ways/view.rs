@@ -3,7 +3,7 @@
 use crate::{Decision, Domain, ForgeReadAnswer, Limits, ways};
 use alloc::boxed::Box;
 use jig_domain_core::{documents, reads};
-use jig_domain_people::Proposer;
+use jig_domain_core_vocabulary::people::Proposer;
 use skein_lib::{Decimal, Env, List, ReplyTo, Token, bytes};
 use temper_engine_domain_forge::settings;
 
@@ -17,7 +17,7 @@ use address::Address;
 pub(crate) struct Flight {
     project: u32,
     party: u64,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     reply: Token,
     proposer: Proposer,
     number: u64,
@@ -59,7 +59,7 @@ pub(crate) fn read_as(
     project: u32,
     line: Box<[u8]>,
     party: u64,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
 ) {
     let Some(facts) = super::page_reads::project(domain, env, decision, party, project) else {
         super::super::emit(
@@ -143,7 +143,7 @@ fn way(
     domain: &Domain,
     project: u32,
     facts: &reads::ProjectFacts,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     name: &[u8],
 ) -> ways::View {
     let document = super::document(domain, project, facts, kind);
@@ -164,7 +164,7 @@ fn path(
     domain: &Domain,
     project: u32,
     facts: &reads::ProjectFacts,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     name: &[u8],
     branch: Option<&[u8]>,
 ) -> ways::View {

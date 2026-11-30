@@ -4,6 +4,7 @@ use crate::{
     Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest, Work,
 };
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, ReplyTo, Token, Wall};
@@ -172,7 +173,7 @@ impl World {
     }
 
     fn amend(&mut self, number: u64, words: &[u8]) -> Update {
-        let row = self.root.engine.core().tasks.task(number).unwrap();
+        let row = test_access::core(&self.root.engine).tasks.task(number).unwrap();
         let spec = tasks::Spec { words: words.into(), ..row.spec.clone() };
         self.task(tasks::Event::Amend {
             reads_project: true,

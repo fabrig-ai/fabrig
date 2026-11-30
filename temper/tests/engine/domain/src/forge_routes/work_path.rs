@@ -1,6 +1,7 @@
 //! Inspection of the bound work recipe and the project's path in domain worlds.
 use super::World;
 use jig_domain_contract::parts::WorkspacePolicy;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     Core,
     documents::Text,
@@ -15,9 +16,9 @@ use temper_engine_domain_translate::project_ways;
 impl World {
     #[must_use]
     pub fn work_path(&self, root: u64, party: u64, repository: Option<&[u8]>) -> Option<ways::Path> {
-        let core = self.root.core();
+        let core = test_access::core(self.root.test_engine());
         let forge = self.root.forge();
-        let work = self.root.tasks().work_record(root)?;
+        let work = test_access::core(self.root.test_engine()).tasks.work_record(root)?;
         if work.root != root {
             return None;
         }

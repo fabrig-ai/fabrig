@@ -1,6 +1,7 @@
 //! Approval settings and waits require known forge people (temper/docs/design/domain/forge/change/gates.md, 2 and 3, and temper/docs/design/domain/forge/change/questions.md, 2).
 use super::*;
 use jig_domain_core::settings as s;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge::settings;
 use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
 
@@ -1582,7 +1583,7 @@ fn a_counted_signer_keeps_their_name_after_leaving_the_project() {
     let row = after_review.rows.iter().find(|row| row.task == change).expect("one of two approvals is short");
     assert_eq!(row.counted, 1);
     let [signer] = row.signed.as_ref() else { panic!("one counted signer") };
-    let identity = world.root.core().people.identity(signer.person).expect("counted person");
+    let identity = test_access::core(world.root.test_engine()).people.identity(signer.person).expect("counted person");
     let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
     assert!(!name.is_empty());
     assert_eq!(signer.name.as_ref(), skein_lib::bytes::utf8_prefix(name, 64));
@@ -1590,9 +1591,7 @@ fn a_counted_signer_keeps_their_name_after_leaving_the_project() {
     // Keep the head's existing review facts until the new roster's forge reads return.
     world.held_reads = Some(Vec::new());
     world.hold_reads_at_any_step = true;
-    let holdings = world
-        .root
-        .core()
+    let holdings = test_access::core(world.root.test_engine())
         .people
         .project_members(1)
         .unwrap()
@@ -1620,7 +1619,7 @@ fn a_counted_signer_keeps_their_name_after_leaving_the_project() {
         kinds: Box::new([]),
     }));
     settle(&mut world);
-    assert_eq!(world.root.core().people.role(signer.person, 1), None);
+    assert_eq!(test_access::core(world.root.test_engine()).people.role(signer.person, 1), None);
     let watcher = Token::new(409);
     watch_approvals(&mut world, watcher);
     let after = approvals_of(&world, watcher);

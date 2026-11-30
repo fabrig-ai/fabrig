@@ -1,5 +1,6 @@
 //! A change relays its agents' questions (temper/docs/design/domain/forge/change/questions.md, 1).
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Blocked, Route, Stands, State};
 
 const TICKS: u32 = 200;
@@ -191,7 +192,10 @@ pub(super) fn make_change(
 pub(crate) fn next_producer(world: &mut World, change: u64) -> engine::Assignment {
     for _ in 0..TICKS {
         if let Some(run) = world.assigned.iter().rev().find(|run| {
-            world.root.tasks().task(run.task).is_some_and(|task| task.requester == tasks::Party::Task(change))
+            test_access::core(world.root.test_engine())
+                .tasks
+                .task(run.task)
+                .is_some_and(|task| task.requester == tasks::Party::Task(change))
         }) {
             return run.clone();
         }
@@ -1305,7 +1309,7 @@ fn a_pending_change_into_another_repository_does_not_hold_an_answer() {
 
 fn assert_pending_dependency(world: &World, change: u64, dependency: u64) {
     assert_eq!(live_task(world, change).waiting_on.as_ref(), &[dependency]);
-    assert!(world.root.tasks().task(dependency).is_some());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(dependency).is_some());
     assert!(!matches!(live_task(world, dependency).phase, tasks::Phase::Ended(_) | tasks::Phase::Closing(_)));
     assert_eq!(world.merges, 0);
 }

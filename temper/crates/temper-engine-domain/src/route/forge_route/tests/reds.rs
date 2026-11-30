@@ -44,8 +44,8 @@ fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
     env.limits.tasks.depth = 3;
     test_access::core_mut(&mut domain.engine).proofs = skein_lib::Map::with_capacity(TASK_ROOM);
     domain.claimed_runs = skein_lib::Map::with_capacity(TASK_ROOM);
-    let template = domain.engine.core().tasks.task(context.task).unwrap().clone();
-    let ledger = *domain.engine.core().tasks.funding(template.funder).unwrap();
+    let template = test_access::core(&domain.engine).tasks.task(context.task).unwrap().clone();
+    let ledger = *test_access::core(&domain.engine).tasks.funding(template.funder).unwrap();
     super::reset_tasks_for_restore(&mut domain, &env, 7);
     for (number, parent, depth) in [
         (7, None, 0),
@@ -66,17 +66,17 @@ fn fixture(base: &[u8]) -> (Domain, Env<Limits>) {
         }
         task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });
         assert!(
-            domain.engine.core().tasks.task(number).is_some(),
+            test_access::core(&domain.engine).tasks.task(number).is_some(),
             "task {number}: {:?}",
-            domain.engine.core().tasks.restore_failure()
+            test_access::core(&domain.engine).tasks.restore_failure()
         );
         proof(&mut domain, number);
     }
     task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
     task_event(&mut domain, &env, tasks::Event::Check);
-    assert_eq!(domain.engine.core().tasks.restore_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
     task_event(&mut domain, &env, tasks::Event::Restored);
-    assert_eq!(domain.engine.core().tasks.restore_failure(), None);
+    assert_eq!(test_access::core(&domain.engine).tasks.restore_failure(), None);
     hold(&mut domain, &env, 7, b"temper/8/g7");
     hold(&mut domain, &env, 8, b"temper/8/g8");
     for (goal, key, byte) in [(7, b"z", 3), (8, b"a", 8), (7, b"a", 4)] {
@@ -137,7 +137,7 @@ fn a_main_branch_holder_does_not_supply_goal_reds() {
 }
 
 fn context_of(domain: &Domain, task: u64) -> Box<tasks::RunContext> {
-    domain.engine.core().tasks.run_context(task).expect("the test owns the calling task")
+    test_access::core(&domain.engine).tasks.run_context(task).expect("the test owns the calling task")
 }
 
 fn tool_call(
@@ -181,8 +181,8 @@ fn tool_call_with_part(
         .unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let caller = jig_domain_contract::requests::Caller {
-        context: domain.engine.core().tasks.run_context(task).unwrap(),
-        delegation: domain.engine.core().tasks.delegation(task).unwrap(),
+        context: test_access::core(&domain.engine).tasks.run_context(task).unwrap(),
+        delegation: test_access::core(&domain.engine).tasks.delegation(task).unwrap(),
         project_open: true,
         tools: jig_domain_tasks::Tools(0),
         tool_families: jig_domain_core::ToolFamilies::JIG,
@@ -319,7 +319,7 @@ fn red_end_keeps_the_ended_snapshot_and_refuses_missing_and_nongoals_without_hol
                 }
             }));
         }
-        assert!(!held(domain.engine.core().tasks.task(task).unwrap()));
+        assert!(!held(test_access::core(&domain.engine).tasks.task(task).unwrap()));
     }
 }
 #[test]
@@ -351,7 +351,7 @@ fn a_red_past_the_bound_holds_the_goal_in_the_refusals_decision() {
     let crate::RedToolAnswer::Write(reply) = *reply else { panic!("write") };
     assert_eq!(reply.result, Err(forge::RedRefusal::Full { bound: 2 }));
     assert_eq!(domain.forge.reds(7).count(), 2);
-    let task = domain.engine.core().tasks.task(7).unwrap();
+    let task = test_access::core(&domain.engine).tasks.task(7).unwrap();
     let tasks::Phase::Held { source: Some(source), .. } = &task.phase else {
         panic!("held red goal: {:?}", task.phase)
     };
@@ -446,8 +446,8 @@ fn decide_report(
 ) -> Box<[crate::Write]> {
     domain.limits = env.limits;
     let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-    if domain.engine.core().current_proof(task, attempt)
-        && let Some(context) = domain.engine.core().tasks.run_context(task)
+    if test_access::core(&domain.engine).current_proof(task, attempt)
+        && let Some(context) = test_access::core(&domain.engine).tasks.run_context(task)
     {
         super::super::reds::check_results(domain, env, &mut decision, &context, attempt, results);
     }
@@ -639,7 +639,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
                     operation: tasks::Cancel { task, reason: b"ended".as_slice().into(), grace: None, message: None },
                 },
             );
-            assert!(match domain.engine.core().tasks.task(task).unwrap().phase {
+            assert!(match test_access::core(&domain.engine).tasks.task(task).unwrap().phase {
                 tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => true,
                 tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => false,
             });
@@ -650,7 +650,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
         if other {
             let mut repository = adopted(1);
             repository.provider.repository = 2;
-            repository.project = domain.engine.core().tasks.task(20).unwrap().project;
+            repository.project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
             restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
             results.tag = forge::tag(1, 2);
         }
@@ -659,7 +659,7 @@ fn reports_without_a_passed_current_run_and_matching_changes_goal_keep_no_passes
     }
 }
 fn triager(domain: &mut Domain, env: &Env<Limits>) {
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     domain.forge.keep_settings(
         &crate::route::environment_forge(env),
         1,
@@ -687,7 +687,7 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     env.limits.tasks.message_bytes = 512;
     env.limits.tasks.inbox_bytes = 2048;
     triager(&mut domain, &env);
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut results = report();
     results.flakes = Box::new([flake()]);
     let writes = decide_report(&mut domain, &env, 20, 1, results);
@@ -711,11 +711,15 @@ fn check_flakes_file_with_the_triager_and_count_silently_even_when_refused() {
     let subscription =
         domain.forge.topic_subscriber(8, &forge::Topic::Findings { project }).expect("triager subscribed");
     assert!(
-        domain.engine.core().tasks.task(8).unwrap().subscriptions.iter().any(|row| row.number == subscription.number)
+        test_access::core(&domain.engine)
+            .tasks
+            .task(8)
+            .unwrap()
+            .subscriptions
+            .iter()
+            .any(|row| row.number == subscription.number)
     );
-    let news = domain
-        .engine
-        .core()
+    let news = test_access::core(&domain.engine)
         .tasks
         .task(8)
         .unwrap()
@@ -773,7 +777,7 @@ fn report_with_two_flakes() -> crate::wire::CheckResults {
 fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
     use forge::settings::{Edit, Flakes, ProjectLanding, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
     let (mut domain, env) = fixture(b"temper/8/g7");
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let previous = domain
         .forge
         .prepare_check_flake(
@@ -827,7 +831,7 @@ fn a_project_without_flakes_keeps_red_bookkeeping_but_skips_findings() {
 fn a_full_findings_project_drops_only_the_refused_flake() {
     let (mut domain, mut env) = fixture(b"temper/8/g7");
     env.limits.forge.findings_per_project = 1;
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut results = report();
     results.flakes = Box::new([flake()]);
     decide_report(&mut domain, &env, 20, 1, results);
@@ -842,7 +846,7 @@ fn a_full_findings_project_drops_only_the_refused_flake() {
 #[expect(clippy::disallowed_macros, reason = "assertions construct expected UTF-8 words")]
 fn flake_words_cut_at_character_boundaries_and_name_unnamed_repositories_by_number() {
     let (mut domain, env) = fixture(b"temper/8/g7");
-    let project = domain.engine.core().tasks.task(20).unwrap().project;
+    let project = test_access::core(&domain.engine).tasks.task(20).unwrap().project;
     let mut repository = domain.forge.repository_tag(project, forge::tag(1, 1)).unwrap();
     repository.owner = Box::new([]);
     restore_forge(&mut domain, &env, forge::Stored::Repository(repository.clone()));

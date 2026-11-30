@@ -1,6 +1,7 @@
 //! Opened changes delegate their gates and trouble as any change (forge/change/opened.md, 5).
 use super::light_rules::change_row;
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
 const SOURCE: &[u8] = b"docs/x";
@@ -179,7 +180,7 @@ fn an_opened_change_is_not_held_during_its_forges_outage() {
         tasks::Phase::Active(tasks::Active::Idle),
         "neither the stall nor jig's news alarm may hold it"
     );
-    let waits = world.root.core().waits(task).own;
+    let waits = test_access::core(world.root.test_engine()).waits(task).own;
     let [wait] = waits.as_slice() else { panic!("one wait behind the outage: {waits:?}") };
     assert_eq!(
         (wait.kind, wait.bound, wait.since),
@@ -202,12 +203,19 @@ fn an_opened_change_is_not_held_during_its_forges_outage() {
     let expected = original.as_nanos() + world.env.wall.as_nanos() - away.as_nanos();
     let due = skein_lib::Wall::from_nanos(expected);
     for _ in 0..STEPS {
-        if world.root.core().waits(task).own.iter().any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold }) {
+        let core = test_access::core(world.root.test_engine());
+        if core.waits(task).own.iter().any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold }) {
             break;
         }
         world.tick();
     }
-    assert!(world.root.core().waits(task).own.iter().any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold }));
+    assert!(
+        test_access::core(world.root.test_engine())
+            .waits(task)
+            .own
+            .iter()
+            .any(|w| w.bound == Bound::At { at: due, then: AtBound::Hold })
+    );
     world.advance_to(Time::from_nanos(expected - 1));
     assert!(!matches!(live_task(&world, task).phase, tasks::Phase::Held { .. }));
     // Let the world's next tick land on the exact bound.

@@ -48,7 +48,7 @@ pub(crate) fn request_load(
             crate::CoreRange::Deployment
             | crate::CoreRange::RequesterWord { .. }
             | crate::CoreRange::TaskResult { .. }
-            | crate::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry { .. }),
+            | crate::CoreRange::ApplicationNotes(jig_domain_core_vocabulary::notes::Range::Entry { .. }),
         ) => 1,
         Range::Core(
             crate::CoreRange::Calls
@@ -63,7 +63,8 @@ pub(crate) fn request_load(
         | Range::Census(_)
         | Range::Forge => domain.limits.loads.rows,
         Range::Core(crate::CoreRange::ApplicationNotes(
-            jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. },
+            jig_domain_core_vocabulary::notes::Range::Lines { .. }
+            | jig_domain_core_vocabulary::notes::Range::Project { .. },
         )) => domain.limits.loads.rows.min(domain.limits.notes.load_rows),
     };
     if loads::begin(&mut domain.loads, waiter, range.clone(), after, most, &mut load_out).is_none() {
@@ -315,7 +316,7 @@ pub(crate) fn observe_row(domain: &mut Domain, env: &Env<Limits>, row: &jig_doma
         domain.stop_start(crate::StartStop::Binding);
     }
     // Seed the phase comparison without replaying a lifecycle wake on restore.
-    if let Record::Tasks(jig_domain_tasks::Stored::Live(task)) = row
+    if let Record::Tasks(jig_domain_core_vocabulary::tasks::Stored::Live(task)) = row
         && let Some(phase) = crate::route::forge_route::LandingUnavailable::of(&task.phase)
     {
         domain.landing_unavailable.insert(task.number, phase).expect("one phase per restored live task");

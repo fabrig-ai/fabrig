@@ -169,7 +169,7 @@ fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::supe
         recipe: None,
         recipes: None,
         charter: None,
-        charter_scope: jig_domain_tasks::CharterScope::Project,
+        charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Agent { charter: super::STATUS_CHARTER },
         spec: tasks::Spec {
             job: None,

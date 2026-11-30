@@ -2,6 +2,7 @@
 pub(crate) mod diagnostics;
 mod lifecycle;
 use crate::{agent, calls::Caller, fixtures, forge, llm, service::ServiceHost};
+use jig_domain_core::test_access;
 use lifecycle::{Hosts, Lifecycle};
 use skein_fake_peers::llm::Observation::{Answered, Query};
 use skein_io::kernel::{Complete, Exit, ServiceSignal, Submit};
@@ -36,7 +37,7 @@ impl Proc {
     pub(crate) fn observed_engine(&self) -> Option<(u64, &jig_domain_tasks::Domain, &diagnostics::Operations)> {
         let Kind::Service(host) = &self.kind else { return None };
         let engine = host.service.as_ref()?.engine_domain()?;
-        Some((engine.revision(), engine.tasks(), &self.diagnostics))
+        Some((engine.revision(), &test_access::core(engine.test_engine()).tasks, &self.diagnostics))
     }
     pub(crate) fn code_exchanges(&self) -> usize {
         let Kind::Issuer(peer) = &self.kind else { panic!("issuer process") };

@@ -60,7 +60,7 @@ pub(super) fn read(
     layer: &'static str,
     reason: &'static str,
     error: Option<skein_forge::api::Error>,
-    findings: Box<[jig_domain_authority::Finding]>,
+    findings: Box<[jig_domain_core_vocabulary::authority::Finding]>,
 ) {
     let tool = tool(domain, key);
     let mut job = None;

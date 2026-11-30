@@ -15,7 +15,7 @@ pub fn made(
     read: Option<(&[u8], &[u8])>,
     action: DocumentAction,
     body: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Made, DocumentRefusal> {
     let (description, body) = match action {
         DocumentAction::Write => {
@@ -168,7 +168,7 @@ fn joined_append(
     before: &[u8],
     separator: &[u8],
     body: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Box<[u8]>, DocumentRefusal> {
     let size = before.len().saturating_add(separator.len());
     let mut prefix = Writer::new(size);
@@ -180,7 +180,7 @@ fn joined(
     before: &[u8],
     body: &[u8],
     after: &[u8],
-    limits: &jig_domain_notes::Limits,
+    limits: &jig_domain_core_vocabulary::notes::Limits,
 ) -> Result<Box<[u8]>, DocumentRefusal> {
     let tail = if after.is_empty() { trim_newlines(body) } else { body };
     let after = trim_newlines(after);

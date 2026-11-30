@@ -253,7 +253,7 @@ mod proposal_tests {
     use super::checked_call;
     use crate::{Call, ProposedAction, Tool};
     use alloc::boxed::Box;
-    use jig_domain_tasks as tasks;
+    use jig_domain_core_vocabulary::tasks;
 
     fn proposal_refusal(action: ProposedAction, reason: &[u8], limits: &crate::Limits) -> Option<tasks::Refusal> {
         let body = Call {

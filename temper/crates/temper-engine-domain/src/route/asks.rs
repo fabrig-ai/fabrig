@@ -10,8 +10,8 @@ use jig_domain_contract::{
     topics,
 };
 use jig_domain_core as core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 
 /// Contract cases that need root state stay here; the rest reach the forge unchanged.
 #[expect(clippy::too_many_lines, reason = "root-owned cases of the connector port, grouped by capability")]

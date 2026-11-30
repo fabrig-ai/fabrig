@@ -1,4 +1,5 @@
 //! Root inspection and the bounded-wait referee (engine-checks.md, 6).
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Time};
 use skein_world::inspect::{Inspection, Wake};
@@ -36,7 +37,7 @@ fn a_live_landing_without_a_jig_task_is_a_quiet_point_finding() {
         &world.env,
         engine::Event::Forge(Box::new(forge::Event::Restore { record: forge::Stored::Landing(row) })),
     );
-    assert!(world.root.tasks().task(task).is_none());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(task).is_none());
     assert_eq!(
         Checks::new(91).quiet_with(&world.root, world.env.now, 1, &[]),
         Err(format!(
@@ -233,17 +234,15 @@ fn a_live_prepare_job_passes_at_the_root() {
     temper_engine_inspect::inspect(&world.root, &mut inspection);
     let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {landing}")).expect("landing wait");
     assert_eq!(wait.kind, "landing: prepare");
-    let child = world
-        .root
-        .tasks()
+    let child = test_access::core(world.root.test_engine())
+        .tasks
         .task(landing)
         .expect("landing task")
         .delegates
         .iter()
         .find(|child| {
-            world
-                .root
-                .tasks()
+            test_access::core(world.root.test_engine())
+                .tasks
                 .task(**child)
                 .is_some_and(|row| row.executor == tasks::Executor::Job { kind: forge::PREPARE_KIND })
         })
@@ -511,7 +510,7 @@ fn held_branch(ended: bool) -> (World, forge::Name) {
     for record in records {
         engine::step(&mut world.root, &world.env, engine::Event::Forge(Box::new(forge::Event::Restore { record })));
     }
-    assert!(world.root.tasks().task(super::reconcile::UNMADE).is_none());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(super::reconcile::UNMADE).is_none());
     assert_eq!(world.root.forge().forge_ended(1), ended);
     (world, name)
 }
@@ -675,7 +674,9 @@ fn a_ready_change_has_no_retry_from_another_refused_train() {
 
 fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
     let (mut world, _, producer, _) = temper_engine_domain_world::forge_routes::change_world(true, 1000, None);
-    let tasks::Party::Task(change) = world.root.tasks().task(producer.task).expect("producer").requester else {
+    let tasks::Party::Task(change) =
+        test_access::core(world.root.test_engine()).tasks.task(producer.task).expect("producer").requester
+    else {
         panic!("change requester")
     };
     world.hold_reads_at_any_step = true;
@@ -721,12 +722,15 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
     world.send(event);
     for _ in 0..1000 {
         world.tick();
-        if world.root.tasks().task(producer.task).is_none() && world.root.tasks().procedure_due(change).is_some() {
+        if test_access::core(world.root.test_engine()).tasks.task(producer.task).is_none()
+            && test_access::core(world.root.test_engine()).tasks.procedure_due(change).is_some()
+        {
             break;
         }
     }
     let producer = producer.task;
-    let (connector, code, step) = world.root.tasks().procedure_due(change).expect("change gathering reads");
+    let (connector, code, step) =
+        test_access::core(world.root.test_engine()).tasks.procedure_due(change).expect("change gathering reads");
     engine::step(
         &mut world.root,
         &world.env,
@@ -738,7 +742,7 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
             decision: engine::ProcedureStep::new(engine::StepEnd::Hold(why)),
         }),
     );
-    assert!(matches!(world.root.tasks().task(change).expect("held task").phase,
+    assert!(matches!(test_access::core(world.root.test_engine()).tasks.task(change).expect("held task").phase,
         tasks::Phase::Held { why: reason, .. } if reason == why));
     // Drain the old gather while the procedure itself is held, then freeze an
     // unheld procedure beside the independently held jig task.
@@ -756,7 +760,7 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
         engine::Event::Forge(Box::new(forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) })),
     );
     world.oracle_settle();
-    assert!(matches!(world.root.tasks().task(change).expect("held task").phase,
+    assert!(matches!(test_access::core(world.root.test_engine()).tasks.task(change).expect("held task").phase,
         tasks::Phase::Held { why: reason, .. } if reason == why));
     let mut row = world.root.forge().change(change).expect("change row").clone();
     row.change.state = temper_engine_domain_forge_change::State::Producing { requested: true };
@@ -800,7 +804,10 @@ fn a_person_stopped_change_with_an_ended_producer_has_a_release_wake() {
 fn a_current_limit_account_wakes_its_change_on_raise_or_restart() {
     let (world, task) = super::forge_routes::resource_admission::limit_held_change();
     let account = world.root.inspection_limit_hold(task).expect("current limit account");
-    assert_eq!(account.revision, world.root.tasks().task(task).expect("held task").revisions.hold);
+    assert_eq!(
+        account.revision,
+        test_access::core(world.root.test_engine()).tasks.task(task).expect("held task").revisions.hold
+    );
     assert_eq!(
         change_wakes(&world, task, true),
         [Wake::Party("operator limits: forge.client.resources".into()), Wake::Party("operator restart".into())]
@@ -836,7 +843,7 @@ fn a_resource_hold_without_a_limit_account_has_no_limit_wake() {
 fn a_live_task_room_wait_names_the_tasks_that_can_free_slots() {
     let (mut world, large, _, task) = super::forge_routes::reviews::pending_large_with_alpha_and_beta(8);
     world.advance_ticks(80);
-    let row = world.root.tasks().task(task).expect("waiting change");
+    let row = test_access::core(world.root.test_engine()).tasks.task(task).expect("waiting change");
     assert_eq!(row.room_wait.map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
     let reviewer = world.root.forge().change(large).expect("reviewed change").delegate.expect("reviewer").0;
     let inspection = inspect(&world);
@@ -857,8 +864,8 @@ fn live_tasks_do_not_wake_a_change_without_a_room_wait() {
     driver.settle();
     let original = driver.root.forge().change(51).expect("change").clone();
     let producer = original.delegate.expect("live delegate").0;
-    assert!(driver.root.tasks().task(producer).is_some());
-    assert_eq!(driver.root.tasks().task(51).expect("change task").room_wait, None);
+    assert!(test_access::core(driver.root.test_engine()).tasks.task(producer).is_some());
+    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(51).expect("change task").room_wait, None);
     // Freeze a lost delegate registration, not an admission refusal. Other
     // live tasks cannot supply the missing registration's wake.
     let mut row = original.clone();
@@ -917,7 +924,7 @@ fn resource_held_making() -> (World, u64) {
     let (mut world, task) = passed_making();
     // Restore the same goal with a hold no person releases. Stop before another
     // driver tick once its making is passed over, to inspect the broken wait.
-    let mut row = world.root.tasks().task(task).expect("goal").clone();
+    let mut row = test_access::core(world.root.test_engine()).tasks.task(task).expect("goal").clone();
     row.phase = tasks::Phase::Held {
         was: tasks::Was::Active(tasks::Active::Preparing),
         why: tasks::Hold::ResourceUnavailable,
@@ -942,7 +949,7 @@ fn resource_held_making() -> (World, u64) {
     assert!(!world.root.forge().room_asked(task));
     assert!(world.root.forge().inspection_entries().is_empty());
     assert!(matches!(
-        world.root.tasks().task(task).expect("held goal").phase,
+        test_access::core(world.root.test_engine()).tasks.task(task).expect("held goal").phase,
         tasks::Phase::Held { why: tasks::Hold::ResourceUnavailable, .. }
     ));
     (world, task)
@@ -982,7 +989,10 @@ fn a_held_room_waiter_is_passed_over_not_refused() {
 fn an_unheld_room_waiter_is_refused_when_unasked_with_room_free() {
     let (mut world, _) = passed_making();
     let task = 1;
-    assert!(!matches!(world.root.tasks().task(task).expect("live first goal").phase, tasks::Phase::Held { .. }));
+    assert!(!matches!(
+        test_access::core(world.root.test_engine()).tasks.task(task).expect("live first goal").phase,
+        tasks::Phase::Held { .. }
+    ));
     // A frozen change in the line, with no ask despite the room available.
     let mut row = temper_engine_forge_world::changes::change_row();
     row.task = task;
@@ -1035,7 +1045,10 @@ fn a_follow_waiting_for_its_person_and_a_live_change_has_wakes() {
     let mut world = super::forge_routes::follow_changes::world(forge::settings::FollowStart::Owner);
     let first = follow_change(&mut world, b"First port");
     let second = follow_change(&mut world, b"Second port");
-    assert_eq!(world.root.tasks().task(second).expect("second change").waiting_on.as_ref(), &[first]);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).tasks.task(second).expect("second change").waiting_on.as_ref(),
+        &[first]
+    );
     assert_eq!(
         world.root.forge().inspection_follow_wait(first).expect("first entry").1,
         &forge::FollowState::WaitsWord
@@ -1088,7 +1101,7 @@ fn a_follow_waiting_for_a_missing_owner_has_no_live_wake() {
     let forge::settings::Edit::Set(value) = &mut setting.edit else { panic!("set follow") };
     let forge::settings::Value::Follow(follow) = &mut value.value else { panic!("follow setting") };
     let missing = u64::MAX;
-    assert!(world.root.tasks().task(missing).is_none());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(missing).is_none());
     follow.owner = forge::settings::FollowOwner::Task(missing);
     engine::step(
         &mut world.root,
@@ -1115,10 +1128,13 @@ fn held_follow_tail() -> (World, u64, u64, u64) {
     super::forge_routes::follow_changes::cancel(&mut world, ended, 167);
     world.oracle_settle();
     assert!(world.events.is_empty() && world.store.idle() && world.root.quiescent());
-    let task = world.root.tasks().task(held).expect("held change");
+    let task = test_access::core(world.root.test_engine()).tasks.task(held).expect("held change");
     assert!(matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::Dependency(id), .. } if id == ended));
     assert!(task.waiting_on.is_empty());
-    assert_eq!(world.root.tasks().task(tail).expect("tail").waiting_on.as_ref(), &[held]);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).tasks.task(tail).expect("tail").waiting_on.as_ref(),
+        &[held]
+    );
     (world, ended, held, tail)
 }
 
@@ -1169,7 +1185,7 @@ fn a_goals_change_lands_with_checks_at_every_quiet_point() {
         world.tick();
         if world.events.is_empty() && world.store.idle() && world.root.quiescent() {
             assert_eq!(checks.quiet(&world.root, world.env.now, iteration), Ok(()));
-            if world.root.tasks().task(change).is_none() {
+            if test_access::core(world.root.test_engine()).tasks.task(change).is_none() {
                 assert!(matches!(
                     kinds::change_row(&world, change).change.state,
                     temper_engine_domain_forge_change::State::Landed { .. }
@@ -1236,7 +1252,7 @@ fn ticks_and_idle_skips_visit_a_stall_bound_between_grid_points() {
         }
         let mut checks = Checks::new(71);
         assert_eq!(checks.quiet(&world.root, world.env.now, 1), Ok(()));
-        let task = world.root.tasks().task(change).expect("held change");
+        let task = test_access::core(world.root.test_engine()).tasks.task(change).expect("held change");
         assert!(
             matches!(task.phase, tasks::Phase::Held { why: tasks::Hold::Stalled, .. }),
             "skip={skip}, at={:?}, bound={bound:?}, task phase {:?}, change {:?}",
@@ -1346,7 +1362,10 @@ fn gated_dependency() -> (World, u64, Time) {
     let (world, upstream, change, _) = super::forge_routes::landing::dependency_across_trains();
     let row = world.root.forge().change(change).expect("dependent change");
     assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::Gating { .. }));
-    assert_eq!(world.root.tasks().task(change).expect("dependent task").waiting_on.as_ref(), [upstream]);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).tasks.task(change).expect("dependent task").waiting_on.as_ref(),
+        [upstream]
+    );
     assert!(world.root.forge().inspection_gates_settled(change));
     assert!(world.root.forge().inspection_change_due(change).is_some(), "the readiness poll remains armed");
     let old_bound = Time::from_nanos(row.change.since.as_nanos())
@@ -1432,7 +1451,14 @@ fn wait_for_producer(mut world: World, change: u64, child: u64, turn: bool) -> (
             && world.root.next_deadline(&world.env).is_none_or(|due| due > world.env.now)
         {
             assert!(world.root.inspection_pushing_child(child));
-            assert!(world.root.tasks().task(change).expect("owner").delegates.contains(&child));
+            assert!(
+                test_access::core(world.root.test_engine())
+                    .tasks
+                    .task(change)
+                    .expect("owner")
+                    .delegates
+                    .contains(&child)
+            );
             return (world, change, child);
         }
     }
@@ -1475,7 +1501,9 @@ fn a_ready_change_cannot_borrow_another_changes_pushing_child() {
     let inspection = inspect(&world);
     let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {change}")).expect("misplaced wait");
     assert_eq!(wait.wakes, Vec::<Wake>::new());
-    let tasks::Party::Task(owner) = world.root.tasks().task(change).expect("misplaced owner").requester else {
+    let tasks::Party::Task(owner) =
+        test_access::core(world.root.test_engine()).tasks.task(change).expect("misplaced owner").requester
+    else {
         panic!("change requester");
     };
     let finding = Checks::new(71).quiet(&world.root, world.env.now, 1).expect_err("no pushing child of this owner");
@@ -1548,12 +1576,13 @@ fn conflict_read(room_waiter: Option<u64>) -> (World, u64, Time, Time) {
     }));
     for _ in 0..1000 {
         world.tick();
-        if world.root.tasks().task(child).is_none() && world.root.forge().inspection_change_read_bound(change).is_some()
+        if test_access::core(world.root.test_engine()).tasks.task(child).is_none()
+            && world.root.forge().inspection_change_read_bound(change).is_some()
         {
             world.hold_reads_at_any_step = true;
             world.held_reads.get_or_insert_with(Vec::new);
         }
-        if world.root.tasks().task(child).is_none()
+        if test_access::core(world.root.test_engine()).tasks.task(child).is_none()
             && let Some(bound) = world.root.forge().inspection_change_read_bound(change)
             && bound.as_nanos() > old_bound.as_nanos()
             && world.events.is_empty()
@@ -1616,7 +1645,10 @@ fn room_read(own_read: bool) -> (World, u64) {
     assert!(world.root.forge().room_asked(task));
     if !own_read {
         assert!(world.root.forge().inspection_change_read_bound(source).is_some(), "the other change is reading");
-        assert!(world.root.tasks().procedure_due(task).is_none(), "the room waiter is not due");
+        assert!(
+            test_access::core(world.root.test_engine()).tasks.procedure_due(task).is_none(),
+            "the room waiter is not due"
+        );
     }
     (world, task)
 }
@@ -1649,7 +1681,10 @@ fn a_room_wait_keeps_its_in_flight_read_wake() {
 #[test]
 fn a_reserved_room_wait_keeps_its_due_procedure_wake() {
     let (world, task) = room_read(true);
-    assert!(world.root.tasks().procedure_due(task).is_some(), "reserved procedure is due");
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.procedure_due(task).is_some(),
+        "reserved procedure is due"
+    );
     let inspection = inspect(&world);
     let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {task}")).expect("room wait");
     assert!(wait.wakes.contains(&Wake::Party("root".into())), "the reserved step wakes its owner");
@@ -1815,7 +1850,7 @@ fn ended_owners_write(withdrawn: bool) -> (World, u64, u64) {
             engine::Event::Forge(Box::new(forge::Event::Committed { entry: number })),
         );
     }
-    assert!(world.root.tasks().task(task).is_none());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(task).is_none());
     assert_eq!(world.root.forge().inspection_entry_handed(number), withdrawn);
     assert!(world.root.forge().inspection_entry(number).is_some());
     assert!(world.root.forge().inspection_client().inspection_entry(number).is_none());
@@ -1976,7 +2011,7 @@ fn a_landed_change_cannot_borrow_another_tasks_restart_read() {
 
 fn checking() -> (World, u64, Time) {
     let (mut world, _, producer, _) = temper_engine_domain_world::forge_routes::change_world(true, 1000, None);
-    let task = world.root.tasks().task(producer.task).expect("producer");
+    let task = test_access::core(world.root.test_engine()).tasks.task(producer.task).expect("producer");
     let tasks::Party::Task(change) = task.requester else { panic!("change requester") };
     temper_engine_domain_world::kinds::produce(&mut world, change, &producer);
     for _ in 0..1000 {
@@ -2027,7 +2062,7 @@ fn a_quiet_point_clears_a_wait_that_has_moved_on() {
     super::forge_routes::goal_landing::status(&mut world, head, skein_fake_forge_domain::api::Check::Passed);
     for _ in 0..1000 {
         world.tick();
-        if world.root.tasks().task(change).is_none()
+        if test_access::core(world.root.test_engine()).tasks.task(change).is_none()
             && world.events.is_empty()
             && world.store.idle()
             && world.root.quiescent()
@@ -2035,7 +2070,7 @@ fn a_quiet_point_clears_a_wait_that_has_moved_on() {
             break;
         }
     }
-    assert!(world.root.tasks().task(change).is_none(), "change has landed");
+    assert!(test_access::core(world.root.test_engine()).tasks.task(change).is_none(), "change has landed");
     assert_eq!(checks.quiet(&world.root, world.env.now, 11), Ok(()));
     assert_eq!(checks.next_bound(), None);
     assert_eq!(checks.step(bound.saturating_add(Duration::from_nanos(1)), 12), Ok(()));

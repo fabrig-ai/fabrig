@@ -7,16 +7,16 @@ use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
 use jig_domain_contract::{StartProblem, Up, requests};
+use jig_domain_core::Timer;
 use jig_domain_core::engine::{self, Admit, Engine, application::FundingPeriod};
 use jig_domain_core::settings::{CatalogueModel, Setting, catalogue};
 use jig_domain_core::start::{Failure, Linked};
 #[cfg(any(test, feature = "test-access"))]
 use jig_domain_core::test_access;
-use jig_domain_core::{Core, Timer};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
 use temper_engine_domain_calendar as calendar;
 use temper_engine_domain_forge as forge;
@@ -190,7 +190,7 @@ pub struct Domain {
     pub(crate) closer_steps: Map<(u64, u64), forge_route::CloserStep>,
     pub(crate) forge_delegating: Map<(u64, u64), forge_route::ChangeStep>,
     /// One forming drains its make before admission (domain/landing-forming.md, 2).
-    pub(crate) forge_forming: Option<(u64, Option<jig_domain_tasks::Refusal>)>,
+    pub(crate) forge_forming: Option<(u64, Option<tasks::Refusal>)>,
     /// The last quiet forming pass consumes retries at or before its wall time.
     pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
@@ -393,16 +393,11 @@ impl Domain {
         &self.forge
     }
 
-    /// Jig's core, for a world to inspect between iterations.
+    /// The engine for worlds using Jig's test-only access between iterations.
+    #[cfg(feature = "test-access")]
     #[must_use]
-    pub fn core(&self) -> &Core {
-        self.engine.core()
-    }
-
-    /// The live task arena, for a world to inspect between iterations.
-    #[must_use]
-    pub fn tasks(&self) -> &tasks::Domain {
-        &self.engine.core().tasks
+    pub const fn test_engine(&self) -> &Engine {
+        &self.engine
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -1142,8 +1137,8 @@ impl Domain {
 }
 
 fn ordered_catalogue(given: &[CatalogueModel]) -> Box<[CatalogueModel]> {
-    let mut rows = List::with_capacity(jig_domain_tasks::MODELS);
-    for number in 1..=jig_domain_tasks::MODELS {
+    let mut rows = List::with_capacity(tasks::MODELS);
+    for number in 1..=tasks::MODELS {
         for row in given {
             if row.number == number {
                 rows.push(row.clone()).expect("catalogue bound");

@@ -1,6 +1,7 @@
 //! A seed replays owner changes, standing, filings, hand-offs and triage (domain/areas.md, 8).
 use crate::findings as f;
 use crate::findings::{finding_read, findings_document};
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Rng, Token};
@@ -48,7 +49,7 @@ fn roles(driver: &mut Driver, party: u64, present: bool) {
     );
 }
 fn is_live(driver: &Driver, task: u64) -> bool {
-    let Some(row) = driver.root.tasks().task(task) else { return false };
+    let Some(row) = test_access::core(driver.root.test_engine()).tasks.task(task) else { return false };
     row.project == 1
         && matches!(
             row.phase,
@@ -69,13 +70,12 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
                 None
             }
         }
-        s::AreaOwner::Charter(charter) => driver
-            .root
-            .tasks()
+        s::AreaOwner::Charter(charter) => test_access::core(driver.root.test_engine())
+            .tasks
             .view_tasks()
             .iter()
             .filter_map(|view| {
-                let row = driver.root.tasks().task(view.number)?;
+                let row = test_access::core(driver.root.test_engine()).tasks.task(view.number)?;
                 (is_live(driver, row.number)
                     && row.label == 3
                     && row.executor == tasks::Executor::Agent { charter: *charter })
@@ -84,7 +84,7 @@ fn stands(driver: &Driver, owner: &s::AreaOwner) -> Option<forge::Holder> {
             .min()
             .map(forge::Holder::Task),
         s::AreaOwner::CharterNamed(name) => {
-            let charter = driver.root.core().charter_named(name)?;
+            let charter = test_access::core(driver.root.test_engine()).charter_named(name)?;
             stands(driver, &s::AreaOwner::Charter(charter))
         }
     }
@@ -116,8 +116,8 @@ fn check(
         assert_eq!(value.row, *row);
     }
     let mut saved_news = BTreeSet::new();
-    for view in driver.root.tasks().view_tasks() {
-        let Some(task) = driver.root.tasks().task(view.number) else { continue };
+    for view in test_access::core(driver.root.test_engine()).tasks.view_tasks() {
+        let Some(task) = test_access::core(driver.root.test_engine()).tasks.task(view.number) else { continue };
         for word in &task.inbox {
             if !matches!(word.kind, tasks::MessageKind::News { .. })
                 || !heard.insert((word.number, word.hits, word.words.clone()))
@@ -215,7 +215,13 @@ pub(super) fn scenario() -> (Driver, engine::Assignment, u64, u64) {
         jig_test_profile::fixtures::Goal { budget: 1, deadline: None, priority: 1 },
     );
     ask(&mut driver, goal_ask);
-    let goal = driver.root.tasks().view_tasks().iter().find(|task| task.number != run.task).expect("goal").number;
+    let goal = test_access::core(driver.root.test_engine())
+        .tasks
+        .view_tasks()
+        .iter()
+        .find(|task| task.number != run.task)
+        .expect("goal")
+        .number;
     (driver, run, goal, party)
 }
 fn run(seed: u64) -> Replay {

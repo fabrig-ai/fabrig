@@ -25,11 +25,11 @@ use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, 
 pub(crate) use members::{Making, Member, make};
 pub(super) use offers::{catalog, ways};
 
-pub(super) type CreatingOffer = Result<jig_domain_authority::Authority, people::Refusal>;
+pub(super) type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
 
 pub(super) fn creating_offer(
     offer: Option<&CreatingOffer>,
-) -> Result<&jig_domain_authority::Authority, people::Refusal> {
+) -> Result<&jig_domain_core_vocabulary::authority::Authority, people::Refusal> {
     match offer {
         Some(Ok(authority)) => Ok(authority),
         Some(Err(why)) => Err(why.clone()),

@@ -3,6 +3,7 @@ use crate::{
     Application, ApplicationAnswer, CheckpointWhy, Checkpointed, Delivery, Domain, Event, Limits, PartyInput,
     PartyRequest, Request, StoreInput, StoreRequest,
 };
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
 
@@ -146,7 +147,10 @@ fn a_tasks_party_cannot_take_a_deployment_checkpoint() {
         jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 },
         jig_domain_tasks::Party::Person(1),
     );
-    assert_eq!(domain.engine.core().tasks.task(task).unwrap().requester, jig_domain_tasks::Party::Person(1));
+    assert_eq!(
+        test_access::core(&domain.engine).tasks.task(task).unwrap().requester,
+        jig_domain_tasks::Party::Person(1)
+    );
     crate::try_step(&mut domain, &env, ask()).unwrap();
     assert_eq!(settle(&mut domain, &env).as_ref(), [answered(Err(CheckpointWhy::NotOwner))]);
 }

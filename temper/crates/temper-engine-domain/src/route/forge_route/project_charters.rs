@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
 use jig_domain_core::engine::application;
 use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
-use jig_domain_tasks::Reasons;
+use jig_domain_core_vocabulary::tasks::Reasons;
 use skein_lib::{Env, List, bytes};
 use temper_engine_domain_ways::work::offers::source;
 use temper_protocol_temper_dir::{self as method, AgentCharter, Executor};
@@ -17,7 +17,7 @@ const WAYS_TOML: &[u8] = b".temper/ways.toml";
 #[derive(Hash, Debug)]
 pub(crate) struct Book {
     pub(crate) offered: Box<[jig_domain_core::Charter]>,
-    pub(crate) rules: jig_domain_authority::Rules,
+    pub(crate) rules: jig_domain_core_vocabulary::authority::Rules,
     sets: skein_lib::Map<(u32, u64), ProjectCharters>,
 }
 

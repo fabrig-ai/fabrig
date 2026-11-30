@@ -1,7 +1,7 @@
 //! Translate task-owned forge holdings without routing reports (domain/forge/branches.md, 1, and domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
 use forge::routing::{branch_what, hub_name, include_repository, tree_branch, write_holding};
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
@@ -206,20 +206,4 @@ impl Holdings<'_> {
         }
         Ok(())
     }
-}
-
-/// Whether `task` is in `goal`'s subtree below it: its requesters, task by
-/// task, reach `goal` (temper/docs/design/domain/forge/topics.md, 1.2).
-#[must_use]
-pub fn in_subtree(tasks: &tasks::Domain, task: &tasks::TaskRecord, goal: u64) -> bool {
-    let mut current = task;
-    for _ in 0..task.depth {
-        let tasks::Party::Task(number) = current.requester else { return false };
-        if number == goal {
-            return true;
-        }
-        let Some(parent) = tasks.task(number) else { return false };
-        current = parent;
-    }
-    false
 }

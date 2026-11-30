@@ -5,6 +5,7 @@ use jig_domain_contract::{
     ops::{MessageKind, Op},
     requests::ApplicationScope,
 };
+use jig_domain_core::test_access;
 use skein_forge::api::Read;
 use temper_protocol_worker_wire::v1 as wire;
 
@@ -188,7 +189,7 @@ fn invite_next(world: &mut World, previous: &engine::Assignment) -> engine::Assi
     }
     panic!(
         "goal {task}'s next attempt was not assigned after {outcome:?}: {:?}",
-        world.root.tasks().task(task).map(|row| &row.phase)
+        test_access::core(world.root.test_engine()).tasks.task(task).map(|row| &row.phase)
     );
 }
 
@@ -212,7 +213,7 @@ fn producer_for(world: &mut World, run: &engine::Assignment, call: u64, words: &
     let phase = row
         .as_ref()
         .and_then(|row| row.delegate)
-        .and_then(|(producer, _)| world.root.tasks().task(producer))
+        .and_then(|(producer, _)| test_access::core(world.root.test_engine()).tasks.task(producer))
         .map(|row| &row.phase);
     panic!(
         "change {change} has no producer assignment: state {:?}, delegate {:?}, phase {phase:?}",

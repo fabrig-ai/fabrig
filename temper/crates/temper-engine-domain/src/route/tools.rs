@@ -8,7 +8,7 @@ use super::{
 use alloc::boxed::Box;
 use jig_domain_contract::{ops, requests::Disposition};
 use jig_domain_core as core;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::Token;
 
 /// Resolve a read's project repository before either read is admitted.

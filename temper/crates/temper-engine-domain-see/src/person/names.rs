@@ -3,7 +3,7 @@ use super::documents;
 use crate::{SeeName, SeeNames};
 use alloc::boxed::Box;
 use jig_domain_core::reads::CharterFacts;
-use jig_domain_people::Kind;
+use jig_domain_core_vocabulary::people::Kind;
 use skein_lib::List;
 
 /// The person reads the project and its display facts in the same decision.

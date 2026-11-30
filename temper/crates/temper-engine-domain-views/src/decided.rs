@@ -1,7 +1,7 @@
 //! Task facts joined onto `decided` (temper/docs/design/client/forge/records.md, 6).
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use temper_engine_domain_forge as forge;
 
 #[must_use]

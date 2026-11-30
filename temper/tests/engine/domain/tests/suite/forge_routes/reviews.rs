@@ -1,5 +1,6 @@
 //! A change's agents read the forge at their own repository.
 use super::*;
+use jig_domain_core::test_access;
 use skein_forge::api::{Answer, Error, Read};
 
 const CHANNEL: Token = Token::new(7);
@@ -206,8 +207,9 @@ fn a_floor_review_uses_deployment_words_while_its_producer_binds() {
         Box::new([]),
     );
     world.until(Until::Ready);
-    assert_eq!(world.root.core().project_charters(PROJECT), REVISION);
-    let deployment = world.root.core().charter(4).expect("offered reviewer").policy.instructions.clone();
+    assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), REVISION);
+    let deployment =
+        test_access::core(world.root.test_engine()).charter(4).expect("offered reviewer").policy.instructions.clone();
     let (mut world, _, producer, branch) = change_world_in(world, Change::default());
     assert_eq!(producer.charter, 2);
     let task = live_task(&world, producer.task);

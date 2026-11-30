@@ -3,7 +3,7 @@ use crate::boundary::{Read, Work};
 use crate::{CoreRange, Decision, Delivery, Domain, Key, Limits, Range, Record, Request, loads};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::{Duration, Env, Id, List, Queue, Token, Wall};
 use temper_engine_domain_forge_closer as c;
 

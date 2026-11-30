@@ -3,6 +3,7 @@ use super::*;
 use engine::{
     ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeQuestions, RoleWork, Tool, WorkApproval, WorkFreshness,
 };
+use jig_domain_core::test_access;
 use temper_engine_domain::ways::RECIPE_CHANGE;
 
 #[path = "use_tools/branch_base.rs"]
@@ -52,7 +53,7 @@ fn worker(world: &mut World) {
     hello.bounds = jig_test_profile::fixtures::bounds();
     hello.bounds.turns = 800;
     hello.bounds.time = Duration::from_secs(28_800);
-    hello.bounds.spend = world.root.core().authority.rules().maximum_run_spend;
+    hello.bounds.spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     hello.bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
@@ -95,8 +96,11 @@ fn no_parameter(parameters: &[tasks::Parameter], number: u32) {
 }
 
 fn recipe_text(world: &World, task: u64, recipe: &[u8]) -> Box<[u8]> {
-    let recipe =
-        world.root.core().work(task).expect("the task is in a work").named(recipe).expect("the named recipe is kept");
+    let recipe = test_access::core(world.root.test_engine())
+        .work(task)
+        .expect("the task is in a work")
+        .named(recipe)
+        .expect("the named recipe is kept");
     bytes_parameter(&recipe.parameters, RECIPE_CHANGE).into()
 }
 
@@ -316,7 +320,7 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let (mut world, run) = nested();
     let child = delegated(&mut world, &run, 91, goal_tool(Some(b"inner"), false));
     let row = live_task(&world, child);
-    let recipe = world.root.core().work(run.task).unwrap().named(b"inner").unwrap();
+    let recipe = test_access::core(world.root.test_engine()).work(run.task).unwrap().named(b"inner").unwrap();
     assert_eq!((row.work, row.recipe.as_deref()), (run.task, Some(b"inner".as_slice())));
     assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
     assert_eq!(row.executor, live_task(&world, run.task).executor);
@@ -344,7 +348,7 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let row = live_task(&world, advisor);
     assert_eq!((row.work, row.recipe.as_deref()), (run.task, None));
     assert_eq!(row.flags, tasks::Flags::PLAIN);
-    let context = world.root.core().tasks.delegation(advisor).unwrap();
+    let context = test_access::core(world.root.test_engine()).tasks.delegation(advisor).unwrap();
     assert_eq!(context.authority.delegation.depth, 0);
     assert!(context.authority.delegation.kinds.is_empty());
     world.oracle_settle();
@@ -477,7 +481,7 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
         let task = delegated(&mut world, &role, call, tool);
         assert_eq!(live_task(&world, task).requester, tasks::Party::Task(role.task));
         assert_eq!(live_task(&world, task).work, task);
-        assert_eq!(world.root.core().work(task).unwrap().name.as_ref(), way);
+        assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().name.as_ref(), way);
     }
     world.oracle_settle();
 }
@@ -539,7 +543,7 @@ fn granted_world(default: &[u8]) -> World {
 fn assert_role_work(world: &World, role: u64, task: u64, name: &[u8]) {
     let row = live_task(world, task);
     assert_eq!((row.requester, row.work), (tasks::Party::Task(role), task));
-    let work = world.root.core().work(task).expect("a way's retained recipes");
+    let work = test_access::core(world.root.test_engine()).work(task).expect("a way's retained recipes");
     assert_eq!(work.name.as_ref(), name);
     assert!(row.recipe.as_deref().and_then(|name| work.named(name)).is_some());
 }
@@ -563,7 +567,7 @@ fn a_role_starts_its_granted_change_goal_and_default() {
         } else {
             assert!(path.is_none(), "the role's goal has recipes but lands nothing");
         }
-        let work = world.root.core().work(task).unwrap();
+        let work = test_access::core(world.root.test_engine()).work(task).unwrap();
         assert_eq!(work.revision, world.root.project_temper_revision(PROJECT).unwrap().number);
         assert!(work.source.starts_with(b"org/repo at "));
     }
@@ -641,7 +645,7 @@ contract = 'change'
     ] {
         role_refused(&mut world, &role, call, role_change(work), why);
     }
-    let producer = world.root.core().charter_named(b"reviewer").unwrap();
+    let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
     let approval = WorkApproval { role: 0, people: 1, freshness: WorkFreshness::Clean };
     let work = RoleWork { ci: Some(true), approvals: Some(Box::new([approval])), ..named_way(b"fast") };
     let task = delegated(
@@ -675,7 +679,7 @@ fn a_qualified_role_can_name_stock_without_changing_unnamed_calls() {
     let role = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: hand-it-over\n");
     let stock = delegated(&mut world, &role, 91, role_change(named_way(b"hand-it-over")));
     assert_role_work(&world, role.task, stock, b"hand-it-over");
-    let producer = world.root.core().charter_named(b"reviewer").unwrap();
+    let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
     let legacy = delegated(
         &mut world,
         &role,
@@ -687,7 +691,7 @@ fn a_qualified_role_can_name_stock_without_changing_unnamed_calls() {
             ..change(None)
         }),
     );
-    assert!(world.root.core().work(legacy).is_none());
+    assert!(test_access::core(world.root.test_engine()).work(legacy).is_none());
     let row = live_task(&world, legacy);
     no_parameter(&row.spec.parameters, forge_top::WAY_CHANGE);
     assert_eq!(bytes_parameter(&row.spec.parameters, 11), format!("{producer};;0.0").as_bytes());
@@ -736,7 +740,7 @@ fn recipe_names_are_refused_outside_a_work() {
     for (call, tool) in [(93, goal_tool(None, false)), (94, one_change(change(None)))] {
         let task = delegated(&mut world, &role, call, tool);
         assert_eq!(live_task(&world, task).requester, tasks::Party::Task(role.task));
-        assert!(world.root.core().work(task).is_none());
+        assert!(test_access::core(world.root.test_engine()).work(task).is_none());
     }
     world.oracle_settle();
 }
@@ -772,7 +776,7 @@ fn a_change_tool_uses_way_agent_models_and_can_replace_the_producer() {
 #[test]
 fn a_way_change_applies_tool_values_and_reports_an_unsupported_model() {
     let (mut world, run) = nested();
-    let producer = world.root.core().charter_named(b"reviewer").unwrap();
+    let producer = test_access::core(world.root.test_engine()).charter_named(b"reviewer").unwrap();
     let task = delegated(
         &mut world,
         &run,

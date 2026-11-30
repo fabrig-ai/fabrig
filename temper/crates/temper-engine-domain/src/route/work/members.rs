@@ -1,7 +1,7 @@
 //! Make a creation from a work's held recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
 use super::{Command, Domain, Refusal, Requester, Start, core, forge, people, tasks, words};
 use alloc::boxed::Box;
-use jig_domain_authority::deadline_after;
+use jig_domain_core_vocabulary::authority::deadline_after;
 use skein_lib::{Decimal, Wall, bytes};
 use tasks::{Recipe, RecipeCharter, RecipeExecutor, Recipes};
 use temper_engine_domain_ways::Unresolved;

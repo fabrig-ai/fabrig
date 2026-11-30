@@ -2,6 +2,7 @@
 //! (temper/docs/design/domain/landing.md, 16).
 use super::super::{goal_landing, reviews, tiers};
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1::Record as WorkerRecord;
@@ -355,7 +356,7 @@ fn a_ways_share_splits_three_ready_changes_across_two_turns() {
     .with_landing_deployment(Box::new([]))
     .with_landing_held(true);
     let mut world = work::sharing_method(world);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]));
 
     let changes = [(101, b"first".as_slice()), (102, b"second"), (103, b"third")].map(|(key, path)| {

@@ -5,7 +5,7 @@ use jig_domain_core::{
     self as core, documents,
     reads::{Answer, Read, Why},
 };
-use jig_domain_people::ApplicationScope;
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 
@@ -110,7 +110,7 @@ fn goal_rows(mut part: Part) -> Part {
 fn keep_goals(rows: &mut List<documents::TaskLine>) {
     let all = ::core::mem::replace(rows, List::uncapped());
     for row in all.into_boxed() {
-        if !jig_domain_tasks::gathering::executor(row.chip.details.executor) {
+        if !jig_domain_core_vocabulary::tasks::gathering::executor(row.chip.details.executor) {
             rows.push(row).expect("filtered goal rows fit");
         }
     }
@@ -138,7 +138,7 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
             }
             Address::Goals { .. } => Step::Read(Read::Notes { project, from: None }),
             Address::Task { number } if tracked(first) => Step::Read(Read::ScopedNotes {
-                scope: jig_domain_notes::Scope::Goal { project, goal: *number },
+                scope: jig_domain_core_vocabulary::notes::Scope::Goal { project, goal: *number },
                 description: None,
                 from: None,
             }),

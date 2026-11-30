@@ -492,9 +492,9 @@ fn append_hold_name(words: &mut List<u8>, name: &[u8], room: usize) {
     }
 }
 
-fn executor_refused(findings: &[jig_domain_authority::Finding]) -> bool {
+fn executor_refused(findings: &[authority::Finding]) -> bool {
     for finding in findings {
-        if let jig_domain_authority::Finding::Executor { .. } = finding {
+        if let authority::Finding::Executor { .. } = finding {
             return true;
         }
     }
@@ -577,7 +577,7 @@ mod tests {
         };
         super::super::tests::connector_event(&mut domain, &env, connector, up);
         let tasks::Phase::Held { why, source: Some(source), .. } =
-            &domain.engine.core().tasks.task(task).unwrap().phase
+            &jig_domain_core::test_access::core(&domain.engine).tasks.task(task).unwrap().phase
         else {
             panic!("the goal retains the making's failure");
         };

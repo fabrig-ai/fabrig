@@ -429,7 +429,7 @@ impl Round {
             crate::fresh(&mut test_access::core_mut(&mut self.domain.engine).counters, crate::Family::ConnectorRow)
                 .expect("connector entry for the step");
         crate::tests::fixture_procedure(&mut self.domain, self.task);
-        let context = self.domain.engine.core().tasks.run_context(self.task).expect("landing context");
+        let context = test_access::core(&self.domain.engine).tasks.run_context(self.task).expect("landing context");
         let preparation = route::landing_route::preparation(&self.domain, &context);
         let out = self.send(forge::Event::StepLanding {
             task: self.task,
@@ -442,7 +442,8 @@ impl Round {
                 ended: Box::new([]),
                 failure: Box::new([]),
                 preparation: Some(preparation),
-                released: self.domain.engine.core().tasks.task(self.task).unwrap().due_reason == tasks::Why::Released,
+                released: test_access::core(&self.domain.engine).tasks.task(self.task).unwrap().due_reason
+                    == tasks::Why::Released,
                 cancelled: false,
                 kept: Box::new([]),
             },
@@ -490,7 +491,7 @@ impl Round {
         crate::engine::step(&mut self.domain.engine, &self.env, input)
     }
     fn take_step(&mut self) {
-        let (_, _, step) = self.domain.engine.core().tasks.procedure_due(self.task).expect("due landing");
+        let (_, _, step) = test_access::core(&self.domain.engine).tasks.procedure_due(self.task).expect("due landing");
         let mut outcomes = Queue::uncapped();
         tasks::step(
             &mut test_access::core_mut(&mut self.domain.engine).tasks,
@@ -506,11 +507,14 @@ impl Round {
             &mut outcomes,
         );
         crate::tests::fixture_procedure(&mut self.domain, self.task);
-        assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_none(), "synthetic step: {outcomes:?}");
+        assert!(
+            test_access::core(&self.domain.engine).tasks.procedure_due(self.task).is_none(),
+            "synthetic step: {outcomes:?}"
+        );
     }
     fn wake(&mut self) {
         task_event(&mut self.domain, &self.env, tasks::Event::WakeProcedure { task: self.task });
-        assert!(self.domain.engine.core().tasks.procedure_due(self.task).is_some());
+        assert!(test_access::core(&self.domain.engine).tasks.procedure_due(self.task).is_some());
     }
     fn route(&mut self, mut out: Queue<forge::Request>) {
         let mut decision = crate::Decision::decide(&mut self.domain.journal, &self.env.limits.journal);
@@ -565,7 +569,7 @@ impl Round {
     #[expect(clippy::wildcard_enum_match_arm, reason = "a decision without effects hands over only its step")]
     fn unanswered(&mut self, job: u64) -> policy::Decision {
         use forge::history::{Job, JobOutcome, JobStep};
-        if self.domain.engine.core().tasks.procedure_due(self.task).is_none() {
+        if test_access::core(&self.domain.engine).tasks.procedure_due(self.task).is_none() {
             self.wake();
         }
         let mut out = self.decide();
@@ -856,7 +860,7 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
     let row = r.domain.forge.landing(r.task).expect("landing remains");
     assert!(row.entries.is_empty(), "the staged merge was withdrawn");
     assert_eq!(row.landing.members[0].landed, None);
-    let task = r.domain.engine.core().tasks.task(r.task).expect("landing task");
+    let task = test_access::core(&r.domain.engine).tasks.task(r.task).expect("landing task");
     let tasks::Phase::Held { why: tasks::Hold::Effects, source: Some(source), .. } = &task.phase else {
         panic!("the refusal holds the landing: {:?}", task.phase)
     };
@@ -1043,7 +1047,7 @@ fn a_refused_deletion_holds_once_and_one_release_retries_it() {
     r.refuse_deletion = true;
     r.forward(D::Delete { member: 0 });
     r.forward(D::Hold(policy::Hold::Cleanup));
-    let task = r.domain.engine.core().tasks.task(r.task).unwrap();
+    let task = test_access::core(&r.domain.engine).tasks.task(r.task).unwrap();
     let tasks::Phase::Held { why: tasks::Hold::Procedure, source: Some(source), .. } = &task.phase else {
         panic!("the round's procedure holds the task: {:?}", task.phase);
     };

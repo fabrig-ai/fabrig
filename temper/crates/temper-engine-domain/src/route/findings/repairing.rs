@@ -265,6 +265,6 @@ mod tests {
         };
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         assert_eq!(make(&mut domain, &env, &mut decision, make_goal, goal), Err(FindingRefusal::Words(words.into())));
-        assert!(domain.tasks().task(goal).is_none());
+        assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(goal).is_none());
     }
 }

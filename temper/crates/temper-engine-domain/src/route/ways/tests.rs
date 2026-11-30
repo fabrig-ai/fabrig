@@ -28,7 +28,7 @@ fn read_inputs(
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
 ) -> ways::Inputs {
-    let kind = domain.engine.core().people.kind(party).unwrap();
+    let kind = test_access::core(&domain.engine).people.kind(party).unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let facts = page_reads::project(domain, env, &mut decision, party, project).unwrap();
     let answer = inputs(domain, project, &facts, kind, items, repository, branch);
@@ -141,7 +141,7 @@ fn start_skips_requester_ended_templates_even_when_lowest_or_configured() {
         }];
         assert_eq!(
             project_ways::start(
-                &domain.engine.core().project_templates(PROJECT),
+                &test_access::core(&domain.engine).project_templates(PROJECT),
                 &domain.forge,
                 domain.config.forge_connector,
                 PROJECT,
@@ -870,8 +870,8 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
     // Draft first's delegation occupies five executor places in each limit.
     limits.tasks.executor_kinds = 5;
     let (mut domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
-    let complete = domain.engine.core().authority.policy(PROJECT).unwrap().clone();
-    assert!(!project_ways::lacks_delegation(domain.engine.core().authority.policy(PROJECT).unwrap()));
+    let complete = test_access::core(&domain.engine).authority.policy(PROJECT).unwrap().clone();
+    assert!(!project_ways::lacks_delegation(test_access::core(&domain.engine).authority.policy(PROJECT).unwrap()));
     for missing in [Executor::Procedure(6), Executor::Job(4)] {
         for ceiling in [true, false] {
             let mut policy = complete.clone();
@@ -892,7 +892,7 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
                 &mut out,
             );
             assert!(
-                project_ways::lacks_delegation(domain.engine.core().authority.policy(PROJECT).unwrap()),
+                project_ways::lacks_delegation(test_access::core(&domain.engine).authority.policy(PROJECT).unwrap()),
                 "{missing:?}, ceiling {ceiling}"
             );
         }

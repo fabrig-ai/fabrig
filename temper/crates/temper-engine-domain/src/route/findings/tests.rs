@@ -8,6 +8,7 @@
 use super::*;
 use crate::tests::{funded_task, plain_task_batch};
 use jig_domain_core::test_access;
+use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 fn triage_finding(
     domain: &mut Domain,
@@ -19,7 +20,7 @@ fn triage_finding(
     let roster = roster(domain, env, call.project);
     let mut tasks = List::uncapped();
     for &task in &named_for(domain, call.project, &call.act) {
-        tasks.push(NamedTask { task, context: domain.tasks().run_context(task) }).unwrap();
+        tasks.push(NamedTask { task, context: test_access::core(&domain.engine).tasks.run_context(task) }).unwrap();
     }
     super::triage_finding(domain, env, decision, by, call, roster.as_ref(), tasks.as_slice())
 }
@@ -44,7 +45,13 @@ fn holder(domain: &Domain, project: u32, area: Option<&[u8]>) -> Holder {
 }
 
 fn subscribed(domain: &Domain, task: u64, number: u64) -> bool {
-    domain.tasks().task(task).unwrap().subscriptions.iter().any(|subscription| subscription.number == number)
+    test_access::core(&domain.engine)
+        .tasks
+        .task(task)
+        .unwrap()
+        .subscriptions
+        .iter()
+        .any(|subscription| subscription.number == number)
 }
 
 fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label: u32, source: &tasks::TaskRecord) {
@@ -66,7 +73,7 @@ fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label:
         ),
         &mut out,
     );
-    assert!(domain.engine.core().tasks.task(number).is_some(), "{out:?}");
+    assert!(test_access::core(&domain.engine).tasks.task(number).is_some(), "{out:?}");
     if label == 3 {
         let current = domain.forge.standing_task(1, charter);
         if current.is_none() || current.unwrap() > number {
@@ -75,10 +82,10 @@ fn add(domain: &mut Domain, env: &Env<Limits>, number: u64, charter: u32, label:
     }
 }
 fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::settings::Value) {
-    let mut facts = Facts::rules_only(0, domain.engine.core().authority.rules().clone());
+    let mut facts = Facts::rules_only(0, test_access::core(&domain.engine).authority.rules().clone());
     let mut tasks = List::uncapped();
-    for entry in &domain.tasks().view_tasks() {
-        let row = domain.tasks().task(entry.number).unwrap();
+    for entry in &test_access::core(&domain.engine).tasks.view_tasks() {
+        let row = test_access::core(&domain.engine).tasks.task(entry.number).unwrap();
         tasks
             .push(jig_domain_contract::settings::Task {
                 number: row.number,
@@ -227,7 +234,7 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
             ))
         );
         for by in [Filer::Task(task), Filer::Party(1)] {
-            assert_eq!(domain.engine.core().people.role(1, 1), Some(people::Role::Owner));
+            assert_eq!(test_access::core(&domain.engine).people.role(1, 1), Some(people::Role::Owner));
             let news = queued_news(&domain, task).len();
             assert_eq!(
                 triage_finding(
@@ -268,10 +275,10 @@ fn blame_checks_ownership_without_news_and_repair_checks_settings_first_in_any_s
 fn name_own_charter(domain: &mut Domain, env: &Env<Limits>, name: &[u8], key: u8) {
     use jig_domain_core::settings as s;
     use jig_domain_people::{Outcome, Reply};
-    let mut charter = domain.engine.core().charter(1).unwrap().clone();
+    let mut charter = test_access::core(&domain.engine).charter(1).unwrap().clone();
     charter.number = 33;
     charter.name = Some(name.into());
-    let against = domain.engine.core().current.newest();
+    let against = test_access::core(&domain.engine).current.newest();
     assert_eq!(
         crate::tests::room_checks::settled(domain, env, {
             let change = Box::new(s::Change {
@@ -311,7 +318,7 @@ fn name_own_charter(domain: &mut Domain, env: &Env<Limits>, name: &[u8], key: u8
 #[test]
 fn an_area_falls_back_when_its_own_charter_is_renamed() {
     let (source, source_env, source_task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
-    let template = source.engine.core().tasks.task(source_task).unwrap();
+    let template = test_access::core(&source.engine).tasks.task(source_task).unwrap();
     let mut limits = source_env.limits;
     limits.tasks.charters = 33;
     limits.tasks.tasks = 2;
@@ -343,7 +350,7 @@ fn an_area_falls_back_when_its_own_charter_is_renamed() {
 #[expect(clippy::too_many_lines, reason = "one scenario covers both the party and task ownership paths")]
 fn task_hand_news_and_charter_standing_use_the_same_decision() {
     let (source, source_env, source_task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
-    let template = source.engine.core().tasks.task(source_task).unwrap().clone();
+    let template = test_access::core(&source.engine).tasks.task(source_task).unwrap().clone();
     let mut limits = source_env.limits;
     limits.tasks.message_bytes = 128;
     limits.tasks.inbox_bytes = 512;
@@ -358,8 +365,8 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
     config.core.defaults.charters = Box::new([config.core.defaults.charters.first().unwrap().clone(), charter]);
     let (mut domain, env) = crate::tests::resume_fixture::root_with_config_and_limits(config, &limits);
     // This fixture starts the engine apart from its settings connector.
-    let mut facts = Facts::rules_only(0, domain.engine.core().authority.rules().clone());
-    let offered = domain.engine.core().charter(14).unwrap().clone();
+    let mut facts = Facts::rules_only(0, test_access::core(&domain.engine).authority.rules().clone());
+    let offered = test_access::core(&domain.engine).charter(14).unwrap().clone();
     facts.current.charters = Box::new([jig_domain_contract::settings::CharterFacts {
         made: offered.clone(),
         offered: Some(Box::new(offered)),
@@ -412,7 +419,13 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
     );
     let subscription = domain.forge.topic_subscriber(47, &forge::Topic::Findings { project: 1 }).unwrap();
     assert!(
-        domain.engine.core().tasks.task(47).unwrap().subscriptions.iter().any(|row| row.number == subscription.number)
+        test_access::core(&domain.engine)
+            .tasks
+            .task(47)
+            .unwrap()
+            .subscriptions
+            .iter()
+            .any(|row| row.number == subscription.number)
     );
     let news = queued_news(&domain, 47);
     let news = news.first().unwrap();
@@ -513,7 +526,7 @@ fn fill_subscriptions(domain: &mut Domain, env: &Env<Limits>, task: u64) {
         );
     }
     assert_eq!(
-        domain.engine.core().tasks.task(task).unwrap().subscriptions.len(),
+        test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(),
         skein_lib::usize_of(env.limits.tasks.subscriptions)
     );
 }
@@ -563,7 +576,7 @@ fn a_holder_with_one_subscription_slot_left_takes_the_filing_and_news() {
     assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
     assert_eq!(domain.forge.finding(1, 1).unwrap().state, forge::FindingState::New);
     let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap();
-    let subscriptions = &domain.engine.core().tasks.task(task).unwrap().subscriptions;
+    let subscriptions = &test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions;
     assert_eq!(subscriptions.len(), 2);
     assert!(subscriptions.iter().any(|row| row.number == subscription.number));
     let news = queued_news(&domain, task);
@@ -583,12 +596,12 @@ fn a_forge_subscription_refusal_keeps_the_filing_and_retries_at_the_next() {
     assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
     assert_eq!(domain.forge.finding(1, 1).unwrap().state, forge::FindingState::New);
     assert!(domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).is_none());
-    assert!(domain.engine.core().tasks.task(task).unwrap().subscriptions.is_empty());
+    assert!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.is_empty());
     assert_eq!(queued_news(&domain, task).len(), 0);
     env.limits.forge.subscriptions = room;
     assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 2 });
     let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap();
-    assert_eq!(domain.engine.core().tasks.task(task).unwrap().subscriptions.len(), 1);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.len(), 1);
     assert!(subscribed(&domain, task, subscription.number));
     let news = queued_news(&domain, task);
     assert_eq!(news.len(), 1);
@@ -605,11 +618,11 @@ fn the_next_finding_restores_an_unsubscribed_holder_under_the_forge_number() {
         &env,
         tasks::Event::Unsubscribe { reply_to: ReplyTo::new(Token::new(88)), task, subscription: number },
     );
-    assert!(domain.engine.core().tasks.task(task).unwrap().subscriptions.is_empty());
+    assert!(test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions.is_empty());
     while domain.work.pop().is_some() {}
     assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 2 });
     assert_eq!(domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number, number);
-    let subscriptions = &domain.engine.core().tasks.task(task).unwrap().subscriptions;
+    let subscriptions = &test_access::core(&domain.engine).tasks.task(task).unwrap().subscriptions;
     assert_eq!(subscriptions.len(), 1);
     assert_eq!(subscriptions[0].number, number);
     let news = queued_news(&domain, task);
@@ -622,7 +635,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
     let (mut domain, mut env, source) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
     env.limits.tasks.inbox_bytes = 512;
     env.limits.tasks.message_bytes = 128;
-    let template = domain.engine.core().tasks.task(source).unwrap().clone();
+    let template = test_access::core(&domain.engine).tasks.task(source).unwrap().clone();
     let goal = 40;
     add(&mut domain, &env, goal, 1, 2, &template);
     set_area(&mut domain, &env, AreaOwner::Task(source));
@@ -707,7 +720,7 @@ fn a_repair_deadline_sends_jigs_application_failure_and_a_closing_refusal_writes
     use jig_domain_contract::{Up, procedures};
     use jig_domain_core::{Record, Write};
     let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
-    let context = domain.tasks().run_context(task).unwrap();
+    let context = test_access::core(&domain.engine).tasks.run_context(task).unwrap();
     let created = context.created_at;
     domain.forge.resource_claimed(
         jig_domain_contract::resources::Name { connector: 1, path: Box::new([Box::from(b"repair-branch".as_slice())]) },
@@ -765,7 +778,7 @@ fn routing_to_a_goal_with_one_subscription_slot_left_writes_and_tells_it() {
     env.limits.tasks.subscriptions = 1;
     env.limits.tasks.inbox_bytes = 512;
     env.limits.tasks.inbox_messages = 4;
-    let template = domain.engine.core().tasks.task(source).unwrap().clone();
+    let template = test_access::core(&domain.engine).tasks.task(source).unwrap().clone();
     let goal = 40;
     add(&mut domain, &env, goal, 1, 2, &template);
     set_triager(&mut domain, &env, AreaOwner::Task(source));
@@ -786,7 +799,7 @@ fn routing_to_a_goal_with_one_subscription_slot_left_writes_and_tells_it() {
     assert_eq!(row.state, forge::FindingState::Routed);
     assert_eq!(row.goal, Some(goal));
     let number = domain.forge.topic_subscriber(goal, &forge::Topic::Findings { project: 1 }).unwrap().number;
-    assert_eq!(domain.engine.core().tasks.task(goal).unwrap().subscriptions.len(), 2);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(goal).unwrap().subscriptions.len(), 2);
     assert!(subscribed(&domain, goal, number));
     let news = queued_news(&domain, goal);
     assert_eq!(news.len(), 1);

@@ -4,7 +4,7 @@ use jig_domain_core::{
     documents,
     reads::{Answer, EndedValue},
 };
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Map, Wall};
 use temper_engine_domain_forge as forge;
 

@@ -190,7 +190,11 @@ pub(crate) fn named(domain: &mut Domain, reply: ReplyTo, answer: Answer, facts: 
 
 // Display names only: jig independently resolves and checks the reader before this use.
 fn read_person(flight: &super::super::host_route::Flight) -> Option<u64> {
-    if let Some(jig_domain_tasks::Party::Person(person)) = flight.requester { Some(person) } else { flight.read_payer }
+    if let Some(jig_domain_core_vocabulary::tasks::Party::Person(person)) = flight.requester {
+        Some(person)
+    } else {
+        flight.read_payer
+    }
 }
 
 fn deliver(domain: &mut Domain, right: Token, answer: SeeAnswer) {

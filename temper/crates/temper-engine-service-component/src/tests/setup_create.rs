@@ -1,5 +1,6 @@
 //! The service's local setup sequence against the shared fake forge's records.
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_fake_forge_domain as git;
 use skein_fake_forge_forgejo as fake;
@@ -975,7 +976,10 @@ fn pending_approval(service: &mut crate::Service, key: u8, against: u32, require
         panic!("linked owner can propose approval: {reply:?}");
     };
     assert!(
-        service.engine.as_ref().unwrap().domain.tasks().person_proposal(1, proposal).is_some(),
+        test_access::core(service.engine.as_ref().unwrap().domain.test_engine())
+            .tasks
+            .person_proposal(1, proposal)
+            .is_some(),
         "pending proposal card"
     );
     proposal

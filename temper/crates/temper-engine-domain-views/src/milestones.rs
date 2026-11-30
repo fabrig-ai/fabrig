@@ -1,6 +1,6 @@
 //! A milestone's totals (temper/docs/design/domain/milestones.md, 7 and 8).
 use jig_domain_contract::parts::TaskFacts;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::Wall;
 use temper_engine_domain_forge::{self as forge, MilestoneTotals};
 

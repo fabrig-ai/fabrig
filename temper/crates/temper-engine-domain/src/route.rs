@@ -59,14 +59,14 @@ use crate::translate::{
 use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
-use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Act, MessageKind, Op};
 use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::engine::{Peer, application as application_port, host::Hosting, party, store};
 use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 pub use landing::{Approval, Freshness, Gate, LandingRule};
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
@@ -76,10 +76,9 @@ pub(crate) use tools::relay_payload;
 
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
 fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
-    let producer =
-        forge_route::live_producer(domain.forge.procedure_context(task)?, domain.forge.change(task)?.delegate)?;
-    let row = domain.engine.core().tasks.task(producer)?;
-    match row.phase {
+    let context = domain.forge.procedure_context(task)?;
+    let producer = forge_route::live_producer(context, domain.forge.change(task)?.delegate)?;
+    match forge_route::delegate_state(context, producer)?.phase {
         tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => Some(producer),
         tasks::Phase::Waiting
         | tasks::Phase::Closing(_)
@@ -169,11 +168,9 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
         }
         Event::Stop => crate::settling::start(domain),
         Event::Credential { number, generation, valid } => {
-            domain.work.push(Work::Engine(core::Event::Account(jig_domain_accounts::Event::Credential {
-                number,
-                generation,
-                valid,
-            })));
+            domain.work.push(Work::Engine(core::Event::Account(
+                jig_domain_core_vocabulary::accounts::Event::Credential { number, generation, valid },
+            )));
         }
         Event::Account(event) => domain.work.push(Work::Engine(core::Event::Account(event))),
         Event::Party(crate::PartyInput::PublicRead { reply, read }) => {
@@ -525,7 +522,7 @@ pub(crate) fn route_engine_requests(
                     domain.forge_charters.forget(*project, *revision);
                 }
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
-                if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
+                if let core::Key::Accounts(jig_domain_core_vocabulary::accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
                 }
                 if let core::Key::Core(core::CoreKey::Call(call)) = key
@@ -704,7 +701,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
 
 #[cfg(test)]
 pub(crate) fn call_answer(domain: &Domain, key: CallKey) -> Option<CallAnswer> {
-    match domain.engine.core().replay_call(key) {
+    match jig_domain_core::test_access::core(&domain.engine).replay_call(key) {
         Some(core::CallReplay::Core(part)) => Some(forge_route::effect_answer(domain, key, &part)),
         Some(core::CallReplay::Connector { .. }) => connector_answer(domain, key),
         None => None,

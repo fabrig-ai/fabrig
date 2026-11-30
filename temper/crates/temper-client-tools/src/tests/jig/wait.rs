@@ -1,5 +1,6 @@
 use crate::tests::fixtures as f;
 use jig_client::{Watchable, contract as c};
+use jig_domain_core::test_access;
 use skein_lib::Time;
 
 fn tier_run_words() -> Box<[u8]> {
@@ -23,8 +24,13 @@ fn serve_specification(root: &mut f::Harness, call: u32, words: &[u8]) {
         else {
             break;
         };
-        let chunk =
-            f::source_chunk(engine.core(), &limits, &row, jig_domain_core::reads::TaskTextField::Specification, *from);
+        let chunk = f::source_chunk(
+            test_access::core(&engine),
+            &limits,
+            &row,
+            jig_domain_core::reads::TaskTextField::Specification,
+            *from,
+        );
         root.serve(call, c::ReadResult::Value(c::ReadValue::TaskText(Box::new(chunk))));
     }
     assert!(root.reads.is_empty(), "sequential source reads finish within their byte bound");
@@ -37,7 +43,7 @@ fn source_wait(
     json: bool,
 ) -> (f::Harness, u32, Box<[u8]>) {
     let (engine, limits, row) = f::source_task(words);
-    let mut task = f::source_summary(engine.core(), &limits, &row);
+    let mut task = f::source_summary(test_access::core(&engine), &limits, &row);
     task.chip.phase = c::Phase::Done;
     let digest = f::task_digest(&c::Delivery::Task(Box::new(task.clone()))).hex();
     let mut root = f::signed_in(f::PARTY);
@@ -81,7 +87,7 @@ fn settled_source_wait(root: &mut f::Harness, call: u32) {
 fn task_wait_fills_the_tier_run_identity_after_the_terminal_read() {
     let words = tier_run_words();
     let (engine, limits, row) = f::source_task(&words);
-    let task = f::source_summary(engine.core(), &limits, &row);
+    let task = f::source_summary(test_access::core(&engine), &limits, &row);
     assert!(task.spec.specification.words.cut);
     assert!(task.spec.specification.words.bytes().ends_with(b"branch temper/tier/sl"));
     let (plain, _) = f::source_show(&words, &crate::limits::tools(), false);
@@ -104,7 +110,7 @@ fn task_wait_fills_the_tier_run_identity_after_the_terminal_read() {
 fn task_wait_fills_a_meeting_delivery_without_changing_its_digest() {
     let words = tier_run_words();
     let (engine, limits, row) = f::source_task(&words);
-    let mut task = f::source_summary(engine.core(), &limits, &row);
+    let mut task = f::source_summary(test_access::core(&engine), &limits, &row);
     task.chip.phase = c::Phase::Running;
     let delivery = c::Delivery::Task(Box::new(task));
     let digest = f::task_digest(&delivery).hex();

@@ -13,7 +13,7 @@ pub enum Address {
     Gates { repository: Box<[u8]> },
     Revisions,
     Revision { number: u32 },
-    Proposal { proposer: jig_domain_people::Proposer, number: u64 },
+    Proposal { proposer: jig_domain_core_vocabulary::people::Proposer, number: u64 },
     Page { name: Box<[u8]> },
     Search { words: Box<[u8]> },
     File { repository: Box<[u8]>, path: Box<[u8]>, branch: Option<Box<[u8]>> },
@@ -235,8 +235,8 @@ fn proposal_name(name: &[u8]) -> Address {
         && let (Some(who), Some(number)) = (natural(who), natural(number))
     {
         let proposer = match prefix {
-            b't' => jig_domain_people::Proposer::Task(who),
-            b'p' => jig_domain_people::Proposer::Party(who),
+            b't' => jig_domain_core_vocabulary::people::Proposer::Task(who),
+            b'p' => jig_domain_core_vocabulary::people::Proposer::Party(who),
             _ => return Address::Unknown,
         };
         return Address::Proposal { proposer, number };

@@ -70,14 +70,14 @@ impl Flight {
 #[derive(Hash, Debug)]
 pub(crate) struct KeptAnswer {
     bytes: Option<u64>,
-    executors: Box<[jig_domain_authority::ExecutorFinding]>,
+    executors: Box<[jig_domain_core_vocabulary::authority::ExecutorFinding]>,
 }
 
 pub(super) fn kept(
     domain: &mut Domain,
     right: Token,
     answer: &CallAnswer,
-    executors: Box<[jig_domain_authority::ExecutorFinding]>,
+    executors: Box<[jig_domain_core_vocabulary::authority::ExecutorFinding]>,
 ) {
     if !executors.is_empty() {
         let CallAnswer::DelegationDenied { .. } = answer else { unreachable!("executor findings name a denial") };
@@ -165,14 +165,17 @@ impl DocumentFlight {
                 DocumentOutcome::Written { name, revision, lines, added, removed, first }
             }
             CallAnswer::NoteRefused(why) => DocumentOutcome::Refused(match why {
-                jig_domain_notes::Refusal::Moved { .. } | jig_domain_notes::Refusal::Missing => DocumentRefusal::Moved,
-                jig_domain_notes::Refusal::Busy => DocumentRefusal::Busy,
-                jig_domain_notes::Refusal::PastBound { bytes, bound } => DocumentRefusal::PastBound { bytes, bound },
-                jig_domain_notes::Refusal::Oversized
-                | jig_domain_notes::Refusal::Full
-                | jig_domain_notes::Refusal::Exists
-                | jig_domain_notes::Refusal::RevisionExhausted
-                | jig_domain_notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
+                jig_domain_core_vocabulary::notes::Refusal::Moved { .. }
+                | jig_domain_core_vocabulary::notes::Refusal::Missing => DocumentRefusal::Moved,
+                jig_domain_core_vocabulary::notes::Refusal::Busy => DocumentRefusal::Busy,
+                jig_domain_core_vocabulary::notes::Refusal::PastBound { bytes, bound } => {
+                    DocumentRefusal::PastBound { bytes, bound }
+                }
+                jig_domain_core_vocabulary::notes::Refusal::Oversized
+                | jig_domain_core_vocabulary::notes::Refusal::Full
+                | jig_domain_core_vocabulary::notes::Refusal::Exists
+                | jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted
+                | jig_domain_core_vocabulary::notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
             }),
             CallAnswer::ToolDenied { answer, findings } => match self.checked {
                 Some(family) => DocumentOutcome::Refused(DocumentRefusal::Denied { family, answer, findings }),
@@ -459,7 +462,7 @@ fn stage(
 
 fn call_checks(domain: &Domain, task: u64, attempt: u64, tool: &crate::Tool) -> (Box<[host::CallCheck]>, u32) {
     use jig_domain_core::ToolKind;
-    use jig_domain_notes::{Recall, Scope};
+    use jig_domain_core_vocabulary::notes::{Recall, Scope};
     let mut checks = List::with_capacity(5);
     if let Some(kind) = super::tool_kind(tool) {
         checks.push(host::CallCheck::Tool(kind)).expect("one tool family");
@@ -742,7 +745,7 @@ fn person_refusal(domain: &Domain, flight: &Flight, answer: SettledAnswer) -> Se
     }
     let mut roles = List::with_capacity(u32::try_from(kept.executors.len()).expect("bounded executor findings"));
     for finding in &kept.executors {
-        if let jig_domain_authority::Executor::Role(role) = finding.executor
+        if let jig_domain_core_vocabulary::authority::Executor::Role(role) = finding.executor
             && !roles.as_slice().contains(&(finding.member, role))
         {
             roles.push((finding.member, role)).expect("one role per finding");
@@ -843,7 +846,7 @@ pub(crate) fn render(domain: &mut Domain, limits: &Limits, decision: &mut Decisi
         }
         FlightRender::Change(change) => {
             if let CallAnswer::DelegationRefused(problem) = &answer
-                && problem.why == jig_domain_tasks::Refusal::Unknown
+                && problem.why == jig_domain_core_vocabulary::tasks::Refusal::Unknown
             {
                 CallAnswer::ChangeRefused {
                     problem: Box::new(problem.clone()),
@@ -1033,7 +1036,7 @@ fn change_refusal(domain: &Domain, flight: &Flight, answer: SettledAnswer) -> Se
     let mut capacity = body.len();
     for finding in &kept.executors {
         let index = usize::try_from(finding.member).expect("bounded change index");
-        if let jig_domain_authority::Executor::Charter(charter) = finding.executor
+        if let jig_domain_core_vocabulary::authority::Executor::Charter(charter) = finding.executor
             && change.producers.get(index) == Some(&charter)
             && !producers.as_slice().contains(&(finding.member, charter))
         {
@@ -1156,7 +1159,7 @@ pub(crate) fn settings(
         && let Some(newest) = head
         && (revision == 0 || revision == newest)
         && match kind {
-            9 | 11 => scope == 0 && number > 0 && number <= jig_domain_people::NUMBERS,
+            9 | 11 => scope == 0 && number > 0 && number <= jig_domain_core_vocabulary::people::NUMBERS,
             2 | 6 | 7 | 8 | 10 | 12 => scope_exists,
             _ => false,
         }
@@ -1246,8 +1249,8 @@ fn settings_people(
     let mut people = List::with_capacity(u32::try_from(members.len()).expect("bounded project members"));
     for member in members {
         match member.kind {
-            jig_domain_people::Kind::Person => {}
-            jig_domain_people::Kind::Service => continue,
+            jig_domain_core_vocabulary::people::Kind::Person => {}
+            jig_domain_core_vocabulary::people::Kind::Service => continue,
         }
         people
             .push(ProjectPerson {
@@ -1277,9 +1280,9 @@ pub(crate) fn settings_note(domain: &mut Domain, env: &Env<Limits>, decision: &m
             &env.limits,
             Delivery::Load {
                 waiter: id.token(),
-                range: crate::Range::Core(crate::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry {
-                    name: note,
-                })),
+                range: crate::Range::Core(crate::CoreRange::ApplicationNotes(
+                    jig_domain_core_vocabulary::notes::Range::Entry { name: note },
+                )),
                 after: None,
             },
         ),
@@ -1308,14 +1311,14 @@ pub(crate) fn settings_note_loaded(
         return;
     }
     let empty = rows.is_empty();
-    let entry =
-        if let Some(crate::Record::Core(jig_domain_core::Record::Notes(jig_domain_notes::Record::Entry(entry)))) =
-            rows.into_iter().next()
-        {
-            Some(Box::new(entry))
-        } else {
-            None
-        };
+    let entry = if let Some(crate::Record::Core(jig_domain_core::Record::Notes(
+        jig_domain_core_vocabulary::notes::Record::Entry(entry),
+    ))) = rows.into_iter().next()
+    {
+        Some(Box::new(entry))
+    } else {
+        None
+    };
     let check = Hosting::RecallLoadedNote { to: ReplyTo::new(right), task, attempt, name: note, revision, entry };
     let mut out = crate::engine::step(&mut domain.engine, env, engine::Event::Hosting(check));
     let Some(engine::Request::Now(Peer::Hosting(host::Assemble::LoadedNote { to, recall }))) = out.pop() else {

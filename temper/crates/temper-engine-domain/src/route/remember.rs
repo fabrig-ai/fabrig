@@ -8,7 +8,7 @@ use crate::{CallAnswer, CoreRange, Key, Range, Record, RememberAction, RememberR
 use alloc::boxed::Box;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_notes as notes;
+use jig_domain_core_vocabulary::notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
 
 /// A remember call loading its person's whole index and, for a change, its entry.
@@ -43,8 +43,9 @@ pub(crate) fn call(
         return;
     };
     let party = match requester {
-        jig_domain_tasks::Party::Person(party) => party,
-        jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
+        jig_domain_core_vocabulary::tasks::Party::Person(party) => party,
+        jig_domain_core_vocabulary::tasks::Party::Task(_)
+        | jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
             refused(domain, right, RememberRefusal::NoPerson);
             return;
         }

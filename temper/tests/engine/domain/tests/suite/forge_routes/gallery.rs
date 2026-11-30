@@ -1,6 +1,7 @@
 //! Gallery worlds and the comparison of drawn and taken stops.
 use super::{StoryLimits, World, engine, fake, forge_top, raw, stock, translate, work};
 use engine::ways::{Opens, Path, Step, Stop};
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{State, Status, Way};
 use temper_engine_domain_forge_landing::Proof;
 use temper_protocol_ways::{AgentCharter, Executor, GalleryFile, GalleryKind, gallery, stock_ways};
@@ -314,7 +315,7 @@ fn assert_path_taken(world: &World, root: u64, path: &Path, changes: &[u64]) {
         }
         // The merge retained sign-offs counted by the applied rules, not
         // every approval present on the pull request.
-        let people = &world.root.core().people;
+        let people = &test_access::core(world.root.test_engine()).people;
         let mut approvals = Vec::new();
         for signed in &row.signed {
             let number = people.role(signed.person, PROJECT).expect("a retained sign-off's project role").number();

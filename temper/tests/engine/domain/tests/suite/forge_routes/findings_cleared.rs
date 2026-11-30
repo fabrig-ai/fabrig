@@ -1,5 +1,6 @@
 //! Cleared findings leave mine lists and ownership handoffs (domain/red-findings.md, 6).
 use super::super::findings as fixture;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use temper_engine_domain::{self as engine, Application, ApplicationAnswer, FindingCall, FindingToolAnswer};
 use temper_engine_domain_forge::{self as forge, settings::AreaOwner};
@@ -69,11 +70,10 @@ fn a_cleared_finding_is_not_in_its_triagers_mine_tool_list() {
 #[test]
 fn changing_the_triager_hands_on_no_cleared_finding() {
     let (mut driver, run) = seeded(AreaOwner::Party(1));
-    let before = driver.root.tasks().task(run.task).unwrap().inbox.len();
+    let before = test_access::core(driver.root.test_engine()).tasks.task(run.task).unwrap().inbox.len();
     fixture::settings(&mut driver, None, Some(AreaOwner::Task(run.task)));
-    let news: Vec<_> = driver
-        .root
-        .tasks()
+    let news: Vec<_> = test_access::core(driver.root.test_engine())
+        .tasks
         .task(run.task)
         .unwrap()
         .inbox

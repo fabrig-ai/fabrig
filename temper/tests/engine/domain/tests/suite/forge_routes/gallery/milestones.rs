@@ -13,6 +13,7 @@ use crate::forge_routes::{
     merge_job::{Writer, push_merge_tree},
     milestone_branch, milestones, people, protocol, raw, reviews, tasks, translate, ways,
 };
+use jig_domain_core::test_access;
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as wire;
 use temper_engine_domain_forge_change::{State, Status};
@@ -110,9 +111,12 @@ fn one_landing_milestone_lands_its_branch_whole() {
     );
     // Only the goal and milestone branch landings require CI, not the change into a goal or the catch-up.
     set_held_branch_rule(&mut world, false);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, WORKER, 0, spend, Box::new([protocol::merge_bound()]));
-    let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
+    let person = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner sign-in"))
+        .expect("owner");
     let mut request = ways::start_request(wire::Command::Milestone, MILESTONE_BUDGET, TITLE);
     request.way = Some(ONE_LANDING.into());
     let milestone = start(&mut world, START_MILESTONE, request, ONE_LANDING);
@@ -288,9 +292,12 @@ struct Landing {
 
 fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landing {
     set_held_branch_rule(world, true);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(world, WORKER, 0, spend, Box::new([]));
-    let person = world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner");
+    let person = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner sign-in"))
+        .expect("owner");
     let mut request = ways::start_request(wire::Command::Milestone, MILESTONE_BUDGET, b"Polish the examples");
     request.way = Some(way.into());
     request.approvals = approvals.map(|people| {

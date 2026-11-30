@@ -265,7 +265,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     use jig_domain_tasks as tasks;
     const FAILURE: &[u8] = b"could not prepare the close job";
     let (source, _, change_task) = super::live_task(None, tasks::Executor::Procedure { connector: 0, code: 2 });
-    let mut parent = source.engine.core().tasks.task(change_task).unwrap().clone();
+    let mut parent = test_access::core(&source.engine).tasks.task(change_task).unwrap().clone();
     let child_number = change_task + 1;
     parent.delegates = Box::new([child_number]);
     parent.phase = tasks::Phase::Active(tasks::Active::Due);
@@ -293,8 +293,8 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
         7,
-        source.engine.core().tasks.newest(),
-        source.engine.core().tasks.charters().into(),
+        test_access::core(&source.engine).tasks.newest(),
+        test_access::core(&source.engine).tasks.charters().into(),
         Box::new([0]),
     );
     let mut restored = Queue::uncapped();
@@ -308,7 +308,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     }
     for request in &restored {
         if let tasks::Request::RestoreRefused { .. } = request {
-            panic!("fixture restored: {request:?}; {:?}", domain.engine.core().tasks.restore_failure());
+            panic!("fixture restored: {request:?}; {:?}", test_access::core(&domain.engine).tasks.restore_failure());
         }
     }
     let mut row = super::change_row::change_row(Some(7));
@@ -431,9 +431,9 @@ fn step(domain: &mut Domain, env: &Env<Limits>, input: core::Event) -> Queue<cor
 
 fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts::Preparation {
     assert!(
-        domain.engine.core().run_choice(task).is_ok(),
+        test_access::core(&domain.engine).run_choice(task).is_ok(),
         "fixture run choice: {:?}",
-        domain.engine.core().run_choice(task).err()
+        test_access::core(&domain.engine).run_choice(task).err()
     );
     // The task fixture inserts directly in the child. Let its preparation
     // wait through the engine so the engine receives the activation request.
@@ -462,7 +462,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
             }
         }
         let Some(load) = next else {
-            panic!("no notes load or forge plan, task: {:?}", domain.engine.core().tasks.task(task));
+            panic!("no notes load or forge plan, task: {:?}", test_access::core(&domain.engine).tasks.task(task));
         };
         out = step(
             domain,
@@ -620,7 +620,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
         core::Event::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })),
     );
     route(&mut domain, &env, answer);
-    let row = domain.engine.core().tasks.task(task).unwrap();
+    let row = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("preparation paused") };
     let Some(tasks::RetryNotice::Refused { reason: Some(reason), .. }) = &row.retry_notice else {
         panic!("claim refused")
@@ -630,7 +630,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert!(domain.run_workspaces.is_empty());
     assert!(!domain.assignment_parts.contains_key(&task));
-    assert!(domain.engine.core().proofs.get(&task).is_none());
+    assert!(test_access::core(&domain.engine).proofs.get(&task).is_none());
 }
 
 #[test]

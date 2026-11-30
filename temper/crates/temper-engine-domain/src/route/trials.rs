@@ -9,7 +9,7 @@ use jig_domain_core::engine::{
     application::{self, AccountChoice, AccountLimit, Facts, Read, TaskWatch},
     party,
 };
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_trials as trials;
 

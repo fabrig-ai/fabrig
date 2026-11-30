@@ -85,8 +85,8 @@ pub(crate) fn call(
             Up::Resources(resources::Up::Hold {
                 fence: None,
                 task: goal,
-                why: jig_domain_tasks::Hold::Procedure,
-                source: Some(Box::new(jig_domain_tasks::HoldSource::Account {
+                why: jig_domain_core_vocabulary::tasks::Hold::Procedure,
+                source: Some(Box::new(jig_domain_core_vocabulary::tasks::HoldSource::Account {
                     connector: domain.config.forge_connector,
                     entry: None,
                     words: why.words(goal, &red_key),

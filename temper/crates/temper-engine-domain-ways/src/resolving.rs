@@ -8,7 +8,7 @@ pub(crate) use template::{CHANGE_CODE, GOAL_CLOSER_CODE, gate_charter};
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::templates::Template;
-use jig_domain_tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBudget};
+use jig_domain_core_vocabulary::tasks::{LlmChoice, Parameter, PersonAddress, Recipes, TemplateBudget};
 use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::{Classes, Subject};
 use temper_protocol_temper_dir::{
@@ -133,11 +133,12 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {
-            let edge = jig_domain_tasks::recipes::Edge { recipe: edge.recipe.clone(), at_most: edge.at_most };
+            let edge =
+                jig_domain_core_vocabulary::tasks::recipes::Edge { recipe: edge.recipe.clone(), at_most: edge.at_most };
             delegates.push(edge).expect("the reader bounds the edges");
         }
         recipes
-            .push(jig_domain_tasks::Recipe {
+            .push(jig_domain_core_vocabulary::tasks::Recipe {
                 name: row.name.clone(),
                 template,
                 delegates: delegates.into_boxed(),
@@ -181,7 +182,7 @@ pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Un
             source: input.source.clone(),
             revision: input.revision,
             parameters: Box::new([text(input, WORK_CLASSES, classes)?]),
-            recipes: Box::new([jig_domain_tasks::Recipe {
+            recipes: Box::new([jig_domain_core_vocabulary::tasks::Recipe {
                 name: chat.name.clone(),
                 template,
                 delegates: Box::default(),

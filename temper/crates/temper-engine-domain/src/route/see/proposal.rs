@@ -13,7 +13,7 @@ pub(super) fn read(
     key: crate::CallKey,
     line: Box<[u8]>,
     from: u32,
-    proposer: jig_domain_people::Proposer,
+    proposer: jig_domain_core_vocabulary::people::Proposer,
     number: u64,
 ) {
     let right = to.into_token();

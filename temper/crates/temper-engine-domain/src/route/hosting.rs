@@ -78,7 +78,13 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         }
         Assemble::NoteBusy { to, key } => {
             let to = super::host_route::bind_jig(domain, to, key);
-            relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
+            relay_call(
+                domain,
+                &env.limits,
+                decision,
+                to,
+                CallAnswer::NoteRefused(jig_domain_core_vocabulary::notes::Refusal::Busy),
+            );
         }
         Assemble::ProofRestored { task, attempt, tools, project, requester, executor, contract } => {
             crate::link::keep_run(domain, task, crate::link::Run { attempt, project, requester, executor, contract });

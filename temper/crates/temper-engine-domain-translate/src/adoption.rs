@@ -1,6 +1,6 @@
 //! Adoption refusal words (temper/docs/design/domain/forge/adoption.md, 9).
 use alloc::boxed::Box;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 
 /// Render the connector's adoption refusal without changing its reason or bound.
 #[must_use]

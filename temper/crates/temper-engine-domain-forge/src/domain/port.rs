@@ -161,9 +161,9 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
         effects::Ask::DropProposal { proposal } => decide(d, env, Event::DropProposedEffect { number: proposal }, out),
         effects::Ask::Close { task, root, ending } => {
             let ending = match ending {
-                jig_domain_tasks::Ending::Done(_) => ReleaseEnding::Done,
-                jig_domain_tasks::Ending::Failed { .. } => ReleaseEnding::Failed,
-                jig_domain_tasks::Ending::Cancelled { .. } => ReleaseEnding::Cancelled,
+                jig_domain_core_vocabulary::tasks::Ending::Done(_) => ReleaseEnding::Done,
+                jig_domain_core_vocabulary::tasks::Ending::Failed { .. } => ReleaseEnding::Failed,
+                jig_domain_core_vocabulary::tasks::Ending::Cancelled { .. } => ReleaseEnding::Cancelled,
             };
             super::settle_effects(d, env, task, root, ending, out);
         }

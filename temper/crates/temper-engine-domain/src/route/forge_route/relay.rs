@@ -616,7 +616,10 @@ pub(super) fn delegate_phase(row: &tasks::RunContext, task: u64) -> Option<&task
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the admitted delegates without a closure")]
-pub(super) fn delegate_state(row: &tasks::RunContext, task: u64) -> Option<&jig_domain_contract::ops::DelegateState> {
+pub(in crate::route) fn delegate_state(
+    row: &tasks::RunContext,
+    task: u64,
+) -> Option<&jig_domain_contract::ops::DelegateState> {
     for child in &row.delegates {
         if child.task == task {
             return Some(child);

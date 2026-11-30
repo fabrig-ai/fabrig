@@ -6,7 +6,7 @@ use jig_domain_core::{
     self as core, documents,
     reads::{Answer, ApplicationFacts, Reader},
 };
-use jig_domain_views::End;
+use jig_domain_core_vocabulary::views::End;
 use skein_lib::{Decimal, Env, List, ReplyTo, Token, Writer, bytes};
 use temper_engine_domain_ways::work::{change, offers::exits};
 use temper_protocol_temper_dir::{ExitKind, Take};

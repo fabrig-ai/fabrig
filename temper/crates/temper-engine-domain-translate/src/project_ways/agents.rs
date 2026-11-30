@@ -83,7 +83,7 @@ fn model(models: &List<ModelFacts>, index: u8) -> Option<&ModelFacts> {
 }
 
 fn order(models: &List<ModelFacts>, charter: &CharterFacts) -> List<u8> {
-    let mut order = List::with_capacity(jig_domain_tasks::MODELS);
+    let mut order = List::with_capacity(jig_domain_core_vocabulary::tasks::MODELS);
     for named in core::iter::once(&charter.model).chain(charter.alternatives.iter()) {
         for row in models {
             if row.model.name == named.name && !row.withdrawn && !order.as_slice().contains(&row.index) {

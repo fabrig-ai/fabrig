@@ -1,5 +1,6 @@
 //! The composed workload and finite faults (temper/docs/design/testing/workloads.md, 5, and temper/docs/design/testing/workloads-sweeps.md, 1.2).
 use super::{Key, Process, Script, Token, World, engine, host, link, parties, people, tasks};
+use jig_domain_core::test_access;
 use skein_lib::Duration;
 use skein_world::streams::{Stream, Streams};
 use std::collections::{BTreeMap, BTreeSet};
@@ -228,9 +229,8 @@ impl World {
         // recovery can release or change the hold before this one is consumed.
         if let Some(story) = &mut self.workload
             && story.pending_asks.contains(&token.raw())
-            && !self
-                .root
-                .tasks()
+            && !test_access::core(self.root.test_engine())
+                .tasks
                 .task(*task)
                 .is_some_and(|row| row.revisions.hold == *revision && matches!(row.phase, tasks::Phase::Held { .. }))
         {
@@ -283,7 +283,7 @@ impl World {
     }
 
     fn workload_tasks(&self) -> impl Iterator<Item = &tasks::TaskRecord> {
-        let tasks = self.root.tasks();
+        let tasks = &test_access::core(self.root.test_engine()).tasks;
         std::iter::successors(tasks.inspection_task_after(None), |row| tasks.inspection_task_after(Some(row.number)))
     }
 

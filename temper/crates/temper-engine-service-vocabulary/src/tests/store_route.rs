@@ -973,7 +973,7 @@ fn loaded_tail(transcript: Box<[u8]>) -> Box<[u8]> {
         assert!(test_access::core_mut(&mut jig).append_transcript(7, turn, text));
     }
     core::read_brief_part(
-        jig.core(),
+        test_access::core(&jig),
         core::BriefTextLimits { parts: 1, read_bytes: 2048, brief_bytes: 4096 },
         7,
         core::BriefPart::TranscriptTail,

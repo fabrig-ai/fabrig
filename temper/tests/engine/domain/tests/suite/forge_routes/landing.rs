@@ -1,5 +1,6 @@
 //! A chat's change runs through the root's deployment-funded landing task.
 use super::*;
+use jig_domain_core::test_access;
 use skein_forge::api;
 
 pub(crate) fn task_row(world: &World, task: u64) -> Option<&tasks::TaskRecord> {
@@ -345,7 +346,7 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         .filter(|record| {
             matches!(record,
         Record::Forge { row } if matches!(row.as_ref(), forge_top::Stored::Hold(hold)
-            if world.root.tasks().task(hold.task).is_none()))
+            if test_access::core(world.root.test_engine()).tasks.task(hold.task).is_none()))
         })
         .collect();
     assert!(rows.is_empty() && orphan_holds.is_empty(), "refused make left rows={rows:?}, holds={orphan_holds:?}");
@@ -391,7 +392,7 @@ fn a_refused_landing_forms_nothing_and_retries_after_room_returns() {
         }
     }
     let landing = landing_rows(&world).first().expect("one returned place admits the landing").landing.task;
-    assert!(world.root.tasks().task(landing).is_some());
+    assert!(test_access::core(world.root.test_engine()).tasks.task(landing).is_some());
     assert!(refused_trains(&world).is_empty(), "forming clears the panel's refusal");
     // The prepare job is a task too; return its own place before activation.
     cancel_filler(&mut world, fillers[1], 191, b"Room for prepare");
@@ -907,8 +908,8 @@ fn restart_waiting_batch(world: &mut World, batch: u16, changes: &[u64]) {
 fn batch_waiting(world: &World, changes: &[u64]) -> bool {
     world.root.ready()
         && changes.iter().all(|change| {
-            world.root.tasks().task(*change).is_some()
-                && world.root.tasks().procedure_due(*change).is_none()
+            test_access::core(world.root.test_engine()).tasks.task(*change).is_some()
+                && test_access::core(world.root.test_engine()).tasks.procedure_due(*change).is_none()
                 && world.store.change(*change).is_some_and(|row| {
                     matches!(row.change.state, temper_engine_domain_forge_change::State::Ready { .. })
                 })
@@ -1367,7 +1368,7 @@ fn prepare_history_uses_the_stored_child_end_after_the_child_leaves_the_live_set
     assert_eq!(events.len(), 2);
     let h::What::Job { job: h::Job::Prepare, task } = events[0].what else { panic!("prepare start") };
     let child = task_row(&world, task).expect("stored child");
-    assert!(world.root.tasks().task(task).is_none(), "the child is no longer live");
+    assert!(test_access::core(world.root.test_engine()).tasks.task(task).is_none(), "the child is no longer live");
     assert_eq!((events[0].operation, events[0].attempt), (task, u32::try_from(child.attempt).unwrap()));
     assert_eq!(events[1].what, h::What::JobEnded { job: h::Job::Prepare, outcome: h::JobOutcome::Done });
     assert_eq!((events[1].operation, events[1].attempt), (events[0].operation, events[0].attempt));
@@ -1486,7 +1487,7 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
             matches!(
                 world.store.change(*task).expect("stored change").change.state,
                 temper_engine_domain_forge_change::State::Gating { .. }
-            ) && world.root.tasks().procedure_due(*task).is_none()
+            ) && test_access::core(world.root.test_engine()).tasks.procedure_due(*task).is_none()
         }) {
             break;
         }
@@ -1496,7 +1497,7 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
             world.store.change(task).expect("stored change").change.state,
             temper_engine_domain_forge_change::State::Gating { .. }
         ));
-        assert!(world.root.tasks().procedure_due(task).is_none());
+        assert!(test_access::core(world.root.test_engine()).tasks.procedure_due(task).is_none());
     }
     assert!(landing_rows(&world).is_empty(), "the latch keeps both changes");
     (world, [a, b], latch_run)
@@ -1558,7 +1559,7 @@ fn a_red_only_member_frees_its_round_branch_without_a_delete_grant() {
     assert_eq!(world.fake.branch(b"org/repo", &row.landing.round.branch), None);
     for holding in &task.holdings {
         let tasks::Holding::Write { resource, .. } = holding else { panic!("round branch holding") };
-        assert_eq!(world.root.tasks().holder(resource), None, "round branch freed");
+        assert_eq!(test_access::core(world.root.test_engine()).tasks.holder(resource), None, "round branch freed");
     }
     assert_eq!(
         world

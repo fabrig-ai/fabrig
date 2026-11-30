@@ -7,6 +7,7 @@ use super::light_rules::change_row;
 use super::reviews::{next_assignment, producer_for};
 use super::*;
 use engine::Tool;
+use jig_domain_core::test_access;
 use skein_forge::api::{Read, Write as ForgeWrite};
 use skein_lib::List;
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -87,7 +88,10 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
         ],
     );
     assert!(installed.method && installed.number > before.number);
-    assert!(world.root.core().work(legacy.task).is_none(), "the legacy goal still has no way");
+    assert!(
+        test_access::core(world.root.test_engine()).work(legacy.task).is_none(),
+        "the legacy goal still has no way"
+    );
 
     hand_it_over(&mut world, &legacy, hand, installed.number);
     goal_landing::finish_goal(&mut world, &legacy);
@@ -199,7 +203,10 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
             (b".temper/charters/edited-reviewer.md", &edited),
         ],
     );
-    let party = world.root.core().people.sign_in_person(world.signed_in.expect("owner session")).expect("owner");
+    let party = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner session"))
+        .expect("owner");
     let floor = Opens::Gate { number: 1, charter: reviewer.number };
     for (key, way, expected) in [
         (101, HAND, vec![floor.clone()]),
@@ -247,7 +254,7 @@ fn world() -> World {
     world.adopt();
     world.forge_reads = Some(Vec::new());
     world.work_answers = Some(Vec::new());
-    let run_spend = world.root.core().authority.rules().maximum_run_spend;
+    let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     hello_goal_worker(&mut world, Token::new(7), 0, run_spend, Box::new([]));
     until(&mut world, "the initial home read", |world| {
         world.root.project_temper_revision(PROJECT).filter(|row| row.number > 0).map(|_| ())
@@ -261,7 +268,7 @@ fn legacy_goal(world: &mut World) -> engine::Assignment {
     let goal = assigned_chat(world, 100, ask);
     let row = live_task(world, goal.task);
     assert_eq!((row.work, &row.recipe), (0, &None));
-    assert!(world.root.core().work(goal.task).is_none());
+    assert!(test_access::core(world.root.test_engine()).work(goal.task).is_none());
     goal
 }
 
@@ -410,7 +417,7 @@ pub(super) fn approve(world: &mut World, run: &engine::Assignment) {
 }
 
 pub(super) fn floor_words(world: &World) -> Box<[u8]> {
-    world.root.core().charter(4).expect("deployment reviewer").policy.instructions.clone()
+    test_access::core(world.root.test_engine()).charter(4).expect("deployment reviewer").policy.instructions.clone()
 }
 
 pub(super) fn landed(world: &mut World, task: u64) {
@@ -480,7 +487,7 @@ fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8],
     let request = start_request(w::Command::Change, 95_000, b"Improve the first example");
     let task = start(world, 102, request.clone(), HAND);
     assert_recipe(world, task, task, b"change");
-    let old = world.root.core().work(task).expect("work record").clone();
+    let old = test_access::core(world.root.test_engine()).work(task).expect("work record").clone();
     assert_eq!(old.revision, installed);
     let parameter = change_parameter(world, task).to_vec();
     assert!(read_change(&parameter).expect("resolved change").landing.up_to_date);
@@ -490,16 +497,16 @@ fn hand_it_over(world: &mut World, legacy: &engine::Assignment, original: &[u8],
     let edited =
         std::str::from_utf8(original).expect("stock way text").replace("up_to_date = true", "up_to_date = false");
     let newest = land_method(world, legacy, 103, HAND_PATH, &[(HAND_PATH, edited.as_bytes())]);
-    assert_eq!(world.root.core().work(task), Some(&old));
+    assert_eq!(test_access::core(world.root.test_engine()).work(task), Some(&old));
     let next = start(world, 104, w::StartWork { after: List::from_boxed(Box::new([task])), ..request }, HAND);
-    let new_record = world.root.core().work(next).expect("new work record").clone();
+    let new_record = test_access::core(world.root.test_engine()).work(next).expect("new work record").clone();
     assert_eq!(new_record.revision, newest.number);
     assert!(!read_change(change_parameter(world, next)).expect("new change").landing.up_to_date);
     assert_eq!(
         application(world, 105, w::Request::MoveWork(w::MoveWork { task })),
         forge_top::WorkOutcome::Moved { revision: newest.number }
     );
-    let moved = world.root.core().work(task).expect("moved work");
+    let moved = test_access::core(world.root.test_engine()).work(task).expect("moved work");
     assert_eq!((moved.revision, &moved.source), (newest.number, &new_record.source));
     assert_eq!(
         moved.named(b"change").expect("moved recipe").parameters,
@@ -622,7 +629,7 @@ fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8])
     let row = change_row(world, landing);
     assert_eq!((row.branch.as_ref(), row.base.as_ref()), (branch, MAIN));
     let policy = row.way_policy.expect("the closer takes the goal recipe");
-    let work = world.root.core().work(goal.task).expect("jig's recorded work");
+    let work = test_access::core(world.root.test_engine()).work(goal.task).expect("jig's recorded work");
     assert_eq!(policy.way.as_ref(), Some(&work.name));
     assert_eq!(policy.priority, None, "the holder's priority stays on the goal");
     assert_eq!(

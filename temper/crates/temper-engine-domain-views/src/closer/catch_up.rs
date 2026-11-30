@@ -1,7 +1,7 @@
 //! A closer's catch-up belongs to the close request that found the goal outdated
 //! (temper/docs/design/domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, closer_words};
 use temper_engine_domain_forge_change::{CloseAt, CloseOutdated};

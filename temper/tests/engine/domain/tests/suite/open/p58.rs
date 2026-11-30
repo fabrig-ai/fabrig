@@ -2,6 +2,7 @@
 //! temper/docs/design/domain/forge/change/repairs.md, A landing repair.
 use super::*;
 use crate::forge_routes::{landing::produced_turn_change_with, reviews::finish_review};
+use jig_domain_core::test_access;
 
 // Includes the prepare, gate, repair delivery and one new gate dispatch.
 const SETTLE_TICKS: u32 = 1200;
@@ -127,7 +128,7 @@ fn a_flake_verdict_restarts_the_already_due_change() {
     const WORDS: &[u8] = b"The test passed again at the unchanged head";
     let (mut world, task, repair) = landing_repair(true);
     let pending_read = pause_pull_read(&mut world, task);
-    let offered = world.root.tasks().procedure_due(task).expect("change has a due step");
+    let offered = test_access::core(world.root.test_engine()).tasks.procedure_due(task).expect("change has a due step");
     finish_review(
         &mut world,
         &repair,
@@ -147,7 +148,7 @@ fn a_flake_verdict_restarts_the_already_due_change() {
         ),
         "repair phase: {phase:?}"
     );
-    assert_eq!(world.root.tasks().procedure_due(task), Some(offered));
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.procedure_due(task), Some(offered));
     let row = change_row(&world, task);
     assert_eq!(row.delegate, None, "the ending reaches the due change before its old read answers");
     assert!(row.delegate_flake, "the verdict is kept for the fresh branch read");

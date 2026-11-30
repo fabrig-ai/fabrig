@@ -2,6 +2,7 @@
 
 use crate::route::see::{Address, address};
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     documents as d,
     reads::{Answer, Read, Why},
@@ -73,10 +74,10 @@ fn task_answer(tracked: bool) -> Answer {
         Some(&mut out),
     );
     let document = d::task_from_row(
-        domain.engine.core(),
+        test_access::core(&domain.engine),
         &crate::limits::core_limits(&env.limits),
         1,
-        domain.engine.core().tasks.task(number).unwrap(),
+        test_access::core(&domain.engine).tasks.task(number).unwrap(),
         env.wall,
     )
     .unwrap();
@@ -244,9 +245,9 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
     use jig_domain_people as people;
     use jig_domain_tasks as tasks;
     let (domain, env, number) = super::live_task(None, tasks::Executor::Procedure { connector: 0, code: 1 });
-    let mut row = domain.engine.core().tasks.task(number).unwrap().clone();
+    let mut row = test_access::core(&domain.engine).tasks.task(number).unwrap().clone();
     row.requester = requester;
-    let ledger = *domain.engine.core().tasks.funding(row.funder).unwrap();
+    let ledger = *test_access::core(&domain.engine).tasks.funding(row.funder).unwrap();
     let parent = if let tasks::Party::Task(number) = requester {
         let mut parent = row.clone();
         parent.number = number;
@@ -410,7 +411,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
         let expected = if line == "me" {
             assert_eq!(read, Read::Project { project: 1 });
             let mut document = d::make(
-                domain.engine.core(),
+                test_access::core(&domain.engine),
                 &crate::limits::core_limits(&env.limits),
                 1,
                 &d::Subject::Project { project: 1 },
@@ -528,9 +529,9 @@ fn goals_leave_milestones_out_of_live_and_ended_rows() {
     use jig_domain_core::reads::{EndedGroup, TaskPage};
     let (domain, env, key) = chat(jig_domain_tasks::Party::Person(1));
     let number = key.task;
-    let row = domain.engine.core().tasks.task(number).unwrap();
+    let row = test_access::core(&domain.engine).tasks.task(number).unwrap();
     let limits = crate::limits::core_limits(&env.limits);
-    let mut goal = d::task_line(domain.engine.core(), &limits, 1, row, None).unwrap();
+    let mut goal = d::task_line(test_access::core(&domain.engine), &limits, 1, row, None).unwrap();
     goal.tracked = Some(1);
     let mut milestone = goal.clone();
     milestone.chip.number = number.checked_add(1).unwrap();

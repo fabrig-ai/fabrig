@@ -150,7 +150,7 @@ pub(crate) fn start_closer_step(
                 row.closer = stepped.closer;
                 domain.work.push(Work::Forge(forge::Event::Closer { row }));
             }
-            let scope = jig_domain_notes::Scope::Goal { project: context.project, goal };
+            let scope = jig_domain_core_vocabulary::notes::Scope::Goal { project: context.project, goal };
             goal_report::start(domain, env, journal, task, scope, at);
             return;
         }

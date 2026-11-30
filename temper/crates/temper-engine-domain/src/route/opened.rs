@@ -4,8 +4,8 @@
 use super::{Domain, forge, forge_route};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Duration, Env, List, Queue, Token};
 
 #[expect(clippy::too_many_arguments, reason = "the authenticated application envelope accompanies its value")]
@@ -241,7 +241,7 @@ mod tests {
     fn opening_either_copy_ref_is_refused_before_creating_a_task() {
         let (mut domain, env, task) =
             crate::tests::live_task(None, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
-        let project = domain.tasks().task(task).unwrap().project;
+        let project = jig_domain_core::test_access::core(&domain.engine).tasks.task(task).unwrap().project;
         let mut repository = crate::tests::owned_repository(1);
         repository.project = project;
         repository.prefix = b"own/".as_slice().into();

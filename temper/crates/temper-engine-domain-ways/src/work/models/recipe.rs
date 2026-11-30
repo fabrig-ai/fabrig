@@ -3,7 +3,7 @@ use super::{Ignored, WorkLlm, effort_index, ignore, model_index, offered, speed_
 use crate::RECIPE_LLM;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Name, bytes};
 use temper_protocol_temper_dir::{WayLlm, read_llm};
 

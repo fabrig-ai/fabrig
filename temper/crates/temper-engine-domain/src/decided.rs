@@ -3,7 +3,7 @@ use crate::{Decision, Domain, Limits};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, requests};
 use jig_domain_core as core;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, List, Queue, Set, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_views::decided as view;

@@ -2,6 +2,7 @@
 //! (temper/docs/design/domain/forge/attention.md, 3; jig/docs/design/domain/accounts-uses.md, 1.2).
 use super::*;
 use jig_domain_accounts as accounts;
+use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};
 
 const PROJECT_KEY: u32 = 30;
@@ -110,8 +111,10 @@ pub(crate) fn shared(project_key: bool) -> Shared {
         }
     }
     // The shared project's period has room to carve all three owners' pools.
-    let mut period =
-        *world.root.tasks().funding(tasks::Funder::Period { project: PROJECT, period: 1 }).expect("open period");
+    let mut period = *test_access::core(world.root.test_engine())
+        .tasks
+        .funding(tasks::Funder::Period { project: PROJECT, period: 1 })
+        .expect("open period");
     period.numbers.budget *= 3;
     rows.push(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ledger(period))));
     if project_key {
@@ -232,12 +235,12 @@ fn procedure_and_agent(world: &World, party: u64) -> (forge_top::StatusRunning, 
     let row = live_task(world, procedure);
     assert_eq!(row.executor, tasks::Executor::Procedure { connector: 1, code: 5 });
     assert_eq!(row.funder, tasks::Funder::Pool { project: PROJECT, person: party, period: 1 });
-    assert_eq!(world.root.tasks().payer(procedure), Some(tasks::Payer::Party(party)));
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.payer(procedure), Some(tasks::Payer::Party(party)));
     let delegate = *row.delegates.first().expect("charter 9 delegate made");
     let agent = live_task(world, delegate);
     assert_eq!(agent.executor, tasks::Executor::Agent { charter: 9 });
     assert_eq!(agent.funder, tasks::Funder::Task(procedure));
-    assert_eq!(world.root.tasks().payer(delegate), Some(tasks::Payer::Party(party)));
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.payer(delegate), Some(tasks::Payer::Party(party)));
     let words = core::str::from_utf8(&agent.spec.words).expect("UTF-8 words");
     assert!(words.contains("Open findings: 3\n- qa: 1 high\n- flake: 1 low\n- red: 1 medium\n"), "{words}");
     assert!(words.contains("Repairing the tests that fail together."), "{words}");
@@ -362,8 +365,16 @@ fn a_shared_projects_members_each_get_their_own_brief_on_their_own_plan() {
 fn refused_without_account(shared: &mut Shared) {
     let unpaid = shared.members[2].0;
     let funder = tasks::Funder::Pool { project: PROJECT, person: unpaid, period: 1 };
-    let reserved = shared.world.root.tasks().funding(funder).map_or(0, |pool| pool.numbers.reserved);
-    let before = shared.world.root.tasks().view_tasks().iter().map(|row| row.number).collect::<Vec<_>>();
+    let reserved = test_access::core(shared.world.root.test_engine())
+        .tasks
+        .funding(funder)
+        .map_or(0, |pool| pool.numbers.reserved);
+    let before = test_access::core(shared.world.root.test_engine())
+        .tasks
+        .view_tasks()
+        .iter()
+        .map(|row| row.number)
+        .collect::<Vec<_>>();
     let watcher = Token::new(800);
     shared.world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher,
@@ -400,10 +411,23 @@ fn refused_without_account(shared: &mut Shared) {
     assert!(refused.brief.is_none());
     assert!(refused.unpaid.is_some());
     assert_eq!(
-        shared.world.root.tasks().funding(funder).expect("unpaid reader's pool returned").numbers.reserved,
+        test_access::core(shared.world.root.test_engine())
+            .tasks
+            .funding(funder)
+            .expect("unpaid reader's pool returned")
+            .numbers
+            .reserved,
         reserved
     );
-    assert_eq!(shared.world.root.tasks().view_tasks().iter().map(|row| row.number).collect::<Vec<_>>(), before);
+    assert_eq!(
+        test_access::core(shared.world.root.test_engine())
+            .tasks
+            .view_tasks()
+            .iter()
+            .map(|row| row.number)
+            .collect::<Vec<_>>(),
+        before
+    );
     assert!(shared.document(2).unpaid);
     let cancelled = shared
         .world
@@ -479,7 +503,7 @@ fn a_shared_projects_late_status_report_cannot_replace_the_next_sittings_brief()
     );
     settle(&mut shared.world);
     assert!(
-        shared.world.root.tasks().task(first.task.expect("old procedure")).is_none(),
+        test_access::core(shared.world.root.test_engine()).tasks.task(first.task.expect("old procedure")).is_none(),
         "late report consumed and procedure ended"
     );
     assert_eq!(person_brief(&shared.world, a).brief.as_ref(), Some(&brief));

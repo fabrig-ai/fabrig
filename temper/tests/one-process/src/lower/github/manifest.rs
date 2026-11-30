@@ -8,6 +8,7 @@ use crate::{
     stories,
     world::{self, HarnessProcess, OneProcess, Proc, Story},
 };
+use jig_domain_core::test_access;
 use serde_json::{Value, json};
 use skein_fake_forge_github::installations::{Kind, Reach, TOKEN_LIFE};
 use skein_fake_machine::{How, Is, Machine as Disk, Opened, Refusal};
@@ -217,7 +218,7 @@ fn local_commits(disk: &mut Disk, dir: Opened, found: &mut Vec<u64>) {
 fn ready_to_stop_after_push(service: &world::ServiceHost, rest: &[Proc]) -> Result<bool, String> {
     use jig_domain_tasks::{Active, Phase, Was};
     let engine = service.service.engine_domain().ok_or("live engine")?;
-    let tasks = engine.tasks();
+    let tasks = &test_access::core(engine.test_engine()).tasks;
     if tasks.task(PROCEDURE).is_none() {
         return Err("the change procedure is left live at the coder's delivery".into());
     }

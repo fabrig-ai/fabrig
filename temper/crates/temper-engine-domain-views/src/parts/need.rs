@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{RelatedTask, TaskFacts};
 use jig_domain_core::documents::TaskLine;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use temper_client_protocol_wire::v1::{ChangeFrom, NeedPart};
 
 pub(super) fn of(line: &TaskLine, facts: &TaskFacts) -> Option<NeedPart> {

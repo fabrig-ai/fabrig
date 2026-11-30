@@ -5,7 +5,7 @@ use skein_lib::{Decimal, List, Map};
 use temper_engine_domain_forge_change::Fault;
 use temper_engine_domain_forge_landing::{Fault as RunFault, Judgement, Shown, job_fault, judge};
 
-const HOLD_BYTES: u32 = jig_domain_tasks::HOLD_ACCOUNT_BYTES;
+const HOLD_BYTES: u32 = jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
 const RECOVERY: &[u8] = b"; the change wasn't judged. Release it to run CI again, or cancel it.";
 
 #[derive(Hash, Debug)]

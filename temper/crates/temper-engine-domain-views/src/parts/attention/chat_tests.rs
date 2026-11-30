@@ -4,6 +4,7 @@ use jig_domain_core::{
     documents::{MadePart, PartAsk},
 };
 use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_codec::Record;
 use skein_lib::{Env, Queue, Reader, ReplyTo, Time, Token};
 use temper_client_protocol_wire as wire;

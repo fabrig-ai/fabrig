@@ -5,7 +5,7 @@ use crate::{
     Repository, Request, Role, Stored, reason,
 };
 use alloc::boxed::Box;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_forge::api;
 use skein_lib::{Decimal, Duration, Env, List, Map, Queue, Token, Wall, bytes};
 

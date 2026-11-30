@@ -10,7 +10,7 @@ pub fn charter_card(
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    kind: jig_domain_people::Kind,
+    kind: jig_domain_core_vocabulary::people::Kind,
     number: u32,
 ) -> ways::View {
     let Some(charter) = super::agents::charter(facts, number) else {
@@ -84,9 +84,9 @@ fn models(facts: &ProjectFacts, charter: &jig_domain_core::reads::CharterFacts) 
     words
 }
 
-fn wakes(policy: jig_domain_tasks::WakePolicy) -> Box<[u8]> {
-    use jig_domain_tasks::ResultsWake;
-    if policy == jig_domain_tasks::WakePolicy::DEFAULT {
+fn wakes(policy: jig_domain_core_vocabulary::tasks::WakePolicy) -> Box<[u8]> {
+    use jig_domain_core_vocabulary::tasks::ResultsWake;
+    if policy == jig_domain_core_vocabulary::tasks::WakePolicy::DEFAULT {
         return b"at once on words, results, failures and questions".as_slice().into();
     }
     let mut words = bytes::concat(&[
@@ -113,8 +113,8 @@ fn wakes(policy: jig_domain_tasks::WakePolicy) -> Box<[u8]> {
     words
 }
 
-fn wake_rule(rule: jig_domain_tasks::WakeRule) -> Box<[u8]> {
-    use jig_domain_tasks::WakeRule;
+fn wake_rule(rule: jig_domain_core_vocabulary::tasks::WakeRule) -> Box<[u8]> {
+    use jig_domain_core_vocabulary::tasks::WakeRule;
     match rule {
         WakeRule::Never => b"never".as_slice().into(),
         WakeRule::Immediate => b"at once".as_slice().into(),

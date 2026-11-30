@@ -1,6 +1,7 @@
 use crate::clients::translation;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_protocol_engine_clients as kit;
 use skein_lib::{ReplyTo, Token};
@@ -838,7 +839,7 @@ fn wait_for_me(engine: &mut Engine, peer: &mut peer::Peer) {
         assert!(!peer.is_closed(), "the unopened stream has not ended");
     }
     assert_eq!(engine.clients.held_me.len(), 1);
-    assert_eq!(engine.domain.core().views.watchers(), 0);
+    assert_eq!(test_access::core(engine.domain.test_engine()).views.watchers(), 0);
     assert!(!engine.work_pending(skein_lib::Time::from_nanos(1)), "the held watch does not spin the loop");
 }
 
@@ -872,7 +873,7 @@ fn a_stream_gone_during_start_takes_its_held_me_with_it() {
     super::fixtures::restart(&mut service);
     let engine = service.engine.as_mut().unwrap();
     assert_eq!(engine.domain.revision(), revision, "neither the Watch nor its Unwatch reached the root");
-    assert_eq!(engine.domain.core().views.watchers(), 0);
+    assert_eq!(test_access::core(engine.domain.test_engine()).views.watchers(), 0);
 
     let mut next = open_me(engine, &cookie, None);
     next.pump(engine, true);

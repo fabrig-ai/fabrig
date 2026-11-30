@@ -3,6 +3,7 @@
 use super::step_start_fixture::{settle, signed_in_rows};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request, StoreInput, StoreRequest};
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
@@ -53,7 +54,7 @@ fn make_project(name: &str) -> Event {
 #[test]
 fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
     let (mut domain, env) = runtime_project_root();
-    let policy = domain.engine.core().authority.policy(1).unwrap().clone();
+    let policy = test_access::core(&domain.engine).authority.policy(1).unwrap().clone();
     crate::try_step(&mut domain, &env, make_project("Tally")).unwrap();
     let mut out = Queue::uncapped();
     let mut commit = None;
@@ -79,7 +80,7 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
         }
     }
     assert!(saved, "the new project's policy and name are durable");
-    assert_eq!(domain.engine.core().authority.policy(2), Some(&policy));
+    assert_eq!(test_access::core(&domain.engine).authority.policy(2), Some(&policy));
     crate::try_step(&mut domain, &env, Event::Store(StoreInput::Committed { number: commit.unwrap(), fill: 0 }))
         .unwrap();
     let mut heard = false;
@@ -106,10 +107,13 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
         }
     }
     assert!(heard && answered);
-    assert_eq!(domain.engine.core().projects.as_slice(), &[1, 2]);
-    assert_eq!(domain.engine.core().people.role(1, 2), Some(people::Role::Owner));
-    assert_eq!(domain.engine.core().period(2), 1, "the new project's first period is open");
-    assert!(domain.engine.core().connector_repair_authority(2).is_some(), "the first period grants repair authority");
+    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), &[1, 2]);
+    assert_eq!(test_access::core(&domain.engine).people.role(1, 2), Some(people::Role::Owner));
+    assert_eq!(test_access::core(&domain.engine).period(2), 1, "the new project's first period is open");
+    assert!(
+        test_access::core(&domain.engine).connector_repair_authority(2).is_some(),
+        "the first period grants repair authority"
+    );
     assert!(
         crate::route::ask_seed_for_test(
             &mut domain,
@@ -133,6 +137,6 @@ fn a_taken_project_name_is_refused_without_making_a_project() {
             reply: people::Reply::Outcome(people::Outcome::refused(people::Refusal::NameTaken)),
         }))]
     );
-    assert_eq!(domain.engine.core().projects.as_slice(), &[1]);
-    assert!(domain.engine.core().authority.policy(2).is_none());
+    assert_eq!(test_access::core(&domain.engine).projects.as_slice(), &[1]);
+    assert!(test_access::core(&domain.engine).authority.policy(2).is_none());
 }

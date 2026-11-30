@@ -1,7 +1,7 @@
 //! Work routing vocabulary (temper/docs/design/domain/ways/README.md, 3 and 6).
 use super::{Unresolved, WorkValues};
 use alloc::boxed::Box;
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use temper_engine_domain_forge_vocabulary::DraftRepository;
 use temper_protocol_temper_dir::{self as method, Command};
 pub use temper_protocol_temper_dir::{Approval as WorkApproval, Command as WorkCommand, Freshness as WorkFreshness};

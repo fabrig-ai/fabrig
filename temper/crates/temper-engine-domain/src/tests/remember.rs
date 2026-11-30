@@ -3,6 +3,7 @@ use crate::route::{host_route, remember};
 use crate::{CallAnswer as C, RememberAction as A, RememberDid as D, RememberRefusal as R, Remembered as Answer};
 use jig_domain_contract::ops;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
@@ -60,9 +61,9 @@ fn note(name: u64, text: &[u8], references: List<u64>, recalled: Option<u32>) ->
 
 fn root(requester: tasks::Party) -> (crate::Domain, Env<crate::Limits>, crate::CallKey) {
     let (source, _, task) = super::live_task(None, tasks::Executor::Procedure { connector: 0, code: 1 });
-    let mut row = source.engine.core().tasks.task(task).unwrap().clone();
+    let mut row = test_access::core(&source.engine).tasks.task(task).unwrap().clone();
     row.requester = requester;
-    let funding = *source.engine.core().tasks.funding(row.funder).unwrap();
+    let funding = *test_access::core(&source.engine).tasks.funding(row.funder).unwrap();
     let mut limits = super::resume_fixture::limits();
     limits.loads.rows = BOUND;
     limits.notes.load_rows = BOUND;
@@ -531,7 +532,7 @@ fn a_refused_remember_call_writes_nothing() {
         assert!(out.is_empty(), "{rule}: no further load");
         assert!(domain.work.is_empty(), "{rule}: no write");
         assert_eq!(rendered(&mut domain), C::Remember(Box::new(Answer::Refused(expected))), "{rule}");
-        assert!(!domain.engine.core().call_parts.contains_key(&key), "{rule}: no call record");
+        assert!(!test_access::core(&domain.engine).call_parts.contains_key(&key), "{rule}: no call record");
         domain.archive_reads.reclaim();
         if !busy(&load) {
             assert!(domain.archive_reads.is_empty(), "{rule}: no retained read");

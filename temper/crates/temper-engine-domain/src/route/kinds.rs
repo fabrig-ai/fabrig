@@ -261,7 +261,7 @@ fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked) -> O
 }
 
 fn sign_off_refusal(domain: &Domain, facts: &Facts, project: u32) -> Option<Box<[u8]>> {
-    let owner = jig_domain_people::Role::Owner.number();
+    let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
     for (forge, host) in domain.forge.writable_forges(project) {
         if fake_forge(domain, forge) {
             return Some(b"temper_dir_sign_off: the playground's forge has no accounts".as_slice().into());
@@ -492,7 +492,7 @@ pub(super) fn covers_repository(
     rule: &settings::LandingRule,
     repository: &temper_engine_domain_forge::Repository,
 ) -> bool {
-    use jig_domain_authority::{Last, Pattern, pattern_at_most};
+    use jig_domain_core_vocabulary::authority::{Last, Pattern, pattern_at_most};
     use temper_engine_domain_forge::GateLast;
     if let Some(first) = rule.pattern.segments.first()
         && first.as_ref() == b"branch"
@@ -635,7 +635,7 @@ pub(super) fn read(
     decision: &mut Decision,
     reply: skein_lib::ReplyTo,
     sign_in: u64,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: crate::ForgeRead,
 ) {
     use jig_domain_core::reads::Answer;
@@ -744,10 +744,10 @@ fn read_allowed(
     env: &Env<Limits>,
     decision: &mut Decision,
     frame: &jig_domain_core::documents::Frame,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: &crate::ForgeRead,
 ) -> bool {
-    use jig_domain_people::{ApplicationScope, DEPLOYMENT};
+    use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
     match scope {
         ApplicationScope::Deployment => match query {
             crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
@@ -756,7 +756,9 @@ fn read_allowed(
             | crate::ForgeRead::Finding { project, .. }
             | crate::ForgeRead::Ways { project }
             | crate::ForgeRead::Milestone { project, .. } => member(domain, env, decision, frame, *project),
-            crate::ForgeRead::ProgramEnvironment => frame.deployment_role == Some(jig_domain_people::Role::Owner),
+            crate::ForgeRead::ProgramEnvironment => {
+                frame.deployment_role == Some(jig_domain_core_vocabulary::people::Role::Owner)
+            }
             crate::ForgeRead::LimitHolds { .. }
             | crate::ForgeRead::Setting { kind: 20, scope: 0, number: 1 }
             | crate::ForgeRead::RevisionSetting { kind: 20, scope: 0, number: 1, .. } => true,
@@ -795,14 +797,14 @@ fn setting_revision(
     env: &Env<Limits>,
     decision: &mut Decision,
     frame: &jig_domain_core::documents::Frame,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     setting: jig_domain_core::settings::Setting,
 ) -> Option<u32> {
     use jig_domain_core::{
         documents::Document,
         reads::{Answer, Read},
     };
-    if let jig_domain_people::ApplicationScope::Project(project) = scope {
+    if let jig_domain_core_vocabulary::people::ApplicationScope::Project(project) = scope {
         let project = super::page_reads::project(domain, env, decision, frame.party, project)?;
         for (named, revision) in &project.application_settings {
             if *named == setting {
@@ -836,14 +838,14 @@ fn limit_holds(
     env: &Env<Limits>,
     decision: &mut Decision,
     frame: &jig_domain_core::documents::Frame,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     after: Option<u64>,
 ) -> crate::ForgeReadAnswer {
     use jig_domain_core::{
         documents::{PhaseClass, QueryOrder, TaskQuery},
         reads::{Answer, Read},
     };
-    use jig_domain_people::ApplicationScope;
+    use jig_domain_core_vocabulary::people::ApplicationScope;
     let project = match scope {
         ApplicationScope::Project(project) => Some(project),
         ApplicationScope::Deployment => None,
@@ -920,7 +922,7 @@ fn revision_begin(
     decision: &mut Decision,
     reply: skein_lib::ReplyTo,
     party: u64,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: crate::ForgeRead,
 ) {
     use jig_domain_core::reads::{Answer, Read, Why};
@@ -935,9 +937,11 @@ fn revision_begin(
         );
     }
     let read = match scope {
-        jig_domain_people::ApplicationScope::Project(project) => Read::RevisionMetadata { project, number: revision },
-        jig_domain_people::ApplicationScope::Deployment => Read::Revision { number: revision },
-        jig_domain_people::ApplicationScope::Own => unreachable!("revision has a scope"),
+        jig_domain_core_vocabulary::people::ApplicationScope::Project(project) => {
+            Read::RevisionMetadata { project, number: revision }
+        }
+        jig_domain_core_vocabulary::people::ApplicationScope::Deployment => Read::Revision { number: revision },
+        jig_domain_core_vocabulary::people::ApplicationScope::Own => unreachable!("revision has a scope"),
     };
     if let Some((answer, facts)) = super::page_reads::read(domain, env, decision, token, party, read) {
         revision_answered(domain, env, decision, token, answer, facts);

@@ -1,5 +1,6 @@
 //! Home's status agent through the root and its durable document (temper/docs/design/domain/forge/attention.md, 3).
 use super::*;
+use jig_domain_core::test_access;
 use jig_domain_core::{engine::store as engine_store, reads};
 use jig_domain_notes as notes;
 use skein_lib::{List, Wall};
@@ -367,7 +368,7 @@ fn a_stock_project_with_its_owners_pool_open_writes_its_brief() {
     let agent = run(&world);
     let tasks::Party::Task(procedure) = live_task(&world, agent.task).requester else { panic!("status procedure") };
     assert_eq!(live_task(&world, procedure).funder, tasks::Funder::Pool { project: PROJECT, person: 1, period: 1 });
-    assert_eq!(world.root.tasks().payer(agent.task), Some(tasks::Payer::Party(1)));
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.payer(agent.task), Some(tasks::Payer::Party(1)));
     finish(&mut world, &agent);
     assert_brief(&mut world);
     assert_eq!(numbers.reserved, POOL_SPEND, "the owner's open pool reserves eighty chats");
@@ -1610,9 +1611,8 @@ fn no_unreserved_spend_refuses_the_run_without_a_task() {
     assert_eq!(own_brief(&world).running, None);
     assert_eq!(own_brief(&world).brief, None);
     assert!(own_brief(&world).unpaid.is_some());
-    let pool = world
-        .root
-        .tasks()
+    let pool = test_access::core(world.root.test_engine())
+        .tasks
         .funding(tasks::Funder::Pool { project: PROJECT, person: 1, period: 1 })
         .expect("owner's open pool");
     assert_eq!(pool.numbers.budget, pool.numbers.reserved + pool.numbers.spent + pool.numbers.spent_below);

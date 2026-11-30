@@ -62,7 +62,7 @@ pub(crate) fn admit(
     request: Token,
     token: Token,
     retention: Duration,
-    role: Option<jig_domain_people::Role>,
+    role: Option<jig_domain_core_vocabulary::people::Role>,
     ask: Ask,
     out: &mut Queue<Request>,
 ) {
@@ -132,7 +132,7 @@ pub(crate) fn dismiss(
     request: Token,
     token: Token,
     retention: Duration,
-    role: Option<jig_domain_people::Role>,
+    role: Option<jig_domain_core_vocabulary::people::Role>,
     key: MakingKey,
     into: Option<u32>,
     out: &mut Queue<Request>,
@@ -140,7 +140,7 @@ pub(crate) fn dismiss(
     if !crate::adoption::room(d, env, request, out) {
         return;
     }
-    let outcome = if role == Some(jig_domain_people::Role::Owner) {
+    let outcome = if role == Some(jig_domain_core_vocabulary::people::Role::Owner) {
         match d.making(&key) {
             None => ApplicationOutcome::MakeKept,
             Some(row)
@@ -178,12 +178,12 @@ pub(crate) fn dismiss(
 fn admission(
     d: &Domain,
     env: &Env<Limits>,
-    role: Option<jig_domain_people::Role>,
+    role: Option<jig_domain_core_vocabulary::people::Role>,
     key: &MakingKey,
     from: &MakeFrom,
     into: Option<&MakeInto>,
 ) -> Result<(), MakeRefusal> {
-    if role != Some(jig_domain_people::Role::Owner) {
+    if role != Some(jig_domain_core_vocabulary::people::Role::Owner) {
         return Err(MakeRefusal::NotOwner);
     }
     let Some(record) = d.record(key.forge) else { return Err(MakeRefusal::NoSuchForge) };

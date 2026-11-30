@@ -1,12 +1,12 @@
 //! The engine's application port: start, settings, and application replies.
 use super::{Decision, Delivery, Domain, Env, Limits, Work, emit, forge, forge_route};
-use jig_domain_brief as brief;
 use jig_domain_core as core;
 use jig_domain_core::engine::{
     Peer,
     application::{Facts, FundingPeriod, In, Out, Read},
     party,
 };
+use jig_domain_core_vocabulary::brief;
 use skein_lib::Queue;
 use temper_engine_domain_calendar as calendar;
 

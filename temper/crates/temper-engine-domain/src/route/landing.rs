@@ -3,7 +3,7 @@
 //! (domain/forge/change/gates.md, 2; jig's domain/authority.md, sections 6 and 10).
 
 use alloc::boxed::Box;
-use jig_domain_authority::Pattern;
+use jig_domain_core_vocabulary::authority::Pattern;
 
 /// Validity of a forge gate or review verdict at a later landing head.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

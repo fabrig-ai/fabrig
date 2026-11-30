@@ -5,7 +5,7 @@ use crate::domain::Domain;
 use crate::store_route::request_load;
 use crate::{CoreRange, Key, Limits, Range, Record, loads};
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
 /// What a live load waiter reads, if it still reads anything.

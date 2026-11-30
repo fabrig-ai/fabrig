@@ -1,6 +1,7 @@
 //! Early producers, their once rule and kept landings (temper/docs/design/domain/forge/change/questions.md, 1).
 use super::goal_branch::{branch_tip, goal_request};
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
 const CHANNEL: Token = Token::new(7);
@@ -580,7 +581,10 @@ fn a_coding_agent_reads_its_changes_after_dependency_but_cannot_message_it() {
     assert_eq!(scripted_task_read(&mut world, &other, 302, dependency, false), "Task read refused: no reference");
     finish(&mut world, &upstream, b"Prerequisite done");
     landed(&mut world, dependency);
-    assert!(world.root.tasks().task(dependency).is_none(), "dependency retained outside the core");
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.task(dependency).is_none(),
+        "dependency retained outside the core"
+    );
     let text = scripted_task_read(&mut world, &producer, 303, dependency, false);
     assert!(text.contains("Implement the prerequisite"), "{text}");
     assert!(text.contains("done"), "{text}");
@@ -659,7 +663,10 @@ fn an_early_start_that_conflicts_waits_for_its_dependency_to_land() {
     ));
     for _ in 0..STEPS {
         world.tick();
-        if world.root.tasks().task(producer.task).is_some_and(|row| matches!(row.phase, tasks::Phase::Closing(_)))
+        if test_access::core(world.root.test_engine())
+            .tasks
+            .task(producer.task)
+            .is_some_and(|row| matches!(row.phase, tasks::Phase::Closing(_)))
             && matches!(change_row(&world, c8).change.early, change::Early::Spent(_))
             && world.store.idle()
         {
@@ -747,13 +754,13 @@ fn a_failed_early_producer_waits_and_the_next_merges_the_landing_tip() {
     assert_eq!(
         engine::wire::answer(
             &world.root,
-            &world.root.core().tasks.run_context(next.task).unwrap(),
+            &test_access::core(world.root.test_engine()).tasks.run_context(next.task).unwrap(),
             next.attempt,
             engine::wire::Ask::Landed { head: translate::commit(head) }
         ),
         engine::wire::Answer::Landed
     );
-    assert!(!world.root.core().current_proof(producer.task, producer.attempt));
+    assert!(!test_access::core(world.root.test_engine()).current_proof(producer.task, producer.attempt));
     let tip = branch_tip(&mut world, &branch);
     let c6_branch = producer.workspace.repositories[0].push.clone().expect("C6 branch");
     assert_ne!(next.task, producer.task, "the once rule makes a new producer");
@@ -779,7 +786,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     assert_eq!(
         answer(
             &world.root,
-            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            &test_access::core(world.root.test_engine()).tasks.run_context(producer.task).unwrap(),
             producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
@@ -798,7 +805,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     assert_eq!(
         answer(
             &world.root,
-            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            &test_access::core(world.root.test_engine()).tasks.run_context(producer.task).unwrap(),
             producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
@@ -808,7 +815,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
         assert_eq!(
             answer(
                 &world.root,
-                &world.root.core().tasks.run_context(run.task).unwrap(),
+                &test_access::core(world.root.test_engine()).tasks.run_context(run.task).unwrap(),
                 run.attempt,
                 Ask::Landed { head: asked_head }
             ),
@@ -835,7 +842,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     assert_eq!(
         answer(
             &world.root,
-            &world.root.core().tasks.run_context(producer.task).unwrap(),
+            &test_access::core(world.root.test_engine()).tasks.run_context(producer.task).unwrap(),
             producer.attempt,
             Ask::Landed { head: dependency_head }
         ),
@@ -845,7 +852,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     assert_eq!(
         answer(
             &world.root,
-            &world.root.core().tasks.run_context(resumed.task).unwrap(),
+            &test_access::core(world.root.test_engine()).tasks.run_context(resumed.task).unwrap(),
             resumed.attempt,
             Ask::Landed { head: dependency_head }
         ),
@@ -853,7 +860,7 @@ fn a_running_early_producer_asks_then_catches_up_with_a_squashed_dependency() {
     );
     finish(&mut world, &resumed, b"Add C3");
     landed(&mut world, c3);
-    assert!(!world.root.core().current_proof(resumed.task, resumed.attempt));
+    assert!(!test_access::core(world.root.test_engine()).current_proof(resumed.task, resumed.attempt));
     let tip = branch_tip(&mut world, &branch);
     assert_landed_tree(&world, base, tip, head, caught_up);
     stop(&mut world, &goal);
