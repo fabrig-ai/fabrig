@@ -1,5 +1,10 @@
 //! Browser needs words, roles and acts (temper/docs/design/client/pages/README.md).
-#![expect(clippy::disallowed_methods, reason = "ordinary tests inspect semantic subtrees and actions")]
+#![expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "ordinary tests inspect semantic subtrees and actions"
+)]
 use super::fixtures as f;
 
 use temper_client_domain::{self as d};
@@ -165,17 +170,18 @@ fn bounded_needs() -> d::Domain {
 }
 
 fn inbox_tree(root: &d::Domain, words: &crate::words::Words, times: &mut crate::words::Times) -> skein_ui::Tree {
+    draw_inbox(root, words, times).0
+}
+
+fn draw_inbox(
+    root: &d::Domain,
+    words: &crate::words::Words,
+    times: &mut crate::words::Times,
+) -> (skein_ui::Tree, crate::bindings::Bindings) {
     let mut b = skein_ui::Builder::new(&f::tree_limits());
-    crate::pages::inbox::main(
-        &mut b,
-        root,
-        words,
-        &mut crate::bindings::Bindings::new(256),
-        32,
-        times,
-        &crate::forge_sign_in::Forges::new(),
-    );
-    b.finish()
+    let mut bindings = crate::bindings::Bindings::new(256);
+    crate::pages::inbox::main(&mut b, root, words, &mut bindings, 32, times, &crate::forge_sign_in::Forges::new());
+    (b.finish(), bindings)
 }
 
 #[test]
@@ -253,5 +259,165 @@ fn terminal_inbox_marks_overdue_after_the_wait() {
         let text = core::str::from_utf8(print.text.as_slice()).unwrap();
         assert_eq!(text.matches("overdue").count(), marked, "{text}");
         assert_eq!(text.matches("1 h · overdue").count(), marked, "{text}");
+    }
+}
+
+#[test]
+fn a_follow_card_says_what_ended_and_how_to_act() {
+    use crate::{look, words::Times};
+    use f::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need};
+    let mut root = kinds(&[]);
+    let words = f::browser_words();
+    for (others, extra, result) in [
+        (0, "", b"cancelled by task 9".as_slice()),
+        (1, "One more of its landings ended so too.", b"cancelled by task 9.".as_slice()),
+        (2, "2 more of its landings ended so too.", b"cancelled by task 9".as_slice()),
+    ] {
+        let row = d::forge::approvals::FollowNeed { others, words: result.into(), ..follow_need() };
+        approvals_with_follows(&mut root, &[], 0, &[row]);
+        let tree = inbox_tree(&root, &words, &mut Times::new(BEFORE_DUE));
+        let meta = tree.nodes().iter().find(|node| node.styles.as_slice().contains(&look::ASK_META)).unwrap();
+        let name = core::str::from_utf8(meta.name.as_deref().unwrap()).unwrap();
+        assert!(name.ends_with(&format!("{FOLLOW_TITLE} · a follow · 1 h")), "{name}");
+        assert!(f::find(&tree, skein_ui::Role::Heading { level: 1 }, FOLLOW_SHORT.as_bytes()).is_some());
+        let context: Vec<_> = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.styles.as_slice().contains(&look::ASK_CONTEXT))
+            .map(|(index, _)| String::from_utf8(f::node_text(&tree, index).into_vec()).unwrap())
+            .collect();
+        let commands = "Start it again with temper ctl follow start --project 2 3 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef, or skip it with temper ctl follow skip --project 2 3 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --reason TEXT.";
+        let mut expected = vec!["Its change ended without landing: cancelled by task 9."];
+        if !extra.is_empty() {
+            expected.push(extra);
+        }
+        expected.push(commands);
+        assert_eq!(context, expected);
+    }
+}
+
+#[test]
+fn a_follow_card_marks_overdue_and_ticks_at_its_bound() {
+    use crate::{look, words::Times};
+    use f::needs::{approvals_with_follows, follow_need};
+    let mut root = kinds(&[]);
+    let row = follow_need();
+    let bound = row.bound;
+    approvals_with_follows(&mut root, &[], 0, &[row]);
+    let words = f::browser_words();
+    for (now, suffix) in [(BEFORE_DUE, " · 1 h"), (AT_DUE, " · 1 h · Overdue")] {
+        let mut times = Times::new(now);
+        let tree = inbox_tree(&root, &words, &mut times);
+        let (index, _) = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .find(|(_, node)| node.styles.as_slice().contains(&look::ASK_META))
+            .expect("follow mono line");
+        let line = f::node_text(&tree, index);
+        assert!(line.ends_with(suffix.as_bytes()), "{line:?}");
+        let mark =
+            f::inbox::subtree(&tree, index).iter().any(|node| node.styles.as_slice().contains(&look::NEED_OVERDUE));
+        assert_eq!(mark, now == bound);
+        if now < bound {
+            assert_eq!(times.next, Some(bound));
+        }
+    }
+}
+
+#[test]
+fn a_follow_opens_the_change_and_later_keys_the_follow_task() {
+    use crate::{look, words::Times};
+    use d::pages::{Act, needs};
+    use f::needs::{FOLLOW_TITLE, approvals_with_follows, follow_need};
+    use jig_client::contract::ObjectKey;
+    use skein_ui::{Act as Press, Role};
+    let row = follow_need();
+    let task = row.task.unwrap();
+    let words = f::browser_words();
+    for (change, opens) in [(row.change, row.change.unwrap()), (None, task)] {
+        let mut root = kinds(&[]);
+        approvals_with_follows(&mut root, &[], 0, &[d::forge::approvals::FollowNeed { change, ..row.clone() }]);
+        let (tree, bindings) = draw_inbox(&root, &words, &mut Times::new(BEFORE_DUE));
+        for (role, name, action) in [
+            (Role::Link, FOLLOW_TITLE, Act::Go { address: d::Address::Task { task } }),
+            (Role::Button, "Open", Act::Go { address: d::Address::Task { task: opens } }),
+            (Role::Button, "Later", Act::Needs(needs::Act::Later { object: ObjectKey::Task(task) })),
+        ] {
+            let node = tree
+                .nodes()
+                .iter()
+                .find(|node| node.role == role && node.name.as_deref() == Some(name.as_bytes()))
+                .expect("follow action");
+            assert!(!node.styles.as_slice().contains(&look::RECOMMENDED));
+            assert_eq!(bindings.decode(node.binding.unwrap().token, Press::Press), Some(d::Action::Pages(action)));
+        }
+        assert!(!tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::RECOMMENDED)));
+    }
+}
+
+#[test]
+fn a_follow_merges_by_since_and_moves_last_when_marked() {
+    use crate::{look, words::Times};
+    use d::pages::{Act, needs};
+    use f::needs::{FOLLOW_SHORT, approvals_with_follows, follow_need};
+    use jig_client::contract::ObjectKey;
+    use skein_lib::Wall;
+    const COUNT: u32 = 1;
+    let mut root = fixture("A question?", false, COUNT, false, d::address::Filter::ALL);
+    let follow = d::forge::approvals::FollowNeed { since: Wall::from_nanos(1), ..follow_need() };
+    let approval = d::forge::approvals::Row { since: Wall::from_nanos(2), ..approval_row() };
+    let task = follow.task.unwrap();
+    approvals_with_follows(&mut root, &[approval], 0, &[follow]);
+    let words = f::browser_words();
+    for (marked, expected) in [(false, [FOLLOW_SHORT, "A change"]), (true, ["A change", FOLLOW_SHORT])] {
+        if marked {
+            f::root_event(
+                &mut root,
+                d::Event::Act {
+                    action: d::Action::Pages(Act::Needs(needs::Act::Later { object: ObjectKey::Task(task) })),
+                },
+            );
+        }
+        let tree = inbox_tree(&root, &words, &mut Times::new(BEFORE_DUE));
+        let closed: Vec<_> = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.styles.as_slice().contains(&look::NEED_ROW))
+            .map(|(index, _)| String::from_utf8(f::node_text(&tree, index).into_vec()).unwrap())
+            .collect();
+        assert_eq!(closed.len(), expected.len());
+        assert!(f::find(&tree, skein_ui::Role::Text, FOLLOW_SHORT.as_bytes()).is_some(), "closed follow SHORT");
+        for (row, short) in closed.iter().zip(expected) {
+            assert!(row.contains(short), "{row}");
+        }
+        assert!(f::find(&tree, skein_ui::Role::Heading { level: 2 }, "Needs you · 3".as_bytes()).is_some());
+    }
+}
+
+#[test]
+fn a_follow_survives_only_its_project_or_unfiltered_needs() {
+    use d::address::{Filter, Kind};
+    use f::needs::{approvals_with_follows, follow_need};
+    // Goal and milestone addresses use the same filter field even before the task is read.
+    const GOAL: u64 = 10;
+    const MILESTONE: u64 = 11;
+    let row = follow_need();
+    let member = Filter { project: Some(row.project), ..Filter::ALL };
+    for (filter, count) in [
+        (Filter::ALL, 1),
+        (member, 1),
+        (Filter { project: Some(f::PROJECT), ..Filter::ALL }, 0),
+        (Filter { goal: Some(GOAL), ..member }, 0),
+        (Filter { goal: Some(MILESTONE), ..member }, 0),
+        (Filter { kind: Some(Kind::Question), ..member }, 0),
+    ] {
+        let mut root = f::needs::decided_fixture(filter, 0, false);
+        approvals_with_follows(&mut root, &[], 0, core::slice::from_ref(&row));
+        let inbox = root.pages().inbox().unwrap();
+        let session = root.pages().needs();
+        assert_eq!(session.all(inbox, root.forge().approvals()).len(), count, "{filter:?}");
     }
 }

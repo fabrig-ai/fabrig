@@ -119,7 +119,8 @@ pub fn main(
                         }
                         row_entry(b, root, row, card, words, bindings, times);
                     }
-                    findings::Need::Existing(needs::Need::Approval(_)) | findings::Need::Finding(_) => {}
+                    findings::Need::Existing(needs::Need::Approval(_) | needs::Need::Follow { .. })
+                    | findings::Need::Finding(_) => {}
                 }
             }
         }

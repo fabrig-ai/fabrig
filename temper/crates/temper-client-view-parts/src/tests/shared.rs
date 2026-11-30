@@ -538,3 +538,22 @@ fn the_chat_switcher_cuts_titles_without_changing_its_destinations() {
         }
     }
 }
+
+#[test]
+fn a_follow_prompt_keeps_its_words_wait_and_bound() {
+    use f::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need, kinds};
+    let mut root = kinds(&[]);
+    let row = follow_need();
+    approvals_with_follows(&mut root, &[], 0, core::slice::from_ref(&row));
+    let prompts = shared::need_prompts(&root, &f::browser_words());
+    let [prompt] = prompts.as_ref() else { panic!("one follow prompt: {prompts:?}") };
+    assert_eq!(prompt.object, c::ObjectKey::Task(row.task.unwrap()));
+    assert_eq!(prompt.project, Some(row.project));
+    assert_eq!(prompt.mark, shared::NeedMark::Other);
+    assert_eq!(
+        prompt.line.words.as_ref(),
+        skein_lib::bytes::concat(&[FOLLOW_TITLE.as_bytes(), b": ", FOLLOW_SHORT.as_bytes()]).as_ref()
+    );
+    assert_eq!(prompt.since, Some(row.since));
+    assert_eq!(prompt.overdue, Some(row.bound));
+}

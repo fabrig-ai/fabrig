@@ -20,7 +20,7 @@ pub enum NeedMark {
 
 #[derive(Debug)]
 pub struct NeedPrompt {
-    /// A card's `object`; a sign-off's `c::ObjectKey::Task(row.task)`.
+    /// The inbox card, change task or follow task that identifies the prompt.
     pub object: c::ObjectKey,
     pub project: Option<u32>,
     pub mark: NeedMark,
@@ -73,6 +73,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 };
                 (c::ObjectKey::Task(row.task), Some(row.project), NeedMark::SignOff, act)
             }
+            Need::Follow { .. } => (need.object(), need.project(), NeedMark::Other, NeedAct::Web),
         };
         let (since, overdue) = match need {
             Need::Card(card) => {
@@ -90,6 +91,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 (since, overdue)
             }
             Need::Approval(row) => (Some(row.since), row.bound),
+            Need::Follow { row, .. } => (Some(row.since), Some(row.bound)),
         };
         let why = super::why(root, w, *need);
         prompts

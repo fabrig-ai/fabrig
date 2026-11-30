@@ -825,6 +825,34 @@ fn the_launchpad_says_each_state() {
     draw_states(&mut failures, view.into_words());
     assert!(failures.is_empty(), "launchpad rows: {failures:?}");
     needs_at_the_bound();
+    follow_at_the_bound();
+}
+
+fn follow_at_the_bound() {
+    use temper_client_view_kit::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need};
+    const ONE_HOUR_AGO: Wall = Wall::from_nanos((582 - 60) * MINUTE);
+    let mut root = home(Some(false), &[]);
+    let follow = d::forge::approvals::FollowNeed { since: ONE_HOUR_AGO, bound: NEED_DUE, ..follow_need() };
+    approvals_with_follows(&mut root, &[], 0, &[follow]);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: 150 });
+    let mut view = build(&root, &tui);
+    let before = body(view.tree());
+    let expected = skein_lib::bytes::concat(&[
+        "• Demo   ".as_bytes(),
+        FOLLOW_TITLE.as_bytes(),
+        b": ",
+        FOLLOW_SHORT.as_bytes(),
+        " · asked 1 h ago".as_bytes(),
+    ]);
+    let row = need_row_words(&before, "• ".as_bytes());
+    assert!(row.starts_with(&expected), "before bound: {row:?}");
+    assert!(skein_lib::bytes::find(row, b"overdue").is_none());
+    assert_eq!(view.tick(), Some(NEED_DUE));
+    crate::build(&mut view, &tui, &root, NEED_DUE, &mut Queue::uncapped());
+    let after = body(view.tree());
+    let row = need_row_words(&after, "• ".as_bytes());
+    assert!(row.starts_with(&skein_lib::bytes::concat(&[&expected, " · overdue".as_bytes()])), "at the bound: {row:?}");
 }
 
 fn bounded_needs_home() -> Domain {

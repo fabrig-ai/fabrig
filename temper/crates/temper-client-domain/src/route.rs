@@ -691,8 +691,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
     let shown = if let Address::Inbox { .. } = root.pages.address() {
         match root.pages.inbox() {
             Some(inbox) => match root.pages.needs().shown(inbox, root.forge.approvals()) {
-                Some(crate::pages::needs::Need::Card(card)) => card.project,
-                Some(crate::pages::needs::Need::Approval(row)) => Some(row.project),
+                Some(need) => need.project(),
                 None => None,
             },
             None => None,

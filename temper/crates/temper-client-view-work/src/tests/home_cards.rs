@@ -958,6 +958,15 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
 }
 
 fn draw_project_lines(root: &d::Domain, open: &[d::pages::findings::Need<'_>], w: &Words) -> (Tree, Bindings) {
+    draw_project_lines_at(root, open, w, skein_lib::Wall::from_nanos(86_400_000_000_000))
+}
+
+fn draw_project_lines_at(
+    root: &d::Domain,
+    open: &[d::pages::findings::Need<'_>],
+    w: &Words,
+    now: skein_lib::Wall,
+) -> (Tree, Bindings) {
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = Bindings::new(256);
     b.open(Role::Main);
@@ -968,7 +977,7 @@ fn draw_project_lines(root: &d::Domain, open: &[d::pages::findings::Need<'_>], w
         u32::try_from(open.len()).unwrap(),
         w,
         &mut bindings,
-        &mut Times::new(skein_lib::Wall::from_nanos(86_400_000_000_000)),
+        &mut Times::new(now),
     );
     b.close();
     (b.finish(), bindings)
@@ -1256,4 +1265,55 @@ fn plural_reason_words_cover_the_domains_reasons() {
             Some(expected.as_bytes())
         );
     }
+}
+
+#[test]
+fn home_features_a_follow_without_size_or_primary() {
+    use f::needs::{FOLLOW_SHORT, approvals_with_follows, follow_need, kinds};
+    let mut root = kinds(&[]);
+    let row = follow_need();
+    let change = row.change.unwrap();
+    let task = row.task.unwrap();
+    approvals_with_follows(&mut root, &[], 0, &[row]);
+    let inbox = root.pages().inbox().unwrap();
+    let session = root.pages().needs();
+    let approvals = root.forge().approvals();
+    let d::pages::home::Needs::Count { count, .. } = session.counted(inbox, approvals) else {
+        panic!("Home counts needs")
+    };
+    assert_eq!(count, 1);
+    let open = session.all(inbox, approvals);
+    let (tree, bindings) =
+        draw_project_lines_at(&root, &open, &f::browser_words(), skein_lib::Wall::from_nanos(3_600_000_000_000));
+    let card = styled_nodes(&tree, look::NEED_CARD);
+    let words = text(card);
+    assert!(words.contains("a follow · 1 h"), "{words}");
+    assert!(words.contains(FOLLOW_SHORT), "{words}");
+    assert!(words.contains("Its change ended without landing: cancelled by task 9."), "{words}");
+    assert!(!card.iter().any(
+        |node| node.styles.as_slice().contains(&look::CHIPS) || node.styles.as_slice().contains(&look::RECOMMENDED)
+    ));
+    assert_eq!(
+        control(&tree, &bindings, "Open"),
+        d::Action::Pages(d::pages::Act::Go { address: d::Address::Task { task: change } })
+    );
+    assert_eq!(
+        control(&tree, &bindings, "Later"),
+        d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Later { object: c::ObjectKey::Task(task) }))
+    );
+}
+
+#[test]
+fn home_lists_another_follow_with_short_kind_and_age() {
+    use f::needs::{FOLLOW_SHORT, approval_row, approvals_with_follows, follow_need, kinds};
+    let mut root = kinds(&[]);
+    approvals_with_follows(&mut root, &[approval_row()], 0, &[follow_need()]);
+    let open = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
+    let (tree, _) =
+        draw_project_lines_at(&root, &open, &f::browser_words(), skein_lib::Wall::from_nanos(3_600_000_000_000));
+    let line = styled_nodes(&tree, look::HOME_LINE);
+    let words = text(line);
+    assert!(words.contains(FOLLOW_SHORT), "{words}");
+    assert!(line.iter().any(|node| node.hint.as_deref() == Some(b"a follow")));
+    assert_eq!(text(styled_nodes(&tree, look::HOME_LINE_AGE)), "1 h");
 }

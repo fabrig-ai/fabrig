@@ -19,25 +19,36 @@ pub const ANSWERED_ON_HOME: Duration = Duration::from_secs(120);
 /// Session memory holds at most 64 answered lines, Later marks and refusals each.
 const CAPACITY: u32 = 64;
 
-/// One open card of Needs you: jig's inbox's, or a change waiting on a review on the forge
-/// (temper/docs/design/client/pages/README.md).
+/// One open card of Needs you: an inbox card, an approval or a follow's owner ask
+/// (temper/docs/design/client/pages/needs-you.md, 1.2).
 #[derive(Clone, Copy, Debug)]
 pub enum Need<'a> {
     Card(&'a Card),
     Approval(&'a forge::approvals::Row),
+    Follow { row: &'a forge::approvals::FollowNeed, key_task: u64 },
 }
 impl Need<'_> {
-    /// The card's object, or `ObjectKey::Task` of the change.
+    /// The card's object, or `ObjectKey::Task` of the change or follow.
     #[must_use]
     pub fn object(self) -> ObjectKey {
         match self {
             Self::Card(card) => card.object,
             Self::Approval(row) => ObjectKey::Task(row.task),
+            Self::Follow { key_task, .. } => ObjectKey::Task(key_task),
+        }
+    }
+    #[must_use]
+    pub const fn project(self) -> Option<u32> {
+        match self {
+            Self::Card(card) => card.project,
+            Self::Approval(row) => Some(row.project),
+            Self::Follow { row, .. } => Some(row.project),
         }
     }
     pub(super) fn at(self, inbox: &Inbox) -> Wall {
         let card = match self {
             Self::Approval(row) => return row.since,
+            Self::Follow { row, .. } => return row.since,
             Self::Card(card) => card,
         };
         let since = if let Some(ReadValue::Question(row)) = &card.page {
@@ -62,6 +73,27 @@ impl Need<'_> {
         }
     }
 }
+// Only a live or held follow gets an ask. If a delivery doesn't name its task,
+// the ended change can still identify the card, but it does not offer Later.
+fn follow_key(row: &forge::approvals::FollowNeed) -> Option<u64> {
+    row.task.or(row.change)
+}
+
+fn forge_count(approvals: &Approvals, project: Option<u32>) -> u32 {
+    let mut count = 0_u32;
+    for row in approvals.rows() {
+        if project.is_none() || project == Some(row.project) {
+            count = count.checked_add(1).expect("approval rows fit");
+        }
+    }
+    for row in approvals.follows() {
+        if (project.is_none() || project == Some(row.project)) && follow_key(row).is_some() {
+            count = count.checked_add(1).expect("follow asks fit");
+        }
+    }
+    count
+}
+
 /// Why a need reached the person (temper/docs/design/client/pages/README.md, Needs you, Why it reached you).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
@@ -366,7 +398,7 @@ impl Session {
             out.push(Request::Client(jig_client::Event::Unwatch { handle: handle() }));
         }
     }
-    /// The rail's count with the project's approvals; cut where either document is.
+    /// The rail's count with the project's approvals and follow asks; cut where either document is.
     #[must_use]
     pub fn count(&self, client: &Client, approvals: &Approvals, project: u32) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -380,11 +412,7 @@ impl Session {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
-        for row in approvals.rows() {
-            if row.project == project {
-                count = count.checked_add(1).expect("approval rows fit");
-            }
-        }
+        count = count.checked_add(forge_count(approvals, Some(project))).expect("needs fit");
         Count {
             count: count.checked_add(self.finding_count(Some(project))).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty())
@@ -392,7 +420,7 @@ impl Session {
                 || self.findings.cut(Some(project)),
         }
     }
-    /// The rail's count across projects, each need once, with all approvals.
+    /// The rail's count across projects, including approvals and follow asks.
     #[must_use]
     pub fn count_across(&self, client: &Client, approvals: &Approvals) -> Count {
         let Some(document) = client.document(handle()) else { return Count::default() };
@@ -406,9 +434,7 @@ impl Session {
                 count = count.checked_add(1).expect("inbox rows fit");
             }
         }
-        for _row in approvals.rows() {
-            count = count.checked_add(1).expect("approval rows fit");
-        }
+        count = count.checked_add(forge_count(approvals, None)).expect("needs fit");
         Count {
             count: count.checked_add(self.finding_count(None)).expect("needs fit"),
             cut: (inbox.next.is_some() && inbox.updates.is_empty()) || approvals.more() > 0 || self.findings.cut(None),
@@ -448,7 +474,9 @@ impl Session {
             .cards
             .len()
             .checked_add(u32::try_from(approvals.rows().len()).expect("approval rows fit"))
-            .expect("inbox and approvals fit");
+            .expect("inbox and approvals fit")
+            .checked_add(u32::try_from(approvals.follows().len()).expect("follow asks fit"))
+            .expect("inbox, approvals and follow asks fit");
         let mut needs = List::with_capacity(capacity);
         for card in inbox.needs() {
             if !self.answered_here(card.object) {
@@ -461,6 +489,15 @@ impl Session {
                 && inbox.takes_goal(row.goal)
             {
                 needs.push(Need::Approval(row)).expect("approval rows fit");
+            }
+        }
+        if inbox.filter.kind.is_none() && inbox.filter.goal.is_none() {
+            for row in approvals.follows() {
+                if (inbox.filter.project.is_none() || inbox.filter.project == Some(row.project))
+                    && let Some(key_task) = follow_key(row)
+                {
+                    needs.push(Need::Follow { row, key_task }).expect("follow asks fit");
+                }
             }
         }
         needs

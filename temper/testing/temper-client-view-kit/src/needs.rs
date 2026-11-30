@@ -756,11 +756,42 @@ pub fn approval_row() -> d::forge::approvals::Row {
     }
 }
 
+pub const FOLLOW_TITLE: &str = "follow 3: work/a main → work/b main";
+pub const FOLLOW_SHORT: &str = "Start or skip landing 0123456789ab?";
+
+#[must_use]
+pub fn follow_need() -> d::forge::approvals::FollowNeed {
+    d::forge::approvals::FollowNeed {
+        project: f::SECOND_PROJECT,
+        follow: 3,
+        task: Some(87),
+        title: FOLLOW_TITLE.as_bytes().into(),
+        after: [
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23,
+            0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+        ],
+        change: Some(88),
+        words: b"cancelled by task 9".as_slice().into(),
+        others: 0,
+        since: Wall::EPOCH,
+        bound: Wall::from_nanos(3_610_000_000_000),
+    }
+}
+
 pub fn approvals(root: &mut d::Domain, rows: &[d::forge::approvals::Row], more: u32) {
+    approvals_with_follows(root, rows, more, &[]);
+}
+
+pub fn approvals_with_follows(
+    root: &mut d::Domain,
+    rows: &[d::forge::approvals::Row],
+    more: u32,
+    follows: &[d::forge::approvals::FollowNeed],
+) {
     f::root_event(
         root,
         Event::Forge(d::forge::Event::Approvals {
-            event: d::forge::approvals::Event::Rows { rows: rows.into(), more, follows: Box::new([]) },
+            event: d::forge::approvals::Event::Rows { rows: rows.into(), more, follows: follows.into() },
         }),
     );
 }
