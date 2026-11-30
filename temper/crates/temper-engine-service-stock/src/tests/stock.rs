@@ -62,6 +62,22 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
+fn stock_brings_only_the_copy_chat_executors() {
+    use jig_domain_authority::Executor;
+    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND};
+
+    let mut engine = engine(&generated());
+    let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
+    let expected = [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND)];
+    assert_eq!(defaults.brought.as_ref(), &expected);
+    for executor in &expected {
+        assert!(crate::stock::DELEGATED_EXECUTORS.contains(executor));
+    }
+    config::pass(&mut engine, defaults).unwrap();
+    assert_eq!(config::core(&engine, [3; 16], 11).defaults.brought.as_ref(), &expected);
+}
+
+#[test]
 fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
     use jig_domain_tasks::{Tools, WakePolicy};

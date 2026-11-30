@@ -166,6 +166,7 @@ pub fn configuration() -> Config {
             },
             kinds: Box::default(),
             defaults: core::settings::Defaults {
+                brought: Box::new([]),
                 limits: Box::default(),
                 providers: Box::new([provider_setting(1, b"Fake", 1)]),
                 workers: Box::new([

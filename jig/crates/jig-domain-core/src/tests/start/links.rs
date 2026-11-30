@@ -68,7 +68,7 @@ fn link(core: &mut Core, env: &Env<crate::Limits>) -> Action {
     link_writes(core, env, &mut Queue::uncapped())
 }
 
-fn link_writes(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) -> Action {
+pub(super) fn link_writes(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Request>) -> Action {
     step_phase(core.start_done(env, Phase::LoadCore, out), Phase::LoadInbox);
     let mut previous = Phase::LoadInbox;
     for connector in core.connectors.clone() {

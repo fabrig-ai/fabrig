@@ -261,7 +261,10 @@ copy and run as before (`../agent/agents.md`).
 - **Main stays redeployable:** a project with no chat of this kind runs
   as today; one starts only by `temper ctl chat start` naming no
   template, once its build is on the engine. dev.fabrig.ai needs no
-  step by hand.
+  step by hand: a project made by an earlier build holds its copy of
+  policy 1 without charter 17 and the finish and head jobs, and the
+  stock brings them to its policy at the engine's start
+  (`../../protocol/configuration/stock.md`, 2).
 
 ## 8. Testing
 

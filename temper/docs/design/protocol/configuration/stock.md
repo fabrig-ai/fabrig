@@ -48,6 +48,18 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   answers it as that setting's value, to the client's read and to a
   run's `settings` read alike; the root takes it where jig knows no
   setting of that number, as it takes kinds 6 and 7's.
+- **What the stock brings to every project:** charter 17, the chat's;
+  job 5, the finish job (`../../domain/copies/offers.md`, 4); and job 6,
+  the head job (`../../domain/worker/jobs.md`, 2), as jig's `Defaults`'
+  `brought` (jig's `domain/engine/settings-store.md`, 1). A project made
+  by an earlier build holds its copy of policy 1 without them (jig's
+  `domain/engine/settings.md`, 2), so its people could start no chat
+  with a copy and its changes could delegate no finish or head job. At
+  each start of the engine, each live project's policy gains those it
+  lacks, in its ceiling and in each role that delegates, as a project
+  made at this build holds them, with no step by hand
+  (`../../domain/copies/README.md`, 7). The list goes once dev.fabrig.ai
+  has run a build that brought them, as code for an older store does.
 
 ## 3. Charter tools and wake policies
 

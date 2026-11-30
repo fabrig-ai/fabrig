@@ -104,6 +104,26 @@
     the start, saying which, as a live set past lowered limits does. A
     task or a claim naming a revision the store holds no record of is a
     link that cannot be made, and refuses the start (`restart.md`).
+  - *the delegation a release brings:* a project made before keeps its
+    own copy of the policy it was made from (`settings.md`, 2), without
+    the executors a later release adds to that policy. So the
+    application may name, beside its defaults, executors that every
+    live project's policy is to hold, `Defaults`' `brought`. Each live
+    project's policy that lacks one of them gains it, in its ceiling and
+    in the delegation of each of its roles that delegates to any
+    executor; a role that delegates to none stays so. An executor the
+    rules' ceiling lacks is not brought. The policy so widened is
+    checked as one a change sets (`settings.md`, 2); one that would
+    fail keeps its own, and the start goes on. It is written in the
+    start's settings commit, a policy for each live project at most,
+    counted in the start's writes bound, and makes no revision: no party
+    decided it, and the next change of that project's policy records
+    it as what it replaced (`settings.md`, 10). Its spends are unchanged, so no pool
+    is resized. A project that holds them all is left as it is, so a
+    start after the commit brings nothing; while the application names
+    one, an owner's edit removing it lasts until the next start. Running
+    work keeps the authority it was made with (`../authority.md`,
+    section 6).
 
   A saved project policy above the current policy byte budget refuses the
   start naming its project and policy; the named restore failure is retained
