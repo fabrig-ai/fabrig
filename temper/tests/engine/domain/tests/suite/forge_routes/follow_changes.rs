@@ -446,7 +446,7 @@ pub(crate) fn push(world: &mut World, message: &[u8]) -> skein_forge::api::Commi
     let commit = fake::commit_tree(
         &mut world.fake,
         &world.fake_env.limits,
-        parent,
+        Some(parent),
         None,
         Box::new([raw::File { path: b"src/a.c".as_slice().into(), content: message.into() }]),
         message,
@@ -902,7 +902,7 @@ fn restart_keeps_the_made_change_and_makes_an_unmade_entry_once() {
     let second = fake::commit_tree(
         &mut world.fake,
         &world.fake_env.limits,
-        parent,
+        Some(parent),
         None,
         Box::new([raw::File { path: b"src/a.c".as_slice().into(), content: b"second".as_slice().into() }]),
         b"Second",
@@ -1105,7 +1105,7 @@ fn a_landing_in_a_dependency_makes_no_task_or_change_in_the_dependent() {
     let commit = fake::commit_tree(
         &mut world.fake,
         &world.fake_env.limits,
-        parent,
+        Some(parent),
         None,
         Box::new([raw::File { path: b"src/a.c".as_slice().into(), content: b"Fix handoff".as_slice().into() }]),
         b"Fix handoff",

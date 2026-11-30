@@ -173,8 +173,9 @@ fn prepare_and_land(world: &mut World, task: u64, goal_branch: &[u8], source: u6
         panic!("source tree")
     };
     let files = files.into_vec().into_iter().filter(|file| !file.path.starts_with(b".goal/")).collect();
-    let prepared = fake::commit_tree(&mut world.fake, &world.fake_env.limits, source, None, files, b"prepared head")
-        .expect("scripted job 5 projection");
+    let prepared =
+        fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(source), None, files, b"prepared head")
+            .expect("scripted job 5 projection");
     world.job_push(CHANNEL, &job, &landing.branch, prepared, 1);
     prepared::ended(world, &job);
     prepared::landed(world, task)

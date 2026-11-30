@@ -1,6 +1,4 @@
 //! The worker's half of a start and program-login, for every binary that runs a worker (temper/docs/design/protocol/binaries.md, 1 and 5).
-#[cfg(test)]
-extern crate self as temper_box_shell;
 use std::{
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
@@ -17,8 +15,6 @@ pub mod agent;
 pub mod program_login;
 pub mod worker;
 pub use program_login::PROGRAM_LOGIN;
-#[cfg(test)]
-pub use temper_shell::directories;
 
 /// The worker's workspace reuse switch (temper/docs/design/cli/README.md, 8).
 pub const INTERNAL_WORKSPACE_REUSE: skein_shell::Variable = skein_shell::Variable {
@@ -51,9 +47,6 @@ pub fn dump_llm(environment: &[EnvironmentEntry]) -> Option<PathBuf> {
 fn path(bytes: &[u8]) -> &Path {
     Path::new(std::ffi::OsStr::from_bytes(bytes))
 }
-#[cfg(test)]
-#[path = "../../../testing/temper-box-kit/src/configuration.rs"]
-pub mod test_configuration;
 #[cfg(test)]
 mod tests;
 

@@ -301,7 +301,7 @@ pages.
 
 - **Beside the table they come from,** in the directory of the crate
   that holds it, under `reference/`, so that a package reads only its
-  own files (`temper/docs/design/draft/own-files.md`, 2 and 3.5, the
+  own files (`temper/docs/design/draft/archive/own-files.md`, 2 and 3.5, the
   user's choice of 2026-11-29). The file names say the binary, since a
   crate's name needn't be its binary's:
   - for each binary, `<crate>/reference/<binary>-args.md` (its
@@ -330,7 +330,7 @@ pages.
   tree, and with it each binary's document, which leaves out what the
   page holds, so the binaries' documents would be checked outside their
   crates. It is the smaller of the two ways
-  `temper/docs/design/draft/own-files.md`, 10 offers, which the user
+  `temper/docs/design/draft/archive/own-files.md`, 10 offers, which the user
   asked for, 2026-11-29.
 - **Each is generated from its table:** public entries first, then
   "Internal", each with its set, form, default, line and notes. A test

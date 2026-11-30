@@ -323,7 +323,7 @@ fn a_goals_delivery_merging_its_moved_tip_is_never_drift() {
     let c = fake::commit_tree(
         &mut world.fake,
         &world.fake_env.limits,
-        m,
+        Some(m),
         Some(draft),
         files.into_boxed(),
         b"Merge moved tip",

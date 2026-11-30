@@ -268,7 +268,7 @@ fn full_store_at_rebuild_keeps_entry_waiting_and_records_refusal() {
     let (second, _, _) = admit(&mut h, b"bob", &[(b"bob", b"two")]);
     let config = h.env.limits.clone();
     for _ in 0..config.limits.commits {
-        if crate::commit_tree(&mut h.domain, &config, FIRST, None, files(&[]), b"") == Err(Error::Full) {
+        if crate::commit_tree(&mut h.domain, &config, Some(FIRST), None, files(&[]), b"") == Err(Error::Full) {
             break;
         }
     }

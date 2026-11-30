@@ -263,8 +263,16 @@ test an integration test binary of its own so that it stays in the fuzzy suite (
 - **The managed binary** keeps its own `write_private`, which creates a file new with mode 0600, for
   its own modules. The relay's `count.txt`, the one write of a moved file that reached it, is
   created new with mode 0600 in the kit, as the relay's journal beside it is.
-- **From outside:** the tests of `temper-box-shell`, `temper-engine-shell` and `temper-worker-shell`
-  compile `configuration.rs` by `#[path]`, and follow it to its new place.
+- **What the shells' tests share with it** is a kit of its own, `temper-configuration-fixtures`
+  (`temper/testing/temper-configuration-fixtures`, the library `temper_configuration_fixtures`): its
+  `configuration` module, a deployment's files, documents and directories, and its `bundle_fixture`
+  module, the served bundle's files and limits. `temper-engine-shell`'s and `temper-worker-shell`'s
+  step tests take it as a dev-dependency, and `temper-box-kit` re-exports both modules under those
+  names, so its readers' paths stay. The shells can't take them from `temper-box-kit`, which links
+  both shells, without building each shell a second time in its own tests; nor may the fixtures
+  link `temper-box-shell`, which links `temper-engine-shell`: they name `temper-shell`'s
+  `directories`, which `temper-box-shell`'s re-exports whole. Every crate they link is already in
+  both shells' test builds, so those builds compile nothing more.
 
 **The others:**
 

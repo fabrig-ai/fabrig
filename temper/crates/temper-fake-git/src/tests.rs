@@ -325,7 +325,7 @@ fn commit_tree() -> Command {
 }
 fn commit_tree_call() -> Call {
     Call::CommitTree {
-        parent: BASE,
+        parent: Some(BASE),
         merging: Some(TOPIC),
         tree: tree(b"base\n"),
         message: b"message\n".as_slice().into(),

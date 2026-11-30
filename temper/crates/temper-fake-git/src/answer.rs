@@ -9,6 +9,7 @@ use skein_fake_checkout::{
 use temper_worker_domain_checkout::git::Commit;
 use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project, SnapshotCheck, Source};
 
+mod documents;
 mod hooks;
 pub(super) mod replay;
 
@@ -45,7 +46,8 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         git::set_directory(checkout, at, directory);
     }
     match &checked.command {
-        Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Contents(_) | Command::TreeMerge(_) => Answer::local_failure(),
+        Command::Documents(step) => documents::answer(checkout, at, transport, step, &checked.message),
         Command::Copy(CopyCommand::Clean) => clean_copy(checkout, at),
         Command::Copy(
             command @ (CopyCommand::HookDirectory { .. }
@@ -406,14 +408,17 @@ fn merge(checkout: &mut Checkout, at: &[u8], transport: &mut impl Transport, the
     }
 }
 fn pushed(remote: &[u8], branch: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
+    pushed_ref(remote, &[b"refs/heads/", branch].concat(), commit, flag, summary, exit)
+}
+fn pushed_ref(remote: &[u8], reference: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
     Answer {
         exit,
         stdout: format!(
-            "To {}\n{}\t{}:refs/heads/{}\t{}\nDone\n",
+            "To {}\n{}\t{}:{}\t{}\nDone\n",
             text(remote),
             char::from(flag),
             text(&id(commit)),
-            text(branch),
+            text(reference),
             summary
         )
         .into_bytes(),

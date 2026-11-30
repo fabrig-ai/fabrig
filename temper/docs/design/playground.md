@@ -168,7 +168,7 @@ desktop browsers are well supported (the user, 10-26).
   catalogue and kept log as consts of their own (section 9), so that a
   const is linked only where it is used and the log stays out of the
   worker's module. Another package reads them through this API, never
-  by path (`draft/own-files.md`, 2).
+  by path (`draft/archive/own-files.md`, 2).
 - **Its pace** is the fakes' latencies, which their documents gain: the
   fake LLM's before each reply's pieces, the fake forge's CI's before
   its verdict, each a fixed duration, so that a delegate's phases show
@@ -266,7 +266,7 @@ delegate's phases; the frame's speed changes how long the person waits
   answer, the digest directory cached for good, the page `no-cache`),
   for whatever host serves them to map. The lines are a file beside the
   policy in temper-engine-service-component, whose test holds the two
-  equal (`draft/own-files.md`, 3.5). How the site's host takes them is the site's design.
+  equal (`draft/archive/own-files.md`, 3.5). How the site's host takes them is the site's design.
 - **Compressing it is its host's:** its bundle is made with `--gzip off`
   (skein's `ui/web/bundle.md`, 2), so a site's host uploads no `.gz` files it
   does not need and the download's figure stays the directory's (`playground.md`, section 9

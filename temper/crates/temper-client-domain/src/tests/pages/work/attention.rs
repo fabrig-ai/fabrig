@@ -1,8 +1,13 @@
-use super::{Belongs, Fixture, Item, c, card, f, facts, goal, list, queued, w, wall, wire, work};
-use crate::pages::attention::{Attention, Need, Waits};
+use super::{
+    Address, Belongs, Event, Fixture, Item, Place, Request, c, card, f, facts, goal, list, queued, w, wall, wire, work,
+};
+use crate::pages::{
+    attention::{Attention, Need, Waits},
+    home,
+};
 use crate::tests::{approvals, documents};
-use jig_client::Up;
-use skein_lib::{List, Queue};
+use jig_client::{Down, Readable, Up};
+use skein_lib::{List, Queue, Token};
 use temper_client_protocol_wire::v1::Record;
 
 const HELD_GOAL: u64 = 1; // Owns the fixture's first queued change.
@@ -162,6 +167,122 @@ fn work_joins_parts_and_each_routed_need_once() {
             (Item::Change(APPROVAL), Some(waited(1, false, SECOND))),
             (Item::Change(QUIET_CHANGE), None),
         ]
+    );
+}
+
+const ONE_QUESTION: u32 = 1;
+const ORDINARY_GOAL: u64 = 62;
+
+fn asking_fixture() -> (Fixture, c::InboxEntry, Box<c::Question>) {
+    let mut fixture = Fixture::open(false);
+    fixture.lists_answering_needs(false);
+    let mut panel = fixture.panel();
+    // The conversation that heard the question holds no changes.
+    panel.queues.clear();
+    panel.landed.clear();
+    fixture.deliver_panel(&panel);
+    let mut ordinary = goal_row(ORDINARY_GOAL, None);
+    ordinary.last_activity = wall(NOW + 1);
+    fixture.live(fixture.goals, &[ordinary, goal_row(WAITING_GOAL, None)]);
+    let chat = chat_row(None);
+    fixture.live(fixture.chats, core::slice::from_ref(&chat));
+    let row = documents::entry(
+        c::ObjectKey::Question { task: CHAT, message: QUESTION },
+        f::PROJECT,
+        QUESTION,
+        wall(FIRST),
+        None,
+    );
+    let c::ReadValue::Question(mut question) = f::acts::question() else { panic!("question fixture") };
+    question.task = chat.chip;
+    question.from = Some(c::Requester::Task(WAITING_GOAL));
+    question.message = QUESTION;
+    question.since = wall(FIRST);
+    (fixture, row, question)
+}
+
+fn deliver_question(fixture: &mut Fixture, row: c::InboxEntry, goals: &[u64]) {
+    let cursor = row.cursor;
+    let mut inbox = documents::inbox(
+        List::from_boxed(Box::new([row])),
+        ONE_QUESTION,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    );
+    inbox.selection = Some(list(&[c::InboxSelection { cursor, goals: list(goals) }]));
+    fixture
+        .up(Up::Watched { watch: fixture.needs, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(inbox))) });
+}
+
+fn go_home(fixture: &mut Fixture) {
+    super::super::welcome::event(
+        &mut fixture.root,
+        Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
+    );
+}
+
+fn stand_attention(fixture: &Fixture) -> List<(Item, Option<Attention>)> {
+    let facts = work::facts(&fixture.root, f::PROJECT).expect("Work facts on Home");
+    let stand = home::stand(&facts, &work::place(&facts, wall(NOW)), None);
+    let mut lines = List::with_capacity(stand.lines.len());
+    for line in stand.lines.into_boxed() {
+        lines.push((line.item, line.attention)).unwrap();
+    }
+    lines
+}
+
+#[test]
+fn inline_questions_mark_the_asking_goal_once_on_work_and_home() {
+    for goals in [&[CHAT][..], &[CHAT, WAITING_GOAL][..]] {
+        let (mut fixture, mut row, question) = asking_fixture();
+        row.card = Some(c::Card::Question(question));
+        deliver_question(&mut fixture, row, goals);
+
+        let expected =
+            [(Item::Goal(WAITING_GOAL), Some(waited(ONE_QUESTION, true, FIRST))), (Item::Goal(ORDINARY_GOAL), None)];
+        let work = placed(&fixture);
+        let mut cards = List::with_capacity(work.in_flight.len());
+        for card in work.in_flight.into_boxed() {
+            cards.push((card.item, card.attention)).unwrap();
+        }
+        assert_eq!(cards.as_slice(), expected);
+        go_home(&mut fixture);
+        assert_eq!(stand_attention(&fixture).as_slice(), expected);
+    }
+}
+
+fn question_read(out: &Queue<Request>) -> Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: Readable::Jig(c::Read::Question { task: CHAT, message: QUESTION }) },
+                },
+        } = request
+        {
+            return *read;
+        }
+    }
+    panic!("Home's left-off card read");
+}
+
+#[test]
+fn left_off_questions_name_the_asking_goal_only_once_held() {
+    let (mut fixture, mut row, question) = asking_fixture();
+    go_home(&mut fixture);
+    fixture.out = Queue::uncapped();
+    row.card = Some(c::Card::LeftOff);
+    deliver_question(&mut fixture, row, &[CHAT]);
+    let read = question_read(&fixture.out);
+    let before = stand_attention(&fixture);
+    fixture.answer(read, c::ReadValue::Question(question));
+    let after = stand_attention(&fixture);
+
+    assert_eq!(before.as_slice(), [(Item::Goal(ORDINARY_GOAL), None), (Item::Goal(WAITING_GOAL), None)]);
+    assert_eq!(
+        after.as_slice(),
+        [(Item::Goal(WAITING_GOAL), Some(waited(ONE_QUESTION, true, FIRST))), (Item::Goal(ORDINARY_GOAL), None)]
     );
 }
 
