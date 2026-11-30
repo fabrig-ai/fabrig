@@ -2,7 +2,7 @@
 use jig_client_shell_web::adapter::Heard;
 use skein_lib::{Time, Wall};
 use skein_ui::{Act, LogEdge};
-use skein_ui_web::{mapping::Primary, transport::Header};
+use skein_ui_web::{hidden, mapping::Primary, transport::Header};
 
 /// One line of a recording, its kind first (client/web/journeys-recordings.md, 1.2).
 #[derive(Debug, PartialEq, Eq)]
@@ -34,6 +34,7 @@ pub enum Line {
     },
     Start,
     Due,
+    Visibility(hidden::Report),
     TabOpen(Box<[u8]>),
     TabPoint(Box<[u8]>),
     TabClose,
@@ -167,7 +168,7 @@ impl Line {
                 w.bytes(key);
                 w.bytes(value);
             }
-            Self::Start | Self::Due | Self::Close | Self::TabClose | Self::TabRefused => {
+            Self::Start | Self::Due | Self::Visibility(_) | Self::Close | Self::TabClose | Self::TabRefused => {
                 w.word(self.kind().as_bytes());
             }
             Self::Heard(heard) => {
@@ -244,6 +245,8 @@ impl Line {
             Self::Turn { .. } => "turn",
             Self::Start => "start",
             Self::Due => "due",
+            Self::Visibility(hidden::Report::Hidden) => "hidden",
+            Self::Visibility(hidden::Report::Shown) => "shown",
             Self::TabOpen(_) => "tab-open",
             Self::TabPoint(_) => "tab-point",
             Self::TabClose => "tab-close",
@@ -346,6 +349,7 @@ impl Text<'_> {
                 self.bytes(bytes);
             }
             Heard::StreamEnded => self.word(b"ended"),
+            Heard::StreamLetGo => self.word(b"let-go"),
             Heard::Stored { .. } | Heard::NotStored { .. } => {
                 panic!("storage reports are recorded as carried reports")
             }
@@ -569,6 +573,8 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
         b"stored" => Line::Stored { key: r.bytes()?, value: r.bytes()? },
         b"start" => Line::Start,
         b"due" => Line::Due,
+        b"hidden" => Line::Visibility(hidden::Report::Hidden),
+        b"shown" => Line::Visibility(hidden::Report::Shown),
         b"tab-open" => Line::TabOpen(r.bytes()?),
         b"tab-point" => Line::TabPoint(r.bytes()?),
         b"tab-close" => Line::TabClose,
@@ -587,6 +593,7 @@ fn read(line: &[u8]) -> Result<Line, &'static str> {
             b"refused" => Heard::StreamRefused { status: r.status()? },
             b"piece" => Heard::Piece { bytes: r.bytes()? },
             b"ended" => Heard::StreamEnded,
+            b"let-go" => Heard::StreamLetGo,
             _ => return Err("unknown heard"),
         }),
         b"carried" => Line::Carried { writes: r.count()? },
@@ -681,6 +688,7 @@ impl Clone for Line {
             Self::Turn { now, wall } => Self::Turn { now: *now, wall: *wall },
             Self::Start => Self::Start,
             Self::Due => Self::Due,
+            Self::Visibility(report) => Self::Visibility(*report),
             Self::TabOpen(value) => Self::TabOpen(value.clone()),
             Self::TabPoint(value) => Self::TabPoint(value.clone()),
             Self::TabClose => Self::TabClose,
@@ -745,6 +753,7 @@ pub(super) fn clone_heard(heard: &Heard) -> Heard {
         Heard::StreamRefused { status } => Heard::StreamRefused { status: *status },
         Heard::Piece { bytes } => Heard::Piece { bytes: bytes.clone() },
         Heard::StreamEnded => Heard::StreamEnded,
+        Heard::StreamLetGo => Heard::StreamLetGo,
         Heard::Stored { key } => Heard::Stored { key: key.clone() },
         Heard::NotStored { key } => Heard::NotStored { key: key.clone() },
     }

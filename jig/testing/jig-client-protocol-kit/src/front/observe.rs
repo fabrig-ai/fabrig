@@ -45,6 +45,8 @@ pub(super) fn callback(event: &jig_client::Event) -> Option<Callback> {
         | jig_client::Event::Part { .. }
         | jig_client::Event::Done { .. }
         | jig_client::Event::Lost { .. }
+        | jig_client::Event::StreamLetGo
+        | jig_client::Event::StreamResume
         | jig_client::Event::Stored
         | jig_client::Event::NotStored
         | jig_client::Event::Up { .. } => None,

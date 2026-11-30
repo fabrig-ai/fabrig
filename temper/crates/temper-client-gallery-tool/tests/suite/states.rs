@@ -6,6 +6,7 @@ use temper_client_view_kit::readers::{has_text_run as has_text, require_named as
 
 fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
     sample: &Sample,
+    root: &temper_client_domain::Domain,
     view: &mut temper_client_view::View,
 ) {
     let mut links = Vec::new();
@@ -57,8 +58,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
                 sample.name
             );
             assert!(
-                samples::domain(sample)
-                    .pages()
+                root.pages()
                     .inbox()
                     .unwrap_or_else(|| panic!("{}: needs link inbox", sample.name))
                     .cards
@@ -6017,7 +6017,7 @@ fn each_state_holds_what_its_name_says() {
         each_chat_reads_its_allotment(&sample, &view);
         no_state_reads_of_zero(&sample, &view);
         no_named_control_draws_a_text_child_in_any_state(&sample, &view);
-        navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &mut view);
+        navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &root, &mut view);
         inputs = ViewInputs::from_view(view, limits);
     }
 }

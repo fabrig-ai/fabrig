@@ -364,6 +364,8 @@ impl skein_shell::Host for Disk {
                 | client::Event::Unwatch { .. }
                 | client::Event::Up { .. }
                 | client::Event::Streamed { .. }
+                | client::Event::StreamLetGo
+                | client::Event::StreamResume
                 | client::Event::StreamGone) => panic!("file fixture event {other:?}"),
             }
         }

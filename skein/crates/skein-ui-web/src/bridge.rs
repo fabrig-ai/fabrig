@@ -328,6 +328,7 @@ impl Writer {
                 self.bytes(bytes);
             }
             fetch::Report::StreamEnded => self.tag(5),
+            fetch::Report::StreamLetGo => self.tag(6),
         }
     }
 }
@@ -447,6 +448,7 @@ impl<'a> Reader<'a> {
             3 => fetch::Report::StreamRefused { status: self.u16()? },
             4 => fetch::Report::StreamPiece { bytes: self.bytes()?.into() },
             5 => fetch::Report::StreamEnded,
+            6 => fetch::Report::StreamLetGo,
             _ => return Err(Malformed),
         })
     }

@@ -337,8 +337,9 @@ end step=<u64> instant=<ns> said=<digest>       or: cut
   lines' lines, and a byte, 1 when the world stopped and 0 otherwise.
   Each line ends in a newline; a report's: `answered id=<u32>
   status=<u16> body=<bytes>`, `failed id=<u32>`, `opened`,
-  `refused status=<u16>`, `piece bytes=<bytes>`, `ended`; a printed
-  line's: `output` or `error`, then `process=<bytes> line=<bytes>`.
+  `refused status=<u16>`, `piece bytes=<bytes>`, `ended`, `let-go`;
+  a printed line's: `output` or `error`, then
+  `process=<bytes> line=<bytes>`.
   The texts are the log's own, under its version, never the bridge's
   encoding, so a kept log's digests stand while the bridge changes.
 

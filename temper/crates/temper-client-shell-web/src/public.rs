@@ -153,6 +153,7 @@ impl PublicHost {
             | Heard::StreamRefused { .. }
             | Heard::Piece { .. }
             | Heard::StreamEnded
+            | Heard::StreamLetGo
             | Heard::Stored { .. }
             | Heard::NotStored { .. } => return,
         };

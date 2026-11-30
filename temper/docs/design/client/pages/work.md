@@ -101,6 +101,25 @@
       a need added, each drawn after at most one exchange; and a need
       replaced past the rail's window, drawn from the project's needs
       watch with none.
+    - *Shown again* (`../../draft/steady-pages.md`, sections 6 and 7): a
+      tab shown draws what it holds in that turn, with no "Offline" and
+      no "Behind" for a stream it let go. Kept, hidden, its deliveries are
+      taken and nothing is drawn until it is shown, then once. Let go,
+      it comes back in two requests and two waves, as its cold open: the
+      stream, then one batch reopening every watch the frame and the page
+      hold, each naming the digest of the document it holds (jig's
+      `client/domain/client/watches.md`, 2); no read is made again but
+      what a document that moved asks, as *While open* says, and what is
+      answered unchanged draws nothing new. A stream that fails to come
+      back is a lost connection's, outside it. Its tests are focused,
+      beside *While open*'s, on Home and Work, on a small project and one
+      at the client's bounds: let go and shown with nothing changed, the
+      two requests and every opening naming its digest, the page's text
+      as before and the rail's word "Live" at every turn; let go with a
+      list's row changed and a need added meanwhile, both drawn from that
+      batch's deliveries; and the shell's, kept and hidden, no drawing
+      across a run of deliveries, then one at shown
+      (`../web/shell.md`, 1).
   - **Its head,** on each of its filters: the kicker "PROJECT · Work"; the
     level-1 heading, counted from the list's sections (below): "N in
     flight", "N drafts" ("One draft") and "N landed this week", the parts at

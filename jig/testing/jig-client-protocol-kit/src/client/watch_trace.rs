@@ -14,6 +14,7 @@ pub enum WatchTraffic {
 pub(super) struct Trace {
     handles: Box<[Handle]>,
     traffic: Vec<WatchTraffic>,
+    pub(super) stream_openings: Vec<Option<[u8; 16]>>,
 }
 
 impl Trace {
@@ -57,7 +58,11 @@ pub(super) fn decode(record: &[u8]) -> w::StreamEvent {
 impl Front {
     /// Observe each opening, streamed record and the documents after taking it.
     pub fn trace_watches(&mut self, handles: Box<[Handle]>) {
-        self.watch_trace = Some(Trace { handles, traffic: Vec::new() });
+        self.watch_trace = Some(Trace { handles, traffic: Vec::new(), stream_openings: Vec::new() });
+    }
+
+    pub fn take_stream_openings(&mut self) -> Vec<Option<[u8; 16]>> {
+        std::mem::take(&mut self.watch_trace.as_mut().expect("watch traffic observation enabled").stream_openings)
     }
 
     pub fn take_watch_traffic(&mut self) -> Vec<WatchTraffic> {

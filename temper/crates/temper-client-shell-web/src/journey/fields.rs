@@ -31,6 +31,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
             | Heard::StreamRefused { .. }
             | Heard::Piece { .. }
             | Heard::StreamEnded
+            | Heard::StreamLetGo
             | Heard::Stored { .. }
             | Heard::NotStored { .. } => Vec::new(),
         },
@@ -62,6 +63,7 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
         | Line::Start
         | Line::Copied { .. }
         | Line::Due
+        | Line::Visibility(_)
         | Line::TabClose
         | Line::TabRefused
         | Line::Carried { .. }

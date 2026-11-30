@@ -147,8 +147,10 @@ impl Replay {
                 return Err(self.stale(self.at, "nothing".into()));
             }
             if let Line::Deadline(_) = line {
-                self.host.draw(&mut self.page, &mut Vec::new());
-                drawn(self.turn, &self.page);
+                if self.host.draws_turn() {
+                    self.host.draw(&mut self.page, &mut Vec::new());
+                    drawn(self.turn, &self.page);
+                }
                 let actual = Line::Deadline(self.host.deadline());
                 if &actual != line {
                     return Err(self.stale(self.at, text(&actual)));
@@ -179,6 +181,7 @@ impl Replay {
             Line::Start => Report::Start,
             Line::Copied { token, written } => Report::Copied { token: *token, written: *written },
             Line::Due => Report::Due,
+            Line::Visibility(report) => Report::Visibility(*report),
             Line::TabRefused => Report::TabRefused,
             Line::Place(path) => Report::Place { path: path.clone() },
             Line::Returned(path) => Report::Returned { path: path.clone() },

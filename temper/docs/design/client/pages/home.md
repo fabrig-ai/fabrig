@@ -56,7 +56,8 @@
     leaves off its row is read in one more exchange, however many it
     leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
     holds to Work's rule for an open page (`work.md`, 1, *Its budget*,
-    *While open*). Its test is Work's, in the same suite, on a small
+    *While open*), and shown again to Work's (*Shown again*, there), its
+    needs never read again for a resume. Its test is Work's, in the same suite, on a small
     project and one at the client's bounds, under each state the intro
     has, the look answered before and after `status`'s first delivery.
 

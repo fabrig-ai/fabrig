@@ -8,6 +8,8 @@
     reason = "ordinary Rust domain world inspects typed wire records and semantic trees"
 )]
 mod tests {
+    extern crate alloc;
+    use alloc::collections::BTreeSet;
     use jig_client_protocol_wire as w;
     use jig_client_protocol_wire::Record as _;
     use skein_lib::{Duration, Env, List, Queue, Reader, Time, Wall};
@@ -21,6 +23,7 @@ mod tests {
     };
     mod fixture;
     mod home;
+    mod resume;
     mod steady;
     mod waits;
     use fixture::{NOW, PROJECT, Project};
@@ -43,6 +46,26 @@ mod tests {
         let haystack = core::str::from_utf8(haystack).expect("visible text is UTF-8");
         let needle = core::str::from_utf8(needle.as_ref()).expect("fixture text is UTF-8");
         assert!(haystack.contains(needle), "missing {needle:?} in {haystack:?}");
+    }
+    /// Check complete titles and paths by lookup first. Phrases can cross runs,
+    /// so a miss still checks the concatenated text of the same subtree.
+    struct MainText<'a> {
+        runs: BTreeSet<&'a [u8]>,
+        text: Box<[u8]>,
+    }
+    impl<'a> MainText<'a> {
+        fn new(main: &'a [skein_ui::Node]) -> Self {
+            let text = kit::nodes_text(main);
+            assert!(core::str::from_utf8(&text).is_ok(), "visible text is UTF-8");
+            let runs = main.iter().flat_map(|node| node.text.iter()).map(|run| run.text.as_ref()).collect();
+            Self { runs, text }
+        }
+        fn assert_contains(&self, needle: impl AsRef<[u8]>) {
+            let needle = needle.as_ref();
+            if !self.runs.contains(needle) {
+                contains(&self.text, needle);
+            }
+        }
     }
     fn page_members(batch: &w::Batch) -> Vec<String> {
         let mut order = Vec::new();
@@ -91,7 +114,12 @@ mod tests {
     )]
     fn drawn(tree: &skein_ui::Tree, project: &Project, address: &Address) {
         let text = kit::text(tree);
-        let main = kit::main_text(tree);
+        let nodes = tree.nodes();
+        let index = nodes.iter().rposition(|node| node.role == skein_ui::Role::Main).expect("fixture main");
+        let end = index
+            .checked_add(usize::try_from(nodes[index].size).expect("fixture subtree fits"))
+            .expect("fixture index fits");
+        let main = &nodes[index..end];
         contains(&text, "Shop");
         // A full rail window of other projects has no badge for this project.
         let rail: &[u8] = if project.full_rail { b"Needs you" } else { b"Needs you 1" };
@@ -101,14 +129,15 @@ mod tests {
         );
         match address {
             Address::Work { filter, .. } => {
+                let main = MainText::new(main);
                 if *filter == WorkFilter::All {
                     for (n, _) in project.goals.iter().enumerate() {
-                        contains(&main, format!("Live goal {n}"));
-                        contains(&main, format!("Headline live {n}"));
+                        main.assert_contains(format!("Live goal {n}"));
+                        main.assert_contains(format!("Headline live {n}"));
                     }
                     for (n, _) in project.milestones.iter().enumerate() {
-                        contains(&main, format!("Live milestone {n}"));
-                        contains(&main, format!("Nested goal {n}"));
+                        main.assert_contains(format!("Live milestone {n}"));
+                        main.assert_contains(format!("Nested goal {n}"));
                         let title = format!("Live milestone {n}");
                         let link_index = tree
                             .nodes()
@@ -138,11 +167,11 @@ mod tests {
                     }
                     for queue in &project.changes.queues {
                         for change in &queue.changes {
-                            contains(&main, &change.title);
+                            main.assert_contains(&change.title);
                         }
                     }
                     for (n, landed) in project.changes.landed_default.iter().enumerate() {
-                        contains(&main, &landed.title);
+                        main.assert_contains(&landed.title);
                         let signers = format!("signed by you and Signer {n}");
                         assert!(
                             tree.nodes()
@@ -154,12 +183,12 @@ mod tests {
                 }
                 // The chat's draft stays listed even when its change is in flight.
                 for n in 0..project.chats.len() {
-                    contains(&main, format!("Draft chat {n}"));
-                    contains(&main, format!("draft-document-{n}.md"));
+                    main.assert_contains(format!("Draft chat {n}"));
+                    main.assert_contains(format!("draft-document-{n}.md"));
                 }
                 for draft in &project.drafts.drafts {
-                    contains(&main, &draft.title);
-                    contains(&main, &draft.path);
+                    main.assert_contains(&draft.title);
+                    main.assert_contains(&draft.path);
                 }
                 let heading = tree
                     .nodes()
@@ -216,15 +245,16 @@ mod tests {
                 }
             }
             Address::Changes { .. } => {
-                contains(&main, "Queue");
-                contains(&main, "on the way to main.");
+                let main = MainText::new(main);
+                main.assert_contains("Queue");
+                main.assert_contains("on the way to main.");
                 for queue in &project.changes.queues {
                     for change in &queue.changes {
-                        contains(&main, &change.title);
+                        main.assert_contains(&change.title);
                     }
                 }
                 for change in &project.changes.landed {
-                    contains(&main, &change.title);
+                    main.assert_contains(&change.title);
                 }
             }
             _ => panic!("Work's family only"),

@@ -48,7 +48,7 @@ transport, and each is usable without the other.
   | the platform's facts | nothing |
   | title and closing | the title, the language, and whether the small store holds kept request records (`README.md`, section 10) |
   | restart | jig's words for "the application failed", and skein's default limit (`loop.md`, section 1) |
-  | the hidden tab | skein's default delay, a minute (`README.md`, section 10) |
+  | the hidden tab | skein's default delay, a minute, where the connection isn't shared; the function wrapping its hidden and shown into the reference's report type (`README.md`, section 10) |
 
 - **jig's two:**
 
@@ -75,9 +75,9 @@ the turn, which the inbox calls when a report waits and no turn runs:
   now, wall ← the platform's facts                 once per turn
   while the inbox holds a report:                  raised meanwhile too
     a drawing resized: to the page part, no step
-    the tab hidden or shown: to the hidden tab part, no step
+    the tab hidden or shown: to the hidden tab part, which reports it; shown, the host steps the client with StreamResume
     the timer due: to the hidden tab part, then a step as any report
-    fetch's or the small store's report: a host event, by the client's adapter
+    fetch's or the small store's report: a host event, by the client's adapter, the stream let go among them
     step ← the client host steps with the report, now and wall, then settles its root once (`../../client/domain/root.md`, section 3)
     requests ← the client's adapter, from the step's requests as HTTP
     the transport carries the step's writes and requests, then any navigation (5.3)
@@ -85,6 +85,7 @@ the turn, which the inbox calls when a report waits and no turn runs:
     history shows the step's address, printed by its codec
     the step's effects, to their parts or the shell's own code
     sign-in shows a credential once, if the step asks
+  while the tab is hidden, the next five lines are skipped; the turn that takes shown runs them
   patches ← the client host builds
   the page applies them, a focus request too       an unknown node: a panic
   a new entry: its top, its heading focused, unless a focus request moved

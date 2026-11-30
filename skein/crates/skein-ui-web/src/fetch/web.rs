@@ -201,6 +201,13 @@ impl<R: 'static> Fetch<R> {
             self.shared.end_stream(ticket);
         }
     }
+    pub(crate) fn let_go_stream(&self) {
+        let report = self.shared.fetch.borrow_mut().let_go_stream();
+        self.shared.ended_stream(report);
+    }
+    pub(crate) fn inbox(&self) -> &Inbox<R> {
+        &self.shared.inbox
+    }
     pub fn read_on(&self) {
         read_stream(&self.shared);
     }

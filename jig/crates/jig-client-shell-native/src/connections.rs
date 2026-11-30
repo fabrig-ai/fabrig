@@ -455,6 +455,10 @@ impl Connections {
                 mapping::Heard::Done { exchange } => client::Event::Done { exchange },
                 mapping::Heard::Lost { exchange } => client::Event::Lost { exchange },
                 mapping::Heard::Streamed { message } => client::Event::Streamed { message },
+                mapping::Heard::StreamLetGo => {
+                    gone = true;
+                    client::Event::StreamLetGo
+                }
                 mapping::Heard::StreamGone => {
                     gone = true;
                     client::Event::StreamGone

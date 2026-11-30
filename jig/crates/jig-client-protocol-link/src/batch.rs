@@ -43,9 +43,11 @@ impl Link {
         }
         // A keyed attempt first waits for me in the client domain. If it is
         // still queued when that stream drops, it waits for the next hello
-        // while a credential is held. A signed-out request goes to the engine,
+        // while a credential is held. A resting stream keeps its last hello. A signed-out request goes to the engine,
         // which answers it SignedOut.
-        if self.stream_name().is_none() && (read || (self.judged_hello() && self.credential.is_some())) {
+        let judged = self.judged_hello();
+        if self.stream_name().is_none() && !(self.resting && judged) && (read || (judged && self.credential.is_some()))
+        {
             return Admission::Wait;
         }
         Admission::Ready

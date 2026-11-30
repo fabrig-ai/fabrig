@@ -213,6 +213,8 @@ impl Host for Process {
                     | client::Event::Send { .. }
                     | client::Event::Carry { .. }
                     | client::Event::Streamed { .. }
+                    | client::Event::StreamLetGo
+                    | client::Event::StreamResume
                     | client::Event::StreamGone
                     | client::Event::Stored
                     | client::Event::NotStored

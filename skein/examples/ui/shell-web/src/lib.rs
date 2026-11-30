@@ -16,7 +16,7 @@ use skein_ui::{Act, NodeId, Owner, Patch, Role, Style, View, look::Names};
 use skein_ui_example_view::{Report as ViewReport, State, limits, places};
 #[cfg(target_arch = "wasm32")]
 use skein_ui_web::{
-    Look, fetch, history,
+    Look, fetch, hidden, history,
     inbox::Inbox,
     page::{Page, web::Dom},
     platform::{self, Platform},
@@ -57,6 +57,7 @@ enum Report {
     Due,
     Act(NodeId, Act),
     Fetch(fetch::Report),
+    Visibility(hidden::Report),
     Carried(Carried),
     Place(Box<[u8]>),
     Returned(Box<[u8]>),
@@ -73,6 +74,8 @@ struct Shell {
     history: history::web::History,
     timer: timer::web::Timer,
     title: title::web::Title,
+    background: bool,
+    new_page: bool,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -127,7 +130,7 @@ pub fn start() {
     }
     let inbox = Inbox::new();
     let fetch = fetch::web::Fetch::new(9, Rc::clone(&inbox), Report::Fetch);
-    let platform = platform::Browser::new(fetch);
+    let platform = platform::Browser::new(fetch).with_visibility(Report::Visibility);
     let store = Store::new(b"notes-", places::small_store_bound(path.as_bytes()));
     let records: Vec<_> = store
         .read_all(&platform)
@@ -163,6 +166,8 @@ pub fn start() {
         history,
         timer,
         title,
+        background: false,
+        new_page: false,
     };
     // The inbox keeps the shell and its listeners alive and forbids a turn inside a turn.
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
@@ -172,7 +177,6 @@ pub fn start() {
 impl Shell {
     fn turn(&mut self, inbox: &Inbox<Report>) {
         let (now, wall) = platform::clocks();
-        let mut new_page = false;
         while let Some(report) = inbox.next() {
             let mut read_on = false;
             let report = match report {
@@ -201,8 +205,12 @@ impl Shell {
                     read_on = true;
                     Some(ViewReport::StreamPiece { bytes })
                 }
-                Report::Fetch(fetch::Report::StreamRefused { .. } | fetch::Report::StreamEnded) => {
-                    Some(ViewReport::StreamEnded)
+                Report::Fetch(
+                    fetch::Report::StreamRefused { .. } | fetch::Report::StreamEnded | fetch::Report::StreamLetGo,
+                ) => Some(ViewReport::StreamEnded),
+                Report::Visibility(report) => {
+                    self.background = report == hidden::Report::Hidden;
+                    None
                 }
                 Report::Carried(Carried::Written { .. }) => None,
                 Report::Carried(Carried::Refused { .. }) => Some(ViewReport::Failed { exchange: 0 }),
@@ -212,7 +220,7 @@ impl Shell {
             self.state.step(report, now, wall, &mut duties);
             if let Some((place, replace)) = duties.show {
                 self.history.show(&places::bytes(place), replace);
-                new_page = !replace;
+                self.new_page = !replace;
             }
             let mut carried = Vec::new();
             transport::carry(duties::requests(duties), &mut self.store, &mut self.platform, &mut carried);
@@ -223,6 +231,11 @@ impl Shell {
                 self.platform.read_on();
             }
         }
+        let ops = (!self.background).then(|| self.draw());
+        self.finish_page(ops.as_deref());
+        self.timer.set(self.state.deadline(), now);
+    }
+    fn draw(&mut self) -> Vec<skein_ui_web::page::Op> {
         // Build once after all waiting reports; document work can raise the next turn's reports.
         self.state.build(&mut self.view, &mut self.patches);
         let patches: Vec<_> = std::iter::from_fn(|| self.patches.pop()).collect();
@@ -236,25 +249,26 @@ impl Shell {
             }
         }
         self.dom.apply(&ops);
-        self.finish_page(&ops, new_page, now);
+        ops
     }
-    fn finish_page(&mut self, ops: &[skein_ui_web::page::Op], new_page: bool, now: skein_lib::Time) {
+    fn finish_page(&mut self, ops: Option<&[skein_ui_web::page::Op]>) {
         let window = web_sys::window().expect("window");
         let document = window.document().expect("document");
         let heading = document.query_selector("main h1").expect("heading selector");
         let words = heading.as_ref().and_then(|element| element.text_content()).unwrap_or_default();
-        self.title.set(words.as_bytes(), b"Notes", b"en", self.state.closing_loses());
-        if new_page {
-            window.scroll_to_with_x_and_y(0.0, 0.0);
-            if !ops.iter().any(|op| matches!(op, skein_ui_web::page::Op::Focus { .. })) {
-                use wasm_bindgen::JsCast;
-                if let Some(target) = heading.or_else(|| document.query_selector("main").expect("main selector")) {
-                    target.set_attribute("tabindex", "-1").expect("focus target");
-                    target.unchecked_ref::<web_sys::HtmlElement>().focus().expect("mounted target");
+        if let Some(ops) = ops {
+            if std::mem::take(&mut self.new_page) {
+                window.scroll_to_with_x_and_y(0.0, 0.0);
+                if !ops.iter().any(|op| matches!(op, skein_ui_web::page::Op::Focus { .. })) {
+                    use wasm_bindgen::JsCast;
+                    if let Some(target) = heading.or_else(|| document.query_selector("main").expect("main selector")) {
+                        target.set_attribute("tabindex", "-1").expect("focus target");
+                        target.unchecked_ref::<web_sys::HtmlElement>().focus().expect("mounted target");
+                    }
                 }
             }
+            self.history.restore();
         }
-        self.history.restore();
-        self.timer.set(self.state.deadline(), now);
+        self.title.set(words.as_bytes(), b"Notes", b"en", self.state.closing_loses());
     }
 }
