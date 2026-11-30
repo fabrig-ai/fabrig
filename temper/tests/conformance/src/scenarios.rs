@@ -1,15 +1,14 @@
 //! Shared adversarial actions bound to temper's forge and task vocabulary.
 use super::{Config, Temper, send};
-use jig_conformance::legacy::scenarios::{Action, Scenario, ScenarioApplication};
+use jig_conformance::scenarios::{Action, Scenario, ScenarioApplication};
 use jig_conformance::{
-    legacy::Harness,
+    Harness,
     referee::{Promise, Violation},
 };
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_forge::api;
-use skein_lib::{ReplyTo, Token};
 use temper_engine_domain as engine;
 use temper_engine_domain::{self as root};
 use temper_engine_domain_forge as forge;
@@ -21,12 +20,12 @@ pub(crate) mod lifecycle;
 pub(crate) mod queries;
 mod revisions;
 fn parent(world: &World) -> (u64, u64) {
-    let a = &world.peers.assignments[0];
+    let a = &world.systems.state.assignments[0];
     (a.task, a.attempt)
 }
 fn message(world: &mut World, task: u64) {
-    let attempt = world.peers.assignments.iter().rev().find(|a| a.task == task).expect("assigned host").attempt;
-    world.peers.worker.message(task, attempt, 100, b"complete scripted work".as_slice().into());
+    let attempt = world.systems.state.assignments.iter().rev().find(|a| a.task == task).expect("assigned host").attempt;
+    world.peers.workers[0].message(task, attempt, 100, b"complete scripted work".as_slice().into());
 }
 fn check(holds: bool, why: &str) -> Result<(), Violation> {
     if holds { Ok(()) } else { Err(Violation { promise: Promise::Lost, why: why.into() }) }
@@ -43,50 +42,27 @@ fn ci_repair(record: &root::Record) -> bool {
     )
 }
 pub(crate) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
-    if let Some(jig_domain_contract::ops::Op::Amend { task, revision, .. }) = ask.single() {
-        world.peers.observed.push(jig_conformance::referee::Observed::Named {
-            task: *task,
-            revision: jig_conformance::referee::Revision::Spec(*revision),
-        });
-    }
-    send(
-        world,
-        engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new({
-                let intent = ask;
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(Token::new(6_000 + u64::from(key))),
-                        sign_in: world.peers.sign_in.expect("owner signed in"),
-                        key: [key; 16],
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
-            }),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }),
-    );
+    let sign_in = world.systems.state.sign_in.expect("owner signed in");
+    let name = 6_000 + u64::from(key);
+    world.systems.state.ask_bodies.insert(name, (sign_in, [key; 16], ask.clone()));
+    world.give(crate::neighbours::act(name, sign_in, [key; 16], ask));
 }
 fn authority(world: &World) -> tasks::Authority {
-    let task = world.peers.assignments[0].task;
+    let task = world.systems.state.assignments[0].task;
     match world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))) {
         Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) => row.authority.clone(),
         other => panic!("live parent {other:?}"),
     }
 }
 fn effect(world: &mut World, completion: u32, proposal: bool) {
-    let assignment = if (completion == 1 || completion == 3) && world.peers.scenario == Some(Scenario::NarrowingPolicy)
-    {
-        world.peers.assignments.last().expect("new caller")
-    } else {
-        &world.peers.assignments[0]
-    };
+    let assignment =
+        if (completion == 1 || completion == 3) && world.systems.state.scenario == Some(Scenario::NarrowingPolicy) {
+            world.systems.state.assignments.last().expect("new caller")
+        } else {
+            &world.systems.state.assignments[0]
+        };
     let write = api::Write::Status {
-        commit: world.systems.head,
+        commit: world.systems.forge.head,
         context: b"conformance".as_slice().into(),
         check: api::Check::Passed,
         description: Box::new([]),
@@ -119,14 +95,15 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
     );
 }
 pub(crate) fn wake(world: &mut World, task: u64) -> Result<(), Violation> {
-    if !world.peers.worker.seen.iter().any(|run| run.task == task) {
+    if !world.peers.workers[0].seen.iter().any(|run| run.task == task) {
         world.advance(6_000_000_000);
         world.drain()?;
         world.advance(1_000_000_000);
         world.drain()?;
     }
     let attempt = world
-        .peers
+        .systems
+        .state
         .assignments
         .iter()
         .rev()
@@ -135,12 +112,12 @@ pub(crate) fn wake(world: &mut World, task: u64) -> Result<(), Violation> {
             panic!(
                 "unassigned task {task} rows={:?} assignments={:?} trace={:?}",
                 world.store.rows,
-                world.peers.assignments,
+                world.systems.state.assignments,
                 &world.trace[world.trace.len().saturating_sub(10)..]
             )
         })
         .attempt;
-    world.peers.worker.message(task, attempt, 100, b"complete work".as_slice().into());
+    world.peers.workers[0].message(task, attempt, 100, b"complete work".as_slice().into());
     Ok(())
 }
 pub(crate) fn chat_parked(world: &World, task: u64) -> bool {
@@ -153,6 +130,10 @@ fn ended(world: &World, task: u64) -> bool {
     world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task))))
 }
 impl ScenarioApplication for Temper {
+    fn fixture(config: &Config) -> jig_conformance::Fixture<Self> {
+        crate::fixture(config)
+    }
+
     fn configuration(scenario: Scenario, seed: u64) -> Option<Config> {
         if scenario == Scenario::ShrinkingPool { None } else { Some(Config::new(seed, Some(scenario))) }
     }
@@ -188,7 +169,7 @@ impl ScenarioApplication for Temper {
             }
             Action::Ready => {
                 for _ in 0..4 {
-                    if !world.peers.assignments.is_empty() {
+                    if !world.systems.state.assignments.is_empty() {
                         break;
                     }
                     world.advance(6_000_000_000);
@@ -196,11 +177,11 @@ impl ScenarioApplication for Temper {
                     world.advance(1_000_000_000);
                     world.drain()?;
                 }
-                check_lazy(!world.peers.assignments.is_empty(), || {
+                check_lazy(!world.systems.state.assignments.is_empty(), || {
                     format!(
                         "no caller assigned signIn={:?} adopted={} tasks={:?} tail={:?} replies={:?}",
-                        world.peers.sign_in,
-                        world.peers.adopted,
+                        world.systems.state.sign_in,
+                        world.systems.state.adopted,
                         world
                             .store
                             .rows
@@ -211,27 +192,27 @@ impl ScenarioApplication for Temper {
                         world.trace.iter().filter(|event| event.contains("WebReply")).collect::<Vec<_>>()
                     )
                 })?;
-                if world.peers.scenario == Some(Scenario::Compound) {
+                if world.systems.state.scenario == Some(Scenario::Compound) {
                     let mut phase = 2;
                     while lifecycle::prepare(world, &mut phase)? {
                         world.drain()?;
                     }
                 }
-                world.peers.lifecycle.ready = world.outcome().commits;
-                world.peers.initial_assignments = world.peers.assignments.len();
-                if world.peers.scenario == Some(Scenario::NarrowingPolicy) {
+                world.systems.state.lifecycle.ready = world.outcome().commits;
+                world.systems.state.initial_assignments = world.systems.state.assignments.len();
+                if world.systems.state.scenario == Some(Scenario::NarrowingPolicy) {
                     ask(
                         world,
                         COMMITTED_CALLER,
-                        crate::chat(&world.peers, &world.store, 1, b"committed flight caller"),
+                        crate::chat(&world.systems.state, &world.store, 1, b"committed flight caller"),
                     );
                     world.drain()?;
-                    if world.peers.assignments.len() == 1 {
+                    if world.systems.state.assignments.len() == 1 {
                         world.advance(7_000_000_000);
                         world.drain()?;
                     }
                 }
-                if world.peers.scenario == Some(Scenario::ChangedJudge) {
+                if world.systems.state.scenario == Some(Scenario::ChangedJudge) {
                     let pattern = people::Pattern {
                         segments: Box::new([
                             b"forge".as_slice().into(),
@@ -254,7 +235,7 @@ impl ScenarioApplication for Temper {
                                         kind: 4,
                                         pattern,
                                         judge: people::Judge { connector: 0, requirement: 5, parameters: 0 },
-                                        guard: people::Guard::Observed { freshness: skein_lib::Duration::ZERO },
+                                        guard: people::Guard::Observed { freshness: skein_lib::Duration::from_secs(1) },
                                         must_be_guarded: false,
                                     }]),
                                 },
@@ -262,44 +243,39 @@ impl ScenarioApplication for Temper {
                         ),
                     );
                     world.drain()?;
-                    let mut base = super::observations::repository().path;
-                    base.push(b"branch".to_vec());
-                    world.peers.policy.requirements.push(jig_conformance::referee::Requirement {
-                        project: Some(1),
-                        connector: 0,
-                        kind: 4,
-                        pattern: jig_conformance::referee::Pattern { base, terminal: b"main".to_vec(), open: false },
-                        judge: 0,
-                        freshness: Some(1_000_000_000),
-                    });
                 }
             }
-            Action::Late => world.systems.late_next = true,
+            Action::Late => world.systems.forge.late_next = true,
             Action::Effect(completion) => {
-                if completion == 3 && world.peers.scenario == Some(Scenario::NarrowingPolicy) {
-                    let flight = &world.peers.assignments[1];
-                    world.peers.worker.cancel(flight.task, flight.attempt);
+                if completion == 3 && world.systems.state.scenario == Some(Scenario::NarrowingPolicy) {
+                    let flight = &world.systems.state.assignments[1];
+                    world.peers.workers[0].cancel(flight.task, flight.attempt);
                     world.drain()?;
-                    ask(world, NEW_DECISION_CALLER, crate::chat(&world.peers, &world.store, 1, b"new decision caller"));
+                    ask(
+                        world,
+                        NEW_DECISION_CALLER,
+                        crate::chat(&world.systems.state, &world.store, 1, b"new decision caller"),
+                    );
                     world.drain()?;
                     for _ in 0..16 {
-                        if world.peers.assignments.len() >= 3 {
+                        if world.systems.state.assignments.len() >= 3 {
                             break;
                         }
                         world.advance(1_000_000_000);
                         world.drain()?;
                     }
-                    check(world.peers.assignments.len() >= 3, "new decision caller was not assigned")?;
+                    check(world.systems.state.assignments.len() >= 3, "new decision caller was not assigned")?;
                 }
-                if matches!(world.peers.scenario, Some(Scenario::OtherHand | Scenario::ChangedJudge)) {
+                if matches!(world.systems.state.scenario, Some(Scenario::OtherHand | Scenario::ChangedJudge)) {
                     change(world, completion)?;
                 } else {
                     effect(world, completion, false);
-                    if completion == 3 && world.peers.scenario == Some(Scenario::NarrowingPolicy) {
+                    if completion == 3 && world.systems.state.scenario == Some(Scenario::NarrowingPolicy) {
                         world.drain()?;
                         for _ in 0..4 {
                             if world
-                                .peers
+                                .systems
+                                .state
                                 .answers
                                 .iter()
                                 .any(|answer| matches!(answer, root::CallAnswer::ForgeEffectDenied { .. }))
@@ -313,23 +289,23 @@ impl ScenarioApplication for Temper {
                 }
             }
             Action::DeliverLate => {
-                if world.peers.scenario == Some(Scenario::LateCopy) {
+                if world.systems.state.scenario == Some(Scenario::LateCopy) {
                     for _ in 0..8 {
-                        if !world.systems.effects.is_empty() {
+                        if !world.systems.forge.effects.is_empty() {
                             break;
                         }
                         world.advance(2_000_000_000);
                         world.drain()?;
                     }
                 }
-                world.systems.release_late(world.clock());
+                world.systems.forge.release_late(world.clock());
             }
             Action::ReleaseWrites => {
-                world.systems.release_late(world.clock());
-                if world.peers.scenario == Some(Scenario::NarrowingPolicy) {
+                world.systems.forge.release_late(world.clock());
+                if world.systems.state.scenario == Some(Scenario::NarrowingPolicy) {
                     world.drain()?;
                     for _ in 0..3 {
-                        if !world.systems.effects.is_empty() {
+                        if !world.systems.forge.effects.is_empty() {
                             break;
                         }
                         world.advance(2_000_000_000);
@@ -337,7 +313,7 @@ impl ScenarioApplication for Temper {
                     }
                 }
             }
-            Action::HoldWrites => world.systems.hold = true,
+            Action::HoldWrites => world.systems.forge.hold = true,
             Action::CheckDeadline => {
                 let deadline = world
                     .store
@@ -351,17 +327,17 @@ impl ScenarioApplication for Temper {
                         _ => None,
                     })
                     .expect("uncertain entry");
-                if let Some(saved) = world.peers.saved_deadline {
+                if let Some(saved) = world.systems.state.saved_deadline {
                     check(saved == deadline, "restart changed absolute attempt deadline")?;
                 } else {
-                    world.peers.saved_deadline = Some(deadline);
+                    world.systems.state.saved_deadline = Some(deadline);
                 }
             }
             Action::Propose => {
                 effect(world, 2, true);
                 world.drain()?;
                 for _ in 0..4 {
-                    if world.peers.pending_proposal.is_some() {
+                    if world.systems.state.pending_proposal.is_some() {
                         break;
                     }
                     world.advance(1_000_000_000);
@@ -369,11 +345,11 @@ impl ScenarioApplication for Temper {
                 }
             }
             Action::AcceptProposal => {
-                let proposal = world.peers.pending_proposal.unwrap_or_else(|| {
+                let proposal = world.systems.state.pending_proposal.unwrap_or_else(|| {
                     panic!(
                         "waiting proposal answers={:?} assignments={:?} tasks={:?} calls={:?}",
-                        world.peers.answers,
-                        world.peers.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
+                        world.systems.state.answers,
+                        world.systems.state.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
                         world
                             .store
                             .rows
@@ -398,7 +374,7 @@ impl ScenarioApplication for Temper {
                     jig_domain_people::PartyIntent::one(
                         jig_domain_contract::requests::ApplicationScope::Project(1),
                         jig_domain_contract::ops::Op::DecideProposal {
-                            proposer: people::Proposer::Task(world.peers.assignments[0].task),
+                            proposer: people::Proposer::Task(world.systems.state.assignments[0].task),
                             proposal,
                             decision: people::ProposalDecision::Accept,
                             running: None,
@@ -407,8 +383,8 @@ impl ScenarioApplication for Temper {
                 );
             }
             Action::StartStanding => {
-                let parent = world.peers.assignments[0].clone();
-                world.peers.worker.cancel(parent.task, parent.attempt);
+                let parent = world.systems.state.assignments[0].clone();
+                world.peers.workers[0].cancel(parent.task, parent.attempt);
                 world.drain()?;
                 let mut authority = authority(world);
                 authority.budget.spend = 30;
@@ -478,7 +454,7 @@ impl ScenarioApplication for Temper {
                 wake(world, task)?;
                 world.drain()?;
                 check(ended(world, task), "standing batch did not end")?;
-                let before = world.peers.assignments.len();
+                let before = world.systems.state.assignments.len();
                 for _ in 0..2 {
                     send(
                         world,
@@ -491,16 +467,16 @@ impl ScenarioApplication for Temper {
                     );
                     world.drain()?;
                 }
-                if world.peers.assignments.len() == before {
+                if world.systems.state.assignments.len() == before {
                     world.advance(6_000_000_000);
                     world.drain()?;
                     world.advance(1_000_000_000);
                     world.drain()?;
                 }
-                check_lazy(world.peers.assignments.len() == before + 1, || {
+                check_lazy(world.systems.state.assignments.len() == before + 1, || {
                     format!(
                         "period {period} before {before} assignments {:?} rows {:?}",
-                        world.peers.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
+                        world.systems.state.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
                         world
                             .store
                             .rows
@@ -522,10 +498,10 @@ impl ScenarioApplication for Temper {
                     )
                 })?;
             }
-            Action::Resume => wake(world, world.peers.assignments[0].task)?,
+            Action::Resume => wake(world, world.systems.state.assignments[0].task)?,
             Action::OtherHand => {
-                let branch = world.peers.branches[0].clone();
-                let head = world.systems.advance(world.clock(), &branch, b"other hand");
+                let branch = world.systems.state.branches[0].clone();
+                let head = world.systems.forge.advance(world.clock(), &branch, b"other hand");
                 send(
                     world,
                     engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint {
@@ -538,9 +514,14 @@ impl ScenarioApplication for Temper {
                 );
             }
             Action::ChangeJudge => {
-                world.systems.failed = true;
-                let commit = world.systems.domain.branch(b"org/repo", &world.peers.branches[0]).expect("producer head");
-                world.systems.fail(world.clock(), commit);
+                world.systems.forge.failed = true;
+                let commit = world
+                    .systems
+                    .forge
+                    .domain
+                    .branch(b"org/repo", &world.systems.state.branches[0])
+                    .expect("producer head");
+                world.systems.forge.fail(world.clock(), commit);
             }
             Action::NarrowPolicy => {
                 let pattern = people::Pattern {
@@ -572,8 +553,8 @@ impl ScenarioApplication for Temper {
                 );
                 world.drain()?;
                 check(world.store.rows.values().any(|row|matches!(row,root::Record::Core(core::Record::People(people::Stored::Policy {value,..})) if value.requirements.iter().any(|r|r.kind==6))),"narrow requirement not committed")?;
-                if !world.peers.policy.requirements.iter().any(|r| r.kind == 6) {
-                    world.peers.policy.requirements.push(jig_conformance::referee::Requirement {
+                if !world.peers.observer.referee.policy.requirements.iter().any(|r| r.kind == 6) {
+                    world.peers.observer.referee.policy.requirements.push(jig_conformance::referee::Requirement {
                         project: Some(1),
                         connector: 0,
                         kind: 6,
@@ -601,16 +582,21 @@ impl ScenarioApplication for Temper {
             Scenario::ConversationEndsWhileRead => conversations::check_ending(world),
             Scenario::QueryWatchedWhileTasksEnd => queries::check_ending(world),
             Scenario::RacingDecisions => revisions::check(world),
-            Scenario::LateCopy => {
-                check_lazy(world.systems.effects.len() == 2 && world.systems.effects.iter().all(|x| x.applied), || {
-                    format!("idempotent copies effects={:?} answers={:?}", world.systems.effects, world.peers.answers)
-                })
-            }
+            Scenario::LateCopy => check_lazy(
+                world.systems.forge.effects.len() == 2 && world.systems.forge.effects.iter().all(|x| x.applied),
+                || {
+                    format!(
+                        "idempotent copies effects={:?} answers={:?}",
+                        world.systems.forge.effects, world.systems.state.answers
+                    )
+                },
+            ),
             Scenario::UncertainRestarts => check(
-                !world.systems.effects.is_empty()
-                    && world.systems.effects.iter().all(|x| x.applied)
+                !world.systems.forge.effects.is_empty()
+                    && world.systems.forge.effects.iter().all(|x| x.applied)
                     && world
                         .systems
+                        .forge
                         .effects
                         .iter()
                         .map(|effect| effect.key)
@@ -621,41 +607,53 @@ impl ScenarioApplication for Temper {
             ),
             Scenario::StandingTask => {
                 // The setup task may resume to read its nothing-awaited notice.
-                let setup = world.peers.assignments[0].task;
-                let batches = world.peers.assignments.iter().filter(|a| a.task != setup).count();
+                let setup = world.systems.state.assignments[0].task;
+                let batches = world.systems.state.assignments.iter().filter(|a| a.task != setup).count();
                 check_lazy(batches == 5, || {
                     format!(
                         "standing task did not run five funding periods: assignments {:?}",
-                        world.peers.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>()
+                        world.systems.state.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>()
                     )
                 })
             }
             Scenario::RunBudget => check(
-                world.peers.worker.actual_spent == 20 && world.peers.worker.turn_acks == 12,
+                world.peers.workers[0].actual_spent == 20 && world.peers.workers[0].turn_acks == 12,
                 "sessions did not share one run allowance",
             ),
             Scenario::OtherHand => check(
-                world.systems.effects.iter().filter(|x| x.kind == 4).all(|x| !x.applied)
-                    && world.systems.effects.iter().any(|x| x.kind == 4),
+                world.systems.forge.effects.iter().filter(|x| x.kind == 4).all(|x| !x.applied)
+                    && world.systems.forge.effects.iter().any(|x| x.kind == 4),
                 "a stale conditional merge was absent or overwrote the other hand",
             ),
             Scenario::ChangedJudge => check(
-                world.systems.effects.iter().filter(|x| x.kind == 4 && x.applied).count() == 1
-                    && world.systems.effects.iter().filter(|x| x.kind == 3 && x.applied).count() == 2
+                world.systems.forge.effects.iter().filter(|x| x.kind == 4 && x.applied).count() == 1
+                    && world.systems.forge.effects.iter().filter(|x| x.kind == 3 && x.applied).count() == 2
                     && world.store.rows.values().any(ci_repair),
                 "observed judge did not grandfather the decided flight and stop a new merge",
             ),
             Scenario::NarrowingPolicy => check_lazy(
-                world.systems.effects.iter().map(|effect| effect.key).collect::<std::collections::BTreeSet<_>>().len()
+                world
+                    .systems
+                    .forge
+                    .effects
+                    .iter()
+                    .map(|effect| effect.key)
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
                     == 1
-                    && world.peers.pending_proposal.is_some()
-                    && world.peers.answers.iter().any(|a| matches!(a, root::CallAnswer::ForgeEffectDenied { .. })),
+                    && world.systems.state.pending_proposal.is_some()
+                    && world
+                        .systems
+                        .state
+                        .answers
+                        .iter()
+                        .any(|a| matches!(a, root::CallAnswer::ForgeEffectDenied { .. })),
                 || {
                     format!(
                         "narrow effects={:?} answers={:?} assignments={:?} calls={:?}",
-                        world.systems.effects,
-                        world.peers.answers,
-                        world.peers.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
+                        world.systems.forge.effects,
+                        world.systems.state.answers,
+                        world.systems.state.assignments.iter().map(|a| (a.task, a.attempt)).collect::<Vec<_>>(),
                         world
                             .store
                             .rows
@@ -675,11 +673,11 @@ impl ScenarioApplication for Temper {
     reason = "one bounded producer fixture specifies its authority and reads task facts for diagnostics"
 )]
 pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation> {
-    if world.peers.changes.contains(&u64::from(completion)) {
+    if world.systems.state.changes.contains(&u64::from(completion)) {
         return Ok(());
     }
-    world.peers.changes.push(u64::from(completion));
-    let parent = world.peers.assignments[0].clone();
+    world.systems.state.changes.push(u64::from(completion));
+    let parent = world.systems.state.assignments[0].clone();
     let grant = tasks::Grant {
         connector: 0,
         kind: 3,
@@ -701,7 +699,7 @@ pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation
         note_resources: Box::new([]),
         models: tasks::Models::NONE,
     };
-    let before = world.peers.assignments.len();
+    let before = world.systems.state.assignments.len();
     crate::link::call(
         world,
         parent.task,
@@ -762,13 +760,13 @@ pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation
     );
     world.drain()?;
     for _ in 0..4 {
-        if world.peers.assignments.len() > before {
+        if world.systems.state.assignments.len() > before {
             break;
         }
         world.advance(7_000_000_000);
         world.drain()?;
     }
-    let producer = world.peers.assignments.last().expect("producer").clone();
+    let producer = world.systems.state.assignments.last().expect("producer").clone();
     check_lazy(producer.task != parent.task, || {
         format!(
             "change producer not assigned tasks={:?}",
@@ -785,21 +783,21 @@ pub(crate) fn change(world: &mut World, completion: u32) -> Result<(), Violation
         )
     })?;
     let branch = producer.workspace.repositories[0].push.clone().expect("change branch");
-    world.systems.create(world.clock(), &branch);
-    let pushed = world.systems.advance(world.clock(), &branch, format!("fixed {completion}").as_bytes());
-    world.peers.branches.push(branch);
-    world.peers.produced.insert(producer.task, pushed);
-    world.peers.worker.message(producer.task, producer.attempt, 200, b"report push".as_slice().into());
+    world.systems.forge.create(world.clock(), &branch);
+    let pushed = world.systems.forge.advance(world.clock(), &branch, format!("fixed {completion}").as_bytes());
+    world.systems.state.branches.push(branch);
+    world.systems.state.reported.insert(producer.task, pushed);
+    world.peers.workers[0].message(producer.task, producer.attempt, 200, b"report push".as_slice().into());
     world.drain()?;
     for _ in 0..40 {
-        if world.peers.story.is_some() && world.store.rows.values().any(|record|
+        if world.systems.state.story.is_some() && world.store.rows.values().any(|record|
             matches!(record,root::Record::Forge {row} if matches!(row.as_ref(),forge::Stored::ChangeHot(change) if change.pull.is_some()))) {
             break;
         }
-        if world.systems.delayed_merge() {
+        if world.systems.forge.delayed_merge() {
             break;
         }
-        if completion == 2 && world.systems.failed && world.store.rows.values().any(ci_repair) {
+        if completion == 2 && world.systems.forge.failed && world.store.rows.values().any(ci_repair) {
             break;
         }
         world.advance(if completion == 1 { 2_000_000_000 } else { 500_000_000 });

@@ -1353,6 +1353,25 @@ fn with_handover(token: &[u8]) -> fixtures::ConfiguredEngine {
     config.setup[0].handover = Some(Secret::new(token.into()));
     config
 }
+fn keep_setup_record(engine: &mut crate::engine::Engine, item: Item) {
+    let (&owner, write) = engine.setup.writes.first().expect("pending setup record");
+    assert_eq!(write.number, records::number(1, item));
+    let mut held = None;
+    for _ in 0..engine.store.host.above.len() {
+        let event = engine.store.host.above.pop().expect("queued store answer");
+        if let StoreEvent::Kept { owner: answered } = &event
+            && *answered == owner
+        {
+            assert!(held.replace(event).is_none(), "a record is kept once");
+        } else {
+            engine.store.host.above.push(event);
+        }
+    }
+    // A normal root commit can arrive ahead of the setup record's answer.
+    // Advance those owners normally, while holding this record at its fence.
+    crate::engine::answer(engine);
+    answer(engine, held.expect("durable setup record"));
+}
 fn takeover_to_kept(service: &mut crate::Service, face: &mut Face) {
     local_sent(service, face, b"GET /api/v1/user ");
     face.reply(service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
@@ -1362,8 +1381,7 @@ fn takeover_to_kept(service: &mut crate::Service, face: &mut Face) {
     assert!(service.take_handover_removal().is_none(), "no removal before Kept");
     let engine = service.engine.as_mut().unwrap();
     assert!(engine.setup.answers.is_empty(), "Written waits for Kept");
-    let Some(StoreEvent::Kept { owner }) = engine.store.host.above.pop() else { panic!("durable AdminToken") };
-    answer(engine, StoreEvent::Kept { owner });
+    keep_setup_record(engine, Item::AdminToken);
     let Some((_, host::Answer::Written)) = engine.setup.answers.pop() else { panic!("Kept answers Written") };
     assert!(service.take_handover_removal().is_none(), "Kept alone does not remove");
     local_sent(service, face, b"GET /api/v1/settings/api ");
@@ -1404,8 +1422,7 @@ fn finish_local(service: &mut crate::Service, face: &mut Face) {
     face.reply(service, br#"{"id":122,"login":"owner"}"#);
     let engine = service.engine.as_mut().unwrap();
     assert!(engine.forge.starts.is_empty());
-    let Some(StoreEvent::Kept { owner }) = engine.store.host.above.pop() else { panic!("durable Origin") };
-    answer(engine, StoreEvent::Kept { owner });
+    keep_setup_record(engine, Item::Origin);
     assert_eq!(engine.forge.starts.get(0).unwrap().1.user, 42);
     lifecycle::connected(engine, 1);
 }

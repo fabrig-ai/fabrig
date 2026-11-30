@@ -28,19 +28,22 @@ pub fn settled_answer(tool: Box<[u8]>, rendered: tools::Rendered) -> core::Settl
 }
 
 /// The externally visible position of a core-owned restart phase.
-#[must_use]
-pub fn restart_position(phase: core::start::Phase, _connectors: u16) -> Option<u32> {
+pub(crate) fn restart_position(phase: core::start::Phase, connectors: &[u16]) -> Result<Option<u32>, String> {
     use core::start::Phase;
     match phase {
-        Phase::LoadCore => Some(0),
-        Phase::RestoreConnector { connector } => Some(u32::from(connector)),
+        Phase::LoadCore => Ok(Some(0)),
+        Phase::RestoreConnector { connector } => connectors
+            .iter()
+            .position(|number| *number == connector)
+            .map(|index| Some(u32::try_from(index + 1).expect("bounded connectors")))
+            .ok_or_else(|| format!("start restored an unconfigured connector {connector}")),
         Phase::LoadInbox
         | Phase::Sweep
         | Phase::Switch
         | Phase::Link
         | Phase::Wires
         | Phase::AdoptRuns
-        | Phase::Open => None,
+        | Phase::Open => Ok(None),
     }
 }
 

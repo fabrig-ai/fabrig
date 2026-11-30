@@ -1,9 +1,10 @@
-use jig_conformance::legacy::scenarios::run;
-use jig_conformance::{legacy::Application, legacy::Harness};
+use jig_conformance::Harness;
+use jig_conformance::scenarios::run;
 use temper_conformance_world::{Config, Temper};
 #[test]
 fn temper_starts_adopts_and_assigns_through_the_shared_referee() {
-    let mut world = Harness::<Temper>::new(Config::new(71, None), 71);
+    let config = Config::new(71, None);
+    let mut world = Harness::<Temper>::new(config, temper_conformance_world::fixture(&config), 71);
     let result = world.drain();
     assert!(
         result.is_ok(),
@@ -12,7 +13,7 @@ fn temper_starts_adopts_and_assigns_through_the_shared_referee() {
         Temper::quiescent(&world.domain),
         &world.trace[world.trace.len().saturating_sub(12)..]
     );
-    assert!(world.peers.adopted);
+    assert!(world.peers.replies.iter().any(|(_, reply)| matches!(reply, jig_domain_people::Reply::SignedIn { .. })));
     assert_eq!(world.peers.assignments.len(), 1);
 }
 #[test]
@@ -63,7 +64,7 @@ fn remaining_shared_scenarios_use_real_forge_and_people_operations() {
 /// offsets below count live receipts after that durable setup. The empty-store
 /// cut at receipt one is covered by the engine world's first-start recovery story.
 fn crashed_at(scenario: jig_conformance::scenarios::Scenario, cuts: [u64; 3]) {
-    let setup = <Temper as Application>::store(&Config::new(91, Some(scenario))).applied;
+    let setup = Temper::store(&Config::new(91, Some(scenario))).applied;
     for cut in cuts {
         let cut = cut + setup - 1;
         let outcome = run::<Temper>(scenario, jig_conformance::Cut::AfterCommit(cut), 91)

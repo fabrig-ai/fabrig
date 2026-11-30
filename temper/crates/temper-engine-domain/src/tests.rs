@@ -583,15 +583,17 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     );
     assert_eq!(
         delivery,
-        Delivery::Link {
+        Delivery::Host(Box::new(crate::HostDelivery::Answer {
             channel: Token::new(7),
-            down: jig_domain_host::LinkDown::Relayed {
-                run: Token::new(3),
-                attempt: Token::new(9),
-                call: address.into(),
-                answer: jig_domain_host::Relayed::Answer { error: true, text: b"busy".as_slice().into() },
+            task: 3,
+            attempt: 9,
+            name: address.into(),
+            call: jig_domain_core::SettledCall {
+                serial: 0,
+                tool: b"read".as_slice().into(),
+                answer: jig_domain_core::SettledAnswer::Host { error: true, body: b"busy".as_slice().into() },
             },
-        }
+        }))
     );
 }
 

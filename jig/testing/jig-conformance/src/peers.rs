@@ -161,7 +161,9 @@ impl Peers {
                 self.ready = phase.is_none();
                 if let Some(phase) = phase {
                     self.start_phases.push(*phase);
-                    if let Some(position) = core::peers::restart_position(*phase, 0) {
+                    if let Some(position) =
+                        core::peers::restart_position(*phase, &self.observer.start_connectors).map_err(finding)?
+                    {
                         self.observer.observe(now, Observed::RestartStage { position }).map_err(finding)?;
                     }
                 }

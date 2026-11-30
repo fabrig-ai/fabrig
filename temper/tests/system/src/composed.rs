@@ -1210,6 +1210,7 @@ impl World {
     /// One root output: the protocol layer's hand-outs first, then the
     /// store, the forge, and deliveries to the worker and the party.
     fn root_request(&mut self, request: engine::Request) {
+        let request = temper_engine_domain_world::protocol::Protocol::wire_output(request);
         if let Some(events) = self.provider_account(&request) {
             self.root_events.extend(events);
             return;
@@ -1242,7 +1243,9 @@ impl World {
                 );
             }
             engine::Request::Worker(engine::WorkerRequest::Settings(_))
-            | engine::Request::Party(engine::PartyRequest::Catalogue { .. }) => {}
+            | engine::Request::Party(engine::PartyRequest::Catalogue { .. })
+            | engine::Request::Start { .. }
+            | engine::Request::StartRefused { .. } => {}
             engine::Request::ToChild(released) => self.root_events.push_back(engine::Event::Released(released)),
             engine::Request::Store(request) => self.store_request(request),
             engine::Request::Forge { call, repository, op } => self.forge(call, repository, &op),
@@ -1387,7 +1390,7 @@ impl World {
                         answer: jig_domain_core::SettledAnswer::Host { body, error },
                     }
                 }
-                other @ engine::HostDelivery::Answer { .. } => {
+                other @ (engine::HostDelivery::Answer { .. } | engine::HostDelivery::Message { .. }) => {
                     panic!("unscripted delivery answer: {other:?}")
                 }
             },
@@ -1420,6 +1423,8 @@ impl World {
             | engine::Request::Busy(_)
             | engine::Request::Unsettled(_)
             | engine::Request::Restarting { .. }
+            | engine::Request::Start { .. }
+            | engine::Request::StartRefused { .. }
             | engine::Request::Drained
             | engine::Request::Stop) => return self.protocol.play(other),
         };

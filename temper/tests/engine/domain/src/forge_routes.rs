@@ -3485,7 +3485,9 @@ impl World {
                 | engine::Request::Setup { .. }
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
-                | engine::Request::Busy(_) => {}
+                | engine::Request::Busy(_)
+                | engine::Request::Start { .. }
+                | engine::Request::StartRefused { .. } => {}
                 engine::Request::Unsettled(write) => {
                     assert!(self.drained.is_none(), "unfinished entries precede Drained");
                     self.unsettled.push(write);

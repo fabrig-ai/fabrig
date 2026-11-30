@@ -130,6 +130,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             drain.unsettled.push(write).expect("at most one unfinished write per forge entry");
         }
         root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
+        root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),
         root::Request::Worker(request) => worker(engine, request),
@@ -513,18 +514,10 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
         root::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, .. } => {
             render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask);
         }
-        root::HostDelivery::Answer { channel, task, attempt, name, call } => engine.workers.send(
-            engine.env.now,
-            channel,
-            jig_domain_host::LinkDown::Relayed {
-                run: skein_lib::Token::new(task),
-                attempt: skein_lib::Token::new(attempt),
-                call: name,
-                answer: crate::tools::settled(call.answer),
-            },
-            &engine.values,
-            &mut engine.worker_inputs,
-        ),
+        delivery @ (root::HostDelivery::Message { .. } | root::HostDelivery::Answer { .. }) => {
+            let (channel, down) = crate::tools::send_host(Box::new(delivery)).expect("wire host delivery");
+            engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
+        }
     }
 }
 

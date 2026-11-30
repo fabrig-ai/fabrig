@@ -64,6 +64,8 @@ temper-engine-forge-world = { path = "../forge" }
 skein-fake-forge-domain.workspace = true
 smith-domain.workspace = true
 smith-domain-run.workspace = true
+smith-charter.workspace = true
+smith-protocol-translate.workspace = true
 smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
 

@@ -1,10 +1,14 @@
 //! Temper's worlds over jig's real store and the service's store routing.
+mod evidence;
+pub use evidence::{key, parts, repository, value};
+
 use jig_domain_core::{self as jig, engine::store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_protocol_store::core_v6::Record as _;
 use jig_protocol_store::{self as protocol, Below, Event, Io, Limits, Request, Stores};
 use jig_test_store_files::Files;
 use skein_lib::{Env, Queue, Time, Token, Wall};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::fmt;
 use temper_engine_domain::{self as engine, Deployment, JournalLimits, Key, Range, Record, Write};
@@ -101,6 +105,7 @@ enum Mirror {
 
 /// Numbered root transactions and, in a live world, their durable typed mirror.
 /// Today's catalogue survives reopening (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+#[expect(clippy::struct_excessive_bools, reason = "store faults, generation, and verifier mode are independent")]
 pub struct Store {
     pub applied: u64,
     pub pending_generation: bool,
@@ -120,6 +125,9 @@ pub struct Store {
     mirror: Mirror,
     // The forge world submits these during a root pass and drives them on a later tick.
     engine_loads: VecDeque<engine_store::Out>,
+    conformance_answers: Vec<engine_store::In>,
+    evidence: RefCell<evidence::Evidence>,
+    verify_connector_evidence: bool,
     // A drive drains these in order; the next drive reuses their buffers.
     requests: VecDeque<Request>,
     above: Queue<Event>,
@@ -186,6 +194,62 @@ impl jig_conformance::Durable for Store {
     }
     fn holding(&self) -> bool {
         !self.held.is_empty()
+    }
+    fn pending(&self) -> bool {
+        self.pending_generation
+    }
+    fn ask(&mut self, out: engine_store::Out) {
+        match out {
+            engine_store::Out::Switch => {
+                assert!(matches!(self.switch(), engine::StoreInput::Switched));
+                self.conformance_answers.push(engine_store::In::Switched);
+            }
+            engine_store::Out::Load { load, range: engine_store::Range::Window { task, from } } => {
+                let answers = self.window(load, task, from);
+                self.conformance_answers.extend(answers);
+            }
+            engine_store::Out::Load { load, range } => {
+                let result = self.load_result(load, range);
+                self.conformance_answers.push(engine_store::In::Loaded { load, result });
+            }
+        }
+    }
+    fn answers(&mut self) -> Vec<engine_store::In> {
+        std::mem::take(&mut self.conformance_answers)
+    }
+    fn view(&self, rows: bool) -> jig_conformance::core::Store<'_> {
+        use jig_conformance::core::{self, Write as Fact};
+        let pending = self
+            .pending
+            .iter()
+            .map(|(number, writes)| {
+                core::commit(*number, writes, |write| match write {
+                    Write::Save(Record::Core(record)) => Fact::Save(record),
+                    Write::Erase(Key::Core(key)) => Fact::Erase(key.clone()),
+                    Write::DropHistory { task } => Fact::DropHistory { task: *task },
+                    Write::DropTranscript { task } => Fact::DropTranscript { task: *task },
+                    Write::CopySettingsRevision(_) => Fact::Refresh,
+                    Write::Save(Record::Forge { .. })
+                    | Write::Erase(Key::Forge(_) | Key::Opening(_) | Key::Wires)
+                    | Write::Opening(_)
+                    | Write::Wires => Fact::Other,
+                })
+            })
+            .collect();
+        let (rows, effects) = if rows {
+            let rows = self
+                .rows
+                .iter()
+                .filter_map(|(key, value)| match (key, value) {
+                    (Key::Core(key), Record::Core(row)) => Some((key.clone(), row)),
+                    _ => None,
+                })
+                .collect();
+            (rows, self.evidence.borrow_mut().at(self))
+        } else {
+            (BTreeMap::new(), core::Effects::default())
+        };
+        core::Store { applied: self.applied, rows, pending, effects }
     }
 }
 /// Visit only the mirror's named task rows, in their stored order.
@@ -292,6 +356,9 @@ impl Store {
             catalogue: None,
             mirror: Mirror::Idle,
             engine_loads: VecDeque::new(),
+            conformance_answers: Vec::new(),
+            evidence: RefCell::default(),
+            verify_connector_evidence: false,
             requests: VecDeque::new(),
             above: Queue::uncapped(),
             below: Below {
@@ -310,6 +377,11 @@ impl Store {
             page_delay: 0,
             failed: false,
         }
+    }
+
+    /// Cross-check indexed connector evidence with whole rows in verifier tests.
+    pub fn verify_connector_evidence(&mut self) {
+        self.verify_connector_evidence = true;
     }
 
     /// Transfer the store, leaving an empty shell that is never driven.
@@ -393,6 +465,7 @@ impl Store {
         self.missing.clear();
         self.delayed.clear();
         self.discard_engine_loads();
+        self.conformance_answers.clear();
         self.holding = false;
         self.failed = false;
         self.hold_next = 0;
@@ -406,6 +479,8 @@ impl Store {
         let mut fresh = Self::empty(self.shape.clone(), self.models.clone());
         fresh.catalogue.clone_from(&self.catalogue);
         fresh.rows.clone_from(&self.rows);
+        fresh.evidence.clone_from(&self.evidence);
+        fresh.verify_connector_evidence = self.verify_connector_evidence;
         fresh.record_wall = self.record_wall;
         fresh.reopen(stores);
         fresh.page_delay = self.page_delay;

@@ -687,6 +687,8 @@ fn startup_locate(engine: &mut crate::engine::Engine) -> (skein_forge::api::Repo
                 | root::Request::Busy(_)
                 | root::Request::Restarting { .. }
                 | root::Request::LimitSettingsCommitted { .. }
+                | root::Request::Start { .. }
+                | root::Request::StartRefused { .. }
                 | root::Request::Drained
                 | root::Request::Stop) => crate::route::request(engine, other),
             }

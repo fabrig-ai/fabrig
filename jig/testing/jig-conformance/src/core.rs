@@ -281,6 +281,7 @@ pub struct Observer {
     pub referee: r::Referee,
     pub intents: intents::Intents,
     project_makes: projects::Makes,
+    pub(crate) start_connectors: Box<[u16]>,
     roles: BTreeMap<(u32, u32), r::Scope>,
     decisions_by_role: BTreeMap<(u32, u32), u8>,
     applied: u64,
@@ -396,6 +397,7 @@ impl Observer {
             recorded: None,
             intents: intents::Intents::default(),
             project_makes: projects::Makes::new(configuration),
+            start_connectors: configuration.connectors.clone(),
         }
     }
 

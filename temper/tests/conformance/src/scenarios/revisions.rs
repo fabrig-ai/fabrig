@@ -11,7 +11,8 @@ const PARTY_KEY: u8 = 55;
 
 fn target(world: &World) -> u64 {
     world
-        .peers
+        .systems
+        .state
         .answers
         .iter()
         .find_map(|answer| {
@@ -20,7 +21,7 @@ fn target(world: &World) -> u64 {
         .expect("race delegate admitted")
 }
 fn call(world: &mut World, name: u64, completion: u32, tool: engine::Tool) {
-    let assignment = &world.peers.assignments[0];
+    let assignment = &world.systems.state.assignments[0];
     crate::link::call(world, assignment.task, assignment.attempt, name, engine::Call { completion, position: 0, tool });
 }
 fn spec(words: &[u8]) -> tasks::Spec {
@@ -117,7 +118,8 @@ pub(super) fn check(world: &World) -> Result<(), Violation> {
         row.revisions.spec == 1
             && row.spec.words.as_ref() == b"party choice"
             && world
-                .peers
+                .systems
+                .state
                 .answers
                 .contains(&engine::CallAnswer::Moved { task: target, now: people::Moved::Spec { revision: 1 } }),
         "party amendment won the shared spec revision",
