@@ -207,6 +207,7 @@ pub fn required(argument: &Argument) -> bool {
 pub const PLACEHOLDERS: &[&[u8]] = &[
     b"HOLD",
     b"FINDING",
+    b"ESCALATION",
     b"AREA",
     b"PARTY",
     b"FOLLOW",

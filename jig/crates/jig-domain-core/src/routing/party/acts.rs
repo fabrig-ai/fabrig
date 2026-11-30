@@ -1,6 +1,7 @@
 //! Party acts enter through the authority table, before any lookup (jig/docs/design/domain/operations.md, 3).
+use crate::engine::{Peer, Request};
 use crate::routing::{Work, application_routes, settings};
-use crate::{Carrying, Core, Held, Limits, Request, vocabulary::connector_ask};
+use crate::{Carrying, Core, Limits, Output};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{Act, Actor, Op, Proposed};
 use jig_domain_contract::{self as contract, requests::ApplicationScope};
@@ -14,7 +15,7 @@ pub(crate) fn start(
     act: Box<Act>,
     carrying: Option<Carrying>,
     models: Box<[Box<[u8]>]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     for (at, op) in act.ops.as_slice().iter().enumerate() {
         if !jig_domain_authority::offered(&act.by, op) {
             let why = people::Refusal::NotOffered;
@@ -80,7 +81,7 @@ pub(crate) fn start(
     }
 }
 
-fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Reply) -> Queue<Request> {
+fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Reply) -> Queue<Output> {
     let Actor::Party { reply: to, .. } = act.by else { unreachable!("party refusal") };
     let request = answer(to, reply);
     match carrying {
@@ -91,10 +92,10 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
                 if let Op::Application { connector, .. } = op
                     && core.connectors.contains(connector)
                 {
-                    out.push(connector_ask(
-                        *connector,
+                    out.push(Output::Port(Request::Ask(
+                        contract::Connector(*connector),
                         contract::Ask::Requests(contract::requests::Ask::Drop { owner }),
-                    ));
+                    )));
                     break;
                 }
             }
@@ -104,8 +105,8 @@ fn rejected(core: &Core, act: Act, carrying: Option<Carrying>, reply: people::Re
     }
 }
 
-fn answer(to: ReplyTo, reply: people::Reply) -> Queue<Request> {
+fn answer(to: ReplyTo, reply: people::Reply) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Reply { to, reply }))));
+    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Reply { to, reply }))));
     out
 }

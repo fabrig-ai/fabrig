@@ -24,7 +24,7 @@ python3 -I -B tools/citations/test_citations.py
 - Both read committed trees through `git archive`: commit before checking.
 - **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
   help pages and reference example, which that crate compiles in and exports:
-  `temper/docs/design/draft/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
+  `temper/docs/design/draft/archive/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
   (`temper/docs/design/testing/qa/kinds.md`, 7), the root `DESIGN.md`, Markdown under `tools/`,
   every `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
   Paths may lead up any number of directories (`../../a.md`);
@@ -346,6 +346,14 @@ applies each side's new maps to the other side, so that git's merge carries an e
 its section went (`temper/docs/design/draft/design-upkeep.md`, 4.5). The hook's contract is
 temper's (`temper/docs/design/protocol/tooling.md`, 4.3): it is given the merge's request,
 gives three trees or nothing, and temper merges what it gives.
+
+- **Off since 2026-11-30:** the hook is kept as `tools/citations/pre-merge`, outside
+  `.temper/hooks/`, so no merge job runs it, and a moved section's edit is carried by hand at a
+  merge again, as before the replay. Before the hook, the worker fetches every file of the
+  commit merged in and of the merge base, and that fetch failed when the forge left out files
+  reachable from commits the worker holds, holding merge jobs up to 12 minutes. With no hook
+  the worker fetches nothing more than for any merge. Moving the file back to
+  `.temper/hooks/pre-merge`, and `HOOK` in `test_replay.py` with it, turns it on again.
 
 ```sh
 python3 -I -B tools/citations/test_replay.py

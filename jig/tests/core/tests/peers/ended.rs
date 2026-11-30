@@ -45,7 +45,7 @@ fn a_second_authenticated_decider_reads_the_first_task_proposal_choice_and_clock
     tasks.sort_unstable();
     tasks.dedup();
     assert_eq!(tasks.len(), 2, "only the proposing chat and its accepted goal");
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: skein_lib::ReplyTo::new(skein_lib::Token::new(81_001)),

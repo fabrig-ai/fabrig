@@ -1,5 +1,8 @@
 //! Core-produced text windows for ctl source reads.
+
 use jig_domain_core as core;
+use jig_domain_core::test_access;
+use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, Time, Wall};
 
@@ -13,40 +16,37 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
     let config = configuration.core;
     let mut authority = core::task_authority(&config.seed_projects[0].policy.policy.roles[0].authority);
     authority.budget.spend = 100;
-    let rows = jig_test_profile::fixtures::seeded_project_rows(&config);
-    let mut engine = core::engine::Engine::new(config, &declarations, &limits).unwrap();
-    let core = engine.core_mut();
-    core.start_begin(true, Wall::EPOCH);
-    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
-    for row in rows {
-        assert_ne!(core.restore(&env, row), core::start::Restore::Refused);
-    }
-    let mut out = Queue::uncapped();
-    jig_domain_people::step(
-        &mut core.people,
-        &Env { limits: limits.people, now: Time::ZERO, wall: Wall::EPOCH },
-        jig_domain_people::Event::Restore {
-            record: jig_domain_people::Stored::Roles {
-                project: 1,
-                holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
+    let mut rows = jig_test_profile::fixtures::seeded_project_rows(&config);
+    rows.extend([
+        core::Record::People(people::Stored::Person {
+            number: 1,
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 1, subject: b"owner".as_slice().into() },
+                login: b"owner".as_slice().into(),
+                name: b"Owner".as_slice().into(),
             },
-        },
-        &mut out,
-    );
-    let task_env = Env { limits: limits.tasks, now: Time::ZERO, wall: Wall::EPOCH };
-    let mut task_out = Queue::uncapped();
-    for event in [
-        tasks::Event::Check,
-        tasks::Event::Restored,
+        }),
+        core::Record::People(people::Stored::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        }),
+    ]);
+    let mut engine = core::engine::Engine::new(config, &declarations, &limits).unwrap();
+    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+    temper_engine_step_kit::start::start_engine(&mut engine, &env, rows, true);
+    let core = test_access::core_mut(&mut engine);
+    let task_env = env.with(limits.tasks);
+    tasks::step(
+        &mut core.tasks,
+        &task_env,
         tasks::Event::OpenPeriod {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
             project: 1,
             period: 1,
             budget: 1000,
         },
-    ] {
-        tasks::step(&mut core.tasks, &task_env, event, &mut task_out);
-    }
+        &mut Queue::uncapped(),
+    );
     let mut made = Queue::uncapped();
     tasks::step(
         &mut core.tasks,

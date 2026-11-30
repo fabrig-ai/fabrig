@@ -12,7 +12,7 @@ mod save;
 mod terminals;
 
 use crate::{
-    Core, Event, Limits, Request,
+    Core, CoreEvent, Limits, Output,
     routing::{
         Work,
         flight::{Flight, Internal},
@@ -22,7 +22,7 @@ use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo};
 
-pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, child: Queue<tasks::Request>) -> Queue<Request> {
+pub(crate) fn tag_task_outputs(core: &mut Core, env: &Env<Limits>, child: Queue<tasks::Request>) -> Queue<Output> {
     tag_outputs(core, env, child, &mut None)
 }
 
@@ -38,7 +38,7 @@ fn tag_outputs(
     env: &Env<Limits>,
     mut child: Queue<tasks::Request>,
     turn: &mut Option<TurnAdmission>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut pending = Queue::uncapped();
     for _ in 0..child.len() {
         pending.push(child.pop().expect("task output count"));
@@ -68,7 +68,7 @@ pub(crate) fn admit_turn(
     env: &Env<Limits>,
     event: tasks::Event,
     record: crate::TurnRecord,
-) -> (Queue<Request>, bool) {
+) -> (Queue<Output>, bool) {
     let mut child = Queue::uncapped();
     super::step::step_tasks(core, env, event, &mut child);
     let mut turn = Some(TurnAdmission { record, accepted: None });
@@ -124,12 +124,7 @@ fn bind_creation(
     Ok(bindings)
 }
 
-fn not_offered(
-    core: &mut Core,
-    env: &Env<Limits>,
-    event: &mut tasks::Event,
-    problem: tasks::Problem,
-) -> Queue<Request> {
+fn not_offered(core: &mut Core, env: &Env<Limits>, event: &mut tasks::Event, problem: tasks::Problem) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let (tasks::Event::Make { reply_to, .. }
     | tasks::Event::MakeApplicationDelegate { reply_to, .. }
@@ -170,7 +165,7 @@ fn not_offered(
     tag_task_outputs(core, env, child)
 }
 
-fn route_proposal(core: &mut Core, env: &Env<Limits>, mut event: tasks::Event) -> Queue<Request> {
+fn route_proposal(core: &mut Core, env: &Env<Limits>, mut event: tasks::Event) -> Queue<Output> {
     let bindings = match bind_creation(core, &env.limits, &event, None) {
         Ok(bindings) => bindings,
         Err(problem) => return not_offered(core, env, &mut event, problem),
@@ -201,7 +196,7 @@ pub(crate) fn route_connector_repair(
     core: &mut Core,
     work: &mut Queue<Work>,
     repair: jig_domain_contract::procedures::Repair,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let jig_domain_contract::procedures::Repair { seed, executor, spec, contract, holdings } = repair;
     if seed.budget == 0 {
         match executor {
@@ -214,13 +209,13 @@ pub(crate) fn route_connector_repair(
     let (period, pool) = seed.opens;
     if let Some(open) = period {
         let event = crate::funding::pools::open_period(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
     if let Some(open) = pool {
         let event = crate::funding::pools::carve_pool(open);
-        work.push(Work::Event(Event::Tasks(event)));
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -263,12 +258,17 @@ pub(crate) fn route_person_task(
     llm: Option<tasks::LlmChoice>,
     spec: tasks::Spec,
     contract: tasks::Contract,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (period, pool) = seed.opens;
-    for event in [period, pool].into_iter().flatten() {
-        work.push(Work::Event(Event::Tasks(event)));
+    if let Some(open) = period {
+        let event = crate::funding::pools::open_period(open);
+        work.push(Work::Event(CoreEvent::Tasks(event)));
     }
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    if let Some(open) = pool {
+        let event = crate::funding::pools::carve_pool(open);
+        work.push(Work::Event(CoreEvent::Tasks(event)));
+    }
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -307,7 +307,7 @@ pub(crate) fn route_tasks(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     event: tasks::Event,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let tasks::Event::Claim { task, attempt, .. } = &event
         && !super::run::claim::fits(core, *task, *attempt)
     {
@@ -321,7 +321,7 @@ pub(crate) fn resume_resources(
     env: &Env<Limits>,
     work: &mut Queue<Work>,
     batch: crate::effects::resources::Batch,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let event = batch.kind.event(batch.reply_to, batch.members);
     route_batch(core, env, work, event, Some((batch.deadline, &batch.checked)))
 }
@@ -332,7 +332,7 @@ fn route_batch(
     work: &mut Queue<Work>,
     mut event: tasks::Event,
     resumed: Option<(skein_lib::Time, &[tasks::Executor])>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let Some(token) = super::flight::request_token(&mut event)
         && let Some(Flight::PersonProposal(_)) = core.flights.get(skein_lib::Id::from_token(token))
     {
@@ -398,6 +398,13 @@ fn route_batch(
         }
         let reply_to = super::flight::take_reply(reply_to);
         out.push(tasks::Request::Refused { reply_to, problem });
+        return tag_task_outputs(core, env, out);
+    }
+    if let tasks::Event::MakeApplicationDelegate { task, batch, reply_to, .. } = &mut event
+        && let Err(why) = core.check_application_person(*task, batch)
+    {
+        let reply_to = super::flight::take_reply(reply_to);
+        out.push(tasks::Request::Refused { reply_to, problem: tasks::Problem::new(Some(*task), why) });
         return tag_task_outputs(core, env, out);
     }
     let Some(event) = defer_creation(core, env, event, &bindings, &mut out, deadline) else {
@@ -542,7 +549,7 @@ fn tag_tasks(
     env: &Env<Limits>,
     next: tasks::Request,
     pending: &mut Queue<tasks::Request>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     turn: &mut Option<TurnAdmission>,
 ) {
     match next {
@@ -597,6 +604,7 @@ fn tag_tasks(
         tasks::Request::ResolveUncertain { task: _, entry, again } => {
             terminals::resolve_uncertain(core, entry, again, out);
         }
+        tasks::Request::Deferred { reply_to, question } => terminals::deferred(core, reply_to, question, out),
         tasks::Request::Sent { reply_to, task, word, .. } => terminals::sent(core, env, reply_to, task, word, out),
         tasks::Request::RecurringDue { task, period, members } => {
             lifecycle::recurring_due(core, env, task, period, members, pending);
@@ -669,8 +677,8 @@ fn tag_tasks(
         tasks::Request::QuestionOwedDue { task } => notices::question_owed_due(core, env, task, pending),
         tasks::Request::NothingAwaitedDue { task } => notices::nothing_awaited_due(core, env, task, pending),
         tasks::Request::RecheckStuck => super::step::step_tasks(core, env, tasks::Event::RecheckStuck, pending),
-        tasks::Request::QuestionParked { task, question, chain } => {
-            notices::question_parked(core, env, task, question, &chain, pending);
+        tasks::Request::HoldingEntriesDue { task, entries } => {
+            notices::holding_entries_due(core, env, task, entries, pending);
         }
         tasks::Request::CloserDue { task } => lifecycle::closer_due(core, env, task, pending),
         tasks::Request::QuestionEndedDue { task, questions } => {

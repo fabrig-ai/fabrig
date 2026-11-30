@@ -42,7 +42,7 @@ mod tests {
         let mut tip = 1_u64;
         for _ in 1..domain_limits.commits {
             let call = git::Call::CommitTree {
-                parent: tip,
+                parent: Some(tip),
                 merging: Some(1),
                 tree: tree(&domain_limits),
                 message: bytes(

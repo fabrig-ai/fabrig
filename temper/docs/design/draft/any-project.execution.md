@@ -1,6 +1,6 @@
 # any-project: execution
 
-The goals that carry [any-project.md](any-project.md) into the design and the code, independent of the ways work, and how they move onto it once it lands. None is started: each waits for the user's approval.
+The goals that carry [any-project.md](any-project.md) into the design and the code, independent of the ways work, and how they move onto it once it lands. All five ran as one milestone, approved by the user on 2026-11-28, and landed by 2026-11-30.
 
 ## 1. The goals
 
@@ -21,15 +21,17 @@ The goals that carry [any-project.md](any-project.md) into the design and the co
 
 ## 3. Moving onto ways
 
-None of these needs the ways work, and none of the ways goals has started. When they run, they take this draft's pieces as follows:
+None of these needed the ways work. The ways goals have run since, all but W10 and W14, which follow the user's UX pass, and W11, left out ([ways.execution.md](ways.execution.md), section 1). They take this draft's pieces as follows:
 
 | Ways goal | Takes |
 |---|---|
-| W2, `.temper/` guarded | adds `.temper/`'s check to A2's check of the tree that lands |
+| W2, `.temper/` guarded | one check of the tree that lands: `.temper/`'s landed first, and A2 added `.goal/`'s part to it ([../domain/forge/temper-dir.md](../domain/forge/temper-dir.md), 4) |
 | W3, the project's charters | writes `design` into `.temper/charters/` with the stock's other files; it is a file of the goal's charter, not a charter, and needs no `settings` charter |
 | W9, the gallery | its entries' goal charters compose `design` as any file |
 | W10 and W14, a new project's ways and the pages | "Set up temper here" (7.3): W10's copy of ways first, Ask temper's guide and hook proposals after; Start goal's request as New's |
 | W12 and W13, the landing | exercise A2's check on a turn's combined candidate and on a gathering's nested branches |
-| fabrig's own ways, a step of the user's | fabrig's overlay, with A3's gains, merged once into its `.temper/charters/`, its assembled words compared with the overlay's before the switch; its deployment's own lines stay an overlay |
+| fabrig's own ways, a step of the user's | fabrig's overlay, with A3's gains, merged once into its `.temper/charters/`, its assembled words compared with the overlay's before the switch; its deployment's own lines stay an overlay. `.temper/` with fabrig's ways and charters landed by change 26417, 2026-11-30 |
 
-Until W3 lands, a project changes its rung through its guide alone, which is the draft's rule anyway.
+A project changes its rung through its guide ([any-project.md](any-project.md), 4.1), and one with charters of its own may also edit their `design` words ([any-project.md](any-project.md), 4.2).
+
+One door took two of these pieces further ([one-door.execution.md](one-door.execution.md), section 2): its C2 made A2's `.goal/` the goal's documents, in a ref of the goal's own ([one-door.md](one-door.md), 3.3), with A3's `design` already naming the plan by the path the goal's brief gives; its C3 carries a chat's draft as its offer's `documents`, which A4 left.

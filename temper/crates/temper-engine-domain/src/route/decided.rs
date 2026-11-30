@@ -31,7 +31,7 @@ pub(crate) fn call(
             Err(feedback) => {
                 decide_call(
                     domain,
-                    &env.limits,
+                    env,
                     decision,
                     to,
                     key,
@@ -44,7 +44,7 @@ pub(crate) fn call(
             let (Some(party), Some(context)) = (person(domain, key.task), tasks.delegation(key.task)) else {
                 decide_call(
                     domain,
-                    &env.limits,
+                    env,
                     decision,
                     to,
                     key,
@@ -98,7 +98,7 @@ pub(super) fn judged(
         Some(QuestionDecision::Answer { asker, question, words }) => {
             let token = to.into_token();
             if let Some(answer) = domain.engine.core().run_answer(key, ReplyTo::new(token), asker, question, words) {
-                let routed = super::forge_route::step_engine(domain, env, super::In::Hosting(answer));
+                let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(answer));
                 if let Some(super::core::CallReplay::Core(part)) = domain.engine.core().replay_call(key) {
                     let feedback = if let super::core::CallPart::Sent { .. } = part {
                         Feedback::Answered { asker, question }
@@ -120,7 +120,7 @@ pub(super) fn judged(
             }
             decide_call(
                 domain,
-                &env.limits,
+                env,
                 decision,
                 ReplyTo::new(token),
                 key,
@@ -131,7 +131,7 @@ pub(super) fn judged(
         Some(QuestionDecision::Suggest { question, choice }) => Some(Feedback::Suggested { question, choice }),
         None => None,
     };
-    decide_call(domain, &env.limits, decision, to, key, CallAnswer::Decided { took, reach, feedback });
+    decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback });
 }
 
 fn work_classes(tasks: &tasks::Domain, task: u64) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
@@ -178,7 +178,7 @@ pub(crate) fn person(domain: &Domain, task: u64) -> Option<u64> {
     copy_decisions::person(domain.tasks(), domain.config.forge_connector, task)
 }
 
-fn always(domain: &Domain, task: u64) -> bool {
+pub(super) fn always(domain: &Domain, task: u64) -> bool {
     let Some(row) = domain.engine.core().tasks.task(task) else { return false };
     let words = row.spec.words.as_ref();
     words == b"Asks: always"

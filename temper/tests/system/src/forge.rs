@@ -365,9 +365,15 @@ impl World {
             .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
             .collect();
         files.push(raw::File { path: b"file".as_slice().into(), content: content.into() });
-        let commit =
-            fake::commit_tree(&mut self.fake, &self.fake_env.limits, expected, None, files.into_boxed_slice(), b"")
-                .expect("worker commit fits");
+        let commit = fake::commit_tree(
+            &mut self.fake,
+            &self.fake_env.limits,
+            Some(expected),
+            None,
+            files.into_boxed_slice(),
+            b"",
+        )
+        .expect("worker commit fits");
         self.admit_push(run, branch, Some(expected), commit);
         let push = raw::Git::Push { branch: branch.into(), commit, expected: Some(expected) };
         assert_eq!(self.external(1, raw::Op::Git(push)), raw::Answer::Pushed(raw::Pushed::Pushed));

@@ -17,6 +17,7 @@ use skein_world::{
 };
 
 mod actions;
+mod deferrals;
 mod funds;
 mod parks;
 mod stuck;
@@ -75,6 +76,7 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
     let workload = Workload::draw(streams);
     let (mut configuration, mut limits) = fixture(streams.seed_of(Stream::Scheduling, "core"));
     let (parks, stuck) = parks::draw(&workload, streams, configured, &limits.core.tasks);
+    let deferrals = deferrals::draw(streams, configured, &workload, stuck.as_ref());
     if stuck.as_ref().is_some_and(stuck::Draw::watches) {
         configuration.core.defaults.charters[0].policy.resume = false;
         // The tracked goal reserves 64 for news, 256 for the question,
@@ -95,6 +97,9 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
     });
     let owner = world.sign_in.expect("owner signed in");
     world.fault_ledger = Some(FaultLedger::new());
+    if configured.iter().any(|kind| kind.family == crate::parks::FAMILY) {
+        world.enable_holding_wake_check(configured.contains(&crate::parks::REMINDER));
+    }
     let funds = funds::draw(streams, configured, &workload, minimum);
     let joining = funds.iter().any(|draw| draw.kind == open::NEW_PARTY_ASKS_FOR_FUNDS);
     let member =
@@ -172,6 +177,9 @@ pub fn run(streams: Streams, configured: &[Kind], sweep: &Sweep) -> Result<Fault
             driver.check_outcomes(&world)?;
             driver.check_parks(&world)?;
             driver.check_stuck(&world)?;
+            if let Some(draw) = deferrals {
+                draw.drive(&mut driver, &mut world)?;
+            }
             return Ok(world.fault_ledger.take().expect("workload ledger"));
         }
         // Waiting on a person's choice does not busy-spin the simulator.
@@ -352,17 +360,36 @@ impl Driver {
     fn read_run(&mut self, world: &mut World, number: u64) -> Result<bool, String> {
         let current = row(world, number).expect("scripted live task");
         if matches!(current.phase, tasks::Phase::Active(tasks::Active::Running { .. })) {
-            if let Some(last) = current.inbox.last() {
-                let assigned = world
-                    .assignment_transcripts
-                    .iter()
-                    .rev()
-                    .find(|assigned| assigned.task == number && assigned.attempt == current.attempt)
-                    .expect("running assignment");
-                let offered = world.inbound_runs.contains(&(number, current.attempt, last.number))
-                    || assigned.messages.iter().any(|word| word.number == last.number);
-                if offered {
-                    for message in current.inbox.iter().filter(|message| message.number <= last.number) {
+            let assigned = world
+                .assignment_transcripts
+                .iter()
+                .rev()
+                .find(|assigned| assigned.task == number && assigned.attempt == current.attempt)
+                .expect("running assignment");
+            let entry_offers =
+                assigned.messages.iter().chain(world.inbound_runs.iter().zip(&world.inbound).filter_map(
+                    |(&(task, attempt, _), word)| (task == number && attempt == current.attempt).then_some(word),
+                ));
+            let entries: std::collections::BTreeSet<_> = entry_offers
+                .filter(|word| {
+                    (tasks::holding_entry(&word.kind) || matches!(word.kind, tasks::MessageKind::PassedQuestion { .. }))
+                        && !self.reads.iter().any(|(task, _, read)| *task == number && *read == word.number)
+                })
+                .map(|word| word.number)
+                .collect();
+            let last_entry = entries.last().copied();
+            let last = current.inbox.last().map(|word| word.number).max(last_entry);
+            if let Some(last) = last {
+                let offered = |message| {
+                    world.inbound_runs.contains(&(number, current.attempt, message))
+                        || assigned.messages.iter().any(|word| word.number == message)
+                };
+                let reached = offered(last);
+                if reached {
+                    self.reads.extend(entries.into_iter().map(|entry| (number, current.attempt, entry)));
+                    for message in
+                        current.inbox.iter().filter(|message| message.number <= last && offered(message.number))
+                    {
                         if self.reads.iter().any(|(task, _, read)| *task == number && *read == message.number) {
                             return Err(format!(
                                 "seed {}: task {number}, attempt {} read message {} twice",
@@ -378,7 +405,7 @@ impl Driver {
                     attempt: current.attempt,
                     turn: current.turn + 1,
                     cumulative: 0,
-                    read: offered.then_some(last.number),
+                    read: reached.then_some(last),
                     transcript: b"workload read".as_slice().into(),
                     opens_window: current.turn == 0 && assigned.turns.is_empty(),
                     refused: Box::new([]),
@@ -868,7 +895,7 @@ impl Driver {
 fn park(row: &tasks::TaskRecord) -> root::Event {
     if row.subscriptions.is_empty() {
         let subscription = u64::MAX - row.number;
-        root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
+        jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(subscription)),
             task: row.number,

@@ -128,7 +128,8 @@ fn withdrawing_another_partys_proposal_is_unknown() {
             why: jig_domain_tasks::Refusal::Unknown,
             blocked_by: None,
             recipe: None,
-            capacity: None
+            capacity: None,
+            deferral: None
         })
     );
     assert!(world.records.contains_key(&jig_domain_tasks::Key::PersonProposal(100)));

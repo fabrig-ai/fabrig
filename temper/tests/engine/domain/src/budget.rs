@@ -191,7 +191,7 @@ pub fn message(
     words: &[u8],
 ) -> u64 {
     fixtures::tool_call(driver, run, call, engine::Tool::Message { target, form, words: words.into() });
-    let Some(engine::CallAnswer::Sent { message }) = driver.answered(call) else {
+    let Some(engine::CallAnswer::Sent { message, deferred: false }) = driver.answered(call) else {
         panic!("message: {:?}", driver.answered(call))
     };
     *message

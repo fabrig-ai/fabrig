@@ -1,10 +1,15 @@
-use super::{Class, In, Resume, application, class, host, party, store};
+use super::{Class, Event, Resume, application, class, host, party, store};
 use crate::{PublicRead, SettledAnswer};
 use alloc::boxed::Box;
 use jig_domain_contract::{ops, requests::ApplicationScope};
 use skein_lib::{Duration, ReplyTo, Token};
 
 const TOKEN: Token = Token::new(1);
+
+#[test]
+fn store_events_are_always_taken() {
+    assert_eq!(class(&Event::Store(store::In::Opened { pending: false })), Class::Taken);
+}
 
 #[test]
 fn each_input_has_one_admission_class() {
@@ -29,11 +34,10 @@ fn each_input_has_one_admission_class() {
     }));
     let read = PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None };
     for (input, expected) in [
-        (In::Store(store::In::Opened { pending: false }), Class::Taken),
-        (In::Resume(Resume(TOKEN)), Class::Taken),
-        (In::Party(act), Class::New),
-        (In::Host(host::Channel(TOKEN), call), Class::New),
-        (In::Party(party::In::PublicRead { reply, read }), Class::Public),
+        (Event::Resume(Resume(TOKEN)), Class::Taken),
+        (Event::Party(act), Class::New),
+        (Event::Host(host::Channel(TOKEN), call), Class::New),
+        (Event::Party(party::In::PublicRead { reply, read }), Class::Public),
     ] {
         assert_eq!(class(&input), expected, "{input:?}");
     }
@@ -52,10 +56,10 @@ fn ports_agree_with_the_wrapped_input() {
         resources: Box::new([]),
     };
     for (expected, input) in [
-        (party.class(), In::Party(party)),
-        (application.class(), In::Application(application)),
-        (host.class(), In::Host(host::Channel(TOKEN), host)),
-        (hosting.class(), In::Hosting(hosting)),
+        (party.class(), Event::Party(party)),
+        (application.class(), Event::Application(application)),
+        (host.class(), Event::Host(host::Channel(TOKEN), host)),
+        (hosting.class(), Event::Hosting(hosting)),
     ] {
         assert_eq!(class(&input), expected, "{input:?}");
     }

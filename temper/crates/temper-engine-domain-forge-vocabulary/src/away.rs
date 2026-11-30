@@ -50,6 +50,7 @@ pub struct Decided {
     pub reach: Reach,
     pub answered: Option<DecisionAnswer>,
     pub suggestion: Option<Suggestion>,
+    pub goal: Option<u64>,
 }
 
 /// A question of the chat's work, at its judged head (temper/docs/design/domain/copies/following.md, 4–5).
@@ -148,6 +149,7 @@ pub struct DecisionView {
     pub reach: Reach,
     pub facts: Option<DecidedTask>,
     pub answered: Option<DecisionAnswer>,
+    pub goal: Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedTask {

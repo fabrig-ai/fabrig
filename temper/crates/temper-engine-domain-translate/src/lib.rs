@@ -18,7 +18,9 @@ mod goals;
 pub use goals::{goal_authority, repair_goal_spec, repair_goal_template, stamp_repair};
 mod parameters;
 pub use parameters::*;
+pub mod change_delegate;
 pub mod change_llm;
+pub mod change_plan;
 pub mod change_relay;
 pub mod copy_decisions;
 pub mod copy_news;
@@ -29,6 +31,7 @@ pub mod offered_goals;
 pub mod prepare;
 pub mod project_settings;
 pub mod project_ways;
+pub mod push;
 #[cfg(test)]
 mod tests;
 pub mod workspaces;

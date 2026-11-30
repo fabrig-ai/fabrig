@@ -1,0 +1,323 @@
+//! Admission and disarming of held question deferrals (jig/docs/design/domain/tasks/deferrals.md, 3 and 6).
+
+use crate::domain::{Domain, entrance, record, task_mut};
+use crate::{
+    DeferUntil, DeferralRefusal, Limits, Problem, QuestionCredit, QuestionDeferral, QuestionHolding, Refusal, Request,
+    Subscription, SubscriptionKind,
+};
+use alloc::boxed::Box;
+use skein_lib::{Env, Queue, ReplyTo, Set, Wall};
+
+pub(crate) struct Act {
+    pub project: u32,
+    pub task: u64,
+    pub attempt: u32,
+    pub asker: u64,
+    pub question: u64,
+    pub until: DeferUntil,
+    pub words: Box<[u8]>,
+    pub at: Wall,
+    pub bound: Option<Wall>,
+    pub subscription: Option<u64>,
+    pub reads_project: bool,
+}
+
+pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Act, out: &mut Queue<Request>) {
+    let to = match entrance(domain, to, act.task) {
+        Ok(to) => to,
+        Err((to, why)) => return crate::domain::refused(to, Some(act.task), why, out),
+    };
+    let subscription = match check(domain, &env.limits, &act) {
+        Ok(subscription) => subscription,
+        Err(problem) => return crate::capacity::refused(domain, env, to, *problem, out),
+    };
+    let row = credit(domain, act.asker, act.question).expect("admitted live question");
+    let first = row.offer.is_none();
+    let condition = condition_number(domain, act.asker, row);
+    if let Some(old) = condition {
+        disarm(domain, &env.limits, act.task, old);
+    }
+    if let Some(subscription) = subscription {
+        crate::subscriptions::install(domain, env, act.task, subscription);
+        crate::questions::changed(domain, act.task);
+    }
+    let place = if first {
+        first_holding_mut(domain, act.task, act.question).expect("first holder keeps the question's position")
+    } else {
+        &mut credit_mut(domain, act.asker, act.question)
+            .expect("admitted live credit")
+            .offer
+            .as_mut()
+            .expect("current offered holding")
+            .holding
+    };
+    let holding = place.get_or_insert(QuestionHolding { seen: false, reminder: None, reminded: false, deferral: None });
+    let condition = match subscription {
+        Some(subscription) => Some(subscription.number),
+        None => None,
+    };
+    holding.deferral = Some(QuestionDeferral {
+        until: act.until,
+        words: act.words,
+        since: act.at,
+        attempt: act.attempt,
+        condition,
+        met: None,
+    });
+    crate::questions::changed(domain, if first { act.task } else { act.asker });
+    out.push(Request::Deferred { reply_to: to, question: act.question });
+}
+
+fn condition_number(domain: &Domain, asker: u64, credit: &QuestionCredit) -> Option<u64> {
+    current_deferral(domain, asker, credit)?.condition
+}
+
+fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscription>, Box<Problem>> {
+    let holder = record(domain, act.task).expect("deferring task live");
+    if holder.project != act.project || !crate::moving::mutable(&holder.phase) {
+        return Err(Box::new(Problem::new(Some(act.task), Refusal::State)));
+    }
+    let Some(open) = credit(domain, act.asker, act.question) else {
+        if let Some(why) = domain.late_task_answer(act.asker, act.task, act.question) {
+            return Err(Box::new(Problem::new(Some(act.asker), why)));
+        }
+        // Numbers are deployment-wide. A question live on a different credit is not held here.
+        let why = if domain.question_owners.contains_key(&act.question) {
+            DeferralRefusal::NotHeld { question: act.question }
+        } else {
+            DeferralRefusal::NotOpen { question: act.question }
+        };
+        return Err(refusal(act.task, why));
+    };
+    let asker = record(domain, act.asker).expect("open question's asker is live");
+    if asker.project != act.project || open.ticket(act.asker).current_task() != Some(act.task) {
+        return Err(refusal(act.task, DeferralRefusal::NotHeld { question: act.question }));
+    }
+    let Some(bound) = act.bound else {
+        return Err(refusal(act.task, DeferralRefusal::NoBound { question: act.question }));
+    };
+    if !valid_words(&act.words) {
+        return Err(refusal(act.task, DeferralRefusal::Words));
+    }
+    let subscription = match act.until {
+        DeferUntil::Answer { question } => {
+            if question_credit(holder, question).is_none() {
+                return Err(refusal(act.task, DeferralRefusal::Answer { question }));
+            }
+            None
+        }
+        DeferUntil::Task { task } => Some(SubscriptionKind::Task { target: task, held: false, result: true }),
+        DeferUntil::At { at } => {
+            if at <= act.at {
+                return Err(refusal(act.task, DeferralRefusal::AtPast));
+            }
+            if at >= bound {
+                return Err(refusal(act.task, DeferralRefusal::AtBound { question: act.question, bound }));
+            }
+            Some(SubscriptionKind::Timer { at, period: None })
+        }
+    };
+    let subscription = if let Some(kind) = subscription {
+        let subscription = Subscription { number: act.subscription.unwrap_or(0), kind };
+        let replacing = condition_number(domain, act.asker, open);
+        if let Err(mut problem) = crate::subscriptions::check(
+            domain,
+            limits,
+            act.task,
+            subscription,
+            (crate::subscriptions::Admission::Own, act.reads_project),
+            replacing,
+        ) {
+            if let DeferUntil::Task { task } = act.until {
+                problem.deferral = Some(DeferralRefusal::Task { task });
+            }
+            return Err(problem);
+        }
+        Some(subscription)
+    } else {
+        None
+    };
+    if closes_circle(domain, limits, act.question, act.until) {
+        return Err(Box::new(Problem {
+            deferral: Some(DeferralRefusal::Circle { question: act.question }),
+            ..Problem::new(Some(act.task), Refusal::Circle { cut: false })
+        }));
+    }
+    Ok(subscription)
+}
+
+fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
+    Box::new(Problem { deferral: Some(why), ..Problem::new(Some(task), Refusal::State) })
+}
+
+fn valid_words(words: &[u8]) -> bool {
+    if words.is_empty() || words.len() > 200 {
+        return false;
+    }
+    if !skein_lib::bytes::is_utf8(words) {
+        return false;
+    }
+    for line_break in [b"\n".as_slice(), b"\r", b"\x0b", b"\x0c", b"\xc2\x85", b"\xe2\x80\xa8", b"\xe2\x80\xa9"] {
+        if skein_lib::bytes::find(words, line_break).is_some() {
+            return false;
+        }
+    }
+    true
+}
+
+#[expect(clippy::manual_find, reason = "a bounded scan of the asker's credits without closures")]
+fn question_credit(row: &crate::TaskRecord, question: u64) -> Option<&QuestionCredit> {
+    for credit in &row.questions {
+        if credit.number == question {
+            return Some(credit);
+        }
+    }
+    None
+}
+
+pub(crate) fn credit(domain: &Domain, asker: u64, question: u64) -> Option<&QuestionCredit> {
+    question_credit(record(domain, asker)?, question)
+}
+
+#[expect(clippy::manual_find, reason = "a bounded scan of the asker's credits without closures")]
+pub(crate) fn credit_mut(domain: &mut Domain, asker: u64, question: u64) -> Option<&mut QuestionCredit> {
+    for credit in &mut task_mut(domain, asker)?.record.questions {
+        if credit.number == question {
+            return Some(credit);
+        }
+    }
+    None
+}
+
+fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<&mut Option<QuestionHolding>> {
+    for line in &mut task_mut(domain, holder)?.record.question_lines {
+        if line.message == question && line.answer.is_none() {
+            return Some(&mut line.holding);
+        }
+    }
+    None
+}
+
+fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a QuestionDeferral> {
+    let task = credit.ticket(asker).current_task()?;
+    if let Some(offer) = &credit.offer {
+        return offer.holding.as_ref()?.deferral.as_ref();
+    }
+    for line in &record(domain, task)?.question_lines {
+        if line.message == credit.number && line.answer.is_none() {
+            return line.holding.as_ref()?.deferral.as_ref();
+        }
+    }
+    None
+}
+
+pub(crate) fn disarm(domain: &mut Domain, limits: &Limits, task: u64, condition: u64) {
+    if crate::subscriptions::disarm(domain, limits, task, condition) {
+        crate::questions::changed(domain, task);
+    }
+}
+
+/// Disarm the current holding and leave only the reason as possible pass-up context.
+/// On settlement `credit` is the removed credit; on other exits it is still live.
+pub(crate) fn leave(
+    domain: &mut Domain,
+    limits: &Limits,
+    asker: u64,
+    credit: &QuestionCredit,
+) -> Option<QuestionDeferral> {
+    let task = credit.ticket(asker).current_task()?;
+    let mut deferral = if let Some(offer) = &credit.offer {
+        let deferral = offer.holding.as_ref()?.deferral.clone();
+        if let Some(live) = credit_mut(domain, asker, credit.number)
+            && let Some(offer) = &mut live.offer
+        {
+            offer.holding = None;
+            crate::questions::changed(domain, asker);
+        }
+        deferral?
+    } else {
+        let mut holding = first_holding_mut(domain, task, credit.number)?.take()?;
+        crate::questions::changed(domain, task);
+        holding.deferral.take()?
+    };
+    if let Some(condition) = deferral.condition.take() {
+        disarm(domain, limits, task, condition);
+    }
+    deferral.met = None;
+    Some(deferral)
+}
+
+fn closes_circle(domain: &Domain, limits: &Limits, question: u64, until: DeferUntil) -> bool {
+    let mut walk = Circle {
+        question,
+        closed: false,
+        found: Set::with_capacity(limits.tree_tasks),
+        next: Queue::with_capacity(limits.tree_tasks),
+    };
+    if walk.found.insert(question).is_err() || !walk.extend(domain, until) {
+        return false;
+    }
+    for _ in 0..limits.tree_tasks {
+        if walk.closed {
+            return true;
+        }
+        let Some(number) = walk.next.pop() else { return false };
+        let Some(asker) = domain.question_owners.get(&number) else { continue };
+        let Some(credit) = credit(domain, *asker, number) else { continue };
+        if let Some(deferral) = current_deferral(domain, *asker, credit)
+            && !walk.extend(domain, deferral.until)
+        {
+            return false;
+        }
+    }
+    false
+}
+
+struct Circle {
+    question: u64,
+    closed: bool,
+    found: Set<u64>,
+    next: Queue<u64>,
+}
+
+impl Circle {
+    fn extend(&mut self, domain: &Domain, until: DeferUntil) -> bool {
+        match until {
+            DeferUntil::Answer { question } => {
+                let Some(asker) = domain.question_owners.get(&question) else { return true };
+                let Some(credit) = credit(domain, *asker, question) else { return true };
+                self.add(*asker, credit)
+            }
+            DeferUntil::Task { task } => {
+                let Some(ending) = record(domain, task) else { return true };
+                for credit in &ending.questions {
+                    if credit.asked == ending.requester && !self.add(task, credit) {
+                        return false;
+                    }
+                    if self.closed {
+                        return true;
+                    }
+                }
+                true
+            }
+            DeferUntil::At { .. } => true,
+        }
+    }
+
+    fn add(&mut self, asker: u64, credit: &QuestionCredit) -> bool {
+        // A party has no holding to follow. The question's own number stays the same at a pass-up.
+        if credit.ticket(asker).current_task().is_none() {
+            return true;
+        }
+        if credit.number == self.question {
+            self.closed = true;
+            return true;
+        }
+        match self.found.insert(credit.number) {
+            Ok(true) => self.next.push(credit.number),
+            Ok(false) => {}
+            Err(_) => return false,
+        }
+        true
+    }
+}

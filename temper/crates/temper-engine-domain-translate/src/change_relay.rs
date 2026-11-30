@@ -162,6 +162,8 @@ pub fn take<'a>(
             | tasks::MessageKind::FinishRequested { .. }
             | tasks::MessageKind::Met { .. }
             | tasks::MessageKind::Notice { .. }
+            | tasks::MessageKind::DeferralMet { .. }
+            | tasks::MessageKind::QuestionReminder { .. }
             | tasks::MessageKind::PassedQuestion { .. }
             | tasks::MessageKind::PassedAnswer { .. }
             | tasks::MessageKind::QuestionAnswered { .. }

@@ -369,6 +369,12 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     keys: &[KeyRange { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59] }],
                 },
                 ValueType {
+                    number: 59,
+                    root: "Row",
+                    variant: Some("escalation"),
+                    keys: &[KeyRange { from: &[crate::keys::ESCALATION], to: &[60] }],
+                },
+                ValueType {
                     number: 41,
                     root: "Row",
                     variant: Some("history_project"),
@@ -457,6 +463,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                     root: "Row",
                 },
                 Keys { from: &[crate::keys::PENDING_OFFER_DOCUMENTS], to: &[59], root: "Row" },
+                Keys { from: &[crate::keys::ESCALATION], to: &[60], root: "Row" },
                 Keys { from: &[127], to: &[128], root: "Row" },
                 Keys { from: &[128], to: &[129], root: "Row" },
                 Keys { from: &[129], to: &[130], root: "Row" },

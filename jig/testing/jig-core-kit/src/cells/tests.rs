@@ -13,7 +13,7 @@ const WAKE_COLUMNS: [(Kind, Column); 7] = [
     (jig::WATCHES_A_TASK_THAT_CAN_ANSWER, Column::Resumes),
     (jig::ANSWERED_AFTER_ITS_END, Column::Ends),
     (jig::COORDINATOR_ENDS_WHILE_A_CHILD_WAITS, Column::Ends),
-    (jig::STUCK_IN_A_CIRCLE, Column::Ends),
+    (jig::STUCK_IN_A_CIRCLE, Column::Resumes),
 ];
 
 #[test]
@@ -58,7 +58,7 @@ fn cell_columns_follow_the_jig_outcome() {
 fn lookup_returns_the_cell_for_the_park_outcome() {
     for (smith, jig, kind, column) in [
         (smith::JOB_RUNNING, jig::PARKS_ON_NOTHING, JOB_RUNNING_PARKS_ON_NOTHING, Column::Resumes),
-        (smith::WITHHELD_WAIT, jig::STUCK_IN_A_CIRCLE, WITHHELD_WAIT_STUCK_IN_A_CIRCLE, Column::Ends),
+        (smith::WITHHELD_WAIT, jig::STUCK_IN_A_CIRCLE, WITHHELD_WAIT_STUCK_IN_A_CIRCLE, Column::Resumes),
     ] {
         assert_eq!(cell(smith, jig), Ok(&Cell { smith, jig, kind, column }));
     }

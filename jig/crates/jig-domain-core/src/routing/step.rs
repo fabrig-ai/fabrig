@@ -52,6 +52,7 @@ pub(crate) fn step_tasks_with_charters(
         *reads_project = core.creator_reads_project(*by);
     } else if let tasks::Event::MakeApplicationDelegate { task, reads_project, .. }
     | tasks::Event::Subscribe { task, reads_project, .. }
+    | tasks::Event::Defer { task, reads_project, .. }
     | tasks::Event::Procedure { task, reads_project, .. }
     | tasks::Event::MakeResultFollowups { proposer: task, reads_project, .. } = &mut event
     {

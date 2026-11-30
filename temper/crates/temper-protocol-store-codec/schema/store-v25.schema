@@ -499,7 +499,8 @@ record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
 record ReachKindOf { kind: ReachKind }
 enum ClassSubject { kind: ReachKindOf, set: ReachSet }
-record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass }
+enum ClassAct { repair }
+record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 record CharterWords { line: text 120 }
@@ -548,7 +549,7 @@ record Looked { party: u64 project: u32 previous: option u64 latest: u64 seen: u
 record Away { party: u64 project: u32 since: u64 until: option u64 landed: u64 off: option u64 main: u64 = 0 }
 record DecidedAnswer { asker: u64 question: u64 head: option bytes 64 }
 record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
-record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach answered: option DecidedAnswer = none suggestion: option Suggestion = none }
+record Decided { project: u32 number: u32 party: u64 task: u64 at: u64 question: bytes 400 options: list 6 bytes 120 took: option u8 why: bytes 400 overturned: bool reach: Reach goal: option u64 = none answered: option DecidedAnswer = none suggestion: option Suggestion = none }
 
 enum ClosingStep { close, land, catch_up }
 record ClosingRun { step: ClosingStep change: u64 }
@@ -685,7 +686,7 @@ enum FindingRefusal { no_area: FindingAreas, full: FindingCount, not_yours: Find
 
 record FindingRefused { why: FindingRefusal }
 
-enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, backlog, dropped, refused: FindingRefused, repaired: Number, blamed }
+enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, backlog, dropped, refused: FindingRefused, repaired: Number, blamed, escalated: Number }
 
 record FindingReply { project: u32 number: u32 area: option bytes 32 result: FindingResult more: list 15 u32 = [] landing: option fixed 32 = none }
 record CallFollow { follow: u32 refusal: option bytes 8192 }
@@ -751,11 +752,12 @@ record FindingCleared { run: u64 at: u64 }
 record RepairLanding { commit: fixed 32 }
 record RepairAfter { goal: u64 }
 enum RepairJudging { landing: RepairLanding, after: RepairAfter, release }
-record FindingRepair { goal: u64 made: bool attempts: u8 cancelled: bool failing: list 64 bytes 512 until: option u64 judging: option RepairJudging }
+record FindingRepair { goal: u64 made: bool attempts: u8 cancelled: bool failing: list 64 bytes 512 until: option u64 judging: option RepairJudging answered: bool = false }
 record FindingSignature { repository: Repository source: bytes 64 ids: list 64 bytes 512 first: bytes 512 many: bool = false }
 record VerdictFiling { project: u32 kind: FindingKind severity: Severity title: bytes 200 body: bytes 4096 signature: FindingSignature blame: option FindingBlame follow: option u32 }
 record TierRow { waiting: list 8 VerdictFiling = [] unkept: u32 = 0 many: option ManyTests observations: bytes 8192 repository: Repository tier: bytes 32 record: TierRecord task: option u64 requested: bool cancelled: bool purpose: option fixed 30 pending: list 1537 TierPending baseline: option TierPending branch: TierBranch probe: option TierProbeBranch flight: option TierFlight held: option TierFault runner_wait: bool = false hold: option TierHold result: option Receipt posting: option TierPosting received: bool goals: list 256 TierGoal goal: option u64 started: option u64 }
-record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none }
+record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none escalation: option u64 = none }
+record Escalation { task: u64 project: u32 by: Filer findings: list 16 u32 repair: option bytes 120 answered: bool }
 record Device { party: u64 number: u32 endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 at: u64 }
 # Temper's own branch writes (family 52).
 record WrittenPush { before: option fixed 32 after: fixed 32 }
@@ -797,6 +799,6 @@ record KeptFiles was KeptGoalPlan { files: bytes 266624 pieces DocumentFile left
 enum KeptState was GoalPlanState { reading, kept: KeptFiles }
 record KeptDocuments was GoalPlan { work was goal: u64 repository: Repository commit: fixed 32 state: KeptState }
 
-enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments }
+enum Value { call: Call, proposed_effect: ProposedEffect, repository: Adopted, hold: Hold, names: Names, subscription: Subscriber, branch_head: BranchHead, pull_state: PullState, ci: CiState, landed: Landed, entry: EntryRow, client: ClientRow, issue: boxed IssueRow, release: ReleaseRow, application: Application, writer: ForgeWriter, binding: Binding, flight: Flight, landing: boxed LandingRow, receipt: ReceiptRow, forge: Forge, forge_number: ForgeNumber, playground: Playground, tier: boxed TierRow, verification: Verification, setting: SettingRow, dismissed: Dismissed, making: RepositoryMaking, landing_log: LandingLog, project_facts: ProjectFacts, looked: Looked, away: Away, decided: Decided, closer: Closer, landed_draft: LandedDraft, follow: boxed FollowRow, device: Device, finding: Finding, history_project: HistoryProject, history_event: HistoryEvent, history_change: HistoryChange, history_landing: HistoryLanding, history_last: HistoryLast, red: Red, red_number: RedNumber, red_pass: RedPass, change_cold: boxed ChangeCold, change_hot: boxed ChangeHot, milestone: MilestoneRow, person_brief: PersonBrief, limit_hold: LimitHold, writes: Writes, dot_temper_revision was temper_revision: DotTemperRevision, copy: boxed CopyRecord, kept_documents was goal_plan: KeptDocuments, documents: Documents, pending_documents_change: PendingDocumentsChange, pending_offer_documents: PendingOfferDocuments, escalation: Escalation }
 
 versioned record Row { value: Value }

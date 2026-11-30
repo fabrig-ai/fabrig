@@ -665,6 +665,7 @@ impl Project {
         let mut rows = List::with_capacity(self.decisions);
         for number in 1..=self.decisions {
             rows.push(f::Decision {
+                goal: None,
                 number,
                 task: 9000 + u64::from(number),
                 at: RECENT + u64::from(number),

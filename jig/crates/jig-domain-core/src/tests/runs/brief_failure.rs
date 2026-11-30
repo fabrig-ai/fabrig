@@ -1,6 +1,7 @@
 //! Brief failure classification at bounded core routes (domain/engine/briefs.md, 1.1).
 use super::briefs::{self, SERVING, plan_fixture, section};
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_brief as brief;
 use jig_domain_contract::parts;
@@ -15,11 +16,11 @@ fn preparing() -> (Core, Limits) {
     (core, limits)
 }
 
-fn logged(out: &[Request], expected: brief::GatherFailure) {
+fn logged(out: &[Output], expected: brief::GatherFailure) {
     let mut count = 0_u32;
     for request in out {
-        if let Request::Now(now) = request
-            && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
+        if let Output::Port(Request::Now(now)) = request
+            && let Peer::Application(application::Out::BriefFailed { task, failure }) = now
         {
             assert_eq!((*task, failure.clone()), (1, expected.clone()));
             count = count.checked_add(1).unwrap();
@@ -67,10 +68,10 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
         );
         let mut dropped = List::with_capacity(3);
         for request in &out {
-            if let Request::Ask {
-                connector: SERVING,
-                ask: Ask::Connector(contract::Ask::Parts(parts::Ask::Drop { task: 1, part: section })),
-            } = request
+            if let Output::Port(Request::Ask(
+                jig_domain_contract::Connector(SERVING),
+                contract::Ask::Parts(parts::Ask::Drop { task: 1, part: section }),
+            )) = request
             {
                 dropped.push(*section).unwrap();
             }
@@ -151,7 +152,7 @@ fn a_full_result_read_table_pauses_with_its_reason() {
         }
     );
     let out = crate::routing::run::preparation::route_preparation_failed(&mut core, &mut work, task, failure.clone());
-    let Some(Work::Event(Event::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
+    let Some(Work::Event(CoreEvent::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
     send_task(&mut core, &limits, event);
     let mut out = out;
     let mut requests = List::with_capacity(out.len());
@@ -191,7 +192,7 @@ fn an_unread_core_section_counts_as_permanent() {
         }
     );
     let _out = crate::routing::run::preparation::route_preparation_failed(&mut core, &mut work, task, failure);
-    let Some(Work::Event(Event::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
+    let Some(Work::Event(CoreEvent::Tasks(event))) = work.pop() else { panic!("tasks failure route") };
     send_task(&mut core, &limits, event);
     assert_eq!(core.tasks.task(1).unwrap().tries.permanent, 1);
 }
@@ -200,11 +201,11 @@ fn an_unread_core_section_counts_as_permanent() {
 fn a_full_proof_table_pauses_before_claiming_an_agent() {
     let (mut core, limits) = preparing();
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
-    watch_outputs(&mut core, &limits, Event::Account(accounts::Event::Want));
+    watch_outputs(&mut core, &limits, CoreEvent::Account(accounts::Event::Want));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,

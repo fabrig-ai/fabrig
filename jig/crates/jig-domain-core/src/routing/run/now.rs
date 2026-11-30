@@ -2,7 +2,7 @@
 //! after its task (`jig/docs/design/domain/tasks/standing.md`, section 6).
 
 use crate::{
-    Core, Event, Limits,
+    Core, CoreEvent, Limits,
     routing::{NoteBrief, NoteRoute, Work},
 };
 use alloc::boxed::Box;
@@ -49,7 +49,7 @@ pub(crate) fn written(core: &Core, work: &mut Queue<Work>, entry: &notes::Entry)
     let end = bytes::line_end(&entry.body).unwrap_or(entry.body.len());
     let line = entry.body.get(..end).expect("line end within body");
     let line = bytes::utf8_prefix(line, skein_lib::length::usize_of(tasks::NOW_LINE));
-    work.push(Work::Event(Event::Tasks(tasks::Event::NowWritten { task, attempt, line: Box::from(line) })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::NowWritten { task, attempt, line: Box::from(line) })));
 }
 
 fn current(core: &Core, task: u64) -> bool {
@@ -82,7 +82,7 @@ pub(crate) fn gather(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>,
     let mut scopes = List::with_capacity(1);
     scopes.push(scope).expect("one task scope");
     let owner = core.begin_note_route(NoteRoute::Now { task });
-    work.push(Work::Event(Event::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.lines })));
+    work.push(Work::Event(CoreEvent::Notes(notes::Event::Index { owner, scopes, most: env.limits.notes.lines })));
     true
 }
 
@@ -103,7 +103,7 @@ pub(crate) fn indexed(core: &mut Core, work: &mut Queue<Work>, task: u64, lines:
     match first {
         Some(name) => {
             let owner = core.begin_note_route(NoteRoute::Now { task });
-            work.push(Work::Event(Event::Notes(notes::Event::Recall {
+            work.push(Work::Event(CoreEvent::Notes(notes::Event::Recall {
                 owner,
                 by: notes::Recall::Name { name },
                 page: 0,
@@ -201,7 +201,7 @@ pub(crate) fn refused(core: &mut Core, work: &mut Queue<Work>, task: u64, why: n
                 drop(core.dependency_results.remove(&task));
                 core.discard_transcript(task);
                 core.pending_note_briefs.insert(task, NoteBrief::Activation).expect("bounded deferred briefs");
-                work.push(Work::Event(Event::Tasks(tasks::Event::PreparationWaiting { task })));
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PreparationWaiting { task })));
             }
         }
         notes::Refusal::Full => fail(work, task, brief::GatherFate::Capacity, b"no room for the note"),

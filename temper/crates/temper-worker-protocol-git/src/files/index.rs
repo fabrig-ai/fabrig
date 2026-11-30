@@ -1,4 +1,4 @@
-//! The private paging index, streamed whole without following links (protocol/git-operations.md, 1.7).
+//! The private index, streamed whole without following links (protocol/git-operations.md, 1.7).
 use super::{Action, count, fd};
 use crate::{
     Limits, Settings,
@@ -32,6 +32,7 @@ enum Phase {
     Write,
     CloseCopy,
     CloseSource,
+    RemoveLock,
     Remove,
     CloseDirectory,
 }
@@ -78,6 +79,11 @@ impl File {
             },
             Phase::CloseCopy => Op::Close { fd: self.copy.expect("scan index") },
             Phase::CloseSource => Op::Close { fd: self.source.expect("source index") },
+            Phase::RemoveLock => Op::Remove {
+                dir: self.dir.expect("scan directory"),
+                name: Box::from(b"temper-scan.lock".as_slice()),
+                directory: false,
+            },
             Phase::Remove => Op::Remove {
                 dir: self.dir.expect("scan directory"),
                 name: Box::from(b"temper-scan".as_slice()),
@@ -96,7 +102,7 @@ impl File {
                     return self.end();
                 }
                 self.phase = if self.removing {
-                    Phase::Remove
+                    Phase::RemoveLock
                 } else if self.failed {
                     Phase::CloseDirectory
                 } else {
@@ -144,6 +150,7 @@ impl File {
                 self.source = None;
                 self.phase = self.closing();
             }
+            Phase::RemoveLock => self.phase = Phase::Remove,
             Phase::Remove => self.phase = Phase::CloseDirectory,
             Phase::CloseDirectory => {
                 self.dir = None;

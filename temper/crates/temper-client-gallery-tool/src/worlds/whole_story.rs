@@ -286,6 +286,7 @@ fn decision(task: u64) -> (u32, &'static str, u64, &'static str, &'static str, &
 fn decision_row(task: u64, wall: Wall) -> w::Decision {
     let (_, title, age, question, took, why) = decision(task);
     w::Decision {
+        goal: None,
         number: u32::try_from(task).expect("decision number"),
         task,
         at: wall.as_nanos() - age * MINUTE,
@@ -338,6 +339,7 @@ fn decisions(name: &str, project: u32) -> Box<[u8]> {
     } else if matches!(name, "home-step-team" | "home-step-stock" | "home-step-scale") {
         let row = if name == "home-step-team" {
             w::Decision {
+                goal: None,
                 number: 103,
                 task: 103,
                 at: since(name, 94).as_nanos(),

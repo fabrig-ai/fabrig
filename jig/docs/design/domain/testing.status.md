@@ -1,7 +1,13 @@
 # testing: status
 
-2026-11-26. Where jig's code lags or departs from [testing.md](testing.md).
+2026-11-30. Where jig's code lags or departs from [testing.md](testing.md).
 
+- **Design departs:** 4: the tests' access is exclusive, where
+  `temper/docs/design/draft/jig-domain-api.md`, 4.5 has worlds read
+  and set up the engine as its peers do. Why: about 350 set-ups and
+  the fleet's host commands have no port yet; their move is a later
+  pass (`engine/vocabulary.md`, 3). Decided by goal 19175's requester,
+  2026-11-30.
 
 Section 5's keyed durable-row evidence and exhaustive forked cuts are
 present. Section 9's seven store sweeps run in fuzzy, sharing their

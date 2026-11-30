@@ -262,12 +262,13 @@ pub(super) fn classes(world: &mut World, classes: Classes) {
 fn custom_classes() -> Classes {
     Classes {
         items: Box::new([
-            Item { subject: Subject::Kind(Kind::Implementation), words: Box::new([]), class: Class::Decide },
-            Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway },
+            Item { subject: Subject::Kind(Kind::Implementation), words: Box::new([]), class: Class::Decide, act: None },
+            Item { subject: Subject::Set(1), words: Box::new([]), class: Class::AskAway, act: None },
             Item {
                 subject: Subject::Set(1),
                 words: b"Fixes that keep the wire format".as_slice().into(),
                 class: Class::Decide,
+                act: None,
             },
         ]),
         sets: Box::new([PathSet {

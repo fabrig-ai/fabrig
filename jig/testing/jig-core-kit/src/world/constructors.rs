@@ -109,7 +109,7 @@ impl World {
             return world;
         }
         if world.peers.is_some() {
-            world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+            world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
                 accounts::FromComponent::Granted {
                     form: Form::Credential(Scheme::Bearer),
                     account: 1,
@@ -128,7 +128,7 @@ impl World {
                 .collect();
             world.hello_engine();
             for (project, budget) in projects {
-                world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
                     project,
                     period: 1,
                     budget,
@@ -136,7 +136,7 @@ impl World {
                 })));
             }
             world.events.extend([
-                root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+                root::Event::Engine(core::Event::Account(accounts::Event::Component(
                     accounts::FromComponent::Granted {
                         form: Form::Credential(Scheme::Bearer),
                         account: 1,
@@ -161,7 +161,7 @@ impl World {
                         },
                     },
                 },
-                root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+                root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(101)),
@@ -249,6 +249,7 @@ impl World {
             iteration: 0,
             inspections: 0,
             fault_ledger: None,
+            holding_wakes: None,
             manual: false,
             public_referee: crate::referee::public::Referee::default(),
             returned: 0,

@@ -18,6 +18,7 @@ pub(crate) struct Capture {
     git: PathBuf,
     home: PathBuf,
     out: PathBuf,
+    index: Option<PathBuf>,
     mask: mask::Mask,
     secrets: Vec<String>,
 }
@@ -32,6 +33,9 @@ impl Capture {
         input: &[u8],
     ) -> Result<std::process::Output> {
         let mut cmd = invocation::command(&self.git, &self.home, dir, identity, commit);
+        if let Some(index) = &self.index {
+            cmd.env("GIT_INDEX_FILE", index);
+        }
         cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let arguments =
             format!("git\n{}\n", cmd.get_args().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join("\n"));
@@ -92,6 +96,7 @@ pub fn run(git: &Path, scratch: &Path, out: &Path, forgejo: &Path) -> Result<()>
         git: git.into(),
         home,
         out: out.into(),
+        index: None,
         mask: mask::Mask::new(scratch, instance.port()),
         secrets: instance.secrets(),
     };

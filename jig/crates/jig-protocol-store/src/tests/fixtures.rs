@@ -46,6 +46,25 @@ pub fn registered_store_limits() -> crate::Limits {
     limits
 }
 
+#[expect(clippy::disallowed_methods, reason = "test owner sets live for the duration of the process")]
+pub fn types_before_work(family: &crate::KeptFamily) -> &'static [crate::ValueType] {
+    use crate::owner_set::{RETENTION_TYPE, WORK_TYPE};
+    Box::leak(
+        family
+            .types
+            .iter()
+            .filter(|ty| ty.number != WORK_TYPE)
+            .map(|ty| {
+                if ty.number == RETENTION_TYPE {
+                    crate::ValueType { keys: &[crate::KeyRange { from: &[1, 1, 31], to: &[1, 2] }], ..*ty }
+                } else {
+                    *ty
+                }
+            })
+            .collect(),
+    )
+}
+
 /// A shell's prepared binary texts, with any kept fixture texts the test supplies.
 #[expect(clippy::disallowed_methods, reason = "simulate a shell holding immutable schemas for each fixture")]
 pub fn prepared(sets: crate::OwnerSets, extra: &[&str]) -> &'static [skein_codec::schema::Schema] {

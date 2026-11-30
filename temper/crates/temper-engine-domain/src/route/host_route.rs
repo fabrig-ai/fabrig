@@ -3,8 +3,9 @@
 use super::{Call, CallAnswer, CallKey, Decision, Delivery, Domain, Env, Limits, Request, Work, emit, relay_payload};
 use crate::{CallInput, IncomingCall};
 use alloc::boxed::Box;
+use jig_domain_core::engine;
 use jig_domain_core::engine::{
-    In, Out, Peer,
+    Peer,
     host::{self, Channel, Hosting},
 };
 use jig_domain_core::{SettledAnswer, SettledCall, reads::Read, settings::Setting};
@@ -266,18 +267,18 @@ pub(super) fn jig_call(
         // Staging the refusal preserves the fleet's envelope fence first.
         let body = Call { completion, position, tool: crate::Tool::Unavailable };
         call.decoded = stage(domain, &call.name, &call.tool, body);
-        let outputs = super::forge_route::step_engine(domain, env, In::Host(channel, host::In::Call(call)));
+        let outputs = super::forge_route::step_engine(domain, env, engine::Event::Host(channel, host::In::Call(call)));
         super::route_engine_requests(domain, env, decision, outputs);
         return;
     }
     let context = JigCall { name: call.name.clone(), tool: call.tool.clone(), render, pending: 1 };
-    let outputs = super::forge_route::step_engine(domain, env, In::Host(channel, host::In::Call(call)));
+    let outputs = super::forge_route::step_engine(domain, env, engine::Event::Host(channel, host::In::Call(call)));
     // A refusal relayed in this step is for the arriving envelope, even if an
     // earlier call with the same key still awaits its answer. Keep no context
     // for that refusal and leave the earlier call's context alone.
     let mut relayed = false;
     for output in &outputs {
-        if let Out::Now(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. })) = output
+        if let engine::Request::Now(Peer::Host(on, host::Down::Relayed { run, attempt, call, .. })) = output
             && *on == channel
             && run.raw() == key.task
             && attempt.raw() == key.attempt
@@ -327,7 +328,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
         }
         CallInput::Tool(body) => stage(domain, &name, &tool, body),
     };
-    domain.work.push(Work::Engine(In::Host(
+    domain.work.push(Work::Engine(engine::Event::Host(
         Channel(channel),
         host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
     )));
@@ -342,7 +343,7 @@ fn stage(domain: &mut Domain, name: &[u8], tool: &[u8], body: Call) -> host::Dec
         .staged_calls
         .insert(owner, Staged { name: name.into(), tool: tool.into(), body })
         .expect("the staged call lives only through its fence");
-    host::Decoded::Staged { owner, connector, completion, position }
+    host::Decoded::Staged { owner, connector, completion, position, read: None }
 }
 
 pub(crate) fn decoded_note(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, to: ReplyTo, body: Call) {
@@ -374,7 +375,7 @@ pub(super) fn take_up(
     key: CallKey,
 ) {
     let Staged { name, tool, body } = domain.staged_calls.remove(&owner).expect("take up the one staged call");
-    if domain.settling.active() || domain.engine.core().stopping() {
+    if domain.settling.active() || domain.stopping {
         crate::stopping::call(domain, to);
         return;
     }
@@ -702,7 +703,7 @@ pub(crate) fn rendered(domain: &mut Domain, to: ReplyTo, answer: SettledAnswer) 
         };
     }
     if fits && recorded {
-        domain.work.push(Work::Engine(In::Hosting(Hosting::Rendered { to, key, call })));
+        domain.work.push(Work::Engine(engine::Event::Hosting(Hosting::Rendered { to, key, call })));
     } else {
         answered(domain, to, Some(call));
     }
@@ -829,7 +830,7 @@ fn change_refusal(domain: &Domain, render: &FlightRender, key: CallKey, answer: 
 }
 
 pub(crate) fn answered(domain: &mut Domain, to: ReplyTo, answer: Option<SettledCall>) {
-    domain.work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer })));
+    domain.work.push(Work::Engine(engine::Event::Hosting(Hosting::Answered { to, answer })));
 }
 
 fn hold_answer(limits: &Limits, decision: &mut Decision, to: ReplyTo, call: SettledCall) {
@@ -1033,7 +1034,7 @@ pub(crate) fn settings_note(domain: &mut Domain, env: &Env<Limits>, decision: &m
         .core()
         .authorize_tool(key, jig_domain_core::ToolKind::Recall { by: jig_domain_notes::Recall::Name { name: note } })
     {
-        domain.work.push(Work::Engine(In::Hosting(Hosting::Decided { to: ReplyTo::new(right), key, part })));
+        domain.work.push(Work::Engine(engine::Event::Hosting(Hosting::Decided { to: ReplyTo::new(right), key, part })));
         return;
     }
     let read = crate::boundary::Read::SettingsNote { to: right, call: Box::new(call) };

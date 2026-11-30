@@ -114,7 +114,7 @@ impl Walking {
                     jig_domain_contract::requests::ApplicationScope::Project(project),
                     jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
                 );
-                world.events.push_back(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+                world.events.push_back(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
                     act: Box::new({
                         let intent = ask;
                         jig_domain_contract::ops::Act {

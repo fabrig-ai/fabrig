@@ -1,38 +1,17 @@
 //! Decision opening gates stale listings when the start opens (domain/engine/restart.md, domain/engine/fleet.md).
-use jig_domain_core::{
-    self as core,
-    start::{Action, Phase, SweepInput},
-};
-use jig_domain_fleet as fleet;
-use jig_domain_link::{Hello, Hosting};
-use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
+use jig_core_kit::fixtures::start::Start;
+use jig_domain_core::engine::{Peer, host};
+use jig_domain_link::{Hello, Hosting, LinkDown};
+use skein_lib::{Duration, Env, Time, Token, Wall};
 
-fn start_to_open(core: &mut core::Core, env: &Env<core::Limits>) {
-    let mut out = Queue::uncapped();
-    let mut action = core.start_begin(false, env.wall);
-    for _ in 0..32 {
-        action = match action {
-            Action::Step(Phase::Open) => return,
-            Action::Step(Phase::Sweep) => core.start_sweep(env, SweepInput::Finished, &mut out),
-            Action::Step(phase) => core.start_done(env, phase, &mut out),
-            Action::Commit(token) => core.start_resume(env, token, &mut out),
-            Action::Idle | Action::Refused(_) => panic!("start reaches Open"),
-        };
-        out.clear();
-    }
-    panic!("bounded start");
-}
-
-fn listing(core: &mut core::Core, env: &Env<core::Limits>, worker: u32) -> Vec<(Token, Token, Token)> {
+fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
     let channel = Token::new(7 + u64::from(worker));
     let run = Token::new(41 + u64::from(worker));
     let attempt = Token::new(11);
-    let mut out = core::step(
-        core,
-        env,
-        core::Event::Fleet(fleet::Event::Hello {
+    start.step(jig_domain_core::Event::Host(
+        host::Channel(channel),
+        host::In::Hello {
             worker,
-            channel,
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
@@ -43,12 +22,14 @@ fn listing(core: &mut core::Core, env: &Env<core::Limits>, worker: u32) -> Vec<(
                 workstreams: Box::new([]),
                 hosting: Box::new([Hosting { run, attempt, phase: jig_domain_link::Phase::Active }]),
             },
-        }),
-    );
+        },
+    ));
     let mut cancelled = Vec::new();
-    while let Some(request) = out.pop() {
-        if let core::Request::Held(held) = request
-            && let core::Held::Cancel { channel, run, attempt } = *held
+    while let Some(output) = start.out.pop() {
+        if let jig_domain_core::Request::Held(Peer::Host(
+            host::Channel(channel),
+            host::Down::Link(LinkDown::Cancel { run, attempt }),
+        )) = output
         {
             cancelled.push((channel, run, attempt));
         }
@@ -78,19 +59,18 @@ fn stale_worker_listings_cancel_only_after_either_start_opens() {
                 withdrawn: false,
             },
         ]);
-        let mut core = jig_test_profile::new_core(configured, &limits).expect("configured core");
+        let engine = jig_test_profile::new_engine(configured, &limits).expect("configured engine");
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-        {
-            start_to_open(&mut core, &env);
-        }
-        assert!(!core.start_opened());
-        assert!(!core.start_opened());
-        assert_eq!(listing(&mut core, &env, 0).len(), 0);
-        {
-            assert!(matches!(core.start_done(&env, Phase::Open, &mut Queue::uncapped()), Action::Idle));
-        }
-        assert!(core.start_opened());
-        assert!(core.start_opened());
-        assert_eq!(listing(&mut core, &env, 1), [(Token::new(8), Token::new(42), Token::new(11))]);
+        let mut start = Start::new(engine, env, false);
+        // The held Wires continuation is the last point before open the ports expose.
+        start.before_open();
+        assert!(!start.engine.core().start_opened());
+        assert!(!start.engine.core().start_opened());
+        assert_eq!(listing(&mut start, 0).len(), 0);
+        start.advance();
+        assert_eq!(start.phases.last(), Some(&None));
+        assert!(start.engine.core().start_opened());
+        assert!(start.engine.core().start_opened());
+        assert_eq!(listing(&mut start, 1), [(Token::new(8), Token::new(42), Token::new(11))]);
     }
 }

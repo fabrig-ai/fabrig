@@ -354,6 +354,7 @@ pub fn decisions_delivered(
             continue;
         }
         rows.push(w::Decision {
+            goal: None,
             number,
             task: 90 + u64::from(number),
             at: 3_900_000_000_000,
@@ -786,7 +787,7 @@ pub fn stop_root(owner: bool, set: bool) -> d::Domain {
     use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Reach, Reason, Subject, Way};
     let classes = if set {
         Classes {
-            items: Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask }]),
+            items: Box::new([Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None }]),
             sets: Box::new([PathSet {
                 number: 1,
                 name: b"protocol core".as_slice().into(),

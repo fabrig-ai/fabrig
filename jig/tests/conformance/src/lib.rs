@@ -577,11 +577,19 @@ impl Application for Testing {
             event,
             root::Event::StartBegin { .. }
                 | root::Event::Engine(
-                    core::engine::In::Store(_)
-                        | core::engine::In::Connector(..)
-                        | core::engine::In::Host(..)
-                        | core::engine::In::Hosting(_)
-                        | core::engine::In::Resume(_)
+                    core::Event::Store(_)
+                        | core::Event::Connector(..)
+                        | core::Event::Host(..)
+                        | core::Event::Hosting(
+                            core::engine::host::Hosting::Assembled(_)
+                                | core::engine::host::Hosting::Answered { .. }
+                                | core::engine::host::Hosting::Rendered { .. }
+                                | core::engine::host::Hosting::Asked { .. }
+                                | core::engine::host::Hosting::Read { .. }
+                                | core::engine::host::Hosting::Decided { .. }
+                                | core::engine::host::Hosting::Subscribe { .. }
+                        )
+                        | core::Event::Resume(_)
                 )
                 | root::Event::ConnectorPage { .. }
                 | root::Event::Store(
@@ -633,7 +641,7 @@ impl Application for Testing {
                 Delivery::Account(accounts::Request::Component(request)) => {
                     peers::account(request, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event))))
+                        .map(|event| Input::Event(root::Event::Engine(core::Event::Account(event))))
                         .collect()
                 }
                 Delivery::Start { phase, out } => {
@@ -772,13 +780,13 @@ impl Application for Testing {
             }
             if !peers.account_ready {
                 peers.account_ready = true;
-                events.push(Input::Event(root::Event::Engine(jig_domain_core::engine::In::Application(
+                events.push(Input::Event(root::Event::Engine(jig_domain_core::Event::Application(
                     application::In::Period { project: 1, period: 1, budget: 1000, next: None },
                 ))));
                 events.extend(
                     peers::account(accounts::ToComponent::Want { account: 1 }, Duration::from_secs(60))
                         .into_iter()
-                        .map(|event| Input::Event(root::Event::Engine(core::engine::In::Account(event)))),
+                        .map(|event| Input::Event(root::Event::Engine(core::Event::Account(event)))),
                 );
             }
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
@@ -791,7 +799,7 @@ impl Application for Testing {
                             | Scenario::ShrinkingPool
                             | Scenario::QueryWatchedWhileTasksEnd
                     )
-                ) && let root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act { act, .. })) =
+                ) && let root::Event::Engine(core::Event::Party(core::engine::party::In::Act { act, .. })) =
                     &mut event
                     && let jig::ops::Actor::Party { key: CALLER_KEY, .. } = act.by
                     && let Some(jig::ops::Op::Create { batch: jig::ops::Batch::People(batch) }) = act.ops.get_mut(0)

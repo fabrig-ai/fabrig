@@ -41,7 +41,7 @@ pub(crate) enum Work {
         decoded: Option<Box<crate::wire::Ask>>,
     },
     EngineResume(jig_domain_core::engine::Resume),
-    Engine(jig_domain_core::engine::In),
+    Engine(jig_domain_core::Event),
     JigCall {
         channel: Token,
         call: Box<jig_domain_core::engine::host::Call>,
@@ -64,7 +64,10 @@ pub(crate) enum Work {
     RepairFindings {
         goal: u64,
         writes: Box<[forge::FindingWrite]>,
+        answered: Option<u64>,
     },
+    EscalateFindings(forge::Escalation),
+    RecordFindingDecision(forge::Decided),
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,

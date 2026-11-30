@@ -1,7 +1,6 @@
 //! Make the forge's whole document in the decision that asked (domain/routing.md, 1).
 use super::{Decision, Delivery, Domain, Env, Limits, Queue, Token, core, emit};
 use alloc::boxed::Box;
-use jig_domain_core::engine::{In, Out};
 use jig_domain_people::ApplicationScope;
 use jig_domain_views as views;
 use temper_engine_domain_forge::{self as forge, Document};
@@ -70,18 +69,16 @@ pub(crate) fn document(
     let mut requests = crate::engine::step(
         &mut domain.engine,
         env,
-        In::Connector(
+        jig_domain_core::Event::Connector(
             jig_domain_contract::Connector(connector),
             jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Made { watcher, outcome }),
         ),
     );
     for _ in 0..requests.len() {
         let request = requests.pop().expect("document completion output");
-        if let Out::Held(core::engine::Peer::Party(core::engine::party::Out::ApplicationDelivery {
-            watcher: due,
-            connector: owner,
-            subject: named,
-        })) = &request
+        if let jig_domain_core::Request::Held(core::engine::Peer::Party(
+            core::engine::party::Out::ApplicationDelivery { watcher: due, connector: owner, subject: named },
+        )) = &request
         {
             assert!(*owner == connector && *named == subject, "document keeps its subject");
             let watcher = *due;

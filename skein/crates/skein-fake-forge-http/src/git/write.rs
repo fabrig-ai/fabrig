@@ -112,7 +112,9 @@ pub(super) fn call(json: &mut Encoder, call: &Call) -> Result<(), writer::Refusa
             content(json, b"message", message)?;
         }
         Call::CommitTree { parent, merging, tree: files, message } => {
-            number(json, b"parent", *parent);
+            if let Some(parent) = parent {
+                number(json, b"parent", *parent);
+            }
             if let Some(merging) = merging {
                 number(json, b"merging", *merging);
             }

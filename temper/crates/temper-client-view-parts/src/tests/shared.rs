@@ -335,7 +335,7 @@ fn findings_reach_words_name_the_triager_and_the_work() {
     let root = d::unlinked(&f::domain_limits(), f::SEED);
     let subject = Subject::Kind(Kind::Findings);
     let classes = Classes {
-        items: Box::new([Item { subject, words: b"small repairs".as_slice().into(), class: Class::Ask }]),
+        items: Box::new([Item { subject, words: b"small repairs".as_slice().into(), class: Class::Ask, act: None }]),
         sets: Box::default(),
     };
     let reach = Reach {

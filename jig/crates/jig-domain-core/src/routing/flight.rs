@@ -281,6 +281,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::SubscribeTopic { reply_to, .. }
         | tasks::Event::Unsubscribe { reply_to, .. }
         | tasks::Event::Introduce { reply_to, .. }
+        | tasks::Event::Defer { reply_to, .. }
         | tasks::Event::Message { reply_to, .. }
         | tasks::Event::PersonQuestion { reply_to, .. }
         | tasks::Event::AnswerOfferedQuestion { reply_to, .. }
@@ -348,7 +349,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::QuestionEndedNotice { .. }
         | tasks::Event::QuestionOwedNotice { .. }
         | tasks::Event::PassQuestion { .. }
-        | tasks::Event::QuestionParked { .. }
+        | tasks::Event::HoldingEntries { .. }
         | tasks::Event::RecheckStuck
         | tasks::Event::NothingAwaitedNotice { .. }
         | tasks::Event::MetNotice { .. }
@@ -461,7 +462,7 @@ impl Core {
     }
     /// Name a connector payload before handing it to the core's effect route
     /// (`jig/docs/design/domain/engine/vocabulary.md`, section 1.4).
-    pub fn effect_owner(&mut self) -> Token {
+    pub(crate) fn effect_owner(&mut self) -> Token {
         self.fly(Flight::EffectStaging)
     }
 

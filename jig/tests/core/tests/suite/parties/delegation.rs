@@ -84,6 +84,7 @@ fn gathering_world(
             }
         },
         initial,
+        beneath_chat,
     )
 }
 
@@ -392,8 +393,7 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
 }
 
 fn question_world(seed: u64) -> World {
-    let mut world = world(seed);
-    world.domain.core_mut().person_answers();
+    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, true);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;
     create(&mut world, Box::new([parent]));
@@ -415,7 +415,7 @@ fn gathering_question(world: &mut World) -> u64 {
         ops::Op::Message { task: G, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
         None,
     ));
-    let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
         panic!("question admitted: {:?}", world.answers.last())
     };
     *message
@@ -473,7 +473,6 @@ fn a_deployments_gathering_keeps_its_delegates_question_out_of_person_inboxes() 
         .store
         .seed(Box::new([jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]));
     world.restart(seed, false);
-    world.domain.core_mut().person_answers();
     crate::run_helpers::hello(&mut world);
     let question = gathering_question(&mut world);
     assert_eq!(live_row(&world, A).questions[0].answerer, tasks::Party::Task(G));
@@ -652,6 +651,8 @@ fn a_gatherings_question_passes_from_its_person_at_eight_hours() {
             holder: tasks::EscalationHolder::Role { project: PROJECT, role: ESCALATION_ROLE },
             since: bound,
             relay: None,
+            holding: None,
+            context: None,
         })
     );
 }
@@ -764,7 +765,7 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
     use jig_domain_core::{self as core, documents, reads};
     use skein_lib::{ReplyTo, Token};
     let mut world = gathering_world(741, None, true, false, Some(chat_with_no_delegation), true);
-    world.domain.core_mut().person_answers();
+
     let mut parent = gathering();
     delegate(&mut world, 145, CHAT, Box::new([parent.clone()]));
     assert!(
@@ -861,7 +862,7 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
 
     world.restart_current();
     assert!(world.domain.ready(), "restart: {:?}", world.domain.start_failure());
-    world.domain.core_mut().person_answers();
+
     let row = live_row(&world, G);
     assert_eq!((row.work, row.funder, row.requester), (G, funder, tasks::Party::Task(CHAT)));
     assert_eq!(world.domain.core().work(G).expect("restored work").name.as_ref(), b"collect");

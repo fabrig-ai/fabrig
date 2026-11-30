@@ -31,7 +31,9 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             parts: core.parts.clone(),
             jobs: core.jobs.clone(),
             charter_capabilities: core.charter_capabilities,
+            charter_room: None,
             kept_starts: core.kept_starts.clone(),
+            person_answers: core.person_answers,
 
             deployment: core.deployment,
             seed: core.seed,

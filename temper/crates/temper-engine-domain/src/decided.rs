@@ -17,10 +17,10 @@ pub(crate) fn fill(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 }
 
 /// The history save identifies amendments; the live save names their project and executor.
-pub(crate) fn amended(outputs: &Queue<core::engine::Out>) -> Set<u64> {
+pub(crate) fn amended(outputs: &Queue<core::Request>) -> Set<u64> {
     let mut amended = Set::with_capacity(outputs.len());
     for output in outputs {
-        if let core::engine::Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::History(change)))) = output
+        if let core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::History(change)))) = output
             && change.change == tasks::Change::Amended
         {
             amended.insert(change.task).expect("at most one task named per output");

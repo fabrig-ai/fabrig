@@ -250,7 +250,7 @@ pub enum Up {
   missing (`briefs.md`, 1.4), and returns the root's own output
   (`../root.md`, section 7). For `Assemble::Claimed` that output is the
   run put together, which the root gives back to the engine as
-  `In::Hosting(Hosting::Assembled(..))` (`vocabulary.md`, 2.7). The engine
+  `Event::Hosting(Hosting::Assembled(..))` (`vocabulary.md`, 2.7). The engine
   keeps it and starts it on its fleet, the claim being durable by then,
   and holds its assignment for the host the fleet places it on.
 - **Why one output for both executors:** an agent's run and a job's are

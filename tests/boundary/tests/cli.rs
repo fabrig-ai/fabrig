@@ -120,6 +120,38 @@ fn features_are_found_in_every_dependency_form_and_only_external_root_entries_ar
 }
 
 #[test]
+fn only_test_access_is_permitted_in_test_dependencies() {
+    let core = "jig/crates/jig-domain-core/Cargo.toml";
+    let member = "jig/examples/member/Cargo.toml";
+    let world = "jig/tests/world/Cargo.toml";
+    for (manifest, source, expected) in [
+        (core, "[features]\ntest-access = []\n", None),
+        (core, "[features]\ntest-access = []\nother = []\n", Some("[features]")),
+        (member, "[features]\ntest-access = []\n", Some("[features]")),
+        (member, "[dev-dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
+        (world, "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n", None),
+        (
+            member,
+            "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'] }\n",
+            Some("jig-domain-core"),
+        ),
+        (
+            world,
+            "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access', 'other'] }\n",
+            Some("jig-domain-core"),
+        ),
+        (
+            world,
+            "[dependencies]\njig-domain-core = { workspace = true, features = ['test-access'], optional = true }\n",
+            Some("jig-domain-core"),
+        ),
+    ] {
+        let expected: Vec<_> = expected.into_iter().map(|finding| format!("{manifest}: {finding}")).collect();
+        assert_eq!(manifest_findings(manifest, source, false).expect("the fixture reads"), expected, "{source}");
+    }
+}
+
+#[test]
 fn members_must_name_a_path_or_inherit_in_every_dependency_form() {
     for (root, source, expected) in [
         (false, "[dependencies]\ndemo = \"1\"\n", vec!["demo is not inherited"]),

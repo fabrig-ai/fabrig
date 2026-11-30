@@ -342,6 +342,40 @@ pub fn commit(merging: bool) -> Scenario {
         Expected::done(git::Done::Committed { commit: if merging { SEVEN } else { SIX } }),
     )
 }
+/// A saved merge at HEAD whose unchanged tree still needs validation.
+pub const CHECK_INDEX: &[u8] = b"gitdirs/7/specimen/temper-scan";
+pub const WORKER_INDEX: &[u8] = b"gitdirs/7/specimen/index";
+pub const INDEX_BYTES: &[u8] = b"worker index entries";
+
+#[must_use]
+pub fn kept_snapshot() -> Scenario {
+    let mut scenario = commit(false);
+    let git::Op::Commit { snapshot, .. } = &mut scenario.op else { unreachable!("commit fixture") };
+    *snapshot = Some(git::Snapshot { remote: remote(), account: None });
+    let head = crate::transcripts::read("commit-snapshot-head");
+    let (head, _) = head.stdout.split_at(40);
+    let head = temper_worker_protocol_git::invocation::object(head).expect("masked merge commit");
+    scenario.script.invocations = [
+        "commit-snapshot-head",
+        "commit-snapshot-no-merge",
+        "commit-snapshot-fetch",
+        "commit-snapshot-reachable",
+        "commit-snapshot-add",
+        "commit-snapshot-tree",
+        "commit-snapshot-base",
+        "commit-snapshot-read",
+        "commit-snapshot-drops",
+        "commit-snapshot-unchanged",
+    ]
+    .iter()
+    .map(|name| Invocation::captured(name))
+    .collect();
+    scenario.files.insert(b"gitdirs/7/specimen".to_vec(), Node::Directory);
+    scenario.files.insert(WORKER_INDEX.to_vec(), Node::File(INDEX_BYTES.into()));
+    scenario.expected = Expected::done(git::Done::Committed { commit: head }).after_remove(CHECK_INDEX);
+    scenario
+}
+
 #[must_use]
 pub fn push(lease: bool) -> Scenario {
     scenario(
@@ -407,8 +441,8 @@ pub fn trash_make() -> Scenario {
 #[must_use]
 pub fn drawn(seed: u64) -> Scenario {
     let mut choices = operations();
-    let index = usize::try_from(seed % skein_lib::len_u64(choices.len())).expect("index");
-    let mut scenario = choices.remove(index).1;
+    let index = usize::try_from(seed % skein_lib::len_u64(choices.len() + 1)).expect("index");
+    let mut scenario = if index == choices.len() { kept_snapshot() } else { choices.remove(index).1 };
     scenario.script.exit_first = seed & 1 != 0;
     let count = u32::try_from(scenario.script.invocations.len()).expect("sequence");
     match seed % 6 {

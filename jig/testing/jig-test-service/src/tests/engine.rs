@@ -1,11 +1,12 @@
 use super::fixtures;
 use crate::{End, Stop};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, application};
+use jig_domain_core::engine::application;
 use jig_domain_link::{Bounds, EndpointBound, Hello};
 use jig_protocol_accounts::table::{Scheme, Value};
 use jig_protocol_engine_workers::{self as engine, GrantValue};
 use jig_protocol_store::Event as StoreEvent;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::Secret;
 
 #[test]
@@ -151,14 +152,16 @@ fn each_connectors_fresh_reads_finish_after_the_start_opens() {
                 }
             }
         }
-        if engine.domain.core_mut().caught_up(1) && engine.domain.core_mut().caught_up(2) {
+        if domain_test::core_mut(&mut engine.domain).caught_up(1)
+            && domain_test::core_mut(&mut engine.domain).caught_up(2)
+        {
             break;
         }
     }
     assert_eq!(phases.as_slice(), [1, 2]);
     assert!(fixtures::engine(&mut service).domain.ready());
-    assert!(fixtures::engine(&mut service).domain.core_mut().caught_up(1));
-    assert!(fixtures::engine(&mut service).domain.core_mut().caught_up(2));
+    assert!(domain_test::core_mut(&mut fixtures::engine(&mut service).domain).caught_up(1));
+    assert!(domain_test::core_mut(&mut fixtures::engine(&mut service).domain).caught_up(2));
     assert_eq!(service.end(), None);
 }
 
@@ -175,7 +178,9 @@ fn fill_to_watermark(driven: &mut fixtures::Driven) -> u64 {
     for number in first_period..=last_probe {
         period(driven, number);
         if let Some(event) = driven.busy.pop() {
-            let jig_test_domain::Event::Engine(In::Application(application::In::Period { period, .. })) = *event else {
+            let jig_test_domain::Event::Engine(core::Event::Application(application::In::Period { period, .. })) =
+                *event
+            else {
                 panic!("the period probe is returned at the watermark");
             };
             return period;
@@ -204,7 +209,9 @@ fn a_party_request_is_returned_busy_at_the_watermark() {
     let _next_period = fill_to_watermark(&mut driven);
     driven.chat(101, b"retained");
     let event = driven.busy.pop().expect("unadmitted party input");
-    let jig_test_domain::Event::Engine(In::Party(core::engine::party::In::Act { act, carrying: None, .. })) = *event
+    let jig_test_domain::Event::Engine(core::Event::Party(core::engine::party::In::Act {
+        act, carrying: None, ..
+    })) = *event
     else {
         panic!("busy returns the same party request");
     };
@@ -266,6 +273,60 @@ fn the_service_waits_while_its_load_is_outstanding() {
 }
 
 #[test]
+fn startup_io_does_not_advertise_an_engine_deadline() {
+    let mut service = fixtures::started(&fixtures::engine_document());
+    let engine = fixtures::engine(&mut service);
+    let now = engine.env.now;
+    assert_ne!(engine.next_deadline(), Some(now), "the engine cannot run before the store opens");
+}
+
+#[test]
+fn a_held_commit_parks_until_the_store_answers() {
+    use jig_domain_people::{Outcome, Reply};
+    use skein_lib::Time;
+    const CHAT: u64 = 101;
+    const ELAPSED: Time = Time::from_nanos(2); // One tick after the fixture signs in.
+    let mut driven = fixtures::Driven::started(&fixtures::engine_document());
+    let Some(Reply::SignedIn { expires, .. }) = driven.reply.take() else { panic!("fixture sign-in") };
+    driven.chat(CHAT, b"wait for the store");
+    let number = driven.commit_asked();
+
+    let engine = fixtures::engine(&mut driven.service);
+    // The wall clock jumps to the sign-in expiry while the commit is held.
+    engine.env.now = ELAPSED;
+    engine.env.wall = expires;
+    assert_eq!(
+        core::engine::due(engine.domain.engine(), ELAPSED, expires, core::engine::Admit::All),
+        Some(core::Timer::People),
+        "the sign-in timer is due"
+    );
+    if let Some(deadline) = engine.next_deadline() {
+        assert!(deadline > ELAPSED, "the engine waits for durability");
+    }
+    assert!(!engine.work_pending(ELAPSED));
+    assert_eq!(driven.reply, None);
+
+    let committed = driven.terminal(number);
+    fixtures::engine(&mut driven.service).store.host.above.push(committed);
+    crate::iterate(&mut driven.service, ELAPSED, expires);
+    let engine = fixtures::engine(&mut driven.service);
+    let Some(crate::PartyOutput::Held(jig_test_domain::Delivery::Party(core::engine::party::Out::Reply {
+        reply: Reply::Outcome(Outcome::Created { .. }),
+        ..
+    }))) = engine.parties_out().pop()
+    else {
+        panic!("the durable chat is acknowledged");
+    };
+    crate::iterate(&mut driven.service, ELAPSED, expires);
+    let engine = fixtures::engine(&mut driven.service);
+    assert_ne!(
+        core::engine::due(engine.domain.engine(), ELAPSED, expires, core::engine::Admit::All),
+        Some(core::Timer::People),
+        "the sign-in timer fires after the store answers"
+    );
+}
+
+#[test]
 fn a_store_answer_is_work_with_party_outputs_at_the_watermark() {
     let mut driven = fixtures::Driven::started(&fixtures::engine_document());
     period(&mut driven, 2);
@@ -273,9 +334,9 @@ fn a_store_answer_is_work_with_party_outputs_at_the_watermark() {
     let terminal = driven.terminal(number);
     let engine = fixtures::engine(&mut driven.service);
     for _ in 0..engine.env.limits.watermark {
-        engine.parties_out().push(crate::PartyOutput::Busy(Box::new(jig_test_domain::Event::Engine(In::Application(
-            application::In::Period { project: 1, period: 3, budget: 100, next: None },
-        )))));
+        engine.parties_out().push(crate::PartyOutput::Busy(Box::new(jig_test_domain::Event::Engine(
+            core::Event::Application(application::In::Period { project: 1, period: 3, budget: 100, next: None }),
+        ))));
     }
     engine.store.host.above.push(terminal);
     assert!(driven.service.work_pending(skein_lib::Time::from_nanos(1)));
@@ -661,7 +722,7 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
             assert_eq!(to.into_token(), skein_lib::Token::new(11));
             (call, false)
         } else {
-            let jig_test_domain::Event::Engine(In::Hosting(core::engine::host::Hosting::Rendered {
+            let jig_test_domain::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Rendered {
                 to,
                 key: named,
                 call,
@@ -1044,7 +1105,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     driven.commits = skein_lib::Queue::uncapped();
     let engine = fixtures::engine(&mut driven.service);
     // This peer supplies its records directly at the root's worker boundary.
-    engine.events.push(root::Event::Engine(In::Account(jig_domain_accounts::Event::Want)));
+    engine.events.push(root::Event::Engine(core::Event::Account(jig_domain_accounts::Event::Want)));
     engine.events.push(root::Event::Link {
         channel: PASS_CHANNEL,
         link: root::link::Event::Hello {

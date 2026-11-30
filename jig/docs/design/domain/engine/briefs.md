@@ -202,9 +202,12 @@ nothing to go on, so every brief shows the open questions:
 
 - **Which.** Each question asked of the task that is still open: its
   asker holds the question's credit (../tasks/lifecycle-endings.md, 1), with
-  the task as its answerer, and the task has heard no answer to it.
-  A question this run's start carries as a message is left out, since
-  the run reads it whole as a message.
+  the task as its answerer, and the task has heard no answer to it;
+  then each question passed up to the task that a fence of its has seen
+  (../tasks/deferrals.md, 2). A question this run's start carries as a
+  message, its word or its passed-up entry, is left out, since the run
+  reads it whole as a message; a holding's met deferral or reminder
+  carried at the start (../tasks/deferrals.md, 5) leaves it in.
 - **Which runs.** Every run that starts from a brief. A run that resumes
   has no brief; its window already holds the question it read
   (`executors-transcripts.md`, 1).
@@ -220,7 +223,22 @@ nothing to go on, so every brief shows the open questions:
 
   The number is the one `message`'s answer form takes: the number of
   the message the task heard, never a number the asker was itself
-  asked by.
+  asked by. A question passed up to the task opens with
+  `Task 12 asks (passed-up question 40); answer with message target=12, form=answer, question=40:`,
+  40 the question's own number, as its entry named it.
+
+  Between a question's line and its words, one line each, as they apply
+  (../tasks/deferrals.md, 3 and 6):
+
+  ```
+  Deferred until the answer to question 41, because the user rules on the budget.
+  Its last holder deferred it until task 57 ends, because the change must land first.
+  ```
+
+  the first for its holding's deferral, the second for the context a
+  pass-up carried. What it waits for reads `the answer to question Q`,
+  `task T ends` or `Unix-epoch ns TIME`; a met deferral whose entry no
+  fence has taken ends its line with `It is met.`
 - **Its place.** Optional, as every section but those a run runs for,
   and kept before every other optional section; past its budget it is
   cut from its end, as a core section's text is, and says how much.
@@ -230,8 +248,8 @@ nothing to go on, so every brief shows the open questions:
   the question's activity line, as other core sections load what they
   show.
 
-The same open questions are among every run's reasons
-(../tasks/messages.md, 6), and one left open wakes the task again
+The same open questions, undeferred, are among every run's reasons
+(../tasks/messages.md, 6), and a seen one left open is reminded once
 (../tasks/lifecycle.md, 2).
 
 ### 1.3 The unrecorded words in the waiting section

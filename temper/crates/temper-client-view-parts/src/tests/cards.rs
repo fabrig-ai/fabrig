@@ -520,6 +520,7 @@ pub(crate) fn proposed_values(
             subject: temper_protocol_reaches::Subject::Set(1),
             words: Box::default(),
             class: temper_protocol_reaches::Class::AskAway,
+            act: None,
         })
         .unwrap();
     class_items
@@ -527,6 +528,7 @@ pub(crate) fn proposed_values(
             subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
             words: b"inside the wasm crate".as_slice().into(),
             class: temper_protocol_reaches::Class::AskAway,
+            act: None,
         })
         .unwrap();
     classes.items = class_items.into_boxed();

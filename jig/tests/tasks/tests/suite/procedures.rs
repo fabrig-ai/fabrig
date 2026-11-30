@@ -174,6 +174,7 @@ fn a_step_with_one_refused_part_changes_nothing() {
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         })
     );
     assert_eq!(world.records, before);
@@ -204,6 +205,7 @@ fn a_step_counts_its_batch_before_admitting_a_tracking_amendment() {
             blocked_by: None,
             recipe: None,
             capacity: None,
+            deferral: None,
         })
     );
     assert_eq!(world.records, before);

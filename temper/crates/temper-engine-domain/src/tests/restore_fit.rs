@@ -1,8 +1,10 @@
 //! Startup fit barriers and one retained wall observation.
+
 #![expect(clippy::disallowed_macros, reason = "a boundary fixture injects one oversized decoded field")]
 use super::resume_fixture::{StartStore, Until};
 use crate::{CoreRange, Domain, Event, Range, Record as RootRecord, Request, StoreInput};
 use jig_domain_core::start::Phase;
+use jig_domain_core::test_access;
 use skein_lib::{Env, Queue, Wall};
 use temper_engine_domain_forge as forge;
 
@@ -83,7 +85,7 @@ fn derived_fit_refuses_before_missing_links_at_the_restore_terminal() {
     let (mut d, env) = super::resume::at_phase_with_limits(false, Phase::RestoreConnector { connector: 0 }, &limits);
     let (source, _, task) = super::projection_settled::live_goal(None);
     jig_domain_tasks::step(
-        &mut d.engine.core_mut().tasks,
+        &mut test_access::core_mut(&mut d.engine).tasks,
         &env.with(env.limits.tasks),
         jig_domain_tasks::Event::Restore {
             record: jig_domain_tasks::Stored::Live(Box::new(source.tasks().task(task).unwrap().clone())),

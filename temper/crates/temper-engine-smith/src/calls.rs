@@ -169,6 +169,8 @@ const ASK_PROPOSE_SETTINGS: Spec = Spec {
 };
 
 const CHANGE_DESCRIPTION: &[u8] = b"Write a change, open a pull request, check and merge it; hear what happened.";
+const MESSAGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"target":{"type":"integer","description":"Task; for defer, the asker.","minimum":1},"form":{"type":"string","description":"Answer and defer name a question.","enum":["words","question","answer","defer"]},"words":{"type":"string","description":"Defer: reason, 1 to 200 bytes on one line."},"question":{"type":"integer","description":"Question ID for answer or defer.","minimum":1},"until":{"type":"object","description":"Defer only: exactly one condition.","properties":{"answer":{"type":"integer","description":"Answer to this question.","minimum":1},"task":{"type":"integer","description":"End of this task.","minimum":1},"at":{"type":"integer","description":"Unix-epoch wall nanoseconds.","minimum":0}}}},"required":["target","form","words"]}"#;
+
 const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) };
 
 pub(crate) const SPECS: [Spec; 34] = [
@@ -181,7 +183,7 @@ pub(crate) const SPECS: [Spec; 34] = [
     Spec { name: b"delegate", description: b"Batch direct delegates within authority. tracked {priority}: goals, lower first. Repository changes: call change.", schema: br#"{"type":"object","properties":{"batch":{"type":"array","description":"Tasks.","items":{"type":"object","properties":{"executor":{"type":"object","description":"Whole form: read_docs search \"delegate executor\" on host-tools."},"spec":{"type":"object","properties":{"words":{"type":"string"}},"required":["words"],"description":"More: parameters, inputs. read_docs search \"delegate spec\" on host-tools."},"contract":{"type":"object","description":"Whole form: read_docs search \"delegate contract\" on host-tools."},"authority":{"type":"object","description":"Whole: tools, grants, delegation, budget, notes. Whole form: read_docs search \"delegate authority\" on host-tools."}},"required":["executor","spec","contract","authority"],"description":"More: deadline_seconds, tracked, dependencies, wake, llm, symbolic_grants. read_docs search \"delegate\" on host-tools."}}},"required":["batch"]}"#, effect: run::HostEffect::Write, whole: Some(DELEGATE_WHOLE), offer: Offer::Family(FAMILIES.delegate) },
     Spec { name: b"amend", description: b"Amend a live delegate at its spec revision within authority. Omitted parameters remain; lists replace. Authority and instructions are whole.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"Delegate number.","minimum":1},"revision":{"type":"integer","description":"Spec revision read; omit only for priority alone.","minimum":0},"amendment":{"type":"object","description":"More: tracked, spec, dependencies, wake, llm. read_docs search \"amend amendment\" on host-tools.","properties":{"reason":{"type":"string","description":"What its live run hears."},"instructions":{"type":"string","description":"Whole instructions; empty clears."},"authority":{"type":"object","description":"Whole replacement. Whole form: read_docs search \"amend authority\" on host-tools."}},"required":["reason"]}},"required":["target","amendment"]}"#, effect: run::HostEffect::Write, whole: Some(AMEND_WHOLE), offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"mark_read", description: b"Record words your task keeps unread, once a spec or a note you wrote holds them.", schema: br#"{"type":"object","properties":{"messages":{"type":"array","description":"Unrecorded message numbers.","minItems":1,"items":{"type":"integer","minimum":1}}},"required":["messages"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.message) },
-    Spec { name: b"message", description: b"Send words, a question or an answer to a referenced task; its run reads it next turn.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"Task.","minimum":1},"form":{"type":"string","description":"An answer names its question.","enum":["words","question","answer"]},"words":{"type":"string","description":"Text."},"question":{"type":"integer","description":"Answer: question ID.","minimum":1}},"required":["target","form","words"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.message) },
+    Spec { name: b"message", description: b"Send words, ask, answer or defer. Answer/defer need a question ID. Defer to its asker with one until condition.", schema: br#"{"type":"object","properties":{"target":{"type":"integer"},"form":{"enum":["words","question","answer","defer"]},"words":{"type":"string"},"question":{"type":"integer"},"until":{"type":"object","properties":{"answer":{"type":"integer"},"task":{"type":"integer"},"at":{"type":"integer"}}}},"required":["target","form","words"]}"#, effect: run::HostEffect::Write, whole: Some(MESSAGE_WHOLE), offer: Offer::Family(FAMILIES.message) },
     Spec { name: b"cancel", description: b"Cancel a live delegate and every task below it, with a reason.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"The delegate's number.","minimum":1},"reason":{"type":"string","description":"Why it is cancelled."}},"required":["target","reason"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"measure", description: b"Lift a procedure hold for one fresh check. No placed or uncertain holds.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"Held delegate number.","minimum":1},"revision":{"type":"integer","description":"Last-read hold revision.","minimum":0}},"required":["target","revision"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
     Spec { name: b"release", description: b"Release a held delegate, naming its hold revision. One a party's hold holds is theirs to release: propose it.", schema: br#"{"type":"object","properties":{"target":{"type":"integer","description":"The held delegate's number.","minimum":1},"revision":{"type":"integer","description":"The hold's revision, as you last read it.","minimum":0},"again":{"type":"boolean","description":"For an effect held uncertain alone: true makes it again, false does not."}},"required":["target","revision"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.control) },
@@ -436,18 +438,7 @@ pub fn call_in(
         b"change" => engine::Tool::Change { changes: change_calls(&value, models)? },
         b"delegate" => engine::Tool::Delegate { batch: nested::delegates(value.required(b"batch")?)? },
         b"amend" => amend(&value)?,
-        b"message" => {
-            let target = positive(&value, b"target")?;
-            let words = value.required(b"words")?.text(b"words")?;
-            let form = value.required(b"form")?.text(b"form")?;
-            let form = match form.as_ref() {
-                b"words" => engine::MessageForm::Words,
-                b"question" => engine::MessageForm::Question,
-                b"answer" => engine::MessageForm::Answer { question: positive(&value, b"question")? },
-                _ => return Err(Problem::Range(b"form")),
-            };
-            engine::Tool::Message { target, form, words }
-        }
+        b"message" => message(&value)?,
         b"cancel" => engine::Tool::Cancel {
             target: positive(&value, b"target")?,
             reason: value.required(b"reason")?.text(b"reason")?,
@@ -663,6 +654,49 @@ fn number(value: &Value, field: &'static [u8]) -> Result<u64, Problem> {
 fn positive(value: &Value, field: &'static [u8]) -> Result<u64, Problem> {
     let number = number(value, field)?;
     if number == 0 { Err(Problem::Range(field)) } else { Ok(number) }
+}
+
+fn message(value: &Value) -> Result<engine::Tool, Problem> {
+    let target = positive(value, b"target")?;
+    let words = value.required(b"words")?.text(b"words")?;
+    let form = value.required(b"form")?.text(b"form")?;
+    let until = value.field(b"until")?;
+    if form.as_ref() != b"defer" && until.is_some() {
+        return Err(Problem::Malformed);
+    }
+    let form = match form.as_ref() {
+        b"words" => engine::MessageForm::Words,
+        b"question" => engine::MessageForm::Question,
+        b"answer" => engine::MessageForm::Answer { question: positive(value, b"question")? },
+        b"defer" => {
+            if words.is_empty() || words.len() > 200 {
+                return Err(Problem::Range(b"words"));
+            }
+            for line_break in [b"\n".as_slice(), b"\r", b"\x0b", b"\x0c", b"\xc2\x85", b"\xe2\x80\xa8", b"\xe2\x80\xa9"]
+            {
+                if bytes::find(&words, line_break).is_some() {
+                    return Err(Problem::Range(b"words"));
+                }
+            }
+            engine::MessageForm::Defer {
+                question: positive(value, b"question")?,
+                until: defer_until(until.ok_or(Problem::Missing(b"until"))?)?,
+            }
+        }
+        _ => return Err(Problem::Range(b"form")),
+    };
+    Ok(engine::Tool::Message { target, form, words })
+}
+
+fn defer_until(until: &Value) -> Result<tasks::DeferUntil, Problem> {
+    let Value::Object(fields) = until else { return Err(Problem::Type(b"until")) };
+    let [(name, _)] = fields.as_ref() else { return Err(Problem::Malformed) };
+    match name.as_ref() {
+        b"answer" => Ok(tasks::DeferUntil::Answer { question: positive(until, b"answer")? }),
+        b"task" => Ok(tasks::DeferUntil::Task { task: positive(until, b"task")? }),
+        b"at" => Ok(tasks::DeferUntil::At { at: Wall::from_nanos(number(until, b"at")?) }),
+        _ => Err(Problem::Malformed),
+    }
 }
 
 fn optional_bool(value: &Value, field: &'static [u8], default: bool) -> Result<bool, Problem> {

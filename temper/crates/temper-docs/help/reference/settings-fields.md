@@ -558,11 +558,12 @@ Classes by kind and path set; absent: Agents review's table.
 - sets:[6] path-set;path sets its items may name.
 
 ## class-item
-Kind/set, optional words, class; one wordless item per subject. Money, irreversible, rules and other always wait, with no item.
+One wordless item per subject. Money, irreversible, rules and other always wait, with no item.
 - kind:`wording|retry|implementation|tests|dependency|departure|findings`;Exactly one of kind or set.
-- set:u8;Set in this table, 1..6; exactly one of kind or set.
-- words:t[120];? item wording; absent=empty.
-- class:choice;Wait is never a table class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
+- set:u8;Number of a set in this table, 1..6.
+- words:t[120];? absent=empty.
+- class:choice;No wait class. `decide`: Agents decide and list it. `ask`: Ask the person; Away may decide. `ask-away`: Ask the person even when away.
+- act:`repair`;? repair's rule. Findings only, once per table.
 
 ## path-set
 Repository-relative path patterns, uniquely numbered 1 to 6.

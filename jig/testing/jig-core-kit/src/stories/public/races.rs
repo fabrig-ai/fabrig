@@ -3,7 +3,7 @@
 use super::{World, delegate, delete, delete_event, move_ask, move_out, read, untrack, untrack_ask, visibility};
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out};
+use jig_domain_core::engine;
 use jig_domain_people as people;
 use skein_lib::{Queue, ReplyTo, Token};
 
@@ -31,7 +31,7 @@ fn change(world: &mut World, revocation: Change, goal: u64, child: u64) {
     }
 }
 
-fn step(world: &mut World, input: In) -> Queue<Out> {
+fn step(world: &mut World, input: core::Event) -> Queue<core::Request> {
     let env = world.env();
     let mut event = jig_test_domain::Event::Engine(input);
     world.public_rule_input(&mut event);
@@ -40,13 +40,15 @@ fn step(world: &mut World, input: In) -> Queue<Out> {
     engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
     let mut checked = Queue::uncapped();
     while let Some(output) = out.pop() {
-        if let Out::Held(core::engine::Peer::Party(held @ core::engine::party::Out::PublicRead { .. })) = output {
+        if let core::Request::Held(core::engine::Peer::Party(held @ core::engine::party::Out::PublicRead { .. })) =
+            output
+        {
             let mut output = jig_test_domain::Request::Deliver(jig_test_domain::Delivery::Party(held));
             world.public_rule_output(&mut output);
             let jig_test_domain::Request::Deliver(jig_test_domain::Delivery::Party(held)) = output else {
                 unreachable!()
             };
-            checked.push(Out::Held(core::engine::Peer::Party(held)));
+            checked.push(core::Request::Held(core::engine::Peer::Party(held)));
         } else {
             checked.push(output);
         }
@@ -54,7 +56,7 @@ fn step(world: &mut World, input: In) -> Queue<Out> {
     checked
 }
 
-fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u64) -> Queue<Out> {
+fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u64) -> Queue<core::Request> {
     let (key, ask) = match revocation {
         Change::Private => (
             60,
@@ -65,9 +67,9 @@ fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u
         ),
         Change::Moved => (61, move_ask(child)),
         Change::Untracked => (62, untrack_ask(world, goal)),
-        Change::Deleting => return step(world, In::Application(delete_event())),
+        Change::Deleting => return step(world, core::Event::Application(delete_event())),
     };
-    let jig_test_domain::Event::Engine(input @ In::Party(_)) =
+    let jig_test_domain::Event::Engine(input @ core::Event::Party(_)) =
         crate::fixtures::party_ask(8200, world.session(), key, ask)
     else {
         unreachable!()
@@ -75,7 +77,7 @@ fn revoke_in_decision(world: &mut World, revocation: Change, goal: u64, child: u
     step(world, input)
 }
 
-fn accept_revocation(world: &mut World, revocation: Change, outputs: Queue<Out>) {
+fn accept_revocation(world: &mut World, revocation: Change, outputs: Queue<core::Request>) {
     let env = world.env();
     jig_test_domain::accept_engine_outputs(&mut world.domain, &env, outputs);
     world.drain();
@@ -97,13 +99,16 @@ fn accept_revocation(world: &mut World, revocation: Change, outputs: Queue<Out>)
     }
 }
 
-fn waiting(mut out: Queue<Out>) -> core::engine::Resume {
-    let Some(Out::Held(core::engine::Peer::Resume(resume))) = out.pop() else { panic!("durability callback") };
+fn waiting(mut out: Queue<core::Request>) -> core::engine::Resume {
+    let Some(core::Request::Held(core::engine::Peer::Resume(resume))) = out.pop() else {
+        panic!("durability callback")
+    };
     assert!(out.is_empty(), "read makes no other output");
     resume
 }
-fn unknown(mut out: Queue<Out>) {
-    let Some(Out::Held(core::engine::Peer::Party(core::engine::party::Out::PublicRead { answer, .. }))) = out.pop()
+fn unknown(mut out: Queue<core::Request>) {
+    let Some(core::Request::Held(core::engine::Peer::Party(core::engine::party::Out::PublicRead { answer, .. }))) =
+        out.pop()
     else {
         panic!("public terminal")
     };
@@ -137,7 +142,7 @@ pub fn play(revocation: Change) {
                     if matches!(stage, Stage::Connector | Stage::Durable) {
                         unknown(step(
                             &mut world,
-                            In::Party(core::engine::party::In::PublicRead {
+                            core::Event::Party(core::engine::party::In::PublicRead {
                                 reply: ReplyTo::new(Token::new(600)),
                                 read,
                             }),
@@ -164,9 +169,12 @@ pub fn play(revocation: Change) {
                 }
                 let mut out = step(
                     &mut world,
-                    In::Party(core::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(600)), read }),
+                    core::Event::Party(core::engine::party::In::PublicRead {
+                        reply: ReplyTo::new(Token::new(600)),
+                        read,
+                    }),
                 );
-                let Some(Out::Ask(
+                let Some(core::Request::Ask(
                     connector @ jig::Connector(1),
                     jig::Ask::Parts(jig::parts::Ask::Public { reply, public, .. }),
                 )) = out.pop()
@@ -175,7 +183,7 @@ pub fn play(revocation: Change) {
                 };
                 assert!(out.is_empty(), "no write or premature answer");
                 assert_eq!(public.as_ref(), &[goal, child]);
-                let answer = In::Connector(
+                let answer = core::Event::Connector(
                     connector,
                     jig::Up::Parts(jig::parts::Up::Public {
                         reply,
@@ -194,12 +202,12 @@ pub fn play(revocation: Change) {
                     accept_revocation(&mut world, revocation, outputs);
                     callback
                 };
-                let out = step(&mut world, In::Resume(callback));
+                let out = step(&mut world, core::Event::Resume(callback));
                 // The revocation commits either in the answer's decision or in a later one.
                 let next = waiting(out);
                 assert_ne!(next, callback, "newer revocation commit extends the wait with a fresh token");
                 let callback = next;
-                let out = step(&mut world, In::Resume(callback));
+                let out = step(&mut world, core::Event::Resume(callback));
                 unknown(out);
                 // Retained deletion and host traffic is settled by the world's teardown.
             }

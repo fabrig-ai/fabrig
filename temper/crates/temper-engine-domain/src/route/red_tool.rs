@@ -82,7 +82,7 @@ pub(crate) fn call(
     if result.is_ok()
         && let Some(notice) = notice
     {
-        super::copy_hearing::keep(domain, env, notice);
+        super::copy_hearing::keep(domain, notice);
     }
     if let Err(why @ forge::RedRefusal::Full { .. }) = result {
         // The refusal itself is the account; its release belongs to the person.
@@ -100,5 +100,5 @@ pub(crate) fn call(
         );
     }
     let reply = forge::RedReply { goal, key: red_key, result };
-    decide_call(domain, &env.limits, decision, to, key, CallAnswer::Red(Box::new(RedToolAnswer::Write(reply))));
+    decide_call(domain, env, decision, to, key, CallAnswer::Red(Box::new(RedToolAnswer::Write(reply))));
 }

@@ -20,7 +20,8 @@ pub(crate) struct State {
     reason: Box<[u8]>,
     grace: Duration,
     staged_effects: Map<Token, Effect>,
-    procedure_effects: Map<u64, (u64, Effect)>,
+    next_effect_request: u64,
+    procedure_effects: Map<Token, (u64, u64, Effect)>,
     effect_tasks: Map<Token, u64>,
     offers: Map<u64, (u64, u32)>,
     documents: Map<Token, ClientDocument>,
@@ -34,6 +35,7 @@ impl State {
             reason: Box::new([]),
             grace: Duration::from_secs(0),
             staged_effects: Map::uncapped(),
+            next_effect_request: 1,
             procedure_effects: Map::uncapped(),
             effect_tasks: Map::uncapped(),
             offers: Map::uncapped(),
@@ -98,15 +100,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::StageEffect { owner, effect } => {
             domain.port.staged_effects.insert(owner, effect).expect("one staged connector input per owner");
         }
-        Event::EffectOwner { task, owner } => {
-            let (step, effect) = domain.port.procedure_effects.remove(&task).expect("pending procedure effect");
-            domain.port.effect_tasks.insert(owner, task).expect("one task per procedure effect owner");
-            domain.port.staged_effects.insert(owner, effect).expect("one payload per owner");
-            say_effect(
-                out,
-                effects::Up::Start { owner, origin: effects::EffectOrigin::Procedure { task, step, entry: None } },
-            );
-        }
         system_event @ (Event::ProcedureAdmission { .. }
         | Event::ResourceChanged { .. }
         | Event::ObservedServiceChanged { .. }
@@ -158,7 +151,7 @@ fn ask_engine(
 ) {
     match ask {
         jig::Ask::Lifecycle(ask) => match ask {
-            lifecycle::Ask::Restore => out.push(Out::LoadRestore),
+            lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
             lifecycle::Ask::CatchUp => {
                 step_system(domain, env, Event::SendCloses, system);
                 step_system(domain, env, Event::ReadAfresh, system);
@@ -167,7 +160,7 @@ fn ask_engine(
                 out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Released { project })));
             }
             // Task reliance is released with the task; there are no separate adoptions or project settings.
-            lifecycle::Ask::Adopt { .. } => {}
+            lifecycle::Ask::Adopt { .. } | lifecycle::Ask::Adopted { .. } => {}
         },
         jig::Ask::Resources(ask) => resources(domain, env, ask, system, out),
         jig::Ask::Effects(ask) => effects(domain, env, ask, system, out),
@@ -199,7 +192,7 @@ fn ask_engine(
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
-            requests::Ask::PartAnswered { .. } => {}
+            requests::Ask::PartAnswered { .. } | requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => {}
         },
         jig::Ask::Topics(_) | jig::Ask::Projections(_) | jig::Ask::Settings(_) => {}
     }
@@ -213,6 +206,20 @@ fn effects(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
+            unreachable!("infrastructure does not ask for outbox numbers")
+        }
+        effects::Ask::Owner { request, owner } => {
+            let (task, step, effect) =
+                domain.port.procedure_effects.remove(&request).expect("pending procedure effect");
+            domain.port.effect_tasks.insert(owner, task).expect("one task per procedure effect owner");
+            domain.port.staged_effects.insert(owner, effect).expect("one payload per owner");
+            say_effect(
+                out,
+                effects::Up::Start { owner, origin: effects::EffectOrigin::Procedure { task, step, entry: None } },
+            );
+            return;
+        }
         effects::Ask::Describe { owner } => {
             let Some(effect) = domain.port.staged_effects.remove(&owner) else {
                 say_effect(out, effects::Up::Refused { owner });
@@ -360,6 +367,9 @@ fn procedure(
             say_system(domain, core::mem::replace(system, Queue::uncapped()), out);
             out.push(Out::AfterCommit(Box::new(Event::Procedure { task, signal: ProcedureSignal::Step })));
         }
+        procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+            unreachable!("this connector does not ask for seeds")
+        }
         procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
@@ -496,12 +506,15 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
                 let Some((step, code)) = domain.port.offers.remove(&task) else { continue };
                 let end = match decision {
                     StepDecision::Effect(effect) => {
+                        let request = Token::new(domain.port.next_effect_request);
+                        domain.port.next_effect_request =
+                            domain.port.next_effect_request.checked_add(1).expect("effect request names");
                         domain
                             .port
                             .procedure_effects
-                            .insert(task, (step, effect))
-                            .expect("one pending effect per procedure");
-                        out.push(Out::EffectOwner { task });
+                            .insert(request, (task, step, effect))
+                            .expect("one pending effect per request");
+                        say_effect(out, effects::Up::Owner { request });
                         continue;
                     }
                     StepDecision::Wait { .. } => procedures::StepEnd::Wait,

@@ -267,10 +267,45 @@ pub fn members(root: &str) -> Result<Vec<String>, String> {
 }
 
 #[derive(Default)]
+enum Switches {
+    #[default]
+    None,
+    TestAccess,
+    Other,
+}
+
+#[derive(Default)]
 struct Dependency {
     path: bool,
     workspace: bool,
-    switches: bool,
+    switches: Switches,
+}
+
+fn exactly_features(value: &str, expected: &[&str]) -> bool {
+    let Some(list) = value.trim().strip_prefix('[').and_then(|list| list.strip_suffix(']')) else {
+        return false;
+    };
+    parts(list, ',').is_ok_and(|items| {
+        items.into_iter().filter(|item| !item.is_empty()).map(quoted).eq(expected.iter().copied().map(Some))
+    })
+}
+
+fn test_access_declaration(manifest: &str, lines: &[&str]) -> bool {
+    // jig/docs/design/domain/testing.md, 4: only these two packages define a gate.
+    let enabled: &[&str] = match manifest {
+        "jig/crates/jig-domain-core/Cargo.toml" => &[],
+        "temper/crates/temper-engine-domain/Cargo.toml" => &["jig-domain-core/test-access"],
+        _ => return false,
+    };
+    let [line] = lines else { return false };
+    line.split_once('=').is_some_and(|(name, value)| key(name) == Ok("test-access") && exactly_features(value, enabled))
+}
+
+fn test_access_dependency(manifest: &str, kind: &str, name: &str, dependency: &Dependency) -> bool {
+    let test_surface = manifest.split('/').any(|part| matches!(part, "tests" | "testing" | "benchmarks"));
+    dependency.workspace
+        && matches!(name, "jig-domain-core" | "temper-engine-domain")
+        && (kind == "dev-dependencies" || test_surface)
 }
 
 fn attribute(dependency: &mut Dependency, line: &str) -> Result<(), String> {
@@ -281,7 +316,13 @@ fn attribute(dependency: &mut Dependency, line: &str) -> Result<(), String> {
     }
     dependency.path |= name == "path";
     dependency.workspace |= name == "workspace" && value.trim() == "true";
-    dependency.switches |= ["optional", "default-features", "features"].contains(&name);
+    if name == "features" && exactly_features(value, &["test-access"]) {
+        if matches!(dependency.switches, Switches::None) {
+            dependency.switches = Switches::TestAccess;
+        }
+    } else if ["optional", "default-features", "features"].contains(&name) {
+        dependency.switches = Switches::Other;
+    }
     Ok(())
 }
 
@@ -320,7 +361,7 @@ pub fn manifest_findings(manifest: &str, source: &str, root: bool) -> Result<Vec
     for (table, lines) in tables(source).map_err(|why| format!("{manifest}: {why}"))? {
         let names = parts(table, '.').map_err(|why| format!("{manifest}: {why}"))?;
         let names: Vec<_> = names.into_iter().map(|name| quoted(name).unwrap_or(name)).collect();
-        if !root && names == ["features"] {
+        if !root && names == ["features"] && !test_access_declaration(manifest, &lines) {
             findings.insert(format!("{manifest}: [features]"));
         }
         let dependency_at =
@@ -351,7 +392,12 @@ pub fn manifest_findings(manifest: &str, source: &str, root: bool) -> Result<Vec
             if !root && !dependency.path && !dependency.workspace {
                 findings.insert(format!("{manifest}: {name} is not inherited"));
             }
-            if dependency.switches && (!root || dependency.path) {
+            let switches = match dependency.switches {
+                Switches::None => false,
+                Switches::TestAccess => !test_access_dependency(manifest, names[at], &name, &dependency),
+                Switches::Other => true,
+            };
+            if switches && (!root || dependency.path) {
                 findings.insert(format!("{manifest}: {name}"));
             }
         }

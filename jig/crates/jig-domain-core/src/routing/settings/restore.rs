@@ -1,11 +1,11 @@
 //! A paged proposal of what later revisions replaced (jig/docs/design/domain/engine/settings.md, 10).
+use crate::engine::Request;
 use crate::engine::store as engine_store;
 use crate::routing::{
     Work,
     party::dispatch::{Party, Routed},
 };
-use crate::vocabulary::connector_ask;
-use crate::{Core, Event, Limits, Request, effects::connector, reads, settings as s};
+use crate::{Core, CoreEvent, Limits, Output, effects::connector, reads, settings as s};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
@@ -44,9 +44,10 @@ fn empty() -> people::Refusal {
     people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged }
 }
 fn refuse(routed: &mut Routed, request: Token, why: people::Refusal) {
-    routed
-        .work
-        .push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        request,
+        outcome: people::Outcome::refused(why),
+    })));
 }
 fn failed(core: &Core, routed: &mut Routed, why: people::Refusal) {
     refuse(routed, core.restoring.pending.as_ref().expect("active restore").party.request, why);
@@ -66,7 +67,7 @@ fn load(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, last: u32) {
 }
 
 fn busy(core: &Core, routed: &mut Routed) {
-    routed.work.push(Work::Event(Event::People(people::Event::Decided {
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
         request: core.restoring.pending.as_ref().expect("active restore").party.request,
         outcome: people::Outcome::Again(people::Again::Busy),
     })));
@@ -78,7 +79,7 @@ pub(crate) fn loaded(
     work: &mut Queue<Work>,
     range: reads::Range,
     result: engine_store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut routed = Routed::new(work);
     let Some(pending) = core.restoring.pending.as_ref() else { return routed.finish(work) };
     if pending.newest != core.current.newest() {
@@ -336,8 +337,8 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
     let proposal = core.current.keys;
     core.current.keys = proposal.checked_add(1).expect("proposal preflighted");
     core.restoring.pending.as_mut().expect("active restore").proposal = Some(proposal);
-    routed.out.push(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
-        s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys },
+    routed.out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+        crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
     )))));
     for (&connector, ()) in &connectors {
         let pending = core.restoring.pending.as_ref().expect("active restore");
@@ -362,10 +363,10 @@ fn propose(core: &mut Core, env: &Env<Limits>, routed: &mut Routed) {
             .insert(Some(s::RestoreGroup { connector, items: items.clone(), judged: None }))
             .expect("one group per connector")
             .token();
-        routed.out.push(connector_ask(
-            connector,
+        routed.out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Restore { owner, proposal, items }),
-        ));
+        )));
     }
 }
 fn connector_of(core: &Core, number: u32) -> u16 {
@@ -378,7 +379,7 @@ pub(crate) fn restored(
     work: &mut Queue<Work>,
     owner: Token,
     judged: Box<[connector::Judged]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let group = core
         .restoring
         .groups
@@ -523,7 +524,7 @@ pub(crate) fn outcome(
     core: &mut Core,
     request: Token,
     outcome: people::Outcome,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
 ) -> people::Outcome {
     let Some(pending) = &core.restoring.pending else { return outcome };
     if pending.party.request != request {
@@ -537,14 +538,14 @@ pub(crate) fn outcome(
     finish_groups(core, None, out);
     people::Outcome::Restored { proposal, to, left_out: pending.left_out }
 }
-fn finish_groups(core: &mut Core, drop_proposal: Option<u64>, out: &mut Queue<Request>) {
+fn finish_groups(core: &mut Core, drop_proposal: Option<u64>, out: &mut Queue<Output>) {
     let mut names = List::with_capacity(core.restoring.groups.len());
     for (id, group) in &core.restoring.groups {
         if let Some(proposal) = drop_proposal {
-            out.push(connector_ask(
-                group.as_ref().expect("active group").connector,
+            out.push(Output::Port(Request::Ask(
+                contract::Connector(group.as_ref().expect("active group").connector),
                 contract::Ask::Settings(contract::settings::Ask::DropProposal { proposal }),
-            ));
+            )));
         }
         names.push(id).expect("active groups");
     }

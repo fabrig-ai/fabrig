@@ -14,7 +14,8 @@ pub use activation::{
 };
 pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};
 pub use admission::{
-    AccountWhy, Capacity, CapacityAction, CapacityCause, LlmFault, Problem, QuestionAnswerer, Refusal, Status,
+    AccountWhy, Capacity, CapacityAction, CapacityCause, DeferralRefusal, LlmFault, Problem, QuestionAnswerer, Refusal,
+    Status,
 };
 pub use party::Outcome;
 pub use waits::{
@@ -187,7 +188,15 @@ pub enum NoticeState {
     Unreadable,
 }
 
-/// Kind of a durable task-inbox message (domain/tasks/lifecycle.md, section 7 and domain/tasks/messages.md).
+/// The condition named by a question deferral (jig/docs/design/domain/tasks/deferrals.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DeferUntil {
+    Answer { question: u64 },
+    Task { task: u64 },
+    At { at: Wall },
+}
+
+/// Kind of a task-inbox message (domain/tasks/lifecycle.md, section 7 and domain/tasks/messages.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum MessageKind {
     /// Virtual, durable held decision entry projected from the held task.
@@ -241,6 +250,10 @@ pub enum MessageKind {
     QuestionOwed,
     /// Nothing remains to await after a result-ended task parks (domain/tasks/lifecycle.md, 2).
     NothingAwaited,
+    /// A projected entry for a question deferral whose condition is met.
+    DeferralMet { question: u64 },
+    /// A projected entry for a seen question left open without a word.
+    QuestionReminder { question: u64 },
 }
 
 impl MessageKind {
@@ -251,6 +264,8 @@ impl MessageKind {
             Self::Result(result) => Some(result),
             Self::Escalation { .. }
             | Self::Proposal { .. }
+            | Self::DeferralMet { .. }
+            | Self::QuestionReminder { .. }
             | Self::PassedQuestion { .. }
             | Self::PassedAnswer { .. }
             | Self::PersonStalled { .. }

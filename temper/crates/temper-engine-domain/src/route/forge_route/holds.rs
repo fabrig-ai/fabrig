@@ -30,7 +30,7 @@ pub(super) fn apply_from(
     let requests = super::step_engine(
         domain,
         env,
-        jig_domain_core::engine::In::Connector(
+        jig_domain_core::Event::Connector(
             Connector(domain.config.forge_connector),
             Up::Resources(resources::Up::Hold { task, why, source: Some(Box::new(source.clone())) }),
         ),
@@ -383,7 +383,9 @@ pub(in crate::route) fn hold_changed_charter(
         }
         Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed }, .. }) => {
             let Some(choice) = choice else { return false };
-            let Some(speed) = super::refused_speed(domain, *model, choice) else { return false };
+            let Some(speed) = super::change_inputs(domain, &domain.limits).refused_speed(*model, choice) else {
+                return false;
+            };
             Some((*model, Some(speed)))
         }
         Why::Moved { .. }

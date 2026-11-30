@@ -260,7 +260,7 @@ fn largest_forge_record_fits_the_application_ceiling() {
 
 #[test]
 fn a_full_finding_reaches_its_bound_without_growing_the_application_row() {
-    let row = forge::Stored::Finding(fixtures::finding());
+    let row = forge::Stored::Finding(forge::Finding { escalation: Some(u64::MAX), ..fixtures::finding() });
     let meter = skein_world::domain::heap::Meter::new();
     meter.start();
     let cloned = row.clone();

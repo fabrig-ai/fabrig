@@ -1,6 +1,7 @@
 //! Store transport, fixture writes and cold restart.
 use super::{Fault, StoreOut, Up, World, core, fixture, root, tasks};
 use core::engine::store as engine_store;
+use jig_test_domain::test_support as domain_test;
 
 impl World {
     pub(super) fn point_load(&mut self, out: core::engine::store::Out) {
@@ -206,7 +207,7 @@ impl World {
     }
     fn refresh_fixture_header(&mut self) {
         let header = self.fixture_header();
-        self.domain.core_mut().counters = core::Counters::new(header);
+        domain_test::core_mut(&mut self.domain).counters = core::Counters::new(header);
         *self.domain.journal_mut() = skein_lib::Journal::uncapped(self.limits.journal.release, header.commits);
     }
 
@@ -259,6 +260,7 @@ impl World {
     /// Cold restart from the fixture with the same resource kind declarations.
     pub fn restart(&mut self, seed: u64, requirement: bool) {
         let mut config = fixture(seed, requirement).0;
+        config.core.person_answers = self.restart_config.0.core.person_answers;
         for kind in &mut config.first.kinds {
             if kind.kind == 5 {
                 kind.recovery = self.recovery;

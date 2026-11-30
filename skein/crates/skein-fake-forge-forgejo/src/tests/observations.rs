@@ -1551,7 +1551,8 @@ impl World {
         self.call(repository, a::Op::Git(a::Git::Push { branch: boxed(branch), commit, expected: None }));
     }
     fn commit(&mut self, parent: u64) -> u64 {
-        fake::commit_tree(&mut self.domain, &self.env.limits, parent, None, Box::new([]), b"").expect("commit room")
+        fake::commit_tree(&mut self.domain, &self.env.limits, Some(parent), None, Box::new([]), b"")
+            .expect("commit room")
     }
 }
 

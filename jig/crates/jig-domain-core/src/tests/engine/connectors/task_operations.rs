@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::engine::Class;
+use crate::engine::Peer;
 use crate::engine::host::Down;
 use crate::tests::{new_row, send_task, tree_core_with_write_hold};
 use jig_domain_link::LinkDown;
@@ -33,9 +34,9 @@ fn same_operation(
     event: tasks::Event,
     up: Up,
     new_work: bool,
-) -> Queue<Out> {
-    let direct_event = Event::Tasks(event);
-    let input = In::Connector(connector, up);
+) -> Queue<Request> {
+    let direct_event = CoreEvent::Tasks(event);
+    let input = Event::Connector(connector, up);
     assert_eq!(direct_event.new_work(), new_work);
     assert_eq!(engine::class(&input), if new_work { Class::New } else { Class::Taken }, "{input:?}");
     let mut expected = Queue::uncapped();
@@ -55,7 +56,7 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
     let (mut port, _, assigned_attempt) = assigned();
     assert_eq!(attempt, assigned_attempt);
     let task = RUN.raw();
-    for core in [direct.core_mut(), port.core_mut()] {
+    for core in [&mut direct.core, (&mut port.core)] {
         send_task(core, &env.limits, tasks::Event::Started { task, attempt: attempt.raw() });
         let tasks::Phase::Active(tasks::Active::Running { .. }) = core.tasks.task(task).unwrap().phase else {
             panic!("fixture is running");
@@ -81,16 +82,16 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
     assert_eq!((*held, kept), (why, &source));
     let mut resumes = List::with_capacity(1);
     for request in &out {
-        if let Out::Held(Peer::Resume(resume)) = request {
+        if let Request::Held(Peer::Resume(resume)) = request {
             resumes.push(*resume).expect("one stop after durability");
         }
     }
     let [resume] = resumes.as_slice() else { panic!("a held stop: {out:?}") };
     let mut released = Queue::uncapped();
-    engine::step(&mut port, &env, In::Resume(*resume), &mut released);
+    engine::step(&mut port, &env, Event::Resume(*resume), &mut released);
     let mut stopped = false;
     for request in &released {
-        if let Out::Held(Peer::Host(_, Down::Link(LinkDown::Cancel { run, attempt: cancelled }))) = request {
+        if let Request::Held(Peer::Host(_, Down::Link(LinkDown::Cancel { run, attempt: cancelled }))) = request {
             assert_eq!((*run, *cancelled), (RUN, attempt));
             assert!(!stopped, "stop the live attempt once");
             stopped = true;
@@ -165,7 +166,7 @@ fn writer_and_retained() {
             assert_eq!(slot.unwrap().writer, resources::Writer::Effect { entry: ENTRY });
         }
     }
-    for core in [direct.core_mut(), port.core_mut()] {
+    for core in [&mut direct.core, (&mut port.core)] {
         send_task(
             core,
             &env.limits,
@@ -200,9 +201,7 @@ fn interests_and_notice() {
     let (mut direct, env) = engine_with_subscribing_run();
     let (mut port, _) = engine_with_subscribing_run();
     let reserve = |engine: &mut Engine| {
-        ReplyTo::new(
-            engine.core_mut().reserve_connector_subscription(OWNER, CALL, SUBSCRIPTION, DECLARER.0, TOPIC).unwrap(),
-        )
+        ReplyTo::new(engine.core.reserve_connector_subscription(OWNER, CALL, SUBSCRIPTION, DECLARER.0, TOPIC).unwrap())
     };
     let direct_reply = reserve(&mut direct);
     let port_reply = reserve(&mut port);

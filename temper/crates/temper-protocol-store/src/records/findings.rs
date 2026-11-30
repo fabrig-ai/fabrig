@@ -90,6 +90,7 @@ pub(super) fn encode(row: &d::Finding) -> w::Finding {
             Some(blame) => Some(encode_blame(blame)),
             None => None,
         },
+        escalation: row.escalation,
         repair: match &row.repair {
             Some(repair) => Some(encode_repair(repair)),
             None => None,
@@ -121,8 +122,14 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         blame,
         cleared,
         repair,
+        escalation,
     } = row;
     if number == 0 || !d::settings::words_fit(&title, 200) || !d::findings::body_fits(&body) {
+        return Err(Undecodable::Malformed);
+    }
+    if let Some(task) = escalation
+        && (task == 0 || state != w::FindingState::New || cleared.is_some())
+    {
         return Err(Undecodable::Malformed);
     }
     if let Some(words) = &why
@@ -177,6 +184,7 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
             Some(blame) => Some(decode_blame(blame)),
             None => None,
         },
+        escalation,
         repair: match repair {
             Some(repair) => Some(decode_repair(repair)),
             None => None,
@@ -208,6 +216,7 @@ fn encode_repair(repair: &d::FindingRepair) -> w::FindingRepair {
     };
     w::FindingRepair {
         goal: repair.goal,
+        answered: repair.answered,
         made: repair.made,
         attempts: repair.attempts,
         cancelled: repair.cancelled,
@@ -228,6 +237,7 @@ fn decode_repair(repair: w::FindingRepair) -> d::FindingRepair {
     };
     d::FindingRepair {
         goal: repair.goal,
+        answered: repair.answered,
         made: repair.made,
         attempts: repair.attempts,
         cancelled: repair.cancelled,
@@ -299,6 +309,7 @@ pub fn finding_result_to_record(
         Ok(d::FindingDone::Dropped) => w::FindingResult::Dropped,
         Ok(d::FindingDone::Repaired(number)) => w::FindingResult::Repaired(w::Number { number: *number }),
         Ok(d::FindingDone::Blamed) => w::FindingResult::Blamed,
+        Ok(d::FindingDone::Escalated(number)) => w::FindingResult::Escalated(w::Number { number: *number }),
         Err(why) => w::FindingResult::Refused(w::FindingRefused {
             why: crate::generated::store::finding_refusal_to_record(why),
         }),
@@ -315,9 +326,18 @@ pub fn finding_result_to_domain(
         w::FindingResult::Dropped => Ok(d::FindingDone::Dropped),
         w::FindingResult::Repaired(value) => Ok(d::FindingDone::Repaired(value.number)),
         w::FindingResult::Blamed => Ok(d::FindingDone::Blamed),
+        w::FindingResult::Escalated(value) => Ok(d::FindingDone::Escalated(value.number)),
         w::FindingResult::Refused(value) => {
             Err(crate::generated::store::finding_refusal_to_domain(value.why).expect(FITS))
         }
     })
     .or(Err(w::paths::FINDING_RESULT_TAG.problem(skein_codec::Reason::Malformed)))
+}
+
+pub(super) fn decode_escalation(row: w::Escalation) -> Result<d::Escalation, Undecodable> {
+    let row = crate::generated::store::escalation_to_domain(row);
+    if !d::findings::valid_escalation(&row) {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(row)
 }

@@ -4,7 +4,7 @@ use crate::ops::{CallKey, SubscriptionKind, Word};
 use alloc::boxed::Box;
 use skein_lib::{ReplyTo, Token};
 
-/// Root-issued subscription kept with its owner task.
+/// Numbered subscription kept with its owner task.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Subscription {
     pub number: u64,
@@ -22,11 +22,17 @@ pub enum NewsClass {
 /// Subscription notifications.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
+    /// Notification: a self-numbered topic is ready for connector preflight.
+    TopicNumbered { request: Token, task: u64, subscription: u64, topic: u64 },
+    /// Notification: a call's self-numbered topic is ready for connector preflight.
+    CallNumbered { request: Token, key: CallKey, reply: Token, subscription: u64, topic: u64 },
+    /// Notification: install the preflighted subscription with this task-hub reply.
+    CallReserved { request: Token, reply: Token },
     /// Notification: a topic subscription was accepted; no answer.
     Subscribed { request: Token, key: CallKey, subscription: u64, topic: u64 },
     /// Notification: a topic unsubscription was accepted; no answer.
     Unsubscribed { request: Token, key: CallKey, subscription: u64, topic: u64 },
-    /// Notification: a topic subscription was refused; no answer.
+    /// Notification: numbering, reservation, or installation was refused; no answer.
     Refused { request: Token },
     /// Notification: a task's interest in a topic ended; no answer.
     Ended { task: u64, subscription: u64 },
@@ -35,6 +41,12 @@ pub enum Ask {
 /// What a topic connector says to the engine.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Take a number for a task's topic interest, using that number as the topic too.
+    NumberTopic { request: Token, task: u64 },
+    /// Take a number for a named call's topic interest, before connector preflight.
+    NumberCall { request: Token, reply: ReplyTo, key: CallKey },
+    /// Reserve the call after connector preflight, before queuing the installation.
+    ReserveCall { request: Token, reply: ReplyTo, key: CallKey, subscription: u64, topic: u64 },
     /// Unasked: classified news for a subscription.
     News { task: u64, subscription: u64, topic: u64, class: NewsClass, words: Box<[u8]> },
     /// Install a task's interest in a topic.

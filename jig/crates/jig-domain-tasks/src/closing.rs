@@ -317,6 +317,7 @@ pub(crate) fn progress(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
 
 #[expect(clippy::too_many_lines, reason = "one ending releases its funding, references, and waiting dependents")]
 fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending, out: &mut Queue<Request>) {
+    crate::refs::end(domain, env, number);
     let task = record(domain, number).expect("settled task live");
     assert!(task.delegates.is_empty(), "all delegates ended before requester");
     let requester = task.requester;
@@ -351,7 +352,6 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     ended.ended_at = Some(env.wall);
     ended.changed = env.wall;
     crate::waits::remove(domain, number);
-    crate::refs::end(domain, env, number);
     ended.questions = Box::new([]);
     ended.notice_credits = Box::new([]);
     ended.unrecorded = Box::new([]);

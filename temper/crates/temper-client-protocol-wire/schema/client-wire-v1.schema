@@ -80,7 +80,7 @@ record DecidedEnd { at: u64 done: bool }
 record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
 record Answered { asker: u64 question: u64 head: option bytes 64 }
 record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
-record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none answered: option Answered = none }
+record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none answered: option Answered = none }
 record Asked { number: u32 task: u64 at: u64 reach: Reach answered: option Answered = none suggestion: option Suggestion = none }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }
@@ -149,11 +149,13 @@ enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
-record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame }
-record FindingRepair { more: list 15 u32 words: text 4096 }
+record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
+record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none }
+enum EscalateBecause { class, decision }
+record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
-record Triaged { goal: option u64 }
-enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct }
+record Triaged { goal: option u64 escalation: option u64 = none }
+enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate }
 record TriageFinding { project: u32 number: u32 act: Triage }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }
@@ -645,7 +647,8 @@ record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
 record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
-record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass }
+enum ClassAct { repair }
+record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 

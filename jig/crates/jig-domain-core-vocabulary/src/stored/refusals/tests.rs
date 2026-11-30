@@ -8,6 +8,7 @@ fn every_call_refusal_reads_whole_and_rebuilds_its_part() {
         task: Some(7),
         why: Refusal::Kept,
         blocked_by: Some(Box::new([8, 9])),
+        deferral: None,
         capacity: Some(Capacity {
             project: Some(2),
             by: jig_domain_contract::ops::Party::Task(7),

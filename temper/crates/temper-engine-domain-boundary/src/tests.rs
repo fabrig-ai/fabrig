@@ -1,4 +1,4 @@
-use crate::{Decision, Delivery, Deployment, Key, Record, Write, accept_routed};
+use crate::{Decision, Delivery, Deployment, Key, Record, Write};
 use skein_lib::Queue;
 use step_journal_fixture::{Journal, accept, ack, acknowledged, commit, resume as resume_journal};
 use temper_engine_step_kit::journal::{DEPLOYMENT, LIMITS, bytes, turn};
@@ -86,7 +86,7 @@ fn decisions_keep_the_header_and_release_exactly_the_admitted_deliveries() {
             DEPLOYMENT,
         ))));
         assert_eq!(decision.write(&LIMITS, header.clone()), Err(header), "caller cannot own the header slot");
-        accept_routed(&mut journal.inner, &mut journal.counters, &LIMITS, decision, persist_header).unwrap();
+        step_journal_fixture::accept_with_header(&mut journal, &LIMITS, decision, persist_header).unwrap();
         let mut out = Queue::with_capacity(1);
         if write_count <= 1 && !persist_header {
             assert!(crate::decision::commit(&mut journal.inner, &LIMITS).is_none());

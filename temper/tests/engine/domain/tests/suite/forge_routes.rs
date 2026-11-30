@@ -207,6 +207,8 @@ mod follows;
 mod delivered_change;
 #[path = "forge_routes/goal_questions.rs"]
 mod goal_questions;
+#[path = "forge_routes/question_deferrals.rs"]
+mod question_deferrals;
 
 mod goal_delivery;
 #[path = "forge_routes/goal_landing.rs"]

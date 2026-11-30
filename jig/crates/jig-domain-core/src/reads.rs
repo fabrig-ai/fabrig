@@ -15,7 +15,7 @@
 //! | retired | late duplicate terminal | retired | nothing |
 
 use crate::engine::host::Assemble;
-use crate::vocabulary::connector_ask;
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::reads::*;
 
@@ -43,7 +43,7 @@ pub(crate) use watches::start_watch;
 use watches::watch_loaded;
 
 use crate::{
-    CallKey, Core, Event, Held, Limits, Now, Request, ToolKind,
+    CallKey, Core, CoreEvent, Limits, Output, ToolKind,
     documents::{self, DocumentClock, Missing, Subject, Window},
     routing::{
         NoteRoute, Work,
@@ -102,9 +102,9 @@ impl Pending {
     }
 }
 
-fn terminal(reply: ReplyTo, answer: Answer) -> Queue<Request> {
+fn terminal(reply: ReplyTo, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Read { reply, answer }))));
+    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Read { reply, answer }))));
     out
 }
 
@@ -137,6 +137,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -171,6 +173,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -197,6 +201,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         | Read::Waits { .. }
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Application { .. }
         | Read::EndedDelegates { .. }
@@ -243,14 +249,14 @@ fn backwards(scope: &Scope) -> bool {
     }
 }
 
-fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue<Request> {
+fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue<Output> {
     match read {
         Read::Application { connector, read, .. } => {
             let mut out = Queue::uncapped();
-            out.push(connector_ask(
-                *connector,
+            out.push(Output::Port(Request::Ask(
+                contract::Connector(*connector),
                 contract::Ask::Parts(contract::parts::Ask::DropDocument { subject: *read }),
-            ));
+            )));
             let mut terminal = answer(destination, Answer::None(why));
             while let Some(request) = terminal.pop() {
                 out.push(request);
@@ -283,6 +289,8 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment => answer(destination, Answer::None(why)),
     }
@@ -303,7 +311,7 @@ fn application_reply(destination: Destination) -> ReplyTo {
     }
 }
 
-fn application(core: &Core, destination: Destination, party: u64, read: &Read) -> Queue<Request> {
+fn application(core: &Core, destination: Destination, party: u64, read: &Read) -> Queue<Output> {
     let Read::Application { scope, connector, read: name, window } = read else { unreachable!("application read") };
     if match scope {
         jig_domain_people::ApplicationScope::Own => false,
@@ -318,8 +326,8 @@ fn application(core: &Core, destination: Destination, party: u64, read: &Read) -
         return refused_application(destination, read, Why::Unknown);
     }
     let mut out = Queue::uncapped();
-    out.push(connector_ask(
-        *connector,
+    out.push(Output::Port(Request::Ask(
+        contract::Connector(*connector),
         contract::Ask::Parts(contract::parts::Ask::Read {
             reply: application_reply(destination),
             scope: *scope,
@@ -327,11 +335,11 @@ fn application(core: &Core, destination: Destination, party: u64, read: &Read) -
             party,
             window: *window,
         }),
-    ));
+    )));
     out
 }
 
-fn answer(destination: Destination, value: Answer) -> Queue<Request> {
+fn answer(destination: Destination, value: Answer) -> Queue<Output> {
     match destination {
         Destination::Read(reply) => terminal(reply, value),
         Destination::Person { to, key, .. } => person::answer(to, key, value),
@@ -353,7 +361,7 @@ pub(crate) fn start(
     work: &mut Queue<Work>,
     reader: Reader,
     read: Read,
-) -> Queue<Request> {
+) -> Queue<Output> {
     match reader {
         Reader::Party { reply, sign_in } => start_party(core, env, reply, sign_in, read),
         Reader::Run { to, key, standing } => {
@@ -373,7 +381,7 @@ fn start_run(
     key: CallKey,
     standing: Standing,
     read: Read,
-) -> Queue<Request> {
+) -> Queue<Output> {
     match standing {
         Standing::Requester => person::run(core, env, to, key, read),
         Standing::Itself => match read {
@@ -386,7 +394,9 @@ fn start_run(
             | Read::Revision { .. }
             | Read::Revisions { .. }) => settings::run(core, env, to, key, read),
             Read::Recall { by, page } => recall(core, work, to, key, by, page),
-            Read::Setting { .. } => run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown)),
+            Read::Setting { .. } | Read::RevisionMetadata { .. } | Read::ProjectProposal { .. } => {
+                run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown))
+            }
             Read::Tasks { .. }
             | Read::Waits { .. }
             | Read::Application { .. }
@@ -420,7 +430,7 @@ fn recall(
     key: CallKey,
     by: jig_domain_notes::Recall,
     page: u32,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let Some(to) = admit_named_call(core, &mut out, to, key) else { return out };
     if let Some(part) = core.authorize_tool(key, ToolKind::Recall { by: by.clone() }) {
@@ -428,17 +438,17 @@ fn recall(
         return out;
     }
     let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]) });
-    work.push(Work::Event(Event::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
+    work.push(Work::Event(CoreEvent::Notes(jig_domain_notes::Event::Recall { owner, by, page })));
     out
 }
 
-fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Request> {
+fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
     out
 }
 
-fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Request> {
+fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Output> {
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         let why = if core.people.ready() { Why::SignedOut } else { Why::Unknown };
         return refused_application(Destination::Read(reply), &read, why);
@@ -447,7 +457,10 @@ fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64,
         return application(core, Destination::Read(reply), party, &read);
     }
     match read {
-        Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
+        Read::RelatedTaskText { .. }
+        | Read::Recall { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. } => terminal(reply, Answer::None(Why::Unknown)),
         Read::Setting { setting, revision, proposal, project } => {
             if let Some(project) = project {
                 if revision != 0 || proposal.is_some() {
@@ -524,6 +537,8 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => true,
@@ -577,6 +592,8 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Settings
         | Read::Setting { .. }
         | Read::Revision { .. }
+        | Read::RevisionMetadata { .. }
+        | Read::ProjectProposal { .. }
         | Read::Revisions { .. }
         | Read::Deployment
         | Read::Application { .. } => None,
@@ -620,7 +637,7 @@ fn start_jig(
     party: u64,
     read: Read,
     continuing: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if !bounded_query(&read, &env.limits) {
         return answer(destination, Answer::None(Why::Busy));
     }
@@ -742,6 +759,8 @@ fn start_jig(
             | Read::Settings
             | Read::Setting { .. }
             | Read::Revision { .. }
+            | Read::RevisionMetadata { .. }
+            | Read::ProjectProposal { .. }
             | Read::Revisions { .. }
             | Read::Deployment
             | Read::Application { .. } => backwards(&scope),
@@ -770,7 +789,7 @@ pub(crate) fn loaded(
     work: &mut Queue<Work>,
     name: Token,
     result: crate::engine::store::Answer,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Some(pending) = core.loads.read(name) else {
         return Queue::uncapped();
     };
@@ -909,7 +928,7 @@ fn task_live(
     Ok(TaskPage { ended_mark: lines.ended_mark, live: lines.lines, live_next, ended })
 }
 
-pub(super) fn load_settings(core: &mut Core, env: &Env<Limits>, pending: Pending) -> Queue<Request> {
+pub(super) fn load_settings(core: &mut Core, env: &Env<Limits>, pending: Pending) -> Queue<Output> {
     if core.loads.reads() >= env.limits.load_slots {
         return settings::answer(pending.destination, Answer::None(Why::Busy));
     }
@@ -924,7 +943,7 @@ pub(super) fn load_settings(core: &mut Core, env: &Env<Limits>, pending: Pending
 }
 
 /// Internal erasure loads are independent of client authentication and admission.
-pub(crate) fn erase_load(core: &mut Core, range: Range, out: &mut Queue<Request>) {
+pub(crate) fn erase_load(core: &mut Core, range: Range, out: &mut Queue<Output>) {
     let pending = Pending {
         destination: Destination::Erase,
         sign_in: 0,

@@ -274,10 +274,16 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     of the project's needs watch names the card's piece where its
     selection's `goals`, its task's requester ancestry (jig's
     `protocol/store/loads.md`, 3), hold the card's task, a goal line's
-    task on it or a change row's; an approval names it where its change
-    or its goal is one of those; a finding of the person's names none.
-    Each need once; its count, whether every one is a question, and the
-    oldest one's `at`;
+    task on it or a change row's; a question's row names it too where
+    the task that asked, its card's `from`, is one of those, since the
+    asked task keeps a question, so a delegate's question to a
+    conversation its person answers is the conversation's row (jig's
+    `domain/people/README.md`, 5) while the work waiting on its answer
+    is the asker's: the row's own card, or the question the client holds
+    read where its card was left off, none where neither is held; an
+    approval names it where its change or its goal is one of those; a
+    finding of the person's names none. Each need once; its count,
+    whether every one is a question, and the oldest one's `at`;
   - *a part not made:* the card's part last decoded (*A part not made*).
 
   Work's In flight and Home's Where things stand order by it

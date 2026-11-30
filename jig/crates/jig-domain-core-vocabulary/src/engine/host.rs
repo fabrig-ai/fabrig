@@ -100,6 +100,8 @@ pub enum Decoded {
         position: u32,
         connector: Connector,
         owner: Token,
+        /// A connector read's authority description, supplied by the decoder.
+        read: Option<authority::Effect>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),
@@ -169,6 +171,13 @@ pub enum Hosting {
         key: CallKey,
         part: CallPart,
     },
+    /// Keep the core part of a named answer whose reply the connector relays.
+    /// Replies with `requests::Ask::Kept` only if the call was recorded.
+    ConnectorDecided {
+        connector: Connector,
+        key: CallKey,
+        part: CallPart,
+    },
     /// Subscribe to an offered connector topic after checking every read resource.
     Subscribe {
         to: ReplyTo,
@@ -197,7 +206,8 @@ impl Hosting {
             | Self::Rendered { .. }
             | Self::Asked { .. }
             | Self::Decided { .. }
-            | Self::ApplicationAnswer { .. } => Class::Taken,
+            | Self::ApplicationAnswer { .. }
+            | Self::ConnectorDecided { .. } => Class::Taken,
         }
     }
 }

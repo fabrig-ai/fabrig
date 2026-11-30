@@ -7,7 +7,7 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
     match output {
         party::Out::NeedArrived { party, project, needs, .. } => {
             let name = domain.engine.core().project_name(project).expect("a need belongs to a project");
-            let (topic, payload) = crate::push::words(project, needs, name);
+            let (topic, payload) = temper_engine_domain_translate::push::words(project, needs, name);
             for push in domain.forge.pushes(party, &topic, &payload) {
                 emit(decision, &env.limits, Delivery::Push(push));
             }

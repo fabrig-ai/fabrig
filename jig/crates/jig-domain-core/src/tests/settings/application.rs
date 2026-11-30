@@ -1,4 +1,5 @@
 //! Application settings are judged and kept by their connectors (jig/docs/design/domain/engine/settings-application.md, 1).
+use crate::engine::{Peer, Request};
 use crate::settings::{Kind, KindScope};
 use crate::tests::new_core;
 use crate::tests::*;
@@ -7,7 +8,7 @@ use jig_domain_contract as contract;
 #[test]
 #[expect(
     clippy::disallowed_macros,
-    reason = "ordinary unit proof compares complete Debug outputs because Request does not derive equality"
+    reason = "ordinary unit proof compares complete Debug outputs because Output does not derive equality"
 )]
 fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector() {
     for seed in [0, 1, u64::MAX] {
@@ -43,10 +44,10 @@ fn declared_kinds_with_defaults_preserve_start_outputs_and_save_each_connector()
         let mut without_save = Queue::uncapped();
         let mut saves = 0_u32;
         while let Some(request) = declared_outputs.pop() {
-            if let Request::Ask {
-                connector: 2,
-                ask: Ask::Connector(contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision })),
-            } = request
+            if let Output::Port(Request::Ask(
+                contract::Connector(2),
+                contract::Ask::Settings(contract::settings::Ask::SaveDefaults { revision }),
+            )) = request
             {
                 assert_eq!(revision, Some(1));
                 saves += 1;
@@ -116,7 +117,7 @@ pub(super) fn change(
     limits: &Limits,
     items: Box<[s::Item]>,
     answers: Box<[Box<[connector::Judged]>]>,
-) -> Box<[Request]> {
+) -> Box<[Output]> {
     let key = [u8::try_from(core.current.newest()).unwrap(); 16];
     change_key(core, limits, items, answers, key)
 }
@@ -126,12 +127,12 @@ fn change_key(
     items: Box<[s::Item]>,
     answers: Box<[Box<[connector::Judged]>]>,
     key: [u8; 16],
-) -> Box<[Request]> {
+) -> Box<[Output]> {
     let previous = core.current.newest();
     let mut events = Queue::uncapped();
     let event = {
         let change = Box::new(s::Change { against: previous, items, running: s::Running::Stays });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10, key },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
@@ -151,16 +152,10 @@ fn change_key(
     let mut out = step(core, &env, event);
     loop {
         while let Some(request) = out.pop() {
-            if let Request::Ask {
-                ask:
-                    Ask::Connector(contract::Ask::Settings(contract::settings::Ask::Judge {
-                        owner,
-                        revision,
-                        proposal,
-                        ..
-                    })),
-                connector,
-            } = &request
+            if let Output::Port(Request::Ask(
+                contract::Connector(connector),
+                contract::Ask::Settings(contract::settings::Ask::Judge { owner, revision, proposal, .. }),
+            )) = &request
             {
                 assert_eq!(core.current.newest(), previous, "no change before all judges answer");
                 assert_eq!(*revision, u64::from(previous.checked_add(1).unwrap()));
@@ -182,12 +177,11 @@ fn change_key(
     core.reclaim();
     output.into_boxed()
 }
-fn outcome(output: &[Request]) -> people::Outcome {
+fn outcome(output: &[Output]) -> people::Outcome {
     let mut result = None;
     for request in output {
-        if let Request::Held(held) = request
-            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
-                held.as_ref()
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) = held
         {
             assert!(result.is_none(), "one keyed answer");
             result = Some(outcome.clone());
@@ -195,14 +189,13 @@ fn outcome(output: &[Request]) -> people::Outcome {
     }
     result.expect("keyed outcome")
 }
-fn kept(output: &[Request]) -> Box<[app::Item]> {
+fn kept(output: &[Output]) -> Box<[app::Item]> {
     let mut items = List::with_capacity(16);
     for request in output {
-        if let Request::Ask {
-            ask:
-                Ask::Connector(contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal, items: group })),
-            ..
-        } = request
+        if let Output::Port(Request::Ask(
+            _,
+            contract::Ask::Settings(contract::settings::Ask::Keep { revision, proposal, items: group }),
+        )) = request
         {
             assert!(*revision > 1);
             assert_eq!(*proposal, None);
@@ -213,24 +206,29 @@ fn kept(output: &[Request]) -> Box<[app::Item]> {
     }
     items.into_boxed()
 }
-fn application_writes(output: &[Request]) -> u32 {
+fn application_writes(output: &[Output]) -> u32 {
     let mut count = 0_u32;
     for request in output {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application { .. })))) = request
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Application {
+            ..
+        }))))) = request
         {
             count = count.checked_add(1).unwrap();
         }
     }
     count
 }
-fn assert_refused(core: &Core, output: &[Request], why: people::Refusal) {
+fn assert_refused(core: &Core, output: &[Output], why: people::Refusal) {
     assert_eq!(outcome(output), people::Outcome::refused(why));
     assert_eq!(core.current.newest(), 1);
     assert!(core.current.applications.is_empty());
     assert!(kept(output).is_empty());
     assert_eq!(application_writes(output), 0);
     for request in output {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision { .. })))) = request {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+            ..
+        }))))) = request
+        {
             panic!("refused settings wrote a revision");
         }
     }
@@ -253,10 +251,10 @@ fn application_set_is_judged_kept_and_recorded_without_its_bytes() {
     assert!(!core.current.changes.contains_key(&setting(1)));
     let mut saved = None;
     for request in &out {
-        if let Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
+        if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Settings(s::Record::Revision {
             revision,
             history: false,
-        })))) = request
+        }))))) = request
         {
             saved = Some(revision);
         }

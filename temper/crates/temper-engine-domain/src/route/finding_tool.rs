@@ -54,6 +54,7 @@ pub(crate) fn call(
                 forge::Triage::Backlog => (Some(forge::FindingDone::Backlog), Box::default(), None),
                 forge::Triage::Drop(_) => (Some(forge::FindingDone::Dropped), Box::default(), None),
                 forge::Triage::Repair(act) => (None, act.more.clone(), None),
+                forge::Triage::Escalate(act) => (None, act.more.clone(), None),
                 forge::Triage::Blame(act) => (Some(forge::FindingDone::Blamed), Box::default(), act.landing),
             };
             let result = match findings::triage_finding(
@@ -65,6 +66,7 @@ pub(crate) fn call(
             ) {
                 forge::TriageFindingAnswer::Triaged => Ok(done.expect("a repair answers with its goal")),
                 forge::TriageFindingAnswer::Repaired(goal) => Ok(forge::FindingDone::Repaired(goal)),
+                forge::TriageFindingAnswer::Escalated(task) => Ok(forge::FindingDone::Escalated(task)),
                 forge::TriageFindingAnswer::Refused(why) => Err(why),
             };
             forge::FindingReply { project, number, area: None, result, more, landing }
@@ -91,7 +93,7 @@ pub(crate) fn call(
             return;
         }
         FindingCall::Show { number } => {
-            let finding = findings::read(domain, project, number);
+            let finding = findings::read_by(domain, env, project, number, by);
             host_route::read(
                 domain,
                 to,
@@ -100,5 +102,5 @@ pub(crate) fn call(
             return;
         }
     };
-    decide_call(domain, &env.limits, decision, to, key, CallAnswer::Finding(Box::new(FindingToolAnswer::Write(reply))));
+    decide_call(domain, env, decision, to, key, CallAnswer::Finding(Box::new(FindingToolAnswer::Write(reply))));
 }

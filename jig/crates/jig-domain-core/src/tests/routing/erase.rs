@@ -1,5 +1,6 @@
 //! Whole-task erasure decisions and store-page continuations.
 use crate::engine::store as engine_store;
+use crate::engine::{Peer, Request};
 use crate::{
     routing::task::erase::{Select, scan},
     tests::*,
@@ -10,18 +11,17 @@ fn env(limits: &Limits) -> Env<Limits> {
     Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits }
 }
 
-fn start(core: &mut Core, limits: &Limits, project: u32) -> Queue<Request> {
+fn start(core: &mut Core, limits: &Limits, project: u32) -> Queue<Output> {
     let mut out = Queue::uncapped();
     scan(core, &env(limits), &mut out, Select::Project(project));
     out
 }
 
-fn load(out: &Queue<Request>) -> (Token, crate::reads::Range) {
+fn load(out: &Queue<Output>) -> (Token, crate::reads::Range) {
     let mut found = None;
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) =
-                held.as_ref()
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held
         {
             assert!(found.is_none(), "one next page");
             found = Some((*load, range.as_ref().clone()));
@@ -33,10 +33,10 @@ fn load(out: &Queue<Request>) -> (Token, crate::reads::Range) {
 fn page(
     core: &mut Core,
     limits: &Limits,
-    previous: &Queue<Request>,
+    previous: &Queue<Output>,
     values: Box<[Record]>,
     next: Option<Key>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let (load, _) = load(previous);
     core.reclaim();
     let mut rows = List::with_capacity(u32::try_from(values.len()).unwrap());
@@ -56,23 +56,23 @@ fn page(
     )
 }
 
-fn erases(out: &Queue<Request>) -> Box<[Key]> {
+fn erases(out: &Queue<Output>) -> Box<[Key]> {
     let mut keys = List::with_capacity(out.len());
     for request in out {
-        if let Request::Write(Write::Erase(key)) = request {
+        if let Output::Port(Request::Write(Write::Erase(key))) = request {
             keys.push(key.clone()).unwrap();
         }
     }
     keys.into_boxed()
 }
 
-fn unnamed(out: &Queue<Request>) -> Box<[(u16, u64)]> {
+fn unnamed(out: &Queue<Output>) -> Box<[(u16, u64)]> {
     let mut asks = List::with_capacity(out.len());
     for request in out {
-        if let Request::Ask {
-            connector,
-            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::Unname { task })),
-        } = request
+        if let Output::Port(Request::Ask(
+            contract::Connector(connector),
+            contract::Ask::Resources(contract::resources::Ask::Unname { task }),
+        )) = request
         {
             asks.push((*connector, *task)).unwrap();
         }
@@ -80,7 +80,7 @@ fn unnamed(out: &Queue<Request>) -> Box<[(u16, u64)]> {
     asks.into_boxed()
 }
 
-fn ended(core: &mut Core, limits: &Limits, record: tasks::TaskRecord) -> Queue<Request> {
+fn ended(core: &mut Core, limits: &Limits, record: tasks::TaskRecord) -> Queue<Output> {
     let out = start(core, limits, record.project);
     let (_, range) = load(&out);
     assert_eq!(range.scope, crate::reads::Scope::TaskSummaries);
@@ -93,7 +93,7 @@ fn ended(core: &mut Core, limits: &Limits, record: tasks::TaskRecord) -> Queue<R
     )
 }
 
-fn finish_rows(core: &mut Core, limits: &Limits, rows: &Queue<Request>) -> (Queue<Request>, Queue<Request>) {
+fn finish_rows(core: &mut Core, limits: &Limits, rows: &Queue<Output>) -> (Queue<Output>, Queue<Output>) {
     let cleanup = page(core, limits, rows, Box::new([]), None);
     for key in erases(&cleanup) {
         assert_ne!(key, Key::Tasks(tasks::Key::Ended(9)));
@@ -118,9 +118,9 @@ fn the_resource_connector_is_told_in_the_decision_that_erases_the_record() {
     assert!(!drops_history(&cleanup), "not before owner");
 }
 
-fn drops_history(out: &Queue<Request>) -> bool {
+fn drops_history(out: &Queue<Output>) -> bool {
     for request in out {
-        if let Request::Write(Write::DropHistory { task: 9 }) = request {
+        if let Output::Port(Request::Write(Write::DropHistory { task: 9 })) = request {
             return true;
         }
     }
@@ -152,7 +152,7 @@ fn retention_finishes_kept_and_forgotten_records_with_a_history_drop() {
         assert_eq!(erases(&last).contains(&Key::Tasks(tasks::Key::Summary(9))), whole);
         let mut summary = false;
         for request in &last {
-            if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Retention(row)))) = request {
+            if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Retention(row))))) = request {
                 summary |= row.stage == tasks::RetentionStage::Summary && row.number == 9;
             }
         }
@@ -247,7 +247,7 @@ fn an_ended_task_is_erased_whole_and_its_record_last() {
     }
     let mut dropped = false;
     for request in &cleanup {
-        if let Request::Write(Write::DropTranscript { task: 9 }) = request {
+        if let Output::Port(Request::Write(Write::DropTranscript { task: 9 })) = request {
             dropped = true;
         }
     }
@@ -423,17 +423,17 @@ fn an_erasure_can_load_and_retry_while_client_read_slots_are_full() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Party(crate::engine::party::In::Watch {
+            CoreEvent::Party(crate::engine::party::In::Watch {
                 watcher,
                 sign_in: 10,
                 subject: Watched::Task { task },
                 window: window(),
             }),
         );
-        let Request::Held(held) = &out[0] else {
+        let Output::Port(Request::Held(held)) = &out[0] else {
             panic!("client load");
         };
-        let Held::Store(_) = held.as_ref() else {
+        let Peer::Store(_) = held else {
             panic!("retained task load");
         };
     }

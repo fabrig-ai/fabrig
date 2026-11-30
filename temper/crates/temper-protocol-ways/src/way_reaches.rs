@@ -27,7 +27,9 @@ fn classes(file: &mut File, value: Value, narrows: u32, bound: &[u8]) -> Option<
             Some(raw) => class(file, raw, kind.name()).unwrap_or(Class::AskAway),
             None => Class::AskAway,
         };
-        items.push(Item { subject: Subject::Kind(kind), words: Box::default(), class }).expect("seven movable kinds");
+        items
+            .push(Item { subject: Subject::Kind(kind), words: Box::default(), class, act: None })
+            .expect("seven movable kinds");
     }
     if let Some(raw) = file.value(table, b"narrow")
         && let Some(array) = file.bounded(raw, b"narrow", bound, 0, narrows, true)
@@ -55,7 +57,7 @@ fn narrow(file: &mut File, value: Value) -> Option<Item> {
     if let Some(raw) = file.required(table, b"class", at) {
         found = class(file, raw, b"class");
     }
-    Some(Item { subject: Subject::Kind(kind?), words: words?, class: found? })
+    Some(Item { subject: Subject::Kind(kind?), words: words?, class: found?, act: None })
 }
 
 fn read_kind(file: &mut File, table: Table, at: u32) -> Option<Kind> {

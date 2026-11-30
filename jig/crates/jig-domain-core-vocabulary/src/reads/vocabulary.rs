@@ -194,6 +194,17 @@ pub enum Read {
     Revision {
         number: u32,
     },
+    /// Project-scoped settings metadata, requested in process by an application for a party.
+    RevisionMetadata {
+        project: u32,
+        number: u32,
+    },
+    /// Project-scoped settings proposal, requested in process by an application for a party.
+    ProjectProposal {
+        project: u32,
+        proposer: Proposer,
+        number: u64,
+    },
     Revisions {
         before: Option<u32>,
     },

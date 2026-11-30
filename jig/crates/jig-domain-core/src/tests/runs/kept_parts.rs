@@ -1,5 +1,6 @@
 //! Parts stay opaque between turns until a committed turn makes them moot
 //! (jig/docs/design/domain/engine/executors-transcripts.md, 1).
+use crate::engine::Request;
 use crate::tests::*;
 
 const TASK: u64 = 1;
@@ -37,8 +38,9 @@ fn a_part_is_written_before_acknowledgement_and_a_copy_only_acknowledged() {
     assert_eq!(core.transcript_bytes(), 6, "kept opaque bodies hold transcript room");
     let skipped = part(2, 3, 1, 0, 0, b"gap");
     let mut out = core.keep_part(skipped.clone());
-    let Some(Request::Now(now)) = out.pop() else { panic!("a gap retries before advancing the prefix") };
-    let Now::PartBusy { key } = *now else { panic!("part gap is busy") };
+    let Some(Output::Host(HostWork::PartBusy { key })) = out.pop() else {
+        panic!("a gap retries before advancing the prefix")
+    };
     assert_eq!(key, skipped.key);
     assert!(!core.kept_parts.contains_key(&skipped.key));
     core.retire_parts(TASK, None, &mut Queue::uncapped());
@@ -82,8 +84,9 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
     let refill = part(2, 3, 3, 0, 0, b"refill");
     kept(core.keep_part(refill.clone()), &refill);
     let mut replay = route_accepted_turn(&mut core, &env, tasks::Accepted::Already, record.clone());
-    let Some(Request::Held(held)) = replay.pop() else { panic!("replayed turn is only acknowledged") };
-    let Held::TaskTurnKept { task, attempt, turn } = *held else { panic!("turn acknowledgement") };
+    let Some(Output::Host(HostWork::TaskTurnKept { task, attempt, turn })) = replay.pop() else {
+        panic!("replayed turn is only acknowledged")
+    };
     assert_eq!((task, attempt, turn), (record.task, record.attempt, record.turn));
     assert!(replay.is_empty(), "replayed turn writes nothing");
 
@@ -93,10 +96,10 @@ fn committing_a_turn_retires_earlier_attempts_and_its_prefix_but_not_later_parts
     assert!(core.kept_parts.is_empty());
 }
 
-fn assert_erased_parts(out: &Queue<Request>, expected: &[crate::PartKey]) {
+fn assert_erased_parts(out: &Queue<Output>, expected: &[crate::PartKey]) {
     let mut keys = expected.iter();
     for request in out {
-        if let Request::Write(Write::Erase(Key::Core(CoreKey::Part(key)))) = request {
+        if let Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Part(key))))) = request {
             assert_eq!(keys.next(), Some(key));
         }
     }
@@ -188,11 +191,11 @@ fn a_full_part_room_drops_the_tasks_parts_and_acknowledges_without_blocking() {
 
     let next = part(2, 2, 1, 3, 4, b"result");
     let mut out = core.keep_part(next.clone());
-    let Some(Request::Write(Write::Erase(Key::Core(CoreKey::Part(erased))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Part(erased)))))) = out.pop() else {
         panic!("the task's kept parts go")
     };
     assert_eq!(erased, mine.key);
-    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
         panic!("the acknowledged prefix still advances")
     };
     assert_eq!(proof.kept_part, next.key.number);
@@ -205,12 +208,12 @@ fn a_full_part_room_drops_the_tasks_parts_and_acknowledges_without_blocking() {
     kept(core.keep_part(after.clone()), &after);
 }
 
-fn kept(mut out: Queue<Request>, row: &PartRecord) {
-    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::Part(saved))))) = out.pop() else {
+fn kept(mut out: Queue<Output>, row: &PartRecord) {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Part(saved)))))) = out.pop() else {
         panic!("part write before acknowledgement")
     };
     assert_eq!(&saved, row);
-    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof))))) = out.pop() else {
+    let Some(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof)))))) = out.pop() else {
         panic!("kept prefix write")
     };
     assert_eq!(proof.kept_part, row.key.number);
@@ -218,8 +221,7 @@ fn kept(mut out: Queue<Request>, row: &PartRecord) {
     assert!(out.is_empty(), "keeping a part writes only its record and prefix before acknowledging");
 }
 
-fn ack(request: Option<Request>, expected: crate::PartKey) {
-    let Some(Request::Held(held)) = request else { panic!("held acknowledgement") };
-    let Held::TaskPartKept { key } = *held else { panic!("part acknowledgement") };
+fn ack(request: Option<Output>, expected: crate::PartKey) {
+    let Some(Output::Host(HostWork::TaskPartKept { key })) = request else { panic!("held part acknowledgement") };
     assert_eq!(key, expected);
 }

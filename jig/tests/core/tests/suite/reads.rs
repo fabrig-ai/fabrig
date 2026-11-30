@@ -14,6 +14,7 @@ use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::length::len_u64;
 use smith_channel::Record;
 
@@ -294,7 +295,7 @@ fn a_read_whose_sign_in_ends_while_it_loads_is_signed_out() {
 }
 
 fn end_sign_in(world: &mut jig_core_world::world::World) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignOut {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::SignOut {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(80_000)),
         sign_in: world.sign_in.expect("original sign-in"),
     })));
@@ -319,7 +320,7 @@ fn message(
         None,
     ));
     match world.answers.last() {
-        Some((_, _, core::CallPart::Sent { message })) => *message,
+        Some((_, _, core::CallPart::Sent { message, deferred: false })) => *message,
         other => panic!("message admitted: {other:?}"),
     }
 }
@@ -386,7 +387,14 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
 fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     let mut world = world(792);
     let task = chat_task(&world);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     request(
         &mut world,
@@ -430,7 +438,14 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let task = chat_task(&world);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Resources(jig_domain_contract::resources::Up::Hold {
+            task,
+            why: tasks::Hold::Stalled,
+            source: None,
+        }),
+    )));
     world.end(tasks::End::Parked, 0);
     let first = inbox_needs(&mut world, 983, reads::Group::Escalations);
     let [first] = first.as_slice() else { panic!("one escalation") };
@@ -542,8 +557,10 @@ fn question_world_with_text_bound(
     question_world_with_switch(seed, bound, text, false)
 }
 
-fn enable_person_answers(domain: &mut root::Domain) {
-    domain.core_mut().person_answers();
+fn restart_with_person_answers(world: &mut jig_core_world::world::World, seed: u64) {
+    let (mut configuration, _) = jig_core_world::faults::plan_fixture(seed);
+    configuration.core.person_answers = true;
+    world.restart_with(configuration);
 }
 
 fn question_world_with_switch(
@@ -563,7 +580,8 @@ fn question_world_with_obligation(
     asks: bool,
     party_wait: Option<skein_lib::Duration>,
 ) -> (jig_core_world::world::World, u64) {
-    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    configuration.core.person_answers = enabled;
     if let Some(party_wait) = party_wait {
         limits.core.waits.party = party_wait;
     }
@@ -575,22 +593,12 @@ fn question_world_with_obligation(
         limits.core.tasks.run_inbox = bound;
     }
     jig_core_world::peers::journal(&mut limits);
-    let mut world = if enabled {
-        jig_core_world::world::World::new(Setup {
-            seed,
-            configuration: Some(configuration),
-            limits,
-            startup: Some(enable_person_answers),
-            ..Setup::default()
-        })
-    } else {
-        jig_core_world::world::World::new(Setup {
-            seed,
-            configuration: Some(configuration),
-            limits,
-            ..Setup::default()
-        })
-    };
+    let mut world = jig_core_world::world::World::new(Setup {
+        seed,
+        configuration: Some(configuration),
+        limits,
+        ..Setup::default()
+    });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let parent = chat_task(&world);
     let mut authority = world.assigned.as_ref().expect("parent").run.authority.clone();
@@ -935,7 +943,7 @@ fn the_persons_answer_reaches_the_asking_task() {
     take_message(&mut world, director, 1, question);
     finish_chat(&mut world, delegate);
     assert_eq!(jig_core_world::fixtures::live_row(&world, delegate).questions.len(), 1);
-    world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
+    restart_with_person_answers(&mut world, seed);
     request(
         &mut world,
         99,
@@ -1015,7 +1023,7 @@ fn an_inbox_reads_and_watches_the_questions_current_party_wait() {
 fn project_inbox(world: &mut jig_core_world::world::World) -> documents::Inbox {
     let env = world.env();
     let documents::Document::Inbox(inbox) = documents::make(
-        world.domain.core_mut(),
+        domain_test::core_mut(&mut world.domain),
         &env.limits.core,
         1,
         &documents::Subject::Inbox { party: 1, project: Some(1), parts: skein_lib::List::with_capacity(0) },
@@ -1091,7 +1099,8 @@ fn inbox_needs(
 #[test]
 fn a_question_to_a_persons_tracked_task_is_the_tasks_to_answer() {
     let seed = 815;
-    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    let (mut configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    configuration.core.person_answers = true;
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(&creating, 1, 0, b"coordinate work".as_slice().into());
     let project = intent.project();
@@ -1111,7 +1120,6 @@ fn a_question_to_a_persons_tracked_task_is_the_tasks_to_answer() {
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
         )),
-        startup: Some(enable_person_answers),
         ..Setup::default()
     });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
@@ -1182,7 +1190,7 @@ fn application_answer(
         .core()
         .run_answer(key, reply_to, asker, question, APPLICATION_ANSWER.into())
         .expect("live call task");
-    world.send(root::Event::Engine(core::engine::In::Hosting(event)));
+    world.send(root::Event::Engine(core::Event::Hosting(event)));
     let (_, answered, part) = world.answers.last().expect("named call answer");
     assert_eq!(*answered, key);
     part.clone()
@@ -1202,8 +1210,19 @@ fn an_application_answers_as_the_conversation_even_across_restart() {
     let needs = inbox_needs(&mut world, 991, reads::Group::Questions);
     assert!(needs.iter().any(|entry| entry.object == documents::InboxObject::Question { message: question }));
     let key = run_key(&world, director, 2);
-    assert!(world.domain.core_mut().reserve_connector_call(key));
-    let core::CallPart::Sent { message } = application_answer(&mut world, key, delegate, question) else {
+    let env = world.env();
+    let connector = jig::Connector(1);
+    let request = skein_lib::Token::new(51_000);
+    let event = core::Event::Connector(connector, jig::Up::Requests(jig::requests::Up::Reserve { request, key }));
+    let mut out = skein_lib::Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(env.limits.core), event, &mut out);
+    assert!(matches!(
+        out.pop(),
+        Some(core::Request::Ask(source, jig::Ask::Requests(jig::requests::Ask::Reserved { request: got, reserved: true })))
+        if source == connector && got == request
+    ));
+    let core::CallPart::Sent { message, deferred: false } = application_answer(&mut world, key, delegate, question)
+    else {
         panic!("application answer: {:?}", world.answers.last());
     };
     assert!(live_task(&world, delegate).questions.is_empty());
@@ -1217,7 +1236,7 @@ fn an_application_answers_as_the_conversation_even_across_restart() {
         tasks::MessageKind::QuestionAnswered { .. } | tasks::MessageKind::PassedAnswer { .. }
     )));
 
-    world.restart_with_startup(jig_core_world::faults::plan_fixture(SEED).0, enable_person_answers);
+    restart_with_person_answers(&mut world, SEED);
     assert_eq!(inbox_needs(&mut world, 992, reads::Group::Questions), []);
     let resolution = live_task(&world, director).question_lines[0].resolution.as_ref().expect("retained resolution");
     assert_eq!(resolution.by, tasks::QuestionAnswerer::Task(director));
@@ -1300,7 +1319,8 @@ fn with_the_switch_off_the_application_uses_the_ordinary_answer() {
     let delegate = chat_task(&world);
     let question = task_only_question(&mut world, director, delegate);
     let key = run_key(&world, delegate, 1);
-    let core::CallPart::Sent { message } = application_answer(&mut world, key, director, question) else {
+    let core::CallPart::Sent { message, deferred: false } = application_answer(&mut world, key, director, question)
+    else {
         panic!("ordinary answer: {:?}", world.answers.last());
     };
     assert!(live_task(&world, director).inbox.iter().any(|word| word.number == message
@@ -1319,7 +1339,7 @@ fn enabling_direct_answers_accepts_an_open_relay_question_after_restart() {
         tasks::Party::Task(director)
     );
     // The application applies its startup setting to the replacement core.
-    world.restart_with_startup(jig_core_world::faults::plan_fixture(seed).0, enable_person_answers);
+    restart_with_person_answers(&mut world, seed);
     request(
         &mut world,
         100,

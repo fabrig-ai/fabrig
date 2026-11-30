@@ -3,6 +3,8 @@ use jig_domain_tasks::{self as tasks, Cancel, *};
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, task};
 use skein_lib::{Queue, ReplyTo, Token, Wall};
 
+mod deferrals;
+
 const REQUESTER: u64 = 1;
 const ASKER: u64 = 2;
 const QUESTION: u64 = 1;
@@ -162,9 +164,8 @@ fn a_question_through_a_person_task_keeps_nothing() {
     assert!(matches!(world.record(ASKER).phase, Phase::Closing(_)));
 }
 
-fn moved() -> World {
-    let mut world = parked();
-    response(&mut world, |reply_to| Event::Move {
+fn move_asker(world: &mut World) {
+    response(world, |reply_to| Event::Move {
         operation: tasks::Move { task: ASKER, reason: Box::new([]) },
         reply_to,
         person: PERSON,
@@ -173,12 +174,19 @@ fn moved() -> World {
         period_budget: 10_000,
     });
     world.restart();
+}
+
+fn moved() -> World {
+    let mut world = parked();
+    move_asker(&mut world);
     world
 }
 
 #[test]
 fn a_moved_asker_carries_its_open_question_to_its_new_requester() {
-    let mut world = moved();
+    let mut world = parked();
+    deferrals::defer_pair(&mut world);
+    move_asker(&mut world);
     let row = world.record(ASKER);
     assert_eq!(row.requester, PERSON_PARTY);
     assert_eq!(row.phase, Phase::Active(Active::Idle));
@@ -187,6 +195,9 @@ fn a_moved_asker_carries_its_open_question_to_its_new_requester() {
     assert_eq!(credit.answerer, PERSON_PARTY);
     assert_eq!(credit.asked, PERSON_PARTY);
     assert_eq!(row.question_lines[0].line, credit.line);
+    assert_eq!(row.question_lines[0].holding, None);
+    assert_eq!(credit.offer, None);
+    assert!(world.record(REQUESTER).subscriptions.is_empty());
     assert!(matches!(&world.records[&Key::Activity { task: ASKER, position: credit.line }],
         Stored::Activity(ActivityLine { line: Line::Words { message: QUESTION, words, .. }, .. })
             if words.as_ref() == b"proceed?"));
@@ -719,83 +730,91 @@ fn read_and_park_requester(world: &mut World, attempt: u64) {
 
 fn read_and_park(world: &mut World, task: u64, attempt: u64) {
     world.claim(task, attempt);
-    read_inbox(world, task, attempt);
+    read_run_inbox(world, task, attempt);
     world.terminal(task, End::Parked);
 }
 
+fn read_run_inbox(world: &mut World, task: u64, attempt: u64) {
+    let context = world.run_context(task);
+    if let Some(word) = context.inbox.last() {
+        let read = Some(word.number);
+        assert_eq!(
+            response(world, |reply_to| Event::Turn {
+                reply_to,
+                task,
+                attempt,
+                turn: 1,
+                read,
+                offered: read,
+                refused: Box::new([]),
+                outstanding: context.inbox.iter().map(|word| word.number).collect(),
+                cumulative: 0,
+            }),
+            Reply::Turn(Accepted::New)
+        );
+    }
+}
+
 #[test]
-fn a_read_question_left_open_wakes_the_requester_without_a_notice() {
+fn a_read_question_left_open_reminds_its_holder_once() {
     let mut world = parked();
     let last = world.record(REQUESTER).last_message;
     read_and_park_requester(&mut world, ATTEMPT);
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).last_message, last);
-    assert!(world.record(REQUESTER).inbox.is_empty());
-    assert_eq!(world.record(REQUESTER).tries.run, 1);
-    assert!(world.contexts[&REQUESTER].reasons.contains(Reasons::QUESTION));
+    let context = &world.contexts[&REQUESTER];
+    let reminder = context
+        .inbox
+        .iter()
+        .find(|word| word.kind == MessageKind::QuestionReminder { question: QUESTION })
+        .expect("one reminder for the question taken by the fence");
+    assert!(reminder.number > last);
+    assert_eq!(reminder.from, Party::Task(ASKER));
+    assert_eq!(reminder.words.as_ref(), b"Question 1 is still open: answer it, or defer it naming what you wait for.");
+    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert!(context.reasons.contains(Reasons::QUESTION));
+    read_and_park_requester(&mut world, ATTEMPT + 1);
+    assert_idle_without_tries(&world, REQUESTER);
+    assert!(world.record(REQUESTER).question_lines[0].answer.is_none());
+    assert!(world.run_context(REQUESTER).inbox.is_empty());
 }
 
 #[test]
-fn repeated_parks_with_an_open_question_hold_and_release_counts_again() {
+fn an_untaken_reminder_wakes_again_with_its_number_after_restore() {
     let mut world = parked();
-    let attempts = u64::from(world.env.limits.retries.run.retries) + 1;
-    for attempt in 1..=attempts {
-        read_and_park_requester(&mut world, attempt);
-        assert_eq!(u64::from(world.record(REQUESTER).tries.run), attempt);
-        if attempt < attempts {
-            assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-            world.restart();
-        }
-    }
-    let row = world.record(REQUESTER);
-    let Phase::Held { why: Hold::Failures(Class::Run), source: Some(source), .. } = &row.phase else {
-        panic!("question exhaustion holds, never fails: {:?}", row.phase)
-    };
-    assert_eq!(
-        source.as_ref(),
-        &HoldSource::Preparation { words: b"Task 2's question 1 is still open: proceed?".as_slice().into() }
-    );
-    assert!(matches!(world.record(ASKER).phase, Phase::Active(_)));
-    assert_eq!(
-        response(&mut world, |reply_to| Event::Release {
-            reply_to,
-            by: PERSON_PARTY,
-            operation: Release { task: REQUESTER, again: None, message: None },
-        }),
-        Reply::Done
-    );
-    read_and_park_requester(&mut world, attempts + 1);
-    assert_eq!(world.record(REQUESTER).tries.run, 1);
-    assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
+    read_and_park_requester(&mut world, ATTEMPT);
+    let number = assert_reminder(&world, REQUESTER, QUESTION);
+    world.claim(REQUESTER, ATTEMPT + 1);
+    world.terminal(REQUESTER, End::Parked);
+    assert_eq!(assert_reminder(&world, REQUESTER, QUESTION), number);
+    world.restart();
+    assert_eq!(assert_reminder(&world, REQUESTER, QUESTION), number);
+    read_and_park_requester(&mut world, ATTEMPT + 2);
+    assert_idle_without_tries(&world, REQUESTER);
+    let holding = world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap();
+    assert!(holding.seen && holding.reminded && holding.reminder.is_none());
+    world.restart();
+    assert_idle_without_tries(&world, REQUESTER);
+    assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, number + 1, MessageKind::Words), Reply::Done);
+    read_and_park_requester(&mut world, ATTEMPT + 3);
+    assert_idle_without_tries(&world, REQUESTER);
 }
 
 #[test]
-fn a_question_hold_keeps_only_the_first_line_at_a_utf8_edge() {
-    let prefix = "Task 2's question 1 is still open: ";
-    let long = format!("{}\nnot the first line", "é".repeat(100));
-    let expected = format!("{prefix}{}", "é".repeat((128 - prefix.len()) / "é".len()));
-    for (words, expected) in
-        [(long.as_str(), expected.as_str()), ("short\nlater", "Task 2's question 1 is still open: short")]
-    {
-        let limits = Limits {
-            message_bytes: 256,
-            inbox_bytes: 1024,
-            retries: Retries { run: Retry { retries: 0, ..LIMITS.retries.run }, ..LIMITS.retries },
-            ..LIMITS
-        };
-        let mut world = pair_with_limits(false, &limits);
-        assert_eq!(
-            message_words(&mut world, Party::Task(ASKER), REQUESTER, QUESTION, MessageKind::Question, words.as_bytes()),
-            Reply::Done
-        );
-        world.terminal(ASKER, End::Parked);
-        read_and_park_requester(&mut world, ATTEMPT);
-        let Phase::Held { source: Some(source), .. } = &world.record(REQUESTER).phase else {
-            panic!("held with question words")
-        };
-        assert_eq!(source.as_ref(), &HoldSource::Preparation { words: expected.as_bytes().into() });
-        assert!(expected.len() <= 128);
+fn several_seen_questions_share_one_reminder_activation() {
+    let mut world = pair_with_limits(false, &Limits { inbox_bytes: 2048, ..LIMITS });
+    for question in [QUESTION, LATER_QUESTION] {
+        assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, question, MessageKind::Question), Reply::Done);
     }
+    world.terminal(ASKER, End::Parked);
+    let activations = world.activations(REQUESTER);
+    read_and_park_requester(&mut world, ATTEMPT);
+    assert_eq!(world.activations(REQUESTER), activations + 1);
+    let first = assert_reminder(&world, REQUESTER, QUESTION);
+    let other = assert_reminder(&world, REQUESTER, LATER_QUESTION);
+    assert!(LATER_QUESTION < first && first < other);
+    assert_eq!(world.contexts[&REQUESTER].inbox.len(), 2, "the activation sees both entries");
+    read_and_park_requester(&mut world, ATTEMPT + 1);
+    assert_idle_without_tries(&world, REQUESTER);
 }
 
 /// A live wake leaves every read question open, without an extra wake for a newer one.
@@ -900,26 +919,17 @@ fn two_trees(tree_tasks: u32) -> World {
 }
 
 #[test]
-fn only_the_park_that_closes_a_circle_of_two_trees_spends_tries() {
+fn each_side_of_a_parked_circle_is_reminded_once_in_turn() {
     let mut world = two_trees(4);
-    let last = u64::from(world.env.limits.retries.run.retries) + 1;
-    for attempt in 1..=last {
-        read_and_park(&mut world, G2, attempt);
-        assert_eq!(u64::from(world.record(G2).tries.run), attempt);
-        assert_idle_without_tries(&world, G1);
-        if attempt < last {
-            assert_eq!(world.record(G2).phase, Phase::Active(Active::Due));
-        }
-    }
-    let Phase::Held { why: Hold::Failures(Class::Run), source: Some(source), .. } = &world.record(G2).phase else {
-        panic!("the park that closes the circle is held")
-    };
-    assert_eq!(
-        source.as_ref(),
-        &HoldSource::Preparation {
-            words: b"Task 4's question 2 is still open, through tasks 3 (question 1), 1: proceed?".as_slice().into(),
-        }
-    );
+    read_and_park(&mut world, G2, ATTEMPT);
+    assert_reminder(&world, G2, 2);
+    assert_idle_without_tries(&world, G1);
+    read_and_park(&mut world, G2, ATTEMPT + 1);
+    assert_idle_without_tries(&world, G2);
+    assert_reminder(&world, G1, 1);
+    read_and_park(&mut world, G1, ATTEMPT + 1);
+    assert_idle_without_tries(&world, G1);
+    assert_idle_without_tries(&world, G2);
 }
 
 #[test]
@@ -972,19 +982,27 @@ fn goal_waits_for_a_live_asker() -> World {
     world
 }
 
-fn assert_first_stuck_wake(world: &World) {
-    let goal = world.record(REQUESTER);
-    assert_eq!(goal.phase, Phase::Active(Active::Due));
-    assert_eq!(goal.tries.run, 1);
-    assert!(goal.inbox.is_empty(), "no new message numbered");
-    assert!(world.contexts[&REQUESTER].reasons.contains(Reasons::QUESTION));
+fn assert_reminder(world: &World, holder: u64, question: u64) -> u64 {
+    let row = world.record(holder);
+    assert_eq!(row.phase, Phase::Active(Active::Due));
+    assert_eq!(row.tries, Tries::NONE);
+    assert!(row.inbox.is_empty(), "a reminder takes no task inbox room");
+    let context = &world.contexts[&holder];
+    assert!(context.reasons.contains(Reasons::QUESTION));
+    let mut entries = context.inbox.iter().filter(|word| word.kind == MessageKind::QuestionReminder { question });
+    let number = entries
+        .next()
+        .unwrap_or_else(|| panic!("one holding reminder for question {question}, got {:?}", context.inbox))
+        .number;
+    assert!(entries.next().is_none());
+    number
 }
 
 #[test]
 fn a_visited_asker_parking_wakes_the_goal_in_the_same_decision() {
     let mut world = goal_waits_for_a_live_asker();
     world.terminal(ASKER, End::Parked);
-    assert_first_stuck_wake(&world);
+    assert_reminder(&world, REQUESTER, QUESTION);
 }
 
 #[test]
@@ -998,30 +1016,22 @@ fn removing_the_only_live_watch_wakes_the_parked_goal() {
         response(&mut world, |reply_to| Event::Unsubscribe { reply_to, task: REQUESTER, subscription: 1 }),
         Reply::Done
     );
-    assert_first_stuck_wake(&world);
+    assert_reminder(&world, REQUESTER, QUESTION);
 }
 
 #[test]
-fn restore_judges_a_question_park_the_previous_rule_left_idle() {
+fn restore_infers_seen_when_the_old_inbox_lacks_the_question() {
     let mut world = goal_waits_for_a_live_asker();
-    let old_idle = world.records[&Key::Live(REQUESTER)].clone();
+    let Stored::Live(mut old_idle) = world.records[&Key::Live(REQUESTER)].clone() else { panic!("live goal") };
+    assert!(old_idle.inbox.is_empty());
+    old_idle.question_lines[0].holding = None;
     world.terminal(ASKER, End::Parked);
-    // Restore the coordinator's idle row from before the child parked, as a
-    // build that didn't recheck the watch would have left it.
-    world.records.insert(Key::Live(REQUESTER), old_idle);
+    world.records.insert(Key::Live(REQUESTER), Stored::Live(old_idle));
     world.restart();
-    assert_first_stuck_wake(&world);
-}
-
-#[test]
-fn a_long_stuck_chain_puts_names_before_the_line_and_cuts_at_a_character() {
-    let question = OpenQuestion { asker: 2, number: 5, line: 0 };
-    let chain = [StuckLink { task: 1234, question: Some(678) }, StuckLink { task: 150, question: None }];
-    let prefix = "Task 2's question 5 is still open, through tasks 1234 (question 678), 150: ";
-    let line = "é".repeat(100);
-    let expected = format!("{prefix}{}", "é".repeat((skein_lib::usize_of(REASON_BYTES) - prefix.len()) / "é".len()));
-    assert_eq!(open_question_reason(question, &chain, line.as_bytes()).as_ref(), expected.as_bytes());
-    assert!(expected.len() < skein_lib::usize_of(REASON_BYTES), "the bound splits the next character");
+    let number = assert_reminder(&world, REQUESTER, QUESTION);
+    assert!(world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap().seen);
+    world.restart();
+    assert_eq!(assert_reminder(&world, REQUESTER, QUESTION), number);
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1421,8 +1431,19 @@ const PASS_WORDS: &[u8] = b"proceed?";
 
 fn passed() -> World {
     let mut world = asked();
-    world.make(PERSON_PARTY, vec![task(COVERING_TASK, &[])]);
+    start_other_holder(&mut world, true);
+    pass_up(&mut world);
+    world
+}
+
+fn start_other_holder(world: &mut World, wakes_on_questions: bool) {
+    let mut holder = task(COVERING_TASK, &[]);
+    holder.wake.questions = wakes_on_questions;
+    world.make(PERSON_PARTY, vec![holder]);
     world.claim(COVERING_TASK, ATTEMPT);
+}
+
+fn pass_up(world: &mut World) {
     world.send(Event::PassQuestion {
         asker: ASKER,
         question: QUESTION,
@@ -1430,9 +1451,44 @@ fn passed() -> World {
             holder: EscalationHolder::Task(COVERING_TASK),
             since: Wall::EPOCH,
             relay: Some(QuestionRelay { entry: PASSED_ENTRY, words: PASS_WORDS.into() }),
+            holding: None,
+            context: None,
         },
     });
-    world
+}
+
+#[test]
+fn the_passed_up_holding_is_seen_and_reminded_at_the_new_holder_only() {
+    let mut world = goal_waits_for_a_live_asker();
+    start_other_holder(&mut world, true);
+    pass_up(&mut world);
+    world.terminal(ASKER, End::Parked);
+    assert_idle_without_tries(&world, REQUESTER);
+    read_run_inbox(&mut world, COVERING_TASK, ATTEMPT);
+    let offer = world.record(ASKER).questions[0].offer.as_ref().unwrap();
+    assert!(offer.holding.as_ref().unwrap().seen);
+    world.terminal(COVERING_TASK, End::Parked);
+    let reminder = assert_reminder(&world, COVERING_TASK, QUESTION);
+    assert!(reminder > PASSED_ENTRY);
+    assert_eq!(world.contexts[&COVERING_TASK].inbox.len(), 1, "no passed-up delivery after its fence");
+    read_and_park(&mut world, COVERING_TASK, ATTEMPT + 1);
+    assert_idle_without_tries(&world, COVERING_TASK);
+    assert_idle_without_tries(&world, REQUESTER);
+    assert_eq!(message(&mut world, PERSON_PARTY, COVERING_TASK, reminder + 1, MessageKind::Words), Reply::Done);
+    let context = &world.contexts[&COVERING_TASK];
+    assert_eq!(context.inbox.len(), 1, "only the unrelated word, not the question or its reminder");
+    assert!(context.reasons.contains(Reasons::QUESTION), "the open passed-up holding itself gives a reason");
+}
+
+#[test]
+fn a_passed_up_question_is_something_to_await_even_without_a_reminder() {
+    let mut world = asked();
+    start_other_holder(&mut world, false);
+    pass_up(&mut world);
+    read_run_inbox(&mut world, COVERING_TASK, ATTEMPT);
+    world.terminal(COVERING_TASK, End::Parked);
+    assert_idle_without_tries(&world, COVERING_TASK);
+    assert!(world.run_context(COVERING_TASK).inbox.is_empty());
 }
 
 #[test]
@@ -1462,4 +1518,103 @@ fn a_late_answer_names_the_first_writer_from_either_holder() {
             ))
         );
     }
+}
+
+#[test]
+fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
+    const ESCALATION: u64 = 10;
+    for holding_escalation in [false, true] {
+        let mut world = asked();
+        world.claim(REQUESTER, ATTEMPT);
+        let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
+        row.wake.words = WakeRule::Never;
+        row.question_lines[0].holding = Some(QuestionHolding {
+            seen: false,
+            reminder: None,
+            reminded: false,
+            deferral: Some(QuestionDeferral {
+                until: DeferUntil::At { at: Wall::from_nanos(1_000_000) },
+                words: b"wait for the result".as_slice().into(),
+                since: Wall::EPOCH,
+                attempt: 1,
+                condition: None,
+                met: None,
+            }),
+        });
+        if holding_escalation {
+            world.make(PERSON_PARTY, vec![task(COVERING_TASK, &[])]);
+            let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(COVERING_TASK)) else { panic!("live task") };
+            row.phase = Phase::Held { was: Was::Active(Active::Due), why: Hold::Deadline, source: None };
+            row.revisions.hold = 1;
+            row.escalation = Escalation::Waiting {
+                revision: 1,
+                holder: EscalationHolder::Task(REQUESTER),
+                entry: ESCALATION,
+                since: Wall::EPOCH,
+            };
+        }
+        world.restart();
+        world.terminal(REQUESTER, End::Parked);
+        assert_idle_without_tries(&world, REQUESTER);
+        assert_eq!(world.record(REQUESTER).inbox[0].number, QUESTION, "skipped, not taken");
+        message(&mut world, Party::Task(ASKER), REQUESTER, ESCALATION + 1, MessageKind::Words);
+        if holding_escalation {
+            assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due), "the unrelated word wakes");
+            assert!(world.contexts[&REQUESTER].reasons.contains(Reasons::WORDS));
+            assert!(!world.contexts[&REQUESTER].reasons.contains(Reasons::QUESTION));
+        } else {
+            assert_idle_without_tries(&world, REQUESTER);
+        }
+    }
+}
+
+#[test]
+fn a_walk_through_an_asker_follows_its_question_to_the_new_holder() {
+    let mut world = pair_with_limits(false, &Limits { inbox_bytes: 2048, ..LIMITS });
+    for question in [QUESTION, LATER_QUESTION] {
+        assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, question, MessageKind::Question), Reply::Done);
+    }
+    watch(&mut world, REQUESTER, 1, ASKER, true);
+    read_and_park_requester(&mut world, ATTEMPT);
+    start_other_holder(&mut world, false);
+    pass_up(&mut world);
+    world.terminal(ASKER, End::Parked);
+    assert_idle_without_tries(&world, REQUESTER);
+    read_run_inbox(&mut world, COVERING_TASK, ATTEMPT);
+    world.terminal(COVERING_TASK, End::Parked);
+    assert_reminder(&world, REQUESTER, LATER_QUESTION);
+    assert_eq!(world.contexts[&REQUESTER].inbox.len(), 1, "former holding is not reminded");
+}
+
+#[test]
+fn a_fence_taking_the_met_entry_ends_the_deferral() {
+    const MET: u64 = 10;
+    let mut world = goal_waits_for_a_live_asker();
+    let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
+    row.question_lines[0].holding.as_mut().unwrap().deferral = Some(QuestionDeferral {
+        until: DeferUntil::Task { task: ASKER },
+        words: b"need its report".as_slice().into(),
+        since: Wall::EPOCH,
+        attempt: 1,
+        condition: None,
+        met: None,
+    });
+    world.restart();
+    assert_idle_without_tries(&world, REQUESTER);
+    world.send(Event::HoldingEntries {
+        task: REQUESTER,
+        entries: Box::new([NumberedEntry {
+            entry: HoldingEntry { question: QUESTION, kind: HoldingEntryKind::Met },
+            number: MET,
+        }]),
+    });
+    let [entry] = world.contexts[&REQUESTER].inbox.as_ref() else { panic!("one met entry") };
+    assert_eq!(entry.number, MET);
+    assert_eq!(entry.from, Party::Task(ASKER));
+    assert_eq!(entry.kind, MessageKind::DeferralMet { question: QUESTION });
+    assert_eq!(entry.words.as_ref(), b"Your deferral of question 1 is met: task 2 has ended. You deferred it because need its report. Answer it, or defer it again.");
+    read_and_park_requester(&mut world, ATTEMPT + 1);
+    assert_idle_without_tries(&world, REQUESTER);
+    let holding = world.record(REQUESTER).question_lines[0].holding.as_ref().unwrap();
+    assert!(holding.seen && holding.deferral.is_none());
 }

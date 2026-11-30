@@ -1,4 +1,6 @@
 //! Entry-point checks for the reference journal and routes.
+
+use jig_domain_core::test_access;
 mod fixtures;
 mod host_tools;
 mod start;
@@ -161,33 +163,88 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
 
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::store;
+    use core::engine::{self, Peer, store};
+    use jig_domain_contract::{ops, requests::ApplicationScope};
     use jig_domain_notes as notes;
+    use jig_domain_people as people;
+    use skein_lib::ReplyTo;
 
     const PROJECT: u32 = 1;
     let (mut domain, env) = fixture();
-    let mut full = env.with(env.limits.core);
-    full.limits.load_slots = 0;
-    let mut blocked = Queue::uncapped();
-    crate::test_support::step_core_for_test(
-        &mut domain.engine,
-        &full,
-        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
-        &mut blocked,
+    step(&mut domain, &env, Event::Restart { pending: false });
+    settle(&mut domain, &env);
+    step(
+        &mut domain,
+        &env,
+        Event::Party(engine::party::In::SignIn {
+            reply_to: ReplyTo::new(Token::new(1)),
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
+                login: b"owner".as_slice().into(),
+                name: b"Owner".as_slice().into(),
+            },
+            held: None,
+            until: None,
+        }),
     );
-    assert!(blocked.is_empty(), "the notes page waits for load room");
-
-    let mut decision = domain.journal.decide();
-    let mut requests = Queue::uncapped();
-    requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
-    let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-    for request in resumed.into_boxed() {
-        requests.push(request);
+    let mut sign_in = None;
+    for output in settle(&mut domain, &env) {
+        if let Output::Party(engine::party::Out::Reply {
+            reply: people::Reply::SignedIn { sign_in: number, .. }, ..
+        }) = output
+        {
+            sign_in = Some(number);
+        }
     }
-    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
+    step(
+        &mut domain,
+        &env,
+        Event::Party(engine::party::In::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(2)),
+                    sign_in: sign_in.expect("project owner"),
+                    key: [2; 16],
+                },
+                ApplicationScope::Project(PROJECT),
+                ops::Op::RemoveProject { grace: None },
+            )),
+            carrying: None,
+            models: Box::new([]),
+        }),
+    );
+    crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Advance));
+    let mut scan = None;
+    let deletion = settle(&mut domain, &env);
+    for output in &deletion {
+        if let Output::Store(store::Out::Load { load, range: store::Range::Read(range) }) = output
+            && let core::reads::Scope::TaskSummaries = range.scope
+        {
+            assert!(scan.replace(*load).is_none(), "one task scan");
+        }
+    }
+    let Some(scan) = scan else { panic!("project deletion scans for ended tasks first: {deletion:?}") };
+
+    let mut full = env.with(env.limits);
+    full.limits.core.load_slots = 0;
+    step(
+        &mut domain,
+        &full,
+        Event::Store(Store::Engine(store::In::Loaded {
+            load: scan,
+            result: store::Answer::Rows(store::Rows::Read { rows: Box::new([]), next: None }),
+        })),
+    );
+    let blocked = settle(&mut domain, &full);
+    assert!(blocked.is_empty(), "the notes page waits for load room: {blocked:?}");
+
+    // The deletion's phase writes are already durable. Bracket only the resumed load.
+    let mut decision = domain.journal.decide();
     let mut out = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+    out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut out);
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
@@ -567,7 +624,7 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     step(
         &mut domain,
         &env,
-        Event::Engine(core::engine::In::Application(application::In::Period {
+        Event::Engine(core::Event::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
@@ -576,8 +633,8 @@ fn chat_attempt(unencodable: bool) -> (Domain, Env<Limits>, Box<[Output]>) {
     );
     settle(&mut domain, &env);
     for event in [
-        Event::Engine(core::engine::In::Account(accounts::Event::Want)),
-        Event::Engine(core::engine::In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        Event::Engine(core::Event::Account(accounts::Event::Want)),
+        Event::Engine(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -699,13 +756,16 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
     use jig_domain_people as people;
     use skein_lib::ReplyTo;
     let (mut domain, env) = fixture_with_commits(2);
-    domain.engine.core_mut().projects.push(1).expect("open fixture project");
+    test_access::core_mut(&mut domain.engine).projects.push(1).expect("open fixture project");
+    // Settle the root's initial header before staging the connector writes.
+    step(&mut domain, &env, Event::Store(Store::Engine(engine_store::In::Fill { bytes: 0 })));
+    assert!(settle(&mut domain, &env).is_empty());
     let identity = people::Identity {
         key: people::IdentityKey { provider: 0, subject: Box::from(*b"party") },
         login: Box::from(*b"party"),
         name: Box::from(*b"Party"),
     };
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     for record in [
         people::Stored::Person { number: 1, identity },
         people::Stored::SignIn { number: 10, person: 1, expires: Wall::from_nanos(Duration::from_secs(60).as_nanos()) },
@@ -714,14 +774,21 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Observer }]),
         },
     ] {
-        step(&mut domain, &env, Event::CoreForTest(core::Event::People(people::Event::Restore { record })));
-        let initial = settle(&mut domain, &env);
+        let mut initial = Queue::uncapped();
+        people::step(
+            &mut test_access::core_mut(&mut domain.engine).people,
+            &env.with(env.limits.core.people),
+            people::Event::Restore { record },
+            &mut initial,
+        );
         assert!(initial.is_empty(), "restore outputs: {initial:?}");
+        let initial = settle(&mut domain, &env);
+        assert!(initial.is_empty(), "restore root outputs: {initial:?}");
     }
     let people_env = env.with(env.limits.core.people);
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&people_env));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&people_env));
     assert!(take(&mut domain, &env).is_empty());
     let service = fixtures::service();
     step(
@@ -746,7 +813,8 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             service: service.clone(),
         })),
     );
-    assert!(take(&mut domain, &env).is_empty());
+    let health = take(&mut domain, &env);
+    assert!(health.is_empty(), "health outputs: {health:?}");
     step(
         &mut domain,
         &env,
@@ -915,7 +983,7 @@ fn stopping_ignores_the_starts_mark_continuations() {
     step(&mut domain, &env, Event::Restart { pending: false });
     let continuation =
         start::drive(&mut domain, &env, &mut skein_lib::Map::uncapped(), true).expect("the durable Wires continuation");
-    step(&mut domain, &env, Event::Engine(core::engine::In::Application(application::In::Stopping)));
+    step(&mut domain, &env, Event::Engine(core::Event::Application(application::In::Stopping)));
     settle(&mut domain, &env);
     for event in [start::switched(), Event::Released(Released::Resume(continuation))] {
         step(&mut domain, &env, event);
@@ -931,24 +999,30 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     use jig_domain_tasks as tasks;
     use skein_lib::ReplyTo;
     const CHAT: u64 = 1;
-    const SUBSCRIPTION: u64 = 77;
     const DUE: u64 = 10_000_000_000;
     const ONCE: usize = 1;
-    let (mut domain, mut env, _) = started_chat();
-    step(
-        &mut domain,
-        &env,
-        Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-            reads_project: false,
-            reply_to: ReplyTo::new(Token::new(SUBSCRIPTION)),
-            task: CHAT,
-            subscription: tasks::Subscription {
-                number: SUBSCRIPTION,
-                kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(DUE), period: None },
-            },
-        })),
-    );
+    let (mut domain, mut env, assignment) = started_chat();
+    let kind = tasks::SubscriptionKind::Timer { at: Wall::from_nanos(DUE), period: None };
+    let subscribe = domain
+        .engine
+        .core()
+        .run_act(
+            core::CallKey { task: CHAT, attempt: assignment.attempt.raw(), completion: 1, position: 0 },
+            ReplyTo::new(Token::new(77)),
+            jig_domain_contract::ops::Op::Subscribe { kind },
+            None,
+        )
+        .expect("assigned chat");
+    step(&mut domain, &env, Event::Engine(core::Event::Hosting(subscribe)));
     settle(&mut domain, &env);
+    let mut subscription = None;
+    let chat = domain.engine.core().tasks.task(CHAT).expect("live chat");
+    for sub in &chat.subscriptions {
+        if sub.kind == kind {
+            assert!(subscription.replace(sub.number).is_none(), "one timer");
+        }
+    }
+    let subscription = subscription.expect("timer subscribed");
     env.now = Time::from_nanos(DUE);
     env.wall = Wall::from_nanos(DUE);
     let mut commits = fill_to_watermark(&mut domain, &env);
@@ -964,7 +1038,9 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     let task = domain.engine.core().tasks.task(CHAT).expect("chat remains live");
     let mut fired = 0;
     for word in &task.inbox {
-        if let tasks::MessageKind::Timer { subscription: SUBSCRIPTION } = word.kind {
+        if let tasks::MessageKind::Timer { subscription: fired_subscription } = word.kind
+            && fired_subscription == subscription
+        {
             fired += 1;
         }
     }

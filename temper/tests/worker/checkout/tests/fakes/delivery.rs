@@ -8,7 +8,7 @@ use temper_worker_checkout_world::{
 };
 use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::{
-    invocation::Command,
+    invocation::{Command, SnapshotCheck},
     sequence::{self, Next},
 };
 
@@ -28,13 +28,20 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
         snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None }),
     };
     let mut next = sequence::first(&op);
-    for _ in 0..16 {
+    let mut check_merge = None;
+    for _ in 0..20 {
         next = match next {
-            Next::Run(command) => {
+            Next::Run(mut command) => {
+                if command == Command::Add
+                    && let Some(parents) = check_merge.take()
+                {
+                    command = Command::SnapshotCheck(SnapshotCheck::Stage { parents });
+                }
                 let answer = hosted::apply(scenario, &command);
                 sequence::after(&op, &command, answer.exit, &answer.stdout, &answer.stderr, 0, &LIMITS)
             }
-            Next::Snapshot { parent, merging } => {
+            Next::Snapshot { parent, merging, check } => {
+                check_merge = check;
                 let git::Op::Commit { parent: target, merging: second, always, .. } = &mut op else { unreachable!() };
                 if *target != parent {
                     *always = false;
@@ -43,7 +50,11 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
                 *second = merging;
                 Next::Run(if merging.is_some() { Command::Unmerged } else { Command::Add })
             }
-            Next::End(done) => return done,
+            Next::End(done) => {
+                let git = local::directory(&scenario.checkout, &scenario.at);
+                scenario.checkout.remove(&[git.as_slice(), b"/temper-scan"].concat());
+                return done;
+            }
             Next::ReadDocuments
             | Next::WriteDocuments { .. }
             | Next::Results { .. }

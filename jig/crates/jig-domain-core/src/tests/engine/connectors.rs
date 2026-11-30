@@ -1,15 +1,17 @@
 //! Connector port decisions (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
+mod entry_numbers;
 mod task_operations;
 
 use super::*;
 use crate::engine::Class;
-use crate::engine::{application, host::Assemble};
-use crate::{Held, engine::Peer};
+use crate::engine::{Peer, Request, hosts::HostWork};
+use crate::engine::{application, host::Assemble, store::Write};
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_contract::{
-    self as contract, Connector, Declaration, Released, Up, effects, lifecycle, parts, procedures, resources, topics,
+    self as contract, Connector, Declaration, Released, Up, effects, lifecycle, parts, procedures, requests, resources,
+    topics,
 };
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -53,13 +55,13 @@ fn port_twins() -> (Core, Engine, Env<Limits>) {
     let mut core = Core::new(config.clone(), &declarations(), &env.limits).expect("two declared connectors");
     let mut engine = Engine::new(config, &declarations(), &env.limits).expect("two declared connectors");
     fixtures::open_core(&mut core, &env);
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     (core, engine, env)
 }
 
-fn compare(core: &mut Core, engine: &Engine, env: &Env<Limits>, expected: Queue<Request>, actual: Queue<Out>) {
+fn compare(core: &mut Core, engine: &Engine, env: &Env<Limits>, expected: Queue<Output>, actual: Queue<Request>) {
     let mut expected_out = Queue::uncapped();
-    engine::append_to_core(core, env, expected, &mut expected_out);
+    engine::hosts::emit(core, env, expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
     assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
@@ -72,17 +74,17 @@ fn lifecycle_port() {
     let mut core_start = Core::new(config(SEED), &declarations(), &env.limits).unwrap();
     let mut startup = Queue::uncapped();
     let requests = crate::tests::finish_start(&mut core_start, &env);
-    engine::append_to_core(&mut core_start, &env, requests, &mut startup);
+    engine::hosts::emit(&mut core_start, &env, requests, &mut startup);
     let mut catch_up = List::with_capacity(2);
     while let Some(out) = startup.pop() {
-        if let Out::Ask(number, contract::Ask::Lifecycle(lifecycle::Ask::CatchUp)) = out {
+        if let Request::Ask(number, contract::Ask::Lifecycle(lifecycle::Ask::CatchUp)) = out {
             catch_up.push(number).expect("two configured connectors");
         }
     }
     assert_eq!(catch_up.as_slice(), [DECLARER, EMPTY]);
     for stage in [lifecycle::RestartStage::ReadAfresh, lifecycle::RestartStage::Settled] {
         core.catch_up_done(EMPTY.0, stage);
-        let input = In::Connector(EMPTY, Up::Lifecycle(lifecycle::Up::Done { stage }));
+        let input = Event::Connector(EMPTY, Up::Lifecycle(lifecycle::Up::Done { stage }));
         assert_eq!(engine::class(&input), Class::Taken);
         let mut out = Queue::uncapped();
         engine::step(&mut engine, &env, input, &mut out);
@@ -93,10 +95,80 @@ fn lifecycle_port() {
 }
 
 #[test]
-fn preflighted_collaborators_install_an_identity_and_its_project_role() {
-    use crate::effects::connector::AdoptedParty;
-    use crate::engine::store::Write;
+fn reservation_answers_in_the_step() {
+    let (_, mut engine, env) = port_twins();
+    let mut out = Queue::uncapped();
+    for expected in [true, false] {
+        let input = Event::Connector(DECLARER, Up::Requests(requests::Up::Reserve { request: OWNER, key: CALL }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Request::Ask(DECLARER, contract::Ask::Requests(requests::Ask::Reserved { request: OWNER, reserved }))) =
+            out.pop()
+        else {
+            panic!("the reservation answers its connector within the step: {out:?}");
+        };
+        assert_eq!(reserved, expected);
+        assert!(out.is_empty(), "a reservation produces no other outputs");
+        assert!(engine.core().call_pending(CALL));
+    }
+}
 
+#[test]
+fn connector_decision_notifies_then_saves_without_relay() {
+    let (core, limits) = crate::tests::claimed_call_room();
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let key = crate::tests::ROOM_CALL;
+    let part = crate::CallPart::Connector { connector: DECLARER.0 };
+    let input =
+        || Event::Hosting(engine::host::Hosting::ConnectorDecided { connector: DECLARER, key, part: part.clone() });
+    let mut out = Queue::uncapped();
+    assert_eq!(engine::class(&input()), Class::Taken);
+    engine::step(&mut engine, &env, input(), &mut out);
+    let Some(Request::Ask(DECLARER, contract::Ask::Requests(requests::Ask::Kept { key: kept }))) = out.pop() else {
+        panic!("the engine first notifies the connector: {out:?}");
+    };
+    let Some(Request::Write(Write::Save(crate::Record::Core(crate::CoreRecord::Call(row))))) = out.pop() else {
+        panic!("the engine then saves the core call: {out:?}");
+    };
+    assert_eq!((kept, row.key, &row.part, row.settled.as_ref()), (key, key, &part, None));
+    assert_eq!(engine.core().call_record(key), Some(row));
+    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert!(out.is_empty(), "the connector owns the relay");
+
+    engine::step(&mut engine, &env, input(), &mut out);
+    assert!(out.is_empty(), "a second decision for a kept call emits neither notice nor write");
+    assert_eq!(engine.core().counters.deployment.calls, 1);
+}
+
+#[test]
+fn adoption_preflight_refuses_with_only_a_notification() {
+    let (_, mut engine, env) = port_twins();
+    let mut out = Queue::uncapped();
+    let project = u32::MAX;
+    let parties =
+        Box::new([lifecycle::AdoptedParty { subject: b"collaborator".as_slice().into(), role: ops::Role::Member }]);
+    let input = Event::Connector(
+        DECLARER,
+        Up::Lifecycle(lifecycle::Up::Adopt { request: OWNER, project, provider: 0, parties }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(
+        DECLARER,
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopted {
+            request: OWNER,
+            outcome: Err(people::Outcome::Again(people::Again::Busy)),
+        }),
+    )) = out.pop()
+    else {
+        panic!("the refused adoption answers its connector with Again(Busy): {out:?}");
+    };
+    assert!(out.is_empty(), "a refused preflight produces no other outputs");
+}
+
+#[test]
+fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     const PROVIDER: u16 = 0;
     const SUBJECT: &[u8] = b"collaborator";
     const ROLE: ops::Role = ops::Role::Maintainer;
@@ -105,34 +177,44 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     core.counters.deployment.people = PERSON;
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let collaborators = engine
-        .core_mut()
-        .connector_adopt_parties(
-            &env.limits.people,
-            PROJECT,
-            PROVIDER,
-            Box::new([AdoptedParty { subject: SUBJECT.into(), role: ROLE }]),
-        )
-        .expect("room for one collaborator");
+    let mut out = Queue::uncapped();
+    let input = Event::Connector(
+        DECLARER,
+        Up::Lifecycle(lifecycle::Up::Adopt {
+            request: OWNER,
+            project: PROJECT,
+            provider: PROVIDER,
+            parties: Box::new([lifecycle::AdoptedParty { subject: SUBJECT.into(), role: ROLE }]),
+        }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(
+        DECLARER,
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopted { request: OWNER, outcome: Ok(collaborators) }),
+    )) = out.pop()
+    else {
+        panic!("preflight answers its connector with the numbered parties: {out:?}");
+    };
+    assert!(out.is_empty(), "preflight produces no other outputs");
     let [collaborator] = collaborators.as_ref() else { panic!("one preflighted collaborator") };
     let identity = collaborator.identity.clone();
     let person = collaborator.candidate;
     assert!(engine.core().people.identity(person).is_none(), "preflight reserves the person number only");
-    let event = Event::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
+    let event = CoreEvent::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
     let input =
-        In::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
+        Event::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
     assert_eq!(engine::class(&input) == Class::New, event.new_work());
     assert_eq!(engine::class(&input), Class::New);
 
-    let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
-    let Some(Out::Write(Write::Save(crate::Record::People(people::Stored::Person { number, identity: saved })))) =
+    let Some(Request::Write(Write::Save(crate::Record::People(people::Stored::Person { number, identity: saved })))) =
         out.pop()
     else {
         panic!("the decision first saves the missing identity: {out:?}");
     };
     assert_eq!((number, saved.key), (person, identity.clone()));
-    let Some(Out::Write(Write::Save(crate::Record::People(people::Stored::Roles { project: PROJECT, holdings })))) =
+    let Some(Request::Write(Write::Save(crate::Record::People(people::Stored::Roles { project: PROJECT, holdings })))) =
         out.pop()
     else {
         panic!("the decision saves the roster after the identity: {out:?}");
@@ -155,51 +237,76 @@ fn open_period(core: &mut Core, env: &Env<Limits>, project: u32) -> tasks::Funde
 }
 
 #[test]
-fn a_description_is_outstanding_until_its_owner_answers() {
+fn an_effect_owner_is_given_before_its_description_is_asked() {
     use crate::judgements::Subject;
     let (_, mut engine, env) = port_twins();
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     let funder = open_period(core, &env, PROJECT);
     let goal = crate::tests::new_row(core, TASK, funder, Some(1));
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([goal]));
     assert!(core.projections.contains_key(&TASK));
     drop(crate::finish_decision(core, &env));
-    let owner = core.effect_owner();
+    let mut out = Queue::uncapped();
+    let request = OWNER;
+    let input = Event::Connector(DECLARER, Up::Effects(effects::Up::Owner { request }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) =
+        out.pop()
+    else {
+        panic!("the owner is given within the step")
+    };
+    assert_eq!(echoed, request);
+    assert!(out.is_empty(), "only the owner notification");
+    assert!(engine.core().judgements.outstanding().is_none(), "the owner is not a judgement");
+
+    let start = Up::Effects(effects::Up::Start {
+        owner: Token::new(u64::MAX),
+        origin: effects::EffectOrigin::Projection { goal: TASK, entry: None },
+    });
+    engine::step(&mut engine, &env, Event::Connector(DECLARER, start), &mut out);
+    assert!(out.is_empty(), "starting with an unknown owner is ignored");
+
     let start = Up::Effects(effects::Up::Start {
         owner,
         origin: effects::EffectOrigin::Projection { goal: TASK, entry: None },
     });
-    let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Connector(DECLARER, start), &mut out);
-    let Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Describe { owner: asked }))) = out.pop() else {
+    engine::step(&mut engine, &env, Event::Connector(DECLARER, start), &mut out);
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Describe { owner: asked }))) = out.pop()
+    else {
         panic!("effect owner asked")
     };
     assert_eq!(asked, owner);
     assert!(out.is_empty());
 
-    engine::step(&mut engine, &env, In::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner: OWNER })), &mut out);
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner: OWNER })),
+        &mut out,
+    );
     assert!(out.is_empty(), "an unasked answer follows its normal route");
     // Pin the invariant without invoking the fail-stop on an incomplete decision.
     assert_eq!(engine.core().judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
 
-    engine::step(&mut engine, &env, In::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
+    engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
     assert!(engine.core().judgements.outstanding().is_none());
-    drop(crate::finish_decision(engine.core_mut(), &env));
+    engine::finish(&mut engine, &env, &mut out);
 }
 
 #[test]
 fn a_lines_operation_can_end_in_a_later_decision() {
     let (mut core, _, env) = port_twins();
     let mut asks = Queue::uncapped();
-    asks.push(crate::vocabulary::connector_ask(
-        DECLARER.0,
+    asks.push(Output::Port(Request::Ask(
+        DECLARER,
         contract::Ask::Parts(parts::Ask::Lines(parts::PartsAsk {
             token: OWNER,
             party: PERSON,
             kinds: List::with_capacity(0),
             rows: List::with_capacity(0),
         })),
-    ));
+    )));
     core.judgements.issued(&asks);
     assert_eq!(core.judgements.outstanding(), None, "a pending lines operation is not a judgement");
     drop(crate::finish_decision(&mut core, &env));
@@ -212,7 +319,7 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
     const FIRST_STEP: u64 = 1;
     for (parent_conversation, expected) in [(Some(true), Some(REQUESTER)), (Some(false), None), (None, None)] {
         let (_, mut engine, env) = port_twins();
-        let core = engine.core_mut();
+        let core = &mut engine.core;
         let period = open_period(core, &env, PROJECT);
         let (creator, funder) = match parent_conversation {
             Some(conversation) => {
@@ -231,7 +338,7 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
         engine::fire(&mut engine, &env, Timer::Activate, &mut out);
         let mut start = None;
         while let Some(output) = out.pop() {
-            if let Out::Ask(DECLARER, contract::Ask::Procedures(ask @ procedures::Ask::Start { .. })) = output {
+            if let Request::Ask(DECLARER, contract::Ask::Procedures(ask @ procedures::Ask::Start { .. })) = output {
                 assert!(start.replace(ask).is_none(), "one procedure start");
             }
         }
@@ -249,7 +356,7 @@ fn a_kept_effect_names_its_tasks_project() {
     const OTHER_PROJECT: u32 = 3;
     const TRACKED: u32 = 1;
     let (mut engine, env) = engine_with_effect_grant(OTHER_PROJECT);
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     let funder = open_period(core, &env, OTHER_PROJECT);
     let mut goal = crate::tests::new_row(core, TASK, funder, Some(TRACKED));
     goal.project = OTHER_PROJECT;
@@ -257,18 +364,18 @@ fn a_kept_effect_names_its_tasks_project() {
     let owner = core.effect_owner();
     let mut out = Queue::uncapped();
     let start = effects::Up::Start { owner, origin: effects::EffectOrigin::Projection { goal: TASK, entry: None } };
-    engine::step(&mut engine, &env, In::Connector(DECLARER, Up::Effects(start)), &mut out);
+    engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(start)), &mut out);
     let description = Box::new(effects::EffectDescription { connector: DECLARER.0, purpose: ENTRY, effect: effect() });
     out = Queue::uncapped();
     engine::step(
         &mut engine,
         &env,
-        In::Connector(DECLARER, Up::Effects(effects::Up::Described { owner, description })),
+        Event::Connector(DECLARER, Up::Effects(effects::Up::Described { owner, description })),
         &mut out,
     );
     let mut kept = None;
     for output in &out {
-        if let Out::Ask(DECLARER, contract::Ask::Effects(keep @ effects::Ask::Keep { task: TASK, .. })) = output {
+        if let Request::Ask(DECLARER, contract::Ask::Effects(keep @ effects::Ask::Keep { task: TASK, .. })) = output {
             assert!(kept.replace(keep).is_none(), "one effect kept");
         }
     }
@@ -277,7 +384,7 @@ fn a_kept_effect_names_its_tasks_project() {
     };
     assert_eq!(*kept_owner, owner);
     assert_eq!(*project, Some(OTHER_PROJECT));
-    drop(crate::finish_decision(engine.core_mut(), &env));
+    drop(crate::finish_decision(&mut engine.core, &env));
 }
 
 fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
@@ -302,7 +409,7 @@ fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
         config.seed_projects = Box::new([config.seed_projects[0].clone(), other]);
     }
     let mut engine = Engine::new(config, &declarations(), &env.limits).expect("connector with a grant");
-    fixtures::open_core(engine.core_mut(), &env);
+    fixtures::open_core(&mut engine.core, &env);
     (engine, env)
 }
 
@@ -324,16 +431,16 @@ fn held_connector_outputs_reach_the_port_in_order() {
     let (_, mut engine, env) = port_twins();
     let outcome = people::Outcome::Again(people::Again::NotReady);
     let mut requests = Queue::uncapped();
-    requests.push(Request::Held(Box::new(Held::Connector(DECLARER, Released::Make { entry: ENTRY }))));
-    requests.push(Request::Held(Box::new(Held::Connector(
+    requests.push(Output::Port(Request::Held(Peer::Connector(DECLARER, Released::Make { entry: ENTRY }))));
+    requests.push(Output::Port(Request::Held(Peer::Connector(
         EMPTY,
         Released::Answered { key: KEY, outcome: outcome.clone() },
     ))));
     let mut out = Queue::uncapped();
-    engine::append(&mut engine, &env, requests, &mut out);
-    let Some(Out::Held(Peer::Connector(number, make))) = out.pop() else { panic!("held make") };
+    engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
+    let Some(Request::Held(Peer::Connector(number, make))) = out.pop() else { panic!("held make") };
     assert_eq!((number, &make), (DECLARER, &Released::Make { entry: ENTRY }));
-    let Some(Out::Held(Peer::Connector(number, reply))) = out.pop() else { panic!("held act reply") };
+    let Some(Request::Held(Peer::Connector(number, reply))) = out.pop() else { panic!("held act reply") };
     assert_eq!((number, &reply), (EMPTY, &Released::Answered { key: KEY, outcome: outcome.clone() }));
     assert!(out.is_empty());
 }
@@ -361,10 +468,10 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
             Op::Close { task: TASK, grace: None, reason: Box::from(b"close".as_slice()) },
         ))
     };
-    let old = crate::step(
+    let old = crate::routing::step(
         &mut core,
         &env,
-        Event::Application(application::In::Act {
+        CoreEvent::Application(application::In::Act {
             act: act(Some(ReplyTo::new(OWNER))),
             carrying: None,
             models: Box::new([]),
@@ -372,8 +479,8 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     );
     let mut expected = None;
     for request in &old {
-        if let Request::Held(held) = request
-            && let Held::Application(application::Out::Acted { outcome, .. }) = held.as_ref()
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Application(application::Out::Acted { outcome, .. }) = held
         {
             assert!(expected.replace(outcome.clone()).is_none(), "one act answer");
         }
@@ -382,7 +489,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     if let people::Outcome::Again(_) | people::Outcome::Refused(_) = expected {
         panic!("act was refused: {expected:?}");
     }
-    let input = In::Connector(DECLARER, Up::Act { act: act(None), carried: None });
+    let input = Event::Connector(DECLARER, Up::Act { act: act(None), carried: None });
     assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
@@ -390,11 +497,11 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     let mut decision = journal.decide();
     while let Some(output) = out.pop() {
         match output {
-            Out::Write(write) => decision.push_write(write),
-            Out::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
-            Out::Ask(..) | Out::Held(Peer::Store(_) | Peer::Party(_)) => {}
-            Out::Now(_)
-            | Out::Held(
+            Request::Write(write) => decision.push_write(write),
+            Request::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
+            Request::Ask(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}
+            Request::Now(_)
+            | Request::Held(
                 Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..) | Peer::Hosting(_),
             ) => {
                 panic!("no start is driven")
@@ -413,7 +520,6 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 
 #[test]
 fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_port() {
-    use crate::Now;
     let (_, mut engine, env) = port_twins();
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
@@ -424,12 +530,12 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
         application::Out::Catalogue { models: Box::new([]) },
     ] {
         expected.push(hash.hash_one(&value));
-        requests.push(Request::Now(Box::new(Now::Application(value))));
+        requests.push(Output::Port(Request::Now(Peer::Application(value))));
     }
     let mut out = Queue::uncapped();
-    engine::append(&mut engine, &env, requests, &mut out);
+    engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
     while let Some(expected) = expected.pop() {
-        let Some(Out::Now(Peer::Application(value))) = out.pop() else {
+        let Some(Request::Now(Peer::Application(value))) = out.pop() else {
             panic!("settings report takes the application port now")
         };
         assert_eq!(hash.hash_one(value), expected);
@@ -465,9 +571,9 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
         let ask = contract::Ask::Parts(ask);
         let expected = hash.hash_one(&ask);
         let mut requests = Queue::uncapped();
-        requests.push(crate::vocabulary::connector_ask(DECLARER.0, ask));
-        engine::append(&mut engine, &env, requests, &mut out);
-        let Some(Out::Ask(DECLARER, observed)) = out.pop() else { panic!("brief ask takes the connector port") };
+        requests.push(Output::Port(Request::Ask(DECLARER, ask)));
+        engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
+        let Some(Request::Ask(DECLARER, observed)) = out.pop() else { panic!("brief ask takes the connector port") };
         assert_eq!(hash.hash_one(observed), expected);
     }
     assert!(out.is_empty());
@@ -476,7 +582,7 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
 #[test]
 fn terminal_notifications_only_reach_their_declarer() {
     let (_, mut engine, env) = port_twins();
-    let token = engine.core_mut().internal(crate::routing::flight::Internal::Acknowledge);
+    let token = engine.core.internal(crate::routing::flight::Internal::Acknowledge);
     let mut tasks = Queue::uncapped();
     tasks.push(tasks::Request::Acknowledged {
         reply_to: ReplyTo::new(token),
@@ -487,18 +593,20 @@ fn terminal_notifications_only_reach_their_declarer() {
     });
     tasks.push(tasks::Request::ResolveUncertain { task: TASK, entry: ENTRY, again: true });
     let mut requests = Queue::uncapped();
-    crate::routing::start_task_outputs(engine.core_mut(), &env, tasks, &mut requests);
+    crate::routing::start_task_outputs(&mut engine.core, &env, tasks, &mut requests);
     let mut out = Queue::uncapped();
-    let Some(Request::Held(held)) = requests.iter().next() else { panic!("terminal acknowledgement") };
-    let Held::TaskTerminalAcknowledged { task: TASK, attempt: 1 } = **held else { panic!("fenced attempt") };
-    engine::append(&mut engine, &env, requests, &mut out);
-    let Some(Out::Held(Peer::Resume(_))) = out.pop() else { panic!("held terminal continuation") };
-    let Some(Out::Ask(DECLARER, contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: 1, .. }))) =
+    let Some(Output::Host(HostWork::TaskTerminalAcknowledged { task: TASK, attempt: 1 })) = requests.iter().next()
+    else {
+        panic!("terminal acknowledgement for the fenced attempt")
+    };
+    engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
+    let Some(Request::Held(Peer::Resume(_))) = out.pop() else { panic!("held terminal continuation") };
+    let Some(Request::Ask(DECLARER, contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: 1, .. }))) =
         out.pop()
     else {
         panic!("loss belongs to resource declarers")
     };
-    let Some(Out::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Resolve { entry: ENTRY, again: true }))) =
+    let Some(Request::Ask(DECLARER, contract::Ask::Effects(effects::Ask::Resolve { entry: ENTRY, again: true }))) =
         out.pop()
     else {
         panic!("resolution belongs to effect declarers")
@@ -517,7 +625,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
             Box::new([resources::ResourceKind { kind: 1, hold: resources::Rule::Exclusive { taken } }]);
     }
     let mut engine = Engine::new(config(SEED), &declarations, &env.limits).expect("two resource declarers");
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     fixtures::open_core(core, &env);
     let names = [DECLARER, EMPTY]
         .map(|Connector(connector)| tasks::Name { connector, path: Box::new([Box::from(b"held".as_slice())]) });
@@ -561,7 +669,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
     crate::tests::step_core_for_test(
         &mut engine,
         &env,
-        Event::Tasks(tasks::Event::Activation {
+        CoreEvent::Tasks(tasks::Event::Activation {
             reply_to: reply(),
             reads_project: false,
             task: TASK,
@@ -574,7 +682,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
     );
     let mut losses = List::with_capacity(2);
     while let Some(output) = out.pop() {
-        if let Out::Ask(
+        if let Request::Ask(
             connector,
             contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: ATTEMPT, resources }),
         ) = output
@@ -587,12 +695,12 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
         losses.as_slice(),
         [(DECLARER, Box::<[tasks::Name]>::from([first])), (EMPTY, Box::<[tasks::Name]>::from([second]))]
     );
-    drop(crate::finish_decision(engine.core_mut(), &env));
+    drop(crate::finish_decision(&mut engine.core, &env));
 }
 
 fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
     let (mut engine, env) = engine_with_effect_grant(PROJECT);
-    let core = engine.core_mut();
+    let core = &mut engine.core;
     crate::tests::make_task(core, &env.limits, TASK);
     let proof = crate::RunProof::claimed(TASK, CALL.attempt, TASK, None, jig_domain_fleet::HostKind::Worker);
     core.proofs.insert(TASK, proof).expect("proof for the subscribing run");
@@ -603,10 +711,10 @@ fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
 #[test]
 fn the_core_settles_subscriptions_after_any_connector_notification() {
     const UNSUBSCRIBE: crate::CallKey = crate::CallKey { position: 1, ..CALL };
-    let subscribe = |kind| Event::run_act(CALL, ReplyTo::new(OWNER), 1, ops::Op::Subscribe { kind }, None);
+    let subscribe = |kind| CoreEvent::run_act(CALL, ReplyTo::new(OWNER), 1, ops::Op::Subscribe { kind }, None);
     for (call, subscribed, unsubscribed) in [
         (
-            Event::Hosting(engine::host::Hosting::Subscribe {
+            CoreEvent::Hosting(engine::host::Hosting::Subscribe {
                 to: ReplyTo::new(OWNER),
                 key: CALL,
                 connector: DECLARER.0,
@@ -624,7 +732,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
         (subscribe(tasks::SubscriptionKind::Timer { at: fixtures::TASK_ALARM_AT, period: None }), None, None),
     ] {
         let (mut engine, env) = engine_with_subscribing_run();
-        let unsubscribe = Event::run_act(
+        let unsubscribe = CoreEvent::run_act(
             UNSUBSCRIBE,
             ReplyTo::new(OWNER),
             1,
@@ -639,7 +747,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
             assert!(!engine.core().pending_calls.contains_key(&key));
-            drop(crate::finish_decision(engine.core_mut(), &env));
+            drop(crate::finish_decision(&mut engine.core, &env));
         }
     }
 }
@@ -656,66 +764,160 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
         (tasks::SubscriptionKind::Task { target: WATCHED_TASK, held: true, result: false }, None),
     ] {
         let (mut engine, env) = engine_with_subscribing_run();
-        let core = engine.core_mut();
+        let core = &mut engine.core;
         let mut work = Queue::uncapped();
         let event = core.run_act(CALL, ReplyTo::new(OWNER), ops::Op::Subscribe { kind }, None).expect("run task");
         let engine::host::Hosting::Act { act, carrying, models } = event else { panic!("run act") };
         let requests = calls::act(core, &env, &mut work, *act, carrying, &models, false);
-        let Some(Work::Event(Event::Tasks(tasks::Event::Subscribe { reply_to, .. }))) = work.pop() else {
+        let Some(Work::Event(CoreEvent::Tasks(tasks::Event::Subscribe { reply_to, .. }))) = work.pop() else {
             panic!("a task subscription was routed: {requests:?}");
         };
         let mut out = Queue::uncapped();
-        engine::append_to_core(core, &env, requests, &mut out);
+        engine::hosts::emit(core, &env, requests, &mut out);
         // Script acceptance at the task boundary; the child reserves topic admission for SubscribeTopic.
         append_task_answer(core, &env, tasks::Request::Done { reply_to }, &mut out);
         assert_subscription_answer(&out, CALL, ask, &crate::CallPart::Subscribed { subscription: SUBSCRIPTION });
     }
 }
 
-fn assert_subscription_answer(out: &Queue<Out>, key: crate::CallKey, ask: Option<topics::Ask>, part: &crate::CallPart) {
+fn assert_subscription_answer(
+    out: &Queue<Request>,
+    key: crate::CallKey,
+    ask: Option<topics::Ask>,
+    part: &crate::CallPart,
+) {
     use crate::{CoreRecord, Record, Write};
     let mut outputs = Queue::uncapped();
     for output in out {
-        if let Out::Ask(_, contract::Ask::Topics(_)) | Out::Write(Write::Save(Record::Core(CoreRecord::Call(_)))) =
-            output
+        if let Request::Ask(_, contract::Ask::Topics(_))
+        | Request::Write(Write::Save(Record::Core(CoreRecord::Call(_)))) = output
         {
             outputs.push(output);
             continue;
         }
-        if let Out::Held(Peer::Hosting(Assemble::Answer { .. })) = output {
+        if let Request::Held(Peer::Hosting(Assemble::Answer { .. })) = output {
             outputs.push(output);
         }
     }
     if let Some(ask) = ask {
-        let Some(Out::Ask(connector, contract::Ask::Topics(notification))) = outputs.pop() else {
+        let Some(Request::Ask(connector, contract::Ask::Topics(notification))) = outputs.pop() else {
             panic!("topic notification precedes decision: {out:?}");
         };
         assert_eq!((*connector, notification), (DECLARER, &ask));
     }
-    let Some(Out::Write(Write::Save(Record::Core(CoreRecord::Call(row))))) = outputs.pop() else {
+    let Some(Request::Write(Write::Save(Record::Core(CoreRecord::Call(row))))) = outputs.pop() else {
         panic!("{part:?} is recorded without further input: {out:?}");
     };
     assert_eq!((row.key, &row.part, &row.settled), (key, part, &None));
-    let Some(Out::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = outputs.pop() else {
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = outputs.pop() else {
         panic!("held {part:?}: {out:?}")
     };
     assert_eq!((to, *answered, answer), (&ReplyTo::new(OWNER), key, part));
     assert!(outputs.pop().is_none(), "one answer and no other notification");
 }
 
-fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request, out: &mut Queue<Out>) {
+fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request, out: &mut Queue<Request>) {
     let mut child = Queue::uncapped();
     child.push(answer);
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(core, env, child, &mut requests);
-    engine::append_to_core(core, env, requests, out);
+    engine::hosts::emit(core, env, requests, out);
+}
+
+#[test]
+fn a_connector_numbers_topics_before_installing_them() {
+    const TASK_REQUEST: Token = Token::new(72);
+    const CALL_REQUEST: Token = Token::new(73);
+    const CALL_SUBSCRIPTION: u64 = SUBSCRIPTION + 1;
+    let (mut engine, env) = engine_with_subscribing_run();
+    let mut out = Queue::uncapped();
+    let input = Event::Connector(EMPTY, Up::Topics(topics::Up::NumberTopic { request: TASK_REQUEST, task: TASK }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(connector, contract::Ask::Topics(ask))) = out.pop() else {
+        panic!("expected the task topic's numbering notification");
+    };
+    assert_eq!(connector, EMPTY);
+    assert_eq!(
+        ask,
+        topics::Ask::TopicNumbered {
+            request: TASK_REQUEST,
+            task: TASK,
+            subscription: SUBSCRIPTION,
+            topic: SUBSCRIPTION
+        }
+    );
+    assert!(out.is_empty(), "numbering appends just its notification");
+
+    let input = Event::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::NumberCall { request: CALL_REQUEST, reply: ReplyTo::new(OWNER), key: CALL }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(connector, contract::Ask::Topics(ask))) = out.pop() else {
+        panic!("expected the call topic's numbering notification");
+    };
+    assert_eq!(connector, DECLARER);
+    assert_eq!(
+        ask,
+        topics::Ask::CallNumbered {
+            request: CALL_REQUEST,
+            key: CALL,
+            reply: OWNER,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }
+    );
+    assert!(out.is_empty(), "numbering appends just its notification");
+    assert!(engine.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+
+    let input = Event::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::ReserveCall {
+            request: CALL_REQUEST,
+            reply: ReplyTo::new(OWNER),
+            key: CALL,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Request::Ask(DECLARER, contract::Ask::Topics(topics::Ask::CallReserved { request: CALL_REQUEST, reply }))) =
+        out.pop()
+    else {
+        panic!("expected the call's task-hub reply");
+    };
+    assert!(out.is_empty(), "reservation appends just its notification");
+    let subscription = topics::Subscription {
+        number: CALL_SUBSCRIPTION,
+        kind: ops::SubscriptionKind::Topic { connector: DECLARER.0, topic: CALL_SUBSCRIPTION },
+    };
+    let input = Event::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::Subscribe { reply: ReplyTo::new(reply), task: TASK, subscription }),
+    );
+    engine::step(&mut engine, &env, input, &mut out);
+    assert_eq!(engine.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    assert_subscription_answer(
+        &out,
+        CALL,
+        Some(topics::Ask::Subscribed {
+            request: OWNER,
+            key: CALL,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }),
+        &crate::CallPart::Subscribed { subscription: CALL_SUBSCRIPTION },
+    );
 }
 
 #[test]
 fn a_topic_notifies_only_its_connector() {
     for (remove, accepted) in [(false, true), (true, true), (false, false), (true, false)] {
         let (_, mut engine, env) = port_twins();
-        let core = engine.core_mut();
+        let core = &mut engine.core;
         assert!(core.reserve_call(CALL, crate::CallHolder::Routed));
         let route = if remove {
             crate::RoutedCall::Unsubscribe {
@@ -737,7 +939,7 @@ fn a_topic_notifies_only_its_connector() {
         append_task_answer(core, &env, answer, &mut out);
         let mut found = 0_u32;
         while let Some(output) = out.pop() {
-            if let Out::Ask(number, contract::Ask::Topics(ask)) = output {
+            if let Request::Ask(number, contract::Ask::Topics(ask)) = output {
                 assert_eq!(number, EMPTY, "ownership comes from the topic, not capability declarations");
                 match ask {
                     topics::Ask::Subscribed { request: OWNER, key: CALL, subscription: SUBSCRIPTION, topic: TOPIC } => {
@@ -755,7 +957,10 @@ fn a_topic_notifies_only_its_connector() {
                     other @ (topics::Ask::Subscribed { .. }
                     | topics::Ask::Unsubscribed { .. }
                     | topics::Ask::Refused { .. }
-                    | topics::Ask::Ended { .. }) => panic!("wrong topic ask: {other:?}"),
+                    | topics::Ask::Ended { .. }
+                    | topics::Ask::TopicNumbered { .. }
+                    | topics::Ask::CallNumbered { .. }
+                    | topics::Ask::CallReserved { .. }) => panic!("wrong topic ask: {other:?}"),
                 }
                 found += 1;
             }

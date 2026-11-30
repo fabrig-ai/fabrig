@@ -129,26 +129,28 @@ fn restart_default(world: &mut jig_core_world::world::World, prepared: &root::Co
 
 fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
     // Two non-conversation goals retain their settings: one parked, one running.
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: skein_lib::Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(skein_lib::Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     for request in [2, 3] {
         let mut goal = fixtures::chat(world, 1, b"Keep working".as_slice().into());
         let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
@@ -204,13 +206,13 @@ fn draw_change(
     let before = world.domain.settings().value(item.setting).cloned();
     let answer = if operation == 3 {
         let old_holders = world.store.rows.values().any(|row| matches!(row, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) if task.settings.task < previous || task.settings.run.is_some_and(|run| run < previous)));
-        world.send(root::Event::CoreForTest({
+        world.send(root::Event::Engine({
             let change = Box::new(settings::Change {
                 against,
                 items: Box::new([item.clone()]),
                 running: settings::Running::Moves,
             });
-            core::Event::Act {
+            jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: skein_lib::ReplyTo::new(skein_lib::Token::new(SEED)),
@@ -226,7 +228,7 @@ fn draw_change(
                 )),
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
-            }
+            })
         }));
         let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
             world.client_peer.as_mut().expect("client").delivered.pop().expect("settings reply")

@@ -12,7 +12,9 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
     match ask {
         Ask::Lifecycle(lifecycle::Ask::CatchUp) => decide(d, env, Event::CatchUp, out),
         Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }) => adoption::release(d, env, project, out),
-        Ask::Lifecycle(lifecycle::Ask::Adopt { .. }) => unreachable!("the root seeds an adoption's parties"),
+        Ask::Lifecycle(lifecycle::Ask::Adopt { .. } | lifecycle::Ask::Adopted { .. }) => {
+            unreachable!("the root translates the adoption and its parties")
+        }
         Ask::Resources(ask) => resource(d, env, ask, out),
         Ask::Effects(ask) => effect(d, env, ask, out),
         Ask::Topics(topics::Ask::Ended { task, subscription }) => {
@@ -21,7 +23,12 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             }
         }
         Ask::Topics(
-            topics::Ask::Subscribed { .. } | topics::Ask::Unsubscribed { .. } | topics::Ask::Refused { .. },
+            topics::Ask::TopicNumbered { .. }
+            | topics::Ask::CallNumbered { .. }
+            | topics::Ask::CallReserved { .. }
+            | topics::Ask::Subscribed { .. }
+            | topics::Ask::Unsubscribed { .. }
+            | topics::Ask::Refused { .. },
         ) => {
             unreachable!("the root keeps subscription flights and replies")
         }
@@ -34,11 +41,14 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             | parts::Ask::Claim { .. }
             | parts::Ask::Claimed { .. },
         ) => unreachable!("the forge route keeps brief bindings and reads the root's workspace"),
-        Ask::Lifecycle(lifecycle::Ask::Restore) | Ask::Parts(parts::Ask::DropDocument { .. }) => {}
+        Ask::Lifecycle(lifecycle::Ask::Restore { .. }) | Ask::Parts(parts::Ask::DropDocument { .. }) => {}
         Ask::Parts(
             parts::Ask::Document { .. } | parts::Ask::Read { .. } | parts::Ask::Lines(_) | parts::Ask::Public { .. },
         ) => {
             unreachable!("the root assembles the answer and owns its delivery")
+        }
+        Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
+            unreachable!("seed replies go to the forge's requesting route")
         }
         Ask::Procedures(procedures::Ask::WaitsRefused { .. }) => {
             unreachable!("wait refusal is routed before the drain")
@@ -55,6 +65,9 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         Ask::Settings(ask) => setting(d, env, ask, out),
         Ask::Requests(requests::Ask::PartAnswered { request, outcome }) => {
             adoption::answered(d, env, request, outcome, out);
+        }
+        Ask::Requests(requests::Ask::Kept { .. } | requests::Ask::Reserved { .. }) => {
+            unreachable!("the root owns named call replies and goal reads")
         }
         Ask::Requests(
             requests::Ask::Decide { .. }
@@ -116,7 +129,10 @@ fn effect(d: &mut Domain, env: &Env<Limits>, ask: effects::Ask, out: &mut Queue<
             };
             super::settle_effects(d, env, task, root, ending, out);
         }
-        effects::Ask::Describe { .. }
+        effects::Ask::EntryNumbered { .. }
+        | effects::Ask::EntryCandidateCeiling { .. }
+        | effects::Ask::Owner { .. }
+        | effects::Ask::Describe { .. }
         | effects::Ask::DescribeProposal { .. }
         | effects::Ask::Judge { .. }
         | effects::Ask::Keep { .. }
