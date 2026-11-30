@@ -110,3 +110,4 @@ the page's walk remain `../README.md`, section 5's after-landing work.
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
 - **Not yet:** 12: `ApprovalRow`'s `bound` on the wire, filled from the change's sign-off wait [in flight: change 27781].
+- **Not yet:** 12: `Approvals`' `follows` and `FollowNeed` on the wire, filled from each follow's ended entries and its owner wait [in flight: change 27834].
