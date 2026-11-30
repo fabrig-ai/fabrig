@@ -256,6 +256,12 @@ pub enum Assemble {
         key: CallKey,
         part: CallPart,
     },
+    /// An unrecorded settings proposal refusal, for the host to render.
+    CharterRoom {
+        to: ReplyTo,
+        key: CallKey,
+        failure: crate::settings::charter_room::Refusal,
+    },
     /// The call failed admission, or its rendered answer could not be kept.
     Refused {
         to: ReplyTo,

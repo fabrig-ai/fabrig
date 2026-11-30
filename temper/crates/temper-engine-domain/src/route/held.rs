@@ -55,7 +55,10 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
         party::Out::ApplicationDelivery { .. } => {
             unreachable!("application delivery is taken where it is made (panels.rs)")
         }
-        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+        party::Out::SignInRefused { .. }
+        | party::Out::WatchRefused { .. }
+        | party::Out::RunText { .. }
+        | party::Out::CharterRoom { .. } => {
             unreachable!("immediate party output must not be held")
         }
     }

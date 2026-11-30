@@ -9,6 +9,7 @@ use skein_lib::{List, Map};
 /// Build the core's values after startup reads `files` and replaces each charter's
 /// `policy.instructions` file name with its bounded contents. No file is read here.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "engine configuration is translated as one typed value")]
 pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config {
     let limits = &engine.limits.core;
     let mut seed_projects = List::with_capacity(limits.authority.projects);
@@ -63,6 +64,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         person_answers: false,
         deployment,

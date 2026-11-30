@@ -2,6 +2,7 @@
 
 pub use jig_domain_core_vocabulary::settings::*;
 
+mod admission;
 pub mod application;
 pub(crate) mod binding;
 pub mod change;

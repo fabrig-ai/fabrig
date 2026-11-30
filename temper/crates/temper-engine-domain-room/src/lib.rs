@@ -314,19 +314,27 @@ impl Short {
     /// Name the charter, its room and bound, with thousands' commas.
     #[must_use]
     pub fn words(&self) -> Box<[u8]> {
+        self.words_with_minimum(BRIEF_ROOM)
+    }
+
+    /// The rendered-room diagnostic for the engine's configured brief floor.
+    #[must_use]
+    pub fn words_with_minimum(&self, least_brief: u64) -> Box<[u8]> {
         let charter = Decimal::of(u64::from(self.charter));
         let room = Decimal::of(self.room);
         let bound = Decimal::of(self.bound);
-        let parts: [&[u8]; 7] = [
+        let minimum = Decimal::of(least_brief);
+        let parts: [&[u8]; 8] = [
             b"charter ",
             charter.as_bytes(),
             b" leaves its brief ",
             room.as_bytes(),
             b" bytes of its host part's ",
             bound.as_bytes(),
-            b"; it needs at least 2,048",
+            b"; it needs at least ",
+            minimum.as_bytes(),
         ];
-        words(&parts, &[1, 3, 5])
+        words(&parts, &[1, 3, 5, 7])
     }
 }
 

@@ -58,6 +58,7 @@ pub fn models() -> Box<[jig_protocol_engine_clients::Model]> {
     }])
 }
 
+#[expect(clippy::too_many_lines, reason = "the receiving fixture configures the whole engine")]
 fn configuration(limits: &core::Limits) -> core::Config {
     let rules = authority::Rules {
         ceiling: authority::Authority {
@@ -81,6 +82,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         person_answers: false,
 

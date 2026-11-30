@@ -804,6 +804,9 @@ impl Application for Ops {
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Assemble(Assemble::Read { .. }) => Vec::new(),
+            root::Output::Assemble(Assemble::CharterRoom { .. }) => {
+                unreachable!("this root supplies no measured host-part costs")
+            }
             root::Output::Assemble(Assemble::Claimed(_) | Assemble::Dropped { .. }) => {
                 unreachable!("assignments are assembled by the root")
             }

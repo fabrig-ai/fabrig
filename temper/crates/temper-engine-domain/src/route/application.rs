@@ -67,6 +67,9 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 super::trials::restarted(domain);
             }
         }
+        Out::Refused { failure: core::start::Failure::CharterRoom(failure), .. } => {
+            domain.stop_start(crate::StartStop::Room(crate::room::engine_refusal(failure)));
+        }
         Out::Refused { phase, failure } => {
             domain.stop_start(crate::StartStop::Core { phase: Some(phase), failure });
         }

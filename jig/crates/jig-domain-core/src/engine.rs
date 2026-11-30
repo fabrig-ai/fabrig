@@ -47,6 +47,23 @@ impl Engine {
     }
 }
 
+fn charter_admitted(core: &Core, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
+    let party::In::Act { act, carrying, .. } = &input else { return Some(input) };
+    let contract::ops::Actor::Party { .. } = &act.by else { return Some(input) };
+    let items = match carrying {
+        Some(crate::Carrying::Settings(change)) => &change.items,
+        Some(crate::Carrying::Proposed(change)) => &change.items,
+        Some(crate::Carrying::Key(_) | crate::Carrying::Application { .. } | crate::Carrying::Model(_)) | None => {
+            return Some(input);
+        }
+    };
+    let Some((at, setting, failure)) = core.charter_room_edit(items) else { return Some(input) };
+    let party::In::Act { act, .. } = input else { unreachable!("checked party act") };
+    let contract::ops::Actor::Party { reply: to, .. } = act.by else { unreachable!("checked party actor") };
+    out.push(Request::Now(Peer::Party(party::Out::CharterRoom { to, at, setting, failure })));
+    None
+}
+
 /// Take one input as one decision, appending its outputs in order.
 #[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
@@ -69,6 +86,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             hosts::emit(&mut engine.core, env, requests, out);
         }
         Event::Party(input) => {
+            let Some(input) = charter_admitted(&engine.core, input, out) else { return };
             let judged = match &engine.core.charter_room {
                 Some(room) => room.settings(&engine.core.current, input),
                 None => Ok(input),

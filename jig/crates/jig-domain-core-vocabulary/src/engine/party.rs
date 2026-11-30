@@ -60,6 +60,13 @@ impl In {
 pub enum Out {
     /// A party's keyed terminal, released after its decision is durable.
     Reply { to: ReplyTo, reply: people::Reply },
+    /// A settings item refused before making a decision or writing a reply record.
+    CharterRoom {
+        to: ReplyTo,
+        at: u32,
+        setting: crate::settings::Setting,
+        failure: crate::settings::charter_room::Refusal,
+    },
     /// One authenticated read answer after every preceding commit is durable.
     Read { reply: ReplyTo, answer: reads::Answer },
     /// Current subject document, held until every preceding commit is durable.

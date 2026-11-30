@@ -127,6 +127,7 @@ pub fn configuration() -> Config {
             jobs: Box::new([]),
             charter_capabilities: None,
             charter_room: None,
+            charter_admission: None,
             kept_starts: Box::new([]),
             person_answers: false,
 

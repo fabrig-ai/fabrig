@@ -255,6 +255,10 @@ impl Core {
         if self.settings_restore.ready || self.restore_failure.is_some() {
             return self.restore_failure.is_none();
         }
+        if let Err(failure) = self.restored_charter_room() {
+            self.refuse_restore(crate::start::Failure::CharterRoom(failure));
+            return false;
+        }
         if self.counters.deployment().commits == 0 && !self.settings_restore.held {
             // A first start judges held hellos against the seeded settings too (domain/engine/fleet.md).
             self.tell_settings(env, out);

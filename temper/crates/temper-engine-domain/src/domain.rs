@@ -704,6 +704,7 @@ impl Domain {
         let declarations = [forge_declaration(forge_connector)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
+        config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
         let engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let reviewer = forge.charters().review;
         forge.give_deployment_charters(crate::deployment_charters::snapshot(

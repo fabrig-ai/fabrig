@@ -143,6 +143,8 @@ pub struct Config {
     pub charter_capabilities: Option<settings::CharterCapabilities>,
     /// Hosted charter room, expressed in codec-independent sizing terms.
     pub charter_room: Option<settings::charter_room::Room>,
+    /// Measured fixed-part and rendered brief admission, independent of the hosted encoding bound.
+    pub charter_admission: Option<settings::charter_room::HostPart>,
     /// Application constants, checked but never changed.
     pub fixed_providers: Box<[settings::ProviderSetting]>,
     /// An application's kinds of settings (domain/engine/settings-application.md, 1).

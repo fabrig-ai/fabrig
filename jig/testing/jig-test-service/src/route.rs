@@ -307,6 +307,7 @@ fn assemble(engine: &mut Engine, value: Assemble) {
             }
         }
         Assemble::NoteBusy { key, .. } | Assemble::Refused { key, .. } => engine.tools.forget(key),
+        Assemble::CharterRoom { .. } => unreachable!("this root supplies no measured host-part costs"),
         Assemble::Claimed(_) | Assemble::Dropped { .. } => unreachable!("the root owns assignment assembly"),
     }
 }
@@ -360,7 +361,10 @@ fn party_held(engine: &mut Engine, value: party::Out) {
         | party::Out::ApplicationWatchEnded { .. } => {
             stop::invalid_restore(engine);
         }
-        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+        party::Out::SignInRefused { .. }
+        | party::Out::WatchRefused { .. }
+        | party::Out::RunText { .. }
+        | party::Out::CharterRoom { .. } => {
             unreachable!("immediate party output must not be held");
         }
     }

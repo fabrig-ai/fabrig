@@ -870,6 +870,13 @@ pub(crate) fn propose_run(
 ) -> Queue<Output> {
     use jig_domain_tasks as tasks;
     let s::Proposed { against, items, reason } = change;
+    if let Some((_, _, failure)) = core.charter_room_edit(&items) {
+        use crate::engine::{Peer, Request, host::Assemble};
+        core.release_pending_call(key);
+        let mut out = Queue::uncapped();
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::CharterRoom { to, key, failure }))));
+        return out;
+    }
     let checked = run_proposal_set(core, env, against, items, &reason);
     let (next, number, set) = match checked {
         Ok(value) => value,

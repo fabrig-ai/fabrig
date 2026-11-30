@@ -97,13 +97,17 @@ fn route_engine_outputs(
             core::Request::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
             core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
             core::Request::Now(Peer::Hosting(
-                value @ (Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. }),
+                value @ (Assemble::Read { .. }
+                | Assemble::Effect { .. }
+                | Assemble::Refused { .. }
+                | Assemble::CharterRoom { .. }),
             )) => domain.now.push(crate::Request::Assemble(value)),
             core::Request::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
             | core::Request::Held(Peer::Hosting(
                 Assemble::Dropped { .. }
                 | Assemble::Read { .. }
                 | Assemble::Effect { .. }
+                | Assemble::CharterRoom { .. }
                 | Assemble::Refused { .. }
                 | Assemble::NoteBusy { .. },
             )) => unreachable!("host assembly marks"),

@@ -22,6 +22,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Assemble::Dropped { .. }
         | Assemble::Read { .. }
         | Assemble::Effect { .. }
+        | Assemble::CharterRoom { .. }
         | Assemble::NoteBusy { .. } => unreachable!("immediate host assembly"),
     }
 }
@@ -63,6 +64,11 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let to = super::host_route::bind_jig(domain, to, key);
             let answer = CallAnswer::from_core(&part).expect("effect wait answer");
             relay_call(domain, &env.limits, decision, to, answer);
+        }
+        Assemble::CharterRoom { to, key, failure } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            let answer = core::SettledAnswer::Host { error: true, body: crate::room::engine_words(failure) };
+            super::host_route::rendered(domain, to, answer);
         }
         Assemble::NoteBusy { to, key } => {
             let to = super::host_route::bind_jig(domain, to, key);

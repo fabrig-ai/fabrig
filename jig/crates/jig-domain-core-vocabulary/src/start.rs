@@ -48,6 +48,7 @@ pub enum Failure {
         failure: core_settings::Failure,
         changed: bool,
     },
+    CharterRoom(core_settings::charter_room::Refusal),
     Application {
         kind: u32,
         scope: u32,

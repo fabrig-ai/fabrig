@@ -399,6 +399,7 @@ fn core_fit(failure: &core::start::Failure) -> Option<(&'static [u8], u64, u64)>
             *limit,
         )),
         Failure::Settings { .. }
+        | Failure::CharterRoom(_)
         | Failure::Numbers { .. }
         | Failure::Taken { .. }
         | Failure::Application { .. }

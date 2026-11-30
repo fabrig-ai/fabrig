@@ -124,6 +124,7 @@ fn core_failure(failure: &start::Failure) -> String {
         failure @ (start::Failure::Numbers { .. }
         | start::Failure::Taken { .. }
         | start::Failure::Settings { .. }
+        | start::Failure::CharterRoom(_)
         | start::Failure::Application { .. }
         | start::Failure::ProjectPolicy { .. }
         | start::Failure::HeldPastLimit { .. }
