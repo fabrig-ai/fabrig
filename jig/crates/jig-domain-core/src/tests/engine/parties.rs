@@ -2,7 +2,7 @@
 
 use super::{Engine, In, Out, engine, environment, fixtures, fresh_engine, sign_in};
 use crate::{Limits, PublicAnswer, PublicDocument, PublicRead, WatchRefusal, documents, reads};
-use engine::{Peer, Resume, party};
+use engine::{Class, Peer, Resume, party};
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_people as people;
 use jig_domain_views as views;
@@ -11,9 +11,9 @@ use skein_lib::{Env, Queue, ReplyTo, Token};
 const REPLY: Token = Token::new(61);
 const WATCH: Token = Token::new(62);
 
-fn step(engine: &mut Engine, env: &Env<Limits>, input: party::In, new_work: bool) -> Queue<Out> {
+fn step(engine: &mut Engine, env: &Env<Limits>, input: party::In, class: Class) -> Queue<Out> {
     let input = In::Party(input);
-    assert_eq!(input.new_work(), new_work, "admission of {input:?}");
+    assert_eq!(engine::class(&input), class, "admission of {input:?}");
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
@@ -28,7 +28,7 @@ fn parties_keep_the_old_answers_and_marks() {
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(engine.core_mut(), &env);
-    let mut signed = step(&mut engine, &env, sign_in(), true);
+    let mut signed = step(&mut engine, &env, sign_in(), Class::New);
     let Some(Out::Write(_)) = signed.pop() else { panic!("sign-in writes before release") };
     let mut session = None;
     for output in &signed {
@@ -38,7 +38,7 @@ fn parties_keep_the_old_answers_and_marks() {
         }
     }
     let sign_in = session.expect("the sign-in's reply is held on the parties' port");
-    let mut out = step(&mut engine, &env, party::In::Whose { reply_to: reply(), sign_in }, true);
+    let mut out = step(&mut engine, &env, party::In::Whose { reply_to: reply(), sign_in }, Class::New);
     let Some(Out::Held(Peer::Party(party::Out::Reply { to, reply: people::Reply::Signer(Some(_)) }))) = out.pop()
     else {
         panic!("held Whose answer: {out:?}")
@@ -58,7 +58,7 @@ fn parties_keep_the_old_answers_and_marks() {
             carrying: None,
             models: Box::new([]),
         },
-        true,
+        Class::New,
     );
     held_reply(&out, false);
 
@@ -69,7 +69,7 @@ fn parties_keep_the_old_answers_and_marks() {
             reader: reads::Reader::Party { reply: reply(), sign_in: 0 },
             read: reads::Read::Task { task: 999 },
         },
-        true,
+        Class::New,
     );
     let Some(Out::Held(Peer::Party(party::Out::Read {
         reply: to,
@@ -87,24 +87,24 @@ fn parties_keep_the_old_answers_and_marks() {
         subject: documents::Watched::Frame,
         window: documents::Window { rows: 1, after: None },
     };
-    let mut out = step(&mut engine, &env, watch(), true);
+    let mut out = step(&mut engine, &env, watch(), Class::New);
     let Some(Out::Held(Peer::Party(party::Out::Delivery { watcher: WATCH, .. }))) = out.pop() else {
         panic!("held watch delivery: {out:?}")
     };
     assert!(out.is_empty());
-    assert!(step(&mut engine, &env, party::In::Delivered { watcher: WATCH }, false).is_empty());
-    assert!(step(&mut engine, &env, party::In::StreamDelivered { watcher: WATCH }, false).is_empty());
-    let mut out = step(&mut engine, &env, party::In::Unwatch { watcher: WATCH }, false);
+    assert!(step(&mut engine, &env, party::In::Delivered { watcher: WATCH }, Class::Taken).is_empty());
+    assert!(step(&mut engine, &env, party::In::StreamDelivered { watcher: WATCH }, Class::Taken).is_empty());
+    let mut out = step(&mut engine, &env, party::In::Unwatch { watcher: WATCH }, Class::Taken);
     let Some(Out::Held(Peer::Party(party::Out::WatchEnded { watcher: WATCH, why: views::End::Unwatched }))) = out.pop()
     else {
         panic!("held end of watch: {out:?}")
     };
     assert!(out.is_empty());
 
-    let out = step(&mut engine, &env, party::In::SignOut { reply_to: reply(), sign_in }, true);
+    let out = step(&mut engine, &env, party::In::SignOut { reply_to: reply(), sign_in }, Class::New);
     held_reply(&out, true);
     for input in [watch(), party::In::WatchRun { watcher: WATCH, sign_in, task: 999, turn: None, offset: 0 }] {
-        let mut out = step(&mut engine, &env, input, true);
+        let mut out = step(&mut engine, &env, input, Class::New);
         let Some(Out::Now(Peer::Party(party::Out::WatchRefused { watcher: WATCH, why: WatchRefusal::SignedOut }))) =
             out.pop()
         else {
@@ -134,11 +134,11 @@ fn public_read_continuations_are_held_and_consumed_once() {
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(engine.core_mut(), &env);
     let read = PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None };
-    let mut out = step(&mut engine, &env, party::In::PublicRead { reply: reply(), read }, true);
+    let mut out = step(&mut engine, &env, party::In::PublicRead { reply: reply(), read }, Class::Public);
     let Some(Out::Held(Peer::Resume(first))) = out.pop() else { panic!("only a held continuation before durability") };
     assert!(out.is_empty());
     assert!((engine::PUBLIC_RESUME_START..engine::hosts::RESUME_START).contains(&first.0.raw()));
-    assert!(!In::Resume(first).new_work());
+    assert_eq!(engine::class(&In::Resume(first)), Class::Taken);
 
     let _header = engine.core_mut().counters.commit_header();
     engine::step(&mut engine, &env, In::Resume(first), &mut out);

@@ -2,7 +2,10 @@
 
 pub use jig_domain_core_vocabulary::vocabulary::*;
 
-use crate::{CallKey, engine::application};
+use crate::{
+    CallKey,
+    engine::{Class, application},
+};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_brief as brief;
@@ -329,17 +332,17 @@ impl Event {
     #[must_use]
     pub fn new_work(&self) -> bool {
         match self {
-            Self::Party(input) => input.new_work(),
+            Self::Party(input) => input.class() != Class::Taken,
             Self::Tasks(event) => tasks_new_work(event),
             Self::People(event) => people_new_work(event),
             Self::Fleet(event) => fleet_new_work(event),
             Self::Account(event) => account_new_work(event),
             Self::View(event) => view_new_work(event),
             Self::Notes(event) => notes_new_work(event),
-            Self::Application(event) => event.new_work(),
+            Self::Application(event) => event.class() == Class::New,
             Self::Read { .. } | Self::EffectStart { .. } => true,
             Self::Act { act, .. } => act_new_work(act),
-            Self::Hosting(event) => event.new_work(),
+            Self::Hosting(event) => event.class() == Class::New,
             Self::SettingsCommit { .. }
             | Self::PublicResume { .. }
             | Self::RunCall { .. }

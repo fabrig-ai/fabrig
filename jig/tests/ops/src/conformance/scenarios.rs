@@ -389,11 +389,13 @@ impl ScenarioApplication for Ops {
                 // Staging's observed requirement needs thirty minutes of low load.
                 world.advance(1_800_000_000_000);
                 world.drain()?;
-                let event = world.systems.observability(obs::SystemRequest::Facts {
+                let events = world.systems.observability(obs::SystemRequest::Facts {
                     service: obs::Service::new(b"staging".as_slice().into(), b"checkout".as_slice().into()),
                 });
-                super::observations::fact(&mut world.peers.observed, &event);
-                world.send(root::Event::Observability(obs::Event::System(event)));
+                for event in events {
+                    super::observations::fact(&mut world.peers.observed, &event);
+                    world.send(root::Event::Observability(obs::Event::System(event)));
+                }
                 world.drain()?;
                 check(!world.peers.assignments.is_empty(), "caller not assigned")?;
                 if state(world).kind == Scenario::Compound {
@@ -448,11 +450,13 @@ impl ScenarioApplication for Ops {
             }
             Action::ChangeJudge => {
                 world.systems.production.inject_incident(&production::ServiceName::new("staging", "checkout"));
-                let event = world.systems.observability(obs::SystemRequest::Facts {
+                let events = world.systems.observability(obs::SystemRequest::Facts {
                     service: obs::Service::new(b"staging".as_slice().into(), b"checkout".as_slice().into()),
                 });
-                super::observations::fact(&mut world.peers.observed, &event);
-                world.send(root::Event::Observability(obs::Event::System(event)));
+                for event in events {
+                    super::observations::fact(&mut world.peers.observed, &event);
+                    world.send(root::Event::Observability(obs::Event::System(event)));
+                }
             }
             Action::Propose => effect(world, 2, true),
             Action::NarrowPolicy => ask(

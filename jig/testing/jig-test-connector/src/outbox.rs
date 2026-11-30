@@ -24,7 +24,7 @@ pub(crate) struct Made {
 pub(crate) struct Runtime {
     released: bool,
     checking: bool,
-    needs_lookup: bool,
+    recover_now: bool,
 }
 
 /// Staged effects, durable entries and made objects.
@@ -195,7 +195,7 @@ pub(crate) fn keep(
     domain
         .outbox
         .runtime
-        .insert(number, Runtime { released: false, checking: false, needs_lookup: false })
+        .insert(number, Runtime { released: false, checking: false, recover_now: false })
         .expect("one runtime row per outbox entry");
     out.push(Request::Save { record: Record::Outbox(entry) });
     out.push(Request::Make { entry: number });
@@ -262,12 +262,18 @@ pub(crate) fn restore_entry(domain: &mut Domain, mut entry: OutboxEntry) {
         EffectPhase::Kept | EffectPhase::Uncertain | EffectPhase::Retry | EffectPhase::Repeat | EffectPhase::Held => {}
     }
     let number = entry.number;
-    let needs_lookup = entry.phase == EffectPhase::Uncertain;
+    // An idempotent set has no lookup to start. It is already classified
+    // for recovery and must wait for the saved deadline before repeating.
+    let recover_now = entry.phase == EffectPhase::Uncertain
+        && match kind(&domain.config, entry.effect.kind) {
+            Some(spec) => spec.recovery != Recovery::Idempotent,
+            None => true,
+        };
     domain.outbox.entries.insert(number, entry).expect("restored outbox entry fits");
     domain
         .outbox
         .runtime
-        .insert(number, Runtime { released: false, checking: false, needs_lookup })
+        .insert(number, Runtime { released: false, checking: false, recover_now })
         .expect("restored runtime entry fits");
 }
 
@@ -366,7 +372,7 @@ fn look(domain: &mut Domain, number: u64, out: &mut Queue<Request>) {
         return;
     }
     runtime.checking = true;
-    runtime.needs_lookup = false;
+    runtime.recover_now = false;
     out.push(Request::System(SystemRequest::Look {
         entry: number,
         key: entry.key,
@@ -388,7 +394,7 @@ fn progress(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue
     let phase = entry.phase;
     let attempt = entry.attempt;
     let recovery = kind(&domain.config, entry.effect.kind).expect("kept effect kind remains configured").recovery;
-    let needs_lookup = runtime.needs_lookup;
+    let recover_now = runtime.recover_now;
     match phase {
         EffectPhase::Kept => start_attempt(domain, env, number, out),
         EffectPhase::Sent => {
@@ -411,7 +417,7 @@ fn progress(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue
         }
         EffectPhase::Uncertain => match recovery {
             Recovery::Keyed | Recovery::Conditional => {
-                if needs_lookup || attempt_due(attempt, env.wall) {
+                if recover_now || attempt_due(attempt, env.wall) {
                     look(domain, number, out);
                 }
             }
@@ -565,7 +571,7 @@ pub(crate) fn next_deadline(domain: &Domain) -> Option<Wall> {
         let due = match entry.phase {
             EffectPhase::Kept => Some(Wall::EPOCH),
             EffectPhase::Sent | EffectPhase::Retry | EffectPhase::Repeat | EffectPhase::Uncertain => {
-                if runtime.needs_lookup {
+                if runtime.recover_now {
                     Some(Wall::EPOCH)
                 } else {
                     match entry.attempt {
@@ -611,7 +617,7 @@ pub(crate) fn ready(domain: &Domain, env: &Env<Limits>) -> Option<u64> {
         let due = match entry.phase {
             EffectPhase::Kept => true,
             EffectPhase::Sent | EffectPhase::Retry | EffectPhase::Repeat | EffectPhase::Uncertain => {
-                runtime.needs_lookup
+                runtime.recover_now
                     || match entry.attempt {
                         Some(attempt) => attempt.deadline <= env.wall,
                         None => true,
@@ -635,7 +641,7 @@ pub(crate) fn restart_settled(domain: &Domain) -> bool {
         match entry.phase {
             EffectPhase::Kept | EffectPhase::Sent => return false,
             EffectPhase::Retry | EffectPhase::Repeat | EffectPhase::Uncertain => {
-                if runtime.checking || runtime.needs_lookup {
+                if runtime.checking || runtime.recover_now {
                     return false;
                 }
             }

@@ -1,4 +1,3 @@
-#![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 //! The testing application's root. It owns two numbered test connectors and
 //! one commit door; the core owns every cross-child decision. The root only
 //! translates connector values and wraps records (`domain/root.md`, 3–4).
@@ -361,9 +360,8 @@ pub struct Limits {
     /// entries (skein's `programming-model.md`, 7.1); a pacing limit,
     /// not a memory one.
     pub watermark: u32,
-    /// Public admission bounds (jig/docs/design/domain/root.md, 10).
+    /// Public admission watermark (jig/docs/design/domain/root.md, 10).
     pub public_watermark: u32,
-    pub public_reads: u32,
     /// At most this many synchronous child continuations per decision.
     pub routes: u32,
 }
@@ -422,7 +420,6 @@ pub struct Domain {
     catalogue_pending: bool,
     store_answers: Queue<Box<Event>>,
     busy: Queue<Box<Event>>,
-    public_reads: u32,
     decision_wrote: bool,
     decision_numbering: Option<u64>,
     stopped_reported: bool,
@@ -670,7 +667,6 @@ impl Domain {
             catalogue_pending: false,
             store_answers: Queue::uncapped(),
             busy: Queue::uncapped(),
-            public_reads: 0,
             decision_wrote: false,
             decision_numbering: None,
             stopped_reported: false,
@@ -721,7 +717,7 @@ impl Domain {
                     self.engine.core().inspection_wall(),
                     Admit::All,
                 ) != Some(core::Timer::Activate)
-                    && !self.engine.core().finish_owed()))
+                    && engine::idle(&self.engine)))
     }
 }
 
@@ -1044,10 +1040,6 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
         match delivery {
             Delivery::Resume(resume) => decide(domain, env, Work::Engine(In::Resume(resume))),
             Delivery::Store(engine_store::Out::Switch) if domain.rehearsing => domain.rehearsed = true,
-            Delivery::Party(value @ party::Out::PublicRead { .. }) => {
-                domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted read");
-                out.push(Request::Deliver(Delivery::Party(value)));
-            }
             Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
             Delivery::Connector(number, released) => match number.0 {
                 1 => decide(domain, env, Work::Connector { number: 1, event: connector::Event::Released(released) }),
@@ -1085,7 +1077,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
 
 fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
     if domain.stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
@@ -1104,10 +1096,7 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
-        if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            || domain.engine.core().finish_owed()
-            || timers_due(domain, env, admit, timer)
-        {
+        if !engine::idle(&domain.engine) || timers_due(domain, env, admit, timer) {
             decide(domain, env, Work::ResumeFleet);
         }
     }

@@ -36,7 +36,6 @@ pub struct Limits {
     pub watermark: u32,
     /// Public admission bounds (jig/docs/design/domain/root.md, 10).
     pub public_watermark: u32,
-    pub public_reads: u32,
     /// Public index bounds copied into the core (jig/docs/design/domain/people/public-reading.md, 9).
     pub public: jig_domain_core::PublicIndexLimits,
     /// Retention horizons forwarded from the engine's jig limits (jig/docs/design/protocol/store/retention.md, 2).

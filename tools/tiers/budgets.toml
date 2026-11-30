@@ -488,6 +488,13 @@ kind = "duplicate"
 why = "The mixed composed sweep still runs seed 6 and folds its fault ledger. The seed was counted by both each_seed and Sweep::ran; cases counts it once."
 by = "Change 20409"
 
+[[gate.fuzzy.check_reasons]]
+binary = "temper-conformance-world::suite"
+checks = { store-check = 1 }
+kind = "removed"
+why = "The changed-judge story settles one commit earlier because engine idle no longer waits for peer work that needs another input. The crash sweep still cold-starts at every live commit."
+by = "Landing repair 26120"
+
 [[gate.fuzzy.moves]]
 from = "temper.real-loop"
 to = "temper.domain"

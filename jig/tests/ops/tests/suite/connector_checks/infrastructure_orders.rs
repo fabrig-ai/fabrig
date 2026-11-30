@@ -61,7 +61,7 @@ fn loaded_world() -> (InfrastructureWorld, Vec<infra::SystemEvent>) {
         world.event(infra::Event::Keep { project: Some(PROJECT), entry, token, key: key(entry) });
         for request in world.event(infra::Event::Make { key: key(entry) }) {
             if let infra::Request::System(call) = request {
-                replies.push(world.system(call));
+                replies.extend(world.system(call));
             }
         }
     }
@@ -88,7 +88,7 @@ fn restarts(world: &InfrastructureWorld) -> Vec<infra::RestartStage> {
     stages
 }
 
-fn hold_refresh_under_load(world: &mut InfrastructureWorld) -> infra::SystemEvent {
+fn hold_refresh_under_load(world: &mut InfrastructureWorld) -> Vec<infra::SystemEvent> {
     let mut pending = VecDeque::new();
     enqueue(world.event(infra::Event::ReadAfresh), &mut pending);
     enqueue(world.event(infra::Event::Close { task: EFFECT_OWNER }), &mut pending);
@@ -108,10 +108,13 @@ fn hold_refresh_under_load(world: &mut InfrastructureWorld) -> infra::SystemEven
     let mut held = None;
     while let Some(call) = pending.pop_front() {
         let reply = world.system(call);
-        if matches!(&reply, infra::SystemEvent::Service { service: name, .. } if *name == service(HELD_SERVICE)) {
+        if matches!(reply.first(), Some(infra::SystemEvent::Service { service: name, .. }) if *name == service(HELD_SERVICE))
+        {
             held = Some(reply);
         } else {
-            enqueue(world.event(infra::Event::System(reply)), &mut pending);
+            for event in reply {
+                enqueue(world.event(infra::Event::System(event)), &mut pending);
+            }
         }
         assert!(restarts(world).is_empty(), "a held fact prevents read-afresh completion");
         assert!(!world.seen.contains(&infra::Request::Closed { task: EFFECT_OWNER }));
@@ -159,7 +162,9 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
     assert!(core.ready() && !core.caught_up(1));
     let (mut world, _) = loaded_world();
     let fact = hold_refresh_under_load(&mut world);
-    world.event(infra::Event::System(fact.clone()));
+    for event in &fact {
+        world.event(infra::Event::System(event.clone()));
+    }
     assert_eq!(restarts(&world), [infra::RestartStage::ReadAfresh]);
     assert!(core.ready(), "the engine is open before the fresh reads' report");
     core.catch_up_done(1, jig_domain_core::effects::connector::RestartStage::ReadAfresh);
@@ -167,10 +172,12 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
     let mut replies = VecDeque::new();
     for request in world.event(infra::Event::Restart) {
         if let infra::Request::System(call) = request {
-            replies.push_back(world.system(call));
+            replies.extend(world.system(call));
         }
     }
-    world.event(infra::Event::System(fact));
+    for event in fact {
+        world.event(infra::Event::System(event));
+    }
     assert_eq!(restarts(&world), [infra::RestartStage::ReadAfresh]);
     assert!(!world.seen.contains(&infra::Request::Closed { task: EFFECT_OWNER }));
     let first = replies.pop_front().expect("first effect lookup is held");
@@ -195,7 +202,9 @@ fn each_catch_up_half_reports_only_after_ending_with_the_engine_open() {
 fn a_task_closes_after_its_effects_settle_under_load() {
     let (mut world, replies) = loaded_world();
     let fact = hold_refresh_under_load(&mut world);
-    world.event(infra::Event::System(fact));
+    for event in fact {
+        world.event(infra::Event::System(event));
+    }
     let mut pending = VecDeque::from(replies);
     let first = pending.pop_front().expect("first effect result is held");
     world.event(infra::Event::System(first.clone()));

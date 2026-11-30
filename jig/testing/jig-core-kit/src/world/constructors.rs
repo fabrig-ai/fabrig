@@ -73,6 +73,7 @@ impl World {
             boot,
             require_assignment,
             walking,
+            observe_public,
         } = setup;
         eprintln!("core world seed {seed}");
         let mut configuration = configuration.unwrap_or_else(|| fixture(seed, requirement).0);
@@ -82,6 +83,9 @@ impl World {
         let rows = rows
             .unwrap_or_else(|| jig_test_profile::fixtures::account_rows(&configuration.core.settings.llm_providers));
         let mut world = Self::empty(seed, configuration, &limits, owner_sets, disk_store, keep_reads);
+        if observe_public {
+            world.public_referee.observe();
+        }
         if let Some((now, wall)) = clock {
             world.set_clock(now, wall);
         }

@@ -83,7 +83,6 @@ fn over(jig: &jig_protocol_config::Limits, connector: connector::Limits, connect
             journal,
             watermark: root::default_watermark(&journal),
             public_watermark: root::default_watermark(&journal).checked_div(2).expect("half the watermark"),
-            public_reads: jig.clients.public.reads,
             routes: jig.routes,
         },
         store: jig_protocol_store::Limits {
@@ -242,14 +241,10 @@ mod public_tests {
     use super::*;
 
     #[test]
-    fn public_admission_follows_the_effective_watermark_and_clients() {
-        for name in [jig_protocol_config_fixtures::small(), jig_protocol_config::stock()] {
-            let mut jig = name;
-            // Distinct from OFF to show that the effective client limit is copied.
-            jig.clients.public.reads = 8;
+    fn public_admission_follows_the_effective_watermark() {
+        for jig in [jig_protocol_config_fixtures::small(), jig_protocol_config::stock()] {
             let limits = small(&jig);
             assert_eq!(limits.root.public_watermark, limits.root.watermark / 2);
-            assert_eq!(limits.root.public_reads, 8);
         }
     }
 }

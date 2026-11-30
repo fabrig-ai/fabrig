@@ -89,6 +89,15 @@ production's own binary, `jig-ops-production`.
 - **Facts:** a service's error rate and health. They are read afresh
   before any decision that depends on them, including another
   connector's (3.3).
+- **Health news,** apart from its fact (`domain/connectors.md`, 11):
+  each fact a read brings arrives as the fact, `Fact`, its settlement,
+  which keeps it, answers the judges waiting on it and updates incidents
+  and alerts, then the service's health news, `HealthChanged`, naming
+  the service alone. The observation it is judged against is the healthy
+  replica count kept before a valid fact of a service already kept. The
+  news, when the kept count differs from it, tells each subscriber of the
+  service's health, classified as healthy while the kept count is above
+  zero; a matching count, a first fact and an invalid one tell nothing.
 - **Effects:** silencing an alert for a while. It is keyed, and owned by
   the task that made it.
 - **Incidents,** its own records: opened by its watch from a triage's
@@ -133,7 +142,30 @@ production's own binary, `jig-ops-production`.
 - **Drift:** someone restarts or scales a service by hand, or deletes an
   environment `ops` made. Each is found by reading afresh, and holds the
   task that relies on it, saying what changed (`domain/connectors.md`,
-  section 11). Nothing is written over.
+  section 11). Nothing is written over. A read that saw another hand
+  arrives as its settlement, then its drift, the observation kept by the
+  connector (`domain/connectors.md`, 11):
+  - **a service:** `Service`, saying whether another hand changed it,
+    settles it: it keeps the fact and readies the scale procedures
+    reading it; after another hand's, `ServiceDrift` names the service.
+    The observation is the revision kept before another hand's valid
+    fact of a service already kept. The news, when the kept revision
+    differs from it, records a changed drift account and tells the tasks
+    that rely on the service, but a pending restart's own task once the
+    service reads healthy; a matching revision tells nothing;
+  - **an environment:** `Environment`, found absent by another hand,
+    settles it, the absence kept; then `EnvironmentDrift` names the
+    environment. The observation is what was kept of an environment
+    `ops` made before that valid absence: present, absent, or nothing
+    kept since a cold start. The news acts only while the environment is
+    made and kept absent: it records a deletion account unless the
+    observation was a kept absence, and tells the tasks that rely on the
+    environment either way, so that a repeated absence tells them again
+    with no second deletion record.
+  - **its own hand:** `ops`'s own effects and the settlements of reads
+    of its own hand neither set nor clear an observation, and no news
+    follows such a read; a teardown of its own, unmaking the environment,
+    leaves a pending news nothing to act on.
 
 ### 3.3 Between the two
 

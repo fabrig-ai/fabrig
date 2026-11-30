@@ -208,14 +208,73 @@ fn firing_a_due_timer_matches_one_core_decision() {
 }
 
 #[test]
-fn idle_keeps_core_work_but_excludes_the_journal() {
+fn idle_counts_the_bootstrap_header_until_numbered() {
     let mut engine = fresh_engine(&limits());
-    assert_eq!(engine::idle(&engine), engine.core().quiescent(true), "fresh engine");
+    assert!(!engine::idle(&engine), "a dirty deployment header owes finishing");
+    assert!(engine.core_mut().decision_header(false).is_some());
+    assert!(engine::idle(&engine), "a fresh engine with a clean header has no work to advance");
+}
+
+fn engine_with_placement_ready() -> (Engine, Env<Limits>) {
+    use jig_domain_fleet as fleet;
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    fixtures::open_core(engine.core_mut(), &env);
     let _header = engine.core_mut().decision_header(false);
     assert!(engine::idle(&engine));
-    assert!(!engine.core().quiescent(false));
+    let run = Token::new(1);
+    let attempt = Token::new(2);
+    let mut out = Queue::uncapped();
+    fleet::step(
+        &mut engine.core_mut().fleet,
+        &env.with(env.limits.fleet),
+        fleet::Event::Start {
+            reply_to: ReplyTo::new(attempt),
+            run,
+            attempt,
+            workstream: 1,
+            kinds: fleet::Kinds::Workers,
+            version: fleet::Version { charter: 1, revision: 1 },
+            placement: None,
+            assignment: fleet::Assignment { turns: run, answered: run },
+            grants: Box::new([]),
+        },
+        &mut out,
+    );
+    assert!(out.is_empty(), "the fleet holds the attempt for resumption");
+    (engine, env)
+}
+
+#[test]
+fn idle_counts_a_queued_placement_until_stopping() {
+    let (mut engine, env) = engine_with_placement_ready();
+    assert!(!engine::idle(&engine), "the fleet can resume");
+
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Application(application::In::Stopping), &mut out);
+    assert!(!engine::idle(&engine), "stopping still owes its first drain notification");
+    drop(crate::finish_decision(engine.core_mut(), &env));
+    assert!(engine.core().fleet.is_ready(), "stopping did not clear the queued placement");
+    assert!(engine::idle(&engine), "stopping no longer resumes the fleet");
+}
+
+#[test]
+fn idle_does_not_count_placement_while_settling() {
+    let (mut engine, env) = engine_with_placement_ready();
+    let mut out = Queue::uncapped();
+    engine::step(&mut engine, &env, In::Application(application::In::Settling), &mut out);
+    let _header = engine.core_mut().decision_header(false);
+    assert!(engine.core().fleet.is_ready(), "the placement is still queued");
+    assert!(engine::idle(&engine), "settling does not resume placement");
+}
+
+#[test]
+fn idle_does_not_count_effect_staging() {
+    let mut engine = fresh_engine(&limits());
+    let _header = engine.core_mut().decision_header(false);
     let _owner = engine.core_mut().effect_owner();
-    assert_eq!(engine::idle(&engine), engine.core().quiescent(true), "effect staging is in flight");
+    assert!(!engine.core().quiescent(true));
+    assert!(engine::idle(&engine), "the effect waits for the rest of its input");
 }
 
 #[test]
@@ -299,6 +358,7 @@ fn read_answer(out: &mut Queue<Out>) -> crate::reads::Answer {
 fn the_store_port_round_trips_a_retained_task_read() {
     use jig_domain_tasks as tasks;
     let (mut engine, env) = retained_fixture();
+    let _header = engine.core_mut().decision_header(false);
     let mut out = Queue::uncapped();
     out.push(Out::Held(engine::Peer::Application(application::Out::ProjectMade { project: 1 })));
     engine::step(&mut engine, &env, read_input(), &mut out);
@@ -306,6 +366,8 @@ fn the_store_port_round_trips_a_retained_task_read() {
         panic!("previous output stays first")
     };
     let load = read_load(&mut out);
+    assert!(!engine.core().quiescent(true));
+    assert!(engine::idle(&engine), "the read waits for the store's answer");
 
     let mut task = engine.core().tasks.task(1).expect("task fixture").clone();
     task.number = RETAINED;

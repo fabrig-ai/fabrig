@@ -299,14 +299,7 @@ fn drift_holds_a_task_and_the_client_reads_why_it_needs_a_decision() {
     });
     for state in [10, 11] {
         world.systems[0].other_hand(&resource, state);
-        world.send(root::Event::Connector {
-            number: FIRST_CONNECTOR,
-            event: connector::Event::System(connector::SystemEvent::Fact {
-                resource: resource.clone(),
-                fact: connector::Fact { state: Some(state), observed: world.wall_time(), pending: false },
-                origin: connector::Origin::Other,
-            }),
-        });
+        report_observation(&mut world, FIRST_CONNECTOR, resource.clone(), state);
     }
     assert_eq!(world.domain.escalation(1, task).expect("client held-task context").why, tasks::Hold::Drift);
     assert!(world.domain.escalation(99, task).is_none(), "another party cannot read the held reason");
@@ -629,6 +622,21 @@ fn a_persons_whole_words_reach_a_running_run_and_retire_only_with_its_committed_
     assert!(world.store.rows.values().any(|row| matches!(row, root::Record::Core(core::Record::Core(core::CoreRecord::Turn(turn))) if turn.read==Some(message))));
 }
 
+fn report_observation(world: &mut World, number: u16, resource: connector::Path, state: u64) {
+    let fact = connector::Fact { state: Some(state), observed: world.wall_time(), pending: false };
+    world.send_all(vec![
+        root::Event::Connector {
+            number,
+            event: connector::Event::System(connector::SystemEvent::Fact {
+                resource: resource.clone(),
+                fact,
+                origin: connector::Origin::Other,
+            }),
+        },
+        root::Event::Connector { number, event: connector::Event::System(connector::SystemEvent::Drift { resource }) },
+    ]);
+}
+
 #[test]
 fn a_judges_observed_facts_may_change_after_a_verdict_but_new_effects_use_the_new_facts() {
     let mut world = World::new(Setup { seed: 123, requirement: true, ..Setup::default() });
@@ -639,14 +647,7 @@ fn a_judges_observed_facts_may_change_after_a_verdict_but_new_effects_use_the_ne
     assert_eq!(world.pending_writes.len(), 1);
     let committed = world.store.applied;
     world.systems[1].other_hand(&jig_test_connector_kit::path(1, 1), 14);
-    world.send(root::Event::Connector {
-        number: 2,
-        event: connector::Event::System(connector::SystemEvent::Fact {
-            resource: jig_test_connector_kit::path(1, 1),
-            fact: connector::Fact { state: Some(14), observed: world.wall_time(), pending: false },
-            origin: connector::Origin::Other,
-        }),
-    });
+    report_observation(&mut world, 2, jig_test_connector_kit::path(1, 1), 14);
     assert_eq!(world.store.applied, committed, "a new observation does not rewrite the committed entry");
     world.release_writes();
     assert_eq!(world.systems[0].observed().iter().filter(|entry| entry.applied).count(), 1);

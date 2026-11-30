@@ -1,34 +1,35 @@
 //! Root admission by variant and backlog (programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
-use jig_domain_core::engine::{In, party};
-use jig_test_connector as connector;
+use jig_domain_core::engine::{self, In, party};
 use skein_lib::Env;
 
-pub use jig_domain_link::Class;
+pub use jig_domain_core::engine::Class;
 
 /// Class an event by its variant and payload alone.
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::CoreForTest(event) => Class::of(event.new_work()),
-        Event::Engine(input) => Class::of(input.new_work()),
-        Event::Timer(timer) => Class::of(timer.new_work()),
-        Event::Link { link, .. } => Class::of(link.new_work()),
-        Event::Connector { event, .. } => match event.admission_class() {
-            Some(class) => class,
+        Event::CoreForTest(event) => {
+            if event.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Engine(input) => engine::class(input),
+        Event::Timer(timer) => {
+            if timer.new_work() {
+                Class::New
+            } else {
+                Class::Taken
+            }
+        }
+        Event::Link { link, .. } => link.class(),
+        Event::Connector { event, .. } => match event.new_work() {
+            Some(false) => Class::Taken,
+            Some(true) => Class::New,
             None => unreachable!("settings routing: apps-world"),
-        },
-        Event::WriterRead { event, .. } => match event {
-            connector::SystemEvent::Fact { origin: connector::Origin::Other, .. } => Class::Mixed,
-            connector::SystemEvent::Fact { origin: connector::Origin::Own, .. }
-            | connector::SystemEvent::Settle { .. }
-            | connector::SystemEvent::Drift { .. }
-            | connector::SystemEvent::Applied { .. }
-            | connector::SystemEvent::Looked { .. }
-            | connector::SystemEvent::News { .. }
-            | connector::SystemEvent::Unavailable { .. }
-            | connector::SystemEvent::Pool { .. } => Class::Admitted,
         },
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
@@ -39,6 +40,7 @@ pub fn class(event: &Event) -> Class {
         | Event::TopicCall { .. }
         | Event::EffectCall { .. } => Class::New,
         Event::Store(_)
+        | Event::WriterRead { .. }
         | Event::Stop
         | Event::ConnectorTimer { .. }
         | Event::ConnectorPage { .. }
@@ -47,7 +49,7 @@ pub fn class(event: &Event) -> Class {
         | Event::Turn { .. }
         | Event::Answer { .. }
         | Event::Committed { .. }
-        | Event::Failed { .. } => Class::Admitted,
+        | Event::Failed { .. } => Class::Taken,
     }
 }
 
@@ -97,94 +99,13 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::EffectCall { .. }
         | Event::CallAnswered { .. }
         | Event::Turn { .. }
-        | Event::Answer { .. }) => match class(&event) {
-            Class::Admitted => {
-                step(domain, env, event);
-                Ok(())
+        | Event::Answer { .. }) => {
+            if class(&event) == Class::New && !admits(domain, &env.limits) {
+                return Err(event);
             }
-            Class::New => {
-                if !admits(domain, &env.limits) {
-                    return Err(event);
-                }
-                step(domain, env, event);
-                Ok(())
-            }
-            Class::Mixed => {
-                if admits(domain, &env.limits) {
-                    step(domain, env, event);
-                    return Ok(());
-                }
-                let (admitted, rest) = split(domain, event);
-                step(domain, env, admitted);
-                match rest {
-                    Some(rest) => Err(rest),
-                    None => Ok(()),
-                }
-            }
-        },
-    }
-}
-
-fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
-    match event {
-        Event::Connector {
-            number,
-            event: connector::Event::System(connector::SystemEvent::Fact { resource, fact, origin }),
-        } => {
-            let (settle, drift) = connector::split(crate::numbered(domain, number), resource, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::Connector { number, event: connector::Event::System(settle) }, rest)
+            step(domain, env, event);
+            Ok(())
         }
-        Event::WriterRead {
-            connector: number,
-            resource,
-            event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-        } => {
-            // A read the existing route would ignore has no work to defer either.
-            if fact.pending || observed.segments() != resource.path.as_ref() {
-                return (
-                    Event::WriterRead {
-                        connector: number,
-                        resource,
-                        event: connector::SystemEvent::Fact { resource: observed, fact, origin },
-                    },
-                    None,
-                );
-            }
-            let (settle, drift) = connector::split(crate::numbered(domain, number), observed, fact, origin);
-            let rest = match drift {
-                Some(event) => Some(Event::Connector { number, event: connector::Event::System(event) }),
-                None => None,
-            };
-            (Event::WriterRead { connector: number, resource, event: settle }, rest)
-        }
-        Event::Link { .. }
-        | Event::Stop
-        | Event::WatchApplication { .. }
-        | Event::ReadApplication { .. }
-        | Event::Application { .. }
-        | Event::WriterRead { .. }
-        | Event::ConnectorTimer { .. }
-        | Event::ConnectorPage { .. }
-        | Event::StartPageRefused { .. }
-        | Event::StartBegin { .. }
-        | Event::Timer(..)
-        | Event::Store(_)
-        | Event::Engine(..)
-        | Event::CoreForTest(..)
-        | Event::Credential { .. }
-        | Event::Connector { .. }
-        | Event::ProjectionEffect { .. }
-        | Event::TopicCall { .. }
-        | Event::EffectCall { .. }
-        | Event::CallAnswered { .. }
-        | Event::Turn { .. }
-        | Event::Answer { .. }
-        | Event::Committed { .. }
-        | Event::Failed { .. } => unreachable!("only a mixed fact is split"),
     }
 }
 
@@ -203,12 +124,9 @@ pub(crate) fn backlog(domain: &Domain) -> u64 {
         .expect("six u32 counts fit in u64")
 }
 
-/// New external work enters only while the journal runs and the backlog
-/// is under the watermark (the draft's 4.2).
+/// Public reads enter only while the journal runs and the backlog is under the public watermark.
 pub(crate) fn public_admits(domain: &Domain, limits: &Limits) -> bool {
-    !domain.journal.stopped()
-        && backlog(domain) < u64::from(limits.public_watermark)
-        && domain.public_reads < limits.public_reads
+    !domain.journal.stopped() && backlog(domain) < u64::from(limits.public_watermark)
 }
 
 pub(crate) fn admits(domain: &Domain, limits: &Limits) -> bool {

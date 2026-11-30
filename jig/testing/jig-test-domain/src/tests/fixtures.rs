@@ -94,7 +94,6 @@ pub fn env() -> Env<Limits> {
             routes: 512,
             watermark: crate::default_watermark(&journal),
             public_watermark: crate::default_watermark(&journal).checked_div(2).expect("half the watermark"),
-            public_reads: 0,
             journal,
         },
     }

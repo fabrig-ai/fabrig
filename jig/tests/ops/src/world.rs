@@ -161,6 +161,14 @@ impl World {
         requests
     }
 
+    /// Deliver both events of a test-supplied health observation in order.
+    pub fn observe(&mut self, service: obs::Service, fact: obs::Fact) -> Vec<obs::Request> {
+        crate::production_events::health(service, fact)
+            .into_iter()
+            .flat_map(|event| self.event(obs::Event::System(event)))
+            .collect()
+    }
+
     /// Release requests only after the root committed their records.
     pub fn release(&mut self, requests: &[obs::Request]) -> Vec<obs::Request> {
         let mut pending: VecDeque<obs::Request> = requests.iter().cloned().collect();
@@ -175,8 +183,8 @@ impl World {
                 }
                 obs::Request::Make { key } => self.event(obs::Event::Make { key }),
                 obs::Request::System(call) => {
-                    let result = self.system(call);
-                    self.event(obs::Event::System(result))
+                    let events = self.system(call);
+                    events.into_iter().flat_map(|event| self.event(obs::Event::System(event))).collect()
                 }
                 obs::Request::Save { .. }
                 | obs::Request::Erase { .. }
@@ -204,7 +212,7 @@ impl World {
     }
 
     /// Apply one system request and return what the fake observed.
-    pub fn system(&mut self, call: obs::SystemRequest) -> obs::SystemEvent {
+    pub fn system(&mut self, call: obs::SystemRequest) -> Vec<obs::SystemEvent> {
         match call {
             obs::SystemRequest::Facts { service } => {
                 let name = production_name(&service);
@@ -215,9 +223,9 @@ impl World {
                     .iter()
                     .map(|sample| obs::LoadPoint { at: sample.at, percent: sample.load_percent })
                     .collect();
-                obs::SystemEvent::Fact {
+                crate::production_events::health(
                     service,
-                    fact: obs::Fact {
+                    obs::Fact {
                         observed: current.observed,
                         healthy_replicas: current.healthy_replicas,
                         errors: current.errors,
@@ -225,7 +233,7 @@ impl World {
                         load_percent: current.load_percent,
                         load,
                     },
-                }
+                )
             }
             obs::SystemRequest::Read { token, read } => {
                 let bytes = match read {
@@ -247,7 +255,7 @@ impl World {
                         format!("{rows:?}").into_bytes().into_iter().take(max_bytes as usize).collect()
                     }
                 };
-                obs::SystemEvent::ReadDone { token, bytes }
+                vec![obs::SystemEvent::ReadDone { token, bytes }]
             }
             obs::SystemRequest::Silence { key, attempt, effect } => {
                 let rule = std::str::from_utf8(&effect.rule).expect("world rule is UTF-8");
@@ -260,10 +268,10 @@ impl World {
                     | production::ResultValue::Full
                     | production::ResultValue::Error => obs::Outcome::Failed,
                 };
-                obs::SystemEvent::Applied { key, attempt, outcome }
+                vec![obs::SystemEvent::Applied { key, attempt, outcome }]
             }
             obs::SystemRequest::FindSilence { key, rule: _ } => {
-                obs::SystemEvent::Found { key, found: self.production.find_silence(production_key(key)) }
+                vec![obs::SystemEvent::Found { key, found: self.production.find_silence(production_key(key)) }]
             }
         }
     }

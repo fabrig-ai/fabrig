@@ -1,5 +1,6 @@
 //! The application's in-process port (`jig/docs/design/domain/engine/peers.md`, 3).
 
+use super::Class;
 use crate::{
     Carrying,
     settings::{CatalogueModel, ProviderSetting, WorkerSetting},
@@ -69,20 +70,20 @@ pub enum In {
 }
 
 impl In {
-    /// Whether this input waits at the root's watermark as new work.
+    /// This input's admission class.
     #[must_use]
-    pub const fn new_work(&self) -> bool {
+    pub const fn class(&self) -> Class {
         match self {
             Self::Act { .. }
             | Self::Period { .. }
             | Self::StartRecurring { .. }
             | Self::Index { .. }
-            | Self::Recall { .. } => true,
+            | Self::Recall { .. } => Class::New,
             Self::Charters(_)
             | Self::MoveRecipes { .. }
             | Self::PersonTask { .. }
             | Self::Stopping
-            | Self::Settling => false,
+            | Self::Settling => Class::Taken,
         }
     }
 }

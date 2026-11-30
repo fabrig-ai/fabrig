@@ -5,7 +5,7 @@ use crate::engine::host::Assemble;
 use crate::{
     CoreRecord, Event, Held, Limits, Record, Request, SettledAnswer, SettledCall,
     engine::{
-        self, Engine, In, Out, Peer, Resume,
+        self, Class, Engine, In, Out, Peer, Resume,
         host::{self, Assembled, Channel, Down, Hosting, Job},
     },
     tests::{
@@ -698,7 +698,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     let call = terminal(false, b"ok");
     let bytes = call.owned_bytes().expect("bounded answer");
     let input = In::Hosting(Hosting::Rendered { to, key, call: call.clone() });
-    assert!(!input.new_work());
+    assert_eq!(engine::class(&input), Class::Taken);
     let mut out = step(&mut engine, &env, input);
     let Some(Out::Write(write @ Write::Save(Record::Core(CoreRecord::Call(_))))) = out.pop() else {
         panic!("the rendered call writes its record")
@@ -757,7 +757,7 @@ fn a_root_decides_a_named_call_and_gets_its_held_render_request() {
     let reply = to.into_token();
     let part = crate::CallPart::Unavailable;
     let input = In::Hosting(Hosting::Decided { to: ReplyTo::new(reply), key, part: part.clone() });
-    assert!(!input.new_work(), "the admitted call is finishing");
+    assert_eq!(engine::class(&input), Class::Taken, "the admitted call is finishing");
     let mut out = step(&mut engine, &env, input);
     let Some(Out::Write(crate::Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
         panic!("record the decision before asking for its rendering");
@@ -781,7 +781,7 @@ fn a_roots_run_read_is_answered_now_on_the_hosting_port() {
         reader: Reader::Run { to: ReplyTo::new(reply), key, standing: Standing::Itself },
         read: Read::RelatedTaskText { task: RUN.raw(), field, from: 0, room: 80 },
     });
-    assert!(input.new_work());
+    assert_eq!(engine::class(&input), Class::New);
     let mut out = step(&mut engine, &env, input);
     let Some(Out::Now(Peer::Hosting(Assemble::Read { to, key: answered, kind, answer }))) = out.pop() else {
         panic!("a run read has an immediate hosting answer");
@@ -808,7 +808,7 @@ fn only_its_live_host_link_can_record_a_runs_guides() {
     {
         let input =
             In::Host(channel, host::In::Guides { run: RUN, attempt: reported, guides: Box::new(guides.clone()) });
-        assert!(!input.new_work());
+        assert_eq!(engine::class(&input), Class::Taken);
         let out = step(&mut engine, &env, input);
         if kept {
             let mut recorded = None;
@@ -1198,7 +1198,10 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     use jig_domain_contract::{Ask, requests};
     let (mut engine, env, attempt) = assigned();
     let input = ask(attempt, host::Asked::Staged { connector: CONNECTOR, owner: OWNER });
-    assert!(In::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused))).new_work());
+    assert_eq!(
+        engine::class(&In::Host(FIRST, ask(attempt, host::Asked::Answered(link::AskAnswer::Refused)))),
+        Class::New,
+    );
     let out = host(&mut engine, &env, FIRST, input).into_boxed();
     let [
         Out::Ask(
@@ -1212,7 +1215,7 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     assert_eq!((*channel, *from), (FIRST.0, attempt));
     let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
     let input = In::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
-    assert!(!input.new_work());
+    assert_eq!(engine::class(&input), Class::Taken);
     let out = step(&mut engine, &env, input).into_boxed();
     let [answered] = out.as_ref() else { panic!("only the answer expected: {out:?}") };
     assert_asked(answered, FIRST, attempt, answer);

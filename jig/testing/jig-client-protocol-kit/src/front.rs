@@ -126,22 +126,22 @@ impl Protocol {
         self.engine.chats_made()
     }
     pub fn adopt_family_resource(&mut self, resource: jig_test_connector::Path) {
-        self.engine.driver.world.send(jig_test_domain::Event::Connector {
-            number: 1,
-            event: jig_test_connector::Event::Adopt {
-                project: 1,
-                resource: resource.clone(),
-                role: jig_test_connector::ResourceRole::Owned,
+        use jig_test_connector::{Event, Fact, Origin, ResourceRole, SystemEvent};
+        self.engine.driver.world.send_all(vec![
+            jig_test_domain::Event::Connector {
+                number: 1,
+                event: Event::Adopt { project: 1, resource: resource.clone(), role: ResourceRole::Owned },
             },
-        });
-        self.engine.driver.world.send(jig_test_domain::Event::Connector {
-            number: 1,
-            event: jig_test_connector::Event::System(jig_test_connector::SystemEvent::Fact {
-                resource,
-                fact: jig_test_connector::Fact { state: Some(0), observed: fixtures::wall(Time::ZERO), pending: false },
-                origin: jig_test_connector::Origin::Other,
-            }),
-        });
+            jig_test_domain::Event::Connector {
+                number: 1,
+                event: Event::System(SystemEvent::Fact {
+                    resource: resource.clone(),
+                    fact: Fact { state: Some(0), observed: fixtures::wall(Time::ZERO), pending: false },
+                    origin: Origin::Other,
+                }),
+            },
+            jig_test_domain::Event::Connector { number: 1, event: Event::System(SystemEvent::Drift { resource }) },
+        ]);
     }
     #[must_use]
     pub fn application_objects(&self) -> Vec<(u64, jig_test_connector::ApplicationObject)> {

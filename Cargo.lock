@@ -2571,7 +2571,6 @@ name = "jig-test-connector"
 version = "0.0.0"
 dependencies = [
  "jig-domain-contract",
- "jig-domain-link",
  "skein-lib",
 ]
 

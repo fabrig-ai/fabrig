@@ -205,7 +205,7 @@ impl World {
                     return Ok(());
                 }
                 let event = self.systems[usize::from(connector - 1)].answer(call, Fault::None);
-                self.events.push_back(root::Event::WriterRead { connector, resource, event });
+                self.queue_system_answer(connector, event, Some(resource));
             }
             root::Delivery::System {
                 connector: number,
@@ -231,7 +231,7 @@ impl World {
                     return Ok(());
                 }
                 let event = self.systems[usize::from(number - 1)].answer(call, Fault::None);
-                self.events.push_back(root::Event::Connector { number, event: connector::Event::System(event) });
+                self.queue_system_answer(number, event, None);
             }
             root::Delivery::Party(core::engine::party::Out::Reply {
                 reply: reply @ people::Reply::SignedIn { sign_in, .. },

@@ -261,7 +261,6 @@ pub enum Delivery {
     Public {
         reply: ReplyTo,
         answer: jig_domain_core::PublicAnswer,
-        admitted: bool,
     },
 }
 

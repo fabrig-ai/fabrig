@@ -533,7 +533,6 @@ pub fn engine_candidate(jig: &jig_protocol_config::Limits, limits: &Limits) -> e
         transcript_memory: limits.root.transcript_memory,
         watermark: engine::default_watermark(&limits.root.journal),
         public_watermark: engine::default_watermark(&limits.root.journal).checked_div(2).expect("half the watermark"),
-        public_reads: jig.clients.public.reads,
         public: jig.core.public,
         retention: jig.core.retention,
         waits: jig.core.waits,

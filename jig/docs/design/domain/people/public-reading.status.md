@@ -1,5 +1,5 @@
 # public-reading: status
 
-2026-11-16. Where the tree's code lags or departs from [public-reading.md](public-reading.md).
+2026-11-30. Where the tree's code lags or departs from [public-reading.md](public-reading.md).
 
 No gap.

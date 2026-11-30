@@ -282,10 +282,11 @@ fn owned_drift_is_reported_and_restart_refreshes_before_procedures_resume() {
             4,
             Event::System(SystemEvent::Fact { resource: service(), fact: changed, origin: Origin::Other })
         ),
-        Box::from([
-            Request::Changed { resource: service() },
-            Request::DriftResource { tasks: Box::from([4]), resource: service() },
-        ])
+        Box::from([Request::Changed { resource: service() }]),
+    );
+    assert_eq!(
+        run_at(&mut connector, 4, drift_news()),
+        Box::from([Request::DriftResource { tasks: Box::from([4]), resource: service() }]),
     );
     assert!(run_at(&mut connector, 5, Event::Restart(crate::RestartStep::Records)).is_empty());
     assert_eq!(
@@ -777,12 +778,13 @@ fn validity_does_not_price_retained_heap() {
 
 const DRIFT_TASK: u64 = 9;
 const DRIFT_JUDGE: skein_lib::Token = skein_lib::Token::new(5);
-const BEFORE_DRIFT: u64 = 2;
-const AFTER_DRIFT: u64 = 3;
+const BEFORE_DRIFT: u64 = 10;
+const AFTER_DRIFT: u64 = 11;
+const LATEST_STATE: u64 = 12;
 const OLD_OBSERVATION: u64 = 10;
 const FRESH_OBSERVATION: u64 = 20; // Past the fixture requirement's five-nanosecond freshness.
 
-fn waiting_drift() -> Domain {
+fn drift_owner() -> Domain {
     let mut connector = domain();
     for event in [
         Event::Adopt { project: 1, resource: service(), role: ResourceRole::Owned },
@@ -799,23 +801,34 @@ fn waiting_drift() -> Domain {
     ] {
         drop(run_at(&mut connector, OLD_OBSERVATION, event));
     }
+    connector
+}
+
+fn settlement(state: u64, origin: Origin) -> Event {
+    Event::System(SystemEvent::Fact {
+        resource: service(),
+        fact: crate::Fact { state: Some(state), observed: Wall::from_nanos(FRESH_OBSERVATION), pending: false },
+        origin,
+    })
+}
+
+fn drift_news() -> Event {
+    Event::System(SystemEvent::Drift { resource: service() })
+}
+
+fn drift_report() -> Request {
+    Request::DriftResource { tasks: Box::new([DRIFT_TASK]), resource: service() }
+}
+
+#[test]
+fn a_fact_answers_its_waiting_judge_before_drift() {
+    let mut connector = drift_owner();
     drop(run_at(
         &mut connector,
         FRESH_OBSERVATION,
         Event::Judge { token: DRIFT_JUDGE, requirement: 4, resources: Box::new([service()]), state: AFTER_DRIFT },
     ));
-    connector
-}
-
-fn drift_fact() -> crate::Fact {
-    crate::Fact { state: Some(AFTER_DRIFT), observed: Wall::from_nanos(FRESH_OBSERVATION), pending: false }
-}
-
-#[test]
-fn a_settle_answers_its_waiting_judge_and_a_drift_reports_the_change() {
-    let mut connector = waiting_drift();
-    let (settle, drift) = crate::split(&connector, service(), drift_fact(), Origin::Other);
-    let settled = run_at(&mut connector, FRESH_OBSERVATION, Event::System(settle));
+    let settled = run_at(&mut connector, FRESH_OBSERVATION, settlement(AFTER_DRIFT, Origin::Other));
     assert_eq!(
         settled.as_ref(),
         [
@@ -825,62 +838,42 @@ fn a_settle_answers_its_waiting_judge_and_a_drift_reports_the_change() {
                 verdict: crate::Verdict::Met {
                     state: AFTER_DRIFT,
                     observed: Wall::from_nanos(FRESH_OBSERVATION),
-                    guarded: true
-                }
+                    guarded: true,
+                },
             },
         ],
         "settlement answers the retained judge without drift"
     );
-    let reported = run_at(&mut connector, FRESH_OBSERVATION, Event::System(drift.expect("the kept state changed")));
-    assert_eq!(
-        reported.as_ref(),
-        [Request::DriftResource { tasks: Box::new([DRIFT_TASK]), resource: service() }],
-        "the new part reports drift once"
-    );
-    let count = settled.len().checked_add(reported.len()).expect("split output count");
-    let mut separate = List::with_capacity(u32::try_from(count).expect("split outputs fit a list"));
-    for request in settled {
-        separate.push(request).expect("room for the settlement outputs");
+    assert_eq!(run_at(&mut connector, FRESH_OBSERVATION, drift_news()).as_ref(), [drift_report()]);
+}
+
+fn two_settlements(state: u64, origin: Origin) -> Domain {
+    let mut connector = drift_owner();
+    for event in [settlement(AFTER_DRIFT, Origin::Other), settlement(state, origin)] {
+        drop(run_at(&mut connector, FRESH_OBSERVATION, event));
     }
-    for request in reported {
-        separate.push(request).expect("room for the drift outputs");
-    }
-    let mut whole = waiting_drift();
-    assert_eq!(
-        run_at(
-            &mut whole,
-            FRESH_OBSERVATION,
-            Event::System(SystemEvent::Fact { resource: service(), fact: drift_fact(), origin: Origin::Other })
-        )
-        .as_ref(),
-        separate.as_slice(),
-        "whole and split facts keep settlement before drift"
-    );
+    connector
 }
 
 #[test]
 fn a_drift_waiting_through_a_return_to_its_old_state_is_obsolete() {
-    let mut connector = waiting_drift();
-    let (settle, drift) = crate::split(&connector, service(), drift_fact(), Origin::Other);
-    drop(run_at(&mut connector, FRESH_OBSERVATION, Event::System(settle)));
-    drop(run_at(
-        &mut connector,
-        FRESH_OBSERVATION,
-        Event::System(SystemEvent::Fact {
-            resource: service(),
-            origin: Origin::Own,
-            fact: crate::Fact {
-                state: Some(BEFORE_DRIFT),
-                observed: Wall::from_nanos(FRESH_OBSERVATION),
-                pending: false,
-            },
-        }),
-    ));
-    assert!(
-        run_at(&mut connector, FRESH_OBSERVATION, Event::System(drift.expect("the original change had drift")))
-            .is_empty(),
-        "a delayed drift checks the fact the connector keeps now"
-    );
+    for origin in [Origin::Own, Origin::Other] {
+        let mut connector = two_settlements(BEFORE_DRIFT, origin);
+        assert!(run_at(&mut connector, FRESH_OBSERVATION, drift_news()).is_empty(), "return by {origin:?}");
+    }
+}
+
+#[test]
+fn two_external_settlements_coalesce_into_one_drift() {
+    let mut connector = two_settlements(LATEST_STATE, Origin::Other);
+    assert_eq!(run_at(&mut connector, FRESH_OBSERVATION, drift_news()).as_ref(), [drift_report()]);
+    assert!(run_at(&mut connector, FRESH_OBSERVATION, drift_news()).is_empty(), "the first news took the baseline");
+}
+
+#[test]
+fn an_own_hand_settlement_keeps_pending_drift() {
+    let mut connector = two_settlements(LATEST_STATE, Origin::Own);
+    assert_eq!(run_at(&mut connector, FRESH_OBSERVATION, drift_news()).as_ref(), [drift_report()]);
 }
 
 #[test]

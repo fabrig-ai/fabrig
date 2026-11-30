@@ -52,9 +52,7 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
             Ok(())
         }
         Event::Party(PartyInput::PublicRead { reply, read }) => {
-            if crate::limits::backlog(domain) >= u64::from(env.limits.public_watermark)
-                || domain.public_reads >= env.limits.public_reads
-            {
+            if crate::limits::backlog(domain) >= u64::from(env.limits.public_watermark) {
                 crate::route::public::busy(domain, reply);
             } else {
                 step(domain, env, Event::Party(PartyInput::PublicRead { reply, read }));
