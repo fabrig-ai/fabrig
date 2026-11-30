@@ -69,6 +69,7 @@ impl Recorder {
             Report::Start => lines.push(Line::Start),
             Report::Copied { token, written } => lines.push(Line::Copied { token: *token, written: *written }),
             Report::Due => lines.push(Line::Due),
+            Report::Visibility(report) => lines.push(Line::Visibility(*report)),
             Report::TabRefused => lines.push(Line::TabRefused),
             Report::Place { path } => lines.push(Line::Place(path.clone())),
             Report::Returned { path } => lines.push(Line::Returned(path.clone())),

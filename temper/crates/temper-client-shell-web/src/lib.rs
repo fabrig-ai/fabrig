@@ -7,7 +7,7 @@ use jig_client_shell_web::{adapter, sign_in};
 use skein_ui::{Act, NodeId};
 #[cfg(target_arch = "wasm32")]
 use skein_ui_web::{
-    clipboard, fetch, history,
+    clipboard, fetch, hidden, history,
     inbox::Inbox,
     page::{Page, web::Dom},
     platform, screen,
@@ -53,6 +53,7 @@ pub enum Report {
     Mark,
     Save,
     Due,
+    Visibility(hidden::Report),
     TabRefused,
     Act(NodeId, Act),
     Fetch(fetch::Report),
@@ -81,6 +82,7 @@ pub struct Shell<P: ShellPlatform> {
     timer: P::Timer,
     title: title::web::Title,
     heading_focus: focus::HeadingFocus,
+    new_page: bool,
 }
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
@@ -180,7 +182,8 @@ fn start_signed_in(settings: internal::Internal) {
     }
     let platform =
         platform::Browser::new(fetch::web::Fetch::new(limits::EXCHANGES + 1, Rc::clone(&inbox), Report::Fetch))
-            .with_loopback_navigation(settings.loopback_navigation);
+            .with_loopback_navigation(settings.loopback_navigation)
+            .with_visibility(Report::Visibility);
     let store = Store::new(b"temper.", None);
     let mut host = host::Host::new(
         limits::client_for(settings.small_window),
@@ -230,6 +233,7 @@ fn start_signed_in(settings: internal::Internal) {
         timer,
         title: title::web::Title::default(),
         heading_focus: focus::HeadingFocus::new(),
+        new_page: false,
     };
     push::state(Rc::clone(&inbox));
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
@@ -281,6 +285,7 @@ impl<P: ShellPlatform> Shell<P> {
             timer,
             title: title::web::Title::default(),
             heading_focus: focus::HeadingFocus::new(),
+            new_page: false,
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -291,16 +296,20 @@ impl<P: ShellPlatform> Shell<P> {
     pub fn end(&mut self) {
         self.platform.end(&mut self.timer);
     }
-    /// One inbox turn: each report given to the host, its duties carried, then the page drawn.
+    /// One inbox turn: carry every report's duties, then draw if shown (client/web/shell.md, 1).
     fn turn(&mut self, inbox: &Inbox<Report>) {
         let now = self.begin();
-        let mut new_page = false;
         while let Some(report) = inbox.next() {
             if let Some(shown) = self.report(inbox, report) {
-                new_page = shown;
+                self.new_page = shown;
             }
         }
-        self.draw(new_page, now);
+        if self.host.draws_turn() {
+            let new_page = std::mem::take(&mut self.new_page);
+            self.draw(new_page, now);
+        } else if !reload::page(&self.host) {
+            self.finish(None, now);
+        }
     }
     pub fn begin(&mut self) -> skein_lib::Time {
         let (now, wall) = self.platform.clocks();
@@ -319,6 +328,7 @@ impl<P: ShellPlatform> Shell<P> {
             | Report::Mark
             | Report::Save
             | Report::Due
+            | Report::Visibility(_)
             | Report::TabRefused
             | Report::Act(..)
             | Report::Carried(..)
@@ -341,8 +351,10 @@ impl<P: ShellPlatform> Shell<P> {
         } else {
             self.host.report(report)
         };
-        let document = web_sys::window().expect("window").document().expect("document");
-        night(&document, self.host.night());
+        if self.host.draws_turn() {
+            let document = web_sys::window().expect("window").document().expect("document");
+            night(&document, self.host.night());
+        }
         let navigates = duties.show.is_some();
         let shown = self.carry(inbox, duties, read_on, read_exchange);
         navigates.then_some(shown)
@@ -356,7 +368,7 @@ impl<P: ShellPlatform> Shell<P> {
         if !reload::page(&self.host) {
             // A navigation can fold disclosures even when it needs no patches.
             self.dom.apply(&[]);
-            self.finish(&[], new_page, now);
+            self.finish(Some((&[], new_page)), now);
         }
     }
     /// Keep the deadline on frame-only turns, which carry no shell reports.
@@ -372,7 +384,7 @@ impl<P: ShellPlatform> Shell<P> {
         self.dom.apply(&ops);
         let document = web_sys::window().expect("window").document().expect("document");
         forge_links(&document);
-        self.finish(&ops, new_page, now);
+        self.finish(Some((&ops, new_page)), now);
     }
     /// The host's report, or none for the shell's recording marks and saves; the timer told it fired.
     fn host_report(&mut self, report: Report) -> Option<host::Report> {
@@ -394,6 +406,7 @@ impl<P: ShellPlatform> Shell<P> {
                 P::fired(&mut self.timer);
                 host::Report::Due
             }
+            Report::Visibility(report) => host::Report::Visibility(report),
             Report::TabRefused => host::Report::TabRefused,
             Report::Screen(report) => host::Report::Screen(report),
             Report::Act(node, act) => host::Report::Act { node, act },
@@ -491,7 +504,7 @@ impl<P: ShellPlatform> Shell<P> {
         }
         false
     }
-    fn finish(&mut self, ops: &[skein_ui_web::page::Op], new_page: bool, now: skein_lib::Time) {
+    fn finish(&mut self, drawn: Option<(&[skein_ui_web::page::Op], bool)>, now: skein_lib::Time) {
         let window = web_sys::window().expect("window");
         let document = window.document().expect("document");
         let heading = document.query_selector("main h1").expect("heading selector");
@@ -505,33 +518,35 @@ impl<P: ShellPlatform> Shell<P> {
         // Session storage survives reload, but closing the tab loses its requests.
         let closing_loses = records::closing_loses(&self.store.read_all(&self.platform));
         self.title.set(words.as_bytes(), b"temper", b"en", closing_loses);
-        if new_page {
-            window.scroll_to_with_x_and_y(0.0, 0.0);
-        }
-        let requested = ops.iter().any(|op| match op {
-            skein_ui_web::page::Op::Focus { node } => {
-                self.host.tree().nodes().iter().any(|made| made.id == *node && made.focus.is_some())
+        if let Some((ops, new_page)) = drawn {
+            if new_page {
+                window.scroll_to_with_x_and_y(0.0, 0.0);
             }
-            skein_ui_web::page::Op::Insert { .. }
-            | skein_ui_web::page::Op::Remove { .. }
-            | skein_ui_web::page::Op::Move { .. }
-            | skein_ui_web::page::Op::Replace { .. }
-            | skein_ui_web::page::Op::Attributes { .. }
-            | skein_ui_web::page::Op::Text { .. }
-            | skein_ui_web::page::Op::Value { .. }
-            | skein_ui_web::page::Op::Choice { .. }
-            | skein_ui_web::page::Op::Options { .. }
-            | skein_ui_web::page::Op::Href { .. }
-            | skein_ui_web::page::Op::Reveal { .. }
-            | skein_ui_web::page::Op::ScrollEnd { .. }
-            | skein_ui_web::page::Op::HoldView { .. }
-            | skein_ui_web::page::Op::PutView { .. }
-            | skein_ui_web::page::Op::Measure { .. }
-            | skein_ui_web::page::Op::ScrollScreen { .. }
-            | skein_ui_web::page::Op::Component { .. } => false,
-        });
-        self.heading_focus.finish(&document, heading, new_page, requested);
-        self.history.restore();
+            let requested = ops.iter().any(|op| match op {
+                skein_ui_web::page::Op::Focus { node } => {
+                    self.host.tree().nodes().iter().any(|made| made.id == *node && made.focus.is_some())
+                }
+                skein_ui_web::page::Op::Insert { .. }
+                | skein_ui_web::page::Op::Remove { .. }
+                | skein_ui_web::page::Op::Move { .. }
+                | skein_ui_web::page::Op::Replace { .. }
+                | skein_ui_web::page::Op::Attributes { .. }
+                | skein_ui_web::page::Op::Text { .. }
+                | skein_ui_web::page::Op::Value { .. }
+                | skein_ui_web::page::Op::Choice { .. }
+                | skein_ui_web::page::Op::Options { .. }
+                | skein_ui_web::page::Op::Href { .. }
+                | skein_ui_web::page::Op::Reveal { .. }
+                | skein_ui_web::page::Op::ScrollEnd { .. }
+                | skein_ui_web::page::Op::HoldView { .. }
+                | skein_ui_web::page::Op::PutView { .. }
+                | skein_ui_web::page::Op::Measure { .. }
+                | skein_ui_web::page::Op::ScrollScreen { .. }
+                | skein_ui_web::page::Op::Component { .. } => false,
+            });
+            self.heading_focus.finish(&document, heading, new_page, requested);
+            self.history.restore();
+        }
         let deadline = self.host.deadline();
         if let Some(recorder) = &mut self.recorder {
             recorder.deadline(deadline);
