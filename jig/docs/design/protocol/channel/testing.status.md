@@ -2,6 +2,7 @@
 
 2026-11-23. Where the tree's code lags or departs from [testing.md](testing.md).
 
+- **Not yet:** 1: drift of the worker wire's records and of each translation in the crate holding it; `jig-worker-wire-world` checks them. [in flight: change 25209]
 - **Not yet:** 1: the engine's fifty-loss row loses its worker by
   silence, stall, a send held below, the stream failing and ending, not
   admitted, replaced and framing, but not by a full cap or the worker's

@@ -1,7 +1,8 @@
 # testing-fakes: status
 
-2026-11-27. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
+2026-11-30. Where the tree's code lags or departs from [testing-fakes.md](testing-fakes.md).
 
+- **Not yet:** 1: the client wire's fixed-rule values as the kit `jig-client-test-values`. [in flight: change 25157]
 - **Not yet:**
   1: the core kit's `World` keeps one commit per run, rehearsed in
   `World::finish`, and its rehearsal pays for its store and start alone.
