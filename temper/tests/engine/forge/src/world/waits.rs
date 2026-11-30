@@ -85,6 +85,11 @@ impl World {
             | top::Key::ChangeHot(task)
             | top::Key::Landing(task)
             | top::Key::Closer(task) => *task,
+            top::Key::Tier { .. } => {
+                let Some(top::Stored::Tier(row)) = self.stored.get(key) else { return };
+                let Some(task) = row.task else { return };
+                task
+            }
             _ => return,
         };
         if self.wait_reports.contains_key(&task) && procedure(&self.top, task).is_none() {
@@ -120,6 +125,8 @@ fn procedure(top: &top::Domain, task: u64) -> Option<Taking> {
             return None;
         }
         matches!(row.landing.phase, Phase::Held { .. })
+    } else if let Some(row) = top.tier_task(task) {
+        row.held.is_some()
     } else {
         let row = top.closer(task)?;
         if row.done {

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x2e, 0xeb, 0xfe, 0x09, 0x95, 0xe2, 0xdc, 0xbf, 0x31, 0xe2, 0x46, 0xfa, 0xea, 0x36, 0xd5, 0x48, 0xf2, 0x14, 0xbe,
-    0x9d, 0xd9, 0x33, 0x7e, 0x6c, 0x42, 0x6a, 0x5b, 0x4b, 0x86, 0xb6, 0xed, 0x5f,
+    0x5d, 0xa5, 0x7f, 0x07, 0x2d, 0x8a, 0x99, 0xab, 0xf1, 0xd8, 0x80, 0x52, 0x50, 0xcf, 0xbb, 0xd0, 0x7b, 0x81, 0x20,
+    0x69, 0xf1, 0x71, 0x51, 0x9e, 0x17, 0xe1, 0x0a, 0xc3, 0xcd, 0x5a, 0xe7, 0x9e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -439,6 +439,7 @@ pub struct Limits {
     pub tier_row_tier: u32,
     pub tier_row_pending: u32,
     pub tier_row_goals: u32,
+    pub tier_row_stalled_some: u32,
     pub finding_area_some: u32,
     pub finding_title: u32,
     pub finding_body: u32,
@@ -895,6 +896,7 @@ pub const CEILINGS: Limits = Limits {
     tier_row_tier: 32,
     tier_row_pending: 1_537,
     tier_row_goals: 256,
+    tier_row_stalled_some: 512,
     finding_area_some: 32,
     finding_title: 200,
     finding_body: 4_096,
@@ -1351,6 +1353,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "tier_row_tier",
     "tier_row_pending",
     "tier_row_goals",
+    "tier_row_stalled_some",
     "finding_area_some",
     "finding_title",
     "finding_body",
@@ -1811,6 +1814,7 @@ impl Limits {
             self.tier_row_tier,
             self.tier_row_pending,
             self.tier_row_goals,
+            self.tier_row_stalled_some,
             self.finding_area_some,
             self.finding_title,
             self.finding_body,
@@ -2272,6 +2276,7 @@ impl Limits {
             tier_row_tier: self.tier_row_tier.min(most),
             tier_row_pending: self.tier_row_pending.min(most),
             tier_row_goals: self.tier_row_goals.min(most),
+            tier_row_stalled_some: self.tier_row_stalled_some.min(most),
             finding_area_some: self.finding_area_some.min(most),
             finding_title: self.finding_title.min(most),
             finding_body: self.finding_body.min(most),
@@ -2730,6 +2735,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TIER_ROW_TIER,
     paths::TIER_ROW_PENDING,
     paths::TIER_ROW_GOALS,
+    paths::TIER_ROW_STALLED,
     paths::FINDING_AREA,
     paths::FINDING_TITLE,
     paths::FINDING_BODY,
@@ -5106,6 +5112,7 @@ pub mod paths {
     pub const TIER_ROW_GOALS: Path = Path::new("TierRow.goals");
     pub const TIER_ROW_GOAL: Path = Path::new("TierRow.goal");
     pub const TIER_ROW_STARTED: Path = Path::new("TierRow.started");
+    pub const TIER_ROW_STALLED: Path = Path::new("TierRow.stalled");
     pub const TIER_ROW_TAIL: Path = Path::new("TierRow (tail)");
     pub const FINDING_PROJECT: Path = Path::new("Finding.project");
     pub const FINDING_NUMBER: Path = Path::new("Finding.number");
@@ -45865,6 +45872,7 @@ pub struct TierRow {
     pub goals: List<TierGoal>,
     pub goal: Option<u64>,
     pub started: Option<u64>,
+    pub stalled: Option<Box<[u8]>>,
 }
 
 // Record: TierRow.
@@ -45910,11 +45918,13 @@ impl TierRow {
         skein_codec::bounds::Node::Option { item: 36 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 38 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, tier_row_stalled_some) },
+        skein_codec::bounds::Node::Option { item: 40 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 16, 18, 19, 21, 23, 25, 26, 28, 30, 32, 33, 35, 37, 39, 41] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 807;
+    pub const ENCODED_AT_ZERO: u64 = 812;
 }
 
 impl Record for TierRow {
@@ -45964,6 +45974,7 @@ impl Record for TierRow {
         field::write(field::Sequence { limit: limits.tier_row_goals.min(CEILINGS.tier_row_goals), minimum: 16, item: field::Nested }, &self.goals, limits, out, paths::TIER_ROW_GOALS)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::TIER_ROW_GOAL)?;
         field::write(field::Optional { item: field::U64 }, &self.started, limits, out, paths::TIER_ROW_STARTED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, &self.stalled, limits, out, paths::TIER_ROW_STALLED)?;
         Ok(())
     }
 
@@ -45994,6 +46005,7 @@ impl Record for TierRow {
             goals: field::read(field::Sequence { limit: limits.tier_row_goals.min(CEILINGS.tier_row_goals), minimum: 16, item: field::Nested }, limits, reader, paths::TIER_ROW_GOALS)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_GOAL)?,
             started: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TIER_ROW_STARTED)?,
+            stalled: field::read(field::Optional { item: field::Bytes { limit: limits.tier_row_stalled_some.min(CEILINGS.tier_row_stalled_some) } }, limits, reader, paths::TIER_ROW_STALLED)?,
         })
     }
 }
@@ -49804,6 +49816,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.tier_row_tier,
     CEILINGS.tier_row_pending,
     CEILINGS.tier_row_goals,
+    CEILINGS.tier_row_stalled_some,
     CEILINGS.finding_area_some,
     CEILINGS.finding_title,
     CEILINGS.finding_body,

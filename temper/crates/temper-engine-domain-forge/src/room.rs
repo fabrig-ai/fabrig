@@ -14,6 +14,7 @@ pub enum Waiter {
     Landing(u64),
     Making(Token),
     Release(u64),
+    Tier(u64),
 }
 
 #[derive(Hash, Debug)]
@@ -172,7 +173,7 @@ impl Domain {
     /// A room wait's finite bound and whether it has an armed timer (engine-checks.md, 2.2).
     #[must_use]
     pub fn inspection_room_wait(&self, task: u64) -> Option<(Wall, bool)> {
-        for waiter in [Waiter::Change(task), Waiter::Landing(task), Waiter::Release(task)] {
+        for waiter in [Waiter::Change(task), Waiter::Landing(task), Waiter::Release(task), Waiter::Tier(task)] {
             if let Some(wait) = inspection(self, waiter) {
                 return Some(wait);
             }
@@ -248,6 +249,9 @@ fn standalone_writer(d: &Domain, task: u64) -> bool {
             | Phase::Held { .. } => true,
         };
     }
+    if d.tier_task(task).is_some() {
+        return true;
+    }
     if let Some(row) = d.issues.get(&task)
         && let Some(goal) = &row.desired
     {
@@ -319,7 +323,7 @@ pub(crate) fn block_write(d: &mut Domain, waiter: Waiter, name: Option<Name>) {
     } else {
         d.room.write_blocks.remove(&waiter);
     }
-    if let Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) = waiter {
+    if let Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) | Waiter::Tier(task) = waiter {
         crate::waits::changed(d, task);
     }
 }
@@ -376,6 +380,7 @@ fn waiter_forge(d: &Domain, waiter: Waiter) -> Option<u16> {
     }
     match waiter {
         Waiter::Change(task) => Some(d.changes.get(&task)?.repository.forge),
+        Waiter::Tier(task) => Some(d.tier_task(task)?.repository.forge),
         Waiter::Landing(task) => {
             let row = d.landing.rows.get(&task)?;
             let member = row.landing.members.get(usize::from(crate::landing::round_effect_top(row)))?;
@@ -404,7 +409,9 @@ fn blocked_since(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<Wall> {
     }
     match waiter {
         Waiter::Making(owner) => Some(d.makings.get(&owner)?.outbox_wait.as_ref()?.since),
-        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) => Some(d.room.places.get(&waiter)?.since),
+        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) | Waiter::Tier(_) => {
+            Some(d.room.places.get(&waiter)?.since)
+        }
     }
 }
 
@@ -416,7 +423,10 @@ pub(crate) fn bound(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<Repor
 
 /// Recheck the deadline on the landing's admitted step, after any freeing of room.
 pub(crate) fn expired_landing(d: &Domain, env: &Env<Limits>, task: u64) -> Option<Box<[u8]>> {
-    let waiter = Waiter::Landing(task);
+    expired(d, env, Waiter::Landing(task))
+}
+
+pub(crate) fn expired(d: &Domain, env: &Env<Limits>, waiter: Waiter) -> Option<Box<[u8]>> {
     let since = blocked_since(d, &env.limits, waiter)?;
     let holders = waiting_holders(d, waiter, since);
     if let Some(ReportedBound::At { at, .. }) = holders.bound(d, waiter, since, env.limits.waits.room)
@@ -440,7 +450,12 @@ pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64, step: u32) -> Optio
             break;
         }
     }
-    let (waiter, since) = since?;
+    let (waiter, _) = since?;
+    waited_by(d, limits, waiter, step)
+}
+
+pub(crate) fn waited_by(d: &Domain, limits: &Limits, waiter: Waiter, step: u32) -> Option<Reported> {
+    let since = blocked_since(d, limits, waiter)?;
     let holders = waiting_holders(d, waiter, since);
     let bound = holders.bound(d, waiter, since, limits.waits.room)?;
     let mut things = List::with_capacity(u32::try_from(NAMED_ENTRIES).expect("wait object bound"));
@@ -479,6 +494,7 @@ fn eligible(d: &Domain, waiter: Waiter) -> bool {
         return false;
     }
     match waiter {
+        Waiter::Tier(task) => !d.room.closing.contains_key(&task) && crate::tiers::room_eligible(d, task),
         Waiter::Change(task) => match d.changes.get(&task) {
             Some(row) => {
                 !row.frozen() && !d.releases.contains_key(&task) && !crate::domain::matches_held(&row.change.state)
@@ -534,8 +550,8 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     if at > env.wall {
         return false;
     }
-    if let Waiter::Landing(task) = waiter {
-        // The core must make a step due before a landing can commit its hold.
+    if let Waiter::Landing(task) | Waiter::Tier(task) = waiter {
+        // The core must make a step due before the procedure can commit its hold.
         d.room.passed.insert(waiter).expect("one expiry per waiter");
         out.push(Request::WakeProcedure { task });
         return true;
@@ -544,7 +560,7 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         Waiter::Change(task) => d.changes.get(&task).expect("waiting change").change.state.step_name(),
         Waiter::Release(_) => b"release",
         Waiter::Making(_) => b"making",
-        Waiter::Landing(_) => unreachable!("landing's room hold is handled by the landing"),
+        Waiter::Landing(_) | Waiter::Tier(_) => unreachable!("the procedure takes its own room hold"),
     };
     let account = match write_block(d, waiter) {
         Some(name) => crate::EffectAccount { entry: 0, words: writes::room_account(d, &env.limits, name) },
@@ -554,7 +570,7 @@ pub(crate) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         Waiter::Change(task) => crate::domain::hold_room_change(d, env, task, account, out),
         Waiter::Release(task) => crate::domain::room_release_failed(d, task, account.words, out),
         Waiter::Making(owner) => crate::domain::goal_branch::room_failed(d, owner, &account.words, out),
-        Waiter::Landing(_) => unreachable!("landing's room hold is handled by the landing"),
+        Waiter::Landing(_) | Waiter::Tier(_) => unreachable!("the procedure takes its own room hold"),
     }
     true
 }
@@ -594,6 +610,7 @@ pub(crate) fn place(d: &Domain, waiter: Waiter) -> Option<u64> {
         Waiter::Landing(task) => d.landing.rows.get(&task)?.room,
         Waiter::Making(owner) => Some(d.makings.get(&owner)?.outbox_wait.as_ref()?.order),
         Waiter::Release(task) => d.releases.get(&task)?.room,
+        Waiter::Tier(_) => Some(d.room.places.get(&waiter)?.order),
     }
 }
 
@@ -617,6 +634,11 @@ fn first(d: &Domain) -> Option<Waiter> {
     for (task, row) in &d.releases {
         if let Some(order) = row.room {
             select(d, &mut next, order, Waiter::Release(*task));
+        }
+    }
+    for (waiter, place) in &d.room.places {
+        if let Waiter::Tier(_) = waiter {
+            select(d, &mut next, place.order, *waiter);
         }
     }
     match next {
@@ -676,6 +698,11 @@ pub(crate) fn next_place(d: &Domain) -> u64 {
     for (_, row) in &d.releases {
         last = last.max(row.room.unwrap_or(0));
     }
+    for (waiter, place) in &d.room.places {
+        if let Waiter::Tier(_) = waiter {
+            last = last.max(place.order);
+        }
+    }
     last.checked_add(1).expect("outbox places fit")
 }
 
@@ -689,7 +716,7 @@ pub(crate) fn asked(d: &Domain, waiter: Waiter) -> bool {
 
 fn waiter_task(d: &Domain, waiter: Waiter) -> Option<u64> {
     match waiter {
-        Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) => Some(task),
+        Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) | Waiter::Tier(task) => Some(task),
         Waiter::Making(owner) => Some(d.makings.get(&owner)?.task),
     }
 }
@@ -731,7 +758,7 @@ fn asked_owner_live(d: &Domain, waiter: Waiter) -> bool {
             Some(pending) => making_live(d, pending) && !d.room.passed.contains(&waiter),
             None => false,
         },
-        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) => eligible(d, waiter),
+        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) | Waiter::Tier(_) => eligible(d, waiter),
     }
 }
 
@@ -757,11 +784,33 @@ pub(crate) fn reserve_ask(d: &mut Domain, waiter: Waiter, task: u64) {
     d.full.reserve(crate::domain::full::Reservation::Asked(waiter), task, ended);
 }
 
+/// A tier decides while holding its row locally; its place still identifies its ask.
+pub(crate) fn take_tier(d: &mut Domain, env: &Env<Limits>, task: u64) -> bool {
+    let waiter = Waiter::Tier(task);
+    if asked(d, waiter) || check(d, &env.limits, Some(waiter)) {
+        leave_tier(d, task);
+        return true;
+    }
+    if !d.room.places.contains_key(&waiter) {
+        let order = next_place(d);
+        d.room.places.insert(waiter, Place { order, since: env.wall }).expect("one place per tier task");
+    }
+    false
+}
+
+pub(crate) fn leave_tier(d: &mut Domain, task: u64) {
+    let waiter = Waiter::Tier(task);
+    if place(d, waiter).is_some() {
+        leave(d, waiter);
+        d.room.places.remove(&waiter);
+    }
+}
+
 /// An owner may leave without ever having been asked (including on restart).
 pub(crate) fn leave(d: &mut Domain, waiter: Waiter) {
     give_back_ask(d, waiter);
     d.room.write_blocks.remove(&waiter);
-    if let Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) = waiter {
+    if let Waiter::Change(task) | Waiter::Landing(task) | Waiter::Release(task) | Waiter::Tier(task) = waiter {
         crate::waits::changed(d, task);
     }
     d.room.passed.remove(&waiter);
@@ -791,7 +840,7 @@ fn pass_waiter(d: &mut Domain, waiter: Waiter, task: u64) {
 }
 
 pub(crate) fn pass(d: &mut Domain, task: u64) {
-    for waiter in [Waiter::Release(task), Waiter::Change(task), Waiter::Landing(task)] {
+    for waiter in [Waiter::Release(task), Waiter::Change(task), Waiter::Landing(task), Waiter::Tier(task)] {
         pass_waiter(d, waiter, task);
     }
     let mut makings = List::with_capacity(d.makings.len());
@@ -810,6 +859,7 @@ pub(crate) fn stepping(d: &mut Domain, task: u64) {
     d.room.passed.remove(&Waiter::Change(task));
     d.room.passed.remove(&Waiter::Landing(task));
     d.room.passed.remove(&Waiter::Release(task));
+    d.room.passed.remove(&Waiter::Tier(task));
     for (owner, pending) in &d.makings {
         if pending.task == task {
             d.room.passed.remove(&Waiter::Making(*owner));
@@ -856,7 +906,7 @@ pub(crate) fn ask(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 d.procedure_wakes.remove(&task);
                 Request::WakeProcedure { task }
             }
-            Waiter::Landing(task) => Request::WakeProcedure { task },
+            Waiter::Landing(task) | Waiter::Tier(task) => Request::WakeProcedure { task },
             Waiter::Release(task) => Request::ContinueRelease { task },
             Waiter::Making(_) => Request::ContinueGoalBranch { task },
         };

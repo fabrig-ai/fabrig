@@ -3956,12 +3956,14 @@ pub struct TierGoal {
     pub started: Option<skein_lib::Time>,
 }
 /// Why a tier's run is held (temper/docs/design/domain/after-landing-runs.md, section 2).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierHeld {
     /// Past the project's `tier_retries`: the last runner fault's kind.
     Faults(landing::Fault),
     /// Waiting or blocked for a runner past `forge.change_policy.runner_wait_ms`.
     RunnerWait,
+    /// A step or room wait held without changing the run or its fault budget.
+    Stalled(Box<[u8]>),
 }
 /// Family 28's policy and task (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

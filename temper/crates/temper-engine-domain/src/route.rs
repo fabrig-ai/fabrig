@@ -909,7 +909,11 @@ fn prepare_wait_catch_up(domain: &mut Domain) {
         }
         if let tasks::Executor::Procedure {
             connector,
-            code: code @ (forge_route::CHANGE_CODE | forge_route::LANDING_CODE | forge_route::GOAL_CLOSER_CODE),
+            code:
+                code @ (forge_route::CHANGE_CODE
+                | forge_route::LANDING_CODE
+                | forge_route::GOAL_CLOSER_CODE
+                | forge_route::AFTER_LANDING_CODE),
         } = task.executor
             && connector == domain.config.forge_connector
         {

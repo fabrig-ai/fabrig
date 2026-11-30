@@ -446,12 +446,13 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     assert_eq!(l.shown_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     assert_eq!(l.failing_test_test_id, fixtures::LIMITS.tiers.test_id_bytes);
     let empty_goals = records::encode(&d::Stored::Tier(fixtures::tier_row()));
-    assert_eq!(empty_goals.len(), 120_239);
+    assert_eq!(empty_goals.len(), 120_240);
     assert!(skein_lib::len_u64(empty_goals.len()) < crate::v25::TierRow::encoded_bound(l).unwrap());
     let mut full = fixtures::tier_row();
     full.record.last_run = Some(u64::MAX);
     full.record.run.as_mut().unwrap().checks = Some(fixtures::CHECKS);
     full.flight.as_mut().unwrap().clock = Some(waiting_clock());
+    full.held = Some(d::TierHeld::Stalled(Box::new([b's'; 512])));
     full.hold = Some(d::TierHold {
         party: u64::MAX,
         at: skein_lib::Wall::from_nanos(u64::MAX),
@@ -488,8 +489,9 @@ fn tier_family_bounds_follow_the_forge_and_full_row_measure() {
     full.waiting = waiting.into_boxed();
     full.unkept = u32::MAX;
     let row = records::encode(&d::Stored::Tier(full));
-    assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 3);
-    assert_eq!(row.len(), 3_995_591);
+    // A stalled row cannot also carry the old runner fault's payload byte.
+    assert_eq!(skein_lib::len_u64(row.len()), crate::v25::TierRow::encoded_bound(l).unwrap() + 2);
+    assert_eq!(row.len(), 3_996_107);
 }
 
 #[test]
@@ -538,6 +540,15 @@ fn a_runner_wait_hold_and_its_execution_clock_round_trip() {
     assert_eq!(decoded.held, Some(d::TierHeld::RunnerWait));
     assert_eq!(decoded.flight.as_ref().unwrap().clock, row.flight.as_ref().unwrap().clock);
     assert_eq!(decoded, row);
+    round_trip(d::Stored::Tier(row), 28);
+}
+
+#[test]
+fn a_tier_stall_round_trips_with_its_pending_flight() {
+    let mut row = fixtures::tier_row();
+    row.held = Some(d::TierHeld::Stalled(
+        b"no progress at dispatching for 30 minutes: waiting for entry 9 of task 7".as_slice().into(),
+    ));
     round_trip(d::Stored::Tier(row), 28);
 }
 

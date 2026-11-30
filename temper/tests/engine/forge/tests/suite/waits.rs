@@ -69,6 +69,47 @@ fn a_five_wait_report_names_the_refusal() {
     assert!(finding.contains("TooManyWaits"), "{finding}");
 }
 
+pub(super) fn tier_runner_bound(seed: u64) -> Result<(), String> {
+    use super::tiers;
+    use skein_fake_forge_domain::api::JobRequirements;
+
+    let mut workflow = tiers::workflow(Box::new([]), true);
+    workflow.requirements = Box::new([JobRequirements {
+        job: b"browser".as_slice().into(),
+        labels: Box::new([b"docker".as_slice().into()]),
+        needs: Box::new([]),
+    }]);
+    let mut world = tiers::configured_world(seed, workflow);
+    world.runner_labels(Some(Box::new([])));
+    tiers::start_baseline(&mut world);
+    let task = tiers::BASELINE;
+    let mut at = None;
+    for entry in 2_000..2_040 {
+        tiers::step(&mut world, task, entry);
+        if let [wait] = world.wait_report(task)
+            && let WaitObject::Procedure { step: 504, .. } = wait.object
+            && let ReportedBound::At { at: bound, then: AtBound::Hold } = wait.bound
+        {
+            at = Some(bound);
+            break;
+        }
+    }
+    let at = at.expect("the world kept the runner-wait report");
+    let seconds = at.as_nanos().saturating_sub(world.wall().as_nanos()).div_ceil(1_000_000_000);
+    world.run_for(seconds + 1);
+    let mut held = false;
+    for entry in 2_040..2_080 {
+        if let top::TierDecision::Held { words } = tiers::step(&mut world, task, entry) {
+            assert!(words.starts_with(b"Tier browser run 1 held after 4 minutes waiting for a runner"));
+            held = true;
+            break;
+        }
+    }
+    assert!(held, "the runner bound held the tier");
+    assert_eq!(world.wait_report(task), []);
+    world.check()
+}
+
 fn adopted_world() -> World {
     let mut world = World::new(SEED);
     world.adopt();
