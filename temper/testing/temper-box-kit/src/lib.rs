@@ -9,10 +9,9 @@ pub mod batch_landing;
 #[expect(clippy::must_use_candidate, reason = "the box fixture callers assert on commands and captured output")]
 pub mod box_link;
 pub mod boxed;
-pub mod bundle_fixture;
 pub mod cluster;
 pub mod cluster_turn;
-pub mod configuration;
+pub use temper_configuration_fixtures::{bundle_fixture, configuration};
 mod recipe;
 pub use recipe::{Recipe, configuration, lay_configuration, prepare_agent, recipe, try_prepare_agent};
 pub mod configuration_fixture;

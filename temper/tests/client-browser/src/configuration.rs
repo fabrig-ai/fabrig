@@ -1,4 +1,4 @@
-//! The browser tier's typed deployment follows `testing/temper-box-kit/src/configuration.rs`
+//! The browser tier's typed deployment follows `temper/testing/temper-configuration-fixtures/src/configuration.rs`
 //! with `Forge::Unreached`. The LLM endpoint is unreached at `127.0.0.1:9`; no forge is kept
 //! until connected; `application.clients.bundle` names the bundle; and every relative path is made absolute
 //! under the scratch, as jig's `tests/client-browser` does, since `temper serve` joins paths to its working

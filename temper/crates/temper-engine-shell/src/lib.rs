@@ -1,10 +1,10 @@
 //! Shared engine commands (temper/docs/design/protocol/binaries.md, 1).
-#[cfg(test)]
-extern crate self as temper_box_shell;
 use directories::{Directories, unread};
 use jig_protocol_config::{self as config, read};
 use skein_shell::login;
 use std::{fmt::Write, net::ToSocketAddrs, os::unix::ffi::OsStrExt, path::Path};
+#[cfg(test)]
+use temper_configuration_fixtures::{bundle_fixture as test_bundle_fixture, configuration as test_configuration};
 pub use temper_shell::directories;
 
 mod binary;
@@ -51,11 +51,3 @@ pub fn address(configured: &config::Address) -> Result<std::net::SocketAddr, Str
             .ok_or_else(|| "endpoint has no address".into()),
     }
 }
-
-#[cfg(test)]
-#[path = "../../../testing/temper-box-kit/src/bundle_fixture.rs"]
-pub mod test_bundle_fixture;
-
-#[cfg(test)]
-#[path = "../../../testing/temper-box-kit/src/configuration.rs"]
-pub mod test_configuration;
