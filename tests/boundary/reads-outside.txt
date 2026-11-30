@@ -55,7 +55,7 @@ temper-fetch 1
 temper-one-process-world 1
 temper-protocol-store 2
 temper-protocol-temper-dir 4
-temper-service 3
+temper-service 8
 temper-service-shell 1
 temper-system-world 7
 temper-twin 1
