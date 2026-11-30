@@ -251,6 +251,7 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
     for (way, state) in [(Way::Queue, first()), (Way::Turn, gating())] {
         let mut d = fixture(state, way, b"main");
         d.give_deployment_charters(DeploymentCharters {
+            reviewer: None,
             offered: Box::new([CharterRoom { name: b"implementer".as_slice().into(), bytes: Some(100), parts: 8 }]),
             limit: 32,
         });

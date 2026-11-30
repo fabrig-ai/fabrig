@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x77, 0xdf, 0xc4, 0x38, 0xd7, 0x8a, 0x89, 0x8e, 0x73, 0x69, 0xb6, 0x73, 0xf9, 0x0c, 0x38, 0x53, 0xa1, 0xd3, 0x12,
-    0x46, 0x20, 0x9d, 0x79, 0xf7, 0x1b, 0x04, 0x7a, 0x98, 0x42, 0x62, 0x6d, 0x7f,
+    0xa2, 0x9d, 0x29, 0x25, 0xe4, 0x07, 0x74, 0x62, 0x25, 0xd1, 0x78, 0x0b, 0x2d, 0xdb, 0xbf, 0x65, 0x2c, 0xad, 0x70,
+    0xe7, 0xbc, 0x57, 0x99, 0x6b, 0x83, 0xaf, 0x1f, 0x8f, 0x95, 0xd9, 0x5a, 0x0c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1825,6 +1825,7 @@ pub mod paths {
     pub const TASK_RECORD_TALK: Path = Path::new("TaskRecord.talk");
     pub const TASK_RECORD_CONCLUDED: Path = Path::new("TaskRecord.concluded");
     pub const TASK_RECORD_WORK: Path = Path::new("TaskRecord.work");
+    pub const TASK_RECORD_APPLICATION_DELEGATE: Path = Path::new("TaskRecord.application_delegate");
     pub const TASK_RECORD_TAIL: Path = Path::new("TaskRecord (tail)");
     pub const HOT_HISTORY_LAST_ACTIVITY: Path = Path::new("HotHistory.last_activity");
     pub const HOT_HISTORY_ENDED_BELOW: Path = Path::new("HotHistory.ended_below");
@@ -1882,6 +1883,7 @@ pub mod paths {
     pub const LIVE_HOT_HELD_SINCE: Path = Path::new("LiveHot.held_since");
     pub const LIVE_HOT_PARKED_RESULT: Path = Path::new("LiveHot.parked_result");
     pub const LIVE_HOT_WORK: Path = Path::new("LiveHot.work");
+    pub const LIVE_HOT_APPLICATION_DELEGATE: Path = Path::new("LiveHot.application_delegate");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
     pub const LIVE_COLD_CONTRACT: Path = Path::new("LiveCold.contract");
@@ -19596,6 +19598,7 @@ pub struct TaskRecord {
     pub talk: Option<Talk>,
     pub concluded: Option<Concluded>,
     pub work: Option<WorkStamp>,
+    pub application_delegate: bool,
 }
 
 // Record: TaskRecord.
@@ -19608,11 +19611,12 @@ impl TaskRecord {
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Named("WorkStamp"),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1481;
+    pub const ENCODED_AT_ZERO: u64 = 1482;
 }
 
 impl Record for TaskRecord {
@@ -19641,6 +19645,7 @@ impl Record for TaskRecord {
         field::write(field::Optional { item: field::Nested }, &self.talk, limits, out, paths::TASK_RECORD_TALK)?;
         field::write(field::Optional { item: field::Nested }, &self.concluded, limits, out, paths::TASK_RECORD_CONCLUDED)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
+        field::write(field::Boolean, &self.application_delegate, limits, out, paths::TASK_RECORD_APPLICATION_DELEGATE)?;
         Ok(())
     }
 
@@ -19650,6 +19655,7 @@ impl Record for TaskRecord {
             talk: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_TALK)?,
             concluded: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CONCLUDED)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
+            application_delegate: field::read(field::Boolean, limits, reader, paths::TASK_RECORD_APPLICATION_DELEGATE)?,
         })
     }
 }
@@ -19937,6 +19943,7 @@ pub struct LiveHot {
     pub held_since: Option<u64>,
     pub parked_result: Option<TaskResult>,
     pub work: Option<WorkStamp>,
+    pub application_delegate: bool,
 }
 
 // Record: LiveHot.
@@ -19966,11 +19973,12 @@ impl LiveHot {
         skein_codec::bounds::Node::Option { item: 20 },
         skein_codec::bounds::Node::Named("WorkStamp"),
         skein_codec::bounds::Node::Option { item: 22 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1400;
+    pub const ENCODED_AT_ZERO: u64 = 1401;
 }
 
 impl Record for LiveHot {
@@ -20011,6 +20019,7 @@ impl Record for LiveHot {
         field::write(field::Optional { item: field::U64 }, &self.held_since, limits, out, paths::LIVE_HOT_HELD_SINCE)?;
         field::write(field::Optional { item: field::Nested }, &self.parked_result, limits, out, paths::LIVE_HOT_PARKED_RESULT)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
+        field::write(field::Boolean, &self.application_delegate, limits, out, paths::LIVE_HOT_APPLICATION_DELEGATE)?;
         Ok(())
     }
 
@@ -20032,6 +20041,7 @@ impl Record for LiveHot {
             held_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LIVE_HOT_HELD_SINCE)?,
             parked_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_PARKED_RESULT)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
+            application_delegate: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_APPLICATION_DELEGATE)?,
         })
     }
 }
@@ -21284,7 +21294,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1482;
+    pub const ENCODED_AT_ZERO: u64 = 1483;
 }
 
 impl Record for Value {
@@ -21438,7 +21448,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1488;
+    pub const ENCODED_AT_ZERO: u64 = 1489;
 }
 
 impl Record for Row {

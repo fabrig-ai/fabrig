@@ -116,6 +116,7 @@ fn a_holds_head_beside_and_waiting_write_round_trip() {
             name: name.clone(),
             task: 7,
             writer: None,
+            caught_up: None,
             dot_goal: forge::DotGoal::Unrecorded,
             design_writers: Box::new([]),
             drift: None,
@@ -203,6 +204,7 @@ fn a_holds_design_writers_round_trip_the_previous_reread_flag() {
         task: 1,
         writer: None,
         beside: None,
+        caught_up: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([writer]),
         drift: None,
@@ -234,6 +236,7 @@ fn a_branch_past_name_bytes_fails_to_decode() {
     }
     let row = forge::Stored::Hold(forge::Hold {
         beside: None,
+        caught_up: None,
         dot_goal: forge::DotGoal::Unrecorded,
         design_writers: Box::new([]),
         name: forge::Name { forge: 1, repository: 2, what: forge::What::Branch(Box::new([segments.into_boxed()])) },
@@ -3780,7 +3783,10 @@ fn an_older_closer_defaults_its_waiting_questions_to_empty() {
 fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     use super::dev_layouts::Dev;
     use skein_lib::Wall;
-    use temper_engine_domain_forge_closer::relay::{self, Form, Held, Message, Room, Stands};
+    use temper_engine_domain_forge_closer::{
+        Subject,
+        relay::{self, Form, Held, Message, Room, Stands},
+    };
     const SINCE: Wall = Wall::from_nanos(3_000_000_000);
     const ANSWER: &[u8] = b"Use known reds.";
     const BOUND: u32 = 512;
@@ -3792,7 +3798,8 @@ fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     let forge::Stored::Closer(restored) = dev.read(&stored, "closer") else { panic!("closer row") };
     assert_eq!(restored.relay.open.as_ref().expect("held legacy answer").stands, legacy);
 
-    let held = relay::relay(&restored.relay, CLOSER_GOAL, false, Room { left: 0, batch: 1 }, BOUND, SINCE, false);
+    let subject = Subject::Goal(CLOSER_GOAL);
+    let held = relay::relay(&restored.relay, subject, false, Room { left: 0, batch: 1 }, BOUND, SINCE, false);
     assert!(held.notice.is_none());
     assert!(held.messages.is_empty());
     assert!(held.more);
@@ -3810,8 +3817,7 @@ fn an_older_closers_held_answer_gets_a_since_but_no_notices() {
     let persisted = records::decode(&records::encode(&row), &bounds).expect("current row reads");
     assert_eq!(persisted, row);
     let forge::Stored::Closer(persisted) = persisted else { panic!("closer row") };
-    let next =
-        relay::relay(&persisted.relay, CLOSER_GOAL, false, Room { left: 1, batch: 1 }, BOUND, Wall::EPOCH, false);
+    let next = relay::relay(&persisted.relay, subject, false, Room { left: 1, batch: 1 }, BOUND, Wall::EPOCH, false);
     assert!(next.notice.is_none());
     assert_eq!(
         next.messages.as_ref(),

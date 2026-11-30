@@ -40,7 +40,7 @@ pub fn read(core: &Core, forge: &forge::Domain, project: u32, task: u64) -> Opti
         done: record.ended_delegates.done,
         failed: record.ended_delegates.failed,
         closed: record.ended_delegates.cancelled,
-        live: u32::try_from(record.delegates.len()).expect("bounded delegates"),
+        live: core.tasks.live_delegate_count(record),
         ended: record.ended_at,
         last_landing: match row {
             Some(row) => row.last_landing.clone(),

@@ -62,7 +62,7 @@ impl Domain {
             }
         }
         for name in abandoned.into_boxed() {
-            let hold = self.holds.remove(&name).expect("selected taskless hold");
+            let hold = self.remove_hold(&name).expect("selected taskless hold");
             let task = hold.task;
             self.reconciliation.forget(&Stored::Hold(hold), &env.limits);
             out.push(Request::Erase { key: Key::Hold(name.clone()) });

@@ -156,8 +156,11 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
 - **Named at its making:** `ended_by` `Closer { connector, code }`, a
   procedure executor (3), given by its batch entry or its template
   (`../../protocol/configuration-templates.md`, 2), and fixed: no amendment changes
-  it. Only an agent task that is no conversation takes one; any other
-  shape is refused as `ended_by` is (`README.md`, section 4). Its making is refused,
+  it. Only an agent task that is no conversation takes one, and a
+  gathering, whose closer is made once it is concluded and nothing of
+  it lives, with no run (`gatherings.md`, section 3); any other
+  shape is refused as `ended_by` is (`README.md`, section 4). What
+  follows of runs and finishes is an agent's. Its making is refused,
   beyond authority, where the task's own delegation does not name the
   procedure (../authority.md, section 3), as a delegate's would be.
 - **A finish parks it.** Its run is offered `finish`, as a run of a

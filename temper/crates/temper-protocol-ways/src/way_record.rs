@@ -1,13 +1,15 @@
 //! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
-use crate::way_landing::{freshness, into, landing_fields, lens, patterns, questions, require_landing_fields};
+use crate::way_landing::{
+    catch_up, freshness, into, landing_fields, lens, patterns, questions, require_landing_fields,
+};
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
 use crate::way_recipe::{gate_names, priority};
 use crate::way_share::{self, Source};
 use crate::way_toml::{File, line, member};
 use crate::{
-    Approval, CharterScope, Combine, Fault, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding, Share,
-    WayChange, WayGate, WayRule,
+    Approval, CatchUp, CharterScope, Combine, Fault, Freshness, GateCharter, GateFrom, Into, Questions,
+    ResolvedLanding, Share, WayChange, WayGate, WayRule,
 };
 use alloc::boxed::Box;
 use skein_lib::{Buffer, Decimal, List, Set, bytes};
@@ -44,7 +46,18 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let root = file.doc.root();
     file.record_keys(
         root,
-        &[b"into", b"questions", b"producer", b"handed", b"landing", b"gates", b"rules", b"priority", b"share"],
+        &[
+            b"into",
+            b"questions",
+            b"producer",
+            b"handed",
+            b"landing",
+            b"gates",
+            b"rules",
+            b"priority",
+            b"share",
+            b"catch_up",
+        ],
     );
     let into = if let Some(raw) = file.required(root, b"into", 0) { into(file, raw) } else { None };
     let questions = if let Some(raw) = file.required(root, b"questions", 0) { questions(file, raw) } else { None };
@@ -83,6 +96,14 @@ fn extract(file: &mut File) -> Option<WayChange> {
         Some(raw) => way_share::read_share(file, raw, Source::Record),
         None => None,
     };
+    let catch_up = match file.value(root, b"catch_up") {
+        Some(raw) if handed || file.value(root, b"producer").is_some() => {
+            file.bad(raw, b"catch_up", b"only a branch's landing has a catch-up policy");
+            CatchUp::WhenNeeded
+        }
+        Some(raw) => catch_up(file, raw).unwrap_or(CatchUp::WhenNeeded),
+        None => CatchUp::WhenNeeded,
+    };
     let gates = gates?;
     let rules = rules?;
     check_path_only(file, root, &rules);
@@ -97,6 +118,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
         rules,
         priority,
         share,
+        catch_up,
     })
 }
 
@@ -299,6 +321,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     text.quoted(b"questions", questions);
     if let Some(priority) = change.priority {
         text.whole(b"priority", u64::from(priority));
+    }
+    if change.catch_up == CatchUp::AfterEachLanding && change.producer.is_none() && !change.handed {
+        text.quoted(b"catch_up", b"after-each-landing");
     }
     if change.gates.is_empty() {
         text.put(b"gates = []\n");

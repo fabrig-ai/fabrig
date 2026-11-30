@@ -108,6 +108,7 @@ pub(crate) fn landed(
         break;
     }
     if !found {
+        out.push(Request::CatchUpLanding { repository, branch: branch.clone() });
         let count = limits.landings_kept.checked_add(limits.landings_pending).expect("checked landing count");
         let mut landings = List::from_boxed(core::mem::replace(&mut row.landings, Box::new([])));
         landings.raise(count.checked_add(1).expect("one new landing"));

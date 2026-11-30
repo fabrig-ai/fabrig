@@ -3,6 +3,13 @@ use jig_domain_tasks::{self as t, Event, Executor, Funder, Party, Phase, TaskRes
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::Wall;
 
+const GATHERING: u64 = 1;
+const PARTY_DELEGATE: u64 = 2;
+const ROOT_DELEGATE: u64 = 10;
+const CLOSE: t::Closer = t::Closer { connector: 1, code: 6 };
+const CLOSED_WORDS: &[u8] = b"Milestone T9: x";
+const JOINED_WORDS: &[u8] = b"joined work";
+
 fn gathering() -> t::New {
     let mut new = task(1, &[]);
     new.executor = Executor::Procedure { connector: u16::MAX, code: 2 };
@@ -243,4 +250,199 @@ fn an_amendment_cannot_add_a_dependency_to_a_gathering() {
         Reply::Refused(_)
     ));
     assert_eq!(world.records, before);
+}
+
+fn with_closer() -> t::New {
+    let mut new = gathering();
+    new.flags.ended_by = t::EndedBy::Closer(CLOSE);
+    new.authority.delegation.kinds = Box::new([t::AuthorityExecutor::Procedure(CLOSE.code)]);
+    new
+}
+
+fn closer_world() -> World {
+    let mut world = World::new(932, t::Limits { result_bytes: 64, ..LIMITS });
+    assert_eq!(world.make(PERSON_PARTY, vec![with_closer()]), Reply::Made(vec![GATHERING]));
+    world
+}
+
+fn closer(world: &World) -> u64 {
+    world.record(GATHERING).closer.expect("live closer")
+}
+
+fn close_step(world: &mut World, task: u64, result: TaskResult) -> Reply {
+    jig_tasks_world::step(world, task, t::ProcedureDecision::new(t::StepEnd::Result(result)))
+}
+
+fn words(text: &[u8]) -> TaskResult {
+    TaskResult::Report { words: text.into() }
+}
+
+fn application_delegate(world: &mut World, budget: u64) {
+    let mut new = child(ROOT_DELEGATE);
+    new.executor = Executor::Procedure { connector: CLOSE.connector, code: CLOSE.code };
+    new.authority.budget.spend = budget;
+    new.numbers.budget = budget;
+    assert_eq!(world.make_with_maker(Party::Task(GATHERING), None, vec![new]), Reply::Made(vec![ROOT_DELEGATE]));
+}
+
+fn finish_application_delegate(world: &mut World) {
+    assert_eq!(close_step(world, ROOT_DELEGATE, words(JOINED_WORDS)), Reply::Done);
+    world.settle(ROOT_DELEGATE);
+}
+
+fn live_party_delegate(world: &mut World) {
+    assert_eq!(world.make(Party::Task(GATHERING), vec![child(PARTY_DELEGATE)]), Reply::Made(vec![PARTY_DELEGATE]));
+}
+
+#[test]
+fn a_gatherings_closer_must_be_in_its_own_delegation() {
+    let mut world = World::new(933, t::Limits { result_bytes: 64, ..LIMITS });
+    let mut new = with_closer();
+    new.authority.delegation.kinds = Box::new([]);
+    assert_eq!(
+        world.make(PERSON_PARTY, vec![new]),
+        Reply::Refused(t::Problem::new(Some(GATHERING), t::Refusal::Executor))
+    );
+}
+
+#[test]
+fn a_gathering_cannot_be_made_as_a_standing_task() {
+    let mut world = World::new(934, t::Limits { result_bytes: 64, ..LIMITS });
+    let mut new = gathering();
+    new.flags.ended_by = t::EndedBy::Standing;
+    assert_eq!(
+        world.make(PERSON_PARTY, vec![new]),
+        Reply::Refused(t::Problem::new(Some(GATHERING), t::Refusal::Contract))
+    );
+}
+
+#[test]
+fn concluding_an_empty_gathering_makes_one_as_allowed_closer() {
+    let mut world = closer_world();
+    conclude(&mut world, PERSON);
+    let number = closer(&world);
+    let first = world.record(GATHERING).concluded;
+    conclude(&mut world, PERSON + 1);
+    let parent = world.record(GATHERING);
+    let closer = world.record(number);
+    assert!(matches!(parent.phase, Phase::Active(_)));
+    assert_eq!(parent.concluded, first);
+    assert_eq!(parent.closer, Some(number));
+    assert_eq!(parent.delegates.as_ref(), &[number]);
+    assert_eq!(world.procedure_due(GATHERING), None);
+    assert_eq!(closer.executor, Executor::Procedure { connector: CLOSE.connector, code: CLOSE.code });
+    assert_eq!(closer.requester, Party::Task(GATHERING));
+    assert_eq!(closer.funder, Funder::Task(GATHERING));
+    assert_eq!(closer.spec.words.as_ref(), t::CLOSER_WORDS);
+    assert_eq!(closer.contract, t::Contract::Report { words: 64 });
+    let mut authority = with_closer().authority;
+    authority.delegation.depth -= 1;
+    assert_eq!(closer.authority, authority);
+    assert_eq!(closer.numbers.budget, with_closer().numbers.budget);
+}
+
+#[test]
+fn a_restored_gathering_ends_with_its_live_closers_report() {
+    let mut world = closer_world();
+    conclude(&mut world, PERSON);
+    let number = closer(&world);
+    world.restart();
+    assert_eq!(closer(&world), number);
+    assert_eq!(close_step(&mut world, number, words(CLOSED_WORDS)), Reply::Done);
+    world.settle(number);
+    report(&mut world, CLOSED_WORDS);
+    let t::Stored::Ended(row) = &world.records[&t::Key::Ended(GATHERING)] else { panic!("ended gathering") };
+    assert_eq!(row.ended_delegates, t::Endings::ZERO);
+}
+
+#[test]
+fn a_concluded_gathering_awaits_root_work_before_making_its_closer() {
+    let mut world = closer_world();
+    live_party_delegate(&mut world);
+    conclude(&mut world, PERSON);
+    let at = world.record(GATHERING).concluded.expect("concluded").at;
+    assert_eq!(
+        world.make(Party::Task(GATHERING), vec![child(ROOT_DELEGATE)]),
+        Reply::Refused(t::Problem::new(Some(GATHERING), t::Refusal::Concluded { at }))
+    );
+    application_delegate(&mut world, 1);
+    finish(&mut world, PARTY_DELEGATE, words(JOINED_WORDS));
+    assert_eq!(world.record(GATHERING).closer, None);
+    finish_application_delegate(&mut world);
+    assert_eq!(world.record(closer(&world)).requester, Party::Task(GATHERING));
+}
+
+#[test]
+fn new_root_work_keeps_a_live_closer_from_finishing() {
+    let mut world = closer_world();
+    conclude(&mut world, PERSON);
+    let number = closer(&world);
+    // A procedure that spends nothing needs no new reservation after AsAllowed.
+    application_delegate(&mut world, 0);
+    assert_eq!(world.record(number).waiting_on.as_ref(), &[ROOT_DELEGATE]);
+    assert_eq!(
+        close_step(&mut world, number, words(CLOSED_WORDS)),
+        Reply::Refused(t::Problem::naming(Some(number), t::Refusal::Kept, &[ROOT_DELEGATE]))
+    );
+    finish_application_delegate(&mut world);
+    assert_eq!(close_step(&mut world, number, words(CLOSED_WORDS)), Reply::Done);
+}
+
+#[test]
+fn a_concluding_report_counts_only_work_joined_by_parties() {
+    let mut world = world();
+    live_party_delegate(&mut world);
+    conclude(&mut world, PERSON);
+    application_delegate(&mut world, 1);
+    world.restart();
+    finish(&mut world, PARTY_DELEGATE, words(JOINED_WORDS));
+    finish_application_delegate(&mut world);
+    report(&mut world, b"Concluded: 1 done, 0 failed, 0 cancelled.");
+}
+
+fn concluded_closer_world() -> (World, u64) {
+    let mut world = closer_world();
+    conclude(&mut world, PERSON);
+    let number = closer(&world);
+    (world, number)
+}
+
+fn closer_hold(world: &World, number: u64, outcome: &str) {
+    let row = world.record(GATHERING);
+    let explanation = t::hold_words(None, row).expect("closer's ending holds the gathering");
+    assert!(explanation.bytes.starts_with(format!("Closer {number} {outcome}.").as_bytes()));
+    assert_eq!(row.tries, t::Tries::NONE);
+    assert_eq!(row.closer, None);
+}
+
+#[test]
+fn a_failed_closer_holds_through_restart_and_release_makes_another() {
+    let (mut world, number) = concluded_closer_world();
+    let result = TaskResult::Failure { reason: b"stuck".as_slice().into() };
+    assert_eq!(close_step(&mut world, number, result), Reply::Done);
+    world.settle(number);
+    let held = world.record(GATHERING).phase.clone();
+    world.restart();
+    assert_eq!(world.record(GATHERING).phase, held);
+    closer_hold(&world, number, "failed");
+    assert_eq!(
+        response(&mut world, |reply_to| Event::Release {
+            reply_to,
+            by: PERSON_PARTY,
+            operation: t::Release { task: GATHERING, again: None, message: None },
+        }),
+        Reply::Done
+    );
+    assert_ne!(closer(&world), number);
+}
+
+#[test]
+fn a_cancelled_closer_holds_its_gathering_until_the_requester_cancels() {
+    let (mut world, number) = concluded_closer_world();
+    cancel(&mut world, number);
+    world.settle(number);
+    closer_hold(&world, number, "was cancelled");
+    cancel(&mut world, GATHERING);
+    world.settle(GATHERING);
+    assert!(matches!(world.results[&GATHERING], t::Ending::Cancelled { .. }));
 }

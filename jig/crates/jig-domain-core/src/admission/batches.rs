@@ -8,26 +8,31 @@ impl Core {
     /// Read-only admission for an application Make, after its resource reports
     /// and without a party's held dependency loads (domain/authority.md, 6.3).
     pub fn check_make(&self, limits: &crate::Limits, make: &tasks::Event) -> Result<(), tasks::Refusal> {
-        let tasks::Event::Make { creator, maker, batch, places, .. } = make else {
+        let (creator, origin, batch, places) = if let tasks::Event::Make { creator, maker, batch, places, .. } = make {
+            (*creator, tasks::MakeOrigin::Ordinary(*maker), batch, places.as_ref())
+        } else if let tasks::Event::MakeApplicationDelegate { task, batch, .. } = make {
+            let places: &[tasks::DependencyPlace] = &[];
+            (tasks::Party::Task(*task), tasks::MakeOrigin::ApplicationDelegate, batch, places)
+        } else {
             return Err(tasks::Refusal::Batch);
         };
         let mut batch = batch.clone();
-        if let Err(problem) = self.make_room(limits, *creator, &batch) {
+        if let Err(problem) = self.make_room(limits, creator, &batch) {
             return Err(problem.why);
         }
-        let bindings = match self.bind_batch(limits, crate::settings::binding::creator_task(*creator), &batch, None) {
+        let bindings = match self.bind_batch(limits, crate::settings::binding::creator_task(creator), &batch, None) {
             Ok(bindings) => bindings,
             Err(problem) => return Err(problem.why),
         };
-        if let Err(problem) = self.admit_batch(limits, *creator, &batch, &bindings) {
+        if let Err(problem) = self.admit_batch(limits, creator, &batch, &bindings) {
             return Err(problem.why);
         }
-        crate::effects::resources::check_make(self, &limits.tasks, *creator, &mut batch)?;
-        let reads_project = maker.is_none() && self.creator_reads_project(*creator);
+        crate::effects::resources::check_make(self, &limits.tasks, creator, &mut batch)?;
+        let reads_project = origin.party().is_none() && self.creator_reads_project(creator);
         match self.tasks.check_make_with_charters(
             &limits.tasks,
-            *creator,
-            *maker,
+            creator,
+            origin,
             &batch,
             places,
             reads_project,
@@ -42,7 +47,9 @@ impl Core {
     /// treating its task number as a pending continuation's token.
     #[must_use]
     pub fn bind_seeded_goal(&mut self, make: tasks::Event) -> tasks::Event {
-        let tasks::Event::Make { creator: tasks::Party::Task(_), .. } = &make else {
+        let (tasks::Event::Make { creator: tasks::Party::Task(_), .. } | tasks::Event::MakeApplicationDelegate { .. }) =
+            &make
+        else {
             unreachable!("a seeded goal is a task's making");
         };
         let token = self.internal(crate::routing::flight::Internal::Admission);

@@ -26,6 +26,7 @@ fn hold(branch: &[u8], task: u64) -> Hold {
         name: name(branch),
         task,
         writer: None,
+        caught_up: None,
         dot_goal: DotGoal::Unrecorded,
         design_writers: Box::new([]),
         beside: None,

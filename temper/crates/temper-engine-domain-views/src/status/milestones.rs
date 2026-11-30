@@ -35,7 +35,7 @@ pub(super) fn append_rows(
         append(words, &chip.title.bytes);
         append(words, if row.concluded.is_some() { b": whole; " } else { b": open; " });
         let count = row.ended_delegates;
-        let total = delegate_total(row);
+        let total = delegate_total(core, row);
         counts(words, count.done, total, count.failed, count.cancelled);
         landing_words(words, last_landing(forge.milestone(row.number)));
         reds_words(words, forge.reds_owed(row.project, row.number));

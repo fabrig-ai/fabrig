@@ -524,6 +524,7 @@ fn a_closer_closes_lands_and_reports() {
         }
     });
     let expected = closer::Report {
+        concluded: None,
         goal: goal.task,
         title: b"TITLE".as_slice().into(),
         landed: landed.into(),

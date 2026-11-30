@@ -913,6 +913,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::ResizePool { .. }
         | tasks::Event::ResizePeriod { .. }
         | tasks::Event::Make { .. }
+        | tasks::Event::MakeApplicationDelegate { .. }
         | tasks::Event::Hold { .. }
         | tasks::Event::HoldFrom { .. } => true,
         tasks::Event::CloseProject { .. }

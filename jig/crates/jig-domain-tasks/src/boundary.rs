@@ -211,6 +211,8 @@ pub struct TaskRecord {
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
     pub concluded: Option<crate::Concluded>,
+    /// The application's own delegate (including machinery beneath a gathering, not a party's join).
+    pub application_delegate: bool,
     pub talk: Option<crate::Talk>,
     /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
     pub session: Option<crate::Session>,
@@ -1014,6 +1016,14 @@ pub enum Event {
         creator: Party,
         /// Owned nonempty batch bounded by `Limits::batch`; all graph, payload and reservation
         /// checks precede mutation.
+        batch: Box<[New]>,
+    },
+    /// Make the application's own delegate beneath a task, without a party or a run asking for it
+    /// (jig/docs/design/domain/tasks/recipes.md, 4).
+    MakeApplicationDelegate {
+        reads_project: bool,
+        task: u64,
+        reply_to: ReplyTo,
         batch: Box<[New]>,
     },
     /// Admit the accepted batch of a result-created proposal while its proposer closes.

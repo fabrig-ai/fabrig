@@ -500,7 +500,11 @@ fn eligible(d: &Domain, waiter: Waiter) -> bool {
             }
         }
         Waiter::Making(owner) => match d.makings.get(&owner) {
-            Some(pending) => pending.state == crate::domain::LostReadState::WaitingForOutbox && making_live(d, pending),
+            Some(pending) => {
+                pending.state == crate::domain::LostReadState::WaitingForOutbox
+                    && !crate::domain::goal_branch::parent_waiting(d, pending)
+                    && making_live(d, pending)
+            }
             None => false,
         },
     }

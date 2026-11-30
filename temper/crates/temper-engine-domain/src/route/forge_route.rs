@@ -105,6 +105,7 @@ pub(crate) use relay::{ChangeStep, own_agents_words, refused as relay_refused, r
 
 mod close;
 pub(crate) mod delegate_record;
+pub(crate) mod way_catch_up;
 mod way_change;
 pub(super) mod work_change;
 
@@ -180,6 +181,11 @@ pub(crate) fn restore_page(
     let mut output = Queue::uncapped();
     let convert_branch_writes = domain.convert_branch_writes;
     domain.convert_branch_writes = false;
+    for (name, task) in domain.forge.goal_branch_holds() {
+        if let Some(base) = work_change::goal_base(domain, env, task, &name) {
+            domain.forge.bind_goal_base(name, base);
+        }
+    }
     let linked = domain.forge.restore_finished(
         &forge_env,
         &domain.engine.core().tasks,
@@ -629,6 +635,26 @@ pub(crate) fn task_holdings(
         report_resource(domain, env, project, name);
     }
     holdings
+}
+
+/// The connector cannot read the task's way; give it the parent base with the hold.
+pub(super) fn hold_goal_at_base(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    resource: &tasks::Name,
+) -> bool {
+    let Some(name) = forge::routing::forge_name(domain.config.forge_connector, resource, env.limits.forge.name_bytes)
+    else {
+        return false;
+    };
+    if !domain.forge.is_goal_branch(&name) {
+        return false;
+    }
+    let Some(base) = work_change::goal_base(domain, env, task, &name) else { return false };
+    domain.work.push(Work::Forge(forge::Event::HoldGoal { entry, task, resource: name, base }));
+    true
 }
 
 pub(crate) fn holdings_scope<'a>(domain: &'a Domain, env: &'a Env<Limits>) -> Holdings<'a> {
@@ -2254,7 +2280,11 @@ fn change_start(
         else {
             return false;
         };
-        route = Some(recorded.route);
+        route = Some(if closer_route::milestone_step(domain, context.requester) {
+            forge_change::Route::Up
+        } else {
+            recorded.route
+        });
         llm.producer = recorded.producing_llm;
         if let Some(forge::change_way::WayCharter::Deployment(number)) = &recorded.way.producer {
             producer = Some(*number);
@@ -2363,7 +2393,10 @@ fn change_start(
     if domain.forge.change(task).is_none() {
         let mut out = Queue::uncapped();
         drop_settled_change(domain, env, &mut out);
-        let milestone = milestones::of(domain, goal);
+        let milestone = match milestones::of(domain, goal) {
+            Some(task) => Some(task),
+            None => milestones::branch_ancestor(domain, context.requester),
+        };
         let mut person = if holder.is_some()
             && let tasks::Party::Person(person) = context.requester
         {
@@ -4859,6 +4892,10 @@ fn cancel_change_producer(domain: &Domain, task: u64) -> ProcedureStep {
 
 /// A pushed dependency or one going on from kept can enable a waiting producer
 /// (domain/forge/change/questions.md, 1). Jig owns the live pending dependency list.
+fn wake_procedure(domain: &mut Domain, task: u64) {
+    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+}
+
 fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
     let Some(upstream) = domain.forge.change(dependency) else { return };
     let Some(repository) = domain.forge.repository(upstream.repository) else { return };
@@ -5178,7 +5215,7 @@ fn outputs_judging(
                 if domain.forge.closer_stall_words(task).is_some()
                     && domain.engine.core().tasks.procedure_due(task).is_none()
                 {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    wake_procedure(domain, task);
                 } else {
                     resume_closer_step(domain, env, decision, task);
                 }
@@ -5224,7 +5261,7 @@ fn outputs_judging(
                 // A due change refreshes its own coherent gather. Other
                 // procedures retain changed facts through their pending step.
                 if domain.forge.change(task).is_none() || domain.engine.core().tasks.procedure_due(task).is_none() {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    wake_procedure(domain, task);
                 }
             }
             forge::Request::Resource { project, name, role, hold } => {
@@ -5388,7 +5425,17 @@ fn outputs_judging(
                     emit(decision, &env.limits, Delivery::ForgeCall { call, repository, op });
                 }
             },
-            forge::Request::Read { owner, result } => read_answer(domain, owner, result),
+            forge::Request::Read { owner, result } => {
+                if let Some(reading) = domain.catch_up_reading.remove(&owner) {
+                    way_catch_up::answered(domain, env, reading, result);
+                } else {
+                    read_answer(domain, owner, result);
+                }
+            }
+            forge::Request::CatchUpLanding { repository, branch } => {
+                way_catch_up::landed(domain, env, repository, &branch);
+            }
+            forge::Request::CatchUpMade { name } => way_catch_up::made(domain, env, name),
             forge::Request::Adopted { reply_to, result } => {
                 let (request, previous) =
                     domain.adoption_restore.remove(&reply_to).expect("one admitted adoption result");
@@ -5664,6 +5711,7 @@ fn outputs_judging(
                     super::route_engine_requests(domain, env, decision, routed);
                     if stage == forge::RestartStage::ReadAfresh {
                         limit_holds::restart(domain);
+                        way_catch_up::restart(domain, env);
                     }
                 }
             }

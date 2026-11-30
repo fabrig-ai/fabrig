@@ -28,25 +28,30 @@ fn a_catch_up_change_uses_the_outdated_closes_pinned_main() {
         super::super::ChangeOrigin { authority: delegation.authority, tasks_left: delegation.tasks_left, source: None };
     let merge = tasks::AuthorityExecutor::Job(forge::MERGE_KIND);
     origin.authority.delegation.kinds = Box::new([merge]);
-    let step = catch_up::delegate(&domain, &env, &origin, &adopted(1), &close, GOAL, HALF_SPEND).unwrap();
-    assert_eq!(step.spec.words.as_ref(), b"Catch goal 8 up from main at abababababab.");
-    assert_eq!(
-        step.spec.parameters.as_ref(),
-        &[
-            tasks::Parameter::Resource {
-                name: 1,
-                connector: domain.config.forge_connector,
-                resource: forge::tag(1, 1)
-            },
-            tasks::Parameter::Bytes { name: 2, value: GOAL_BRANCH.into() },
-            tasks::Parameter::Number { name: 14, value: 2 },
-            tasks::Parameter::Bytes {
-                name: 16,
-                value: b"abababababababababababababababababababababababababababababababab".as_slice().into()
-            },
-        ]
-    );
-    assert!(step.authority.delegation.kinds.contains(&merge));
+    for (subject, words) in [
+        (c::Subject::Goal(GOAL), b"Catch goal 8 up from main at abababababab.".as_slice()),
+        (c::Subject::Milestone(GOAL), b"Catch milestone 8 up from main at abababababab.".as_slice()),
+    ] {
+        let step = catch_up::delegate(&domain, &env, &origin, &adopted(1), &close, subject, HALF_SPEND).unwrap();
+        assert_eq!(step.spec.words.as_ref(), words);
+        assert_eq!(
+            step.spec.parameters.as_ref(),
+            &[
+                tasks::Parameter::Resource {
+                    name: 1,
+                    connector: domain.config.forge_connector,
+                    resource: forge::tag(1, 1)
+                },
+                tasks::Parameter::Bytes { name: 2, value: GOAL_BRANCH.into() },
+                tasks::Parameter::Number { name: 14, value: 2 },
+                tasks::Parameter::Bytes {
+                    name: 16,
+                    value: b"abababababababababababababababababababababababababababababababab".as_slice().into()
+                },
+            ]
+        );
+        assert!(step.authority.delegation.kinds.contains(&merge));
+    }
 }
 
 #[test]
@@ -57,7 +62,7 @@ fn an_unavailable_catch_up_explains_what_it_lacks() {
         (true, &[], "its authority does not delegate to the merge job"),
     ] {
         let lack = catch_up::lack(declared, kinds).expect("catch-up is unavailable");
-        let words = forge::closer_words::outdated(OUTDATED_CLOSE, AT, CloseOutdated::Ancestry, Err(lack));
+        let words = forge::closer_words::outdated(OUTDATED_CLOSE, b"main", AT, CloseOutdated::Ancestry, Err(lack));
         let expected = skein_lib::bytes::concat(&[
             b"the close step's change T20 found the goal's branch at 121212121212 outdated: its ancestry was incomplete; the closer can't catch it up from main: ",
             expected.as_bytes(),
