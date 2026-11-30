@@ -136,11 +136,11 @@ pub enum In { /* Hello, Up, Call, Ask, Ended, Mismatch, Lost */ Guides { run: To
 | application (25618) | section 3 |
 | accounts (25619) | `In::Account` and `Peer::Account` |
 | hosting (25620) | section 4's `Assemble`, `Hosting::Act`, `Read`, `Decided`, `Subscribe`, `host::In::Guides`, `Timer::Answers`, and the test root's scripted run text as a host's pieces |
-| connectors (25621) | peers.md, 5's first point: `Marked`, `EffectStart`, `ProjectionSettled`, `Waits`, `WakeProcedure`, `Notice` as `In::Connector` |
-| holds and topics | section 7's `resources` and `topics` cases |
-| controls and makes | section 7's `procedures` cases and `RequestRefused` |
-| parts and adoptions | section 7's `requests` and `lifecycle` cases |
-| pass-through gone | `In::Core`, `Out::Core` and the rest of the old vocabulary into `jig-domain-core` (peers.md, 7), after every other |
+| connectors (25621, landed) | peers.md, 5's first point: `Marked`, `EffectStart`, `ProjectionSettled`, `Waits`, `WakeProcedure` as `In::Connector`; `Notice` left, since `topics::Up::News` numbers its word when it is taken, not when the root made it |
+| holds and topics (25629) | section 7's `resources` and `topics` cases, `Notice` among them |
+| controls and makes (25630) | section 7's `procedures` cases and `RequestRefused` |
+| parts and adoptions (25631) | section 7's `requests` and `lifecycle` cases |
+| pass-through gone (25636) | `In::Core`, `Out::Core` and the rest of the old vocabulary into `jig-domain-core` (peers.md, 7), after every other |
 
 Each change moves every root, protocol layer, kit and test that makes or reads what it moves, and leaves the rest to the change that owns it.
 
@@ -160,6 +160,7 @@ pub enum Up { /* today's */
 pub enum Up { /* today's */
     Subscribe { reply: ReplyTo, task: u64, subscription: Subscription },       // tasks SubscribeTopic; new
     Unsubscribe { reply: ReplyTo, task: u64, subscription: u64 },              // tasks Unsubscribe; new
+    Notice { task: u64, word: ops::Word },                                     // tasks Notice, its word numbered by the root as today; new
 }
 // jig-domain-contract: procedures
 pub enum Up { /* today's */
