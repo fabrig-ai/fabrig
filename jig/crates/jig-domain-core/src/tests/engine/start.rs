@@ -109,8 +109,7 @@ impl World {
             application::Out::Workers(_)
             | application::Out::Providers(_)
             | application::Out::Catalogue { .. }
-            | application::Out::SettingsRestored { .. }
-            | application::Out::SoleOwner { .. },
+            | application::Out::SettingsRestored { .. },
         )) = output
         {
             return true;
@@ -269,6 +268,9 @@ impl World {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
+        let Some(Request::Now(Peer::Application(application::Out::SoleOwner { .. }))) = self.out.pop() else {
+            panic!("Open tells the application the sole owner");
+        };
         let mut funding = OpenedFunding {
             policies: List::with_capacity(self.env.limits.people.projects),
             periods: List::with_capacity(self.env.limits.authority.projects),

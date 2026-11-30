@@ -44,9 +44,6 @@ fn to_connectors(core: &mut Core, env: &Env<crate::Limits>) {
         crate::tests::start::worker_table(&request);
     }
     step_phase(core.start_done(env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector: 1 });
-    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { .. })))) = out.pop() else {
-        panic!("the application hears the sole owner before the first connector restores");
-    };
     assert!(out.is_empty());
 }
 
@@ -228,6 +225,10 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let Action::Idle = core.start_done(&env, Phase::Open, &mut out) else { panic!("Open ends the script") };
     assert!(core.start_opened() && core.ready());
     assert_eq!(core.start_phase(), None);
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person })))) = out.pop() else {
+        panic!("the application hears the sole owner at Open before any catch-up");
+    };
+    assert_eq!(person, None, "no owner in the restored fixture");
     while let Some(Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy { .. })))) =
         out.iter().next()
     {

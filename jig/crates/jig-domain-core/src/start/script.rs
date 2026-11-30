@@ -64,7 +64,6 @@ impl Core {
             }
             Phase::LoadInbox => {
                 self.start_inbox_done();
-                self.tell_sole_owner(true, out);
                 match self.connectors.first() {
                     Some(&connector) => Phase::RestoreConnector { connector },
                     None => Phase::Link,
@@ -142,6 +141,8 @@ impl Core {
                 self.run_wall = env.wall;
                 self.run_now = env.now;
                 crate::runs::waits::alarm::restore(self);
+                // The deployment roster is linked and durable on either first-start path.
+                self.tell_sole_owner(true, out);
                 self.tell_funding_policy_change(people::DEPLOYMENT, None, out);
                 for project in self.projects.to_boxed() {
                     crate::public::publish(self, env.limits.public, project);
