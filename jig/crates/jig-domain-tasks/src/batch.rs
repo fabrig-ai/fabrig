@@ -268,7 +268,7 @@ fn check_with_result_proposal(
     };
     check_members(domain, limits, creator, batch, parent, maker, places, reads_project, bindings)?;
     domain.check_recipes(limits, creator, origin, batch, None)?;
-    if parent.is_some() {
+    if parent.is_some() && origin == RecipeOrigin::Party {
         for new in batch {
             if new.recipes.is_some()
                 && !match new.funder {

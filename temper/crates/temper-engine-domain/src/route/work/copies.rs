@@ -4,12 +4,7 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List};
 
 pub(super) fn holds_copy(domain: &Domain, recipe: &tasks::Recipe) -> bool {
-    for symbol in &recipe.template.resources {
-        if symbol.connector == domain.config.forge_connector && symbol.symbol == forge::COPY_SYMBOL {
-            return true;
-        }
-    }
-    false
+    temper_engine_domain_translate::members::holds_copy(domain.config.forge_connector, recipe)
 }
 
 pub(super) fn admit(domain: &Domain, project: u32, person: u64) -> Result<(), Refusal> {

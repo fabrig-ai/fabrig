@@ -48,6 +48,7 @@ Describe a change, have an agent build it, and land it after review and CI.
 headline = "Hand it over"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
+takes = ["words", "documents"]
 
 [tasks.change]
 executor = "change"
@@ -97,6 +98,7 @@ Design first, then build each goal on its own branch and land the branch when th
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
+takes = ["words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"
@@ -232,6 +234,7 @@ ci = true
 headline = "Hand it over"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
+takes = ["words", "documents"]
 
 [tasks.change]
 executor = "change"
@@ -269,6 +272,7 @@ class = "decide"
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
+takes = ["words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"

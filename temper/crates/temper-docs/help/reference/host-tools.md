@@ -60,7 +60,7 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## decided
 
-May you decide for your person? Act only if decided; else see how to ask.
+Act if decided; otherwise ask.
 
 A write.
 Offered where the run's charter names the control family and its authority holds it.
@@ -70,8 +70,9 @@ Offered where the run's charter names the control family and its authority holds
 - `took`: integer [0, 5]; required. Index from 0.
 - `why`: text; required. Up to 400 bytes.
 - `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Kind of decision.
-- `paths`: array. Repository-relative, each 1-256 bytes, no leading /.
-- `under`: integer [1, 20]. Project item for paths, work item for kind (project if no way); a matching path item wins.
+- `paths`: array. 1-256 bytes each, relative to the repo.
+- `under`: integer [1, 20]. Path item wins; else work kind item (project if no way).
+- `answers`: integer >=1. Open question of work your copy chat started.
 
 ## goal
 

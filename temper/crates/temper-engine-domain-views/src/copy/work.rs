@@ -1,6 +1,7 @@
 //! Work beneath a chat's accepted offers (temper/docs/design/domain/copies/following.md, 2 and 7).
-use super::{Domain, forge, people, tasks};
+use super::{Copies, forge, tasks};
 use alloc::boxed::Box;
+use jig_domain_people as people;
 use skein_lib::{List, Map};
 use temper_engine_domain_forge_change as changes;
 use temper_engine_domain_forge_issues as issues;
@@ -98,8 +99,8 @@ impl Started {
         self.rows.push(work).expect("bounded offers");
     }
 
-    fn work(&mut self, domain: &Domain, mut task: u64) -> Option<&mut Work> {
-        for _ in 0..=domain.limits.tasks.depth {
+    fn work(&mut self, domain: &Copies<'_>, mut task: u64) -> Option<&mut Work> {
+        for _ in 0..=domain.depth {
             if let Some(index) = self.roots.get(&task) {
                 return self.rows.get_mut(*index);
             }
@@ -112,7 +113,7 @@ impl Started {
 }
 
 pub(super) fn read(
-    domain: &Domain,
+    domain: &Copies<'_>,
     copy: &forge::CopyRecord,
     holder: &tasks::TaskRecord,
     reader: u64,
@@ -171,8 +172,8 @@ fn starting(start: &forge::MilestoneStart) -> Work {
     Work::new(start.offer, &start.way, start.milestone, State::Starting, Some(milestone))
 }
 
-fn work(domain: &Domain, project: u32, after: Option<u64>, offer: u32, way: &[u8], task: u64) -> Work {
-    let milestone = temper_engine_domain_views::milestones::read(domain.core(), &domain.forge, project, task);
+fn work(domain: &Copies<'_>, project: u32, after: Option<u64>, offer: u32, way: &[u8], task: u64) -> Work {
+    let milestone = crate::milestones::read(domain.core, domain.forge, project, task);
     let task_row = domain.tasks().task(task);
     let state = match task_row {
         Some(row) => live_state(domain.tasks(), row, after, milestone.is_some()),
@@ -223,7 +224,7 @@ const fn ended(ending: &tasks::Ending) -> State {
     }
 }
 
-fn ended_state(domain: &Domain, task: u64) -> State {
+fn ended_state(domain: &Copies<'_>, task: u64) -> State {
     if let Some(stub) = domain.tasks().stub(task) {
         return match stub.phase {
             tasks::Status::Done => State::Landed,
@@ -262,7 +263,7 @@ fn ended_state(domain: &Domain, task: u64) -> State {
     State::Ended
 }
 
-fn landings(domain: &Domain, project: u32, started: &mut Started) {
+fn landings(domain: &Copies<'_>, project: u32, started: &mut Started) {
     for (task, change) in domain.forge.changes() {
         if change.ending.is_some() {
             continue;
@@ -329,8 +330,8 @@ fn in_review(row: &forge::ChangeRow) -> bool {
     false
 }
 
-fn attention(domain: &Domain, project: u32, chat: u64, person: u64, started: &mut Started) {
-    let core = domain.core();
+fn attention(domain: &Copies<'_>, project: u32, chat: u64, person: u64, started: &mut Started) {
+    let core = domain.core;
     if let Some(inbox) = core.people.inbox_needs(person) {
         for entry in inbox {
             if entry.project != project {

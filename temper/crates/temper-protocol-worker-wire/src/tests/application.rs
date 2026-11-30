@@ -124,7 +124,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "documents: option DocumentsItem = none }",
+        "read_goals: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "documents: option Landing = none }",

@@ -289,6 +289,7 @@ fn close(
     let party = Party { request, person, project, role: core.people.role(person, project) };
     for &delegate in &row.delegates {
         let move_it = if let Some(child) = admission.task(delegate)
+            && child.work == delegate
             && let tasks::Funder::Pool { project: funded, person: funder, .. } = child.funder
             && funded == project
             && funder == person

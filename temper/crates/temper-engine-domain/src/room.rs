@@ -1,7 +1,7 @@
 //! A charter's brief room, by its host part's costs
 //! (temper/docs/design/domain/agent/room.md, 4).
 
-pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit};
+pub use temper_engine_domain_room::{BRIEF_ROOM, COPY_CHAT_CHARTER, Cost, HostPart, Measure, Refusal, Short, Unfit};
 
 /// Trials fit their accounts, the family wire and one whole delivery (domain/trial.md, 3.1 and 6).
 pub(crate) fn trial_rows(limits: &crate::Limits) -> u32 {

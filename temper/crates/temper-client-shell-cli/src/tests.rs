@@ -990,10 +990,11 @@ fn help_json_prints_every_record() {
     }
 
     let chat = records(&["help", "chat", "--json"]);
-    assert_eq!(chat.len(), 3);
+    assert_eq!(chat.len(), 4);
     assert_eq!(chat[0]["name"], "chat show");
     assert_eq!(chat[1]["name"], "chat start");
     assert_eq!(chat[2]["name"], "chat close");
+    assert_eq!(chat[3]["name"], "chat attend");
     let arguments = chat[1]["forms"][0].as_array().expect("chat start arguments");
     let names = arguments.iter().map(|arg| arg["name"].as_str().expect("argument name")).collect::<Vec<_>>();
     assert_eq!(

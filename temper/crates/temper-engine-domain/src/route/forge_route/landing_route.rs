@@ -921,8 +921,8 @@ pub(super) fn prepare_workspace(
     checkout.save = None;
     let workspace = super::ForgeWorkspace {
         documents: None,
-        rerun: super::rerun_bound(domain, project),
-        hook_timeout_max_seconds: super::hook_timeout_max_seconds(domain, project),
+        rerun: super::workspaces::rerun_bound(&domain.forge, project),
+        hook_timeout_max_seconds: super::workspaces::hook_timeout_max_seconds(&domain.forge, project),
         repositories: Box::new([checkout]),
     };
     let mut writes = List::with_capacity(env.limits.forge.landing_members);

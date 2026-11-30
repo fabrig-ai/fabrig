@@ -190,6 +190,8 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     CREATE_CHAT_CALL,
     &["task", "message", "41", "hello", "--key", "say-hello"],
     CLOSE_CALL,
+    &["chat", "attend", "41"],
+    &["offer", "list"],
     &["task", "answer", "41", "3", "yes"],
     &["proposal", "decide", "t41/3", "accept"],
     WITHDRAW_CALL,

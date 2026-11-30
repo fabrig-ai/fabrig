@@ -14,6 +14,7 @@ use jig_domain_contract::{
 };
 use jig_domain_core::engine::{In as EngineIn, application};
 use skein_lib::{Duration, List, Queue, Token, bytes};
+use temper_engine_domain_translate::members::{Place, fill};
 use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
 use temper_protocol_temper_dir::{self as method, Command, Way};
 use temper_protocol_ways::Grant;
@@ -160,7 +161,8 @@ fn root_member(
     if copies::holds_copy(domain, recipe) {
         copies::admit(domain, call.project, person)?;
     }
-    let mut member = members::fill(domain, env.wall, requester, members::Place::Root, &resolved.recipes, recipe, call)?;
+    let mut member =
+        fill(&members::assembly(domain), env.wall, requester, Place::Root, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
 }
@@ -300,9 +302,9 @@ pub(super) fn delegate_exit_member(
     }
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
     // A gathering takes no task parameters; an agent or a change takes the copy's repository.
-    let place =
-        if call.command == Command::Milestone { members::Place::Root } else { members::Place::Offer(repository) };
-    let mut member = members::fill(domain, wall, Requester::Person(person), place, &resolved.recipes, recipe, call)?;
+    let place = if call.command == Command::Milestone { Place::Root } else { Place::Offer(repository) };
+    let mut member =
+        fill(&members::assembly(domain), wall, Requester::Person(person), place, &resolved.recipes, recipe, call)?;
     member.delegate.recipes = Some(Box::new(resolved.recipes));
     Ok(member)
 }

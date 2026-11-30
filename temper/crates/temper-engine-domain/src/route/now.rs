@@ -70,7 +70,7 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
             let document_brief = if let Some(item) = &workspace.workspace.documents {
                 Some((
                     forge_route::documents::directory_index(&workspace.workspace.repositories),
-                    forge_route::documents::brief(domain, context.task, context.requester, item),
+                    forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
                 ))
             } else {
                 None

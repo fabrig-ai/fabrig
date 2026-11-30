@@ -1208,8 +1208,8 @@ fn cancel_grace(call: &Call) -> Option<skein_lib::Duration> {
     if let Some(Value::Duration(duration)) = value(call, 1) { Some(*duration) } else { None }
 }
 
-// temper/docs/design/domain/copies/README.md, 5: move each delegate in the
-// task document, then cancel the chat in the same decision.
+// jig/docs/design/domain/people/acts.md, 3: move the person-funded work,
+// then cancel the chat in the same decision.
 fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
     let mut delegates = List::with_capacity(task.delegates.len());
     let mut moves = List::with_capacity(task.delegates.len());

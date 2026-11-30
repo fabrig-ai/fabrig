@@ -381,7 +381,7 @@ impl<'a> CompoundAdmission<'a> {
     }
 }
 
-// A deployment's close can move only a direct delegate its conversation's person funds.
+// A deployment's close can move only a person-funded work root beneath the chat.
 fn close_actor(domain: &Domain, task: u64, context: CompoundContext, operation: &Operation) -> Option<Party> {
     let chat = domain.task(task)?;
     let Party::Person(person) = chat.requester else { return None };
@@ -396,7 +396,7 @@ fn close_actor(domain: &Domain, task: u64, context: CompoundContext, operation: 
     let delegate = subject.requester == Party::Task(task) && chat.delegates.contains(&subject.number);
     match operation {
         Operation::Cancel(_) if subject.number == task || delegate => Some(context.by),
-        Operation::Move(_) if delegate => match subject.funder {
+        Operation::Move(_) if delegate && subject.work == subject.number => match subject.funder {
             Funder::Pool { project, person: funds, .. } if project == chat.project && person == funds => {
                 Some(Party::Person(person))
             }

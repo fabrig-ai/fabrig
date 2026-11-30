@@ -6,10 +6,11 @@ use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, List, Queue
 use crate::wire::{Answer, Asking, goals};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{Decimal, bytes};
+use skein_lib::bytes;
+use temper_engine_domain_translate::offered_goals::milestone_goals;
 use temper_engine_domain_ways::work::offers::select_exit;
 use temper_engine_domain_ways::work::{Refusal, tool_refusal_words};
-use temper_protocol_ways::{Executor, Way, judgement::find};
+use temper_protocol_ways::{Executor, judgement::find};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Claim {
@@ -228,7 +229,7 @@ pub(crate) fn documents_destination(domain: &Domain, task: u64, attempt: u64) ->
     match domain.push_claims.get(&task) {
         Some(claim) if claim.attempt == attempt => claim.documents.clone(),
         Some(_) => None,
-        None => documents::reattached(domain, task, attempt),
+        None => documents::reattached(&domain.forge, domain.tasks(), domain.limits.forge.name_bytes, task, attempt),
     }
 }
 
@@ -336,75 +337,6 @@ fn documents_directory(domain: &Domain, env: &Env<Limits>, task: u64, attempt: u
 
 fn default_directory() -> Box<[u8]> {
     forge::routing::documents_directory(1)
-}
-
-fn milestone_goals(
-    way: &Way,
-    title: &[u8],
-    directory: &[u8],
-    delivery: goals::Delivery,
-    recipe_budget: Option<u64>,
-) -> Result<Box<[forge::OfferGoal]>, Box<[u8]>> {
-    let file = bytes::concat(&[directory, b"/", goals::FILE]);
-    let read = match delivery {
-        goals::Delivery::NotRead => return Err(bytes::concat(&[b"the worker did not read ", &file])),
-        goals::Delivery::None => {
-            return Err(bytes::concat(&[
-                b"way `",
-                &way.name,
-                b"` makes its goals from ",
-                &file,
-                b", which you haven't written",
-            ]));
-        }
-        goals::Delivery::Fault(fault) => return Err(goal_refusal(&file, fault.line, &fault.why)),
-        goals::Delivery::Read(goals) => goals,
-    };
-    let mut kept = List::uncapped();
-    for goal in read.goals {
-        let (budget, budget_line) = if let Some(budget) = goal.budget {
-            (budget, goal.budget_line)
-        } else if let Some(budget) = recipe_budget {
-            (budget, None)
-        } else {
-            let why = bytes::concat(&[
-                b"goal `",
-                &goal.name,
-                b"` gives no `Budget:`, and way `",
-                &way.name,
-                b"` sets none for its goals",
-            ]);
-            return Err(goal_refusal(&file, goal.line, &why));
-        };
-        kept.push(forge::OfferGoal {
-            name: goal.name,
-            title: goal.title,
-            after: goal.after,
-            budget,
-            budget_line,
-            words: goal.words,
-        })
-        .expect("at most the goals read on the wire");
-    }
-    let mut characters = 0_u64;
-    for byte in title {
-        if byte & 0xc0 != 0x80 {
-            characters = characters.saturating_add(1);
-        }
-    }
-    if characters > 60 {
-        return Err(bytes::concat(&[
-            b"way `",
-            &way.name,
-            b"` names its milestone by your title, at most 60 characters; yours has ",
-            Decimal::of(characters).as_bytes(),
-        ]));
-    }
-    Ok(kept.into_boxed())
-}
-
-fn goal_refusal(file: &[u8], line: u32, why: &[u8]) -> Box<[u8]> {
-    bytes::concat(&[file, b":", Decimal::of(u64::from(line)).as_bytes(), b": ", why])
 }
 
 fn named(

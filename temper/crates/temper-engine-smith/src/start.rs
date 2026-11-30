@@ -126,7 +126,7 @@ pub fn charter(assignment: &engine::Assignment) -> run::Charter {
 }
 
 fn stock_copy_chat(assignment: &engine::Assignment) -> bool {
-    if assignment.charter != 17 {
+    if assignment.charter != temper_engine_domain::room::COPY_CHAT_CHARTER {
         return false;
     }
     for repository in &assignment.workspace.repositories {

@@ -7283,6 +7283,7 @@ name = "temper-engine-domain-translate"
 version = "0.0.0"
 dependencies = [
  "jig-domain-authority",
+ "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
  "jig-domain-host",
@@ -7296,6 +7297,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
+ "temper-engine-domain-limits",
  "temper-engine-domain-room",
  "temper-engine-domain-store",
  "temper-engine-domain-ways",
@@ -7330,6 +7332,7 @@ dependencies = [
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",
+ "temper-engine-domain-forge-issues",
  "temper-engine-domain-store",
  "temper-engine-step-kit",
  "temper-limits-fixtures",
@@ -8307,6 +8310,7 @@ dependencies = [
  "temper-engine-domain-forge-change",
  "temper-engine-service",
  "temper-engine-shell",
+ "temper-engine-smith",
  "temper-fake",
  "temper-fake-git-hosted",
  "temper-faults",
