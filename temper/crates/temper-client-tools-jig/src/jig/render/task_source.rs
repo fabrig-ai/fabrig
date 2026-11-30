@@ -1,5 +1,7 @@
 //! Source-text chunks and continuations (tools contract, 6.4).
 use super::{Limits, Text};
+use crate::jig::runner::specification::Specification;
+use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 
@@ -133,32 +135,73 @@ pub(super) fn reads(task: &c::Task, out: &mut Encoder) {
         if value == c::TaskTextField::Result && !report_cut(task) {
             continue;
         }
-        let mut measure = Text::measure();
-        call(task.chip.task, value, 0, &mut measure);
-        let mut text = Text::writing_exact(measure);
-        call(task.chip.task, value, 0, &mut text);
         out.key(field(value));
-        out.string(&text.finish());
+        out.string(&read_on(task.chip.task, value, 0));
     }
     out.object_end();
 }
 
-/// Print retrieved asked words and a continuation from the first undisplayed source byte.
-pub(super) fn asked(task: &c::Task, source: Option<&crate::jig::runner::specification::Specification>, out: &mut Text) {
-    let Some(source) = source else {
+fn read_on(task: u64, field: c::TaskTextField, from: u64) -> Box<[u8]> {
+    let mut measure = Text::measure();
+    call(task, field, from, &mut measure);
+    let mut text = Text::writing_exact(measure);
+    call(task, field, from, &mut text);
+    text.finish()
+}
+
+/// Print a task overview's asked words, using the retrieved prefix where available.
+pub(super) fn asked(task: &c::Task, source: Option<&Specification>, out: &mut Text) {
+    if let Some(source) = source {
+        let shown = skein_lib::bytes::utf8_prefix(source.bytes.as_slice(), out.room());
+        out.words(source.bytes.as_slice());
+        asked_rest(task.chip.task, source, shown, out);
+    } else {
         out.words(task.spec.specification.words.bytes());
-        return;
-    };
-    let end = skein_lib::bytes::utf8_prefix(source.bytes.as_slice(), out.room()).len();
-    out.words(source.bytes.as_slice());
-    if source.more || end < source.bytes.as_slice().len() {
+    }
+}
+
+/// Print asked words and a continuation from the first undisplayed source byte.
+pub(super) fn asked_text(task: u64, source: &Specification, room: usize, out: &mut Text) {
+    let words = skein_lib::bytes::utf8_prefix(source.bytes.as_slice(), room);
+    out.words(words);
+    asked_rest(task, source, words, out);
+}
+
+fn asked_rest(task: u64, source: &Specification, shown: &[u8], out: &mut Text) {
+    if let Some(offset) = asked_next(source, shown) {
         out.put(b"\n");
         if let Some(total) = source.total {
-            out.number(total.saturating_sub(u64::try_from(end).expect("source bound")));
+            out.number(total.saturating_sub(offset));
             out.put(b" bytes left; ");
         }
         out.put(b"read on with: ");
-        call(task.chip.task, c::TaskTextField::Specification, u64::try_from(end).expect("source bound"), out);
+        call(task, c::TaskTextField::Specification, offset, out);
+    }
+}
+
+pub(super) fn asked_json(task: u64, source: Option<&Specification>, room: usize, out: &mut Encoder) {
+    out.key(b"asked");
+    let Some(source) = source else {
+        out.null();
+        return;
+    };
+    let words = skein_lib::bytes::utf8_prefix(source.bytes.as_slice(), room);
+    out.object_start();
+    out.key(b"words");
+    out.string(words);
+    out.key(b"read_on");
+    match asked_next(source, words) {
+        Some(offset) => out.string(&read_on(task, c::TaskTextField::Specification, offset)),
+        None => out.null(),
+    }
+    out.object_end();
+}
+
+fn asked_next(source: &Specification, words: &[u8]) -> Option<u64> {
+    if source.more || words.len() < source.bytes.as_slice().len() {
+        Some(skein_lib::len_u64(words.len()))
+    } else {
+        None
     }
 }
 
