@@ -211,6 +211,8 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -391,7 +393,9 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
                 | Step::Restore => unreachable!("merge conflicts precede commit"),
             }
         }
-        Done::Results { .. }
+        Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
         | Done::Looked { .. }
@@ -552,6 +556,8 @@ pub(super) fn pushed(
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
@@ -605,6 +611,8 @@ pub(super) fn pushed(
             Done::Fetched { .. }
             | Done::Committed { .. }
             | Done::Unchanged
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }

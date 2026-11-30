@@ -6,7 +6,7 @@ use super::{
     Variant, VariantIx, Wrong, add,
 };
 use alloc::boxed::Box;
-use skein_lib::{List, Map};
+use skein_lib::List;
 
 #[derive(Debug)]
 pub(super) struct Parsed {
@@ -63,7 +63,7 @@ impl Parser {
                     droppable: List::with_capacity(count),
                     variants: List::with_capacity(count),
                     types: List::with_capacity(count),
-                    names: Map::with_capacity(declarations),
+                    names: Box::new([]),
                     minimum: List::with_capacity(declarations),
                     maximum: List::with_capacity(declarations),
                     former: List::with_capacity(count),

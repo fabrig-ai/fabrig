@@ -86,6 +86,10 @@ fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
     assert!(coder.parts.is_empty());
     let chat = engine.charters.iter().find(|charter| charter.number == 17).unwrap();
     assert_eq!(chat.policy.instructions.as_ref(), std::fs::read(directory.join(CHAT_FILE)).unwrap());
+    let instructions = ::core::str::from_utf8(&chat.policy.instructions).unwrap();
+    assert!(instructions.contains("where the project's guide keeps drafts"));
+    assert!(instructions.contains("keep the draft in your documents, in the\ndirectory your brief names"));
+    assert!(!instructions.contains("put the draft in your replies"));
     assert!(chat.parts.is_empty());
 }
 

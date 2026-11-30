@@ -9,6 +9,7 @@ const PAIR: &[u8] = b"pair";
 const LAND: &[u8] = b"a-landing-recipe";
 const HEAD: [u8; 32] = [4; 32];
 const BASE: [u8; 32] = [5; 32];
+const DOCUMENTS: [u8; 32] = [6; 32];
 const IDLE: &[u8] = b"Idle: release it to keep it";
 const CHANGE_TEXT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\n";
 const IMMEDIATE: &[u8] = b"landing = { ci = false, up_to_date = false, approvals = [] }";
@@ -37,7 +38,8 @@ fn a_copy_read_joins_the_named_landing_recipe_and_both_current_holds_for_project
         assert_eq!((copy.head, copy.base), (HEAD, BASE));
         assert_eq!(copy.conflicts.as_ref(), &[Box::from(b"src/button.rs".as_slice())]);
         assert_eq!(copy.saved, Some(forge::CopySaveView { at: env.wall, outcome: forge::CopySaveOutcome::Failed }));
-        assert_eq!(copy.offer.expect("copy has a standing offer").prompt.as_deref(), Some(waits));
+        let offer = copy.offer.as_ref().expect("copy has a standing offer");
+        assert_eq!((offer.prompt.as_deref(), offer.documents), (Some(waits), Some(DOCUMENTS)));
         assert_eq!(copy.change.expect("copy has a linked change"), forge::CopyChangeView { task: change, state: b"landing".as_slice().into() });
         assert_eq!(copy.state, forge::CopyState::AsksYou);
         assert_eq!(copy.asks.len(), 2);
@@ -193,6 +195,7 @@ fn paired_in(root: (Domain, Env<RootLimits>), role: Option<Role>, text: &[u8]) -
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        documents: Some(DOCUMENTS),
         number: 2,
         commit: HEAD,
         base: BASE,

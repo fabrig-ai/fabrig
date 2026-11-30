@@ -1,4 +1,5 @@
-//! A hosted shell uses its own worker's PATH.
+//! A hosted shell uses its own worker's PATH. The creating offer lists every charter
+//! (jig/docs/design/client/domain/contract/documents.md, 3).
 use temper_real_loop_world::{
     Exit, argv,
     calls::{D1, file, task},
@@ -80,6 +81,8 @@ fn an_agents_shell_finds_a_program_only_on_its_workers_path() {
         temper_real_loop_world::forge::Fixture {
             configure: |deployment, agent, forge| {
                 temper_real_loop_world::landing::configure(deployment, agent, forge);
+                // The offer must fit charters 1 and 4 and the copy chat (17) brought at start.
+                deployment.jig_over("documents.lines", 3);
                 // The probe's chat parks at wait; its person ends it after reading.
                 fixtures::requester(deployment);
             },

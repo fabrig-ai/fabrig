@@ -1,7 +1,7 @@
 //! Bounded schema tables and layout checks (data/codec/run-time.md, section 1).
 
 use alloc::boxed::Box;
-use skein_lib::{List, Map, bytes, usize_of};
+use skein_lib::{List, bytes, usize_of};
 
 pub(crate) mod constant;
 mod fingerprint;
@@ -320,7 +320,8 @@ pub struct Schema {
     droppable: List<bool>,
     variants: List<Variant>,
     types: List<Type>,
-    names: Map<Box<[u8]>, DeclIx>,
+    // Names are spans of the text. Keep just their declaration indices, in name order.
+    names: Box<[DeclIx]>,
     minimum: List<u32>,
     maximum: List<u32>,
     former: List<Span>,
@@ -468,7 +469,16 @@ impl Schema {
     /// Looks up a declaration by name in the ordered table.
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<DeclIx> {
-        self.names.get(name).copied()
+        let mut names = self.names.as_ref();
+        while let Some((left, rest)) = names.split_at_checked(names.len() / 2) {
+            let (at, right) = rest.split_first()?;
+            match self.spelled(self.declaration(*at).name).cmp(name) {
+                core::cmp::Ordering::Less => names = right,
+                core::cmp::Ordering::Equal => return Some(*at),
+                core::cmp::Ordering::Greater => names = left,
+            }
+        }
+        None
     }
 
     /// The fewest encoded bytes of a type (data/codec/run-time.md, section 1.3).

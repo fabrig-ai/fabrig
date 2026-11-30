@@ -197,6 +197,7 @@ fn target(request: &Request, out: &mut Target) -> Method {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -209,6 +210,7 @@ fn target(request: &Request, out: &mut Target) -> Method {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }
@@ -332,6 +334,7 @@ fn body(json: &mut Encoder, request: &Request) {
         | Request::CombinedStatus { .. }
         | Request::Reviews { .. }
         | Request::ReviewComments { .. }
+        | Request::Ref { .. }
         | Request::Branch { .. }
         | Request::Branches { .. }
         | Request::Protection { .. }
@@ -344,6 +347,7 @@ fn body(json: &mut Encoder, request: &Request) {
         | Request::Artifacts { .. }
         | Request::ArtifactZip { .. }
         | Request::Commits { .. }
+        | Request::History { .. }
         | Request::Contents { .. }
         | Request::Raw { .. }
         | Request::Tree { .. }

@@ -47,6 +47,11 @@ pub trait Harness: 'static {
     fn agent_settings() -> temper_service::settings::Agent {
         documents::agent()
     }
+    /// Maximum workspace directories the world supplies to a hosted agent.
+    #[must_use]
+    fn agent_workspace_roots() -> u32 {
+        1
+    }
     /// A harness may bind the hosted agent to a different simulated model peer.
     #[must_use]
     fn agent_llm_address() -> Option<std::net::SocketAddr> {
@@ -519,7 +524,8 @@ pub fn programs<H: Harness>() -> Vec<(HostedProgram<Process<H>>, StartupRoots)> 
                 program: documents::PINNED_AGENT_PROGRAM.into(),
                 make: agent::<H>,
                 instances: documents::AGENTS,
-                operations: (documents::agent_limits().routes + 3).max(smith_agent_shell::list::operations()),
+                operations: (documents::agent_limits().routes + H::agent_workspace_roots() + 2)
+                    .max(smith_agent_shell::list::operations()),
             },
             agent_roots::<H>,
         ),

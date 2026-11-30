@@ -31,6 +31,8 @@ pub(super) fn preparation_detail(
         | Done::Unchanged
         | Done::Exists
         | Done::Rejected
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
@@ -69,6 +71,7 @@ pub(super) fn preparation_detail(
         PrepareStep::Reds { .. } | PrepareStep::Pack { .. } | PrepareStep::Mark | PrepareStep::Marked => {
             return Box::new([]);
         }
+        PrepareStep::Documents => (b"prepare documents", Some(super::count(holding.repositories.len()))),
         PrepareStep::Store { repository, .. } => (b"store", Some(repository)),
         PrepareStep::Look { repository, .. } => (b"look", Some(repository)),
         PrepareStep::Make => (b"make", None),
@@ -108,7 +111,11 @@ pub(super) fn preparation_detail(
     let place = Decimal::of(u64::from(repository.unwrap_or(0)));
     let (place, space, name) = match repository {
         Some(repository) => {
-            let name = &nth(holding, repository).name;
+            let name = if let Some(item) = holding.repositories.get(skein_lib::usize_of(repository)) {
+                &item.name
+            } else {
+                &holding.documents.as_deref().expect("documents item").item.name
+            };
             (place.as_bytes(), b" ".as_slice(), name.get(..name.len().min(NAME_BYTES)).expect("bounded name"))
         }
         None => (b"none".as_slice(), b"".as_slice(), b"".as_slice()),

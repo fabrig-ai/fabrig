@@ -967,7 +967,7 @@ fn a_transcript_read_landing_after_a_message_ended_its_preparation_is_dropped() 
 fn an_answer_pushing_more_heads_than_a_task_may_hold_fails_its_run_as_invalid() {
     let (mut driver, run) = Driver::chat();
     let pushed = (0..5).map(|tag| temper_engine_domain_forge::Pushed { tag, commit: [7; 32], checked: true }).collect();
-    let parts = engine::Parts { copy: None, saved: None, pushed, preparation: None };
+    let parts = engine::Parts { documents: None, copy: None, saved: None, pushed, preparation: None };
     let end = tasks::End::Finished {
         result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
         cancel_delegates: false,
@@ -986,7 +986,13 @@ fn failed_preparation(run: &engine::Assignment, preparation: engine::Preparation
         model: None,
     };
     let answer = host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 1, ending };
-    let parts = engine::Parts { copy: None, saved: None, pushed: Box::new([]), preparation: Some(preparation) };
+    let parts = engine::Parts {
+        documents: None,
+        copy: None,
+        saved: None,
+        pushed: Box::new([]),
+        preparation: Some(preparation),
+    };
     let up = host::LinkUp::Answer { run: Token::new(run.task), attempt: Token::new(run.attempt), answer };
     protocol::up(Token::new(7), up, parts)
 }

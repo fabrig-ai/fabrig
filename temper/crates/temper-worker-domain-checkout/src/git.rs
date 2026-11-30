@@ -66,15 +66,31 @@ pub struct Trees {
 /// names, in [`Done::Succeeded`] if it names none, or in [`Done::Failed`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Op {
+    Documents {
+        at: crate::documents::Place,
+        operation: Box<crate::documents::Operation>,
+    },
     /// Write or consume the mark for a cut run (domain/worker/checkouts.md).
-    Keep { workspace: Token, mark: Option<Kept> },
+    Keep {
+        workspace: Token,
+        mark: Option<Kept>,
+    },
     /// Move HEAD and the index to a local commit, keeping all working files. Ends Committed.
-    Reset { at: Place, commit: Commit },
+    Reset {
+        at: Place,
+        commit: Commit,
+    },
     /// Best-effort check files (domain/forge/reds.md, 5.2).
-    Reds { at: Place, action: Reds },
+    Reds {
+        at: Place,
+        action: Reds,
+    },
     /// Make the workspace's directory empty: rename the old tree aside
     /// into trash, make it afresh, and sweep the old tree later.
-    Make { workspace: Token, stores: Box<[Token]> },
+    Make {
+        workspace: Token,
+        stores: Box<[Token]>,
+    },
     /// Make a bare object store whole before moving it into place (protocol/git-operations.md, 1.11).
     Store {
         store: Token,
@@ -86,58 +102,141 @@ pub enum Op {
     },
     /// Whether the worker's directory holds remote, taking on a kept work tree from its store if needed.
     /// Local; ends Looked.
-    Look { at: Place, remote: Box<[u8]>, store: Token },
+    Look {
+        at: Place,
+        remote: Box<[u8]>,
+        store: Token,
+    },
     /// Make an empty repository borrowing its store, without reaching the forge.
-    Clone { at: Place, remote: Box<[u8]>, store: Token },
+    Clone {
+        at: Place,
+        remote: Box<[u8]>,
+        store: Token,
+    },
     /// Fetch `want` into the store and point the repository at it. Ends
     /// in `Fetched`, or fails `Missing` if the forge has no such branch or
     /// commit, or no default branch.
-    Fetch { at: Place, store: Token, remote: Box<[u8]>, want: Want, into: Into, identity: u32, account: Option<u64> },
+    Fetch {
+        at: Place,
+        store: Token,
+        remote: Box<[u8]>,
+        want: Want,
+        into: Into,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Fetch the forge's `refs/temper/counts` with its blob into the store and point the repository's
     /// `refs/temper/counts` at it (protocol/git-operations.md, 1.3). Ends in `Fetched`, or in
     /// `Succeeded` where the forge has none, the repository's reference removed.
-    Counts { at: Place, store: Token, remote: Box<[u8]>, identity: u32, account: Option<u64> },
+    Counts {
+        at: Place,
+        store: Token,
+        remote: Box<[u8]>,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Point a repository reference at a commit already present. Ends in `Succeeded`.
-    Point { at: Place, into: Into, commit: Commit },
+    Point {
+        at: Place,
+        into: Into,
+        commit: Commit,
+    },
     /// Count and repack the store, then the repository (protocol/git-operations.md, 1.14).
-    Pack { at: Place, store: Option<Token> },
+    Pack {
+        at: Place,
+        store: Option<Token>,
+    },
     /// Create `branch` on the forge at `commit`, only if it does not exist:
     /// a branch that does is left where it is, and the operation ends in
     /// `Exists`.
-    Create { at: Place, remote: Box<[u8]>, branch: Box<[u8]>, commit: Commit, identity: u32, account: Option<u64> },
+    Create {
+        at: Place,
+        remote: Box<[u8]>,
+        branch: Box<[u8]>,
+        commit: Commit,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Make the repository's working tree exactly `commit`'s tree: what is not
     /// in it is removed, including untracked nested repositories. HEAD is
     /// detached at commit, and the merge state is cleared. A copy keeps ignored files.
     /// With `clean: false`,
     /// the caller supplies a newly cloned repository in an empty workspace.
-    CheckOut { at: Place, commit: Commit, clean: bool, keep_ignored: bool, identity: u32, account: Option<u64> },
+    CheckOut {
+        at: Place,
+        commit: Commit,
+        clean: bool,
+        keep_ignored: bool,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Replay a detached checkout's commits after `from` onto `onto`. Conflicts
     /// are named and the replay aborted before returning to the caller.
-    Replay { at: Place, from: Commit, onto: Commit, identity: u32, account: Option<u64> },
+    Replay {
+        at: Place,
+        from: Commit,
+        onto: Commit,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Read the finish hook's relation from the checked commit, not the live files.
-    FinishHook { at: Place, commit: Commit },
+    FinishHook {
+        at: Place,
+        commit: Commit,
+    },
     /// Whether fetched ancestor is contained in commit, including equality. Local and read-only.
-    IsAncestor { at: Place, ancestor: Commit, commit: Commit },
+    IsAncestor {
+        at: Place,
+        ancestor: Commit,
+        commit: Commit,
+    },
     /// Read a fetched commit's stored message. Local and read-only.
-    Message { at: Place, commit: Commit },
+    Message {
+        at: Place,
+        commit: Commit,
+    },
     /// Whether head and upstream share a commit absent from base (protocol/git-operations.md, 1.9).
-    Brings { at: Place, head: Commit, base: Commit, upstream: Commit },
+    Brings {
+        at: Place,
+        head: Commit,
+        base: Commit,
+        upstream: Commit,
+    },
     /// Stream paths differing between two commits, including deletions, without
     /// rename detection. Ends Paths with the first name in git's order, or none;
     /// `markdown: false` excludes Markdown names for design delivery and checks
     /// the resulting plan if the diff adds or modifies an entry under `.goal/`.
     /// Each path is bounded; the file count is not.
-    DiffPaths { at: Place, before: Commit, after: Commit, markdown: bool },
+    DiffPaths {
+        at: Place,
+        before: Commit,
+        after: Commit,
+        markdown: bool,
+    },
     /// Name tracked work-tree changes and staged paths relative to the offered commit.
     /// The work tree and the run's index are inspected separately. Ends in Paths.
-    Tracked { at: Place, commit: Commit },
+    Tracked {
+        at: Place,
+        commit: Commit,
+    },
     /// Merge fetched `theirs` into the checked-out commit, without committing;
     /// leave conflict markers and merge state on disk. With given trees, merge
     /// those trees and leave the same parents. Ends Merged/Conflicted.
-    Merge { at: Place, theirs: Commit, trees: Option<Trees>, identity: u32, account: Option<u64> },
+    Merge {
+        at: Place,
+        theirs: Commit,
+        trees: Option<Trees>,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Fetch the missing contents of their tree and the merge bases' trees,
     /// without changing the checkout (protocol/git-operations.md, 1.15).
-    Contents { at: Place, theirs: Commit, identity: u32, account: Option<u64> },
+    Contents {
+        at: Place,
+        theirs: Commit,
+        identity: u32,
+        account: Option<u64>,
+    },
     /// Commit the working tree exactly as it is, on `parent`, with the message `title` and `body`,
     /// authored as `identity`. Ends in `Committed`, or in `Unchanged` if the tree is `parent`'s and
     /// `merging` is None and `always` is false. With a second parent it always records both parents; before doing so io
@@ -272,37 +371,70 @@ pub enum Want {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 pub enum Done {
+    DocumentFiles {
+        files: Box<[crate::documents::File]>,
+    },
+    InvalidDocuments(crate::documents::Invalid),
     /// A snapshot's second parent is no longer reached by the remote. Nothing staged.
-    ParentUnreachable { head: Commit, merging: Option<Commit>, parent: Commit },
+    ParentUnreachable {
+        head: Commit,
+        merging: Option<Commit>,
+        parent: Commit,
+    },
     /// A bounded results file, removed after reading; one extra byte marks oversize.
-    Results { bytes: Option<Box<[u8]>> },
+    Results {
+        bytes: Option<Box<[u8]>>,
+    },
     /// Complete changed-path list, bounded by the path limits, and any goal plan refusal.
-    Paths { files: Box<[Box<[u8]>]>, goal_plan: Option<crate::goal_plan::Why> },
+    Paths {
+        files: Box<[Box<[u8]>]>,
+        goal_plan: Option<crate::goal_plan::Why>,
+    },
     /// The directory holds the requested remote.
-    Looked { holds: bool },
+    Looked {
+        holds: bool,
+    },
     /// The standalone local ancestry query.
-    IsAncestor { contains: bool },
+    IsAncestor {
+        contains: bool,
+    },
     /// Raw message bytes, or none if the invocation's stdout exceeded its cap.
-    Message { message: Option<Box<[u8]>> },
+    Message {
+        message: Option<Box<[u8]>>,
+    },
     /// The local upstream contribution query.
-    Brings { brings: bool },
+    Brings {
+        brings: bool,
+    },
     /// Merge has no unresolved paths; the next explicit merge commit still
     /// records both parents. No commit was made by the merge operation.
     Merged,
     /// Merge left conflicts, or a merge commit refused remaining markers.
     /// Paths are bounded by the checkout's conflict/path limits; cut records
     /// a retained prefix rather than the whole listing.
-    Conflicted { files: Box<[Box<[u8]>]>, cut: bool },
+    Conflicted {
+        files: Box<[Box<[u8]>]>,
+        cut: bool,
+    },
     /// `Make`, `Store`, `Clone`, `Create`, `CheckOut`, `Push`: done as asked.
     Succeeded,
     /// `Fetch`, `Counts`: what was asked for is at `commit`, now in the repository.
-    Fetched { commit: Commit },
+    Fetched {
+        commit: Commit,
+    },
     /// `Replay`: the new detached head, ready for a leased push.
-    Replayed { commit: Commit },
+    Replayed {
+        commit: Commit,
+    },
     /// `FinishHook`: relation and the deliver entry's object id in the checked tree.
-    FinishHook { finish: crate::FinishHook, hook: Option<Box<[u8]>> },
+    FinishHook {
+        finish: crate::FinishHook,
+        hook: Option<Box<[u8]>>,
+    },
     /// `Commit`: the tree is committed as `commit`.
-    Committed { commit: Commit },
+    Committed {
+        commit: Commit,
+    },
     /// `Commit`: the tree is its parent's, and nothing was committed.
     Unchanged,
     /// `Create`: the branch exists already, and was left where it is.
@@ -311,9 +443,14 @@ pub enum Done {
     /// not be a fast-forward; nothing was pushed.
     Rejected,
     /// The operation did not do what it was asked.
-    Failed { fault: Fault },
+    Failed {
+        fault: Fault,
+    },
     /// Failed, with the bounded tail of git output supplied by io.
-    FailedWithOutput { fault: Fault, diagnostic: PushDiagnostic },
+    FailedWithOutput {
+        fault: Fault,
+        diagnostic: PushDiagnostic,
+    },
 }
 
 impl Done {
@@ -397,8 +534,14 @@ pub enum Kind {
 
 impl Op {
     #[must_use]
-    pub const fn kind(&self) -> Kind {
+    pub fn kind(&self) -> Kind {
         match self {
+            Op::Documents { operation, .. } => match operation.as_ref() {
+                crate::documents::Operation::Prepare { .. } | crate::documents::Operation::Tip { .. } => Kind::Fetch,
+                crate::documents::Operation::Empty => Kind::Make,
+                crate::documents::Operation::Scan | crate::documents::Operation::Commit { .. } => Kind::Commit,
+                crate::documents::Operation::Push { .. } => Kind::Push,
+            },
             Op::Keep { .. } => Kind::Keep,
             Op::Reset { .. } => Kind::Reset,
             Op::Reds { .. } => Kind::Reds,
@@ -427,8 +570,16 @@ impl Op {
 
     /// Whether it reaches the forge, which decides its deadline.
     #[must_use]
-    pub const fn is_remote(&self) -> bool {
+    pub fn is_remote(&self) -> bool {
         match self {
+            Op::Documents { operation, .. } => match operation.as_ref() {
+                crate::documents::Operation::Prepare { .. }
+                | crate::documents::Operation::Tip { .. }
+                | crate::documents::Operation::Push { .. } => true,
+                crate::documents::Operation::Empty
+                | crate::documents::Operation::Scan
+                | crate::documents::Operation::Commit { .. } => false,
+            },
             Op::Store { .. }
             | Op::Fetch { .. }
             | Op::Counts { .. }

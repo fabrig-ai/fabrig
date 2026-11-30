@@ -284,31 +284,8 @@ fn taking_a_missing_goal_branch_makes_it_at_the_adopted_landing_tip() {
     assert_eq!(op, Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }));
 }
 
-fn directory_at(head: Commit) -> Answer {
-    Answer::Directory { head, path: b".goal".as_slice().into(), entries: Box::new([]), truncated: true }
-}
-
-fn file_at(head: Commit, path: &[u8]) -> Answer {
-    Answer::File { head, path: path.into(), bytes: Box::new([]), truncated: false }
-}
-
-fn pending_probe(d: &mut Domain, env: &Env<Limits>, head: Commit) -> Token {
-    let (call, op) = at_call(d, env);
-    assert_eq!(
-        op,
-        Op::Read(Read::File { head, path: b".goal".as_slice().into(), max_bytes: env.limits.client.answer_bytes })
-    );
-    call
-}
-
-fn answer_probe(d: &mut Domain, env: &Env<Limits>, head: Commit, result: Result<Answer, Error>) -> Box<[Request]> {
-    let call = pending_probe(d, env, head);
-    at_answer_call(d, env, call, result)
-}
-
 fn answer_landing(d: &mut Domain, env: &Env<Limits>, call: Token, head: Commit) -> Box<[Request]> {
-    at_answer_call(d, env, call, Ok(Answer::Commit(head)));
-    answer_probe(d, env, head, Err(Error::Missing))
+    at_answer_call(d, env, call, Ok(Answer::Commit(head)))
 }
 
 fn assert_saved_ownership(requests: &[Request], ownership: DotGoal) {
@@ -321,53 +298,25 @@ fn assert_saved_ownership(requests: &[Request], ownership: DotGoal) {
     panic!("the decision did not save the hold: {requests:?}");
 }
 
-fn probe_sent(d: &mut Domain, env: &Env<Limits>) -> Box<[Request]> {
-    take(d);
-    at_answer(d, env, Err(Error::Missing));
-    at_answer(d, env, Ok(Answer::Commit(TIP)))
+#[test]
+fn making_a_goal_records_documents_in_its_creation_decision() {
+    let mut d = fresh_with_home_read();
+    take(&mut d);
+    at_answer(&mut d, &env(), Err(Error::Missing));
+    let saved = at_answer(&mut d, &env(), Ok(Answer::Commit(TIP)));
+    assert_kept_making(&saved);
+    assert_saved_ownership(&saved, DotGoal::Documents);
+    assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Documents);
 }
 
 #[test]
-fn the_creation_decision_records_whose_dot_goal_it_is() {
-    for (answer, ownership) in [
-        (Err(Error::Missing), DotGoal::Goal),
-        (Ok(directory_at(TIP)), DotGoal::Project),
-        (Ok(file_at(TIP, b".goal")), DotGoal::Project),
-    ] {
-        let mut d = fresh_with_home_read();
-        assert_no_making(&probe_sent(&mut d, &env()));
-        let saved = answer_probe(&mut d, &env(), TIP, answer);
-        assert_kept_making(&saved);
-        assert_saved_ownership(&saved, ownership);
-        assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), ownership);
-    }
-}
-
-#[test]
-fn an_unanswered_probe_retries_at_the_same_commit() {
-    for result in [Err(Error::Forbidden), Ok(directory_at(fixtures::HEAD)), Ok(file_at(TIP, b".not-goal"))] {
-        let mut d = fresh_with_home_read();
-        let mut clock = env();
-        probe_sent(&mut d, &clock);
-        assert_no_making(&answer_probe(&mut d, &clock, TIP, result));
-        assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Unrecorded);
-        clock.now = clock.now.saturating_add(CLIENT.backoff);
-        fire(&mut d, &clock, &mut Queue::uncapped());
-        let saved = answer_probe(&mut d, &clock, TIP, Ok(directory_at(TIP)));
-        assert_kept_making(&saved);
-        assert_saved_ownership(&saved, DotGoal::Project);
-    }
-}
-
-#[test]
-fn a_restart_before_the_entry_probes_the_new_tip() {
+fn a_restart_before_the_entry_makes_the_goal_at_the_new_tip() {
     const NEW_TIP: Commit = [5; 32];
     let mut before = fresh_with_home_read();
     take(&mut before);
     let hold = before.hold(&name(GOAL_BRANCH)).unwrap().clone();
     at_answer(&mut before, &env(), Err(Error::Missing));
     at_answer(&mut before, &env(), Ok(Answer::Commit(TIP)));
-    answer_probe(&mut before, &env(), TIP, Err(Error::Missing));
 
     // Only the hold taken before the creation decision survives the cut.
     let mut d = domain();
@@ -376,8 +325,7 @@ fn a_restart_before_the_entry_probes_the_new_tip() {
     restore_done(&mut d);
     at_answer(&mut d, &env(), Err(Error::Missing));
     outputs(&mut d, Event::ContinueGoalBranch { task: GOAL, entry: CLOSING });
-    at_answer(&mut d, &env(), Ok(Answer::Commit(NEW_TIP)));
-    let saved = answer_probe(&mut d, &env(), NEW_TIP, Ok(directory_at(NEW_TIP)));
+    let saved = at_answer(&mut d, &env(), Ok(Answer::Commit(NEW_TIP)));
     let mut expected = entry();
     expected.number = CLOSING;
     expected.effect.write = Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: NEW_TIP };
@@ -386,7 +334,7 @@ fn a_restart_before_the_entry_probes_the_new_tip() {
         read_afresh: None,
         release: Some(CLOSING),
     }));
-    assert_saved_ownership(&saved, DotGoal::Project);
+    assert_saved_ownership(&saved, DotGoal::Documents);
 }
 
 #[test]
@@ -484,7 +432,7 @@ fn a_goal_branch_making_waits_for_room_but_holds_for_each_unmendable_cause() {
             assert_eq!(d.entries.len(), count);
             continue;
         }
-        let requests = answer_probe(&mut d, &env(), TIP, Err(Error::Missing));
+        let requests = tip;
         match reason {
             Some(reason) => assert_eq!(
                 requests.as_ref(),
@@ -1758,7 +1706,7 @@ fn a_goal_branch_making_restored_before_sending_keeps_its_taking_entry() {
     let made = fixtures::answer(&mut d, call, Ok(Answer::Branch(BranchCreation::Created)));
     assert!(made.contains(&self::made()), "{made:?}");
     assert_eq!(d.hold(&name(GOAL_BRANCH)).unwrap().writer, None);
-    assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Goal);
+    assert_eq!(d.dot_goal(&name(GOAL_BRANCH)), DotGoal::Documents);
 }
 
 const MERGING: u64 = 23;

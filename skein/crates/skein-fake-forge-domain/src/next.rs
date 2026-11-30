@@ -307,17 +307,15 @@ pub(crate) fn update(
     let merged = match style {
         crate::api::UpdateStyle::Merge => {
             let tree = pulls::merged(domain, &env.limits.limits, onto, head)?;
-            git::store(
-                domain,
-                crate::Object {
-                    parent: Some(head),
-                    merge_parent: Some(onto),
-                    tree,
-                    message: Box::new([]),
-                    author: None,
-                    committer: None,
-                },
-            )?
+            domain.store(crate::Object {
+                time: domain.wall.as_secs(),
+                parent: Some(head),
+                merge_parent: Some(onto),
+                tree,
+                message: Box::new([]),
+                author: None,
+                committer: None,
+            })?
         }
         crate::api::UpdateStyle::Rebase => rebase(domain, &env.limits.limits, onto, head)?,
     };
@@ -378,11 +376,17 @@ fn rebase(domain: &mut Domain, limits: &Limits, onto: u64, head: u64) -> Result<
         let message = copy_of(&object.message);
         let author = object.author.clone();
         let committer = object.committer.clone();
-        parent = git::store(
-            domain,
-            crate::Object { parent: Some(parent), merge_parent: None, tree, message, author, committer },
-        )
-        .expect("all commit slots admitted");
+        parent = domain
+            .store(crate::Object {
+                time: domain.wall.as_secs(),
+                parent: Some(parent),
+                merge_parent: None,
+                tree,
+                message,
+                author,
+                committer,
+            })
+            .expect("all commit slots admitted");
     }
     Ok(parent)
 }

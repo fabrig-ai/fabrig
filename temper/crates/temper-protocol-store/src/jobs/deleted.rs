@@ -304,7 +304,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
                 | Topic::Participation { repository, .. } => {
                     repositories.push(repository).expect("uncapped");
                 }
-                Topic::Findings { .. } | Topic::Copy { .. } => {}
+                Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {}
             }
             RecordKind::Subscription
         }
@@ -338,7 +338,9 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
             repositories.push(value.repository).expect("uncapped");
             RecordKind::Change
         }
-        Stored::Writes(_)
+        Stored::PendingDocumentsChange(_)
+        | Stored::PendingOfferDocuments(_)
+        | Stored::Writes(_)
         | Stored::LimitHold(_)
         | Stored::Copy(_)
         | Stored::Names { .. }
@@ -361,7 +363,8 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::PersonBrief(_)
         | Stored::ProjectFacts(_)
         | Stored::DotTemperRevision(_)
-        | Stored::GoalPlan(_)
+        | Stored::KeptDocuments(_)
+        | Stored::Documents(_)
         | Stored::Looked(_)
         | Stored::Away(_)
         | Stored::Decided(_)

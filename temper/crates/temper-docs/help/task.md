@@ -10,6 +10,10 @@ A task is one numbered piece of work in a project, done by an agent, a procedure
   procedure, person or role), authority (what it may do, delegate and spend,
   and by when), and a contract: report, change, verdict or approval.
   `task show` prints these.
+- **Its documents:** `task show` gives the ref, settled head and last save,
+  or `documents: none`. On a chat, each standing offer names its documents
+  commit. Use `documents show TASK`, `documents versions TASK` or
+  `documents change TASK FROM [TO]` to read the files and their changes.
 - **A person task** prints `taken by:` naming its holder, or `none`.
   Once an answer has ended the task, `answered by:` takes its place.
   A closing person task with no holder prints neither line.

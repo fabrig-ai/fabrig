@@ -17,6 +17,27 @@ pub trait Remote: git::Remote {
         self.clone_default(remote)?;
         Ok(None)
     }
+
+    /// Fetch by full reference, not as a branch.
+    fn fetch_documents(&mut self, _remote: &[u8], _reference: &[u8]) -> Result<u64, git::Fault> {
+        Err(git::Fault::Missing(git::What::Commit))
+    }
+
+    /// Move the full reference under an exact (possibly absent) lease.
+    fn push_documents(
+        &mut self,
+        _remote: &[u8],
+        _reference: &[u8],
+        _commit: u64,
+        _expected: Option<u64>,
+    ) -> Result<git::Pushed, git::Fault> {
+        Err(git::Fault::Refused)
+    }
+
+    /// Store a documents tree without moving any ref.
+    fn commit_documents(&mut self, _parent: Option<u64>, _tree: git::Tree, _title: &[u8]) -> Option<u64> {
+        None
+    }
 }
 
 /// The fixtures' publication lives beside the forge, not in its API or image.

@@ -617,12 +617,16 @@ fn workers_must_restart_if_a_job_kind_or_bound_falls_short() {
     }
 }
 
-fn drop_worker_fields(opening: &mut WorkerOpening, fields: &[&str]) {
+fn drop_worker_fields(opening: &mut WorkerOpening, fields: &[(&str, &str)]) {
     let wire = opening.wires.iter_mut().find(|wire| wire.name.as_ref() == "temper-worker-wire").expect("worker wire");
     let mut text = str::from_utf8(&wire.text).expect("schema text").to_owned();
-    for field in fields {
-        assert_eq!(text.matches(field).count(), 1, "{field}");
-        text = text.replace(field, "");
+    for (record, field) in fields {
+        let start = text.find(&format!("record {record} {{")).expect("named record");
+        let end = start + text[start..].find('}').expect("record end");
+        let body = &text[start..end];
+        assert_eq!(body.matches(field).count(), 1, "{record}{field}");
+        let position = start + body.find(field).expect("named field");
+        text.replace_range(position..position + field.len(), "");
     }
     let layout = skein_codec::schema::parse(text.as_bytes()).expect("older text").fingerprints().family().digest();
     assert_ne!(wire.layout, layout);
@@ -639,7 +643,7 @@ fn worker_layout_hex() -> String {
 #[test]
 fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
     let mut w1 = opening("w1");
-    drop_worker_fields(&mut w1, &[" request: bytes 1048576"]);
+    drop_worker_fields(&mut w1, &[("JobSpec", " request: bytes 1048576")]);
     let hex = worker_layout_hex();
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
@@ -653,7 +657,7 @@ fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
 fn all_job_shortfalls_come_before_layout_gaps() {
     let mut w1 = opening("w1");
     w1.jobs = Box::new([]);
-    drop_worker_fields(&mut w1, &[" request: bytes 1048576", " identity: u32"]);
+    drop_worker_fields(&mut w1, &[("JobSpec", " request: bytes 1048576"), ("Repository", " identity: u32")]);
     let hex = worker_layout_hex();
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
@@ -686,7 +690,7 @@ fn worker_refusals_keep_the_openings_wire_and_limits_words() {
     missing.wires = missing.wires.into_iter().filter(|wire| wire.name.as_ref() != "smith-charter").collect();
     let mut output = opening("w1");
     output.output = 4095;
-    drop_worker_fields(&mut output, &[" request: bytes 1048576"]);
+    drop_worker_fields(&mut output, &[("JobSpec", " request: bytes 1048576")]);
     let mut terms = opening("w2");
     terms.terms[0].largest = 7;
     for (mut opening, name, other, reason) in [

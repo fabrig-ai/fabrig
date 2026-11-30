@@ -169,6 +169,7 @@ fn the_copy_read_and_its_complete_answer_round_trip() {
         saved: Some(w::CopySaved { at: 937, outcome: w::CopySaveOutcome::Refused }),
         conflicts: List::from_boxed(Box::new([b"filename".as_slice().into()])),
         offer: Some(w::StandingOffer {
+            documents: Some([8; 32]),
             number: 2,
             commit: [4; 32],
             title: "État".as_bytes().into(),
@@ -249,5 +250,71 @@ fn ways_ignored_fields_drop_and_default_across_layouts() {
     ways.offered.get_mut(0).unwrap().ignored = List::with_capacity(0);
     let mut reader = Reader::new(current_bytes.as_slice());
     assert_eq!(w::Ways::decode(&w::CEILINGS, &mut reader), Ok(ways));
+    assert!(reader.is_empty());
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "allocate each maximal file on the heap in the codec test")]
+fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
+    let limits = &w::CEILINGS;
+    for read in [
+        w::Read::DocumentsShow(w::DocumentsShowRead { task: 7, at: None }),
+        w::Read::DocumentsShow(w::DocumentsShowRead { task: 7, at: Some(b"0123456789ab".as_slice().into()) }),
+        w::Read::DocumentsVersions(w::DocumentsVersionsRead { task: 7, page: 2 }),
+        w::Read::TaskDetails(w::TaskDetailsRead { task: 7 }),
+    ] {
+        let request = w::Reading { read };
+        let encoded = crate::reading(&request);
+        assert_eq!(crate::decode_reading(&encoded, limits), Some(request));
+    }
+    let mut files = List::with_capacity(4);
+    for name in [b"a.md", b"b.md", b"c.md", b"d.md"] {
+        files
+            .push(w::LinkedDocument {
+                name: name.as_slice().into(),
+                bytes: vec![0x80; 65_536].into_boxed_slice(),
+                link: skein_lib::bytes::concat(&[b"https://github.com/some/docs/blob/0123456789ab/", name]),
+            })
+            .unwrap();
+    }
+    for result in [
+        w::DocumentsShown::Version(w::DocumentsVersion { commit: [5; 32], kept: true, files }),
+        w::DocumentsShown::Refused(w::DocumentsRefusal { words: b"forge timed out".as_slice().into() }),
+    ] {
+        let answer = w::DocumentsShowAnswer { result };
+        let bytes = answer.encode(limits).unwrap();
+        assert!(bytes.len() < 1_048_576, "the whole version fits one client document");
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(w::DocumentsShowAnswer::decode(limits, &mut reader).unwrap(), answer);
+        assert!(reader.is_empty());
+    }
+    for result in [
+        w::DocumentsListed::Page(w::DocumentsVersionsPage {
+            commits: List::from_boxed(Box::new([w::DocumentsCommit {
+                commit: [6; 32],
+                time: 91,
+                subject: b"Design".as_slice().into(),
+            }])),
+            more: true,
+        }),
+        w::DocumentsListed::Refused(w::DocumentsRefusal { words: b"forge unavailable".as_slice().into() }),
+    ] {
+        let answer = w::DocumentsVersionsAnswer { result };
+        let bytes = answer.encode(limits).unwrap();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(w::DocumentsVersionsAnswer::decode(limits, &mut reader).unwrap(), answer);
+        assert!(reader.is_empty());
+    }
+    let answer = w::TaskDetailsAnswer {
+        copy: None,
+        documents: Some(w::DocumentsSummary {
+            reference: b"refs/temper/1/d7".as_slice().into(),
+            head: Some([6; 32]),
+            saved: Some(w::CopySaved { at: 91, outcome: w::CopySaveOutcome::Landed }),
+        }),
+    };
+    let bytes = answer.encode(limits).unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(w::TaskDetailsAnswer::decode(limits, &mut reader).unwrap(), answer);
     assert!(reader.is_empty());
 }

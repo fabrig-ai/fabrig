@@ -35,6 +35,7 @@ pub enum Kind {
     BotUser,
     Repository,
     Branch,
+    Ref,
     BranchRows,
     IssueRows,
     Issue,
@@ -63,6 +64,7 @@ pub enum Kind {
     ReviewRows,
     /// A comparison envelope with streamed commits and filenames.
     Compare,
+    CommitRows,
     EntryRows,
     FileRows,
     Error,

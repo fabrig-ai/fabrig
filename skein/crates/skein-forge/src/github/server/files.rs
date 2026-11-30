@@ -19,6 +19,23 @@ fn commits_json(total: u64, rows: &[api::CommitMessage], json: &mut Encoder) -> 
     json.key(b"total_commits");
     json.unsigned(total);
     json.key(b"commits");
+    commit_rows_json(rows, json)?;
+    json.object_end();
+    Ok(())
+}
+
+/// Writes a history page in the order supplied by the server.
+pub fn history(rows: &[api::CommitMessage], out: &mut Writer) -> Result<(), Overflow> {
+    let limits = output_limits(out)?;
+    let mut measure = Encoder::measure(&limits);
+    commit_rows_json(rows, &mut measure)?;
+    let length = measure.measured().or(Err(Overflow))?;
+    let mut json = Encoder::write(length, &limits);
+    commit_rows_json(rows, &mut json)?;
+    out.put(&json.finish())
+}
+
+fn commit_rows_json(rows: &[api::CommitMessage], json: &mut Encoder) -> Result<(), Overflow> {
     json.array_start();
     for row in rows {
         json.object_start();
@@ -34,11 +51,15 @@ fn commits_json(total: u64, rows: &[api::CommitMessage], json: &mut Encoder) -> 
         json.object_start();
         json.key(b"message");
         json.string(&row.message);
+        json.key(b"committer");
+        json.object_start();
+        json.key(b"date");
+        json.string(&crate::time::write(skein_lib::Wall::from_nanos(row.time.saturating_mul(1_000_000_000))));
+        json.object_end();
         json.object_end();
         json.object_end();
     }
     json.array_end();
-    json.object_end();
     Ok(())
 }
 /// Writes comparison metadata, commits and filenames.

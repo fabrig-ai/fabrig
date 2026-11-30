@@ -100,6 +100,8 @@ pub(super) fn after(
             Done::Fetched { .. }
             | Done::Committed { .. }
             | Done::Unchanged
+            | Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }

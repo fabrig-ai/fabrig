@@ -27,6 +27,7 @@ mod completed_reads;
 mod connect;
 mod devices;
 mod dismissed;
+mod documents;
 mod drafts;
 mod drift;
 mod early;

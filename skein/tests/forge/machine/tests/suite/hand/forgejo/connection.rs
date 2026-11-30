@@ -257,3 +257,29 @@ fn a_completed_call_releases_its_connection_on_the_idle_clock() {
     assert_eq!(h.component.test_last_connection().phase(), Phase::Idle);
     assert_eq!(h.component.test_last_connection().test_deadline(), Some(Time::from_nanos(7_000_000_000)));
 }
+
+#[test]
+fn a_cached_repository_ref_read_costs_one_request() {
+    use skein_forge::{api, forgejo::id};
+    let mut h = fixtures::known();
+    h.call(1, fixtures::REPO, api::Op::Read(api::Read::Ref { name: Box::from(*b"refs/temper/temper/1/d2") }));
+    h.run(Duration::ZERO);
+    assert_eq!(
+        h.request_lines(fixtures::FORGE).as_slice().last().map(Box::as_ref),
+        Some(b"GET /api/v1/repos/fixture/specimen/git/refs/temper/temper/1/d2 HTTP/1.1".as_slice())
+    );
+    h.answer(
+        fixtures::FORGE,
+        &fixtures::ok(
+            br#"[
+        {"ref":"refs/temper/temper/1/d20","object":{"sha":"0000000000000000000000000000000000000014"}},
+        {"ref":"refs/temper/temper/1/d2","object":{"sha":"0000000000000000000000000000000000000002"}}
+    ]"#,
+        ),
+    );
+    h.run(Duration::ZERO);
+    let tip = id::read(b"0000000000000000000000000000000000000002").unwrap().bytes;
+    let answer = h.answered(1).expect("read answered");
+    assert_eq!(answer.cost, 1);
+    assert_eq!(answer.result, Ok(api::Answer::Commit(tip)));
+}

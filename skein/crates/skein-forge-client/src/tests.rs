@@ -1196,3 +1196,31 @@ fn holders_follow_admission_across_slot_reuse_and_include_joined_calls_without_w
     assert_eq!(h.domain.holders(), holders);
     assert_eq!(h.one().op, Op::Read(Read::Pull { number: 2, ci: false }));
 }
+
+#[test]
+fn ref_is_a_fresh_commit_read_with_bounded_input() {
+    const NAME: &[u8] = b"refs/temper/temper/1/d2";
+    let mut h = Harness::new(Limits { op_bytes: u32::try_from(NAME.len()).unwrap(), ..LIMITS });
+    let owner = Token::new(1);
+    let read = Read::Ref { name: Box::from(NAME) };
+    assert!(h.step(Event::Read { owner, repository: REPO, read: read.clone() }).is_empty());
+    let sent = h.one();
+    assert_eq!(sent.op, Op::Read(read));
+    assert_eq!(
+        h.answer(&sent, 1, Ok(Answer::Commit([1; 32]))).as_ref(),
+        &[Request::Read { owner, result: Ok(Answer::Commit([1; 32])) }]
+    );
+    let long = skein_lib::bytes::concat(&[NAME, b"0"]);
+    let long_len = skein_lib::len_u64(long.len());
+    terminal(
+        &h.step(Event::Read { owner, repository: REPO, read: Read::Ref { name: long } }),
+        1,
+        Error::TooLarge(api::Excess::exact(api::Bound::OpBytes, long_len - 1, long_len)),
+    );
+    terminal(
+        &h.step(Event::Read { owner, repository: REPO, read: Read::Ref { name: Box::from(*b"heads/main") } }),
+        1,
+        Error::TooLarge(api::Excess::unnamed()),
+    );
+    assert!(h.send().is_none());
+}
