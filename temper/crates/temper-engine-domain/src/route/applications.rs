@@ -186,7 +186,7 @@ pub(super) fn admitted(
             domain.work.push(Work::Forge(forge::Event::FollowAct {
                 request,
                 token,
-                retention,
+                retention: Some(retention),
                 project,
                 follow,
                 act,

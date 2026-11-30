@@ -1,11 +1,34 @@
 //! Ordered admission and whole application of a party's task operations (domain/people/acts.md, 1).
 mod staged;
-use crate::{Domain, Funder, Limits, Numbers, Party, Problem, Refusal, Request};
+use crate::{Amend, Cancel, Domain, Funder, Limits, Message, Move, Numbers, Party, Problem, Refusal, Release, Request};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
 pub use staged::CompoundTask;
 
-pub use jig_domain_contract::procedures::Operation;
+/// One authenticated party operation in a single project's whole request.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Operation {
+    Cancel(Cancel),
+    Move(Move),
+    Amend(Amend),
+    Release(Release),
+    Message(Message),
+    Stop { task: u64, hold: u64, reason: Box<[u8]> },
+}
+impl Operation {
+    /// The task this operation addresses.
+    #[must_use]
+    pub const fn task(&self) -> u64 {
+        match self {
+            Self::Cancel(Cancel { task, .. })
+            | Self::Release(Release { task, .. })
+            | Self::Move(Move { task, .. })
+            | Self::Amend(Amend { task, .. })
+            | Self::Message(Message { task, .. })
+            | Self::Stop { task, .. } => *task,
+        }
+    }
+}
 
 pub(crate) enum Plan {
     Cancel(Box<crate::control::CancelPlan>),
@@ -355,7 +378,7 @@ fn maker_allowed(by: Party, project: u32, operation: &Operation, domain: &Domain
                 return false;
             }
             match operation {
-                Operation::Cancel(crate::Cancel { task, .. }) => match domain.task(*task) {
+                Operation::Cancel(Cancel { task, .. }) => match domain.task(*task) {
                     Some(row) => row.project == project,
                     None => false,
                 },
@@ -428,7 +451,7 @@ fn check(
             };
             Ok(Plan::Stop(Box::new(crate::placed::check_place(domain, staged, &env.limits, placed)?)))
         }
-        Operation::Move(crate::Move { task, reason }) => match crate::moving::check(
+        Operation::Move(Move { task, reason }) => match crate::moving::check(
             domain,
             staged,
             env,

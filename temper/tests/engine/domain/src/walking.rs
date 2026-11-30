@@ -339,6 +339,7 @@ pub fn config(seed: u64) -> engine::Config {
             jobs: Box::new([]),
             charter_capabilities: None,
             kept_starts: Box::new([]),
+            person_answers: false,
 
             hub_turns: HUB_TURNS,
             owners: Box::new([people::InitialOwner {

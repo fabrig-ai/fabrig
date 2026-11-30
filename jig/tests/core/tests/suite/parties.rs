@@ -37,6 +37,7 @@ fn batch_world_with(seed: u64, initial: Option<fn(people::PartyIntent) -> people
             limits.core.tasks.project_tasks = 8;
         },
         initial,
+        false,
     )
 }
 fn create(world: &mut World, batch: Box<[people::Member]>) {

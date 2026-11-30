@@ -150,6 +150,8 @@ pub struct Config {
     pub jobs: Box<[jig_domain_link::JobBound]>,
     /// Connectors' procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub kept_starts: Box<[jig_domain_tasks::KeptStart]>,
+    /// Whether people answer directly in their inbox.
+    pub person_answers: bool,
     /// Application task-row parts (domain/engine/views.md, 2).
     pub parts: Box<[PartKind]>,
 }

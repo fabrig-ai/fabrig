@@ -346,7 +346,7 @@ fn task_hand_news_and_charter_standing_use_the_same_decision() {
     );
     let news = queued_news(&domain, 47);
     let news = news.first().unwrap();
-    assert_eq!(news.words.as_ref(), format!("Finding 1/1 is yours: Broken test\nqa, high, area tests\nHanded on by task {task}: your suite\nreproduction").as_bytes());
+    assert_eq!(news.words, format!("Finding 1/1 is yours: Broken test\nqa, high, area tests\nHanded on by task {task}: your suite\nreproduction").as_bytes());
     assert_eq!(domain.forge.finding(1, 1).unwrap().why.as_deref(), Some(b"your suite".as_slice()));
     let findings =
         document(&domain, 1, 1, forge::FindingsFilter::Triage { state: Some(forge::FindingState::New), mine: false });
@@ -420,14 +420,27 @@ fn file_red(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision) -> 
     };
     file_finding(domain, env, decision, Filer::Party(1), call)
 }
-fn queued_news(domain: &Domain, task: u64) -> Box<[&tasks::Word]> {
+struct QueuedNews<'a> {
+    kind: tasks::MessageKind,
+    words: &'a [u8],
+}
+
+fn queued_news(domain: &Domain, task: u64) -> Box<[QueuedNews<'_>]> {
     domain
         .work
         .iter()
         .filter_map(|work| {
-            if let Work::Connector(connector, Up::Topics(topics::Up::Notice { task: to, word })) = work {
+            if let Work::Connector(
+                connector,
+                Up::Topics(topics::Up::News { task: to, subscription, topic, class, words }),
+            ) = work
+            {
                 assert_eq!(*connector, Connector(domain.config.forge_connector));
-                return (*to == task).then_some(word);
+                assert_eq!(subscription, topic);
+                return (*to == task).then_some(QueuedNews {
+                    kind: tasks::MessageKind::News { subscription: *subscription, class: *class },
+                    words,
+                });
             }
             None
         })
@@ -447,7 +460,7 @@ fn a_holder_with_one_subscription_slot_left_takes_the_filing_and_news() {
     assert!(subscriptions.iter().any(|row| row.number == subscription.number));
     let news = queued_news(&domain, task);
     assert_eq!(news.len(), 1);
-    assert_eq!(news[0].words.as_ref(), b"Finding 1/1 is yours: Red\nred, high, no area\n");
+    assert_eq!(news[0].words, b"Finding 1/1 is yours: Red\nred, high, no area\n");
     assert_eq!(
         news[0].kind,
         tasks::MessageKind::News { subscription: subscription.number, class: tasks::NewsClass::Wakes }
@@ -575,7 +588,7 @@ fn a_cancelled_routed_red_returns_through_release_to_its_holder_with_back_news()
     let news = queued_news(&domain, source);
     assert_eq!(news.len(), 1);
     assert_eq!(
-        news[0].words.as_ref(),
+        news[0].words,
         b"Finding 1/1 is yours: Red\nred, high, area tests\nBack: goal 40 was cancelled\nreproduce"
     );
 }

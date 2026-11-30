@@ -284,15 +284,9 @@ pub(crate) fn commit(
     };
     if let Some(task) = recipient
         && let Some(subscription) = subscribe(domain, env, decision, task, row.project)
-        && let Some(up) = domain.engine.core_mut().connector_news(
-            task,
-            subscription,
-            tasks::NewsClass::Wakes,
-            news_words(row, hand, env.limits.tasks.message_bytes),
-            env.wall,
-        )
     {
-        super::forge_up(domain, Up::Topics(up));
+        let words = news_words(row, hand, env.limits.tasks.message_bytes);
+        news(domain, task, subscription, words);
     }
     Ok(commit_without_news(domain, env, decision, write))
 }
@@ -376,12 +370,16 @@ pub(crate) fn tell_owner(
     task: u64,
     words: Box<[u8]>,
 ) {
-    if let Some(subscription) = subscribe(domain, env, decision, task, project)
-        && let Some(up) =
-            domain.engine.core_mut().connector_news(task, subscription, tasks::NewsClass::Wakes, words, env.wall)
-    {
-        super::forge_up(domain, Up::Topics(up));
+    if let Some(subscription) = subscribe(domain, env, decision, task, project) {
+        news(domain, task, subscription, words);
     }
+}
+
+fn news(domain: &mut Domain, task: u64, subscription: u64, words: Box<[u8]>) {
+    super::forge_up(
+        domain,
+        Up::Topics(topics::Up::News { task, subscription, topic: subscription, class: tasks::NewsClass::Wakes, words }),
+    );
 }
 
 fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64, project: u32) -> Option<u64> {

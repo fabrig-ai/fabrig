@@ -6,7 +6,7 @@ use super::{
     append, authority, effect_access, forge, forge_change, landing, resource_name, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Up, procedures, topics};
 use temper_engine_domain_translate::prepare;
 
 fn changes(domain: &Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
@@ -952,7 +952,8 @@ pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, w
     let Some(row) = domain.forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
-    if let Some(up) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
-        crate::route::forge_up(domain, Up::Topics(up));
-    }
+    crate::route::forge_up(
+        domain,
+        Up::Topics(topics::Up::News { task: goal, subscription: 0, topic: 0, class: tasks::NewsClass::Kept, words }),
+    );
 }

@@ -128,6 +128,7 @@ pub struct Domain {
     pub(crate) playground_provider: Option<u32>,
     pub(crate) playground_policy: Option<u32>,
     pub(crate) next_application_owner: u64,
+    pub(crate) follow_tool_calls: u64,
     pub(crate) checkpoints: crate::route::checkpoints::State,
     pub(crate) try_answers: Map<Token, (crate::TryAnswer, Time, Wall)>,
     pub(crate) adoption_restore: Map<Token, (Token, Option<forge::Repository>)>,
@@ -686,9 +687,9 @@ impl Domain {
             }
         }
         let declarations = [forge_declaration(forge_connector)];
-        let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
-        engine.core_mut().person_answers();
+        config.core.person_answers = true;
+        let engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let reviewer = forge.charters().review;
         forge.give_deployment_charters(crate::deployment_charters::snapshot(
             engine.core(),
@@ -765,6 +766,7 @@ impl Domain {
             playground_provider,
             playground_policy,
             next_application_owner: 1,
+            follow_tool_calls: 0,
             checkpoints: crate::route::checkpoints::State::new(limits.people.requests),
             try_answers: Map::with_capacity(limits.people.requests),
             trials: temper_engine_domain_trials::Trials::new(&crate::limits::trial_limits(limits)),

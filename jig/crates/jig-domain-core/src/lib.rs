@@ -446,7 +446,7 @@ impl Core {
             wait_alarms: runs::waits::alarm::Alarms::new(limits.tasks.tasks),
             fill: 0,
             census: None,
-            person_answers: false,
+            person_answers: config.person_answers,
             build: config.build,
             workers_in_process: config.workers_in_process,
             own_worker: config.own_worker,

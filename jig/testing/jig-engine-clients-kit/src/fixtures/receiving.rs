@@ -80,6 +80,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         jobs: Box::new([]),
         charter_capabilities: None,
         kept_starts: Box::new([]),
+        person_answers: false,
 
         deployment: [31; 16],
         seed: 31,

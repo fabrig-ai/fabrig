@@ -535,11 +535,3 @@ impl Core {
         Some(counts)
     }
 }
-
-impl Core {
-    /// Enable the person's direct inbox answers (domain/people/README.md, 5).
-    /// Set by the application after `Core::new`, before the first step; off by default.
-    pub fn person_answers(&mut self) {
-        self.person_answers = true;
-    }
-}

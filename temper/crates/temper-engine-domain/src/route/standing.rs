@@ -80,15 +80,14 @@ fn orphan(domain: &Domain, task: u64, project: u32) -> bool {
     }
 }
 
-fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<procedures::Operation>> {
+fn operations(domain: &Domain, task: u64, person: u64) -> Option<List<procedures::Operation>> {
     let row = domain.engine.core().tasks.task(task)?;
     let tasks::Party::Person(previous) = row.requester else { return None };
-    let delegates = row.delegates.clone();
     let mut operations = List::uncapped();
     operations
         .push(procedures::Operation::Move(procedures::Move { task, reason: Box::new([]) }))
         .expect("uncapped operations");
-    for delegate in delegates {
+    for &delegate in &row.delegates {
         let Some(row) = domain.engine.core().tasks.task(delegate) else { continue };
         if row.executor != tasks::Executor::Person(tasks::PersonAddress::Person(previous)) {
             continue;
@@ -102,12 +101,10 @@ fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<proced
             | tasks::Phase::Ended(_) => continue,
         }
         let revision = row.revisions.person;
-        let message = core::fresh(&mut domain.engine.core_mut().counters, core::Family::Message)?;
         operations
-            .push(procedures::Operation::Amend(tasks::Amend {
+            .push(procedures::Operation::Amend {
                 funder: None,
                 task: delegate,
-                message,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
                     addressed: Some(tasks::AddressChange { revision, address: tasks::PersonAddress::Person(person) }),
@@ -121,7 +118,7 @@ fn operations(domain: &mut Domain, task: u64, person: u64) -> Option<List<proced
                     llm: None,
                     reason: Box::new([]),
                 }),
-            }))
+            })
             .expect("uncapped operations");
     }
     Some(operations)

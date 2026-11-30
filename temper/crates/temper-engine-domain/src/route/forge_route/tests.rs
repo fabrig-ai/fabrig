@@ -52,6 +52,54 @@ const COMMITS: &[([u8; 32], &[u8])] = &[
 ];
 
 #[test]
+fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
+    use super::{Decision, forge, tasks};
+    use jig_domain_contract::topics;
+    use skein_lib::{Queue, Wall};
+
+    let (mut domain, mut env, task) = crate::tests::live_task(None, tasks::Executor::Agent { charter: 1 });
+    env.wall = Wall::from_nanos(81);
+    let connector = domain.config.forge_connector;
+    let subscription =
+        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).expect("fixture subscription");
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::forge_up(
+        &mut domain,
+        Up::Topics(topics::Up::Subscribe {
+            reply: crate::domain::internal(u64::MAX),
+            task,
+            subscription: topics::Subscription {
+                number: subscription,
+                kind: tasks::SubscriptionKind::Topic { connector, topic: subscription },
+            },
+        }),
+    );
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let before = domain.deployment().messages;
+    let [dropped, kept] = [b"dropped".as_slice(), b"forge news"];
+    let mut out = Queue::uncapped();
+    for (class, words) in [(forge::Class::Dropped, dropped), (forge::Class::Kept, kept)] {
+        out.push(forge::Request::News {
+            task,
+            subscription,
+            topic: forge::Topic::Copy { holder: task },
+            news: forge::News::Copy { words: words.into(), class },
+            class,
+        });
+    }
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    assert_eq!(domain.deployment().messages, before, "the root has not numbered the news");
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    let row = domain.tasks().task(task).expect("subscriber");
+    let [word] = row.inbox.as_ref() else { panic!("only the kept notice reaches the inbox: {:?}", row.inbox) };
+    assert_eq!(word.number, before + 1);
+    assert_eq!(word.at, env.wall);
+    assert_eq!(word.kind, tasks::MessageKind::News { subscription, class: tasks::NewsClass::Kept });
+    assert_eq!(word.words.as_ref(), kept);
+    assert_eq!(domain.deployment().messages, word.number, "dropped news uses no number");
+}
+
+#[test]
 fn not_installed_ends_the_roots_adoption_part_as_missing_access() {
     use jig_domain_people as people;
     assert_eq!(

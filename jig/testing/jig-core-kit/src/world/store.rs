@@ -253,6 +253,7 @@ impl World {
     /// Cold restart from the fixture with the same resource kind declarations.
     pub fn restart(&mut self, seed: u64, requirement: bool) {
         let mut config = fixture(seed, requirement).0;
+        config.core.person_answers = self.restart_config.0.core.person_answers;
         for kind in &mut config.first.kinds {
             if kind.kind == 5 {
                 kind.recovery = self.recovery;

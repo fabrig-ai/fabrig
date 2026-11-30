@@ -5265,6 +5265,7 @@ fn outputs_judging(
                 super::playground::done(domain, env, decision, request, false);
                 super::applications::finished(domain, request, Err(why));
             }
+            forge::Request::FollowAnswer { .. } => unreachable!("the follow tool takes its answer inline"),
             forge::Request::StepDependents { task } => step_dependents(domain, env, task),
             forge::Request::CloserChecked { task } => {
                 if domain.forge.closer_stall_words(task).is_some()
@@ -5605,15 +5606,16 @@ fn outputs_judging(
                     forge::Class::Kept => tasks::NewsClass::Kept,
                     forge::Class::Dropped => tasks::NewsClass::Dropped,
                 };
-                if let Some(up) = domain.engine.core_mut().connector_news(
-                    task,
-                    subscription,
-                    class,
-                    news_words(&news, env.limits.tasks.message_bytes),
-                    env.wall,
-                ) {
-                    super::forge_up(domain, Up::Topics(up));
-                }
+                super::forge_up(
+                    domain,
+                    Up::Topics(topics::Up::News {
+                        task,
+                        subscription,
+                        topic: subscription,
+                        class,
+                        words: news_words(&news, env.limits.tasks.message_bytes),
+                    }),
+                );
             }
             forge::Request::Taken { task, resource, by } => {
                 if admission_refused(domain, task, &mut claim) {

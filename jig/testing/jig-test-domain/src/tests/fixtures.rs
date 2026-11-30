@@ -126,6 +126,7 @@ pub fn configuration() -> Config {
             jobs: Box::new([]),
             charter_capabilities: None,
             kept_starts: Box::new([]),
+            person_answers: false,
 
             deployment: [1; 16],
             seed: 1,

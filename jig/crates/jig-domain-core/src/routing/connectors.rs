@@ -13,7 +13,7 @@ use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, request
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
 pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {
@@ -180,7 +180,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             procedures::Up::Waits { task, waits } => crate::runs::waits::report(core, env, source, task, waits),
             procedures::Up::Wake { task } => task_operation(core, env, work, tasks::Event::WakeProcedure { task }),
             procedures::Up::Control { reply, by, control } => {
-                task_operation(core, env, work, control_event(reply, by, control))
+                let Some(event) = control_event(core, reply, by, control) else { return stopping::empty() };
+                task_operation(core, env, work, event)
             }
             procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => task_operation(
                 core,
@@ -261,13 +262,33 @@ fn assert_resource_phase(core: &Core, connector: u16) {
     }
 }
 
-fn control_event(reply_to: ReplyTo, by: tasks::Party, control: procedures::Control) -> tasks::Event {
-    match control {
+fn control_event(
+    core: &mut Core,
+    reply_to: ReplyTo,
+    by: tasks::Party,
+    control: procedures::Control,
+) -> Option<tasks::Event> {
+    Some(match control {
         procedures::Control::Cancel(operation) => tasks::Event::Cancel { reply_to, by, operation },
         procedures::Control::Fail(operation) => tasks::Event::Fail { reply_to, by, operation },
         procedures::Control::Release(operation) => tasks::Event::Release { reply_to, by, operation },
         procedures::Control::Compound { project, operations, period, pool_budget, period_budget } => {
-            tasks::Event::Compound { reply_to, by, project, operations, period, pool_budget, period_budget }
+            let mut numbered = List::with_capacity(operations.len());
+            for operation in operations.into_boxed() {
+                let operation = match operation {
+                    procedures::Operation::Cancel(cancel) => tasks::Operation::Cancel(cancel),
+                    procedures::Operation::Move(moved) => tasks::Operation::Move(moved),
+                    procedures::Operation::Amend { funder, task, stop_run, amendment } => {
+                        let message = crate::fresh(&mut core.counters, crate::Family::Message)?;
+                        tasks::Operation::Amend(tasks::Amend { funder, task, message, stop_run, amendment })
+                    }
+                    procedures::Operation::Release(release) => tasks::Operation::Release(release),
+                    procedures::Operation::Message(message) => tasks::Operation::Message(message),
+                    procedures::Operation::Stop { task, hold, reason } => tasks::Operation::Stop { task, hold, reason },
+                };
+                numbered.push(operation).expect("one numbered operation per connector operation");
+            }
+            tasks::Event::Compound { reply_to, by, project, operations: numbered, period, pool_budget, period_budget }
         }
-    }
+    })
 }

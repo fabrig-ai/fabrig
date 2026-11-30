@@ -393,8 +393,8 @@ fn every_operational_entrance_consumes_input() {
 #[test]
 fn queries_drains_and_configuration_leave_start_open() {
     let limits = limits();
-    let mut core = new_core(config(41), &limits).expect("valid core configuration");
-    core.person_answers();
+    let mut core =
+        new_core(crate::Config { person_answers: true, ..config(41) }, &limits).expect("valid core configuration");
     assert_eq!(core.effect_deadline(), None);
     assert_eq!(core.start_phase(), None);
     assert_eq!(core.start_failure(), None);

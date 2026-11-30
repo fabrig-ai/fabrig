@@ -19,7 +19,7 @@ fn with_role(seed: u64, role: Option<people::Role>, holder: bool) -> World {
     with_initial(seed, role, holder, None)
 }
 fn closer_world(seed: u64) -> World {
-    gathering_world(seed, Some(people::Role::Member), true, true, None)
+    gathering_world(seed, Some(people::Role::Member), true, true, None, false)
 }
 fn with_initial(
     seed: u64,
@@ -27,7 +27,7 @@ fn with_initial(
     holder: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
 ) -> World {
-    gathering_world(seed, role, holder, false, initial)
+    gathering_world(seed, role, holder, false, initial, false)
 }
 fn gathering_world(
     seed: u64,
@@ -35,6 +35,7 @@ fn gathering_world(
     holder: bool,
     closer: bool,
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
+    person_answers: bool,
 ) -> World {
     jig_core_world::stories::offers::world_with_policy_and_initial(
         seed,
@@ -79,6 +80,7 @@ fn gathering_world(
             }
         },
         initial,
+        person_answers,
     )
 }
 
@@ -387,8 +389,7 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
 }
 
 fn question_world(seed: u64) -> World {
-    let mut world = world(seed);
-    world.domain.core_mut().person_answers();
+    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, true);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;
     create(&mut world, Box::new([parent]));
@@ -468,7 +469,6 @@ fn a_deployments_gathering_keeps_its_delegates_question_out_of_person_inboxes() 
         .store
         .seed(Box::new([jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]));
     world.restart(seed, false);
-    world.domain.core_mut().person_answers();
     crate::run_helpers::hello(&mut world);
     let question = gathering_question(&mut world);
     assert_eq!(live_row(&world, A).questions[0].answerer, tasks::Party::Task(G));

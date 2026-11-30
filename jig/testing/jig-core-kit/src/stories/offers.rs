@@ -60,7 +60,7 @@ pub fn world_with_policy(
     role: Option<people::Role>,
     edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
 ) -> World {
-    world_with_policy_and_initial(seed, role, edit, None)
+    world_with_policy_and_initial(seed, role, edit, None, false)
 }
 
 pub fn world_with_policy_and_initial(
@@ -68,8 +68,10 @@ pub fn world_with_policy_and_initial(
     role: Option<people::Role>,
     edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
+    person_answers: bool,
 ) -> World {
     let (mut configuration, mut limits) = fixture(seed, false);
+    configuration.core.person_answers = person_answers;
     if let Some(held) = role {
         limits.core.authority.roles = 2;
         let mut policy = configuration.core.seed_projects[0].policy.policy.clone();

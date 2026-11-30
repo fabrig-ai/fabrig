@@ -1,8 +1,8 @@
 //! Procedure steps, decisions and delegates (jig/docs/design/domain/connectors.md, 2).
 
 use crate::ops::{
-    Amend, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice, Message, New,
-    Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
+    Amend, Amendment, Authority, Cancel, Contract, Deadline, Executor, Flags, Grant, Hold, HoldSource, LlmChoice,
+    Message, New, Op, Proposal, Refused, Spec, TaskResult, WakePolicy,
 };
 use alloc::boxed::Box;
 
@@ -214,29 +214,25 @@ pub struct DependencyPlace {
     pub status: Status,
 }
 
-/// One authenticated party operation in a single project's whole request.
+/// One connector operation in a project's whole request (jig/docs/design/domain/engine/peers.md, 5).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Operation {
     Cancel(Cancel),
     Move(Move),
-    Amend(Amend),
+    /// The engine supplies the amendment's message number in operation order.
+    Amend {
+        funder: Option<Funder>,
+        task: u64,
+        stop_run: bool,
+        amendment: Box<Amendment>,
+    },
     Release(Release),
     Message(Message),
-    Stop { task: u64, hold: u64, reason: Box<[u8]> },
-}
-impl Operation {
-    /// The task this operation addresses.
-    #[must_use]
-    pub const fn task(&self) -> u64 {
-        match self {
-            Self::Cancel(Cancel { task, .. })
-            | Self::Release(Release { task, .. })
-            | Self::Move(Move { task, .. })
-            | Self::Amend(Amend { task, .. })
-            | Self::Message(Message { task, .. })
-            | Self::Stop { task, .. } => *task,
-        }
-    }
+    Stop {
+        task: u64,
+        hold: u64,
+        reason: Box<[u8]>,
+    },
 }
 
 /// Move a task to a person's tree (domain/tasks/changes.md).

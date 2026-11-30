@@ -2385,6 +2385,7 @@ impl World {
                     self.keep_wait_report(task, waits);
                 }
                 top::Request::ApplicationAgain { .. } => panic!("application capacity available"),
+                top::Request::FollowAnswer { .. } => panic!("only the root calls the follow tool"),
                 top::Request::Adopted { reply_to, result } => {
                     let outcome = match &result {
                         Ok(adopted) => jig_domain_people::Outcome::Adopted { project: adopted.repository.project },
