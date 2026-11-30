@@ -169,7 +169,7 @@ impl Story {
         assert!(story.run_until(|s| s.client.link().state == jig_client::Link::Live, RUNNING_WAIT));
         story.sign_in_as(crate::fixtures::identity(2));
         let member = story.client.link().party.expect("member signed in");
-        story.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(
+        story.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
             jig_domain_people::Event::Roles {
                 project: 1,
                 holdings: Box::new([

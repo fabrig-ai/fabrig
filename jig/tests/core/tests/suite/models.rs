@@ -6,7 +6,7 @@ use jig_core_world::{
     world::{Boot, Setup, World},
 };
 use jig_domain_core::engine::application;
-use jig_domain_core::engine::{self, In, Out, Peer};
+use jig_domain_core::engine::{Out, Peer};
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_fleet as fleet;
 use jig_domain_link::Hello;
@@ -115,7 +115,7 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -518,10 +518,10 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let value = added(&world, 33);
     let env = world.env().with(world.env().limits.core);
     let mut out = Queue::uncapped();
-    engine::step(
+    jig_test_domain::test_support::step_core_for_test(
         world.domain.engine_mut(),
         &env,
-        In::Core({
+        {
             let change =
                 Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
             core::Event::Act {
@@ -541,7 +541,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
                 carrying: Some(core::Carrying::Settings(change)),
                 models: Box::new([]),
             }
-        }),
+        },
         &mut out,
     );
     let mut told = 0;

@@ -40,7 +40,6 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
         }
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
-        root::Request::Now(now) => immediate(engine, now),
         root::Request::Party(value) => party_now(engine, value),
         root::Request::Assemble(value) => assemble(engine, value),
         root::Request::ApplicationNow(out) => match out {
@@ -107,7 +106,6 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
-        root::Delivery::Core(held) => core_held(held),
         root::Delivery::Party(value) => party_held(engine, value),
         root::Delivery::Assemble(value) => assemble(engine, value),
         root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
@@ -245,18 +243,6 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
     }
 }
 
-fn immediate(engine: &mut Engine, now: core::Now) {
-    match now {
-        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
-        core::Now::Application(_) => unreachable!("application reports cross the port"),
-        core::Now::Hosting(_) => unreachable!("host assembly crosses the port"),
-        core::Now::Host(_) | core::Now::PartBusy { .. } => {
-            stop::invalid_restore(engine);
-        }
-    }
-}
-
 fn assemble(engine: &mut Engine, value: Assemble) {
     match value {
         Assemble::Answer { to, key, part } => {
@@ -346,10 +332,6 @@ fn party_held(engine: &mut Engine, value: party::Out) {
             unreachable!("immediate party output must not be held");
         }
     }
-}
-
-fn core_held(held: core::Held) {
-    unreachable!("the root forwards only engine port outputs: {held:?}");
 }
 
 #[cfg(test)]

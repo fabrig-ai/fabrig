@@ -102,7 +102,7 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
     assert_ne!(saved.serial, 0);
     world.park_for_message(1);
     world.restart(103, false);
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -478,14 +478,14 @@ fn quiet_news_left_unread_waits_for_the_next_activation() {
     let task = assigned_chat(&world).task;
     subscribe_topic(&mut world, task, 10);
     subscribe_topic(&mut world, task, 11);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Notice {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
         task,
         word: inbox_notice(9001, tasks::MessageKind::News { subscription: 10, class: tasks::NewsClass::Kept }),
     })));
     let assigned = world.assignments.len();
     park_chat(&mut world, 0);
     assert_eq!(world.assignments.len(), assigned, "quiet news does not wake a parked chat");
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Notice {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Notice {
         task,
         word: inbox_notice(9002, tasks::MessageKind::News { subscription: 11, class: tasks::NewsClass::Wakes }),
     })));
@@ -506,7 +506,7 @@ fn inbox_notice(number: u64, kind: tasks::MessageKind) -> tasks::Word {
 }
 
 fn subscribe_topic(world: &mut World, task: u64, number: u64) {
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::SubscribeTopic {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::SubscribeTopic {
         reply_to: ReplyTo::new(Token::new(9000 + number)),
         task,
         subscription: tasks::Subscription {
@@ -701,7 +701,7 @@ fn untooled_on(world: &mut World, channel: Token) {
 }
 
 fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker,
         channel,
         hello: Hello {
@@ -779,11 +779,11 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
             })
         );
         let channel = if reopen {
-            world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
             untooled_hello(&mut world, Token::new(9), 0);
             Token::new(9)
         } else {
-            world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Check {
+            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Check {
                 channel: Token::new(7),
                 name: SourceName::new(b"claude-alice").expect("fixture source"),
             })));
@@ -1127,7 +1127,7 @@ fn raise_run_funding(world: &mut World) {
     use jig_domain_core::settings;
     let mut rules = world.domain.settings().rules().clone();
     rules.period_spend *= 2;
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(settings::Change {
             against: world.domain.settings().newest(),
             running: settings::Running::Stays,

@@ -37,7 +37,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
     let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task numbers");
     let mut authority = template.authority.clone();
     authority.budget.spend = 1;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -77,7 +77,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord) -> u64 {
 }
 
 fn end(world: &mut World, task: u64, by: tasks::Party) {
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
         reply_to: ReplyTo::new(Token::new(task)),
         by,
         operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },

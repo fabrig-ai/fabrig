@@ -74,7 +74,6 @@ pub(crate) fn application(value: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::CallBusy { .. }
         | root::Delivery::Projection { .. }
         | root::Delivery::Message { .. }
-        | root::Delivery::Core(..)
         | root::Delivery::Party(..)
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::AssignedJob { .. }

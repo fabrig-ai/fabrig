@@ -1661,7 +1661,7 @@ fn workers_told(out: &skein_lib::Queue<crate::Request>) -> Option<&[WorkerSettin
 }
 #[test]
 fn worker_replacement_reports_now_after_the_revision_write() {
-    use crate::engine::{Out, Peer, append_core};
+    use crate::engine::{Out, Peer, append_to_core};
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut core = new_core(config(1), &limits).expect("default workers");
@@ -1671,7 +1671,7 @@ fn worker_replacement_reports_now_after_the_revision_write() {
     let (result, requests) = decide_worker(&mut core, &env, Box::new([worker_item(new.clone())]));
     let number = result.expect("worker replacement accepted");
     let mut out = skein_lib::Queue::uncapped();
-    append_core(requests, &mut out);
+    append_to_core(&mut core, &env, requests, &mut out);
     let mut written = false;
     let mut told = false;
     for output in &out {

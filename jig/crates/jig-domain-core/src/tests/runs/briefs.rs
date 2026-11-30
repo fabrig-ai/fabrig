@@ -137,7 +137,7 @@ fn parts_asks(out: &[Out]) -> List<(u16, &parts::Ask)> {
 fn now(out: &[Out]) -> List<&Out> {
     let mut outputs = List::with_capacity(u32::try_from(out.len()).unwrap());
     for request in out {
-        if let Out::Core(Request::Now(_)) | Out::Now(engine::Peer::Application(_)) = request {
+        if let Out::Now(engine::Peer::Application(_)) = request {
             outputs.push(request).unwrap();
         }
     }
@@ -613,7 +613,12 @@ fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief
     let mut out = batch.into_boxed();
     assert!(notes_load(&out).is_some(), "the first preparation has a cold index in flight: {out:?}");
 
-    step(&mut engine, &env, In::Core(Event::Tasks(tasks::Event::PreparationWaiting { task: TASK })));
+    step_core_for_test(
+        &mut engine,
+        &env,
+        Event::Tasks(tasks::Event::PreparationWaiting { task: TASK }),
+        &mut Queue::uncapped(),
+    );
     assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     let mut replacement = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Activate, &mut replacement);
@@ -668,11 +673,14 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
             sized(&mut engine, &env, TASK, PULL, 9);
             engine.core_mut().settling = false;
         }
-        let out = step(
+        let mut out = Queue::uncapped();
+        step_core_for_test(
             &mut engine,
             &env,
-            In::Core(Event::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget })),
+            Event::Tasks(tasks::Event::Hold { task: TASK, why: tasks::Hold::Budget }),
+            &mut out,
         );
+        let out = out.into_boxed();
         let asks = parts_asks(&out);
         if advances == 0 {
             assert_eq!(asks.as_slice(), [(SERVING, &parts::Ask::Abandon { task: TASK })]);
@@ -743,7 +751,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         finish_index(&mut engine, &env, TASK);
         planned(&mut engine, &env, TASK, pair());
         sized(&mut engine, &env, TASK, HOME, 8);
-        step(&mut engine, &env, In::Core(event));
+        step_core_for_test(&mut engine, &env, event, &mut Queue::uncapped());
         let out = sized(&mut engine, &env, TASK, PULL, 9);
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
         assert!(!engine.core().claiming.contains_key(&TASK));

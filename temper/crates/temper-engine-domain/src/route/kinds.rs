@@ -815,7 +815,9 @@ fn revision_begin(
                 project,
                 revision,
             );
-            super::route_core_requests(domain, env, decision, requests);
+            let mut outputs = Queue::uncapped();
+            jig_domain_core::engine::append(&mut domain.engine, &super::environment_core(env), requests, &mut outputs);
+            super::route_engine_requests(domain, env, decision, outputs);
         }
         jig_domain_people::ApplicationScope::Deployment => domain.work.push(Work::Engine(
             jig_domain_core::engine::In::Party(jig_domain_core::engine::party::In::Read {

@@ -233,7 +233,8 @@ impl Domain {
 #[derive(Debug)]
 pub(crate) enum Work {
     Event(Event),
-    Core(core::Event),
+    #[cfg(any(test, feature = "test-support"))]
+    CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
     ResumeFleet,
     Finish,
@@ -259,6 +260,8 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
+        #[cfg(any(test, feature = "test-support"))]
+        Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -266,13 +269,12 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Party(_)
-        | Event::Core(_)
         | Event::Engine(_)
         | Event::Infrastructure(_)
         | Event::Observability(_)
         | Event::Host { .. }
         | Event::StagedCall { .. }
-        | Event::Store(Store::Loaded(_) | Store::Engine(_))
+        | Event::Store(Store::Engine(_))
         | Event::Released(_)
         | Event::Restart { .. }
         | Event::Timer(_)
@@ -291,12 +293,11 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     domain.wrote = false;
     let finish_only = match &first {
         Work::Finish => true,
-        Work::Event(_)
-        | Work::Core(_)
-        | Work::Engine(_)
-        | Work::ResumeFleet
-        | Work::Infrastructure(_)
-        | Work::Observability(_) => false,
+        #[cfg(any(test, feature = "test-support"))]
+        Work::CoreForTest(_) => false,
+        Work::Event(_) | Work::Engine(_) | Work::ResumeFleet | Work::Infrastructure(_) | Work::Observability(_) => {
+            false
+        }
     };
     let mut work = Queue::uncapped();
     work.push(first);
@@ -310,7 +311,9 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                 }
                 // Coalesce projections only after ordinary hand-offs quiesce.
                 let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
-                crate::route::core_out(domain, env, &mut decision, requests, &mut work);
+                let mut out = Queue::uncapped();
+                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+                crate::route::engine_out(domain, env, &mut decision, out, &mut work);
                 let Some(next) = work.pop() else { break };
                 next
             }

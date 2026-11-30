@@ -39,7 +39,7 @@ fn hello(world: &mut World) {
         .iter()
         .map(|(task, attempt)| Hosting { run: Token::new(*task), attempt: Token::new(*attempt), phase: Phase::Active })
         .collect();
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -346,7 +346,7 @@ fn the_deployment_watch_shows_the_deployments_accounts_and_not_a_partys_own() {
             if *number == sign_in { Some(*person) } else { None }
         })
         .expect("the store kept the live sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
@@ -794,7 +794,7 @@ fn a_terminal_source_limit_waits_without_a_try_until_resume() {
         (assigned.task, assigned.attempt)
     };
     let count = world.assignments.len();
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(task),
         attempt: Token::new(attempt),

@@ -692,7 +692,6 @@ impl Session {
             other @ (root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }
-            | root::Delivery::Core(_)
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }

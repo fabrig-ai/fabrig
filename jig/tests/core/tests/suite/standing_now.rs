@@ -186,7 +186,7 @@ fn a_standing_task_owns_its_now_scope_and_its_project_member_reads_it() {
     else {
         panic!("member signs in")
     };
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: support::OWNER, role: people::Role::Owner },

@@ -117,7 +117,7 @@ pub fn lost_resource_writer(seed: u64) -> (World, u64) {
         }),
     });
     world.hold_lost_reads = true;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: WORKER })));
     world.advance(Duration::from_secs(6));
     // Fleet fires one expired attempt at a time: the caller, then its writer.
     world.send(root::Event::Timer(core::Timer::Fleet));

@@ -120,7 +120,7 @@ fn create(world: &mut World, making: Making) -> u64 {
         Making::Procedure => {
             world.hold_procedures = true;
             let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
-            world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+            world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
                 reads_project: false,
                 creator: tasks::Party::Deployment { project: PROJECT },
                 maker: None,
@@ -203,7 +203,7 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                 let against = world.domain.settings().newest();
                 if !added.is_empty() {
                     let signed = world.sign_in.expect("signed in owner");
-                    world.send(root::Event::Core({
+                    world.send(root::Event::CoreForTest({
                         let change = Box::new(settings::Change {
                             against,
                             items: Box::new([settings::Item {

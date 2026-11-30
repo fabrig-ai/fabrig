@@ -60,7 +60,7 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
     let person = second_party(&mut world, b"pref-p", people::Role::Member);
     assert_eq!(world.domain.core().people.kind(PERSON), Some(people::Kind::Person), "{:?}", world.people_answers);
     let other = second_party(&mut world, b"pref-q", people::Role::Member);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
     })));
@@ -71,7 +71,7 @@ fn fixture(role: Option<people::Role>) -> (World, u64, u64, u64) {
     if let Some(role) = role {
         holdings.push(people::Holding { person: PERSON, role });
     }
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: holdings.into_boxed_slice(),
     })));

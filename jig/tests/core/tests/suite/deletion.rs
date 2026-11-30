@@ -283,7 +283,7 @@ fn restart_world(world: &mut World) {
         })
         .collect();
     if !hosting.is_empty() {
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
             worker: 0,
             channel: Token::new(7),
             hello: Hello {
@@ -1067,7 +1067,7 @@ fn deployment_spend_keeps_paging_periods_without_a_project_role() {
     let mut world = deleted_world(SEED);
     let before = spend(&mut world);
     assert_eq!(before.get(&1), Some(&7));
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([]),
     })));

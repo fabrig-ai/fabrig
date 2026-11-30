@@ -186,9 +186,10 @@ impl Core {
         reply: ReplyTo,
         op: jig_domain_contract::ops::Op,
         carrying: Option<crate::Carrying>,
-    ) -> Option<Event> {
+    ) -> Option<Hosting> {
         let project = self.tasks.task(call.task)?.project;
-        Some(Event::run_act(call, reply, project, op, carrying))
+        let act = crate::vocabulary::run_act(call, reply, project, op);
+        Some(Hosting::Act { act: Box::new(act), carrying, models: Box::new([]) })
     }
 
     /// Check a named run call against its live task and policy before routing it.

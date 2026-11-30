@@ -82,7 +82,7 @@ fn an_actual_assignment_opens_a_call_only_document_with_whole_opaque_identity() 
     let (task, attempt) = (assignment.task, assignment.attempt);
     let durable = world.store.applied;
     let call = supplied_call(u64::MAX, &[0xff, 0, 0x80]);
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: call.clone(),
@@ -109,7 +109,7 @@ fn a_real_committed_turn_keeps_current_calls_without_main_writing_on_reopen() {
     let (task, attempt) = (assignment.task, assignment.attempt);
     report(&mut world, task, attempt, 0, b"accepted main text");
     let main = supplied_call(91, b"same");
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: main.clone(),
@@ -128,7 +128,7 @@ fn a_real_committed_turn_keeps_current_calls_without_main_writing_on_reopen() {
     })));
     let nested = supplied_call(92, b"same");
     let durable = world.store.applied;
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: nested.clone(),

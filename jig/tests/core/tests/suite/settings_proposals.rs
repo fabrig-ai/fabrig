@@ -56,11 +56,11 @@ fn project_proposals_world() -> (World, u64) {
     });
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 2,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
     })));
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 3,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
@@ -188,7 +188,7 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
             budget: 100,
             next: None,
         })));
-        world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+        world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
             worker: 0,
             channel: skein_lib::Token::new(7),
             hello: Hello {
@@ -1552,7 +1552,7 @@ fn a_runs_settings_proposal_reason_is_read_whole_after_restart() {
     }
 }
 fn party_reason_proposal(world: &mut World, signed: u64, item: settings::Item, reason: &str) -> u64 {
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change =
             Box::new(settings::Proposed { against: 1, items: Box::new([item]), reason: reason.as_bytes().into() });
         core::Event::Act {
@@ -1706,7 +1706,7 @@ fn resume_release_host(world: &mut World) {
 }
 
 fn release_host(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: skein_lib::Token::new(7),
         hello: Hello {

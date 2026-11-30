@@ -161,7 +161,7 @@ fn admission_precedes_a_connectors_change_and_its_outputs_wait_for_the_commit() 
 
 #[test]
 fn a_resumed_core_load_leaves_once_in_held_order() {
-    use core::engine::{In, store};
+    use core::engine::store;
     use jig_domain_notes as notes;
 
     const PROJECT: u32 = 1;
@@ -169,10 +169,10 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut full = env.with(env.limits.core);
     full.limits.load_slots = 0;
     let mut blocked = Queue::uncapped();
-    core::engine::step(
+    crate::test_support::step_core_for_test(
         &mut domain.engine,
         &full,
-        In::Core(core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT })),
+        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
         &mut blocked,
     );
     assert!(blocked.is_empty(), "the notes page waits for load room");
@@ -186,7 +186,9 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
         requests.push(request);
     }
     requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
-    crate::route::core_out(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
+    let mut out = Queue::uncapped();
+    core::engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+    crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 
     let before = take(&mut domain, &env);
@@ -319,10 +321,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 }
             }
             Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
             | Output::Party(_)
             | Output::PartyNow(_)
             | Output::Account(_)
@@ -390,10 +389,7 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
                 Output::Commit { number, .. } => {
                     step(&mut domain, &env, Event::Store(Store::Committed { number, fill: 0 }));
                 }
-                other @ (Output::CoreLoad(_)
-                | Output::Store(_)
-                | Output::Core(_)
-                | Output::Now(_)
+                other @ (Output::Store(_)
                 | Output::Party(_)
                 | Output::PartyNow(_)
                 | Output::Account(_)
@@ -482,10 +478,7 @@ fn settle_with_core_rows(
                     });
                     step(domain, env, Event::Store(Store::Engine(core::engine::store::In::Loaded { load, result })));
                 }
-                other @ (Output::CoreLoad(_)
-                | Output::Store(_)
-                | Output::Core(_)
-                | Output::Now(_)
+                other @ (Output::Store(_)
                 | Output::Party(_)
                 | Output::PartyNow(_)
                 | Output::Account(_)
@@ -649,10 +642,7 @@ fn chat_sign_in(domain: &mut Domain, env: &Env<Limits>) -> u64 {
             }) => sign_in = Some(session),
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
             | Output::Party(_)
             | Output::PartyNow(_)
             | Output::Account(_)
@@ -724,7 +714,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             holdings: Box::new([people::Holding { person: 1, role: people::Role::Observer }]),
         },
     ] {
-        step(&mut domain, &env, Event::Core(core::Event::People(people::Event::Restore { record })));
+        step(&mut domain, &env, Event::CoreForTest(core::Event::People(people::Event::Restore { record })));
         let initial = settle(&mut domain, &env);
         assert!(initial.is_empty(), "restore outputs: {initial:?}");
     }
@@ -810,10 +800,7 @@ fn connector_documents_and_reads_share_the_last_connector_commit_barrier() {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
             | Output::Party(_)
             | Output::PartyNow(_)
             | Output::Account(_)
@@ -944,7 +931,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Tasks(tasks::Event::Subscribe {
+        Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(SUBSCRIPTION)),
             task: CHAT,

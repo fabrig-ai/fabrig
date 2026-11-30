@@ -513,10 +513,10 @@ fn a_failed_ended_conversation_header_answers_busy_once_without_loading_its_posi
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    engine::step(
+    step_core_for_test(
         &mut engine,
         &env,
-        In::Core(chat_mark(people::Seen::Conversation { task: CHAT, through: FINAL_REPLY }, 1)),
+        chat_mark(people::Seen::Conversation { task: CHAT, through: FINAL_REPLY }, 1),
         &mut out,
     );
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {

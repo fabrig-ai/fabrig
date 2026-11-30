@@ -585,9 +585,9 @@ pub(super) fn connector_released(
 
 #[cfg(test)]
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, connector: u16, ask: Ask) {
-    let mut requests = skein_lib::Queue::with_capacity(1);
-    requests.push(core::Request::Ask { connector, ask: core::Ask::Connector(ask) });
-    super::route_core_requests(domain, env, decision, requests);
+    let mut outputs = skein_lib::Queue::with_capacity(1);
+    outputs.push(core::engine::Out::Ask(Connector(connector), ask));
+    super::route_engine_requests(domain, env, decision, outputs);
 }
 
 fn step_made(

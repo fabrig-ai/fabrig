@@ -86,7 +86,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
     world.restart_with(configuration());
     assert!(world.domain.ready(), "restart checks stored links and opens");
     assert!(world.domain.core_mut().tasks.task(task).is_some(), "restored live");
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -100,7 +100,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
             hosting: Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
         },
     })));
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
         reply_to: ReplyTo::new(Token::new(900)),
         by: tasks::Party::Deployment { project: PROJECT },
         operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
@@ -145,7 +145,7 @@ fn a_projectless_failure_stays_held_and_reaches_no_person() {
     world.restart_with(configuration());
     assert!(world.domain.ready(), "held task restores with no escalation role");
     assert!(matches!(world.domain.core_mut().tasks.task(task).unwrap().phase, tasks::Phase::Held { .. }));
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
         reply_to: ReplyTo::new(Token::new(900)),
         by: tasks::Party::Deployment { project: PROJECT },
         operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
@@ -168,7 +168,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
             watcher: Token::new(20),
         })));
         let before = world.client_peer.as_ref().expect("watch").delivered.len();
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
             channel: Token::new(7),
             run: Token::new(task),
             attempt: Token::new(attempt),
@@ -182,7 +182,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
             watcher: Token::new(20),
         })));
         if cancel {
-            world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Cancel {
+            world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Cancel {
                 reply_to: ReplyTo::new(Token::new(900)),
                 by: tasks::Party::Deployment { project: PROJECT },
                 operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
@@ -264,7 +264,7 @@ fn the_payers_exception_admits_no_other_viewer_or_subject() {
         })
         .expect("another person's stored identity");
     assert_ne!(person, PERSON);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
@@ -275,6 +275,9 @@ fn the_payers_exception_admits_no_other_viewer_or_subject() {
 fn a_real_projects_task_watch_still_requires_a_project_role() {
     let mut world = World::new(Setup { seed: SEED, ..Setup::default() });
     let task = world.assigned.as_ref().expect("real project's task").task;
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles { project: 1, holdings: Box::new([]) })));
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
+        project: 1,
+        holdings: Box::new([]),
+    })));
     refused_watch(&mut world, 25, core::documents::Watched::Task { task });
 }

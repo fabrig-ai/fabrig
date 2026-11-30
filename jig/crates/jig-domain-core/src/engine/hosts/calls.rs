@@ -53,8 +53,8 @@ pub(in crate::engine) fn call(
     match decoded {
         Decoded::Act { completion, position, op, carrying } => {
             let key = key(run, attempt, completion, position);
-            if let Some(event) = engine.core.run_act(key, to, *op, carrying) {
-                core_event(engine, env, event, out);
+            if let Some(act) = engine.core.run_act(key, to, *op, carrying) {
+                core_event(engine, env, Event::Hosting(act), out);
             }
         }
         Decoded::Read { completion, position, standing, read } => {

@@ -155,7 +155,6 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::Bound { .. }
         | root::Delivery::Procedure { .. }
         | root::Delivery::Hosting(_)
-        | root::Delivery::Fleet(_)
         | root::Delivery::AssignedJob { .. }
         | root::Delivery::Assigned { .. }
         | root::Delivery::ForgeRead { .. }

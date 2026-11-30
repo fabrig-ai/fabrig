@@ -3,7 +3,6 @@
 use crate::{CallKey, route::forge_route};
 use alloc::boxed::Box;
 use jig_domain_core::engine::store as engine_store;
-use jig_domain_fleet as fleet;
 use jig_domain_people as people;
 #[cfg(test)]
 use jig_domain_tasks as tasks;
@@ -65,7 +64,6 @@ pub(crate) enum Work {
         goal: u64,
         writes: Box<[forge::FindingWrite]>,
     },
-    Fleet(fleet::Event),
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,

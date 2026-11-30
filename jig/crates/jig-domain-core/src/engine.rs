@@ -54,7 +54,6 @@ impl Engine {
 /// Take one input as one decision, appending the core's requests in order.
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     match input {
-        In::Core(event) => core_event(engine, env, event, out),
         In::Party(input) => core_event(engine, env, Event::Party(input), out),
         In::Application(input) => core_event(engine, env, Event::Application(input), out),
         In::Account(event) => core_event(engine, env, Event::Account(event), out),
@@ -131,16 +130,11 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
         In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
         In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
         In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
-        In::Core(_) | In::Party(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
+        In::Party(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {
             unreachable!("not a start, store or connector port input")
         }
     }
-    let mut pending = Queue::uncapped();
-    for _ in 0..batch.len() {
-        let output = batch.pop().expect("engine port output count");
-        route(&mut engine.core, output, &mut pending, out);
-    }
-    drain(engine, env, &mut pending, out);
+    append(engine, env, batch, out);
 }
 
 fn core_event(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
@@ -187,66 +181,32 @@ pub fn idle(engine: &Engine) -> bool {
 
 /// Append requests from a direct core entrance, keeping every output at its place.
 pub fn append(engine: &mut Engine, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
+    append_to_core(&mut engine.core, env, requests, out);
+}
+
+pub(crate) fn append_to_core(core: &mut Core, env: &Env<Limits>, requests: Queue<Request>, out: &mut Queue<Out>) {
     let mut pending = Queue::uncapped();
-    append_host_port(&mut engine.core, requests, &mut pending, out);
-    drain(engine, env, &mut pending, out);
+    append_host_port(core, requests, &mut pending, out);
+    drain(core, env, &mut pending, out);
 }
 
 fn append_host_port(core: &mut Core, mut requests: Queue<Request>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
     for _ in 0..requests.len() {
-        route(core, output(requests.pop().expect("core request count")), pending, out);
+        route(core, requests.pop().expect("core request count"), pending, out);
     }
 }
 
-fn route(core: &mut Core, output: Out, events: &mut Queue<Event>, out: &mut Queue<Out>) {
-    match output {
-        Out::Core(Request::Held(held)) => hosts::held(&mut core.hosting.port, held, out),
-        Out::Core(Request::Now(now)) => {
-            if let Now::Host(HostWork::CallBusy { to }) = *now {
-                hosts::calls::answered(core, to, None, out);
-            } else {
-                hosts::now(&mut core.hosting.port, now, events, out);
-            }
-        }
-        Out::Now(Peer::Hosting(host::Assemble::Dropped { task })) => {
-            core.hosting.port.drop_assignment(task);
-            out.push(Out::Now(Peer::Hosting(host::Assemble::Dropped { task })));
-        }
-        other @ (Out::Core(Request::Ask { .. } | Request::Write(_))
-        | Out::Write(_)
-        | Out::Ask(..)
-        | Out::Held(_)
-        | Out::Now(_)) => out.push(other),
-    }
-}
-
-fn drain(engine: &mut Engine, env: &Env<Limits>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
-    for _ in 0..env.limits.routes {
-        let Some(event) = pending.pop() else { break };
-        let requests = crate::step(&mut engine.core, env, event);
-        append_host_port(&mut engine.core, requests, pending, out);
-    }
-    assert!(pending.is_empty(), "host continuations finish in one decision");
-}
-
-/// Classify the core's requests inside the store, connector and start ports.
-/// The engine then drains any host hand-outs from their outputs.
-pub(crate) fn append_core(mut requests: Queue<Request>, out: &mut Queue<Out>) {
-    for _ in 0..requests.len() {
-        out.push(output(requests.pop().expect("core request count")));
-    }
-}
-
-fn output(request: Request) -> Out {
+fn route(core: &mut Core, request: Request, events: &mut Queue<Event>, out: &mut Queue<Out>) {
     match request {
-        Request::Ask { connector, ask: Ask::Connector(ask) } => Out::Ask(Connector(connector), ask),
+        Request::Ask { connector, ask: Ask::Connector(ask) } => out.push(Out::Ask(Connector(connector), ask)),
+        Request::Write(write) => out.push(Out::Write(write)),
         Request::Held(held) => match *held {
-            Held::Hosting(value) => Out::Held(Peer::Hosting(value)),
-            Held::Party(value) => Out::Held(Peer::Party(value)),
-            Held::Resume(value) => Out::Held(Peer::Resume(value)),
-            Held::Store(load) => Out::Held(Peer::Store(load)),
-            Held::Connector(connector, released) => Out::Held(Peer::Connector(connector, released)),
-            Held::Application(value) => Out::Held(Peer::Application(value)),
+            Held::Hosting(value) => out.push(Out::Held(Peer::Hosting(value))),
+            Held::Party(value) => out.push(Out::Held(Peer::Party(value))),
+            Held::Resume(value) => out.push(Out::Held(Peer::Resume(value))),
+            Held::Store(load) => out.push(Out::Held(Peer::Store(load))),
+            Held::Connector(connector, released) => out.push(Out::Held(Peer::Connector(connector, released))),
+            Held::Application(value) => out.push(Out::Held(Peer::Application(value))),
             Held::Assign { .. }
             | Held::ReadUsage { .. }
             | Held::ReadList { .. }
@@ -267,15 +227,29 @@ fn output(request: Request) -> Out {
             | Held::Cancel { .. }
             | Held::Refuse { .. }
             | Held::TurnBusy { .. }
-            | Held::StopRun { .. } => Out::Core(Request::Held(held)),
+            | Held::StopRun { .. } => hosts::held(&mut core.hosting.port, held, out),
         },
-        Request::Write(write) => Out::Write(write),
         Request::Now(now) => match *now {
-            Now::Party(value) => Out::Now(Peer::Party(value)),
-            Now::Application(value) => Out::Now(Peer::Application(value)),
-            Now::Account(request) => Out::Now(Peer::Account(request)),
-            Now::Hosting(value) => Out::Now(Peer::Hosting(value)),
-            Now::Host(_) | Now::PartBusy { .. } => Out::Core(Request::Now(now)),
+            Now::Party(value) => out.push(Out::Now(Peer::Party(value))),
+            Now::Application(value) => out.push(Out::Now(Peer::Application(value))),
+            Now::Account(request) => out.push(Out::Now(Peer::Account(request))),
+            Now::Hosting(value) => {
+                if let host::Assemble::Dropped { task } = value {
+                    core.hosting.port.drop_assignment(task);
+                }
+                out.push(Out::Now(Peer::Hosting(value)));
+            }
+            Now::Host(HostWork::CallBusy { to }) => hosts::calls::answered(core, to, None, out),
+            Now::Host(_) | Now::PartBusy { .. } => hosts::now(&mut core.hosting.port, now, events, out),
         },
     }
+}
+
+fn drain(core: &mut Core, env: &Env<Limits>, pending: &mut Queue<Event>, out: &mut Queue<Out>) {
+    for _ in 0..env.limits.routes {
+        let Some(event) = pending.pop() else { break };
+        let requests = crate::step(core, env, event);
+        append_host_port(core, requests, pending, out);
+    }
+    assert!(pending.is_empty(), "host continuations finish in one decision");
 }

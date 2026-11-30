@@ -223,16 +223,8 @@ fn effect_outputs(
     input: In,
 ) -> Vec<core::Request> {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
-    let mut out = match input {
-        In::Core(event) => core::step(domain.core_mut(), &env, event),
-        In::Party(input) => core::step(domain.core_mut(), &env, core::Event::Party(input)),
-        In::Connector(Connector(connector), up) => answer_connector(domain, &env, connector, up),
-        In::Store(_) => unreachable!("effect fixtures take no store inputs"),
-        In::Account(_) => unreachable!("effect fixtures take no account inputs"),
-        In::Application(_) | In::Resume(_) | In::Host(..) | In::Hosting(_) => {
-            unreachable!("the effect world does not drive the start or host ports")
-        }
-    };
+    let In::Connector(Connector(connector), up) = input else { panic!("the effect fixture sends a connector answer") };
+    let mut out = answer_connector(domain, &env, connector, up);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
         requests.push(request);
@@ -471,15 +463,16 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
     use skein_lib::{ReplyTo, Token, Wall};
     let (mut domain, limits, key) = retained_effect_core(106);
     kept_effect(&mut domain, &limits, key, Wall::from_nanos(20), 321);
-    effect_outputs(
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: Wall::from_nanos(1), limits };
+    jig_test_domain::test_support::step_core_for_test(
         &mut domain,
-        &limits,
-        Wall::from_nanos(1),
-        In::Core(core::Event::Tasks(tasks::Event::Cancel {
+        &env,
+        core::Event::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(322)),
             by: tasks::Party::Person(1),
             operation: tasks::Cancel { task: key.task, reason: Box::new([]), grace: None, message: None },
-        })),
+        }),
+        &mut skein_lib::Queue::uncapped(),
     );
     assert!(!matches!(
         domain.core().tasks.task(key.task).map(|row| &row.phase),
@@ -516,7 +509,7 @@ fn an_unauthorized_grant_reaches_the_accounts_child() {
     let before = assignment(&world).grants[0];
     assert_eq!(before.generation, 1);
     let current = assignment(&world);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Unauthorized {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Unauthorized {
         channel: Token::new(7),
         run: Token::new(current.task),
         attempt: Token::new(current.attempt),
@@ -540,7 +533,7 @@ fn a_workers_limit_reaches_the_accounts_child_and_holds_its_charter_until_the_re
         (current.task, current.attempt, current.grants[0].account)
     };
     let reset = Duration::from_secs(5);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(run),
         attempt: Token::new(attempt),

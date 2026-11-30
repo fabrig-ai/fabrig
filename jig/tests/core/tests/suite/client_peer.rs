@@ -31,7 +31,7 @@ fn client_world() -> (World, u64) {
     else {
         panic!("sign-in succeeded");
     };
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

@@ -1,7 +1,6 @@
 //! Root admission by variant and backlog (programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
 use alloc::boxed::Box;
-use jig_domain_core as core;
 use jig_domain_core::engine::{In, party};
 use jig_test_connector as connector;
 use skein_lib::Env;
@@ -12,7 +11,7 @@ pub use jig_domain_link::Class;
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Core(event) => Class::of(event.new_work()),
+        Event::CoreForTest(event) => Class::of(event.new_work()),
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
         Event::Link { link, .. } => Class::of(link.new_work()),
@@ -75,7 +74,8 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
             domain.store_answers.push(Box::new(event));
             Ok(())
         }
-        event @ Event::Core(core::Event::Notes(_)) if class(&event) == Class::Admitted => {
+        Event::CoreForTest(event) if crate::test_support::is_notes_answer(&event) => {
+            let event = Event::CoreForTest(event);
             domain.store_answers.push(Box::new(event));
             Ok(())
         }
@@ -89,7 +89,7 @@ pub fn try_step(domain: &mut Domain, env: &Env<Limits>, event: Event) -> Result<
         | Event::StartBegin { .. }
         | Event::Timer(..)
         | Event::Engine(..)
-        | Event::Core(..)
+        | Event::CoreForTest(..)
         | Event::Credential { .. }
         | Event::Connector { .. }
         | Event::ProjectionEffect { .. }
@@ -174,7 +174,7 @@ fn split(domain: &mut Domain, event: Event) -> (Event, Option<Event>) {
         | Event::Timer(..)
         | Event::Store(_)
         | Event::Engine(..)
-        | Event::Core(..)
+        | Event::CoreForTest(..)
         | Event::Credential { .. }
         | Event::Connector { .. }
         | Event::ProjectionEffect { .. }
@@ -286,7 +286,6 @@ mod tests {
 #[cfg(test)]
 mod expiry_tests {
     use crate::{Event, tests::fixtures};
-    use jig_domain_core as core;
     use jig_domain_people as people;
     use skein_lib::{Queue, Time, Wall};
 
@@ -326,7 +325,7 @@ mod expiry_tests {
         }
         env.now = Time::from_nanos(2);
         env.wall = expiry;
-        super::try_step(&mut domain, &env, Event::Timer(core::Timer::People))
+        super::try_step(&mut domain, &env, Event::Timer(jig_domain_core::Timer::People))
             .expect("sign-in expiry advances admitted work even at the watermark");
         assert_eq!(domain.engine.core().people.sign_in_person(1), None);
         assert_eq!(domain.engine.core().people.next_wall_expiry(), None);

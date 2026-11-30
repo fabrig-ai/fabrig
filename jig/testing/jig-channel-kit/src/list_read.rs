@@ -206,7 +206,7 @@ impl Judge {
                             },
                             self.expires,
                         );
-                        engine.scripted_inputs().push(jig_test_domain::Event::Core(core::Event::Fleet(
+                        engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(core::Event::Fleet(
                             fleet::Event::ReadList {
                                 read: READ,
                                 endpoint: self.endpoint,

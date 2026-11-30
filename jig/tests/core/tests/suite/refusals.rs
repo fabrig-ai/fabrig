@@ -21,7 +21,7 @@ fn second_person(world: &mut World, role: bool) -> u64 {
         panic!("second person signed in");
     };
     if role {
-        world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+        world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
             project: 1,
             holdings: Box::new([
                 people::Holding { person: 1, role: people::Role::Owner },
@@ -36,7 +36,7 @@ fn second_person(world: &mut World, role: bool) -> u64 {
 fn deciding_an_escalation_after_its_release_is_refused_as_not_waiting() {
     let mut world = World::new(Setup { seed: 152, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     ask(
@@ -71,7 +71,7 @@ fn deciding_an_escalation_another_party_decided_says_by_whom() {
     let first = world.sign_in.expect("first person");
     let second = second_person(&mut world, true);
     let task = world.call_key(1).task;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     ask_as(
@@ -116,7 +116,7 @@ fn deciding_an_escalation_another_party_decided_says_by_whom() {
 fn deciding_an_escalation_of_an_unseen_project_is_unknown() {
     let mut world = World::new(Setup { seed: 154, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let revision = hold_revision(&world, task);
     let other = second_person(&mut world, false);

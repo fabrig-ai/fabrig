@@ -28,7 +28,7 @@ fn hello(world: &mut World, channel: Token, hosting: Box<[Hosting]>) {
             },
         },
     });
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Logins { channel, logins: Box::new([]) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins { channel, logins: Box::new([]) })));
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
             Err(core::RunWait::Worker { worker: 1, until: suspended.until })
         );
         assert_eq!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
         hello(&mut world, Token::new(8), Box::new([]));
         let assigned = world.assigned.as_ref().expect("resumed assignment");
         assert!(assigned.attempt > attempt);

@@ -34,7 +34,7 @@ fn configured(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let owner = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
     })));
@@ -231,7 +231,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
             carrying: None,
             models: Box::new([]),
         })),
-        root::Event::Core({
+        root::Event::CoreForTest({
             let change =
                 Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
             core::Event::Act {

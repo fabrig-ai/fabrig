@@ -63,7 +63,7 @@ fn setup() -> (World, u64) {
     (world, signed)
 }
 fn host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: CHANNEL,
         hello: Hello {
@@ -367,7 +367,7 @@ fn a_read_waits_for_a_worker_and_resends_after_loss() {
     assert_eq!(world.domain.accounts().list(ACCOUNT), None);
     host(&mut world);
     let first = world.list_reads.last().expect("list story fixture").read;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
     host(&mut world);
     assert_eq!(world.list_reads.len(), 2);
     assert_eq!(world.list_reads.last().expect("list story fixture").read, first);

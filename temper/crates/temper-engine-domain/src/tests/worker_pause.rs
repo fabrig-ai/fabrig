@@ -29,7 +29,7 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
             let mut change = Decision::decide(&mut domain.journal, &env.limits.journal);
             let mut requests = Queue::uncapped();
             requests.push(core::Request::Held(Box::new(core::Held::PauseWorker { channel, mode })));
-            crate::route::route_core_requests(&mut domain, &env, &mut change, requests);
+            crate::tests::route_requests_for_test(&mut domain, &env, &mut change, requests);
             decision::accept_routed(
                 &mut domain.journal,
                 &mut domain.engine.core_mut().counters,

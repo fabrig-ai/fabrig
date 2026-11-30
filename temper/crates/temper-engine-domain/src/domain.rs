@@ -1,9 +1,7 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{
-    forge_route, host_route, policy_translate, route_core_requests, route_engine_requests, route_into, step_routed,
-};
+use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
@@ -1087,7 +1085,9 @@ fn finish_close(
         Queue::uncapped()
     };
     let finished = requests.is_empty();
-    route_core_requests(domain, env, &mut decision, requests);
+    let mut outputs = Queue::uncapped();
+    engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
+    route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
     domain.kinds = Box::default();
     let persist_header = domain.core_header_loaded;
@@ -1366,7 +1366,9 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let routed = jig_domain_core::resume_fleet(domain.engine.core_mut(), &environment_core(env));
         let fleet_empty = routed.is_empty();
-        route_core_requests(domain, env, &mut decision, routed);
+        let mut outputs = Queue::uncapped();
+        engine::append(&mut domain.engine, &environment_core(env), routed, &mut outputs);
+        route_engine_requests(domain, env, &mut decision, outputs);
         route_into(domain, env, &mut decision);
         if close(domain, env, decision, out) && fleet_empty {
             #[cfg(test)]
@@ -1529,7 +1531,6 @@ fn released_into(
             }
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
-        Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
         Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(*hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);

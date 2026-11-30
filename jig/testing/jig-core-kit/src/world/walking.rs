@@ -291,8 +291,7 @@ impl Walking {
                 core::engine::party::Out::NeedArrived { .. }
                 | core::engine::party::Out::Delivery { .. }
                 | core::engine::party::Out::WatchEnded { .. },
-            )
-            | root::Delivery::Core(core::Held::Grant { .. }) => {}
+            ) => {}
             other @ (root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
@@ -300,7 +299,6 @@ impl Walking {
             | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
-            | root::Delivery::Core(_)
             | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)

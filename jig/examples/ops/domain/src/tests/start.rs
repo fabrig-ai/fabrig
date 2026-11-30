@@ -409,10 +409,7 @@ pub(super) fn drive(domain: &mut Domain, env: &Env<Limits>, rows: &mut Map<Key, 
                 | Output::ApplicationRead { .. }
                 | Output::IncidentAssociationRefused { .. }
                 | Output::Application { .. }
-                | Output::CoreLoad(_)
                 | Output::Store(_)
-                | Output::Core(_)
-                | Output::Now(_)
                 | Output::Party(_)
                 | Output::PartyNow(_)
                 | Output::Observability(_)

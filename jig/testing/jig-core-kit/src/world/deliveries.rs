@@ -262,9 +262,6 @@ impl World {
                     models: Box::new([]),
                 })));
             }
-            root::Delivery::Core(core::Held::Store(_)) => {
-                unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)");
-            }
             root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
                 let token = to.into_token();
                 assert!(
@@ -292,8 +289,7 @@ impl World {
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
-            | root::Delivery::Party(_)
-            | root::Delivery::Core(_) => {}
+            | root::Delivery::Party(_) => {}
             root::Delivery::Assemble(_) => unreachable!("the root holds only decided host answers"),
             root::Delivery::Hosting(_) => panic!("root releases its fleet continuations internally"),
         }

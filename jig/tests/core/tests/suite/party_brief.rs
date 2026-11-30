@@ -86,7 +86,7 @@ fn start(kept: &[Kept], charter_tools: jig_domain_tasks::Tools) -> (World, [u64;
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {

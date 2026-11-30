@@ -91,14 +91,21 @@ impl World {
         self.step(In::Store(store::In::Opened { pending: false }));
     }
 
+    fn startup_settings(output: &Out) -> bool {
+        if let Out::Now(Peer::Application(
+            application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
+        )) = output
+        {
+            return true;
+        }
+        false
+    }
+
     fn phase(&mut self, expected: Phase) {
-        for _ in 0..self.out.len() {
-            let Some(Out::Now(Peer::Application(
-                application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
-            ))) = self.out.iter().next()
-            else {
+        while let Some(output) = self.out.iter().next() {
+            if !Self::startup_settings(output) {
                 break;
-            };
+            }
             drop(self.out.pop());
         }
         let output = self.out.pop();
@@ -133,13 +140,13 @@ impl World {
         let mut resume = None;
         while let Some(output) = self.out.pop() {
             match output {
-                Out::Write(_) | Out::Core(Request::Ask { .. }) => {}
+                Out::Write(_) => {}
+                report @ Out::Now(_) if Self::startup_settings(&report) => {}
                 Out::Held(Peer::Resume(value)) => {
                     assert!(resume.replace(value).is_none());
                     assert!(self.out.is_empty(), "continuation closes the decision");
                 }
-                other @ (Out::Core(Request::Held(_) | Request::Now(_) | Request::Write(_))
-                | Out::Now(_)
+                other @ (Out::Now(_)
                 | Out::Ask(..)
                 | Out::Held(
                     Peer::Account(_)
@@ -204,7 +211,7 @@ impl World {
 
     fn opened(&mut self) {
         self.phase(Phase::AdoptRuns);
-        while let Some(Out::Core(_) | Out::Write(_) | Out::Now(Peer::Account(_))) = self.out.iter().next() {
+        while let Some(Out::Write(_) | Out::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);

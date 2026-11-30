@@ -1,14 +1,12 @@
 //! The engine's in-process vocabulary
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2 and 2.6).
 
-use crate::{Event, Request};
 use jig_domain_contract::{Ask, Connector, Released, Up};
 use skein_lib::Token;
 
-/// An input from the root, addressed to the core or one of the ports.
+/// An input from the root, addressed to one of the ports.
 #[derive(Hash, Debug)]
 pub enum In {
-    Core(Event),
     Party(party::In),
     Application(application::In),
     Store(store::In),
@@ -29,7 +27,6 @@ impl In {
             effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
         };
         match self {
-            Self::Core(event) => event.new_work(),
             Self::Party(input) => input.new_work(),
             Self::Application(event) => event.new_work(),
             Self::Account(event) => crate::vocabulary::account_new_work(event),
@@ -109,7 +106,6 @@ impl In {
 /// An output to the root, marked for its place in the decision.
 #[derive(Hash, Debug)]
 pub enum Out {
-    Core(Request),
     /// A write for the decision's commit.
     Write(store::Write),
     Ask(Connector, Ask),

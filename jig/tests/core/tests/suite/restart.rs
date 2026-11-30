@@ -16,7 +16,7 @@ use jig_test_system::Fault;
 use skein_lib::{Duration, Token};
 
 fn hello(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -483,7 +483,7 @@ fn stop_with_late_words(world: &mut World, expected: usize, name: &str) {
         },
     });
     assert_eq!(world.host_answers.len(), answers, "{name}: interrupted relay answer dropped");
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
     assert_eq!(world.store.applied, commits, "{name}: late host words commit nothing");
 }
 
@@ -824,7 +824,7 @@ fn a_generation_renewed_while_the_assignment_is_held_reaches_the_attempt_after_i
 fn a_generation_renewed_before_a_waiting_chat_is_placed_reaches_its_host() {
     let mut world = World::new(Setup { seed: 165, ..Setup::default() });
     world.park_for_message(0);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
     world.say(99);
     grant_account(&mut world, 1, 2);
     hello(&mut world, Box::new([]));
@@ -1077,7 +1077,7 @@ fn a_discharge_after_this_stop_kept_its_word_clears_nothing() {
     );
     say_restart(&mut world);
     let commit = world.store.applied;
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Logins {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins {
         channel: Token::new(7),
         logins: Box::new([]),
     })));

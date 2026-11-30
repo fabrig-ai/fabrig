@@ -147,9 +147,6 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
         | root::Output::Application { .. }
         | root::Output::Commit { .. }
         | root::Output::ConnectorLoad(_)
-        | root::Output::CoreLoad(_)
-        | root::Output::Core(_)
-        | root::Output::Now(_)
         | root::Output::Party(_)
         | root::Output::PartyNow(_)
         | root::Output::Account(_)

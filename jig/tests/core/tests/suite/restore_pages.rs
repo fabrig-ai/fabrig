@@ -85,7 +85,7 @@ fn world() -> (World, u64) {
     world.send(sign_in(7100));
     let (sign_in, answer) = reply(&mut world, 7100);
     let people::Reply::SignedIn { person, .. } = answer else { panic!("real sign-in {answer:?}") };
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

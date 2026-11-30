@@ -24,9 +24,10 @@ pub(crate) fn work(
 ) {
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
-        Work::Core(event) => {
+        #[cfg(any(test, feature = "test-support"))]
+        Work::CoreForTest(event) => {
             let mut out = Queue::uncapped();
-            engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
+            crate::test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
             engine_out(domain, env, decision, out, work);
         }
         Work::Engine(input) => {
@@ -52,7 +53,9 @@ pub(crate) fn work(
         Work::Finish => {}
         Work::ResumeFleet => {
             let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-            core_out(domain, env, decision, requests, work);
+            let mut out = Queue::uncapped();
+            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            engine_out(domain, env, decision, out, work);
         }
         Work::Infrastructure(event) => {
             let mut out = Queue::uncapped();
@@ -125,7 +128,8 @@ fn event_in(
             held(decision, Output::Party(party::Out::PublicRead { reply, answer: core::PublicAnswer::Busy }));
         }
         Event::Party(input) => work.push(Work::Engine(In::Party(input))),
-        Event::Core(event) => work.push(Work::Core(event)),
+        #[cfg(any(test, feature = "test-support"))]
+        Event::CoreForTest(_) => unreachable!("test events enter through the test decision"),
         Event::Engine(input) => work.push(Work::Engine(input)),
         Event::Infrastructure(event) => work.push(Work::Infrastructure(event)),
         Event::Observability(event) => work.push(Work::Observability(event)),
@@ -135,7 +139,6 @@ fn event_in(
         }
         Event::Store(store) => match store {
             Store::Engine(answer) => work.push(Work::Engine(In::Store(answer))),
-            Store::Loaded(event) => work.push(Work::Core(event)),
             Store::Committed { .. } | Store::Failed { .. } => unreachable!("store terminals belong to the journal"),
         },
         Event::Released(released) => match released {
@@ -225,7 +228,7 @@ fn event_in(
     }
 }
 
-fn engine_out(
+pub(crate) fn engine_out(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision<Write, Output>,
@@ -234,8 +237,7 @@ fn engine_out(
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Core(request) => core_request(domain, decision, request),
-            Out::Write(write) => core_request(domain, decision, core::Request::Write(write)),
+            Out::Write(write) => store_write(domain, decision, write),
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
@@ -367,45 +369,23 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
     }
 }
 
-pub(crate) fn core_out(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision<Write, Output>,
-    requests: Queue<core::Request>,
-    work: &mut Queue<Work>,
-) {
-    let mut out = Queue::uncapped();
-    engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
-    engine_out(domain, env, decision, out, work);
-}
-
-fn core_request(domain: &mut Domain, decision: &mut Decision<Write, Output>, request: core::Request) {
-    match request {
-        core::Request::Write(core::Write::Wires) => write(domain, decision, Write::Wires),
-        core::Request::Write(core::Write::DropHistory { task }) => {
+fn store_write(domain: &mut Domain, decision: &mut Decision<Write, Output>, stored: store::Write) {
+    match stored {
+        store::Write::Wires => write(domain, decision, Write::Wires),
+        store::Write::DropHistory { task } => {
             write(domain, decision, Write::DropHistory { task });
         }
-        core::Request::Write(core::Write::DropTranscript { task }) => {
+        store::Write::DropTranscript { task } => {
             write(domain, decision, Write::DropTranscript { task });
         }
-        core::Request::Write(core::Write::CopySettingsRevision(number)) => {
+        store::Write::CopySettingsRevision(number) => {
             write(domain, decision, Write::CopySettingsRevision(number));
         }
-        core::Request::Write(core::Write::Save(record)) => {
+        store::Write::Save(record) => {
             write(domain, decision, Write::Save(Record::Core(record)));
         }
-        core::Request::Write(core::Write::Erase(key)) => write(domain, decision, Write::Erase(Key::Core(key))),
-        core::Request::Held(value) => core_held(*value),
-        core::Request::Now(value) => core_now(*value),
-        core::Request::Ask { .. } => unreachable!("connector asks cross the engine port"),
+        store::Write::Erase(key) => write(domain, decision, Write::Erase(Key::Core(key))),
     }
-}
-fn core_held(value: core::Held) {
-    if let core::Held::Store(_) = value {
-        unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-    }
-
-    unreachable!("connector releases cross the engine port: {value:?}");
 }
 
 fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Output>, value: party::Out, work: &mut Queue<Work>) {
@@ -517,16 +497,5 @@ fn observability_out(
             environment: service.environment,
             name: service.name,
         })),
-    }
-}
-
-fn core_now(value: core::Now) {
-    match value {
-        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
-        core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
-            unreachable!("host work crosses the engine port")
-        }
-        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
     }
 }

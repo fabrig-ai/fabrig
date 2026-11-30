@@ -372,8 +372,7 @@ impl Engine {
                         self.event(event);
                     }
                 }
-                root::Delivery::Core(_)
-                | root::Delivery::Link { .. }
+                root::Delivery::Link { .. }
                 | root::Delivery::ProjectMade { .. }
                 | root::Delivery::EngineApplication(_)
                 | root::Delivery::Host { .. }

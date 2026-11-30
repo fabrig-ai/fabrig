@@ -157,7 +157,6 @@ fn read_page(store: &Rows, range: &core::reads::Range, tree_tasks: u32) -> engin
 
 fn client_owned(delivery: &root::Output) -> bool {
     match delivery {
-        root::Output::Now(core::Now::Account(_)) => unreachable!("accounts use the accounts port"),
         root::Output::Party(
             core::engine::party::Out::Reply { .. }
             | core::engine::party::Out::Read { .. }
@@ -176,47 +175,10 @@ fn client_owned(delivery: &root::Output) -> bool {
         ) => true,
         root::Output::Party(_)
         | root::Output::PartyNow(_)
-        | root::Output::Core(
-            core::Held::Store(_)
-            | core::Held::Hosting(_)
-            | core::Held::Assign { .. }
-            | core::Held::Grant { .. }
-            | core::Held::Inbound { .. }
-            | core::Held::Relay { .. }
-            | core::Held::Acknowledge { .. }
-            | core::Held::TaskTerminalAcknowledged { .. }
-            | core::Held::TaskPartKept { .. }
-            | core::Held::AcknowledgePart { .. }
-            | core::Held::PartBusy { .. }
-            | core::Held::TaskTurnKept { .. }
-            | core::Held::AcknowledgeTurn { .. }
-            | core::Held::Cancel { .. }
-            | core::Held::ReadUsage { .. }
-            | core::Held::ReadList { .. }
-            | core::Held::Sources { .. }
-            | core::Held::PauseWorker { .. }
-            | core::Held::CheckSource { .. }
-            | core::Held::SignOutSource { .. }
-            | core::Held::Refuse { .. }
-            | core::Held::TurnBusy { .. }
-            | core::Held::StopRun { .. }
-            | core::Held::Party(_)
-            | core::Held::Resume(_)
-            | core::Held::Application(_)
-            | core::Held::Connector(_, _),
-        )
-        | root::Output::Now(
-            core::Now::Host(_)
-            | core::Now::Party(_)
-            | core::Now::Hosting(_)
-            | core::Now::Application(_)
-            | core::Now::PartBusy { .. },
-        )
         | root::Output::IncidentAssociationRefused { .. }
         | root::Output::Account(_)
         | root::Output::Commit { .. }
         | root::Output::ConnectorLoad(_)
-        | root::Output::CoreLoad(_)
         | root::Output::Store(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
@@ -373,12 +335,9 @@ impl Application for OpsApplication {
             | root::Output::Application { .. }
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Party(_)
             | root::Output::PartyNow(_)
-            | root::Output::Core(_)
-            | root::Output::Now(_)
             | root::Output::Account(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)

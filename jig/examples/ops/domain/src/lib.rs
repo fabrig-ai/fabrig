@@ -26,6 +26,8 @@ mod limits;
 mod link;
 mod route;
 mod store;
+#[cfg(any(test, feature = "test-support"))]
+mod test_support;
 mod translate;
 pub use admission::{Class, class, try_step};
 pub use boundary::{

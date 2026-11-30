@@ -101,8 +101,7 @@ impl ClientPeer {
                     | party::Out::WatchEnded { .. }
                     | party::Out::CarriedUnused { .. }
             ),
-            root::Delivery::Core(_)
-            | root::Delivery::Projection { .. }
+            root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }

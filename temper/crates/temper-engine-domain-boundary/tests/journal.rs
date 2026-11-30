@@ -1,7 +1,6 @@
 //! Root journal decisions through their public admission and release ports.
 #![cfg(test)]
 
-use jig_domain_link::Bounds;
 use skein_lib::{List, Queue, Token, Wall};
 use step_journal_fixture::*;
 use temper_engine_domain_boundary::{
@@ -146,8 +145,8 @@ fn a_decision_with_more_outputs_than_the_door_releases_them_all_in_order() {
 
 #[test]
 fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention() {
-    use jig_domain_fleet as fleet;
     use jig_domain_people as people;
+    const OVER_BOUND: usize = 257; // One byte past the journal's playground note bound.
     let limits =
         Limits { commits: 1, held: 2, writes: 2, deliveries: 2, transcript_bytes: 4, result_bytes: 4, run_bytes: 1 };
     let mut journal = SkeinJournal::uncapped(1, 0);
@@ -182,36 +181,12 @@ fn deep_child_rows_and_arbitrary_internal_payloads_are_refused_before_retention(
         decision.write(&limits, Write::Save(roster_answer)).is_err(),
         "saved keyed roster has separately owned bounded bytes"
     );
-    let callback = Delivery::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(1),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            stop_bound: skein_lib::Duration::from_secs(0),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
-            bounds: Bounds {
-                program_endpoints: Box::new([]),
-                endpoints: Box::new([]),
-                turns: 1,
-                spend: 1,
-                time: skein_lib::Duration::from_secs(1),
-                waiting: skein_lib::Duration::from_secs(1),
-                checks: skein_lib::Duration::from_secs(1),
-                message_bytes: 1,
-                inbox: 1,
-                unacknowledged: 1,
-                reply_bytes: None,
-            },
-        },
-    });
-    assert!(
-        decision.deliver(&limits, callback).is_err(),
-        "arbitrary fleet events cannot bypass bounds through the journal"
-    );
+    let line = [b'x'; OVER_BOUND];
+    let callback = Delivery::PlaygroundNote { line: Box::from(line.as_slice()) };
+    let refused = decision.deliver(&limits, callback);
+    assert!(refused.is_err(), "a callback over its bound cannot bypass bounds through the journal");
+    let Err(Delivery::PlaygroundNote { line: returned }) = refused else { panic!("the same callback is returned") };
+    assert_eq!(returned.as_ref(), line.as_slice());
 }
 
 #[test]

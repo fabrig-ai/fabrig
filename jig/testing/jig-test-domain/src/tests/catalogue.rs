@@ -29,7 +29,7 @@ fn an_ask_for_the_catalogue_tells_the_store_then_the_clients() {
     }))));
     let mut decision = domain.journal.decide();
     decision.push_write(Write::Wires);
-    crate::routes::route_core(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
+    crate::test_support::route_requests_for_test(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
     domain.journal.accept(decision);
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -83,7 +83,13 @@ fn the_catalogue_routes_names_and_efforts_by_model_number() {
             models: models.clone(),
         }))));
         let mut decision = domain.journal.decide();
-        crate::routes::route_core(&mut domain, &env, &mut decision, requests, &mut Queue::uncapped());
+        crate::test_support::route_requests_for_test(
+            &mut domain,
+            &env,
+            &mut decision,
+            requests,
+            &mut Queue::uncapped(),
+        );
         let mut out = Queue::uncapped();
         crate::release(&mut domain, &env, &mut out);
         let Some(Request::StoreCatalogue { names }) = out.pop() else { panic!("store catalogue") };

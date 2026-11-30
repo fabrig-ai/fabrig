@@ -373,7 +373,7 @@ fn an_unknown_provider_is_a_reference() {
 #[test]
 fn a_party_who_isnt_a_deployment_owner_is_not_theirs() {
     let (mut world, signed) = setup(1);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));

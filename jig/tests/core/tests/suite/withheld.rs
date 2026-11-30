@@ -34,7 +34,7 @@ fn chat() -> (World, u64, u64, u64) {
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
@@ -272,7 +272,7 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 watcher: Token::new(watcher),
             })));
         }
-        world.send(root::Event::Core(core::Event::RunText {
+        world.send(root::Event::CoreForTest(core::Event::RunText {
             run: Token::new(task),
             attempt: Token::new(attempt),
             turn: 1,

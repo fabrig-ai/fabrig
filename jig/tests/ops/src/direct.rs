@@ -281,10 +281,7 @@ impl Driver {
                 | root::Output::ApplicationRead { .. }
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
-                | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
-                | root::Output::Core(_)
-                | root::Output::Now(_)
                 | root::Output::Party(_)
                 | root::Output::PartyNow(_)
                 | root::Output::Account(_)

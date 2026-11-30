@@ -458,7 +458,7 @@ impl Story {
         story
     }
     fn grant_deployment_role(&mut self) {
-        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(
+        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
             jig_domain_people::Event::Roles {
                 project: DEPLOYMENT,
                 holdings: Box::new([jig_domain_people::Holding {

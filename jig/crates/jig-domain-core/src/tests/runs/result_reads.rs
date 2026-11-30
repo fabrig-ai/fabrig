@@ -172,13 +172,20 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 assert_eq!(range, engine_store::Range::Record(Key::Tasks(tasks::Key::Ended(INPUT))));
                 assert!(second.replace(load).is_none());
             }
-            Out::Core(Request::Now(now)) => assert_no_failure(&now),
-            Out::Write(_)
-            | Out::Core(Request::Held(_) | Request::Ask { .. })
-            | Out::Ask(..)
-            | Out::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
-            Out::Core(Request::Write(_)) => panic!("writes use the store port"),
-            Out::Now(_)
+            Out::Now(Peer::Application(report)) => {
+                assert_no_failure(&report);
+                panic!("no start is driven: {report:?}");
+            }
+            Out::Write(_) | Out::Ask(..) | Out::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
+            Out::Now(
+                Peer::Account(_)
+                | Peer::Connector(..)
+                | Peer::Host(..)
+                | Peer::Hosting(_)
+                | Peer::Party(_)
+                | Peer::Resume(_)
+                | Peer::Store(_),
+            )
             | Out::Held(
                 Peer::Account(_)
                 | Peer::Application(_)
@@ -198,8 +205,8 @@ fn two_preparations_share_one_load_slot_without_failing() {
         &mut out,
     );
     while let Some(output) = out.pop() {
-        if let Out::Core(Request::Now(now)) = output {
-            assert_no_failure(&now);
+        if let Out::Now(Peer::Application(report)) = output {
+            assert_no_failure(&report);
         }
     }
     for task in [PREPARING, SECOND] {
@@ -217,8 +224,8 @@ fn assert_both_preparing(engine: &Engine) {
     }
 }
 
-fn assert_no_failure(now: &Now) {
-    if let Now::Application(application::Out::BriefFailed { task, failure }) = now {
+fn assert_no_failure(report: &application::Out) {
+    if let application::Out::BriefFailed { task, failure } = report {
         panic!("task {task}: {failure:?}");
     }
 }

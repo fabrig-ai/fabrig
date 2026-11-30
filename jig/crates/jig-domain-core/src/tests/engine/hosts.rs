@@ -165,10 +165,7 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
             Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
                 decision.push_held(claimed);
             }
-            Out::Core(Request::Held(_) | Request::Ask { .. } | Request::Now(_) | Request::Write(_))
-            | Out::Ask(..)
-            | Out::Held(_)
-            | Out::Now(_) => {}
+            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
         }
     }
     journal.accept(decision);
@@ -341,7 +338,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
             | Out::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }))) => {
                 panic!("the turn acknowledgement follows durability");
             }
-            Out::Core(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
         }
     }
     assert!(saw_turn, "the live turn and its body reach the write in the input decision");
@@ -367,10 +364,11 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
 }
 
 fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) -> Queue<Out> {
-    step(
+    let mut out = Queue::uncapped();
+    tests::step_core_for_test(
         engine,
         env,
-        In::Core(Event::Fleet(fleet::Event::Adopt {
+        Event::Fleet(fleet::Event::Adopt {
             reply_to: ReplyTo::new(RUN),
             run: RUN,
             attempt: Token::new(assignment.attempt),
@@ -381,8 +379,10 @@ fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) 
             worked: false,
             holds: Box::new([]),
             grants: assignment.grants,
-        })),
-    )
+        }),
+        &mut out,
+    );
+    out
 }
 
 fn stray_with_turn_and_part() -> (Engine, Env<Limits>, crate::Assignment, u64) {
@@ -435,7 +435,8 @@ fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
     let attempt = Token::new(assignment.attempt);
     let bytes = skein_lib::length::len_u64(TURN_BODY.len() + PART_BODY.len());
     assert_eq!(engine.core().transcript_bytes(), before + bytes);
-    let fenced = step(&mut engine, &env, In::Core(Event::Fleet(fleet::Event::Cancel { run: RUN, attempt })));
+    let mut fenced = Queue::uncapped();
+    tests::step_core_for_test(&mut engine, &env, Event::Fleet(fleet::Event::Cancel { run: RUN, attempt }), &mut fenced);
     let turn = place(&mut engine, &env);
     let part = place(&mut engine, &env);
     for out in [&fenced, &turn, &part] {
@@ -664,7 +665,7 @@ fn a_decoded_action_is_decided_and_relayed_once() {
             Out::Now(Peer::Host(_, Down::Relayed { .. })) | Out::Held(Peer::Host(_, Down::Relayed { .. })) => {
                 panic!("no relay before the decision commits")
             }
-            Out::Core(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+            Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
         }
     }
     assert_eq!(writes, 1);

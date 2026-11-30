@@ -211,7 +211,6 @@ pub enum Delivery {
     /// A journal-held output.
     Held(root::Delivery),
     /// A root observation that decides nothing.
-    Now(core::Now),
     Assemble(Assemble),
     Account(accounts::Request),
     Staged(jig_domain_contract::requests::Ask),
@@ -564,7 +563,6 @@ impl Application for Testing {
                 root::Request::Deliver(delivery) => Output::Deliver(Delivery::Held(delivery)),
 
                 root::Request::Staged(ask) => Output::Deliver(Delivery::Staged(ask)),
-                root::Request::Now(now) => Output::Deliver(Delivery::Now(now)),
                 root::Request::Assemble(value) => Output::Deliver(Delivery::Assemble(value)),
                 root::Request::Account(request) => Output::Deliver(Delivery::Account(request)),
                 root::Request::Busy { event } => Output::Deliver(Delivery::Busy(event)),
@@ -579,8 +577,7 @@ impl Application for Testing {
             event,
             root::Event::StartBegin { .. }
                 | root::Event::Engine(
-                    core::engine::In::Core(_)
-                        | core::engine::In::Store(_)
+                    core::engine::In::Store(_)
                         | core::engine::In::Connector(..)
                         | core::engine::In::Host(..)
                         | core::engine::In::Hosting(_)
@@ -647,8 +644,7 @@ impl Application for Testing {
                     peers.busy_events.push(format!("{event:?}"));
                     Vec::new()
                 }
-                Delivery::Now(_)
-                | Delivery::Assemble(_)
+                Delivery::Assemble(_)
                 | Delivery::Account(accounts::Request::Signing(_) | accounts::Request::Closed) => Vec::new(),
                 Delivery::Account(_) => unreachable!("the accounts port sends only component requests"),
                 Delivery::Held(_) => unreachable!("held handled above"),
@@ -738,7 +734,6 @@ impl Application for Testing {
             root::Delivery::ApplicationDocument { .. }
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
-            | root::Delivery::Core(_)
             | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::EngineApplication(_)
@@ -789,7 +784,7 @@ impl Application for Testing {
             for mut event in peers.peers.tick(store, Time::from_nanos(clock.now)) {
                 // The run-budget story measures one Finite run, not a conversation.
                 if peers.scenario == Some(Scenario::RunBudget)
-                    && let root::Event::Core(core::Event::Act { act, .. }) = &mut event
+                    && let root::Event::CoreForTest(core::Event::Act { act, .. }) = &mut event
                     && let jig::ops::Actor::Party { key: CALLER_KEY, .. } = act.by
                     && let Some(jig::ops::Op::Create { batch: jig::ops::Batch::People(batch) }) = act.ops.get_mut(0)
                 {

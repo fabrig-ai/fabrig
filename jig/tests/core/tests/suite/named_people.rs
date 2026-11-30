@@ -436,7 +436,7 @@ fn procedure_amend(world: &mut World, person: u64) -> Option<Refusal> {
 fn raw_amend(world: &mut World, person: u64) -> Option<Refusal> {
     let message = core::fresh(&mut world.domain.core_mut().counters, core::Family::Message).expect("message number");
     let amendment = task_amendment(world, person, PERSON_TASK);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Amend {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Amend {
         reads_project: false,
         reply_to: ReplyTo::new(Token::new(9053)),
         by: tasks::Party::Person(PERSON),
@@ -489,7 +489,7 @@ fn raw_batch(world: &mut World, person: u64, field: BatchName) -> Option<Refusal
         BatchName::Funder => row.funder = tasks::Funder::Pool { project: PROJECT, person, period: 1 },
         BatchName::Requester => creator = tasks::Party::Person(person),
     }
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -542,7 +542,7 @@ fn agent_new(world: &mut World) -> tasks::New {
 
 fn requester_agent(world: &mut World, person: u64) -> bool {
     let row = agent_new(world);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -587,7 +587,10 @@ fn escalation(world: &mut World, person: u64) -> Option<Refusal> {
     if !requester_agent(world, person) {
         return None;
     }
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task: DELEGATE, why: tasks::Hold::Stopped })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold {
+        task: DELEGATE,
+        why: tasks::Hold::Stopped,
+    })));
     None
 }
 

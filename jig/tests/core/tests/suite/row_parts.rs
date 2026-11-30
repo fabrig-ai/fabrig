@@ -312,7 +312,7 @@ fn pending_parts_hold_load_slots_and_a_closed_watch_drops_its_late_answer() {
 }
 
 pub(super) fn note(world: &mut World, task: u64, name: u64, recalled: Option<u32>) {
-    world.send(root::Event::Core(core::Event::Notes(notes::Event::Write {
+    world.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Write {
         owner: Token::new(800 + name),
         recalled,
         entry: notes::New {
@@ -342,7 +342,7 @@ fn notes_and_connector_records_mark_only_the_queries_naming_their_inputs_without
     note(&mut w, task, 700, Some(1));
     assert_eq!(count(&w, 600), 3, "edited notes mark too");
     ack(&mut w, 600);
-    w.send(root::Event::Core(core::Event::Notes(notes::Event::Edit {
+    w.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Edit {
         owner: Token::new(1500),
         party: 1,
         name: 700,
@@ -388,7 +388,7 @@ fn delegate_notes_mark_the_requester_and_delegate_lines_touch_its_row() {
     note(&mut w, child, 701, Some(1));
     assert_eq!(count(&w, 600), 3);
     ack(&mut w, 600);
-    w.send(root::Event::Core(core::Event::Notes(notes::Event::Edit {
+    w.send(root::Event::CoreForTest(core::Event::Notes(notes::Event::Edit {
         owner: Token::new(1501),
         party: 1,
         name: 701,

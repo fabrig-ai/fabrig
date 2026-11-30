@@ -172,7 +172,7 @@ fn a_deployment_owner_makes_a_project_and_finds_it_in_me() {
 fn a_project_owner_without_deployment_ownership_is_refused_first() {
     let (mut world, _) = setup();
     let (person, signed) = sign_in(&mut world, OTHER_SUBJECT);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: SEED,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
@@ -358,7 +358,7 @@ fn the_root_hears_a_project_made_after_its_commit() {
 fn an_owner_renames_a_project_and_every_partys_me_says_it() {
     let (mut world, signed) = setup();
     let (other, other_signed) = sign_in(&mut world, OTHER_SUBJECT);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: SEED,
         holdings: Box::new([
             people::Holding { person: OWNER, role: people::Role::Owner },
@@ -376,7 +376,7 @@ fn an_owner_renames_a_project_and_every_partys_me_says_it() {
 #[test]
 fn a_maintainer_cannot_rename_even_with_a_malformed_name() {
     let (mut world, signed) = setup();
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: SEED,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Maintainer }]),
     })));

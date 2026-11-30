@@ -12,14 +12,11 @@ use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
 
 /// One store response, belonging to its named owner.
 #[derive(Debug)]
-#[expect(clippy::large_enum_variant, reason = "store replies carry the core's bounded proposal event whole")]
 pub enum Store {
     /// This whole transaction is durable.
     Committed { number: u64, fill: u64 },
     /// This transaction failed and no later held output may leave.
     Failed { number: u64 },
-    /// A child-specific loaded page in the core's vocabulary.
-    Loaded(core::Event),
     /// An answer on the engine’s store port.
     Engine(core::engine::store::In),
 }
@@ -86,8 +83,9 @@ pub enum Event {
     },
     /// A decoded party input.
     Party(core::engine::party::In),
-    /// A typed core input outside the ports.
-    Core(core::Event),
+    /// A direct core entrance used only by tests.
+    #[cfg(any(test, feature = "test-support"))]
+    CoreForTest(crate::test_support::CoreEvent),
     /// An input addressed to an engine port.
     Engine(core::engine::In),
     /// Observability's typed protocol input.
@@ -179,18 +177,12 @@ pub enum Output {
     Commit { number: u64, writes: Queue<Write> },
     /// Load the connector's own records.
     ConnectorLoad(Range),
-    /// A core-owned store read, routed by its variant.
-    CoreLoad(core::Now),
     /// Delivery to the clients’ component.
     Party(core::engine::party::Out),
     /// Immediate client output, not held until a commit.
     PartyNow(core::engine::party::Out),
-    /// Core output not yet on a port.
-    Core(core::Held),
     /// A held engine store request, released after preceding commits.
     Store(core::engine::store::Out),
-    /// Core output with no durable dependency, such as a view fact.
-    Now(core::Now),
     /// A host response for the protocol stand to render.
     Assemble(host::Assemble),
     /// A report for the application, released at the engine's mark.

@@ -98,19 +98,18 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
         assert_eq!(connector, Connector(domain.config.forge_connector));
         assert!(domain.work.is_empty());
         let mut cancelled = false;
-        for input in [
-            In::Connector(connector, up),
-            In::Core(core::Event::Tasks(tasks::Event::EffectsSettled { task })),
-            In::Core(core::Event::Tasks(tasks::Event::Settled { task })),
-        ] {
-            for output in &crate::engine::step(&mut domain.engine, &env, input) {
-                if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row)))) = output {
-                    assert_eq!(row.number, task);
-                    let tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) = row.phase else {
-                        panic!("cancel ends the procedure as cancelled");
-                    };
-                    cancelled = true;
-                }
+        let core_env = crate::limits::environment_core(&env);
+        let mut outputs = crate::engine::step(&mut domain.engine, &env, In::Connector(connector, up));
+        for event in [tasks::Event::EffectsSettled { task }, tasks::Event::Settled { task }] {
+            super::step_core_for_test(&mut domain.engine, &core_env, core::Event::Tasks(event), &mut outputs);
+        }
+        for output in &outputs {
+            if let Out::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row)))) = output {
+                assert_eq!(row.number, task);
+                let tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) = row.phase else {
+                    panic!("cancel ends the procedure as cancelled");
+                };
+                cancelled = true;
             }
         }
         assert!(cancelled, "cancel follows the task's settlement to its terminal");

@@ -170,7 +170,7 @@ impl Observer {
         self.inner.configure_projects(&config.core);
     }
     pub fn inbound(&mut self, store: &Store, now: u64, event: &mut root::Event) -> Result<(), String> {
-        if let root::Event::Core(event) = event {
+        if let root::Event::CoreForTest(event) = event {
             self.inner.inbound(|| store_view(store), now, event)?;
         } else if let root::Event::Engine(jig_domain_core::engine::In::Party(input)) = event {
             self.inner.inbound_party(|| store_view(store), now, input)?;
@@ -296,7 +296,6 @@ impl Observer {
                     &assignment.messages,
                 )?;
             }
-            root::Delivery::Core(held) => return self.inner.delivered(now, held),
             root::Delivery::Party(value) => return self.inner.party_delivered(now, value),
             root::Delivery::Assemble(value) => return self.inner.assembled(now, value),
             root::Delivery::EngineApplication(report) => return self.inner.application_delivered(now, report),

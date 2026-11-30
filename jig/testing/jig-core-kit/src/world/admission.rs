@@ -132,7 +132,6 @@ impl World {
             | root::Delivery::Connector(..)
             | root::Delivery::Resume(_)
             | root::Delivery::ConnectorLoad { .. }
-            | root::Delivery::Core(_)
             | root::Delivery::Party(_)
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }

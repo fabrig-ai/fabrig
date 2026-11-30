@@ -133,7 +133,7 @@ impl Story {
         };
         let mut authority = row.authority;
         authority.budget.spend = 20;
-        self.engine.driver.world.send(jig_test_domain::Event::Core(jig_domain_core::Event::Tasks(
+        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(
             tasks::Event::Make {
                 reads_project: false,
                 maker: None,

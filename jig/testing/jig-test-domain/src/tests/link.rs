@@ -129,7 +129,7 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
     crate::step(
         &mut expected,
         &env,
-        Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
             worker: 0,
             channel: CHANNEL.0,
             hello: fixtures::hello(),
@@ -195,10 +195,10 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut full = env.with(env.limits.core);
     full.limits.load_slots = 0;
     let mut blocked = Queue::uncapped();
-    engine::step(
+    crate::test_support::step_core_for_test(
         &mut domain.engine,
         &full,
-        In::Core(core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT })),
+        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
         &mut blocked,
     );
     assert!(blocked.is_empty(), "the notes page waits for load room");
@@ -212,7 +212,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
         requests.push(request);
     }
     requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
-    crate::routes::route_core(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
+    crate::test_support::route_requests_for_test(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
     let header =
         domain.engine.core_mut().decision_header(domain.decision_wrote).expect("the writing decision's header");
     decision.push_write(crate::Write::Save(crate::Record::Core(header)));
@@ -293,7 +293,7 @@ fn recorded_end(domain: &Domain) -> tasks::End {
 
 fn linked_delivery(domain: &mut Domain, env: &Env<Limits>, held: core::Held) -> Delivery {
     let mut decision = domain.journal.decide();
-    crate::routes::route_core(
+    crate::test_support::route_requests_for_test(
         domain,
         env,
         &mut decision,
@@ -362,7 +362,7 @@ fn route_claim(
     run: core::ClaimedRun,
     workspace: Box<[jig_domain_contract::parts::PartRef]>,
 ) {
-    crate::routes::route_core(
+    crate::test_support::route_requests_for_test(
         domain,
         env,
         decision,
@@ -547,7 +547,12 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         fleet::Event::SignedOut { channel: CHANNEL.0, name, result: SignOutResult::SignedOut },
     ] {
         let mut out = Queue::uncapped();
-        engine::step(&mut expected.engine, &env.with(env.limits.core), In::Core(core::Event::Fleet(event)), &mut out);
+        crate::test_support::step_core_for_test(
+            &mut expected.engine,
+            &env.with(env.limits.core),
+            core::Event::Fleet(event),
+            &mut out,
+        );
     }
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
@@ -631,7 +636,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         },
     ] {
         let mut out = Queue::uncapped();
-        engine::step(&mut domain.engine, &core_env, In::Core(core::Event::Tasks(event)), &mut out);
+        crate::test_support::step_core_for_test(&mut domain.engine, &core_env, core::Event::Tasks(event), &mut out);
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
@@ -640,9 +645,9 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     crate::routes::route_engine(&mut domain, &mut decision, engine_out, &mut work);
     for _ in 0..env.limits.routes {
         let Some(next) = work.pop() else { break };
-        let Work::Core(event) = next else { panic!("only the goal's core continuation") };
+        let Work::CoreForTest(event) = next else { panic!("only the goal's core continuation") };
         let mut out = Queue::uncapped();
-        engine::step(&mut domain.engine, &core_env, In::Core(event), &mut out);
+        crate::test_support::step_core_for_test(&mut domain.engine, &core_env, event, &mut out);
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(work.is_empty(), "ordinary handoffs finish before the projection pass");
@@ -701,7 +706,6 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Deliver(_)
                 | Request::Party(_)
                 | Request::Account(_)
-                | Request::Now(_)
                 | Request::Assemble(_)
                 | Request::ApplicationNow(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
@@ -786,10 +790,10 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
                 },
             }),
         );
-        engine::step(
+        crate::test_support::step_core_for_test(
             &mut expected.engine,
             &env.with(env.limits.core),
-            In::Core(core::Event::RunText {
+            core::Event::RunText {
                 run: fixtures::RUN,
                 attempt: fixtures::ATTEMPT,
                 turn: 3,
@@ -797,7 +801,7 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
                 offset,
                 text: b"words".as_slice().into(),
                 call: None,
-            }),
+            },
             &mut Queue::uncapped(),
         );
         assert_eq!(hash.hash_one(&domain.engine.core().views), hash.hash_one(&expected.engine.core().views));
@@ -882,10 +886,10 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
             },
         }),
     );
-    engine::step(
+    crate::test_support::step_core_for_test(
         &mut expected.engine,
         &env.with(env.limits.core),
-        In::Core(core::Event::RunInput {
+        core::Event::RunInput {
             run: fixtures::RUN,
             attempt: fixtures::ATTEMPT,
             turn: 3,
@@ -894,7 +898,7 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
             id: b"call".as_slice().into(),
             tool: b"tool".as_slice().into(),
             input: b"{}".as_slice().into(),
-        }),
+        },
         &mut Queue::uncapped(),
     );
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -1045,7 +1049,7 @@ fn a_deferred_scripted_end_survives_adoption() {
     crate::step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Fleet(fleet::Event::Adopt {
+        Event::CoreForTest(core::Event::Fleet(fleet::Event::Adopt {
             reply_to: skein_lib::ReplyTo::new(run),
             run,
             attempt,

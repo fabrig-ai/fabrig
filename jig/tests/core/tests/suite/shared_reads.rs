@@ -178,7 +178,7 @@ fn a_requester_read_takes_the_loss_of_its_requesters_project_role() {
     world.person_read(read.clone());
     let (_, key, first) = world.person_answers.pop().expect("visible project");
     assert!(matches!(first, Answer::Document(_)));
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles { project, holdings: Box::new([]) })));
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles { project, holdings: Box::new([]) })));
     assert_eq!(support::read(&mut world, signed, read.clone()), Answer::None(Why::Unknown));
     world.person_read(read);
     let (_, repeated, answer) = world.person_answers.pop().expect("refused project");

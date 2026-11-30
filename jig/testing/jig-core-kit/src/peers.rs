@@ -274,7 +274,6 @@ impl Peers {
             }
             root::Delivery::Application { .. }
             | root::Delivery::LostRead { .. }
-            | root::Delivery::Core(_)
             | root::Delivery::Party(_)
             | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)

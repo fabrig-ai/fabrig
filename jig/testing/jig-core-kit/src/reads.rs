@@ -85,7 +85,7 @@ impl Parties {
                     self.admissions.push_front(reply);
                 }
             }
-            root::Event::Core(_)
+            root::Event::CoreForTest(_)
             | root::Event::Link { .. }
             | root::Event::Credential { .. }
             | root::Event::WatchApplication { .. }

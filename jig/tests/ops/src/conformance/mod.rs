@@ -370,10 +370,7 @@ impl Application for Ops {
                 | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
                 | root::Output::ConnectorLoad(_)
-                | root::Output::CoreLoad(_)
                 | root::Output::Store(_)
-                | root::Output::Core(_)
-                | root::Output::Now(_)
                 | root::Output::Party(_)
                 | root::Output::PartyNow(_)
                 | root::Output::Account(_)
@@ -390,7 +387,7 @@ impl Application for Ops {
         outputs
     }
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
-        if let root::Event::Core(event) = event {
+        if let root::Event::CoreForTest(event) = event {
             peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
         } else if let root::Event::Party(input) = event {
             peers.observer.inbound_party(|| observations::core_store(store), clock.now, input).map_err(finding)?;
@@ -427,9 +424,7 @@ impl Application for Ops {
     ) -> Result<Vec<Input<root::Event>>, r::Violation> {
         let delivery = match delivery {
             Delivery::Root(mut root) => {
-                if let root::Output::Core(held) = root.as_mut() {
-                    peers.observer.delivered(clock.now, held).map_err(finding)?;
-                } else if let root::Output::Party(value) = root.as_mut() {
+                if let root::Output::Party(value) = root.as_mut() {
                     peers.observer.party_delivered(clock.now, value).map_err(finding)?;
                 } else if let root::Output::Assemble(held @ Assemble::Answer { .. }) = root.as_ref() {
                     peers.observer.assembled(clock.now, held).map_err(finding)?;
@@ -787,12 +782,9 @@ impl Application for Ops {
             root::Output::IncidentAssociationRefused { .. } => panic!("owner association refused in conformance story"),
             root::Output::ApplicationRead { .. }
             | root::Output::Read { .. }
-            | root::Output::Core(_)
-            | root::Output::Now(_)
             | root::Output::Party(_)
             | root::Output::PartyNow(_)
             | root::Output::Account(_)
-            | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }

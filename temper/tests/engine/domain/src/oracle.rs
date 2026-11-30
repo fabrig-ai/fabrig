@@ -413,7 +413,6 @@ impl Driver {
             | Delivery::ForgeCall { .. }
             | Delivery::Procedure { .. }
             | Delivery::Hosting(_)
-            | Delivery::Fleet(_)
             | Delivery::Assigned { .. }
             | Delivery::WebReply { .. }
             | Delivery::CarriedUnused { .. }

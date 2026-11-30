@@ -215,7 +215,7 @@ fn admitted_work_is_taken_at_the_watermark() {
 fn a_health_fact_settles_under_load_and_its_news_waits() {
     let mut driver = Driver::started(SEED);
     driver.chat();
-    driver.send(root::Event::Core(core::Event::Tasks(tasks::Event::SubscribeTopic {
+    driver.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::SubscribeTopic {
         reply_to: ReplyTo::new(FIRST),
         task: CHAT,
         subscription: tasks::Subscription {

@@ -4,20 +4,8 @@ use super::{Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
-use jig_domain_core as core;
 use jig_domain_core::engine::party;
 use jig_domain_tasks as tasks;
-
-pub(crate) fn now(now: core::Now) {
-    match now {
-        core::Now::Hosting(_) | core::Now::Host(_) | core::Now::PartBusy { .. } => {
-            unreachable!("host continuations belong to the engine")
-        }
-        core::Now::Party(_) => unreachable!("party outputs cross the engine port"),
-        core::Now::Account(_) => unreachable!("accounts use the accounts port"),
-        core::Now::Application(_) => unreachable!("application reports cross the engine port"),
-    }
-}
 
 fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool {
     if domain.forge.workspace_reads_waiting() {

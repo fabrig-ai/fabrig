@@ -52,7 +52,7 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -636,7 +636,7 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -797,7 +797,7 @@ fn four_owner_changes_keep_two_history_records_beside_revision_five() {
 fn a_member_cannot_change_settings_and_the_key_keeps_that_refusal() {
     let mut world = start(64);
     let signed = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
@@ -835,7 +835,7 @@ fn a_settings_answer_and_the_new_me_watch_wait_together_for_durability() {
     world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
     let item = template_edit(&world, 7);
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change =
             Box::new(settings::Change { against: 1, items: Box::new([item]), running: settings::Running::Moves });
         core::Event::Act {
@@ -977,7 +977,7 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -1064,7 +1064,7 @@ fn settings_inventory_tracks_each_defaults_revision_across_a_release() {
 #[test]
 fn settings_inventory_is_unknown_without_a_deployment_role() {
     let mut world = crate::read_support::world(SEED);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([]),
     })));
@@ -1160,7 +1160,7 @@ fn revisions_pages_run_newest_first_and_end_with_forgotten() {
     assert!(last.forgotten);
 }
 fn ready_host(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -1736,7 +1736,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
         ),
         people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))
     );
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: people::DEPLOYMENT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
     })));
@@ -1757,7 +1757,7 @@ fn move_to_newest_of_the_newest_moves_nothing_and_an_unknown_revision_is_refused
 }
 
 fn moving_change(world: &mut World, signed: u64, request: u8, against: u32, item: settings::Item) {
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change = Box::new(settings::Change { against, items: Box::new([item]), running: settings::Running::Moves });
         core::Event::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
@@ -2188,7 +2188,7 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 1,
         channel: Token::new(peers::ENGINE_CHANNEL),
         hello: Hello {
@@ -2348,7 +2348,7 @@ fn a_restart_adopts_a_live_run_on_its_old_version() {
     let mut config = held_restart_configuration();
     config.core.workers_in_process = false;
     world.restart_with(config);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -2609,8 +2609,8 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
     assert_eq!(before.instructions.as_ref().expect("current fallback").bytes, old_instructions);
     assert_eq!(after.instructions.as_ref().expect("proposed fallback").bytes, old_instructions);
     world.park_for_message(0);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(8),
         hello: Hello {
@@ -2855,7 +2855,7 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
     world.restart_with(config);
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -2894,7 +2894,7 @@ fn check_reserve_edit(world: &World, seconds: u64) -> settings::Item {
 fn checks_hello(world: &mut World, channel: u64) {
     let mut bounds = jig_test_profile::fixtures::bounds();
     bounds.checks = Duration::from_secs(60);
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(channel),
         hello: Hello {

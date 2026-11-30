@@ -250,8 +250,8 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
     let procedure = world.procedure_inputs.last().expect("independent procedure").3.task;
     assert_ne!(procedure, previous);
     let first = (world.task(), world.attempt());
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: 0,
         channel: Token::new(8),
         hello: Hello {

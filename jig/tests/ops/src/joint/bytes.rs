@@ -591,7 +591,6 @@ impl Bytes {
                     self.event(event);
                 }
             }
-            root::Output::Core(_) | root::Output::Now(_) => {}
             root::Output::Application { to, outcome } => {
                 if joint.lose_answers > 0 {
                     joint.lose_answers -= 1;
@@ -655,7 +654,6 @@ impl Bytes {
             | root::Output::Account(_)
             | root::Output::Commit { .. }
             | root::Output::ConnectorLoad(_)
-            | root::Output::CoreLoad(_)
             | root::Output::Store(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)

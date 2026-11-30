@@ -80,10 +80,7 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
             }
             Output::Commit { .. }
             | Output::ConnectorLoad(_)
-            | Output::CoreLoad(_)
             | Output::Store(_)
-            | Output::Core(_)
-            | Output::Now(_)
             | Output::Party(_)
             | Output::PartyNow(_)
             | Output::Account(_)

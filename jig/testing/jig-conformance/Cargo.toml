@@ -11,6 +11,7 @@ publish.workspace = true
 skein-checks.workspace = true
 skein-fork.workspace = true
 jig-domain-core-vocabulary.workspace = true
+jig-domain-core.workspace = true
 jig-domain-authority.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-people.workspace = true

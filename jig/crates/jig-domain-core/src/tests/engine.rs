@@ -58,32 +58,32 @@ fn unwatch() -> engine::party::In {
 }
 
 fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Request>, out: &Queue<Out>) {
+    use engine::Peer;
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    assert_eq!(requests.len(), out.len(), "wrapped decision length: {out:?}");
+    assert_eq!(requests.len(), out.len(), "decision length: {out:?}");
     for (request, output) in requests.iter().zip(out) {
         if let Request::Held(held) = request
             && let crate::Held::Store(load) = held.as_ref()
         {
-            let Out::Held(engine::Peer::Store(wrapped)) = output else { panic!("one held store load: {output:?}") };
+            let Out::Held(Peer::Store(wrapped)) = output else { panic!("one held store load: {output:?}") };
             assert_eq!(hash.hash_one(load), hash.hash_one(wrapped), "{wrapped:?} differs from {load:?}");
         } else if let Request::Held(held) = request
             && let crate::Held::Party(value) = held.as_ref()
         {
-            let Out::Held(engine::Peer::Party(wrapped)) = output else { panic!("held party output: {output:?}") };
+            let Out::Held(Peer::Party(wrapped)) = output else { panic!("held party output: {output:?}") };
             assert_eq!(hash.hash_one(value), hash.hash_one(wrapped), "{wrapped:?} differs from {value:?}");
         } else if let Request::Write(write) = request {
             let Out::Write(wrapped) = output else { panic!("one store write: {output:?}") };
             assert_eq!(hash.hash_one(write), hash.hash_one(wrapped), "{wrapped:?} differs from {write:?}");
         } else {
-            let Out::Core(wrapped) = output else { panic!("one core request: {output:?}") };
-            assert_eq!(hash.hash_one(request), hash.hash_one(wrapped), "{wrapped:?} differs from {request:?}");
+            panic!("unexpected request in this fixture: {request:?}");
         }
     }
     assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "core state after the decision");
 }
 
 #[test]
-fn twins_pass_through_each_decision_in_order() {
+fn port_outputs_match_core_decisions_in_order() {
     let (mut core, mut engine, env) = started_twins();
     // Sign-in produces writes and a held reply in the same decision.
     for (event, input) in [(sign_in(), sign_in()), (unwatch(), unwatch())] {
@@ -123,7 +123,9 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
 
     let mut out = Queue::uncapped();
     out.push(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 })));
-    engine::append_core(requests, &mut out);
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    engine::append(&mut engine, &env, requests, &mut out);
     let Some(Out::Held(Peer::Application(application::Out::ProjectMade { project: 9 }))) = out.pop() else {
         panic!("existing output first")
     };
@@ -195,7 +197,7 @@ fn timer_queries_keep_the_cores_admission_and_clocks() {
 }
 
 #[test]
-fn firing_a_due_timer_passes_through_one_decision() {
+fn firing_a_due_timer_matches_one_core_decision() {
     let (mut core, mut engine, mut env) = timer_twins();
     env.wall = fixtures::TASK_ALARM_AT;
     env.now = Time::from_nanos(env.wall.as_nanos());
@@ -380,17 +382,22 @@ fn a_failed_or_wrong_shaped_store_answer_ends_a_read_as_busy() {
 
 fn notes_request(engine: &mut Engine, env: &Env<Limits>, event: notes::Event) -> Queue<Out> {
     let mut out = Queue::uncapped();
-    let input = match event {
-        notes::Event::Index { owner, scopes, most } => In::Application(application::In::Index { owner, scopes, most }),
-        notes::Event::Recall { owner, by, page } => In::Application(application::In::Recall { owner, by, page }),
+    match event {
+        notes::Event::Index { owner, scopes, most } => {
+            engine::step(engine, env, In::Application(application::In::Index { owner, scopes, most }), &mut out);
+        }
+        notes::Event::Recall { owner, by, page } => {
+            engine::step(engine, env, In::Application(application::In::Recall { owner, by, page }), &mut out);
+        }
         event @ (notes::Event::Write { .. }
         | notes::Event::WriteLines { .. }
         | notes::Event::Edit { .. }
         | notes::Event::LoadFailed { .. }
         | notes::Event::Loaded { .. }
-        | notes::Event::DropProject { .. }) => In::Core(Event::Notes(event)),
-    };
-    engine::step(engine, env, input, &mut out);
+        | notes::Event::DropProject { .. }) => {
+            crate::tests::step_core_for_test(engine, env, Event::Notes(event), &mut out);
+        }
+    }
     out
 }
 

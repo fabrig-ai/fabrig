@@ -546,14 +546,14 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
 
 #[test]
 fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
-    use crate::engine::{self, Admit, Engine, In, Out, Peer};
+    use crate::engine::{self, Admit, Engine, Out, Peer};
     let (core, limits, _) = preparing();
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Retention, &mut out);
     out.clear();
-    engine::step(&mut engine, &env, In::Core(Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST })), &mut out);
+    step_core_for_test(&mut engine, &env, Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST }), &mut out);
     for request in &out {
         if let Out::Held(Peer::Store(load)) = request {
             panic!("made due without starting a load: {load:?}");
@@ -633,7 +633,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
             })) => {
                 assert!(load_token.replace(load).is_none(), "one held request for the entire window");
             }
-            other @ (Out::Core(_) | Out::Held(_) | Out::Ask(..) | Out::Now(_)) => {
+            other @ (Out::Held(_) | Out::Ask(..) | Out::Now(_)) => {
                 panic!("unexpected preparation output: {other:?}")
             }
         }

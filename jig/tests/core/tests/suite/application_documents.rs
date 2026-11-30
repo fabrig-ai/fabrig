@@ -213,7 +213,7 @@ fn a_connector_subject_ends_when_its_object_does() {
 #[test]
 fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
     let mut world = world(884);
-    world.send(root::Event::Core(core::Event::People(jig_domain_people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
         project: 1,
         holdings: Box::new([]),
     })));
@@ -228,7 +228,7 @@ fn an_own_scope_watch_is_admitted_on_the_sign_in_alone() {
 #[test]
 fn a_deployment_scope_watch_without_a_deployment_role_is_refused() {
     let mut world = world(885);
-    world.send(root::Event::Core(core::Event::People(jig_domain_people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
         project: jig_domain_people::DEPLOYMENT,
         holdings: Box::new([]),
     })));
@@ -287,7 +287,7 @@ fn an_application_read_carries_its_window_to_the_connector() {
 #[test]
 fn an_own_scope_application_request_reaches_its_connector_with_no_role() {
     let mut world = world(887);
-    world.send(root::Event::Core(core::Event::People(jig_domain_people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(jig_domain_people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([]),
     })));

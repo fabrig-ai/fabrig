@@ -100,7 +100,7 @@ fn member_world() -> (World, u64, u64) {
     let owner = world.sign_in.expect("signed-in owner");
     world.send(signin(Token::new(SIGN_IN), 0, b"member", b"member", b"Member"));
     let member = world.sign_in.expect("signed-in member");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([
             people::Holding { person: OWNER, role: people::Role::Owner },

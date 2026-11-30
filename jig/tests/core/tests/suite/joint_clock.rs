@@ -298,7 +298,7 @@ fn check_source_documents(world: &World, reset: Wall) {
 }
 
 fn ready_worker(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -337,14 +337,14 @@ fn source_wall_survives_held_reads_and_a_new_restore_origin() {
             (*number == sign_in).then_some(*person)
         })
         .expect("durable sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     world.set_clock(Time::from_nanos(1_000_000_000), Wall::from_nanos(10_000_000_000));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(task),
         attempt: Token::new(attempt),

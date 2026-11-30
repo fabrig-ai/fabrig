@@ -51,7 +51,7 @@ impl World {
     /// Answer the latest placed read by the worker hub's event.
     pub fn answer_list(&mut self, outcome: ListOutcome) {
         let reading = self.list_reads.last().expect("worker received a list read");
-        self.send(root::Event::Core(core::Event::Fleet(fleet::Event::ListRead {
+        self.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::ListRead {
             channel: reading.channel,
             read: reading.read,
             outcome,

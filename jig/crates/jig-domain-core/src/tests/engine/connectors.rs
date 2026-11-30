@@ -56,9 +56,9 @@ fn port_twins() -> (Core, Engine, Env<Limits>) {
     (core, engine, env)
 }
 
-fn compare(core: &Core, engine: &Engine, expected: Queue<Request>, actual: Queue<Out>) {
+fn compare(core: &mut Core, engine: &Engine, env: &Env<Limits>, expected: Queue<Request>, actual: Queue<Out>) {
     let mut expected_out = Queue::uncapped();
-    engine::append_core(expected, &mut expected_out);
+    engine::append_to_core(core, env, expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
     assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
@@ -70,7 +70,8 @@ fn lifecycle_port() {
     // Drive a real start on fresh twins: catch-up still asks both connectors, in order.
     let mut core_start = Core::new(config(SEED), &declarations(), &env.limits).unwrap();
     let mut startup = Queue::uncapped();
-    engine::append_core(crate::tests::finish_start(&mut core_start, &env), &mut startup);
+    let requests = crate::tests::finish_start(&mut core_start, &env);
+    engine::append_to_core(&mut core_start, &env, requests, &mut startup);
     let mut catch_up = List::with_capacity(2);
     while let Some(out) = startup.pop() {
         if let Out::Ask(number, contract::Ask::Lifecycle(lifecycle::Ask::CatchUp)) = out {
@@ -84,7 +85,7 @@ fn lifecycle_port() {
         assert!(!input.new_work());
         let mut out = Queue::uncapped();
         engine::step(&mut engine, &env, input, &mut out);
-        compare(&core, &engine, Queue::uncapped(), out);
+        compare(&mut core, &engine, &env, Queue::uncapped(), out);
     }
     assert!(engine.core().caught_up(EMPTY.0));
     assert!(!engine.core().caught_up(DECLARER.0));
@@ -319,6 +320,7 @@ fn effect() -> authority::Effect {
 
 #[test]
 fn held_connector_outputs_reach_the_port_in_order() {
+    let (_, mut engine, env) = port_twins();
     let outcome = people::Outcome::Again(people::Again::NotReady);
     let mut requests = Queue::uncapped();
     requests.push(Request::Held(Box::new(Held::Connector(DECLARER, Released::Make { entry: ENTRY }))));
@@ -327,7 +329,7 @@ fn held_connector_outputs_reach_the_port_in_order() {
         Released::Answered { key: KEY, outcome: outcome.clone() },
     ))));
     let mut out = Queue::uncapped();
-    engine::append_core(requests, &mut out);
+    engine::append(&mut engine, &env, requests, &mut out);
     let Some(Out::Held(Peer::Connector(number, make))) = out.pop() else { panic!("held make") };
     assert_eq!((number, &make), (DECLARER, &Released::Make { entry: ENTRY }));
     let Some(Out::Held(Peer::Connector(number, reply))) = out.pop() else { panic!("held act reply") };
@@ -389,15 +391,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
         match output {
             Out::Write(write) => decision.push_write(write),
             Out::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
-            Out::Core(Request::Held(held)) => {
-                if let Held::Application(application::Out::Acted { .. }) = *held {
-                    panic!("reply must go by the connector port");
-                }
-            }
-            Out::Core(Request::Ask { .. } | Request::Now(_))
-            | Out::Ask(..)
-            | Out::Held(Peer::Store(_) | Peer::Party(_)) => {}
-            Out::Core(Request::Write(_)) => panic!("writes use the store port"),
+            Out::Ask(..) | Out::Held(Peer::Store(_) | Peer::Party(_)) => {}
             Out::Now(_)
             | Out::Held(
                 Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..) | Peer::Hosting(_),
@@ -419,6 +413,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
 #[test]
 fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_port() {
     use crate::Now;
+    let (_, mut engine, env) = port_twins();
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let mut requests = Queue::uncapped();
     let mut expected = Queue::uncapped();
@@ -431,7 +426,7 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
         requests.push(Request::Now(Box::new(Now::Application(value))));
     }
     let mut out = Queue::uncapped();
-    engine::append_core(requests, &mut out);
+    engine::append(&mut engine, &env, requests, &mut out);
     while let Some(expected) = expected.pop() {
         let Some(Out::Now(Peer::Application(value))) = out.pop() else {
             panic!("settings report takes the application port now")
@@ -470,7 +465,7 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
         let expected = hash.hash_one(&ask);
         let mut requests = Queue::uncapped();
         requests.push(crate::vocabulary::connector_ask(DECLARER.0, ask));
-        engine::append_core(requests, &mut out);
+        engine::append(&mut engine, &env, requests, &mut out);
         let Some(Out::Ask(DECLARER, observed)) = out.pop() else { panic!("brief ask takes the connector port") };
         assert_eq!(hash.hash_one(observed), expected);
     }
@@ -493,9 +488,10 @@ fn terminal_notifications_only_reach_their_declarer() {
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(engine.core_mut(), &env, tasks, &mut requests);
     let mut out = Queue::uncapped();
-    engine::append_core(requests, &mut out);
-    let Some(Out::Core(Request::Held(held))) = out.pop() else { panic!("terminal acknowledgement") };
-    let Held::TaskTerminalAcknowledged { task: TASK, attempt: 1 } = *held else { panic!("fenced attempt") };
+    let Some(Request::Held(held)) = requests.iter().next() else { panic!("terminal acknowledgement") };
+    let Held::TaskTerminalAcknowledged { task: TASK, attempt: 1 } = **held else { panic!("fenced attempt") };
+    engine::append(&mut engine, &env, requests, &mut out);
+    let Some(Out::Held(Peer::Resume(_))) = out.pop() else { panic!("held terminal continuation") };
     let Some(Out::Ask(DECLARER, contract::Ask::Resources(resources::Ask::Lost { task: TASK, attempt: 1, .. }))) =
         out.pop()
     else {
@@ -561,10 +557,10 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
     }
 
     let mut out = Queue::uncapped();
-    engine::step(
+    crate::tests::step_core_for_test(
         &mut engine,
         &env,
-        In::Core(Event::Tasks(tasks::Event::Activation {
+        Event::Tasks(tasks::Event::Activation {
             reply_to: reply(),
             reads_project: false,
             task: TASK,
@@ -572,7 +568,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
             end: tasks::End::Failed(tasks::Class::Lost),
             cause: tasks::Cause::Unpriced,
             saved: None,
-        })),
+        }),
         &mut out,
     );
     let mut losses = List::with_capacity(2);
@@ -639,7 +635,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             (unsubscribe, UNSUBSCRIBE, unsubscribed, crate::CallPart::Unsubscribed),
         ] {
             let mut out = Queue::uncapped();
-            engine::step(&mut engine, &env, In::Core(call), &mut out);
+            crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
             assert!(!engine.core().pending_calls.contains_key(&key));
             drop(crate::finish_decision(engine.core_mut(), &env));
@@ -662,13 +658,13 @@ fn an_accepted_named_subscribe_notifies_only_for_a_topic() {
         let core = engine.core_mut();
         let mut work = Queue::uncapped();
         let event = core.run_act(CALL, ReplyTo::new(OWNER), ops::Op::Subscribe { kind }, None).expect("run task");
-        let Event::Act { act, carrying, models } = event else { panic!("run act") };
+        let engine::host::Hosting::Act { act, carrying, models } = event else { panic!("run act") };
         let requests = calls::act(core, &env, &mut work, *act, carrying, &models);
         let Some(Work::Event(Event::Tasks(tasks::Event::Subscribe { reply_to, .. }))) = work.pop() else {
             panic!("a task subscription was routed: {requests:?}");
         };
         let mut out = Queue::uncapped();
-        engine::append_core(requests, &mut out);
+        engine::append_to_core(core, &env, requests, &mut out);
         // Script acceptance at the task boundary; the child reserves topic admission for SubscribeTopic.
         append_task_answer(core, &env, tasks::Request::Done { reply_to }, &mut out);
         assert_subscription_answer(&out, CALL, ask, &crate::CallPart::Subscribed { subscription: SUBSCRIPTION });
@@ -711,7 +707,7 @@ fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request
     child.push(answer);
     let mut requests = Queue::uncapped();
     crate::routing::start_task_outputs(core, env, child, &mut requests);
-    engine::append_core(requests, out);
+    engine::append_to_core(core, env, requests, out);
 }
 
 #[test]

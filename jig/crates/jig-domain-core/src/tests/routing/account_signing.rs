@@ -96,7 +96,7 @@ fn stepped(core: &mut Core, env: &Env<Limits>, event: Event) -> (Option<accounts
 
 #[test]
 fn account_sign_in_asks_the_component_through_the_accounts_port() {
-    use crate::engine::{self, Engine, In, Out, Peer};
+    use crate::engine::{Engine, Out, Peer};
 
     let (core, env) = signing_core();
     let mut engine = Engine::from_core(core);
@@ -105,7 +105,7 @@ fn account_sign_in_asks_the_component_through_the_accounts_port() {
         ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 3 },
     );
     let mut out = Queue::uncapped();
-    engine::step(&mut engine, &env, In::Core(ask(5, sign_in)), &mut out);
+    step_core_for_test(&mut engine, &env, ask(5, sign_in), &mut out);
     let mut asked = false;
     for output in &out {
         if let Out::Write(_) = output {

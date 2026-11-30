@@ -40,7 +40,7 @@ impl Peers {
                 root::Event::Link { channel: Token::new(channel), link: root::link::Event::Lost }
             }
             workers::Up::Writing { channel, task, attempt } => {
-                root::Event::Core(core::Event::Fleet(fleet::Event::Observe {
+                root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
                     channel: Token::new(channel),
                     run: Token::new(task),
                     attempt: Token::new(attempt),
@@ -105,14 +105,14 @@ impl Peers {
             _ => 0, // A late call whose task has left the live store cannot pass its proof.
         };
         match call {
-            workers::Call::Question { target, words } => root::Event::Core(core::Event::run_act(
+            workers::Call::Question { target, words } => root::Event::CoreForTest(core::Event::run_act(
                 key,
                 to,
                 project,
                 ops::Op::Message { task: target, kind: tasks::MessageKind::Question, words },
                 None,
             )),
-            workers::Call::Delegate { words, budget } => root::Event::Core(core::Event::run_act(
+            workers::Call::Delegate { words, budget } => root::Event::CoreForTest(core::Event::run_act(
                 key,
                 to,
                 project,
@@ -137,7 +137,7 @@ impl Peers {
                     Duration::from_secs(1),
                 )
             }
-            workers::Call::ProposeGoal { words, budget, priority } => root::Event::Core(core::Event::run_act(
+            workers::Call::ProposeGoal { words, budget, priority } => root::Event::CoreForTest(core::Event::run_act(
                 key,
                 to,
                 project,
@@ -164,7 +164,7 @@ impl Peers {
                         tasks::Verdict { fields: Box::new([]), code: 2, words: 64, followups: 0 },
                     ]),
                 };
-                root::Event::Core(core::Event::run_act(
+                root::Event::CoreForTest(core::Event::run_act(
                     key,
                     to,
                     project,

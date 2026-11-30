@@ -17,7 +17,7 @@ const RETURNED: Token = Token::new(9);
 const KEPT: &[u8] = b"work before the worker stopped";
 
 fn worker(world: &mut World, position: u32, channel: Token) {
-    world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
         worker: position,
         channel,
         hello: Hello {
@@ -125,14 +125,14 @@ fn a_shutdown_resumes_on_its_worker_or_elsewhere_at_the_window_end() {
             Err(core::RunWait::Worker { worker: 2, until: suspension.until })
         );
         assert_suspended_wait(&mut world, task, suspension.until);
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Lost { channel: SECOND })));
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: SECOND })));
         let next = if returns {
             world.advance(Duration::from_secs(1));
             world.hold_logins = true;
             worker(&mut world, 1, RETURNED);
             assert_eq!(world.assignments.len(), 1, "the new hello must hear its source inventory");
             world.hold_logins = false;
-            world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Logins {
+            world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Logins {
                 channel: RETURNED,
                 logins: Box::new([]),
             })));

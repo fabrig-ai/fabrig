@@ -220,7 +220,7 @@ fn registered_and_scripted_sign_ins_wait_for_release_and_are_observed_once() {
 fn keyed_client_work_replays_after_explicit_registration_reset_and_cold_restart() {
     let mut world = world(ClientPeer::routed());
     let (person, session) = signed_in(&mut world, CLIENT);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
@@ -312,7 +312,7 @@ fn default_capture_and_independent_worker_delivery_keep_their_original_paths() {
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].1, CLIENT);
     let people::Reply::SignedIn { person, sign_in: session, .. } = received[0].2 else { panic!("sign-in succeeded") };
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));

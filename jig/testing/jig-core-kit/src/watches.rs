@@ -195,7 +195,7 @@ impl Parties {
                     consumer.fence.consumed(self.made);
                 }
             }
-            root::Event::Core(_)
+            root::Event::CoreForTest(_)
             | root::Event::Link { .. }
             | root::Event::Credential { .. }
             | root::Event::ReadApplication { .. }
@@ -369,8 +369,7 @@ impl Parties {
                 self.consumers.remove(&watcher.raw()).expect("ending an open watch");
                 self.endings.push((watcher.raw(), *why));
             }
-            root::Delivery::Core(_)
-            | root::Delivery::Party(_)
+            root::Delivery::Party(_)
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
             | root::Delivery::Assemble(_)

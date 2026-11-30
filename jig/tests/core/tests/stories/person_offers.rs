@@ -71,7 +71,7 @@ fn offer(seed: u64, role_address: bool) -> Offer {
     let requester = Party { person, sign_in: world.sign_in.expect("requester signed in") };
     let addressee = party(&mut world, 8);
     let policy = party(&mut world, 9);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: requester.person, role: people::Role::Owner },
@@ -145,7 +145,7 @@ fn both_holders_inboxes_take_the_person_tasks_current_wait() {
     world.advance(STALL);
     // The original addressee can also acquire the final holder's role, without
     // getting two rows with the same cursor or an extra count in the frame.
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: requester.person, role: people::Role::Owner },

@@ -178,7 +178,7 @@ impl Harness {
             | Out::Now(Peer::Application(
                 application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
             )) => {}
-            Out::Now(Peer::Account(_)) | Out::Core(core::Request::Now(_)) => {
+            Out::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
             Out::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {

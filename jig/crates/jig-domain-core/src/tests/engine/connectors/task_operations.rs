@@ -33,13 +33,13 @@ fn same_operation(
     up: Up,
     new_work: bool,
 ) -> Queue<Out> {
-    let legacy = In::Core(Event::Tasks(event));
+    let direct_event = Event::Tasks(event);
     let input = In::Connector(connector, up);
-    assert_eq!(legacy.new_work(), new_work);
-    assert_eq!(input.new_work(), legacy.new_work(), "{input:?}");
+    assert_eq!(direct_event.new_work(), new_work);
+    assert_eq!(input.new_work(), direct_event.new_work(), "{input:?}");
     let mut expected = Queue::uncapped();
     let mut out = Queue::uncapped();
-    engine::step(direct, env, legacy, &mut expected);
+    crate::tests::step_core_for_test(direct, env, direct_event, &mut expected);
     engine::step(port, env, input, &mut out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected), hash.hash_one(&out), "{expected:?} differs from {out:?}");

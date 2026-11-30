@@ -571,7 +571,7 @@ fn a_chat_writes_its_own_scope_and_a_party_reads_it() {
     let [PageRow::Note(note)] = page.rows.as_slice() else { panic!("one chat note") };
     assert_eq!(note.number, name);
     assert_eq!(note.body.bytes.as_ref(), b"# Draft");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
     })));
@@ -934,7 +934,7 @@ fn a_lost_writer_is_read_afresh_only_after_its_loss_is_committed() {
     let run = running(&world, child);
     let reads = world.systems[0].reads().len();
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Lost { channel: Token::new(7) })));
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Lost { channel: Token::new(7) })));
     world.advance(skein_lib::Duration::from_secs(6));
     assert_eq!(world.systems[0].reads().len(), reads, "fresh reads wait for the loss commit's completion");
     world.release_commits();
@@ -1010,7 +1010,7 @@ fn a_batch_waits_without_creating_a_task_or_reserving_funding_until_its_resource
         row => panic!("parent row: {row:?}"),
     };
     let member = resource_member(&world, 1, b"wait for its report");
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Make {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -1213,7 +1213,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
         ),
     );
     let revision = live_row(&world, task).revisions.hold;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
     ask(
         &mut world,
         51,
@@ -1230,7 +1230,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
     );
     assert!(matches!(live_row(&world, task).phase, tasks::Phase::Held { why: tasks::Hold::Budget, .. }));
     let refusal = world.people_answers.last().cloned();
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Deadline })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Deadline })));
     ask(
         &mut world,
         51,
@@ -1246,7 +1246,7 @@ fn a_release_naming_an_old_hold_is_refused_as_moved_saying_what_holds_it_now() {
 fn a_release_after_a_pass_up_keeps_the_hold_revision_and_uses_the_partys_tree() {
     let mut world = World::new(Setup { seed: 151, ..Setup::default() });
     let task = world.call_key(1).task;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let revision = live_row(&world, task).revisions.hold;
     ask(
@@ -1382,7 +1382,7 @@ fn an_amendment_and_a_release_are_one_decision() {
         })))
     );
     assert_eq!(live_row(&world, task).spec.words.as_ref(), b"first change");
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Budget })));
     let now = live_row(&world, task).revisions.hold;
     ask(
         &mut world,
@@ -1510,7 +1510,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
         panic!("second sign-in")
     };
     world.sign_in = Some(first_sign_in);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 1,
         holdings: Box::new([
             people::Holding { person: first_person, role: people::Role::Owner },

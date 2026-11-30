@@ -18,6 +18,7 @@ use crate::referee as r;
 mod evidence;
 pub use evidence::*;
 use jig_domain_authority as authority;
+use jig_domain_core::Event;
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -432,16 +433,16 @@ impl Observer {
         &mut self,
         store: impl FnOnce() -> Store<'a>,
         now: u64,
-        event: &mut core::Event,
+        event: &mut Event,
     ) -> Result<(), String> {
         self.project_makes.act(event);
-        if let core::Event::Act { act, .. } = event
+        if let Event::Act { act, .. } = event
             && let ops::Actor::Run { call, .. } = act.by
             && let [op] = act.ops.as_slice()
         {
             return self.run_act(store, now, call, op);
         }
-        if let core::Event::Act { act, carrying, .. } = event {
+        if let Event::Act { act, carrying, .. } = event {
             self.party_act(store, now, act, carrying.as_ref())?;
         }
         Ok(())
@@ -991,11 +992,6 @@ impl Observer {
             self.observe(now, r::Observed::Reached(receipt))?;
         }
         Ok(())
-    }
-
-    /// Observe a released core output.
-    pub fn delivered(&mut self, now: u64, _delivery: &mut core::Held) -> Result<(), String> {
-        self.observe(now, r::Observed::Released { requires: Vec::new() })
     }
 
     /// Observe a released party output at the commit barrier.

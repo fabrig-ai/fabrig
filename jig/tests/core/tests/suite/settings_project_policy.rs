@@ -41,7 +41,7 @@ fn setup_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     });
     world.client_peer = Some(ClientPeer::default());
     let owner = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
     })));
@@ -176,7 +176,7 @@ fn a_proposal_no_party_owns_both_of_is_refused_at_its_entrance() {
     let (mut world, owner) = setup();
     let (member, signed) = party(&mut world, b"member", Some((PROJECT, people::Role::Member)));
     let (deployment_owner, _) = party(&mut world, b"deployment owner", Some((0, people::Role::Owner)));
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person: deployment_owner, role: people::Role::Owner }]),
     })));

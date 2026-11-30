@@ -1,43 +1,7 @@
 //! The core's held outputs, each released after its decision commits
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
 use super::{Decision, Delivery, Domain, Env, Limits, emit};
-use jig_domain_core as core;
 use jig_domain_core::engine::party;
-
-pub(crate) fn held(held: core::Held) {
-    match held {
-        core::Held::Application(_) => unreachable!("application reports cross the engine port"),
-        core::Held::Hosting(_)
-        | core::Held::ReadUsage { .. }
-        | core::Held::ReadList { .. }
-        | core::Held::Sources { .. }
-        | core::Held::PauseWorker { .. }
-        | core::Held::CheckSource { .. }
-        | core::Held::SignOutSource { .. }
-        | core::Held::Grant { .. }
-        | core::Held::Acknowledge { .. }
-        | core::Held::AcknowledgePart { .. }
-        | core::Held::AcknowledgeTurn { .. }
-        | core::Held::Cancel { .. }
-        | core::Held::Inbound { .. }
-        | core::Held::Relay { .. }
-        | core::Held::Assign { .. }
-        | core::Held::TaskTerminalAcknowledged { .. }
-        | core::Held::TaskPartKept { .. }
-        | core::Held::PartBusy { .. }
-        | core::Held::TaskTurnKept { .. }
-        | core::Held::Refuse { .. }
-        | core::Held::TurnBusy { .. }
-        | core::Held::StopRun { .. } => unreachable!("held host deliveries cross the engine port"),
-        core::Held::Store(_) => {
-            unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-        }
-        core::Held::Connector(_, _) => unreachable!("connector releases use the engine port"),
-        core::Held::Party(_) | core::Held::Resume(_) => {
-            unreachable!("party outputs and resumptions cross the engine port")
-        }
-    }
-}
 
 pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: party::Out) {
     match output {

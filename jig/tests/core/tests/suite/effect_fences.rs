@@ -465,7 +465,7 @@ fn dependency_world(seed: u64, executor: tasks::Executor) -> (World, u64, u64) {
 
 fn add_dependency(world: &mut World, target: u64, dependency: u64) {
     let parent = world.assignments[0];
-    world.send(root::Event::Core(dependency_edit(parent, target, dependency)));
+    world.send(root::Event::CoreForTest(dependency_edit(parent, target, dependency)));
 }
 
 fn dependency_edit(parent: (u64, u64), target: u64, dependency: u64) -> core::Event {

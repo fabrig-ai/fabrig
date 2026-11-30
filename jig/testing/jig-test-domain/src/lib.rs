@@ -132,8 +132,6 @@ pub enum Delivery {
     },
     /// An engine continuation, released with the writes of its decision.
     Resume(engine::Resume),
-    /// Core-held party, task or view output.
-    Core(core::Held),
     Party(party::Out),
     /// A committed host answer to render.
     Assemble(host::Assemble),
@@ -215,8 +213,6 @@ pub enum Request {
     Deliver(Delivery),
     /// Take up or drop a typed fixture call in the protocol stand’s connector.
     Staged(jig_domain_contract::requests::Ask),
-    /// An immediate observation with no durability dependency.
-    Now(core::Now),
     Party(party::Out),
     /// A host response to render without waiting for a commit.
     Assemble(host::Assemble),
@@ -279,8 +275,8 @@ pub enum Event {
     StartPageRefused { load: Option<Token>, failure: jig_protocol_store::restore::Failure },
     /// Drive one due child timer through the same decision barrier.
     Timer(core::Timer),
-    /// A party, host, account or other event in jig's vocabulary.
-    Core(core::Event),
+    /// A core-owned event from a scripted test peer.
+    CoreForTest(test_support::CoreEvent),
     /// An answer on the engine’s store port.
     Store(engine_store::In),
     /// A generation named by the application's credential source.
@@ -773,7 +769,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             decide(domain, env, Work::EffectCall { to, key, number, effect, deadline, proposal });
         }
         Event::Timer(timer) => decide(domain, env, Work::Timer(timer)),
-        Event::Core(event) | Event::Engine(In::Core(event)) => decide(domain, env, Work::Core(event)),
+        Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         Event::Engine(input) => decide(domain, env, Work::Engine(input)),
         Event::Store(answer) => decide(domain, env, Work::Engine(In::Store(answer))),
         Event::Credential { number, generation, valid } => decide(
@@ -836,7 +832,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             }
             let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
             let done = requests.is_empty();
-            route_core(domain, env, &mut decision, requests, &mut work);
+            let mut out = Queue::with_capacity(requests.len());
+            engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+            route_engine(domain, &mut decision, out, &mut work);
             if done && work.is_empty() {
                 break;
             }
@@ -920,9 +918,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::Engine(In::Party(party::In::PublicRead { reply, read })) => {
                 client_documents::public_start(domain, env, &mut decision, reply, read, &mut work);
             }
-            Work::Core(event) => {
+            Work::CoreForTest(event) => {
                 let mut out = Queue::uncapped();
-                engine::step(&mut domain.engine, &env.with(env.limits.core), In::Core(event), &mut out);
+                test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
                 route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Engine(input) => routes::step_engine(domain, env, &mut decision, input, &mut work),
@@ -930,7 +928,9 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
             Work::Finish => finish_only = true,
             Work::ResumeFleet => {
                 let requests = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
-                route_core(domain, env, &mut decision, requests, &mut work);
+                let mut out = Queue::with_capacity(requests.len());
+                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+                route_engine(domain, &mut decision, out, &mut work);
             }
             Work::Connector { number, event } => {
                 let mut requests = Queue::uncapped();
@@ -1043,7 +1043,6 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 domain.public_reads = domain.public_reads.checked_sub(1).expect("one answer per admitted read");
                 out.push(Request::Deliver(Delivery::Party(value)));
             }
-            Delivery::Core(core::Held::Store(_)) => unreachable!("store loads cross the engine port"),
             Delivery::Assemble(answer) => out.push(Request::Deliver(Delivery::Assemble(answer))),
             Delivery::Connector(number, released) => match number.0 {
                 1 => decide(domain, env, Work::Connector { number: 1, event: connector::Event::Released(released) }),
@@ -1051,8 +1050,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
                 _ => unreachable!("engine releases to a configured connector"),
             },
             Delivery::Hosting(input) => step(domain, env, Event::Engine(In::Hosting(Hosting::Assembled(input)))),
-            other @ (Delivery::Core(_)
-            | Delivery::Party(_)
+            other @ (Delivery::Party(_)
             | Delivery::Store(_)
             | Delivery::ConnectorLoad { .. }
             | Delivery::ApplicationDocument { .. }
@@ -1177,7 +1175,8 @@ mod stopping;
 #[cfg(test)]
 mod tests;
 mod topics;
-use routes::{route_connector, route_core, route_engine};
+use routes::{route_connector, route_engine};
+pub mod test_support;
 
 mod limits;
 pub use limits::valid;

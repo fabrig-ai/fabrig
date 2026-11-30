@@ -394,7 +394,7 @@ fn a_question_read_after_its_task_ended_finds_both_lines_by_key() {
 fn an_escalation_read_shows_its_latest_decision_and_its_hold() {
     let mut world = world(792);
     let task = chat_task(&world);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     request(
         &mut world,
@@ -438,7 +438,7 @@ fn an_escalation_at_the_last_holder_keeps_its_overdue_bound_and_can_be_decided()
     });
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     let task = chat_task(&world);
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let first = inbox_needs(&mut world, 983, reads::Group::Escalations);
     let [first] = first.as_slice() else { panic!("one escalation") };

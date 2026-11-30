@@ -135,7 +135,7 @@ fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: skein_lib::Token::new(7),
         hello: Hello {
@@ -204,7 +204,7 @@ fn draw_change(
     let before = world.domain.settings().value(item.setting).cloned();
     let answer = if operation == 3 {
         let old_holders = world.store.rows.values().any(|row| matches!(row, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task))) if task.settings.task < previous || task.settings.run.is_some_and(|run| run < previous)));
-        world.send(root::Event::Core({
+        world.send(root::Event::CoreForTest({
             let change = Box::new(settings::Change {
                 against,
                 items: Box::new([item.clone()]),

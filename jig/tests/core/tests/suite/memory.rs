@@ -37,18 +37,24 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
         out.clear();
     }
     assert!(domain.start_opened());
-    for event in [
-        In::Core(core::Event::Fleet(fleet::Event::Loaded)),
-        In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
-            form: Form::Credential(Scheme::Bearer),
-            account: 1,
-            generation: 1,
-            valid: Duration::from_secs(60),
-        })),
-    ] {
+    let account = In::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        form: Form::Credential(Scheme::Bearer),
+        account: 1,
+        generation: 1,
+        valid: Duration::from_secs(60),
+    }));
+    for input in [None, Some(account)] {
         let mut requests = skein_lib::Queue::uncapped();
         meter.start();
-        engine::step(&mut engine, &env, event, &mut requests);
+        match input {
+            Some(input) => engine::step(&mut engine, &env, input, &mut requests),
+            None => jig_test_domain::test_support::step_core_for_test(
+                &mut engine,
+                &env,
+                core::Event::Fleet(fleet::Event::Loaded),
+                &mut requests,
+            ),
+        }
         let measured = meter.end();
         drop(requests);
         let held = meter.check(measured, bound, &limits.core);

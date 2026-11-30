@@ -472,7 +472,7 @@ impl Clients {
                 self.committed(*number);
                 None
             }
-            root::Event::Core(_)
+            root::Event::CoreForTest(_)
             | root::Event::Store(_)
             | root::Event::ConnectorPage { .. }
             | root::Event::StartPageRefused { .. }
@@ -554,7 +554,7 @@ impl Clients {
             root::Event::WatchApplication { watcher, .. } => {
                 Some(kit::Event::WatchRefused { watcher, why: core::WatchRefusal::Busy })
             }
-            root::Event::Core(_)
+            root::Event::CoreForTest(_)
             | root::Event::Store(_)
             | root::Event::ConnectorPage { .. }
             | root::Event::StartPageRefused { .. }

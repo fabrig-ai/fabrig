@@ -134,7 +134,7 @@ fn core_rows(world: &mut World) {
     crate::actions::say(world, 30);
     drain(world);
     let task = world.peers.assignments[0].0;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     drain(world);
     let revision = row(world, task).revisions.hold;
     ask(

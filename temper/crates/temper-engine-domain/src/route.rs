@@ -413,17 +413,6 @@ fn dependencies_met(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
 }
 
 /// Route one core batch: writes join the decision, asks and outputs go to their owners.
-pub(crate) fn route_core_requests(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    requests: Queue<core::Request>,
-) {
-    let mut outputs = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
-    route_engine_requests(domain, env, decision, outputs);
-}
-
 pub(crate) fn route_engine_requests(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -435,7 +424,7 @@ pub(crate) fn route_engine_requests(
     standing::saved(domain, env, decision, &outputs);
     let note_projects = parts::note_projects(&outputs);
     for _ in 0..outputs.len() {
-        let Some(request) =
+        let Some(write) =
             engine_output(domain, env, decision, outputs.pop().expect("engine output count"), &mut job_answer)
         else {
             if domain.start_stop.is_some() {
@@ -443,11 +432,11 @@ pub(crate) fn route_engine_requests(
             }
             continue;
         };
-        match request {
-            core::Request::Write(core::Write::Wires) => {
+        match write {
+            store::Write::Wires => {
                 save(decision, &env.limits, Write::Wires);
             }
-            core::Request::Write(core::Write::Save(record)) => {
+            store::Write::Save(record) => {
                 if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::Revision {
                     history: false,
                     revision,
@@ -485,16 +474,16 @@ pub(crate) fn route_engine_requests(
                 let replaced = save(decision, &env.limits, write);
                 domain.release_bytes(replaced, "replaced write's turn body was held");
             }
-            core::Request::Write(core::Write::DropHistory { task }) => {
+            store::Write::DropHistory { task } => {
                 save(decision, &env.limits, Write::DropHistory { task });
             }
-            core::Request::Write(core::Write::DropTranscript { task }) => {
+            store::Write::DropTranscript { task } => {
                 save(decision, &env.limits, Write::DropTranscript { task });
             }
-            core::Request::Write(core::Write::CopySettingsRevision(number)) => {
+            store::Write::CopySettingsRevision(number) => {
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
-            core::Request::Write(core::Write::Erase(key)) => {
+            store::Write::Erase(key) => {
                 temper_engine_domain_views::parts::erased(&mut domain.parts, &key, &note_projects);
                 if let core::Key::Accounts(jig_domain_accounts::Key::Account { number }) = &key {
                     trials::route(domain, env, temper_engine_domain_trials::Event::AccountGone { account: *number });
@@ -507,27 +496,21 @@ pub(crate) fn route_engine_requests(
                 let replaced = save(decision, &env.limits, Write::Erase(Key::Core(key)));
                 domain.release_bytes(replaced, "erased write's turn body was held");
             }
-            core::Request::Ask { .. } => unreachable!("connector asks use the engine port"),
-            core::Request::Held(output) => {
-                held::held(*output);
-            }
-            core::Request::Now(output) => now::now(*output),
         }
     }
     crate::assemble::retire_document_titles(domain);
 }
 
-/// Consume port outputs at their mark. The core's other requests use the common route below.
+/// Consume port outputs at their mark. Store writes return to the write route.
 fn engine_output(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     output: Out,
     job_answer: &mut Option<forge_route::job_history::Answer>,
-) -> Option<core::Request> {
+) -> Option<store::Write> {
     match output {
-        Out::Core(request) => return Some(request),
-        Out::Write(write) => return Some(core::Request::Write(write)),
+        Out::Write(write) => return Some(write),
         Out::Held(Peer::Party(output)) => held::party_held(domain, env, decision, output),
         Out::Now(Peer::Party(output)) => now::party_now(domain, output),
         Out::Now(Peer::Application(report)) => application::now(domain, env, decision, report),
@@ -636,11 +619,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             }
             #[cfg(test)]
             Work::Tasks(event) => {
-                let routed = forge_route::step_core(domain, env, core::Event::Tasks(event));
-                route_engine_requests(domain, env, decision, routed);
-            }
-            Work::Fleet(event) => {
-                let routed = forge_route::step_core(domain, env, core::Event::Fleet(event));
+                let routed = crate::tests::step_tasks_for_test(domain, env, event);
                 route_engine_requests(domain, env, decision, routed);
             }
             Work::ForgeLimitHold { row, words } => {
@@ -762,9 +741,8 @@ pub(crate) fn delegate_call(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo,
 }
 
 fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
-    if let Some(event) = domain.engine.core().run_act(key, to, op, carrying) {
-        let core::Event::Act { act, carrying, models } = event else { unreachable!("translated run act") };
-        domain.work.push(Work::Engine(In::Hosting(core::engine::host::Hosting::Act { act, carrying, models })));
+    if let Some(act) = domain.engine.core().run_act(key, to, op, carrying) {
+        domain.work.push(Work::Engine(In::Hosting(act)));
     }
 }
 

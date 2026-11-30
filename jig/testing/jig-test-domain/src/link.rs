@@ -98,7 +98,7 @@ pub(super) enum Work {
         number: u16,
     },
     Timer(core::Timer),
-    Core(core::Event),
+    CoreForTest(crate::test_support::CoreEvent),
     Engine(In),
     EngineOutputs(Queue<core::engine::Out>),
     ResumeFleet,

@@ -331,7 +331,7 @@ fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
             wake: Some(tasks::WakePolicy::DEFAULT),
         })
         .collect();
-    world.send(root::Event::Core(core::Event::run_act(
+    world.send(root::Event::CoreForTest(core::Event::run_act(
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(8120)),
         1,
@@ -561,7 +561,7 @@ impl ScenarioApplication for Ops {
             }
             Action::RunAmend => {
                 let (task, attempt) = parent(world);
-                world.send(root::Event::Core(core::Event::run_act(
+                world.send(root::Event::CoreForTest(core::Event::run_act(
                     core::CallKey { task, attempt, completion: 2, position: 0 },
                     ReplyTo::new(Token::new(8002)),
                     1,
@@ -863,10 +863,7 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
         | root::Output::Application { .. }
         | root::Output::Commit { .. }
         | root::Output::ConnectorLoad(_)
-        | root::Output::CoreLoad(_)
         | root::Output::Store(_)
-        | root::Output::Core(_)
-        | root::Output::Now(_)
         | root::Output::Party(_)
         | root::Output::PartyNow(_)
         | root::Output::Account(_)

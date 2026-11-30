@@ -939,7 +939,6 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::Connector(..)
             | Work::EngineStore(_)
             | Work::RepairFindings { .. }
-            | Work::Fleet(_)
             | Work::Forge(_)
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)
@@ -1789,21 +1788,19 @@ fn watch_change(domain: &mut Domain, env: &Env<Limits>, row: &forge::ChangeRow) 
     }
 }
 
-/// A release of the account for a goal's making reads its branch again (domain/forge/branches.md, 1).
-/// Capture the source before jig restores the held phase; failed releases change nothing.
-pub(crate) fn step_core(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    event: jig_domain_core::Event,
-) -> Queue<jig_domain_core::engine::Out> {
-    step_engine(domain, env, jig_domain_core::engine::In::Core(event))
-}
-
 pub(super) fn step_engine(
     domain: &mut Domain,
     env: &Env<Limits>,
     input: jig_domain_core::engine::In,
 ) -> Queue<jig_domain_core::engine::Out> {
+    let makings = waiting_makings(domain, env);
+    let requests = crate::engine::step(&mut domain.engine, env, input);
+    retry_makings(domain, makings);
+    requests
+}
+
+/// Capture the source before jig restores a held making; failed releases change nothing.
+pub(crate) fn waiting_makings(domain: &Domain, env: &Env<Limits>) -> List<u64> {
     let mut makings = List::with_capacity(env.limits.forge.holds);
     for task in &domain.forge.making_retry_candidates() {
         let Some(row) = domain.engine.core().tasks.task(*task) else { continue };
@@ -1811,7 +1808,10 @@ pub(super) fn step_engine(
             makings.push(*task).expect("goal makings bounded by holds");
         }
     }
-    let requests = crate::engine::step(&mut domain.engine, env, input);
+    makings
+}
+
+pub(crate) fn retry_makings(domain: &mut Domain, makings: List<u64>) {
     // Released or lifted, a passed-over making is asked again in its place
     // (temper/docs/design/domain/forge/room.md, 3).
     for task in makings.into_boxed() {
@@ -1821,7 +1821,6 @@ pub(super) fn step_engine(
             domain.work.push(Work::Forge(forge::Event::RetryGoalBranch { task }));
         }
     }
-    requests
 }
 
 /// Project a task revision before any merge judgement can read its reviews

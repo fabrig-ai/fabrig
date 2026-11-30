@@ -83,7 +83,7 @@ fn a_real_pending_review_survives_both_wire_translations() {
     use skein_lib::{Reader, ReplyTo};
     let mut world = World::new(Setup { seed: 6002, ..Setup::default() });
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
     })));

@@ -155,7 +155,7 @@ fn a_kept_delegate_restarts_then_wakes_and_finishes_after_its_dependency_is_done
     world.restart_with(configuration);
     // The surviving worker reconnects with its two live runs. Credentials are
     // lent anew after a cold restart, as in the core world's restart stories.
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {

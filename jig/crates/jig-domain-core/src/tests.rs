@@ -4883,3 +4883,14 @@ pub(crate) fn provider_setting(number: u32, name: &[u8], endpoint: u32) -> crate
         withdrawn: false,
     }
 }
+
+/// Take a core-owned event and collect the same ports as the engine's step.
+pub(crate) fn step_core_for_test(
+    engine: &mut crate::engine::Engine,
+    env: &Env<Limits>,
+    event: Event,
+    out: &mut Queue<crate::engine::Out>,
+) {
+    let requests = step(engine.core_mut(), env, event);
+    crate::engine::append(engine, env, requests, out);
+}

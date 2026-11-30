@@ -342,7 +342,7 @@ fn wait_for_dependency(
     let mut amendment = unchanged(b"wait for prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));
     let before = world.store.rows.clone();
-    let mut event = root::Event::Core(core::Event::run_act(
+    let mut event = root::Event::CoreForTest(core::Event::run_act(
         core::CallKey { task: parent.0, attempt: parent.1, completion: 99, position: 0 },
         ReplyTo::new(Token::new(9199)),
         1,

@@ -50,7 +50,7 @@ fn an_undeclared_default_speed_is_refused_as_shape_across_the_wire() {
     let mut world = World::new(setup);
     assert!(world.domain.ready(), "start: {:?}", world.domain.start_failure());
     let owner = world.sign_in.expect("owner sign-in");
-    world.send(root::Event::Core(core::Event::People(p::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(p::Event::Roles {
         project: 0,
         holdings: Box::new([p::Holding { person: 1, role: p::Role::Owner }]),
     })));

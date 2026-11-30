@@ -1549,7 +1549,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
         ),
         (2, escalation.clone()),
     ] {
-        engine::step(&mut engine, &env, In::Core(point_ask(key, ask)), &mut out);
+        step_core_for_test(&mut engine, &env, point_ask(key, ask), &mut out);
     }
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held ended person task load")
@@ -1560,7 +1560,7 @@ fn person_task_and_escalation_gets_share_the_engine_load_room() {
     let missing = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown));
     assert_point_reply(&mut out, missing.clone());
     engine.core_mut().reclaim();
-    engine::step(&mut engine, &env, In::Core(point_ask(3, escalation)), &mut out);
+    step_core_for_test(&mut engine, &env, point_ask(3, escalation), &mut out);
     let Some(Out::Held(Peer::Store(engine_store::Out::Load { load, range }))) = out.pop() else {
         panic!("held escalation decision load")
     };
@@ -1599,8 +1599,8 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Out>, expected: people::Rep
         match output {
             Out::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Out::Held(_) => panic!("answer {expected:?} must not issue another load"),
-            Out::Write(_) | Out::Core(Request::Held(_) | Request::Now(_) | Request::Ask { .. }) | Out::Ask(..) => {}
-            Out::Now(_) | Out::Core(Request::Write(_)) => panic!("only port writes and no start are driven"),
+            Out::Write(_) | Out::Ask(..) => {}
+            Out::Now(_) => panic!("only port writes and no start are driven"),
         }
     }
     assert_eq!(replies.as_slice(), [expected]);

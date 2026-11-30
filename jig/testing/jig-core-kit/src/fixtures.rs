@@ -376,7 +376,7 @@ pub fn second_party(world: &mut crate::world::World, subject: &[u8], role: jig_d
     };
     holdings.retain(|holding| holding.person != person);
     holdings.push(people::Holding { person, role });
-    world.send(jig_test_domain::Event::Core(jig_domain_core::Event::People(people::Event::Roles {
+    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: holdings.into_boxed_slice(),
     })));

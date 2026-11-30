@@ -432,7 +432,8 @@ impl World {
         op: jig_domain_contract::ops::Op,
         carrying: Option<core::Carrying>,
     ) -> root::Event {
-        root::Event::Core(self.domain.core().run_act(key, to, op, carrying).expect("fixture run task"))
+        let project = self.domain.core().tasks.task(key.task).expect("fixture run task").project;
+        root::Event::CoreForTest(core::Event::run_act(key, to, project, op, carrying))
     }
 
     pub fn send(&mut self, event: root::Event) {
@@ -561,8 +562,7 @@ impl World {
                         )
                         | root::Event::StartPageRefused { .. }
                         | root::Event::Engine(
-                            core::engine::In::Core(_)
-                                | core::engine::In::Store(_)
+                            core::engine::In::Store(_)
                                 | core::engine::In::Connector(..)
                                 | core::engine::In::Host(..)
                                 | core::engine::In::Hosting(_)
@@ -652,9 +652,7 @@ impl World {
                         }
                     }
 
-                    value @ (root::Request::Party(_) | root::Request::Now(_) | root::Request::Account(_))
-                        if self.manual =>
-                    {
+                    value @ (root::Request::Party(_) | root::Request::Account(_)) if self.manual => {
                         self.released.push(value);
                     }
                     root::Request::Staged(ask) => {
@@ -726,8 +724,7 @@ impl World {
                     root::Request::Workers(_)
                     | root::Request::StoreCatalogue { .. }
                     | root::Request::ClientsCatalogue { .. }
-                    | root::Request::ApplicationNow(_)
-                    | root::Request::Now(_) => {}
+                    | root::Request::ApplicationNow(_) => {}
                     root::Request::Busy { event } => self.busy_events.push(*event),
                     root::Request::Stop => {
                         self.stopped = true;
@@ -1104,7 +1101,7 @@ impl World {
         {
             return;
         }
-        self.send(root::Event::Core(core::Event::Tasks(tasks::Event::Subscribe {
+        self.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
             reads_project: false,
             reply_to: ReplyTo::new(Token::new(subscription)),
             task,

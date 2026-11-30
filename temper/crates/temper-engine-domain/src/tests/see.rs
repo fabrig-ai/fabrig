@@ -349,7 +349,7 @@ fn person_now(
         key,
         answer: Box::new(answer),
     }))));
-    crate::route::route_core_requests(domain, env, decision, out);
+    crate::tests::route_requests_for_test(domain, env, decision, out);
 }
 
 fn delivered(
@@ -509,7 +509,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
                     },
                 )),
             });
-            crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+            crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
             if line == "change 99" {
                 assert!(expected_document.is_none());
                 SeeAnswer::NotRead(SeeNotRead::Unknown)

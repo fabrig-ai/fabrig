@@ -219,7 +219,7 @@ pub(super) fn propose(
     against: u32,
     items: Box<[settings::Item]>,
 ) -> people::Reply {
-    world.send(root::Event::Core({
+    world.send(root::Event::CoreForTest({
         let change =
             Box::new(settings::Proposed { against, items, reason: b"Please review these settings".as_slice().into() });
         core::Event::Act {
@@ -295,7 +295,7 @@ pub(super) fn party(world: &mut World, subject: &[u8], role: Option<(u32, people
         };
         let mut holdings = holdings.to_vec();
         holdings.push(people::Holding { person, role });
-        world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+        world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
             project,
             holdings: holdings.into_boxed_slice(),
         })));
@@ -471,7 +471,7 @@ pub(super) fn settings_run_with_limits(
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -616,7 +616,6 @@ impl RequestWorld {
                     | root::Request::Deliver(_)
                     | root::Request::Party(_)
                     | root::Request::Account(_)
-                    | root::Request::Now(_)
                     | root::Request::Assemble(_)
                     | root::Request::ApplicationNow(_) => {}
                     other @ (root::Request::Stop | root::Request::Busy { .. } | root::Request::Staged(_)) => {
@@ -773,7 +772,7 @@ fn ask_event(signed: u64, key: [u8; 16], ask: jig_domain_people::PartyIntent) ->
 }
 
 fn change_event(signed: u64, key: [u8; 16], against: u32, items: Box<[settings::Item]>) -> root::Event {
-    root::Event::Core({
+    root::Event::CoreForTest({
         let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
         core::Event::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(

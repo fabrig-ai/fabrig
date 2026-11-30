@@ -1173,7 +1173,6 @@ impl World {
                 panic!("unexpected walking delivery {delivery:?}")
             }
             Delivery::Resume(_)
-            | Delivery::Fleet(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::MoveStanding { .. }

@@ -179,7 +179,6 @@ pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::
         | root::Delivery::Application { .. }
         | root::Delivery::Projection { .. }
         | root::Delivery::Message { .. }
-        | root::Delivery::Core(_)
         | root::Delivery::Party(_)
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::Assigned { .. }

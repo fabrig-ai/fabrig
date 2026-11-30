@@ -88,14 +88,14 @@ impl Judge {
                 let source =
                     SourceName::new(if self.case == Case::Missing { b"absent" } else { b"alice" }).ok_or("source")?;
                 if self.store.applied > 0 && self.phase == Phase::New {
-                    engine.scripted_inputs().push(jig_test_domain::Event::Core(jig_domain_core::Event::Fleet(
+                    engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(
                         jig_domain_fleet::Event::Sources { sources: Box::new([source]) },
                     )));
                     self.phase = Phase::Sources;
                 }
                 if ready && self.phase == Phase::Sources && self.case == Case::Ordered {
                     self.observed = host.wire.frames.len();
-                    engine.scripted_inputs().push(jig_test_domain::Event::Core(jig_domain_core::Event::Fleet(
+                    engine.scripted_inputs().push(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(
                         jig_domain_fleet::Event::SignOut {
                             to: skein_lib::ReplyTo::new(Token::new(700)),
                             channel: Token::new(1),
