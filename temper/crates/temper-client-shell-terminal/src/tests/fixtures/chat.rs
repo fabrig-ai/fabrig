@@ -327,7 +327,11 @@ fn first_run_words(
                         read,
                         result: jig_client::Readout::Family {
                             family: wire::FORGE,
-                            record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: None })),
+                            record: Some(wire::setting_answer(&w::SettingAnswer {
+                                files: List::with_capacity(0),
+                                revision: None,
+                                value: None,
+                            })),
                         },
                     })
                 } else {
@@ -443,6 +447,7 @@ fn settings_ways() -> Box<[u8]> {
         own: path,
         words: None,
         may_change: true,
+        files: List::with_capacity(0),
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
 }

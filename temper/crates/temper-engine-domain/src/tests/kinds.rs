@@ -900,7 +900,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                 read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone()),
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
-                    answer: crate::ForgeReadAnswer::Setting { value: expected, revision: None }
+                    answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: expected, revision: None }
                 }
             );
         }
@@ -914,7 +914,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
             ),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { value: None, revision: None }
+                answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: None, revision: None }
             }
         );
     }
@@ -961,6 +961,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             Delivery::ForgeRead {
                 reply: READ_REPLY,
                 answer: crate::ForgeReadAnswer::Setting {
+                    files: Box::default(),
                     value: if has_value { Some(Box::new(ways(0))) } else { None },
                     revision: Some(revision),
                 },
@@ -1016,7 +1017,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             read_forge(domain, &env, sign_in, ApplicationScope::Project(PROJECT), query.clone()),
             Delivery::ForgeRead {
                 reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting { value: expected, revision }
+                answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: expected, revision }
             }
         );
         domain.reclaim();
@@ -1263,7 +1264,11 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
         out.pop(),
         Some(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
             reply: READ_REPLY,
-            answer: crate::ForgeReadAnswer::Setting { value: Some(Box::new(rule(false))), revision: None },
+            answer: crate::ForgeReadAnswer::Setting {
+                files: Box::default(),
+                value: Some(Box::new(rule(false))),
+                revision: None
+            },
         })))
     );
     assert!(out.is_empty());
@@ -1402,7 +1407,7 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                 let expected = if good {
                     Delivery::ForgeRead {
                         reply: READ_REPLY,
-                        answer: crate::ForgeReadAnswer::Setting { value: read_value, revision },
+                        answer: crate::ForgeReadAnswer::Setting { files: Box::default(), value: read_value, revision },
                     }
                 } else {
                     Delivery::Read { reply: READ_REPLY, answer: Answer::None(Why::Unknown) }
@@ -1847,6 +1852,7 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
                 Delivery::ForgeRead {
                     reply: READ_REPLY,
                     answer: crate::ForgeReadAnswer::Setting {
+                        files: Box::default(),
                         value: Some(Box::new(settings::SizedValue {
                             value: settings::Value::Follow(expected.clone()),
                             size,
@@ -2307,6 +2313,33 @@ fn gates_root(
         forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut out);
     }
     (domain, env)
+}
+
+#[test]
+fn only_current_project_landing_and_gates_reads_carry_the_ways_files() {
+    use jig_domain_people::{ApplicationScope, Role};
+    let (mut domain, env) = ready_reader(
+        crate::route::ways::tests::file_root(),
+        Some(Role::Owner),
+        jig_domain_people::DEPLOYMENT,
+        jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+    );
+    crate::route::ways::tests::file_rows_fixture(&mut domain, &env);
+    let expected = crate::route::ways::document(&domain, PROJECT, 1).files;
+    assert_eq!(expected.len(), 3);
+    for kind in [4, 5, 7] {
+        let answer = read_forge(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            ApplicationScope::Deployment,
+            crate::ForgeRead::Setting { kind, scope: PROJECT, number: 1 },
+        );
+        let Delivery::ForgeRead { answer: crate::ForgeReadAnswer::Setting { files, .. }, .. } = answer else {
+            panic!("project setting read: {answer:?}")
+        };
+        assert_eq!(files.as_ref(), if kind == 7 { &[] } else { expected.as_ref() }, "kind {kind}");
+    }
 }
 
 fn gates_item(edit: application::Edit) -> application::Item {

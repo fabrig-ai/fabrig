@@ -115,7 +115,11 @@ fn fixture(
                 .unwrap(),
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+        let bytes = wire::setting_answer(&w::SettingAnswer {
+            files: List::with_capacity(0),
+            revision: None,
+            value: Some(writer.finish()),
+        });
         up(
             &mut root,
             Up::ReadDone {
@@ -144,7 +148,7 @@ fn fixture(
             }
             None => None,
         };
-        let answer = wire::setting_answer(&w::SettingAnswer { revision: None, value });
+        let answer = wire::setting_answer(&w::SettingAnswer { files: List::with_capacity(0), revision: None, value });
         up(
             &mut root,
             Up::ReadDone {
@@ -213,6 +217,7 @@ fn deliver_ways(root: &mut Domain, watch: Token, current: Option<u32>, rows: Lis
         current,
         own: path,
         may_change: false,
+        files: List::with_capacity(0),
     };
     up(
         root,

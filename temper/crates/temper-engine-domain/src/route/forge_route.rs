@@ -5430,6 +5430,9 @@ fn outputs_judging(
                 if let forge::Stored::Milestone(row) = &record {
                     super::parts::marked(domain, row.task);
                 }
+                if let forge::Stored::RepositoryRevision(row) = &record {
+                    super::ways::mark(domain, row.project);
+                }
                 // Both opening and finding a pull save the change with its number.
                 if let forge::Stored::ChangeHot(hot) = &record
                     && let Some(mut row) = domain.forge.change(hot.task).cloned()

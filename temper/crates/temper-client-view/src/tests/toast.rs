@@ -449,5 +449,6 @@ fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
         current: if kept { Some(0) } else { None },
         own: path,
         may_change: true,
+        files: List::with_capacity(0),
     }
 }

@@ -498,6 +498,12 @@ pub fn edit_word(edit: &c::RevisionItemEdit) -> &'static [u8] {
 }
 pub fn encode(value: &c::ReadValue, out: &mut Encoder) {
     out.object_start();
+    encode_fields(value, out);
+    out.object_end();
+}
+
+/// Encode a settings document inside an open object, so a host may append read-only details.
+pub fn encode_fields(value: &c::ReadValue, out: &mut Encoder) {
     match value {
         c::ReadValue::Settings(document) => encode_inventory(document, out),
         c::ReadValue::Setting(document) => {
@@ -560,7 +566,6 @@ pub fn encode(value: &c::ReadValue, out: &mut Encoder) {
             out.boolean(page.forgotten);
         }
     }
-    out.object_end();
 }
 /// Word a fault with the setting's kind and number (jig/docs/design/domain/engine/settings.md, 1).
 pub fn setting_fault(setting: c::Setting, fault: c::SettingFault, out: &mut Text) {

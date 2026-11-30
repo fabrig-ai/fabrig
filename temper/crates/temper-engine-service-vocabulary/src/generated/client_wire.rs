@@ -1386,6 +1386,40 @@ pub fn full_table_to_record(value: &temper_engine_domain_forge::FullTable) -> te
 }
 
 #[must_use]
+pub fn file_state_to_record(value: &temper_engine_domain::ways::FileState) -> temper_client_protocol_wire::v1::FileState {
+    match value {
+        temper_engine_domain::ways::FileState::Unread => temper_client_protocol_wire::v1::FileState::Unread,
+        temper_engine_domain::ways::FileState::Absent(held) => temper_client_protocol_wire::v1::FileState::Absent(crate::family::file_revision_to_record(held)),
+        temper_engine_domain::ways::FileState::Held(held) => temper_client_protocol_wire::v1::FileState::Held(crate::family::file_revision_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn repository_file_to_record(value: &temper_engine_domain::ways::RepositoryFile) -> temper_client_protocol_wire::v1::RepositoryFile {
+    let temper_engine_domain::ways::RepositoryFile { forge: field_000000, repository: field_000001, name: field_000002, stored: field_000003, taken: field_000004, refused: field_000005 } = value;
+    temper_client_protocol_wire::v1::RepositoryFile {
+        forge: *field_000000,
+        repository: *field_000001,
+        name: field_000002.clone(),
+        stored: file_state_to_record(field_000003),
+        taken: match field_000004 {
+            Some(item) => {
+                let converted = crate::family::file_revision_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        refused: match field_000005 {
+            Some(item) => {
+                let converted = crate::family::file_refusal_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn actor_to_record(value: &temper_engine_domain::ways::Actor) -> temper_client_protocol_wire::v1::Actor {
     match value {
         temper_engine_domain::ways::Actor::Person => temper_client_protocol_wire::v1::Actor::Person,
@@ -1554,7 +1588,7 @@ pub fn path_rules_to_record(value: &temper_engine_domain::ways::PathRules) -> Re
 }
 
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         ways: {
@@ -1583,7 +1617,17 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             None => None,
         },
         rules: path_rules_to_record(field_000005)?,
-        may_change: *field_000006
+        may_change: *field_000006,
+        files: {
+            let source = field_000007;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = repository_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
     })
 }
 

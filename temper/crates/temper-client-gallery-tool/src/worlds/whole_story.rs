@@ -580,7 +580,11 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
                             .expect("ways size"),
                         );
                         ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("ways bytes");
-                        Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) }))
+                        Some(wire::setting_answer(&w::SettingAnswer {
+                            files: List::with_capacity(0),
+                            revision: None,
+                            value: Some(writer.finish()),
+                        }))
                     }
                     _ => None,
                 };

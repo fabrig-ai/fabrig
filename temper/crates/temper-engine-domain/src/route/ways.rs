@@ -137,4 +137,4 @@ pub(crate) fn erased(domain: &mut Domain, key: &forge::Key) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

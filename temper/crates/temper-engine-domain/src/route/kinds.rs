@@ -680,6 +680,11 @@ pub(super) fn read(
                             None => None,
                         },
                         revision,
+                        files: if scope != 0 && (kind == 4 || kind == 5) {
+                            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
+                        } else {
+                            Box::default()
+                        },
                     }
                 }
                 crate::ForgeRead::RevisionSetting { .. } => unreachable!("revision reads load their metadata"),
@@ -903,7 +908,7 @@ pub(super) fn revision_answer(
             ),
             jig_domain_core::reads::RevisionAnswer::Unknown
             | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None }
+                crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() }
             }
         },
         _ => {
@@ -922,7 +927,7 @@ fn revision_value(
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
     if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting { value: None, revision: None };
+        return crate::ForgeReadAnswer::Setting { value: None, revision: None, files: Box::default() };
     }
     let mut value = None;
     for item in &record.applications {
@@ -935,7 +940,7 @@ fn revision_value(
             break;
         }
     }
-    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number) }
+    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number), files: Box::default() }
 }
 
 fn history_begin(

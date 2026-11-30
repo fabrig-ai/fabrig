@@ -1723,7 +1723,11 @@ fn stop_fixture(
                 .unwrap(),
         );
         record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+        let bytes = wire::setting_answer(&w::SettingAnswer {
+            files: List::with_capacity(0),
+            revision: None,
+            value: Some(writer.finish()),
+        });
         super::welcome::up(
             &mut root,
             jig_client::Up::ReadDone {
@@ -1847,7 +1851,11 @@ fn stop_show_elsewhere(root: &mut crate::Domain) {
         usize::try_from(classes.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings")).unwrap(),
     );
     classes.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-    let record = wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) });
+    let record = wire::setting_answer(&w::SettingAnswer {
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(writer.finish()),
+    });
     ways::told(
         &mut root.forge,
         Time::ZERO,

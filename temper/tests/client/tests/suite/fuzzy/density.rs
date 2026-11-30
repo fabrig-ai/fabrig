@@ -403,7 +403,11 @@ impl World {
             value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("bounded density fixture");
             return Some(Readout::Family {
                 family: wire::FORGE,
-                record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) })),
+                record: Some(wire::setting_answer(&w::SettingAnswer {
+                    files: List::with_capacity(0),
+                    revision: None,
+                    value: Some(writer.finish()),
+                })),
             });
         }
         None

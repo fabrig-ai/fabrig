@@ -216,6 +216,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             current: case.current,
             own: path(false),
             may_change: case.may_change,
+            files: List::with_capacity(0),
         };
         up(
             &mut root,
@@ -899,6 +900,7 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 own: path(false),
                 words: None,
                 may_change: false,
+                files: List::with_capacity(0),
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
             };
             up(
@@ -1145,6 +1147,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
         own: path,
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: false,
+        files: List::with_capacity(0),
     };
     up(
         &mut root,
