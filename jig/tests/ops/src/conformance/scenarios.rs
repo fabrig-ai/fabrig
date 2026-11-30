@@ -6,9 +6,9 @@ use jig_conformance::{
     Application, Clock, Harness, Input,
     referee::{Promise, Violation},
 };
-use jig_domain_contract::ops;
+use jig_domain_contract::{ops, requests::ApplicationScope};
 use jig_domain_core::engine::application;
-use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::engine::host::{Assemble, Hosting};
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -299,6 +299,14 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
         proposal: proposal.then(|| b"on-call decides".as_slice().into()),
     });
 }
+fn run_act(call: core::CallKey, reply: ReplyTo, project: u32, op: ops::Op) -> root::Event {
+    root::Event::Engine(core::engine::In::Hosting(Hosting::Act {
+        act: Box::new(ops::Act::one(ops::Actor::Run { call, reply }, ApplicationScope::Project(project), op)),
+        carrying: None,
+        models: Box::new([]),
+    }))
+}
+
 fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
     let (task, attempt) = parent(world);
     let mut authority = row(world, task).authority.clone();
@@ -331,13 +339,12 @@ fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
             wake: Some(tasks::WakePolicy::DEFAULT),
         })
         .collect();
-    world.send(root::Event::CoreForTest(core::Event::run_act(
+    world.send(run_act(
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(8120)),
         1,
         ops::Op::Create { batch: ops::Batch::Tasks(batch) },
-        None,
-    )));
+    ));
     world.drain()?;
     let children = match state(world).parts.last() {
         Some(core::CallPart::Delegated(members)) => members.iter().map(|member| member.task).collect(),
@@ -561,7 +568,7 @@ impl ScenarioApplication for Ops {
             }
             Action::RunAmend => {
                 let (task, attempt) = parent(world);
-                world.send(root::Event::CoreForTest(core::Event::run_act(
+                world.send(run_act(
                     core::CallKey { task, attempt, completion: 2, position: 0 },
                     ReplyTo::new(Token::new(8002)),
                     1,
@@ -582,8 +589,7 @@ impl ScenarioApplication for Ops {
                             keep_parameters: false,
                         },
                     },
-                    None,
-                )));
+                ));
             }
             Action::Conversation { forgettable } => {
                 let mut member = jig_test_profile::fixtures::conversation_member(forgettable);

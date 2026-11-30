@@ -11,7 +11,7 @@ pub use jig_domain_link::Class;
 pub fn class(event: &Event) -> Class {
     match event {
         Event::Party(input) => Class::of(input.new_work()),
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         Event::CoreForTest(event) => Class::of(event.new_work()),
         Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
@@ -181,7 +181,7 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
             };
             (Event::Infrastructure(infrastructure::Event::System(settle)), rest)
         }
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         Event::CoreForTest(_) => unreachable!("a test event is not mixed"),
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }

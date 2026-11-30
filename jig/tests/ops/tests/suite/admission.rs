@@ -1,9 +1,11 @@
 //! Admitted continuations and mixed facts at the root's watermark (domain/root.md, 3).
+use jig_domain_contract::{self as contract, Up, topics};
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
+use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infra;
 use jig_ops_domain_observability as obs;
 use jig_ops_world::direct::Driver;
@@ -215,14 +217,18 @@ fn admitted_work_is_taken_at_the_watermark() {
 fn a_health_fact_settles_under_load_and_its_news_waits() {
     let mut driver = Driver::started(SEED);
     driver.chat();
-    driver.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::SubscribeTopic {
-        reply_to: ReplyTo::new(FIRST),
-        task: CHAT,
-        subscription: tasks::Subscription {
-            number: 1,
-            kind: tasks::SubscriptionKind::Topic { connector: 1, topic: 1 },
-        },
-    })));
+    let connector = number(Connector::Observability);
+    driver.send(root::Event::Engine(core::engine::In::Connector(
+        contract::Connector(connector),
+        Up::Topics(topics::Up::Subscribe {
+            reply: ReplyTo::new(FIRST),
+            task: CHAT,
+            subscription: tasks::Subscription {
+                number: 1,
+                kind: tasks::SubscriptionKind::Topic { connector, topic: 1 },
+            },
+        }),
+    )));
     driver.send(root::Event::Observability(obs::Event::Subscribe {
         task: CHAT,
         topic: obs::Topic::Health(jig_ops_world::service()),

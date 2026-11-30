@@ -24,7 +24,7 @@ pub(crate) fn work(
 ) {
     match item {
         Work::Event(event) => event_in(domain, env, decision, event, work),
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         Work::CoreForTest(event) => {
             let mut out = Queue::uncapped();
             crate::test_support::step_core_for_test(&mut domain.engine, &env.with(env.limits.core), event, &mut out);
@@ -128,7 +128,7 @@ fn event_in(
             held(decision, Output::Party(party::Out::PublicRead { reply, answer: core::PublicAnswer::Busy }));
         }
         Event::Party(input) => work.push(Work::Engine(In::Party(input))),
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         Event::CoreForTest(_) => unreachable!("test events enter through the test decision"),
         Event::Engine(input) => work.push(Work::Engine(input)),
         Event::Infrastructure(event) => work.push(Work::Infrastructure(event)),

@@ -19,9 +19,10 @@ use crate::worker::Worker;
 use jig_conformance::referee as r;
 use jig_conformance::{Application, Clock, Input, Output, core::peers};
 use jig_domain_accounts as accounts;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_core::engine::application as application_port;
-use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::engine::host::{Assemble, Hosting};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_ops_domain as root;
@@ -387,8 +388,11 @@ impl Application for Ops {
         outputs
     }
     fn inbound(peers: &mut Peers, store: &Store, clock: Clock, event: &mut root::Event) -> Result<(), r::Violation> {
-        if let root::Event::CoreForTest(event) = event {
-            peers.observer.inbound(|| observations::core_store(store), clock.now, event).map_err(finding)?;
+        if let root::Event::Engine(core::engine::In::Hosting(Hosting::Act { act, .. })) = event
+            && let ops::Actor::Run { call, .. } = act.by
+            && let [op] = act.ops.as_slice()
+        {
+            peers.observer.run_act(|| observations::core_store(store), clock.now, call, op).map_err(finding)?;
         } else if let root::Event::Party(input) = event {
             peers.observer.inbound_party(|| observations::core_store(store), clock.now, input).map_err(finding)?;
         }

@@ -84,7 +84,7 @@ pub enum Event {
     /// A decoded party input.
     Party(core::engine::party::In),
     /// A direct core entrance used only by tests.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     CoreForTest(crate::test_support::CoreEvent),
     /// An input addressed to an engine port.
     Engine(core::engine::In),
