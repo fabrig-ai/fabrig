@@ -178,6 +178,10 @@ pub fn account(
         && read.readback_owed
     {
         append(&mut words, b"can't tell whether the forge read shows a write of temper's: its readback did not settle");
+    } else if why == change::Cause::Stalled
+        && let change::State::Red { merge, .. } = was.as_ref()
+    {
+        return Some(red_stall_words(limits.waits.step, merge));
     } else if why == change::Cause::Stalled {
         append(&mut words, b"no progress at ");
         append(&mut words, was.step_name());
@@ -201,6 +205,19 @@ pub fn account(
         return None;
     }
     Some(forge::text::fit(words.as_slice(), skein_lib::usize_of(tasks::HOLD_ACCOUNT_BYTES), b"..."))
+}
+
+pub(crate) fn red_stall_words(figure: skein_lib::Duration, merge: &[u8; 32]) -> Box<[u8]> {
+    let mut what = List::with_capacity(96);
+    append(&mut what, b"a run that passes the failures blamed on its merge ");
+    short_commit(&mut what, merge);
+    crate::waits::stalled_words(b"red", figure, what.as_slice(), None)
+}
+
+pub(crate) fn refused_train_stall_words(figure: skein_lib::Duration, number: u64, why: &[u8]) -> Box<[u8]> {
+    let make = skein_lib::Decimal::of(number);
+    let what = skein_lib::bytes::concat(&[b"landing ", make.as_bytes(), b"'s make, refused by jig"]);
+    crate::waits::stalled_words(b"ready", figure, &what, Some(why))
 }
 
 fn runner_stalled(state: &change::State, row: &forge::ChangeRow, limits: &Limits) -> bool {

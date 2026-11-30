@@ -1,7 +1,7 @@
 //! The table and reach records (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 use crate::{
-    Class, Classes, ITEMS, Item, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Reach, SETS, Subject, WORDS_BYTES,
-    generated::client_wire as maps,
+    Act, Class, Classes, ITEMS, Item, Kind, NAME_BYTES, PATTERN_BYTES, PATTERNS, PathSet, Reach, SETS, Subject,
+    WORDS_BYTES, generated::client_wire as maps,
 };
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -52,13 +52,14 @@ pub fn reach_record(reach: &Reach) -> v1::Reach {
 #[must_use]
 pub fn largest() -> Classes {
     let mut items = List::with_capacity(u32::try_from(ITEMS).expect("fixed item bound"));
-    for _ in 0..ITEMS {
+    for index in 0..ITEMS {
+        let (subject, act) = if index == 0 {
+            (Subject::Kind(Kind::Findings), Some(Act::Repair))
+        } else {
+            (Subject::Set(u8::try_from(SETS).expect("fixed set bound")), None)
+        };
         items
-            .push(Item {
-                subject: Subject::Set(u8::try_from(SETS).expect("fixed set bound")),
-                words: Box::new([u8::MAX; WORDS_BYTES]),
-                class: Class::AskAway,
-            })
+            .push(Item { subject, words: Box::new([u8::MAX; WORDS_BYTES]), class: Class::AskAway, act })
             .expect("bounded items");
     }
     let mut sets = List::with_capacity(u32::try_from(SETS).expect("fixed set bound"));

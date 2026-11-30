@@ -12,6 +12,7 @@ pub(super) fn record(number: u16, mode: Mode) -> ForgeRecord {
     ForgeRecord {
         person: None,
         git_program: None,
+        link_client: None,
         number,
         kind: Kind::Forgejo,
         mode,

@@ -2515,6 +2515,7 @@ impl World {
                     self.seen.push(other).expect("world output capacity");
                 }
                 other @ (top::Request::Bound { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::PlaygroundActs { .. }
                 | top::Request::ResetAct { .. }
@@ -2522,8 +2523,10 @@ impl World {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::ForgeKept(_)
                 | top::Request::ForgeGone { .. }
                 | top::Request::BoxGroup { .. }
@@ -2532,6 +2535,8 @@ impl World {
                 | top::Request::Connect { .. }
                 | top::Request::Replace { .. }
                 | top::Request::Reachable { .. }
+                | top::Request::LinkStart { .. }
+                | top::Request::LinkFinish { .. }
                 | top::Request::Install { .. }
                 | top::Request::Accept { .. }
                 | top::Request::Manifest { .. }
@@ -2543,6 +2548,7 @@ impl World {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::UnreadableAreas { .. }
                 | top::Request::CatchUpLanding { .. }
                 | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }
@@ -2876,6 +2882,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Application { token, .. } => top::Key::Application(*token),
         top::Stored::Writer(row) => top::Key::Writer(row.forge),
         top::Stored::Forge(row) => top::Key::Forge(row.number),
+        top::Stored::PersonLink(row) => top::Key::PersonLink { forge: row.forge, person: row.person },
         top::Stored::ForgeNumber { .. } => top::Key::ForgeNumber,
         top::Stored::Red(row) => top::Key::Red { goal: row.goal, key: row.key.clone() },
         top::Stored::RedNumber { .. } => top::Key::RedNumber,
@@ -2886,6 +2893,9 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PersonBrief(row) => top::Key::PersonBrief { party: row.party, project: row.project },
         top::Stored::ProjectFacts(row) => top::Key::ProjectFacts { project: row.project },
         top::Stored::DotTemperRevision(row) => top::Key::DotTemperRevision { project: row.project },
+        top::Stored::RepositoryRevision(row) => {
+            top::Key::RepositoryRevision { forge: row.repository.forge, repository: row.repository.repository }
+        }
         top::Stored::KeptDocuments(row) => top::Key::KeptDocuments { work: row.work },
         top::Stored::Documents(row) => top::Key::Documents { work: row.work },
         top::Stored::PendingDocumentsChange(row) => {
@@ -2894,6 +2904,7 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::PendingOfferDocuments(row) => {
             top::Key::PendingOfferDocuments { name: row.name.clone(), order: row.order }
         }
+        top::Stored::Escalation(row) => top::Key::Escalation { task: row.task },
         top::Stored::Device(row) => top::Key::Device { party: row.party, number: row.number },
         top::Stored::LandedDraft(row) => top::Key::LandedDraft { repository: row.repository, path: row.path.clone() },
         top::Stored::Away(row) => top::Key::Away { party: row.party, project: row.project },
@@ -3051,6 +3062,7 @@ mod records {
             let record = top::ForgeRecord {
                 person: None,
                 git_program: None,
+                link_client: None,
                 number,
                 kind: top::Kind::Forgejo,
                 mode: top::Mode::Managed,

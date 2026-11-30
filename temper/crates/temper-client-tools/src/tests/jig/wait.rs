@@ -400,6 +400,7 @@ fn a_wait_text_uses_the_subjects_read_form() {
         since: f::QUESTION_SINCE,
         bound: c::waits::Bound::None(c::Unbounded::Standing),
         hears: None,
+        deferral: None,
     };
     task.wait = Some(wait.clone());
     task.waits = skein_lib::List::with_capacity(1);

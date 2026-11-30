@@ -25,7 +25,9 @@ does for the client:
 - **The routes,** temper's beside jig's: a GitHub connect's browser
   steps, `GET /forges/N/github/manifest`, `redirect` and `setup`, N the
   forge's number, each the setup's host's run for the state its query
-  names (`../protocol/forge/README.md`, the setup's host). Their answers, their
+  names (`../protocol/forge/README.md`, the setup's host); and a person's
+  link's return, `GET /forges/N/link`, on a Forgejo
+  (`../domain/forge/adoption-person.md`, 4). Their answers, their
   headers, their `302`s and their refused pages are `forge/served.md`, 1's.
   The state is their only authenticator: 128 bits or more, good once,
   for its life (`setup.state_life_ms`), for that forge alone; they take no
@@ -101,6 +103,8 @@ does for the client:
   | `Connect { forge, how: ForgejoTokens }` | the bot's API token and git token, and the hooks' secret when given: `ApiToken`, `GitToken` and `WebhookSecret` in one bundle | `Check { forge }`: both tokens answer as one user, not a site admin, and on a kept forge as its kept user; on Done the run's `User` write kept, then the tokens and the secret under the forge's numbers, then `Origin`, its login kept as the record's bot, and the forge connects; every end erases the carried value (`../protocol/setup/README.md`, section 4); `forge` a kept connected Forgejo, not connected or stopped, or a new one, `connected` naming its addresses | connecting; then the watched row, connected as its login, or its last connect's line on a stop |
   | `Install { forge, back? }` | none | `Install`, GitHub alone; `back` held with the state | a link, the install page for a fresh state |
   | `Accept { forge, installation }` | none | `Accept` with no state, GitHub alone (`../protocol/setup/github.md`, 4) | accepted; forge refused, not found |
+  | `LinkClient { forge, client? }` | none | a deployment owner's: `client`, the client ID of the OAuth2 application an owner made on the forge for people's own links, kept in the forge's record, none clearing it; a kept Forgejo alone, never the fake one (`../domain/forge/adoption-person.md`, 4) | a link, the redirect address to register on that application, `PUBLIC/forges/N/link`; forge refused, its role, not found, not offered |
+  | `LinkAccount { forge, code? }` | none | a person's own link (`../domain/forge/adoption-person.md`, 4): without `code`, a start held for the person who asks, refused a service; with it, the evidence the code holds, if that person started it, made their link (2) | without `code`, a link, the forge's authorization address; with it, linked, naming the forge, the user, the login and the user it replaced or the party it took it from; forge refused, not a person, not found, not offered, no client ID, no web address, busy, an unknown code, temper's writer, full |
   | `Replace { forge }` | a new App key, one `Pasted` item; or a new API token, git token or both, and the hooks' secret when it changes | `Paste` with the kept App id, or `Check` against the kept user: it must answer as the forge's user; each new record is kept over the old, then the forge connects with them, the calls its old access began ending `Forbidden` (`../protocol/forge/engine.md`, 2) | connecting; then the watched row, connected, or its last connect's line on a stop, the forge as it was |
   | `Forget { forge }` | none | the admin's token erased; a managed forge becomes connected (`../protocol/credentials.md`) | forgotten |
   | `SetUp { forge }` | none | an owned forge, new, or kept and not set up, or whose set up failed, whose setup says `"start": "asked"`: the routing asks the box for the forge's group, `start FORGE` on its pipe (`../protocol/setup/box.md`, 1), refused "not under the box" without a pipe and "busy" while a group starts; at the box's `started`, its handover taken, then reconciled and connected (`../protocol/forge/engine.md`, 2) | setting up |

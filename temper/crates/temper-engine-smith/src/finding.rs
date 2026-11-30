@@ -6,14 +6,14 @@ use temper_engine_domain_forge as forge;
 
 pub(crate) const SPEC: Spec = Spec {
     name: b"finding",
-    description: b"File, hand, route, backlog or drop a finding; repair: numbers words; blame: number [commit] why; list: [state] [mine]; show: number.",
-    schema: br#"{"type":"object","properties":{"act":{"enum":["file","hand","route","backlog","drop","repair","blame","list","show"]},"kind":{"enum":["qa","flake","red","review","feedback"]},"severity":{"enum":["low","medium","high"]},"area":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"number":{"type":"integer"},"why":{"type":"string","description":"One line, 1 to 200 UTF-8 bytes."},"numbers":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"integer","minimum":1,"maximum":4294967295}},"words":{"type":"string","description":"1 to 4096 UTF-8 bytes."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"goal":{"type":"integer"},"reason":{"type":"string"},"state":{"type":"string"},"mine":{"type":"boolean"}},"required":["act"]}"#,
+    description: b"File, triage, repair or read findings. More: escalate and repair's answered; read_docs search \"finding\" on host-tools.",
+    schema: br#"{"type":"object","properties":{"act":{"enum":["file","hand","route","backlog","drop","repair","blame","escalate","list","show"]},"kind":{"enum":["qa","flake","red","review","feedback"]},"severity":{"enum":["low","medium","high"]},"area":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"number":{"type":"integer"},"why":{"type":"string","description":"One line, 1 to 200 UTF-8 bytes."},"numbers":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"integer","minimum":1,"maximum":4294967295}},"words":{"type":"string","description":"1 to 4096 UTF-8 bytes."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$"},"goal":{"type":"integer"},"reason":{"type":"string"},"state":{"type":"string"},"mine":{"type":"boolean"}},"required":["act"]}"#,
     effect: smith_domain_run::HostEffect::Write,
-    whole: Some(br#"{"type":"object","properties":{"act":{"enum":["file","hand","route","backlog","drop","repair","blame","list","show"],"description":"The act."},"kind":{"enum":["qa","flake","red","review","feedback"],"description":"Finding kind."},"severity":{"enum":["low","medium","high"],"description":"Severity."},"area":{"type":"string","description":"Area name."},"title":{"type":"string","description":"Finding title."},"body":{"type":"string","description":"Finding body."},"number":{"type":"integer","description":"Finding number."},"why":{"type":"string","description":"Why hand it or move blame: one line of 1 to 200 UTF-8 bytes."},"numbers":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"integer","minimum":1,"maximum":4294967295},"description":"Repair's 1 to 16 distinct finding numbers, oldest first as given."},"words":{"type":"string","description":"Repair's words: 1 to 4,096 UTF-8 bytes."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$","description":"Blame's landing: 40 or 64 lowercase hex digits; omit for none."},"goal":{"type":"integer","description":"Goal task."},"reason":{"type":"string","description":"Why drop it."},"state":{"type":"string","description":"State filter."},"mine":{"type":"boolean","description":"Only mine."}},"required":["act"]}"#),
+    whole: Some(br#"{"type":"object","properties":{"act":{"enum":["file","hand","route","backlog","drop","repair","blame","escalate","list","show"],"description":"The act."},"kind":{"enum":["qa","flake","red","review","feedback"],"description":"Finding kind."},"severity":{"enum":["low","medium","high"],"description":"Severity."},"area":{"type":"string","description":"Area name."},"title":{"type":"string","description":"Finding title."},"body":{"type":"string","description":"Finding body."},"number":{"type":"integer","description":"Finding number."},"why":{"type":"string","description":"Why hand it or move blame: one line of 1 to 200 UTF-8 bytes."},"numbers":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"type":"integer","minimum":1,"maximum":4294967295},"description":"For repair and escalate: 1 to 16 distinct finding numbers, oldest first."},"words":{"type":"string","description":"Repair's words: 1 to 4,096 UTF-8 bytes."},"answered":{"type":"integer","minimum":1,"description":"Optional for repair: the answered escalation number."},"question":{"type":"string","description":"Required for escalate: one line of 1 to 400 UTF-8 bytes."},"choices":{"type":"array","minItems":2,"maxItems":6,"items":{"type":"string"},"description":"Required for escalate: 2 to 6 choices, each one line of 1 to 120 UTF-8 bytes. Put the recommended choice first."},"context":{"type":"string","description":"Optional for escalate: 1 to 4,096 UTF-8 bytes; no line starts with Saw:, Choice:, Findings: or Group: plus a space."},"noun":{"type":"string","description":"Required for escalate: the group noun, one line of 1 to 64 UTF-8 bytes."},"phrase":{"type":"string","description":"Optional for escalate: the group phrase, one line of 1 to 180 UTF-8 bytes."},"repair":{"type":"integer","minimum":0,"maximum":5,"description":"Optional for escalate: zero-based index of the choice that starts a repair."},"because":{"enum":["class","decision"],"description":"Required for escalate: class if repair was refused by project classes; decision if asking for a person's judgment."},"commit":{"type":"string","pattern":"^([0-9a-f]{40}|[0-9a-f]{64})$","description":"Blame's landing: 40 or 64 lowercase hex digits; omit for none."},"goal":{"type":"integer","description":"Goal task."},"reason":{"type":"string","description":"Why drop it."},"state":{"type":"string","description":"State filter."},"mine":{"type":"boolean","description":"Only mine."}},"required":["act"]}"#),
     offer: crate::calls::Offer::Family(jig_domain_core::ToolFamilies::JIG.delegate),
 };
 
-#[expect(clippy::too_many_lines, reason = "the nine finding acts share one dispatch and member check")]
+#[expect(clippy::too_many_lines, reason = "the finding acts share one dispatch and member check")]
 pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
     let act = value.required(b"act")?.text(b"act")?;
     let fields: &[&[u8]] = match act.as_ref() {
@@ -22,10 +22,16 @@ pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
         b"route" => &[b"act", b"number", b"goal"],
         b"backlog" | b"show" => &[b"act", b"number"],
         b"drop" => &[b"act", b"number", b"reason"],
-        b"repair" => &[b"act", b"numbers", b"words"],
+        b"repair" => &[b"act", b"numbers", b"words", b"answered"],
+        b"escalate" => {
+            &[b"act", b"numbers", b"question", b"context", b"choices", b"noun", b"phrase", b"repair", b"because"]
+        }
         b"blame" => &[b"act", b"number", b"commit", b"why"],
         b"list" => &[b"act", b"state", b"mine"],
-        _ => return Err(Problem::Range(b"act: file, hand, route, backlog, drop, repair, blame, list or show")),
+        _ => {
+            const WORDS: &[u8] = b"act: file, hand, route, backlog, drop, repair, blame, escalate, list or show";
+            return Err(Problem::Range(WORDS));
+        }
     };
     let Value::Object(members) = value else { return Err(Problem::Type(b"finding")) };
     for (name, _) in members {
@@ -86,6 +92,7 @@ pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
             Ok(FindingCall::Triage { number: number(value)?, act: forge::Triage::Drop(reason) })
         }
         b"repair" => repair(value),
+        b"escalate" => escalate(value),
         b"blame" => {
             let landing = match value.field(b"commit")? {
                 Some(value) => Some(
@@ -119,9 +126,9 @@ pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
     }
 }
 mod render;
-pub(crate) use render::render;
+pub(crate) use render::{owner, render};
 
-fn repair(value: &Value) -> Result<FindingCall, Problem> {
+fn numbers(value: &Value) -> Result<(u32, Box<[u32]>), Problem> {
     let numbers = value.required(b"numbers")?.array(b"numbers")?;
     if numbers.is_empty() || numbers.len() > 16 {
         return Err(Problem::Range(b"numbers: 1 to 16 distinct finding numbers"));
@@ -136,11 +143,72 @@ fn repair(value: &Value) -> Result<FindingCall, Problem> {
     }
     let number = *checked.as_slice().first().expect("nonempty repair numbers");
     let more = checked.as_slice().get(1..).expect("first repair number").into();
+    Ok((number, more))
+}
+
+fn repair(value: &Value) -> Result<FindingCall, Problem> {
+    let (number, more) = numbers(value)?;
     let words = value.required(b"words")?.text(b"words")?;
     if words.is_empty() || !forge::findings::body_fits(&words) {
         return Err(Problem::Range(b"words: 1 to 4,096 UTF-8 bytes"));
     }
-    Ok(FindingCall::Triage { number, act: forge::Triage::Repair(forge::RepairAct { more, words }) })
+    let answered = match value.field(b"answered")? {
+        Some(value) => {
+            let number = value.number(b"answered")?;
+            if number == 0 {
+                return Err(Problem::Range(b"answered"));
+            }
+            Some(number)
+        }
+        None => None,
+    };
+    Ok(FindingCall::Triage { number, act: forge::Triage::Repair(forge::RepairAct { more, words, answered }) })
+}
+
+fn escalate(value: &Value) -> Result<FindingCall, Problem> {
+    let (number, more) = numbers(value)?;
+    let choices = value.required(b"choices")?.array(b"choices")?;
+    if !(2..=6).contains(&choices.len()) {
+        return Err(Problem::Range(b"choices"));
+    }
+    let mut checked = skein_lib::List::with_capacity(6);
+    for choice in choices {
+        checked.push(choice.text(b"choices")?).expect("bounded choices");
+    }
+    let repair = match value.field(b"repair")? {
+        Some(value) => {
+            let Ok(place) = u8::try_from(value.number(b"repair")?) else { return Err(Problem::Range(b"repair")) };
+            Some(place)
+        }
+        None => None,
+    };
+    let because = match value.required(b"because")?.text(b"because")?.as_ref() {
+        b"class" => forge::Because::Class,
+        b"decision" => forge::Because::Decision,
+        _ => return Err(Problem::Range(b"because: class or decision")),
+    };
+    let act = forge::EscalateAct {
+        more,
+        question: value.required(b"question")?.text(b"question")?,
+        context: escalation_optional(value, b"context")?,
+        choices: checked.into_boxed(),
+        noun: value.required(b"noun")?.text(b"noun")?,
+        phrase: escalation_optional(value, b"phrase")?,
+        repair,
+        because,
+    };
+    if let Some(member) = act.malformed(number) {
+        return Err(Problem::Range(member));
+    }
+    Ok(FindingCall::Triage { number, act: forge::Triage::Escalate(act) })
+}
+
+fn escalation_optional(value: &Value, name: &'static [u8]) -> Result<Box<[u8]>, Problem> {
+    match optional_text(value, name)? {
+        Some(words) if words.is_empty() => Err(Problem::Range(name)),
+        Some(words) => Ok(words),
+        None => Ok(Box::default()),
+    }
 }
 
 fn optional_text(value: &Value, name: &'static [u8]) -> Result<Option<Box<[u8]>>, Problem> {

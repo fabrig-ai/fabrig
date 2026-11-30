@@ -33,6 +33,7 @@ temper-engine-domain-forge-landing = { path = "../temper-engine-domain-forge-lan
 [dev-dependencies]
 jig-domain-people.workspace = true
 jig-domain-tasks.workspace = true
+skein-checks.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true
 temper-test-env.workspace = true

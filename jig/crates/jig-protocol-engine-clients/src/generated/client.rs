@@ -1029,6 +1029,10 @@ pub fn seen_through_to_record(value: &jig_domain_core_vocabulary::people::Seen) 
             task: *field_000000,
             through: *field_000001
         }),
+        jig_domain_core_vocabulary::people::Seen::Words { task: field_000000, through: field_000001 } => jig_client_protocol_wire::v44::SeenThrough::Words(jig_client_protocol_wire::v44::SeenWords {
+            task: *field_000000,
+            through: *field_000001
+        }),
     }
 }
 
@@ -1044,6 +1048,13 @@ pub fn seen_through_to_domain(record: jig_client_protocol_wire::v44::SeenThrough
         jig_client_protocol_wire::v44::SeenThrough::Conversation(held) => {
             let jig_client_protocol_wire::v44::SeenConversation { task: field_000000, through: field_000001 } = held;
             jig_domain_core_vocabulary::people::Seen::Conversation {
+                task: field_000000,
+                through: field_000001
+            }
+        },
+        jig_client_protocol_wire::v44::SeenThrough::Words(held) => {
+            let jig_client_protocol_wire::v44::SeenWords { task: field_000000, through: field_000001 } = held;
+            jig_domain_core_vocabulary::people::Seen::Words {
                 task: field_000000,
                 through: field_000001
             }
@@ -2761,6 +2772,31 @@ pub fn wait_bound_to_record(value: &jig_domain_core_vocabulary::waits::Bound) ->
 }
 
 #[must_use]
+pub fn wait_until_to_record(value: &jig_domain_core_vocabulary::tasks::DeferUntil) -> jig_client_protocol_wire::v44::WaitUntil {
+    match value {
+        jig_domain_core_vocabulary::tasks::DeferUntil::Answer { question: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Answer(jig_client_protocol_wire::v44::WaitUntilAnswer {
+            question: *field_000000
+        }),
+        jig_domain_core_vocabulary::tasks::DeferUntil::Task { task: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Task(jig_client_protocol_wire::v44::WaitUntilTask {
+            task: *field_000000
+        }),
+        jig_domain_core_vocabulary::tasks::DeferUntil::At { at: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::At(jig_client_protocol_wire::v44::WaitUntilAt {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn wait_deferral_to_record(value: &jig_domain_core_vocabulary::waits::WaitDeferral) -> jig_client_protocol_wire::v44::WaitDeferral {
+    let jig_domain_core_vocabulary::waits::WaitDeferral { until: field_000000, words: field_000001, since: field_000002 } = value;
+    jig_client_protocol_wire::v44::WaitDeferral {
+        until: wait_until_to_record(field_000000),
+        words: field_000001.clone(),
+        since: skein_codec::convert::wall_to_record(field_000002)
+    }
+}
+
+#[must_use]
 pub fn nearest_to_record(value: &jig_domain_core_vocabulary::waits::Nearest) -> jig_client_protocol_wire::v44::Nearest {
     let jig_domain_core_vocabulary::waits::Nearest { at: field_000000, then: field_000001, kind: field_000002 } = value;
     jig_client_protocol_wire::v44::Nearest {
@@ -2817,6 +2853,9 @@ pub fn inbox_object_to_record(value: &jig_domain_core_vocabulary::documents::Inb
         }),
         jig_domain_core_vocabulary::documents::InboxObject::Result { position: field_000000 } => jig_client_protocol_wire::v44::InboxObject::Result(jig_client_protocol_wire::v44::InboxObjectResult {
             position: *field_000000
+        }),
+        jig_domain_core_vocabulary::documents::InboxObject::Words { message: field_000000 } => jig_client_protocol_wire::v44::InboxObject::Words(jig_client_protocol_wire::v44::InboxObjectWords {
+            message: *field_000000
         }),
     }
 }
@@ -2884,12 +2923,13 @@ pub fn pool_ledger_to_record(value: &jig_domain_core_vocabulary::documents::Ledg
 
 #[must_use]
 pub fn needs_to_record(value: &jig_domain_core_vocabulary::people::Needs) -> jig_client_protocol_wire::v44::Needs {
-    let jig_domain_core_vocabulary::people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003 } = value;
+    let jig_domain_core_vocabulary::people::Needs { questions: field_000000, proposals: field_000001, escalations: field_000002, person_tasks: field_000003, words: field_000004 } = value;
     jig_client_protocol_wire::v44::Needs {
         questions: *field_000000,
         proposals: *field_000001,
         escalations: *field_000002,
-        person_tasks: *field_000003
+        person_tasks: *field_000003,
+        words: *field_000004
     }
 }
 

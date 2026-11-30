@@ -729,7 +729,7 @@ fn reply_counts_and_source_cut_survive_both_inbox_documents() {
             }))
         } else {
             contract::Delivery::Inbox(Box::new({
-                let counts = contract::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0 };
+                let counts = contract::Needs { proposals: 0, questions: 0, escalations: 0, person_tasks: 0, words: 0 };
                 crate::tests::documents::inbox(
                     entries,
                     counts
@@ -912,7 +912,7 @@ fn a_card_gone_from_the_rows_leaves_at_the_swap() {
         &mut out,
     );
     assert!(out.is_empty(), "{out:?}");
-    assert!(!root.pages().needs().held(fixtures::acts::QUESTION));
+    assert!(!root.pages().needs().held(crate::pages::needs::Subject::Object(fixtures::acts::QUESTION)));
 }
 #[test]
 fn overlapping_filtered_refreshes_show_the_newest_rows() {

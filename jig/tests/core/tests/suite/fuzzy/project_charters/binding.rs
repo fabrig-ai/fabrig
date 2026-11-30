@@ -252,7 +252,10 @@ fn random_project_sets_and_settings_bind_each_kind_of_creation_and_compose_its_r
                     core::CharterPart { on: tasks::Reasons::QUESTION, instructions: b"Not first.".as_slice().into() },
                 ]);
                 let revision = set.revision;
-                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Charters(set))));
+                world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Charters {
+                    set,
+                    followers: Box::new([]),
+                })));
                 let made = create(&mut world, making);
                 assert_ne!(
                     made,

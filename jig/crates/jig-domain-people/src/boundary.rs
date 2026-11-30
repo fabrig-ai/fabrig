@@ -69,6 +69,7 @@ pub struct Needs {
     pub proposals: u32,
     pub escalations: u32,
     pub person_tasks: u32,
+    pub words: u32,
 }
 
 /// Exact needs and unread updates capped at the configured count limit.

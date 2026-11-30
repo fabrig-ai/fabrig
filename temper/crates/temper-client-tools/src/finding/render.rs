@@ -87,7 +87,11 @@ fn row_text(project: u32, row: &w::FindingRow, out: &mut Text) {
         out.put(b" \xc2\xb7 cleared by ");
         clearing_text(cleared, out);
     }
-    out.put(b"\n");
+}
+fn tier_no_longer_run(tier: &[u8], out: &mut Text) {
+    out.put(b"tier ");
+    out.put(tier);
+    out.put(b", no longer run");
 }
 fn clearing_text(cleared: &w::FindingClearing, out: &mut Text) {
     out.put(&cleared.tier);
@@ -110,16 +114,25 @@ fn clearing_json(cleared: Option<&w::FindingClearing>, out: &mut Encoder) {
     }
 }
 fn list_text(findings: &w::Findings, out: &mut Text) {
+    if let Some(revision) = &findings.areas_from {
+        out.put(b"areas from .temper/areas.toml at ");
+        out.put(crate::settings::short_commit(&revision.commit));
+        out.put(b"\n");
+    }
     for area in &findings.areas {
         out.put(&area.name);
-        out.put(b" owner ");
-        owner(&area.owner, out);
-        out.put(b", held by ");
-        match &area.holder {
-            Some(value) => holder(value, out),
-            None => out.put(b"-"),
+        if let Some(value) = &area.owner {
+            out.put(b" owner ");
+            owner(value, out);
+            out.put(b", held by ");
+            match &area.holder {
+                Some(value) => holder(value, out),
+                None => out.put(b"-"),
+            }
+            out.put(b": ");
+        } else {
+            out.put(b" no owner: ");
         }
-        out.put(b": ");
         out.put(&area.words);
         out.put(b"\n");
     }
@@ -133,6 +146,13 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
     out.put(b"\n");
     for row in &findings.rows {
         row_text(findings.project, row, out);
+        if row.cleared.is_none()
+            && let Some(tier) = &row.no_longer_run
+        {
+            out.put(b" \xc2\xb7 ");
+            tier_no_longer_run(tier, out);
+        }
+        out.put(b"\n");
     }
     if findings.cut {
         out.put(b"[cut]\n");
@@ -140,7 +160,7 @@ fn list_text(findings: &w::Findings, out: &mut Text) {
 }
 fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     row_text(project, &detail.row, out);
-    out.put(b"filer: ");
+    out.put(b"\nfiler: ");
     match &detail.filer {
         w::Filer::Task(task) => {
             out.put(b"task ");
@@ -178,11 +198,21 @@ fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
         out.put(b" at ");
         jig::render::document::clock::minute(skein_lib::Wall::from_nanos(cleared.at), out);
         out.put(b"\n");
+    } else if let Some(tier) = &detail.row.no_longer_run {
+        tier_no_longer_run(tier, out);
+        out.put(b"\n");
     }
     out.put(b"\n");
     out.put(&detail.body);
     if !detail.body.ends_with(b"\n") {
         out.put(b"\n");
+    }
+    if !detail.outlook.is_empty() {
+        out.put(b"\n");
+        out.put(&detail.outlook);
+        if !detail.outlook.ends_with(b"\n") {
+            out.put(b"\n");
+        }
     }
 }
 fn strength(value: &w::BlameStrength) -> &'static [u8] {
@@ -311,14 +341,19 @@ fn act_word(act: &Act) -> &'static [u8] {
         Act::Backlog => b"backlog",
         Act::Drop => b"dropped",
         Act::Repair(_) => b"repaired",
+        Act::Escalate(_) => b"escalated",
         Act::Blame(_) => b"blamed",
         Act::List | Act::Show => unreachable!("act result"),
     }
 }
-fn acted_text(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, out: &mut Text) {
-    if let Act::Repair(more) = &pending.act {
-        out.put(b"repair goal ");
-        out.number(goal.expect("repair answer has its goal"));
+fn acted_text(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, out: &mut Text) {
+    if let Act::Repair(more) | Act::Escalate(more) = &pending.act {
+        if let Act::Escalate(_) = &pending.act {
+            out.put(b"escalation ");
+        } else {
+            out.put(b"repair goal ");
+        }
+        out.number(task.expect("checked triage answer has its task"));
         out.put(b" made for ");
         reference(pending.project, pending.number, out);
         for number in more {
@@ -348,11 +383,14 @@ fn acted_text(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, ou
     }
     out.put(b"\n");
 }
-pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, limits: &Limits) -> jig::Printed {
-    if let Act::Repair(_) = &pending.act
-        && goal.is_none()
-    {
-        return jig::render::failure(b"repair answer has no goal", pending.json, 1);
+pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, limits: &Limits) -> jig::Printed {
+    if task.is_none() {
+        if let Act::Repair(_) = &pending.act {
+            return jig::render::failure(b"repair answer has no goal", pending.json, 1);
+        }
+        if let Act::Escalate(_) = &pending.act {
+            return jig::render::failure(b"escalation answer has no task", pending.json, 1);
+        }
     }
     if pending.json {
         let bounds = skein_json::writer::Limits {
@@ -360,16 +398,16 @@ pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, goal: Option<u6
             length: u32::try_from(limits.tools.result_bytes).expect("output bound"),
         };
         let mut measure = Encoder::measure(&bounds);
-        acted_json(pending, held, goal, &mut measure);
+        acted_json(pending, held, task, &mut measure);
         let Ok(size) = measure.measured() else { return jig::render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        acted_json(pending, held, goal, &mut out);
+        acted_json(pending, held, task, &mut out);
         success(out.finish())
     } else {
         let mut measure = Text::measure();
-        acted_text(pending, held, goal, &mut measure);
+        acted_text(pending, held, task, &mut measure);
         let mut out = Text::writing_exact(measure);
-        acted_text(pending, held, goal, &mut out);
+        acted_text(pending, held, task, &mut out);
         success(out.finish())
     }
 }
@@ -494,6 +532,8 @@ pub(crate) fn row_fields(project: u32, row: &w::FindingRow, out: &mut Encoder) {
     optional(row.reason.as_deref(), out);
     out.key(b"cleared");
     clearing_json(row.cleared.as_ref(), out);
+    out.key(b"no_longer_run");
+    optional(row.no_longer_run.as_deref(), out);
 }
 fn optional(value: Option<&[u8]>, out: &mut Encoder) {
     match value {
@@ -514,7 +554,10 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
         out.key(b"words");
         out.string(&area.words);
         out.key(b"owner");
-        owner_json(&area.owner, out);
+        match &area.owner {
+            Some(value) => owner_json(value, out),
+            None => out.null(),
+        }
         out.key(b"holder");
         match &area.holder {
             Some(value) => held_json(value, out),
@@ -540,6 +583,15 @@ fn list_json(findings: &w::Findings, out: &mut Encoder) {
     out.array_end();
     out.key(b"cut");
     out.boolean(findings.cut);
+    out.key(b"areas_from");
+    match &findings.areas_from {
+        Some(value) => {
+            out.object_start();
+            crate::settings::revision_json(value, out);
+            out.object_end();
+        }
+        None => out.null(),
+    }
     out.object_end();
 }
 fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
@@ -549,6 +601,12 @@ fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     blame_json(detail.blame.as_ref(), out);
     out.key(b"body");
     out.string(&detail.body);
+    out.key(b"outlook");
+    if detail.outlook.is_empty() {
+        out.null();
+    } else {
+        out.string(&detail.outlook);
+    }
     out.key(b"filer");
     out.object_start();
     match &detail.filer {
@@ -571,7 +629,7 @@ fn hex_byte(byte: u8) -> [u8; 2] {
         *digits.get(usize::from(byte & 15)).expect("hex nibble"),
     ]
 }
-fn acted_json(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, out: &mut Encoder) {
+fn acted_json(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, out: &mut Encoder) {
     out.object_start();
     out.key(b"act");
     out.string(act_word(&pending.act));
@@ -580,9 +638,13 @@ fn acted_json(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, ou
     out.key(b"number");
     out.unsigned(u64::from(pending.number));
     match &pending.act {
-        Act::Repair(more) => {
-            out.key(b"goal");
-            out.unsigned(goal.expect("repair answer has its goal"));
+        Act::Repair(more) | Act::Escalate(more) => {
+            if let Act::Escalate(_) = &pending.act {
+                out.key(b"escalation");
+            } else {
+                out.key(b"goal");
+            }
+            out.unsigned(task.expect("checked triage answer has its task"));
             out.key(b"more");
             out.array_start();
             for number in more {

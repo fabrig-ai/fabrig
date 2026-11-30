@@ -113,6 +113,28 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
 }
 
 #[test]
+fn related_task_text_has_the_same_received_questions_as_its_document() {
+    use crate::wait_bounds::{ReceivedQuestions, question_document, received_questions_world};
+    let ReceivedQuestions { mut world, holder: (task, attempt), .. } = received_questions_world();
+    let document = question_document(&world, task, world.env().limits.engine.documents.lines);
+    let key = core::CallKey { task, attempt, completion: 20, position: 0 };
+    let (_, answer) = related_text(
+        &mut world,
+        core::Event::Hosting(host::Hosting::Read {
+            reader: Reader::Run { to: ReplyTo::new(Token::new(800)), key, standing: Standing::Itself },
+            read: Read::RelatedTaskText { task, field: TaskTextField::Specification, from: 0, room: 80 },
+        }),
+        key,
+    );
+    let Answer::RelatedTaskText(text) = answer else { panic!("related text") };
+    let text = text.expect("read its own task");
+    assert_eq!(document.received_count, 2);
+    assert_eq!(text.received_count, document.received_count);
+    assert_eq!(text.received.as_ref(), document.received.as_slice());
+    world.broken();
+}
+
+#[test]
 fn a_run_task_text_uses_the_named_room_up_to_the_engine_cap() {
     const CAP: u32 = 8;
     let mut world = World::new(Setup { seed: 177, ..Setup::default() });

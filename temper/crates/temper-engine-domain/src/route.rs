@@ -26,13 +26,11 @@ pub(crate) mod findings;
 mod follow_tool;
 pub(crate) mod goal;
 mod kinds;
-pub(crate) mod landing;
 mod limit_settings;
 pub(crate) mod now;
 pub(crate) mod page_reads;
 pub(crate) mod panels;
 pub(crate) mod parts;
-pub(crate) mod policy_translate;
 pub(crate) mod public;
 mod red_tool;
 pub(crate) mod remember;
@@ -59,7 +57,7 @@ use crate::translate::{
 use crate::{CallAnswer, CallKey, Decision, Delivery, Key, Record, Write, loads};
 use alloc::boxed::Box;
 pub use forge_route::adopt_repository_part;
-use jig_domain_contract::ops::{Act, MessageKind, Op};
+use jig_domain_contract::ops::{Act, Actor, MessageKind, Op};
 use jig_domain_contract::{Up, procedures, requests};
 use jig_domain_core as core;
 use jig_domain_core::engine::{Peer, application as application_port, host::Hosting, party, store};
@@ -67,11 +65,12 @@ use jig_domain_core::{Delegate, ProcedureStep, StepEnd};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
-pub use landing::{Approval, Freshness, Gate, LandingRule};
+pub use temper_engine_domain_translate::landing_policy::{Approval, Freshness, Gate, LandingRule};
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
+pub(crate) use temper_engine_domain_translate::landing_policy as policy_translate;
 pub(crate) use tools::relay_payload;
 
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
@@ -474,6 +473,7 @@ pub(crate) fn route_engine_requests(
                 crate::decided::saved(domain, &record, &amended);
                 forge_route::milestone_saved(domain, &record);
                 forge_route::follow_route::saved(domain, &record);
+                findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     drop(domain.catch_up_making.remove(&row.number));
                 }
@@ -498,6 +498,9 @@ pub(crate) fn route_engine_requests(
                     }
                     save_connector_answer(domain, &env.limits, decision, row.key);
                 }
+                if let core::Record::People(people::Stored::Person { .. } | people::Stored::Roles { .. }) = &record {
+                    domain.give_signers();
+                }
                 let write = Write::Save(Record::Core(record));
                 domain.hold_bytes(crate::budget::turn_bytes(&write));
                 let replaced = save(decision, &env.limits, write);
@@ -513,6 +516,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::CopySettingsRevision(number));
             }
             store::Write::Erase(key) => {
+                if let core::Key::People(people::Key::Person(_) | people::Key::Roles(_)) = &key {
+                    domain.give_signers();
+                }
                 if let core::Key::Core(core::CoreKey::Settings(core::settings::Key::ProjectCharters {
                     project,
                     revision,
@@ -662,7 +668,20 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 let routed = forge_route::step_engine(domain, env, core::Event::Store(answer));
                 route_engine_requests(domain, env, decision, routed);
             }
-            Work::RepairFindings { writes } => {
+            Work::EscalateFindings(row) => {
+                assert!(domain.engine.has_task(row.task), "a preflighted escalation was made");
+                let mut out = Queue::uncapped();
+                domain.forge.commit_escalation(&env.limits.forge, row, &mut out);
+                forge_route::outputs(domain, env, decision, &mut out);
+            }
+            Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
+            Work::RepairFindings { goal, writes, answered } => {
+                assert!(domain.engine.has_task(goal), "a preflighted repair goal was made");
+                if let Some(task) = answered {
+                    let mut out = Queue::uncapped();
+                    domain.forge.consume_escalation(&env.limits.forge, task, &mut out);
+                    forge_route::outputs(domain, env, decision, &mut out);
+                }
                 for write in writes {
                     findings::commit(domain, env, decision, write, false).expect("prepared repair finding");
                 }
@@ -805,7 +824,7 @@ fn call_project(domain: &Domain, key: CallKey, right: Token) -> Option<u32> {
 fn run_act(domain: &mut Domain, to: ReplyTo, key: CallKey, op: Op, carrying: Option<core::Carrying>) {
     let right = to.into_token();
     let Some(project) = call_project(domain, key, right) else { return };
-    let actor = jig_domain_contract::ops::Actor::Run { call: key, reply: ReplyTo::new(right) };
+    let actor = Actor::Run { call: key, reply: ReplyTo::new(right) };
     let act = Act::one(actor, requests::ApplicationScope::Project(project), op);
     let input = Hosting::Act { act: Box::new(act), carrying, models: Box::new([]) };
     domain.work.push(Work::Engine(core::Event::Hosting(input)));
@@ -970,6 +989,7 @@ pub(crate) fn refuse_forge_fit(domain: &mut Domain) -> bool {
     true
 }
 
+/// Screen application-specific values before asking the core.
 fn party_act(
     domain: &mut Domain,
     mut act: Box<Act>,
@@ -977,8 +997,19 @@ fn party_act(
     models: Box<[Box<[u8]>]>,
     kinds: Box<[crate::KindValue]>,
 ) {
-    if let Some(core::Carrying::Settings(_) | core::Carrying::Proposed(_)) = &carrying {
-        domain.kinds = kinds;
+    let refusal = if let Some(why) = roster_refusal(domain, &act) {
+        Some(why)
+    } else {
+        settings_carrying_refusal(domain, carrying.as_ref(), kinds)
+    };
+    if let Some(why) = refusal {
+        let Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+        let request = Request::Party(crate::PartyRequest::Deliver(Delivery::WebReply {
+            to: reply,
+            reply: people::Reply::Refused(why),
+        }));
+        assert!(now(domain, request), "party refusal door reserved");
+        return;
     }
     // Only a standalone message was redirected; a question answer or compound keeps its task.
     if !act.compound
@@ -988,4 +1019,104 @@ fn party_act(
         *task = producer;
     }
     domain.work.push(Work::Engine(core::Event::Party(party::In::Act { act, carrying, models })));
+}
+
+/// New and changed holdings must be people (temper/docs/design/domain/forge/adoption.md, 3).
+fn roster_refusal(domain: &Domain, act: &Act) -> Option<people::Refusal> {
+    let requests::ApplicationScope::Project(project) = act.scope else { return None };
+    let roster = domain.engine.project_roster(project);
+    for op in &act.ops {
+        let Op::SetRoles { holdings } = op else { continue };
+        for holding in holdings {
+            let party = holding.person;
+            if kept_role(&roster, party) == Some(holding.role) {
+                continue;
+            }
+            if domain.engine.party_kind(party) == Some(people::Kind::Service) {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+            if let Some(identity) = domain.engine.party_identity(party)
+                && let Some((forge, user)) = forge::key_user(&identity)
+                && domain.forge.is_writer(forge, user)
+            {
+                return Some(people::Refusal::NotAPerson { party });
+            }
+        }
+    }
+    None
+}
+
+fn kept_role(roster: &jig_domain_contract::settings::Roster, party: u64) -> Option<people::Role> {
+    for member in &roster.members {
+        if member.number == party {
+            return Some(member.role);
+        }
+    }
+    None
+}
+
+/// Judge settings at their entrances, not at acceptance of stored proposals
+/// (temper/docs/design/domain/agent/room.md, 4.1).
+fn settings_carrying_refusal(
+    domain: &mut Domain,
+    carrying: Option<&core::Carrying>,
+    kinds: Box<[crate::KindValue]>,
+) -> Option<people::Refusal> {
+    match carrying {
+        Some(core::Carrying::Settings(change)) => {
+            let refusal = settings_refusal(domain, &change.items, &kinds);
+            domain.kinds = kinds;
+            refusal
+        }
+        Some(core::Carrying::Proposed(change)) => {
+            let refusal = settings_refusal(domain, &change.items, &kinds);
+            domain.kinds = kinds;
+            refusal
+        }
+        Some(core::Carrying::Model(model @ core::settings::catalogue::ModelAct::Add { .. })) => {
+            if let Ok(item) = domain.engine.model_item(model.clone()) {
+                settings_refusal(domain, &[item], &[])
+            } else {
+                None // Jig answers malformed catalogue acts.
+            }
+        }
+        Some(
+            core::Carrying::Model(core::settings::catalogue::ModelAct::Picker { .. })
+            | core::Carrying::Key(_)
+            | core::Carrying::Application { .. },
+        )
+        | None => None,
+    }
+}
+
+fn settings_refusal(
+    domain: &Domain,
+    items: &[core::settings::Item],
+    kinds: &[crate::KindValue],
+) -> Option<people::Refusal> {
+    if let Some(refusal) = room_refusal(domain, items, kinds) {
+        return Some(refusal);
+    }
+    crate::deployment_charters::revision_refusal(domain, items, kinds)
+}
+
+pub(crate) fn room_refusal(
+    domain: &Domain,
+    items: &[core::settings::Item],
+    kinds: &[crate::KindValue],
+) -> Option<people::Refusal> {
+    let in_force = core_limits(&domain.limits);
+    let change = crate::room::limit_change(domain, kinds);
+    let (index, short) = temper_engine_domain_room::preview_refusal(
+        domain.engine.settings_preview(),
+        &domain.host_part,
+        items,
+        &in_force,
+        &change,
+    )?;
+    Some(people::Refusal::Judged {
+        at: u32::try_from(index).expect("bounded settings items"),
+        setting: items.get(index).expect("checked item position").setting,
+        why: short.words(),
+    })
 }

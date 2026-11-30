@@ -5,11 +5,29 @@ use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{Env, List, Map, Queue, Set, Token};
 pub use temper_engine_domain_forge_vocabulary::workflows::*;
+use temper_protocol_temper_dir::{Reading, Workflows};
 
 use crate::{Domain, Kind, Limits, Request, Stored};
 
-const GITHUB: &[u8] = b".github/workflows";
-const FORGEJO: &[u8] = b".forgejo/workflows";
+const GITHUB: &[u8] = Workflows::GitHub.directory();
+const FORGEJO: &[u8] = Workflows::Forgejo.directory();
+
+pub(crate) fn directories(kind: Kind) -> Workflows {
+    match kind {
+        Kind::GitHub => Workflows::GitHub,
+        Kind::Forgejo => Workflows::Forgejo,
+    }
+}
+
+pub(crate) fn temper_reading(
+    d: &Domain,
+    env: &Env<Limits>,
+    repository: api::Repository,
+    commit: api::Commit,
+) -> Option<Reading> {
+    let kind = d.configured(repository.forge)?.kind;
+    Some(Reading::new(commit, env.limits.client.answer_bytes, directories(kind)))
+}
 
 #[derive(Hash, Debug)]
 struct Pending {
@@ -77,10 +95,7 @@ pub(crate) fn read(
         mark(d, repository);
         return;
     }
-    let path: Box<[u8]> = Box::from(match configured.kind {
-        Kind::GitHub => GITHUB,
-        Kind::Forgejo => FORGEJO,
-    });
+    let path: Box<[u8]> = Box::from(directories(configured.kind).directory());
     let read = match tip {
         Some(head) => api::Read::File { head, path: path.clone(), max_bytes: env.limits.client.answer_bytes },
         None => api::Read::Branch { branch: row.landing.clone() },

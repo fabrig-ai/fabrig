@@ -6,6 +6,7 @@ use skein_forge::api::Repository;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RecordKind {
     Forge,
+    PersonLink,
     Call,
     ProposedEffect,
     Repository,
@@ -38,6 +39,7 @@ pub enum RecordKind {
     Dismissed,
     ProjectFacts,
     DotTemperRevision,
+    RepositoryRevision,
     KeptDocuments,
     Documents,
     PersonBrief,
@@ -72,6 +74,7 @@ impl RecordKind {
             | RecordKind::LandingLog => true,
             RecordKind::Closer
             | RecordKind::Forge
+            | RecordKind::PersonLink
             | RecordKind::Call
             | RecordKind::ProposedEffect
             | RecordKind::Repository
@@ -90,6 +93,7 @@ impl RecordKind {
             | RecordKind::HistoryProject
             | RecordKind::PersonBrief
             | RecordKind::DotTemperRevision
+            | RecordKind::RepositoryRevision
             | RecordKind::KeptDocuments
             | RecordKind::Documents
             | RecordKind::ProjectFacts
@@ -130,6 +134,7 @@ pub fn capacity(l: &Limits) -> Option<u32> {
         .checked_add(l.named_calls)? // Call: task.
         .checked_add(l.tasks.checked_mul(2)?)? // ProposedEffect: repository and task.
         .checked_add(l.repositories)? // Repository: forge.
+        .checked_add(l.repositories)? // RepositoryRevision: repository.
         .checked_add(l.tasks.checked_mul(2)?)? // Copy: repository and task.
         .checked_add(l.holds.checked_mul(3)?)? // Hold: name, task, writer task.
         .checked_add(l.tasks.checked_add(l.repositories)?.checked_mul(l.resources_per_task)?)? // Names.

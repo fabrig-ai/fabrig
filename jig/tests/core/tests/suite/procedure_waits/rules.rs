@@ -80,6 +80,7 @@ fn a_reported_figure_counts_from_the_floored_since() {
                 since: SINCE,
                 bound: Bound::At { at, then: AtBound::Hold },
                 hears: None,
+                deferral: None,
             },
             "{deadline:?}"
         );

@@ -319,6 +319,10 @@ pub struct WorkClassesDiagnostic {
 pub enum Fact {
     ProjectCharters(ProjectChartersDiagnostic),
     WorkClassesUnreadable(WorkClassesDiagnostic),
+    UnreadableAreas {
+        project: u32,
+        commit: skein_forge::api::Commit,
+    },
     /// A forge table full past its bound or free again (protocol/service-process.md, 1.3).
     ForgeTable {
         words: Box<[u8]>,
@@ -333,6 +337,12 @@ pub enum Fact {
     ForgeLink {
         forge: u16,
         note: forge::LinkNote,
+    },
+    /// A person's own link changed or was refused (temper/docs/design/domain/forge/adoption-person.md, 2).
+    PersonLink {
+        forge: u16,
+        person: u64,
+        note: forge::PersonLinkNote,
     },
     /// A train's task make was refused (domain/landing-forming.md, 3).
     LandingRefused {
@@ -366,6 +376,7 @@ pub enum Fact {
         repository: skein_forge::api::Repository,
         branch: Box<[u8]>,
         changes: Box<[u64]>,
+        settled_entries: Box<[u64]>,
         readback: bool,
         landed: Box<[u64]>,
         unrecorded: Box<[u64]>,
@@ -478,6 +489,7 @@ pub enum Application {
     SetAway { project: u32, on: bool, until: Option<Wall> },
     Overturn { project: u32, number: u32 },
     AddDevice(forge::AddDevice),
+    LinkAccount(forge::LinkAccount),
     RemoveDevice { number: u32 },
     FileFinding(forge::FileFinding),
     HandFinding(forge::HandFinding),
@@ -502,6 +514,7 @@ pub enum ApplicationAnswer {
     EndPlayground(forge::EndAnswer),
     Connect(forge::ConnectAnswer),
     Install(forge::InstallAnswer),
+    LinkAccount(forge::LinkAccountAnswer),
     Accept(forge::AcceptAnswer),
     Reachable(forge::ReachableAnswer),
     Try(TryAnswer),
@@ -583,6 +596,14 @@ pub use temper_engine_domain_views::documents::{
     TaskDetails,
 };
 
+/// The home revision holding the areas in force (client/forge/records.md, A project's ways).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeldAreas {
+    pub home: Box<[u8]>,
+    pub revision: forge::ChecksRevision,
+    pub names: Box<[Box<[u8]>]>,
+}
+
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
@@ -609,6 +630,9 @@ pub enum ForgeReadAnswer {
     Setting {
         value: Option<Box<forge::settings::SizedValue>>,
         revision: Option<u32>,
+        files: Box<[temper_engine_domain_ways::RepositoryFile]>,
+        areas_from: Option<Box<HeldAreas>>,
+        combine_from: Option<Box<temper_engine_domain_ways::HeldCombine>>,
     },
     /// The proposal's items and whether an enforcing approval covers an owned Forgejo (domain/forge/change/questions.md, 2).
     ProposalItems {
@@ -819,6 +843,19 @@ pub enum Request {
         forge: u16,
         request: Token,
         back: Option<Box<[u8]>>,
+    },
+    LinkStart {
+        forge: u16,
+        person: u64,
+        request: Token,
+        client: Box<[u8]>,
+        place: forge::Place,
+    },
+    LinkFinish {
+        forge: u16,
+        person: u64,
+        request: Token,
+        code: Box<[u8]>,
     },
     EraseCarried {
         number: u64,

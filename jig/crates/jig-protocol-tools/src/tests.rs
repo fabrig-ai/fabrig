@@ -628,7 +628,7 @@ fn a_proposed_answer_names_the_holder_it_waits_for() {
 fn a_sent_answer_distinguishes_a_deferred_question_from_a_message() {
     const NUMBER: u64 = 41;
     for (deferred, expected) in [(false, b"Sent message 41".as_slice()), (true, b"Question 41 deferred")] {
-        let rendered = crate::render(&core::CallPart::Sent { message: NUMBER, deferred });
+        let rendered = crate::render(&core::CallPart::Sent { message: NUMBER, deferred, passed: None });
         assert_eq!(rendered.text.as_ref(), expected);
         assert!(!rendered.error);
     }

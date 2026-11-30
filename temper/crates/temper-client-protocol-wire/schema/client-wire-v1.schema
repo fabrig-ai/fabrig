@@ -28,6 +28,8 @@ enum How { github_app: GitHubApp, github_manifest: GitHubManifest, forgejo_admin
 record Replace { forge: u16 }
 record Connect { forge: Making how: How }
 record Install { forge: u16 back: option bytes 512 }
+record LinkClient { forge: u16 client: option bytes 2048 }
+record LinkAccount { forge: u16 code: option bytes 255 }
 record Reachable { forge: u16 installation: option u64 page: u32 }
 record Accept { forge: u16 installation: u64 }
 
@@ -78,7 +80,7 @@ versioned record Aways { rows: list 1024 AwayRow }
 record ChangeFrom { task: u64 title: bytes 256 }
 record DecidedEnd { at: u64 done: bool }
 record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
-record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none }
+record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none }
 record Asked { number: u32 task: u64 at: u64 reach: Reach }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }
@@ -142,16 +144,18 @@ enum Holder { task: HolderTask, party: HolderParty, role: HolderRole }
 record FindingNotYours { holder: Holder }
 enum Filer { task: HolderTask, party: HolderParty }
 record FindingClearing { tier: bytes 64 run: u64 at: u64 }
-record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
-record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame }
-record FindingRepair { more: list 15 u32 words: text 4096 }
+record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
+record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none }
+enum EscalateBecause { class, decision }
+record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
-record Triaged { goal: option u64 }
-enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct }
+record Triaged { goal: option u64 escalation: option u64 = none }
+enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate }
 record TriageFinding { project: u32 number: u32 act: Triage }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }
@@ -201,7 +205,7 @@ record WayNotExit { way: text 32 exits: list 64 text 32 again: option u32 }
 record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 again: option u32 }
 enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
-enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, set_draft: SetDraft, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer }
+enum Request { adopt: Adopt, set_up: SetUp, connect: Connect, install: Install, reachable: Reachable, accept: Accept, remove_forge: RemoveForge, start_playground, end_playground, replace: Replace, dismiss: Dismiss, make_repository: MakeRepository, dismiss_making: DismissMaking, looked: Looked, set_away: SetAway, overturn: Overturn, try_account: TryAccount, set_draft: SetDraft, follow_act: FollowActRequest, add_device: AddDevice, remove_device: RemoveDevice, file_finding: FileFinding, hand_finding: HandFinding, triage_finding: TriageFinding, tier_act: TierActRequest, open_change: OpenChange, checkpoint, start_work: StartWork, move_work: MoveWork, accept_offer was land_offer: AcceptOffer, link_client: LinkClient, link_account: LinkAccount }
 versioned record Requesting { request: Request }
 enum SetUpRefusal { not_offered, not_under_the_box, busy, invalid }
 record SetUpRefused { why: SetUpRefusal }
@@ -259,7 +263,14 @@ record SettingRead { kind: u32 scope: u32 number: u32 }
 record ProposalItemsRead { key: u64 }
 record RevisionSettingRead { kind: u32 scope: u32 number: u32 revision: u32 }
 # Values are the records of temper's settings kinds below.
-versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 }
+record FileRevision { number: u64 commit: text 64 }
+record FileRefusal { commit: option text 64 words: text 1024 }
+enum FileState { unread, absent: FileRevision, held: FileRevision }
+record RepositoryFile { forge: u16 repository: u32 name: text 256 stored: FileState taken: option FileRevision refused: option FileRefusal }
+record HeldAreas { home: text 256 revision: FileRevision names: list 16 text 32 }
+enum SettingsCombine { merge, squash }
+record HeldCombine { home: text 256 revision: FileRevision main: SettingsCombine other: SettingsCombine }
+versioned record SettingAnswer { value: option bytes 1048576 revision: option u32 files: list 16 RepositoryFile = [] areas_from: option HeldAreas = none combine_from: option HeldCombine = none }
 record SettingValue { value: bytes 1048576 }
 enum SettingEdit { set: SettingValue, removed, reset }
 record ProposalItem { kind: u32 scope: u32 number: u32 edit: SettingEdit }
@@ -285,7 +296,7 @@ record WaysSubject { project: u32 }
 # Rules by path (client/forge/records.md, A project's ways).
 record PathRule { paths: text 256 review: text 64 sign_off: text 64 lands: text 64 }
 record PathRules { rows: list 9 PathRule note: text 160 }
-versioned record WaysPanel { project: u32 ways: list 4 StockWay current: option u32 own: BranchPath words: option ProjectWords rules: PathRules may_change: bool }
+versioned record WaysPanel { project: u32 ways: list 4 StockWay current: option u32 own: BranchPath words: option ProjectWords rules: PathRules may_change: bool files: list 16 RepositoryFile = [] }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
@@ -567,6 +578,9 @@ record ForgeRefused { reason: ForgeReason }
 enum ForgeRefusal { role, no_such_forge, not_taken, connected, not_connected, busy, no_key, first_is_bot }
 record ConnectRefused { why: ForgeRefusal }
 record Link { address: bytes 2048 }
+record Linked { forge: u16 user: u64 login: bytes 255 host: bytes 2048 was: option u64 from: option u64 }
+enum LinkRefusal { not_a_person, not_offered, invalid_client, no_client, no_web, busy, unknown_code, writer, full }
+record LinkRefused { why: LinkRefusal }
 record Reached { id: u64 owner: Account name: bytes 1024 private: bool }
 record Page { rows: list 100 Reached more: bool }
 # unknown: the outcome's retention ended (02.2's Delivery::Application
@@ -586,7 +600,7 @@ record CheckpointFailed { path: text 128 error: text 128 }
 enum CheckpointWhy { not_owner, in_progress, unavailable, files, unrecognized: CheckpointPath, vanished: CheckpointPath, failed: CheckpointFailed }
 record CheckpointRefused { why: CheckpointWhy }
 
-enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, drafted: LandedDraft, draft_refused: DraftRefused, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused }
+enum Outcome { adopted: Adopted, core_refused: CoreRefused, forge_refused: ForgeRefused, unknown, setting_up, set_up_refused: SetUpRefused, running, start_refused: StartRefused, start_failed: StartFailed, connecting, link: Link, connect_refused: ConnectRefused, page: Page, accepted: AcceptedInstallation, removed, remove_refused: RemoveRefused, reset, end_refused: EndRefused, dismissed, make_kept, make_refused: MakeRefused, looked, away, overturned, overturn_refused: OverturnRefused, tried, not_theirs, drafted: LandedDraft, draft_refused: DraftRefused, follow: FollowOutcome, device_added: DeviceAdded, device_removed, device_refused: DeviceRefused, filed: Filed, handed, triaged: Triaged, finding_refused: FindingRefused, tier: TierOutcome, opened: Opened, open_refused: OpenRefused, checkpointed: Checkpointed, checkpoint_refused: CheckpointRefused, started: Started, work_refused: WorkRefused, unread, work_moved: WorkMoved, offer_landing: OfferLanding, land_refused: LandRefused, link_client_kept, linked: Linked, link_refused: LinkRefused }
 versioned record Answer { outcome: Outcome }
 
 # Values of temper's settings kinds (temper/docs/design/domain/routing.md, 6;
@@ -607,13 +621,12 @@ enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
-enum SettingsCombine { merge, squash }
 record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }
 record NamedLater { main: NamedModel subagents: list 64 NamedModel }
 record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
 record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
 record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
-record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine merge_job: option bytes 4096 close_job: option bytes 4096 landing_attempts: u8 check_timeout_ms: option u64 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = false copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
+record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine merge_job: option bytes 4096 close_job: option bytes 4096 landing_attempts: u8 check_timeout_ms: option u64 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
     artifact: bytes 32
@@ -631,7 +644,8 @@ record ProjectGates { repositories: bytes 1114240 pieces RepositoryGates }
 
 record ProjectWays { drafts: bool goals: bool changes: bool way: u32 }
 # What reaches a person (temper/docs/design/domain/forge/attention.md, 6).
-record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass }
+enum ClassAct { repair }
+record ClassItem { subject: ClassSubject words: bytes 120 class: ReachClass act: option ClassAct = none }
 record PathSet { number: u8 name: bytes 40 patterns: list 6 bytes 80 }
 record ProjectClasses { items: list 20 ClassItem sets: list 6 PathSet }
 
@@ -674,8 +688,8 @@ record ProjectAreas { areas: list 16 Area }
 record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 
-record AreaRow { name: text 32 words: text 480 owner: AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool }
+record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }

@@ -109,7 +109,7 @@ pub static FORMS: [Form; 102] = [
         Word { word: b"up", line: b"change's questions go up to its parent." },
     ] }, line: b"route a project's change takes when its maker names none." },
     Form { shape: Shape::ProjectClasses, name: b"project-classes", choice: Choice::Every, line: b"Classes by kind and path set; absent: Agents review's table." },
-    Form { shape: Shape::ClassItem, name: b"class-item", choice: Choice::Every, line: b"Kind/set, optional words, class; one wordless item per subject. Money, irreversible, rules and other always wait, with no item." },
+    Form { shape: Shape::ClassItem, name: b"class-item", choice: Choice::Every, line: b"One wordless item per subject. Money, irreversible, rules and other always wait, with no item." },
     Form { shape: Shape::PathSet, name: b"path-set", choice: Choice::Every, line: b"Repository-relative path patterns, uniquely numbered 1 to 6." },
     Form { shape: Shape::CharterWords, name: b"charter-words", choice: Choice::Text, line: b"Purpose by charter number: 1-120 UTF-8 bytes, no controls; default: instructions' first sentence." },
     Form { shape: Shape::ProjectWords, name: b"project-words", choice: Choice::Every, line: b"How work runs headline and lede; default: way's words." },
@@ -136,7 +136,7 @@ pub static FORMS: [Form; 102] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 392] = [
+pub static FIELDS: [Field; 393] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -1458,9 +1458,10 @@ pub static FIELDS: [Field; 392] = [
     Field { shape: Shape::ProjectClasses, name: b"items", value: Value::Shape(Shape::ClassItem), list: Some(Bound::Limit(Limit::ClassesItems)), null: false, line: b"table's class items." },
     Field { shape: Shape::ProjectClasses, name: b"sets", value: Value::Shape(Shape::PathSet), list: Some(Bound::Limit(Limit::ClassesSets)), null: false, line: b"path sets its items may name." },
     Field { shape: Shape::ClassItem, name: b"kind", value: Value::Words(&[Word { word: b"wording", line: b"" }, Word { word: b"retry", line: b"" }, Word { word: b"implementation", line: b"" }, Word { word: b"tests", line: b"" }, Word { word: b"dependency", line: b"" }, Word { word: b"departure", line: b"" }, Word { word: b"findings", line: b"" }]), list: None, null: false, line: b"Exactly one of kind or set." },
-    Field { shape: Shape::ClassItem, name: b"set", value: Value::Integer(Width::U8), list: None, null: false, line: b"Set in this table, 1..6; exactly one of kind or set." },
-    Field { shape: Shape::ClassItem, name: b"words", value: Value::Text(Bound::Limit(Limit::ClassWords)), list: None, null: false, line: b"Optional; item wording; absent=empty." },
-    Field { shape: Shape::ClassItem, name: b"class", value: Value::Words(&[Word { word: b"decide", line: b"Agents decide and list it." }, Word { word: b"ask", line: b"Ask the person; Away may decide." }, Word { word: b"ask-away", line: b"Ask the person even when away." }]), list: None, null: false, line: b"Wait is never a table class." },
+    Field { shape: Shape::ClassItem, name: b"set", value: Value::Integer(Width::U8), list: None, null: false, line: b"Number of a set in this table, 1..6." },
+    Field { shape: Shape::ClassItem, name: b"words", value: Value::Text(Bound::Limit(Limit::ClassWords)), list: None, null: false, line: b"Optional; absent=empty." },
+    Field { shape: Shape::ClassItem, name: b"class", value: Value::Words(&[Word { word: b"decide", line: b"Agents decide and list it." }, Word { word: b"ask", line: b"Ask the person; Away may decide." }, Word { word: b"ask-away", line: b"Ask the person even when away." }]), list: None, null: false, line: b"No wait class." },
+    Field { shape: Shape::ClassItem, name: b"act", value: Value::Words(&[Word { word: b"repair", line: b"" }]), list: None, null: false, line: b"Optional; repair's rule. Findings only, once per table." },
     Field { shape: Shape::PathSet, name: b"number", value: Value::Integer(Width::U8), list: None, null: false, line: b"Distinct in this table, 1..6." },
     Field { shape: Shape::PathSet, name: b"name", value: Value::Text(Bound::Limit(Limit::SetName)), list: None, null: false, line: b"nonempty name." },
     Field { shape: Shape::PathSet, name: b"patterns", value: Value::Text(Bound::Limit(Limit::SetPatternBytes)), list: Some(Bound::Limit(Limit::SetPatterns)), null: false, line: b"Nonempty repo-relative patterns: * within segments, ** as a segment." },
@@ -1476,7 +1477,7 @@ pub static FIELDS: [Field; 392] = [
     Field { shape: Shape::ProjectLanding, name: b"flakes", value: Value::Shape(Shape::LandingFlakes), list: None, null: false, line: b"Optional; default rerun at checkout.rerun_processes." },
     Field { shape: Shape::ProjectLanding, name: b"check_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 1000..86400000; default none." },
     Field { shape: Shape::ProjectLanding, name: b"hook_timeout_max_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 1..86400; default 3600." },
-    Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; true needs an eligible owner per writable repo's forge; default false." },
+    Field { shape: Shape::ProjectLanding, name: b"temper_dir_sign_off", value: Value::Boolean, list: None, null: false, line: b"Optional; default on if owners can sign; not playgrounds. Off: false." },
     Field { shape: Shape::ProjectLanding, name: b"copy_idle_ask_seconds", value: Value::Integer(Width::U32), list: None, null: false, line: b"Optional; 3600..31536000 s before idle copy asks to stay; default 259200." },
     Field { shape: Shape::ProjectLanding, name: b"live_copies_per_person", value: Value::Integer(Width::U16), list: None, null: false, line: b"Optional; 1..1024 live copies/person/project; default 16." },
     Field { shape: Shape::ProjectLanding, name: b"gate_timeout_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 60000..86400000; default 3600000." },

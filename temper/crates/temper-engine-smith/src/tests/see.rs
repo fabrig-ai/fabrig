@@ -333,7 +333,7 @@ fn errors_and_pages_use_the_address_form() {
 
 #[test]
 fn landing_and_gates_read_the_configured_values() {
-    use temper_engine_domain::{SeeLanding, SeeRepository};
+    use temper_engine_domain::{SeeChecks, SeeGates, SeeLanding, SeeRepository};
     use temper_engine_domain_forge::{AfterLanding, Follows, RepositoryGates, Tier};
     use temper_engine_domain_forge_change::Way;
     use temper_engine_domain_forge_tiers::{Format, Settings, Suspects};
@@ -381,18 +381,112 @@ fn landing_and_gates_read_the_configured_values() {
             })
             .into(),
     };
-    for (repository, text) in [
-        (none, "gates of org/empty:\n  none\ntiers of org/empty:\n  none\n"),
+    let mut commit = [0; 32];
+    commit[..7].copy_from_slice(&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd]);
+    for (repository, source, text) in [
+        (none, SeeChecks::None, "gates of org/empty:\n  none\ntiers of org/empty:\n  none\n"),
         (
             SeeRepository { name: b"org/repo".as_slice().into(), checks },
-            "gates of org/repo:\n  tests: workflow tests.yml, not blocking, base, ignoring docs, notes\ntiers of org/repo:\n  smoke: workflow smoke.yml, artifact result, follows the landing branch, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows stable, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows goals' branches, checks the slow suites, ignoring docs\n",
+            SeeChecks::File(commit),
+            "gates of org/repo:\n  tests: workflow tests.yml, not blocking, base, ignoring docs, notes\ntiers of org/repo:\n  smoke: workflow smoke.yml, artifact result, follows the landing branch, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows stable, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows goals' branches, checks the slow suites, ignoring docs\nfrom .temper/ci.toml at 0123456789ab\n",
         ),
     ] {
         assert_eq!(
-            rendered("settings gates org/repo", 0, SeeAnswer::Gates(Box::new(repository)), 20_000),
+            rendered("settings gates org/repo", 0, SeeAnswer::Gates(Box::new(SeeGates { repository, source })), 20_000),
             (format!("{text}{not_setting}\nsee: settings landing · file OWNER/NAME PATH\n"), false)
         );
     }
+}
+
+#[test]
+fn see_project_areas_shows_the_source_or_proposes_the_written_file() {
+    use temper_engine_domain::{SeeAreaSource, SeeAreas};
+    use temper_engine_domain_forge::{
+        AreaInForce,
+        settings::{Area, AreaOwner},
+    };
+    const ADDRESS: &str = "settings project-areas";
+    let store = AreaInForce {
+        name: b"store".as_slice().into(),
+        words: "The café store".as_bytes().into(),
+        owner: Some(AreaOwner::CharterNamed(b"prover".as_slice().into())),
+    };
+    let from_file = SeeAreas {
+        areas: Box::new([
+            store.clone(),
+            AreaInForce { name: b"ci".as_slice().into(), words: b"Checks".as_slice().into(), owner: None },
+        ]),
+        source: SeeAreaSource::File {
+            commit: [0xab; 32],
+            ignored: Box::new([Area {
+                name: b"old".as_slice().into(),
+                words: b"Previous words".as_slice().into(),
+                owner: AreaOwner::Party(2),
+            }]),
+        },
+    };
+    let export = SeeAreas {
+        areas: Box::new([store]),
+        source: SeeAreaSource::Settings("[[areas]]\nname = \"store\"\nwords = \"The café store\"\n".as_bytes().into()),
+    };
+    assert_eq!(rendered(ADDRESS, 0, SeeAnswer::Areas(Box::new(from_file)), 20_000), (
+        "project areas from .temper/areas.toml at abababababab:\n  store: charter prover\n    The café store\n  ci: no owner\n    Checks\narea old is not in .temper/areas.toml: its owner (party 2) owns nothing\n    Previous words\nsee: settings\n".into(), false,
+    ));
+    assert_eq!(rendered(ADDRESS, 0, SeeAnswer::Areas(Box::new(export)), 20_000), (
+        "project areas:\n  store: charter prover\n    The café store\n\n.temper/areas.toml to propose as a change of the home repository:\n```toml\n[[areas]]\nname = \"store\"\nwords = \"The café store\"\n```\nsee: settings\n".into(), false,
+    ));
+}
+
+const CI_HEADING: &str = "\n.temper/ci.toml to propose:\n```toml\n";
+const GATES_ADDRESS: &str = "settings gates org/repo";
+
+fn gates_export(file: &str) -> SeeAnswer {
+    use temper_engine_domain::{SeeChecks, SeeGates, SeeRepository};
+    use temper_engine_domain_forge::RepositoryGates;
+    SeeAnswer::Gates(Box::new(SeeGates {
+        repository: SeeRepository {
+            name: b"org/repo".as_slice().into(),
+            checks: RepositoryGates {
+                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+                gates: Box::default(),
+                tiers: Box::default(),
+            },
+        },
+        source: SeeChecks::Settings(file.as_bytes().into()),
+    }))
+}
+
+#[test]
+fn gates_render_the_kind_five_export_after_the_listing() {
+    const FILE: &str = "[[gates]]\nname = \"unit\"\nworkflow = \"unit.yml\"\nblocking = true\nreport = { artifact = \"report\", format = \"junit\" }\ngate_retries = 3\n\n\
+                        [[gates]]\nname = \"base\"\nworkflow = \"base.yml\"\nblocking = false\nbase = true\ngate_retries = 3\n\n\
+                        [[tiers]]\nname = \"nightly\"\nworkflow = \"nightly.yml\"\nartifact = \"tests\"\nformat = \"lines\"\nbranch = \"goal\"\n";
+    let (text, error) = rendered(GATES_ADDRESS, 0, gates_export(FILE), SEE_PART);
+    assert!(!error);
+    assert!(
+        text.starts_with(&format!("gates of org/repo:\n  none\ntiers of org/repo:\n  none\n{CI_HEADING}{FILE}```\n"))
+    );
+}
+
+#[test]
+fn a_long_gates_export_has_a_continuation() {
+    // A named branch can be as long as 1 MiB in kind 5. Even a single such
+    // tier can exceed the part bound; an answer must not appear complete.
+    let branch = "b".repeat(1_048_576);
+    let file = format!(
+        "[[tiers]]\nname = \"nightly\"\nworkflow = \"nightly.yml\"\nartifact = \"tests\"\nformat = \"lines\"\nbranch = \"{branch}\"\n"
+    );
+    let (text, error) = rendered(GATES_ADDRESS, 0, gates_export(&file), SEE_PART);
+    assert!(!error);
+    let before_branch = file.find("branch =").unwrap();
+    let (first, more) = text.split_once("more: ").unwrap();
+    assert!(first.ends_with(&format!("{CI_HEADING}{}", &file[..before_branch])));
+    let offset = more.lines().next().unwrap().rsplit_once('@').unwrap().1.parse::<usize>().unwrap();
+    assert_eq!(offset, first.len());
+    let (next, error) = rendered(GATES_ADDRESS, u32::try_from(offset).unwrap(), gates_export(&file), SEE_PART);
+    assert!(!error);
+    assert!(next.starts_with("branch = \""));
+    assert!(next.contains("\nmore: settings+gates+org/repo@"));
 }
 
 fn branch_path() -> temper_engine_domain::ways::Path {
@@ -451,6 +545,7 @@ fn ways_text_names_the_current_path_and_the_readers_permission() {
             own: branch_path(),
             words: None,
             may_change,
+            files: Box::default(),
         };
         let own = if own.is_empty() { String::new() } else { format!("\n{own}{PATH}\n") };
         let expected = format!(
@@ -496,6 +591,7 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
         own: branch_path(),
         words: None,
         may_change: true,
+        files: Box::default(),
         rules: PathRules {
             rows: Box::new([
                 PathRule {

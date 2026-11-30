@@ -68,6 +68,33 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
 }
 
 #[test]
+fn project_combine_distinguishes_presence_and_defaults_each_omitted_method() {
+    use temper_protocol_ways::{
+        Combine::{Merge, Squash},
+        ProjectCombine,
+    };
+
+    for (defaults, expected) in [
+        (
+            "[defaults]\ncombine = { main = 'squash', other = 'merge' }\n",
+            Some(ProjectCombine { main: Squash, other: Merge }),
+        ),
+        ("[defaults.combine]\nmain = 'squash'\n", Some(ProjectCombine { main: Squash, other: Squash })),
+        ("[defaults.combine]\nother = 'merge'\n", Some(ProjectCombine { main: Merge, other: Merge })),
+        ("[defaults]\ncombine = {}\n", Some(ProjectCombine { main: Merge, other: Squash })),
+        ("[defaults]\n", None),
+    ] {
+        let source = format!("offer = ['fast']\n{defaults}");
+        assert_eq!(read_ways_toml(source.as_bytes()).expect("ways read").defaults.combine, expected, "{source}");
+    }
+}
+
+#[test]
+fn stock_ways_leave_project_combine_to_landing_settings() {
+    assert_eq!(temper_protocol_ways::stock_defaults().0.combine, None);
+}
+
+#[test]
 fn format_one_ways_can_add_the_stock_land() {
     const DIRECT: [&str; 2] = ["hand-it-over", "milestone"];
     let land = skein_scratch::paths::package().join("tests/ways/fixtures/land");
@@ -100,13 +127,21 @@ fn format_one_ways_can_add_the_stock_land() {
 fn stock_deployment() -> DeploymentCharters {
     let mut deployment = deployment();
     let mut offered = deployment.offered.into_vec();
-    offered.push(CharterRoom { name: b"goal".as_slice().into(), bytes: Some(1024), parts: 1 });
+    offered.push(CharterRoom {
+        name: b"goal".as_slice().into(),
+        bytes: Some(1024),
+        parts: 1,
+        wakes: WakeRoom::UNBOUNDED,
+    });
     deployment.offered = offered.into();
     deployment
 }
 
 fn judge_ways(reading: &Reading) {
-    assert_eq!(reading.judge(Home::Here, &stock_deployment()), Verdict { method: true, faults: Box::new([]), more: 0 });
+    assert_eq!(
+        reading.judge(Home::Here, &stock_deployment(), &Signers::Owners),
+        Verdict { method: true, ci: false, faults: Box::new([]), more: 0 }
+    );
 }
 
 fn check_stock(root: &Path, name: &[u8]) {

@@ -3,7 +3,32 @@
 
 use alloc::boxed::Box;
 use jig_domain_core::settings::charter_room as engine;
-pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit};
+pub use temper_engine_domain_room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter};
+use temper_engine_domain_forge::settings::{SizedValue, Value};
+use temper_engine_domain_room::{LimitChange, journal_run_bytes};
+
+pub(crate) use temper_engine_domain_room::{ModelLimits, RUN_BYTES_SETTING};
+
+pub(crate) fn limit_change(domain: &crate::Domain, kinds: &[crate::KindValue]) -> LimitChange {
+    use jig_domain_core::settings::Setting;
+    let stock = domain.stock_model_limits;
+    let mut set_run_bytes = stock.run_bytes;
+    for kind in kinds {
+        if (Setting::Application { kind: kind.kind, scope: kind.scope, number: kind.number }) == RUN_BYTES_SETTING
+            && let Value::Limits(overrides) = &kind.value.value
+        {
+            set_run_bytes = journal_run_bytes(overrides, stock.run_bytes);
+            break;
+        }
+    }
+    let current_run_bytes =
+        if let Some(SizedValue { value: Value::Limits(overrides), .. }) = domain.forge.setting(22, 0, 1) {
+            journal_run_bytes(overrides, stock.run_bytes)
+        } else {
+            stock.run_bytes
+        };
+    LimitChange { stock, current_run_bytes, set_run_bytes }
+}
 
 /// Check a configured charter with the same engine admission used during load and edits.
 ///
@@ -53,7 +78,7 @@ pub(crate) fn engine_refusal(failure: engine::Refusal) -> Refusal {
     match failure {
         engine::Refusal::Fixed(failure) => Refusal::Fixed(Unfit {
             charter: failure.charter,
-            wake: failure.wake,
+            wake: if failure.wake.0 & jig_domain_core::tasks::Reasons::FIRST.0 != 0 { Wake::First } else { Wake::Later },
             measure: match failure.measure {
                 engine::Measure::Owned => Measure::Owned,
                 engine::Measure::Encoded => Measure::Encoded,
@@ -63,7 +88,7 @@ pub(crate) fn engine_refusal(failure: engine::Refusal) -> Refusal {
             floor: failure.floor,
         }),
         engine::Refusal::Rendered(failure) => {
-            Refusal::Rendered(Short { charter: failure.charter, room: failure.room, bound: failure.bound })
+            Refusal::Rendered(Short { charter: failure.charter, wake: Wake::First, room: failure.room, bound: failure.bound })
         }
     }
 }
@@ -71,7 +96,7 @@ pub(crate) fn engine_refusal(failure: engine::Refusal) -> Refusal {
 pub(crate) fn engine_words(failure: engine::Refusal) -> Box<[u8]> {
     match failure {
         engine::Refusal::Rendered(rendered) => {
-            Short { charter: rendered.charter, room: rendered.room, bound: rendered.bound }
+            Short { charter: rendered.charter, wake: Wake::First, room: rendered.room, bound: rendered.bound }
                 .words_with_minimum(rendered.least_brief)
         }
         engine::Refusal::Fixed(_) => engine_refusal(failure).words(),

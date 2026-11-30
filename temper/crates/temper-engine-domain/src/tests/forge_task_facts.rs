@@ -230,6 +230,7 @@ fn forge_keeps_each_context_until_the_procedure_ends() {
         at: story.env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let sent = story.task_event(tasks::Event::Message {
         reply_to: reply(),

@@ -14,6 +14,12 @@ temper/docs/charters/stock/coordinator.md contracts.md # the goal's plan's file,
 temper/docs/charters/stock/design.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/designer.md contracts.md # the goal's plan's file, at the path the goal's brief names
 # History kept on purpose.
+temper/docs/design/draft/any-project.md temper/docs/charters/fabrig/goal.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
+temper/docs/design/draft/archive/panics.md temper/docs/charters/fabrig/implementer.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
+temper/docs/design/draft/design-upkeep.md temper/docs/charters/fabrig/goal.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
+temper/docs/design/draft/design-upkeep.md temper/docs/charters/fabrig/implementer.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
+temper/docs/design/draft/design-upkeep.md temper/docs/charters/fabrig/designer.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
+temper/docs/design/draft/one-owner.md temper/docs/charters/fabrig/common.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
 temper/docs/design/draft/stock-charters.md ../../examples/reference/README.md # the draft keeps the reference example's pre-move location
 temper/docs/design/draft/own-files.md common-env.md # the common page asked about in section 10 is gone (skein/docs/foundation/cli.md, 8)
 temper/docs/design/draft/own-files.execution.md common-env.md # the common page asked about in own-files.md, 10 is gone (skein/docs/foundation/cli.md, 8)

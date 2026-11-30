@@ -39,6 +39,7 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
             subject: Subject::Set(6),
             words: b"keep the wire format".as_slice().into(),
             class: Class::Ask,
+            act: None,
         }]),
         sets: Box::new([PathSet {
             number: 6,
@@ -65,7 +66,7 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
                 landing_attempts: 7,
                 check_timeout_ms: Some(60000),
                 hook_timeout_max_seconds: 1_800,
-                temper_dir_sign_off: true,
+                temper_dir_sign_off: false,
                 copy_idle_ask_seconds: 3_600,
                 live_copies_per_person: 1_024,
                 flakes: Some(d::Flakes::Rerun(3)),
@@ -227,6 +228,7 @@ fn settings_round_trip_every_slot_edit_value_and_pattern_last_and_match_their_ke
                 subject: Subject::Kind(temper_protocol_reaches::Kind::Money),
                 words: Box::new([]),
                 class: Class::Ask,
+                act: None,
             }]),
             ..classes.clone()
         },
@@ -603,6 +605,48 @@ fn repair_settings_with_the_whole_named_llm_round_trip() {
     later.main.speed = None;
     later.subagents[0].speed = None;
     assert_eq!(named(restored), expected);
+}
+
+#[test]
+fn stored_classes_round_trip_and_the_earlier_layout_defaults_the_act() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema::parse,
+    };
+    use temper_protocol_reaches::{Classes, Way};
+
+    let classes = Classes::stock(Way::AgentsReview);
+    let row = |classes| {
+        forge::Stored::Setting(d::SettingRow {
+            key: d::SettingKey { kind: 8, scope: 3, number: 1, slot: d::SettingSlot::Change },
+            edit: d::Edit::Set(d::SizedValue { value: d::Value::Classes(classes), size: 128 }),
+        })
+    };
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let marked = row(classes.clone());
+    let encoded = records::encode(&marked);
+    assert_eq!(records::decode(&encoded, &bounds), Ok(marked));
+
+    let source = crate::OWNER_SET.families.first().unwrap().current;
+    let (prefix, field) = source.split_once(" class: ReachClass act:").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" class: ReachClass }", suffix.as_bytes()]);
+    let old = parse(&previous).unwrap();
+    let new = parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", None).unwrap();
+    let new_root = new.root(b"Row", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("act defaults to none");
+    let mut work = Workspace::new();
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    assert!(work.fit(&write_old));
+    write_old.convert(&encoded, &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    let mut unmarked = classes;
+    unmarked.items[7].act = None;
+    assert_eq!(records::decode(current.as_slice(), &bounds), Ok(row(unmarked)));
 }
 
 #[test]

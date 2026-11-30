@@ -62,6 +62,9 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (DOCUMENTS, "temper.documents"),
         (PENDING_DOCUMENTS_CHANGE, "temper.pending-documents-change"),
         (PENDING_OFFER_DOCUMENTS, "temper.pending-offer-documents"),
+        (ESCALATION, "temper.escalations"),
+        (REPOSITORY_REVISION, "temper.repository-revision"),
+        (PERSON_LINK, "temper.person-links"),
         (127, "temper.history-project"),
         (128, "temper.landing-history"),
         (129, "temper.history-change"),
@@ -134,6 +137,10 @@ pub const KEPT_DOCUMENTS: u8 = 55;
 pub const DOCUMENTS: u8 = 56;
 pub const PENDING_DOCUMENTS_CHANGE: u8 = 57;
 pub const PENDING_OFFER_DOCUMENTS: u8 = 58;
+pub const ESCALATION: u8 = 59;
+/// A writable repository's own revision (temper/docs/design/protocol/store.md, 2).
+pub const REPOSITORY_REVISION: u8 = 60;
+pub const PERSON_LINK: u8 = 61;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_EVENT: u8 = 128;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
@@ -283,6 +290,12 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::RedNumber => {
             writer.tag(RED_NUMBER);
         }
+        forge::Key::PersonLink { forge, person } => {
+            if *person == 0 {
+                return None;
+            }
+            writer.tag(PERSON_LINK).u64(u64::from(*forge)).u64(*person);
+        }
         forge::Key::ForgeNumber => {
             writer.tag(FORGE_NUMBER);
         }
@@ -392,6 +405,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         forge::Key::PersonBrief { party, project } => {
             writer.tag(PERSON_BRIEF).u64(*party).u64(u64::from(*project));
         }
+        forge::Key::Escalation { task } => {
+            writer.tag(ESCALATION).u64(*task);
+        }
         forge::Key::KeptDocuments { work } => {
             writer.tag(KEPT_DOCUMENTS).u64(*work);
         }
@@ -406,6 +422,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
             writer.tag(PENDING_OFFER_DOCUMENTS);
             write_name(&mut writer, name);
             writer.u64(*order);
+        }
+        forge::Key::RepositoryRevision { forge, repository } => {
+            writer.tag(REPOSITORY_REVISION).u64(u64::from(*forge)).u64(u64::from(*repository));
         }
         forge::Key::DotTemperRevision { project } => {
             writer.tag(DOT_TEMPER_REVISION).u64(u64::from(*project));
@@ -488,6 +507,14 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
         },
         FORGE => forge::Key::Forge(u16::try_from(reader.u64()?).ok()?),
         FORGE_NUMBER => forge::Key::ForgeNumber,
+        PERSON_LINK => {
+            let forge = u16::try_from(reader.u64()?).ok()?;
+            let person = reader.u64()?;
+            if person == 0 {
+                return None;
+            }
+            forge::Key::PersonLink { forge, person }
+        }
         PLAYGROUND => forge::Key::Playground,
         0 => forge::Key::Call(forge::NamedCall {
             task: reader.u64()?,
@@ -568,6 +595,11 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             let forge::What::Branch(_) = &name.what else { return None };
             forge::Key::PendingOfferDocuments { name, order: reader.u64()? }
         }
+        ESCALATION => forge::Key::Escalation { task: reader.u64()? },
+        REPOSITORY_REVISION => forge::Key::RepositoryRevision {
+            forge: u16::try_from(reader.u64()?).ok()?,
+            repository: u32::try_from(reader.u64()?).ok()?,
+        },
         DOT_TEMPER_REVISION => forge::Key::DotTemperRevision { project: u32::try_from(reader.u64()?).ok()? },
         PROJECT_FACTS => forge::Key::ProjectFacts { project: u32::try_from(reader.u64()?).ok()? },
         HISTORY_PROJECT => forge::Key::HistoryProject { project: u32::try_from(reader.u64()?).ok()? },

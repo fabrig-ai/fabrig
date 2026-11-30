@@ -152,7 +152,13 @@ fn project_ways(root: &mut Domain, read: Token, drafts: bool, work: Work, out: &
             .expect("ways fit"),
     );
     ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut bytes).expect("measured ways");
-    let value = w::SettingAnswer { revision: None, value: Some(bytes.finish()) };
+    let value = w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(bytes.finish()),
+    };
     step(
         root,
         Event::Client {

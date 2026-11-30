@@ -71,7 +71,12 @@ pub(crate) fn save(
         out.push(Output::Port(refused));
     }
     if let Some((source, entries)) = waiting {
-        append_people(core, env, people::Event::Waiting { source, entries }, out);
+        // A connector's charter backfill saves followers before the people census links.
+        if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {
+            core.project(&env.limits, people::RestoreProjection::Waiting { source, entries });
+        } else {
+            append_people(core, env, people::Event::Waiting { source, entries }, out);
+        }
     }
 }
 

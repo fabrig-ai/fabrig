@@ -294,6 +294,7 @@ RefusalLimit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RefusalLiveTasks: ceilings encoded=264 decoded=256; at_most(3) encoded=32 decoded=24
 RefusalLlm: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RefusalMoved: ceilings encoded=19 decoded=0; at_most(3) encoded=19 decoded=0
+RefusalNotAPerson: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalNotRequester: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalNotWellFormed: ceilings encoded=38 decoded=0; at_most(3) encoded=38 decoded=0
 RefusalQuestionAnswered: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -318,6 +319,7 @@ ScopeProject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Seen: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 SeenConversation: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 SeenResults: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+SeenWords: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Segment: ceilings encoded=135172 decoded=135168; at_most(3) encoded=7 decoded=3
 ServiceParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Setting: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0

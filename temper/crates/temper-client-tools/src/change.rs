@@ -108,6 +108,7 @@ pub(crate) struct Holds {
     own: Option<Held>,
     completion: Completion,
     run: Option<Box<[u8]>>,
+    question_deferral: Option<c::WaitDeferral>,
 }
 #[derive(Debug)]
 struct Held {
@@ -116,9 +117,10 @@ struct Held {
 }
 impl Holds {
     pub(crate) fn new() -> Self {
-        Self { own: None, run: None, completion: Completion::Unknown }
+        Self { own: None, run: None, completion: Completion::Unknown, question_deferral: None }
     }
     fn task(&mut self, task: &c::Task) {
+        self.question_deferral = own_question_deferral(task).cloned();
         self.own = if task.chip.phase == c::Phase::Held && task.hold.is_some() {
             let mut measure = Text::measure();
             render::holds::way_out(task, &crate::root::Parts, &mut measure);
@@ -133,6 +135,17 @@ impl Holds {
         self.own.is_some() || self.run.is_some() || panel.hold.is_some()
     }
 }
+// The panel's number is the producer's question. The change has only one
+// relayed question open of its own, whose wait has the deferral.
+fn own_question_deferral(task: &c::Task) -> Option<&c::WaitDeferral> {
+    for wait in &task.waits {
+        if wait.task == task.chip.task && wait.kind == c::WaitKind::Question {
+            return wait.deferral.as_ref();
+        }
+    }
+    None
+}
+
 impl Changes {
     pub(crate) fn new() -> Self {
         Self { calls: BTreeMap::new() }
@@ -1085,7 +1098,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
         out.key(key);
         used_json(used, out);
     }
-    encode_questions(&panel.questions, out);
+    encode_questions(&panel.questions, holds.question_deferral.as_ref(), out);
     encode_holds(holds, out);
     if let Some(digest) = digest {
         out.key(b"digest");
@@ -1287,7 +1300,7 @@ fn text(
         }
         text_state(panel, holds, out);
         text_checks(panel, out);
-        text_questions(&panel.questions, out);
+        text_questions(&panel.questions, holds.question_deferral.as_ref(), out);
         if let Some(digest) = digest {
             out.put(b"digest: ");
             out.put(&digest.hex());
@@ -1687,7 +1700,7 @@ fn stands(stands: &w::Stands) -> &'static [u8] {
         w::Stands::Held => b"held",
     }
 }
-fn encode_questions(questions: &w::Questions, out: &mut Encoder) {
+fn encode_questions(questions: &w::Questions, deferral: Option<&c::WaitDeferral>, out: &mut Encoder) {
     out.key(b"questions");
     out.object_start();
     out.key(b"route");
@@ -1708,6 +1721,11 @@ fn encode_questions(questions: &w::Questions, out: &mut Encoder) {
         out.string(&question.line);
         out.key(b"stands");
         out.string(stands(&question.stands));
+        if question.stands == w::Stands::Asked
+            && let Some(deferral) = deferral
+        {
+            render::document::encode_deferral(deferral, out);
+        }
         if question.stands == w::Stands::Held
             && let Some(blocked) = &question.blocked
         {
@@ -1732,7 +1750,7 @@ fn encode_questions(questions: &w::Questions, out: &mut Encoder) {
     out.array_end();
     out.object_end();
 }
-fn text_questions(questions: &w::Questions, out: &mut Text) {
+fn text_questions(questions: &w::Questions, deferral: Option<&c::WaitDeferral>, out: &mut Text) {
     out.put(b"questions: ");
     out.put(route(&questions.route));
     if questions.route != w::Route::None || questions.taken.used != 0 {
@@ -1756,7 +1774,13 @@ fn text_questions(questions: &w::Questions, out: &mut Text) {
         out.put(b" \xc2\xb7 ");
         match &question.stands {
             w::Stands::Taken => out.put(b"taken"),
-            w::Stands::Asked => out.put(b"asked of requester"),
+            w::Stands::Asked => {
+                out.put(b"asked of requester");
+                if let Some(deferral) = deferral {
+                    out.put(b", ");
+                    render::document::deferral_text(deferral, out);
+                }
+            }
             w::Stands::Held => {
                 out.put(b"answered, held");
                 if let Some(blocked) = &question.blocked {

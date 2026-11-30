@@ -134,7 +134,7 @@ impl Sample {
         }
     }
 }
-pub const N: usize = 455;
+pub const N: usize = 456;
 const CHATS: Address = Address::Chats { filter: ChatsFilter::All };
 use World::{Bare, FirstRun, Reference, Solo};
 #[must_use]
@@ -278,6 +278,12 @@ pub fn samples() -> [Sample; N] {
         Sample { name: "night-how-team", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "how-follows", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "night-how-follows", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
+        Sample {
+            name: "how-files",
+            world: FirstRun { step: 7 },
+            address: Address::Settings { project: 1 },
+            then: Shown,
+        },
         Sample { name: "how-reaches", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "night-how-reaches", world: Reference, address: Address::Settings { project: 1 }, then: Shown },
         Sample { name: "night-home", world: FirstRun { step: 7 }, address: Address::Home { project: 1 }, then: Shown },
@@ -1495,7 +1501,7 @@ fn special_mockup(name: &str) -> Option<String> {
         "how-team" | "night-how-team" => return Some("../web/whole-story/team/how.html".to_owned()),
         "how-approve" => return Some("../web/whole-story/pair/how.html".to_owned()),
         "how" | "how-draft" | "how-yours" | "how-menu" | "how-card" | "night-how" | "how-reaches"
-        | "night-how-reaches" | "how-rules" | "how-rules-card" | "how-follows" | "night-how-follows" => {
+        | "night-how-reaches" | "how-rules" | "how-rules-card" | "how-follows" | "night-how-follows" | "how-files" => {
             return Some("../web/whole-story/how.html".to_owned());
         }
         "accounts-added" | "accounts-renewed" => return Some("accounts.html?world=reference&bare".to_owned()),
@@ -2913,7 +2919,7 @@ fn home_domain(name: &str) -> Domain {
         "home-morning" | "home-needs-several" | "home-morning-card" | "home-answered" => 3,
         _ => 0,
     };
-    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0 };
+    me.needs = c::Needs { questions: me.needs_total, proposals: 0, escalations: 0, person_tasks: 0, words: 0 };
     let accounts = home_accounts(
         name,
         temper_client_domain::pages::accounts::document(source.client()).expect("sample accounts").clone(),

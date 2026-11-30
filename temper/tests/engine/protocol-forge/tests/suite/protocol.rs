@@ -579,6 +579,8 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::Manifest { .. }
                 | top::Request::AdoptAccess { .. }
                 | top::Request::Reachable { .. }
+                | top::Request::LinkStart { .. }
+                | top::Request::LinkFinish { .. }
                 | top::Request::Install { .. }
                 | top::Request::Accept { .. }
                 | top::Request::CarriedUnused { .. }
@@ -587,6 +589,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ChoosePlace { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::Resource { .. }
@@ -603,6 +606,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::UnreadableAreas { .. }
                 | top::Request::CatchUpLanding { .. }
                 | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }
@@ -651,8 +655,10 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::Decided { .. }
                 | top::Request::LoadHistory { .. }
                 | top::Request::HistoryPage { .. }

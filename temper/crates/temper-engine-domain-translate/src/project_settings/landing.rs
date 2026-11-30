@@ -1,4 +1,4 @@
-//! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1).
+//! Cross-domain landing judgements (temper/docs/design/domain/landing-settings.md, 1.1, 1.4).
 use super::repairs;
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Values;
@@ -58,7 +58,7 @@ pub fn repair_refusal(
 }
 
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub(super) fn gates_refusal(forge: &forge::Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+pub(super) fn gates_refusal(forge: &forge::Domain, asked: &settings::Asked, check_file: bool) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     if let settings::Value::Gates(gates) = &value.value {
         for row in &gates.repositories {
@@ -80,9 +80,40 @@ pub(super) fn gates_refusal(forge: &forge::Domain, asked: &settings::Asked) -> O
                 ]));
             }
         }
+        if check_file {
+            return file_refusal(forge, asked, gates);
+        }
     }
     None
 }
+
+fn file_refusal(forge: &forge::Domain, asked: &settings::Asked, gates: &settings::ProjectGates) -> Option<Box<[u8]>> {
+    let kept = match forge.setting(asked.kind, asked.scope, asked.number) {
+        Some(settings::SizedValue { value: settings::Value::Gates(stored), .. }) => stored.repositories.as_ref(),
+        Some(_) | None => &[],
+    };
+    for row in &gates.repositories {
+        if let Some(revision) = forge.repository_revision(row.repository)
+            && revision.ci().is_some()
+            && let Some(commit) = revision.commit
+            && !kept.contains(row)
+        {
+            let repository = forge.repository(row.repository).expect("the repository belongs to the project");
+            let commit = forge::commit_text(&commit);
+            return Some(words(&[
+                b"repository ",
+                &repository.owner,
+                b"/",
+                &repository.name,
+                b"'s gates and tiers are in .temper/ci.toml at ",
+                commit.get(..12).expect("a commit has at least twelve hex digits"),
+                b": change them by a landing",
+            ]));
+        }
+    }
+    None
+}
+
 fn words(parts: &[&[u8]]) -> Box<[u8]> {
     let mut out = List::uncapped();
     for part in parts {

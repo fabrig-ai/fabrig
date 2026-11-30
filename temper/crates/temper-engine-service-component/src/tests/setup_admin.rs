@@ -12,6 +12,7 @@ use crate::setup::lifecycle;
 use jig_protocol_store::{SecretOwner, Secrets};
 
 const ADMIN: &[u8] = b"admin-token-placeholder-0123";
+const TURN_NANOS: u64 = Duration::from_millis(1).as_nanos();
 
 fn config() -> fixtures::ConfiguredEngine {
     let mut config = local_config(true, false);
@@ -113,20 +114,10 @@ fn turn(service: &mut crate::Service, forge: &mut Forge, tick: u64) {
     scan(engine);
     while engine.notes.pop().is_some() {}
     while engine.setup.answers.pop().is_some() {}
-    engine.env.now = Time::from_nanos(tick.checked_mul(1_000_000).unwrap());
+    engine.env.now = Time::from_nanos(tick.checked_mul(TURN_NANOS).unwrap());
     advance(engine);
     engine.forge.iterate(engine.env.now, Wall::EPOCH);
-    // This peer owns one socket: finish its exchange before serving the other component.
-    let setup = match forge.socket {
-        Some((_, setup)) => setup,
-        None => !engine.setup.io.is_empty() || !engine.setup.runs.is_empty(),
-    };
-    let deferred =
-        core::mem::replace(if setup { &mut engine.forge.io } else { &mut engine.setup.io }, Queue::uncapped());
     forge.turn_io(engine);
-    let waiting = if setup { &mut engine.forge.io } else { &mut engine.setup.io };
-    assert!(waiting.is_empty());
-    *waiting = deferred;
     forge.turn_server(engine);
     for _ in 0_u32..4 {
         scan(engine);
@@ -1354,10 +1345,18 @@ fn a_secret_drawn_at_a_first_adoption_reaches_the_connection() {
 
 #[test]
 fn a_managed_forge_whose_hook_delivers_nothing_stays_connected_and_keeps_reading() {
+    // Give the landing-tip and .temper/ exchanges millisecond turns before the clock
+    // jumps past their deadlines to exercise the silent hook.
+    const REVISION_TURNS: u64 = 128;
     let (mut service, mut forge) = access_host(false);
     adopt_private(&mut service, 70);
     finish_access(&mut service, &mut forge);
     assert_eq!(forge.service.setup().repository_hooks(1).count(), 1);
+    let now = service.engine.as_ref().unwrap().env.now.as_nanos();
+    let from = now.checked_div(TURN_NANOS).unwrap().checked_add(1).unwrap();
+    for tick in from..from.checked_add(REVISION_TURNS).unwrap() {
+        turn(&mut service, &mut forge, tick);
+    }
     for tick in 40_016_u64..40_272 {
         turn(&mut service, &mut forge, tick.checked_mul(10_000).unwrap());
     }
@@ -1369,9 +1368,24 @@ fn a_managed_forge_whose_hook_delivers_nothing_stays_connected_and_keeps_reading
     let rows = engine.domain.forges();
     assert!(rows.rows[0].ended.is_none());
     assert!(rows.rows[0].ended_stop.is_none());
+    forge.record_requests();
     for line in &forge.requests {
         assert!(!(contains(line, b"/hooks/") && contains(line, b"/tasks")));
     }
+    let repository = skein_forge::api::Repository { forge: 1, repository: repository_id(0) };
+    let records = fixtures::load(&mut service.engine.as_mut().unwrap().store, root::Range::Forge);
+    let revision = records.iter().find_map(|record| {
+        if let root::Record::Forge { row } = record
+            && let domain::Stored::RepositoryRevision(revision) = row.as_ref()
+            && revision.repository == repository
+        {
+            return Some(revision);
+        }
+        None
+    });
+    let revision = revision.expect("adoption read the repository's main branch without a webhook");
+    assert_eq!(revision.number, 1, "{revision:?}");
+    assert!(revision.commit.is_some() && revision.files.is_empty() && revision.refused.is_none(), "verified absence");
 }
 
 #[test]

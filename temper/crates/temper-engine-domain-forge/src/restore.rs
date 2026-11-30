@@ -103,7 +103,7 @@ impl Domain {
         convert_branch_writes: bool,
         out: &mut Queue<Request>,
     ) -> Result<(), StartLink> {
-        if let Some(key) = self.unjoined_change() {
+        if let Some(key) = self.unjoined_change().or(self.person_links.bad_row(self)) {
             return Err(StartLink::Row(key));
         }
         let branches =
@@ -238,7 +238,7 @@ impl Domain {
     }
 }
 
-pub(super) fn room(
+pub(crate) fn room(
     family: RecordKind,
     set: RestoreSet,
     held: u32,
@@ -337,6 +337,7 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             d.history_projects.capacity(),
             d.history_projects.contains_key(&row.project),
         ),
+        Stored::PersonLink(row) => d.person_links.fit(row),
         Stored::Forge(record) => {
             room(K::Forge, Rows(K::Forge), d.records.len(), l.forges, d.records.contains_key(&record.number))?;
             room(
@@ -540,6 +541,13 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
             d.goal_plans.rows.len(),
             d.goal_plans.rows.capacity(),
             d.goal_plans.rows.contains_key(&row.work),
+        ),
+        Stored::RepositoryRevision(row) => room(
+            K::RepositoryRevision,
+            Rows(K::RepositoryRevision),
+            d.repository_revisions.rows.len(),
+            d.repository_revisions.rows.capacity(),
+            d.repository_revisions.rows.contains_key(&row.repository),
         ),
         Stored::DotTemperRevision(row) => room(
             K::DotTemperRevision,
@@ -760,6 +768,7 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         Stored::PendingDocumentsChange(_)
         | Stored::PendingOfferDocuments(_)
         | Stored::Writes(_)
+        | Stored::Escalation(_)
         | Stored::LimitHold(_)
         | Stored::HistoryEvent(_)
         | Stored::HistoryChange(_)

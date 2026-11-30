@@ -6,7 +6,7 @@ use application::{Facts, Follows, Member};
 use jig_domain_contract::{Up, settings as application};
 use jig_domain_core::settings::application::SizedEdit;
 use skein_lib::{Decimal, Env, List, Queue};
-use temper_engine_domain_forge::settings;
+use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
 use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
@@ -32,7 +32,7 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     worker_figures(domain, env, decision, u32::try_from(revision).expect("settings revision is u32"));
                 }
             }
-            super::findings::settings_saved(domain, env, decision, &facts, holders.as_slice());
+            super::findings::settings_saved(domain, env, decision, &facts, holders.as_slice(), &mut out);
             for item in &asked {
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
@@ -145,10 +145,12 @@ fn restore(
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
             let why = match way_refusal(facts, false, &asked) {
                 Some(_) => Some(settings::Refusal::Way.words()),
-                None => project_refusal(domain, facts, &asked).or(owner_refusal_words(
+                None => project_refusal(domain, facts, &asked, false).or(owner_refusal_words(
                     facts,
+                    &domain.forge,
                     &settings::Bounds { roles: owner_roles, ..*bounds },
                     &asked,
+                    false,
                 )),
             };
             if let Some(why) = why {
@@ -213,8 +215,8 @@ fn judge(
         settings::Judged::Accept { .. } | settings::Judged::Same => {
             match way_refusal(facts, true, &asked)
                 .or(approval_refusal(domain, facts, &asked))
-                .or(project_refusal(domain, facts, &asked))
-                .or(owner_refusal_words(facts, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked))
+                .or(project_refusal(domain, facts, &asked, true))
+                .or(owner_refusal_words(facts, &domain.forge, &settings::Bounds { roles: owner_roles, ..*bounds }, &asked, true))
             {
                 Some(why) => application::Judged::Refuse { why },
                 None => judgement(answer),
@@ -223,7 +225,7 @@ fn judge(
     }
 }
 
-fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked) -> Option<Box<[u8]>> {
+fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked, check_file: bool) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let forge = &domain.forge;
     let standing_owner = if let settings::Value::Follow(follow) = &value.value
@@ -257,7 +259,7 @@ fn project_refusal(domain: &Domain, facts: &Facts, asked: &settings::Asked) -> O
         }
         return None;
     }
-    project_settings::refusal(facts, forge, asked, standing_owner)
+    project_settings::refusal(facts, forge, asked, standing_owner, check_file)
 }
 
 fn sign_off_refusal(domain: &Domain, facts: &Facts, project: u32) -> Option<Box<[u8]>> {
@@ -274,6 +276,29 @@ fn sign_off_refusal(domain: &Domain, facts: &Facts, project: u32) -> Option<Box<
         }
     }
     None
+}
+
+impl Domain {
+    /// Projected signer availability, not a setting (temper/docs/design/protocol/temper-dir.md, 8.2).
+    pub(crate) fn give_signers(&mut self) {
+        let pairs = self.forge.writable_forge_pairs();
+        let mut signers = skein_lib::Map::with_capacity(pairs.len());
+        for (&(project, forge), &host) in &pairs {
+            let roster = self.engine.project_roster(project);
+            let owner = jig_domain_core_vocabulary::people::Role::Owner.number();
+            let gap = if fake_forge(self, forge) {
+                Some(forge::Signers::Playground)
+            } else if eligible_roster(self, &roster.members, forge, owner) == 0 {
+                Some(forge::Signers::NoOwner(host.into()))
+            } else {
+                None
+            };
+            if let Some(gap) = gap {
+                signers.insert((project, forge), gap).expect("one signer gap per forge and project");
+            }
+        }
+        self.forge.give_signers(signers);
+    }
 }
 
 fn way_refusal(facts: &Facts, staged: bool, asked: &settings::Asked) -> Option<Box<[u8]>> {
@@ -708,6 +733,9 @@ pub(super) fn read(
                     None => None,
                 },
                 revision,
+                areas_from: if kind == 14 { held_areas(&domain.forge, setting_scope) } else { None },
+                combine_from: if kind == 18 { temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope) } else { None },
+                files: if kind == 17 || kind == 18 { temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope) } else { Box::new([]) },
             }
         }
         query @ crate::ForgeRead::RevisionSetting { .. } => {
@@ -988,7 +1016,7 @@ pub(super) fn revision_answered(
                 revision_value(domain, record, (kind, scope, number), revision, window.oldest)
             }
             RevisionAnswer::Unknown | RevisionAnswer::Forgotten { .. } => {
-                crate::ForgeReadAnswer::Setting { value: None, revision: None }
+                crate::ForgeReadAnswer::Setting { value: None, revision: None, areas_from: None, combine_from: None, files: Box::new([]) }
             }
         },
         _ => return super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer }),
@@ -1004,7 +1032,13 @@ fn revision_value(
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
     if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting { value: None, revision: None };
+        return crate::ForgeReadAnswer::Setting {
+            value: None,
+            revision: None,
+            files: Box::default(),
+            areas_from: None,
+            combine_from: None,
+        };
     }
     let mut value = None;
     for item in &record.applications {
@@ -1017,7 +1051,13 @@ fn revision_value(
             break;
         }
     }
-    crate::ForgeReadAnswer::Setting { value, revision: Some(record.head.number) }
+    crate::ForgeReadAnswer::Setting {
+        value,
+        revision: Some(record.head.number),
+        files: Box::default(),
+        areas_from: None,
+        combine_from: None,
+    }
 }
 
 fn history_begin(
@@ -1072,4 +1112,19 @@ pub(super) fn history_answer(
         None => crate::Delivery::ForgeRead { reply, answer: crate::ForgeReadAnswer::History(answer) },
     };
     super::emit(decision, &env.limits, delivery);
+}
+
+fn held_areas(forge: &forge::Domain, project: u32) -> Option<Box<crate::HeldAreas>> {
+    let areas = forge.project_areas(project);
+    let source = areas.source?;
+    let home = forge.repository(source.home).expect("the project's home supplied the areas");
+    let mut names = List::with_capacity(u32::try_from(areas.areas.len()).expect("judged area count"));
+    for area in areas.areas {
+        names.push(area.name).expect("one name per area");
+    }
+    Some(Box::new(crate::HeldAreas {
+        home: temper_engine_domain_translate::project_ways::repository_file_name(home),
+        revision: source.revision,
+        names: names.into_boxed(),
+    }))
 }

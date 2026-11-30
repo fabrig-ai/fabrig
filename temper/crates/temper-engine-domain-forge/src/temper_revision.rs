@@ -11,7 +11,10 @@ const WORDS: usize = 1024;
 impl Domain {
     /// Replace the volatile bounds used at the next judgement, without triggering a read.
     pub fn give_deployment_charters(&mut self, charters: crate::DeploymentCharters) {
-        *self.deployment_charters = charters;
+        if *self.deployment_charters != charters {
+            *self.deployment_charters = charters;
+            self.charter_revision = self.charter_revision.saturating_add(1);
+        }
     }
 
     #[must_use]
@@ -166,7 +169,15 @@ fn is_home(d: &Domain, project: u32, repository: Repository) -> bool {
     false
 }
 
-pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>) {
+pub(crate) fn restart(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    for (&project, row) in &d.temper_revisions.rows {
+        if let Some(commit) = row.commit
+            && let Some(file) = crate::findings::areas_bytes(row)
+            && temper_protocol_temper_dir::read_areas(file).is_err()
+        {
+            out.push(Request::UnreadableAreas { project, commit });
+        }
+    }
     let mut projects = List::with_capacity(d.repositories.len());
     for (_, row) in &d.repositories {
         if row.home && !projects.as_slice().contains(&row.project) {
@@ -196,7 +207,7 @@ pub(crate) fn touched(files: Option<&[Box<[u8]>]>, behind: bool) -> bool {
     }
     let Some(files) = files else { return true };
     match temper_protocol_temper_dir::touched(files, true) {
-        Touch::Method | Touch::Temper | Touch::Unknown => true,
+        Touch::Ci | Touch::Method | Touch::Temper | Touch::Unknown => true,
         Touch::None => false,
     }
 }
@@ -239,7 +250,7 @@ fn queue(d: &mut Domain, env: &Env<Limits>, project: u32, tip: Option<Commit>, p
     let owner = Token::new(sequence | (1_u64 << 60_u32));
     let (tree, read) = match tip {
         Some(commit) => {
-            let tree = tree(env, commit);
+            let tree = tree(d, env, repository, commit);
             let read = tree.reading.next().expect("a new tree asks for its root");
             (Some(tree), read)
         }
@@ -249,8 +260,9 @@ fn queue(d: &mut Domain, env: &Env<Limits>, project: u32, tip: Option<Commit>, p
     d.temper_revisions.reads.insert(owner, pending).expect("one read per observed project");
 }
 
-fn tree(env: &Env<Limits>, commit: Commit) -> Tree {
-    Tree { commit, reading: Reading::new(commit, env.limits.client.answer_bytes) }
+fn tree(d: &Domain, env: &Env<Limits>, repository: Repository, commit: Commit) -> Tree {
+    let reading = crate::workflows::temper_reading(d, env, repository, commit).expect("watched home is configured");
+    Tree { commit, reading }
 }
 
 fn next(d: &Domain) -> Option<Token> {
@@ -330,7 +342,7 @@ pub(crate) fn answered(
                 error = Some(result.err().unwrap_or(Error::InvalidAnswer));
             }
         } else if let Ok(Answer::Commit(commit)) = result {
-            pending.tree = Some(tree(env, commit));
+            pending.tree = Some(tree(d, env, pending.home, commit));
         } else {
             error = Some(result.err().unwrap_or(Error::InvalidAnswer));
         }
@@ -350,7 +362,7 @@ pub(crate) fn answered(
                 d.temper_revisions.reads.insert(owner, pending).expect("read retains its place");
                 return;
             }
-            let judged = crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading);
+            let judged = crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits);
             let tip = tree.commit;
             take(d, &pending, Some(tip), judgement(&tree.reading, &judged), out);
             if judged.method {
@@ -370,17 +382,9 @@ struct Good {
 
 fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
     if verdict.method
-        && let Some(first) = verdict.faults.first()
+        && let Some(words) = fault_words(verdict)
     {
-        let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
-        let count = Decimal::of(after);
-        let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
-        let line = Decimal::of(u64::from(first.line));
-        let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
-        let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
-        let path = prefix(&first.path, path_room);
-        let why = prefix(&first.why, path_room.saturating_sub(path.len()));
-        return Err(bytes::concat(&[path, &number, b": ", why, &suffix]));
+        return Err(words);
     }
     let method_files = reading.method_files();
     let mut files = List::with_capacity(u32::try_from(method_files.len()).expect("bounded method files"));
@@ -388,6 +392,24 @@ fn judgement(reading: &Reading, verdict: &Verdict) -> Result<Good, Box<[u8]>> {
         files.push(DotTemperFile { path: file.path, bytes: file.bytes }).expect("one row per method file");
     }
     Ok(Good { method: verdict.method, files: files.into_boxed() })
+}
+
+pub(crate) fn fault_words(verdict: &Verdict) -> Option<Box<[u8]>> {
+    let first = verdict.faults.first()?;
+    let after = len_u64(verdict.faults.len()).saturating_add(u64::from(verdict.more)).saturating_sub(1);
+    let count = Decimal::of(after);
+    let suffix = if after == 0 { Box::default() } else { bytes::concat(&[b" (and ", count.as_bytes(), b" more)"]) };
+    let line = Decimal::of(u64::from(first.line));
+    let number = if first.line == 0 { Box::default() } else { bytes::concat(&[b":", line.as_bytes()]) };
+    let path_room = WORDS.saturating_sub(suffix.len()).saturating_sub(number.len()).saturating_sub(2);
+    let path = prefix(&first.path, path_room);
+    let why = prefix(&first.why, path_room.saturating_sub(path.len()));
+    Some(bytes::concat(&[path, &number, b": ", why, &suffix]))
+}
+
+pub(crate) fn refusal(commit: Option<Commit>, observed: u64, words: Box<[u8]>) -> DotTemperRefusal {
+    let words = if words.len() > WORDS { bytes::copy_of(prefix(&words, WORDS)) } else { words };
+    DotTemperRefusal { commit, observed, words }
 }
 
 fn prefix(words: &[u8], room: usize) -> &[u8] {
@@ -402,8 +424,7 @@ fn take(
     out: &mut Queue<Request>,
 ) {
     let project = pending.project;
-    let rows = &mut d.temper_revisions.rows;
-    let mut row = rows.remove(&project).unwrap_or(DotTemperRevision {
+    let mut row = d.temper_revisions.rows.remove(&project).unwrap_or(DotTemperRevision {
         project,
         number: 0,
         home: pending.home,
@@ -415,25 +436,43 @@ fn take(
     });
     let previous = row.number;
     row.observed = pending.observed;
+    let mut old_areas = None;
     match result {
         Ok(good) => {
             if row.number == 0 || row.home != pending.home || row.method != good.method || row.files != good.files {
+                let before = d.areas_at(project, Some(&row));
                 row.number = row.number.saturating_add(1);
                 row.home = pending.home;
                 row.commit = commit;
                 row.method = good.method;
                 row.files = good.files;
+                let after = d.areas_at(project, Some(&row));
+                if areas_moved(&before, &after) {
+                    old_areas = Some(before.areas);
+                }
             }
             row.refused = None;
         }
         Err(words) => {
-            let words = if words.len() > WORDS { bytes::copy_of(prefix(&words, WORDS)) } else { words };
-            row.refused = Some(DotTemperRefusal { commit, observed: row.observed, words });
+            row.refused = Some(refusal(commit, row.observed, words));
         }
     }
-    rows.insert(project, row.clone()).expect("one revision per observed project");
+    d.temper_revisions.rows.insert(project, row.clone()).expect("one revision per observed project");
     let moved = row.number != previous;
-    out.push(Request::SaveTemperRevision { row, moved });
+    out.push(Request::SaveTemperRevision { row, moved, old_areas });
+}
+
+fn areas_moved(before: &crate::AreasInForce, after: &crate::AreasInForce) -> bool {
+    // A revision of other method files does not move the areas.
+    let before_home = match before.source {
+        Some(source) => Some(source.home),
+        None => None,
+    };
+    let after_home = match after.source {
+        Some(source) => Some(source.home),
+        None => None,
+    };
+    before_home != after_home || before.areas != after.areas
 }
 
 // Only a home known to have method has its own branch observer. Its tip

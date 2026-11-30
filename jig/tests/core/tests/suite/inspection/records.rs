@@ -14,7 +14,7 @@ const MOMENT: Moment = Moment { seed: 29, at: Time::from_nanos(11), iteration: 7
 const BOUND: Bound = Bound::At { at: Wall::from_nanos(250), then: AtBound::Hold };
 
 fn record(kind: WaitKind, object: WaitObject, since: Wall, bound: Bound) -> Record {
-    Record { task: TASK, kind, object, since, bound, hears: None }
+    Record { task: TASK, kind, object, since, bound, hears: None, deferral: None }
 }
 
 fn dependency(since: Wall, bound: Bound) -> Record {
@@ -113,6 +113,7 @@ fn news_outcome(bound: Bound, wall: Wall, taking: Taking) -> Result<(), String> 
         since: NEWS_SINCE,
         bound,
         hears: None,
+        deferral: None,
     };
     jig_inspect::check_outcomes(NEWS_TASK, &[news], wall, taking, MOMENT)
 }

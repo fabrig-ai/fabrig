@@ -21,6 +21,7 @@ pub(crate) struct Finish {
     pub message: u64,
 }
 
+#[expect(clippy::large_enum_variant, reason = "the staged inbox update stays inline until the finish decision commits")]
 pub(crate) enum FinishPlan {
     Cancel { finish: Finish, reason: Box<[u8]>, selected: Box<[u64]> },
     Sooner { finish: Finish, reason: Box<[u8]> },
@@ -78,6 +79,7 @@ pub(crate) fn check_finish(
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     };
     let prepared =
         crate::inbox::prepare_staged(domain, staged, &env.limits, number, word, crate::inbox::Admission::RoomKept)

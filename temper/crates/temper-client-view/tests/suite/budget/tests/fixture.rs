@@ -101,7 +101,7 @@ pub fn me() -> w::Me {
     me.deployment_role = Some(w::HeldRole::Owner);
     me.retention = Duration::from_secs(3600);
     me.needs_total = 1;
-    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1 };
+    me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1, words: 0 };
     me.updates = w::Count { value: 0, limited: false };
     let templates = [
         template(jig_client::shapes::GOAL, "goal", GOALS, true),
@@ -567,7 +567,13 @@ impl Project {
             f::Read::ProgramEnvironment => {
                 wire::program_environment_answer(&f::ProgramEnvironmentAnswer { environment: Box::new([]) })
             }
-            f::Read::Setting(_) => wire::setting_answer(&f::SettingAnswer { value: None, revision: None }),
+            f::Read::Setting(_) => wire::setting_answer(&f::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
+                files: List::with_capacity(0),
+                value: None,
+                revision: None,
+            }),
             other => panic!("unexpected family read: {other:?}"),
         }
     }
@@ -624,6 +630,7 @@ impl Project {
                 triager: None,
                 holder: f::Holder::Party(f::HolderParty { number: PARTY }),
                 cut: false,
+                areas_from: None,
             }),
             f::Watch::Trials => {
                 let record = f::Trials { rows: List::with_capacity(0) };
@@ -665,6 +672,7 @@ impl Project {
         let mut rows = List::with_capacity(self.decisions);
         for number in 1..=self.decisions {
             rows.push(f::Decision {
+                goal: None,
                 number,
                 task: 9000 + u64::from(number),
                 at: RECENT + u64::from(number),

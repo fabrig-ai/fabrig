@@ -150,6 +150,7 @@ pub(crate) fn ended(
                         at: env.wall,
                         hits: 1,
                         eligible: false,
+                        passed: None,
                     },
                 },
                 &mut follow,

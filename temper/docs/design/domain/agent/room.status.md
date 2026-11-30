@@ -1,6 +1,6 @@
 # room: status
 
-2026-11-29. Where the tree's code lags or departs from [room.md](room.md).
+2026-11-30. Where the tree's code lags or departs from [room.md](room.md).
 
 
 - **Not yet:** 2, "Text alone": `assignment::down` sends a field that is not UTF-8 as it is, so smith's encoding refuses the whole assignment, `Section.body not UTF-8` (`temper-engine-service-vocabulary/src/assignment.rs`, `down`, `messages`, `answered`).

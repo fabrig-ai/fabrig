@@ -327,6 +327,7 @@ fn a_stored_overlay_is_judged_over_the_new_default_after_restore() {
             assert_eq!(
                 root.start_stop(),
                 Some(crate::StartStop::Room(Refusal::Rendered(Short {
+                wake: crate::room::Wake::First,
                     charter: CHARTER,
                     room: 2_047,
                     bound: HOST.bound.unwrap()
@@ -637,7 +638,7 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
         let past = composed(fields, &words, BYTES + 1, 0);
         let jig_at =
             u32::try_from(policy_owned_bytes(&at.policy).unwrap() + parts_owned_bytes(&at.parts).unwrap()).unwrap();
-        let rendered_at = UNBOUNDED.non_brief(&at) + BRIEF_ROOM;
+        let rendered_at = UNBOUNDED.non_brief(&at, Reasons::FIRST) + BRIEF_ROOM;
         let first = UNBOUNDED.on_wake(&at, Reasons::FIRST);
         let extra = 123;
         let owned = crate::room::HostPart {
@@ -706,7 +707,7 @@ fn a_stored_short_charter_refuses_before_the_next_start_phase() {
     crate::release(&mut root, &env, &mut out);
     assert_eq!(
         root.start_stop(),
-        Some(crate::StartStop::Room(Refusal::Rendered(Short { charter: CHARTER, room: 2_047, bound: 3_048 })))
+        Some(crate::StartStop::Room(Refusal::Rendered(Short { wake: crate::room::Wake::First, charter: CHARTER, room: 2_047, bound: 3_048 })))
     );
     assert_eq!(root.start_phase(), Some(core::start::Phase::LoadCore));
     assert!(!root.ready());
@@ -728,7 +729,7 @@ fn a_stored_unfit_charter_refuses_before_rendered_room() {
             &root,
             Unfit {
                 charter: CHARTER,
-                wake: jig_domain_tasks::Reasons::FIRST,
+                wake: crate::room::Wake::First,
                 measure: Measure::Owned,
                 bytes: 66_012,
                 allowance: 65_536,
@@ -753,7 +754,7 @@ fn a_stored_overlay_short_of_the_brief_floor_refuses_start() {
         &root,
         Unfit {
             charter: CHARTER,
-            wake: jig_domain_tasks::Reasons::FIRST,
+            wake: crate::room::Wake::First,
             measure: Measure::Encoded,
             bytes: FIXED,
             allowance: ALLOWANCE,
@@ -1089,3 +1090,5 @@ fn applying_a_charter_reserves_its_brief_floor_with_or_without_an_agent() {
         }
     }
 }
+
+mod release;

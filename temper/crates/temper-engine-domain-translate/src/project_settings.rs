@@ -8,6 +8,7 @@ use jig_domain_contract::{
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, settings};
 
+mod areas;
 mod dependencies;
 mod follows;
 mod landing;
@@ -19,37 +20,57 @@ pub use repairs::restored_repairs;
 
 pub use landing::{repair_refusal, turn_refusal};
 
-/// Refuse a follow, project dependency or gates table that refers to unavailable resources.
+/// Refuse unavailable resources, and file-held gates when judging an apply or acceptance.
 #[must_use]
 pub fn refusal(
     facts: &Facts,
     forge: &forge::Domain,
     asked: &settings::Asked,
     standing_owner: bool,
+    check_file_held_gates: bool,
 ) -> Option<Box<[u8]>> {
     follows::refusal(facts, forge, asked, standing_owner)
         .or(dependencies::refusal(&facts.projects, asked))
-        .or(landing::gates_refusal(forge, asked))
+        .or(landing::gates_refusal(forge, asked, check_file_held_gates))
 }
 
 /// Name an area owner or triager absent from the project or deployment.
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-pub fn owner_refusal_words(facts: &Facts, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    match owner_refusal(facts, bounds, asked) {
+pub fn owner_refusal_words(
+    facts: &Facts,
+    forge: &forge::Domain,
+    bounds: &settings::Bounds,
+    asked: &settings::Asked,
+    check_file: bool,
+) -> Option<Box<[u8]>> {
+    if check_file && let Some(why) = areas::file_refusal(facts, forge, asked) {
+        return Some(why);
+    }
+    match owner_refusal(facts, forge, bounds, asked) {
         Some(why) => Some(why.words()),
         None => None,
     }
 }
-fn owner_refusal(facts: &Facts, bounds: &settings::Bounds, asked: &settings::Asked) -> Option<settings::Refusal> {
+fn owner_refusal(
+    facts: &Facts,
+    forge: &forge::Domain,
+    bounds: &settings::Bounds,
+    asked: &settings::Asked,
+) -> Option<settings::Refusal> {
     let value = match &asked.edit {
         settings::Edit::Set(value) => &value.value,
         settings::Edit::Remove | settings::Edit::Reset => return None,
     };
     match value {
         settings::Value::ProjectAreas(value) => {
+            let kept = if forge.project_areas(asked.scope).source.is_some() {
+                forge.project_area_owners(asked.scope)
+            } else {
+                &[]
+            };
             for area in &value.areas {
-                if !owner_of_project(facts, bounds, asked.scope, &area.owner) {
+                if !kept.contains(area) && !owner_of_project(facts, bounds, asked.scope, &area.owner) {
                     let mut name = List::uncapped();
                     for part in [b"area ".as_slice(), area.name.as_ref()] {
                         for &byte in part {
@@ -149,6 +170,15 @@ pub fn offered(values: &Values, number: u32) -> Option<&jig_domain_contract::set
     for charter in &values.charters {
         if charter.made.number == number {
             return charter.offered.as_deref();
+        }
+    }
+    None
+}
+
+fn project_name(facts: &Facts, number: u32) -> Option<&str> {
+    for project in &facts.projects {
+        if project.number == number {
+            return project.name.as_deref();
         }
     }
     None

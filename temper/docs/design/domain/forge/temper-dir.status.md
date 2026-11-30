@@ -1,6 +1,6 @@
 # temper-dir: status
 
-2026-11-29. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-11-30. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
@@ -11,6 +11,9 @@
   without `ways.toml` runs exactly as before (the goal's requester, 2026-11-28).
 - **Design departs:** 4: before comparing, the step a change may join a turn
   or land at reads, pinned to the change's head and its base's tip, whether
-  either holds method; where neither does it makes no comparison and the
-  change lands as before, so a project without `ways.toml` makes no comparison
-  it didn't (the goal's requester, 2026-11-28).
+  either holds method; where neither does the check makes no comparison and
+  the change lands as before, so a project without `ways.toml` makes no
+  comparison for the check it didn't (the goal's requester, 2026-11-28). The
+  owners' sign-off, on by default and covering hooks since the requester's
+  word of 2026-11-30, compares where it is in force and either tip holds
+  `.temper/` (section 5).

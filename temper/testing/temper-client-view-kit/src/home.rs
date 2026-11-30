@@ -305,6 +305,14 @@ pub fn home_need_page(object: c::ObjectKey) -> c::ReadValue {
     let mut task = f::task::document();
     task.chip.title = f::task::document_words(b"Add a README");
     match object {
+        c::ObjectKey::Words { task, message } => c::ReadValue::Words(Box::new(c::Words {
+            task,
+            message,
+            addressed: task,
+            at: skein_lib::Wall::EPOCH,
+            from: c::Requester::Task(task),
+            words: f::task::document_words(b"Words"),
+        })),
         c::ObjectKey::Question { task: number, message } => {
             task.chip.task = number;
             if message == 7 {
@@ -811,6 +819,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
     let mut rows = List::with_capacity(count);
     for number in 1..=count {
         rows.push(w::Decision {
+            goal: None,
             number,
             task: 99,
             at: STATUS_NOW - 55 * STATUS_MINUTE,

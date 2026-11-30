@@ -154,7 +154,7 @@
   document, since holders read the core (`../../domain/areas.md`,
   section 4). Its document, `Findings`: `project`; `rows`, at most 128,
   newest first, each `FindingRow { number, kind, severity, area, state,
-  title, holder, at, why, hander, goal, reason, cleared }`, `holder` a
+  title, holder, at, why, hander, goal, reason, cleared, no_longer_run }`, `holder` a
   `Holder`, `at` when it was
   filed, `why` the last hand-off's, option, and `hander` who made that
   hand-off, a task or a party as `filer` is, option, present with `why`
@@ -162,12 +162,22 @@
   option, the task it was routed to; `reason`, option, a drop's, text
   of 400; `cleared`, option, a `FindingClearing { tier, run, at }`, the
   tier, its signature's source, bytes of 64, the run that cleared it
-  and when (`../../domain/red-findings.md`, section 6); `areas`, at most 16, each
-  `AreaRow { name, words, owner, holder }`, `owner` an `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1) and
-  `holder` an option of `Holder`, none where its owner does not stand;
-  `triager`, its owner, option, and its holder; and `cut`, whether rows
-  were left out. Marked at each committed decision that writes one of
-  the project's findings or saves its kind 12 or 13, and a goal's or a
+  and when (`../../domain/red-findings.md`, section 6); `no_longer_run`,
+  option, bytes of 64, `none` when absent: an uncleared finding's tier,
+  its signature's source, where that tier is no longer among its
+  repository's tiers in force (`../../domain/after-landing-runs.md`,
+  section 1), derived as the document is made; `areas`, at most 16, the
+  project's areas in their order (`../../domain/areas.md`, section 2),
+  each `AreaRow { name, words, owner, holder }`, `owner` an option of
+  `AreaOwner` (`../../protocol/configuration/settings-kinds.md`, 1),
+  none for an area the home's `.temper/areas.toml` holds and kind 14
+  owns none of, and `holder` an option of `Holder`, none where its owner
+  does not stand or it has none; `areas_from`, option, a `FileRevision`,
+  the home's revision whose `.temper/areas.toml` gives the areas, none
+  where they are kind 14's; `triager`, its owner, option, and its
+  holder; and `cut`, whether rows were left out. Marked at each committed decision that writes one of
+  the project's findings, saves its kind 12, 13, 14 or 15, or saves a
+  home's revision that moves its areas, and a goal's or a
   milestone's filter where the written finding's blame names it, before
   the write or after (`../../domain/red-findings.md`, section 10); a
   holder that stops standing shows at the next mark. *Needs you watches
@@ -284,6 +294,11 @@
     (`../../draft/home-at-a-glance.md`, 6 and 7). The forge lists every
     such change of the project; the engine's root, filling provenance,
     drops each whose row names a goal or a chat and cuts the rest to 32.
+    Every reader of the document has the same rows, a held change
+    whoever requested it: its hold's cause and `since` are the change
+    panel's, which every reader sees (section 4). Its held card on Needs
+    you reaches its requester alone, so this row is what shows it to
+    everyone else reading the project's Home and Work.
     A change both queued and here is one card, its attention this row's;
   - `attending_more`, what `attending` cut.
 
@@ -477,9 +492,38 @@
     256 bytes, `review`, `sign_off` and `lands` at most 64 each, an empty
     `review` or `sign_off` for none; and `note`, at most 160, empty for
     none; no rows where the project holds no rule by path; `may_change`,
-    whether the reader may change the project's settings, an owner of it.
+    whether the reader may change the project's settings, an owner of it;
+  - `files`, at most 16, `[]` when absent, each a `RepositoryFile`, a
+    writable repository whose gates and tiers a file holds, takes or last
+    refused (`../../domain/landing-settings.md`, 1.4), in adoption order:
+    `forge` and `repository`; `name`, as the inventory names it, at most
+    256 bytes; `stored`, a `FileState`, its own revision as last saved,
+    `unread`, `absent` or `held`, the last two with a `FileRevision {
+    number, commit }`, `number` a u64 and `commit` its hex, at most 64
+    bytes; `taken`, option, the `FileRevision` whose file its gates and
+    tiers in force came from at this start, none where kind 5's; and
+    `refused`, option, a `FileRefusal { commit, words }`, its last
+    refusal, `commit` an option as `FileRevision`'s and `words` at most
+    1,024 bytes. A repository `unread` or `absent`, running by kind 5,
+    with no refusal, gives no row. `stored` other than `taken`, a file
+    held, changed or removed since the start, waits for the next start.
+    `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
+    for a read of kind 4 or 5 of a project, and none for any other.
+  - beside them, for the newest value alone, never a revision's:
+    `areas_from`, option, none when absent, a `HeldAreas { home,
+    revision, names }` on a read of kind 14, where the home's last good
+    revision holds `.temper/areas.toml` (`../../domain/areas.md`, section
+    2): `home` the home's name as a `RepositoryFile`'s `name` gives it,
+    `revision` its `FileRevision`, `names` the file's areas' names in
+    order, at most 16 of 32 bytes; and `combine_from`, option, none when
+    absent, a `HeldCombine { home, revision, main, other }` on a read of kind
+    4, where that revision's `ways.toml` holds `[defaults] combine`
+    (`../../domain/landing-share.md`, 4): `main` and `other` each
+    `merge` or `squash`, as the file gives them, a member left out at
+    its default.
 
-  Marked at each committed change of settings, at each adoption into the
+  Marked at each committed change of settings, at each decision that saves
+  a repository's own revision, at each adoption into the
   project or removal from it, and at a change of any person's role in the
   project, since how many hold a role words its sign-offs. A
   path's bounds are set so that the worst document the root makes, the

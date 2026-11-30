@@ -65,6 +65,7 @@ fn the_root_keeps_the_close_tips_through_admission() {
             no_account: Box::new([]),
             questions: Box::new([]),
             revisions: Box::new([]),
+            passed: Box::new([]),
         }),
     );
     let stored = domain.forge.change(task).expect("admitted change");

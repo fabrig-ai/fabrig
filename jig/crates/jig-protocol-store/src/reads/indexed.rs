@@ -188,6 +188,7 @@ fn group_keeps(group: reads::Group, object: tasks::UpdateObject) -> bool {
         | reads::Group::Proposals
         | reads::Group::Escalations
         | reads::Group::Questions
+        | reads::Group::Words
         | reads::Group::PersonTasks => false,
     }
 }

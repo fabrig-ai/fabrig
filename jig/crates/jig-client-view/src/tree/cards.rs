@@ -178,6 +178,9 @@ pub fn card(
             proposal::owner_proposal(b, client, object, place, words, bindings);
         }
 
+        Some(crate::state::objects::Body::Words(document)) => {
+            words_card(b, words, document);
+        }
         Some(crate::state::objects::Body::Question(_)) => {
             question::question(b, client, object, place, words, bindings);
         }
@@ -307,4 +310,18 @@ fn task_footer(
             Act::CloseChat { object: object.token() },
         );
     }
+}
+
+pub(super) fn words_card(b: &mut Builder, words: &Words, document: &jig_client::contract::Words) {
+    use crate::tree::sections::inbox::owner_text;
+    use crate::words::inbox_words::InboxPhrase as P;
+    use jig_client::contract::Requester;
+    let (phrase, number) = match document.from {
+        Requester::Task(task) => (P::FromTask, task),
+        Requester::Person(person) => (P::FromPerson, person),
+        Requester::Deployment { project } => (P::FromDeployment, u64::from(project)),
+    };
+    owner_text(b, words, phrase, &[Hole::Number(number)]);
+    owner_text(b, words, P::AddressedTo, &[Hole::Number(document.addressed)]);
+    crate::tree::fragments::document_text::markdown(b, &document.words, words);
 }

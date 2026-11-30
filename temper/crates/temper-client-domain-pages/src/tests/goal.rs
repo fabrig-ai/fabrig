@@ -119,6 +119,7 @@ fn deliver_findings(
         triager: None,
         holder: w::Holder::Party(w::HolderParty { number: fixtures::PARTY }),
         cut,
+        areas_from: None,
     };
     h.fixture.client.step_unlinked(
         Time::ZERO,
@@ -157,6 +158,7 @@ fn red(number: u32, cleared: bool) -> w::FindingRow {
         } else {
             None
         },
+        no_longer_run: None,
     }
 }
 #[test]
@@ -511,7 +513,7 @@ fn a_choice_on_a_goals_band_answers_through_its_inbox_card() {
     h.event(Event::Act {
         act: Act::Needs(pages::needs::Act::Choose { object: acts::QUESTION, words: Box::from(b"First".as_slice()) }),
     });
-    assert!(h.pages.needs().held(acts::QUESTION));
+    assert!(h.pages.needs().held(pages::needs::Subject::Object(acts::QUESTION)));
     assert!(h.take().is_empty(), "same delayed send as Needs you");
     let mut env = fixtures::env(&fixtures::limits());
     env.now = Time::ZERO.saturating_add(Duration::from_secs(5));

@@ -26,7 +26,9 @@ and the agent agent/README.md. What is still open is listed in section 12.
 - **It speaks for the forge to the core.** The forge's crates name no
   type of jig's core: the root makes, from what the forge says, what the
   core takes (an effect's description, a verdict, a procedure's step and
-  its delegates, a hold's reason, a result), and back (`routing.md` and `root-translation.md`, section 1).
+  its delegates, a hold's reason, a result), and back (`routing.md` and
+  `root-translation.md`, section 1). Its translation crate constructs
+  change plans and delegates; the root routes them to jig.
 - **Every run is on a worker.** temper runs no agent in the engine: the
   root has no hub child, and speaks jig's hub's link vocabulary to
   workers, which in standalone share the engine's process (section 2).
@@ -52,6 +54,7 @@ and the agent agent/README.md. What is still open is listed in section 12.
 temper-engine-domain                       the root: the journal, routing, translation, putting outputs together
 ├── jig-domain-core                        jig's core and its children (jig's domain/engine/README.md, section 3)
 ├── temper-engine-domain-store             the root's store vocabulary: keys, records, ranges and pages (section 8)
+├── temper-engine-domain-translate         typed translations, including change plan and delegate construction
 ├── temper-engine-domain-forge             the forge connector's top (forge/README.md, section 3)
 │   ├── temper-engine-domain-forge-vocabulary  what crosses the top's edge (forge/README.md, section 3)
 │   ├── skein-forge-client                 the working set, keeping up, fresh reads, the request budget, effects' keys, write lanes (skein's forge-client.md)

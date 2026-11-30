@@ -222,6 +222,12 @@ pub(super) fn goal_base(
     Some(forge::GoalBase::Parent(forge::Name { forge: name.forge, repository: name.repository, what }))
 }
 
+struct Binding<'a> {
+    project: u32,
+    way: &'a [u8],
+    revision: u64,
+}
+
 struct Setup<'a> {
     task: u64,
     context: &'a tasks::DelegationContext,
@@ -278,12 +284,6 @@ fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Set
     }
     member.spec.parameters = parameters.into_boxed();
     Ok(())
-}
-
-struct Binding<'a> {
-    project: u32,
-    way: &'a [u8],
-    revision: u64,
 }
 
 fn tool_values(

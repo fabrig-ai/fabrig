@@ -724,6 +724,7 @@ mod tests {
             at: env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         }]);
         let questions = change::Questions {
             route: change::Route::Up,

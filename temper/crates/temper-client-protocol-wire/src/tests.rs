@@ -225,6 +225,7 @@ fn limits_take_each_bound_from_its_source_field() {
         subject: v1::ClassSubject::Kind(v1::ReachKindOf { kind: v1::ReachKind::Implementation }),
         words: filled(WORDS_BYTES),
         class: v1::ReachClass::Ask,
+        act: None,
     };
     let mut sets = List::with_capacity(u32::from(SETS));
     for number in 1..=SETS {
@@ -1128,6 +1129,48 @@ fn earlier_changes_panel_defaults_attending() {
 }
 
 #[test]
+fn classes_items_round_trip_and_the_earlier_layout_defaults_the_act() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    let item = v1::ClassItem {
+        subject: v1::ClassSubject::Kind(v1::ReachKindOf { kind: v1::ReachKind::Findings }),
+        words: b"routine".as_slice().into(),
+        class: v1::ReachClass::Decide,
+        act: Some(v1::ClassAct::Repair),
+    };
+    let mut items = List::with_capacity(2);
+    items.push(item.clone()).unwrap();
+    items.push(v1::ClassItem { act: None, ..item }).unwrap();
+    let mut classes = v1::ProjectClasses { items, sets: List::with_capacity(0) };
+    let encoded = classes.encode(&v1::CEILINGS).unwrap();
+    assert_eq!(v1::ProjectClasses::decode(&v1::CEILINGS, &mut Reader::new(&encoded)), Ok(classes.clone()));
+
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, field) = source.split_once(" class: ReachClass act:").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" class: ReachClass }", suffix.as_bytes()]);
+    let old = schema::parse(&previous).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"ProjectClasses", None).unwrap();
+    let new_root = new.root(b"ProjectClasses", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("act defaults to none");
+    let mut work = Workspace::new();
+    let mut earlier = Buffer::with_capacity(1024);
+    let mut current = Buffer::with_capacity(1024);
+    assert!(work.fit(&write_old));
+    write_old.convert(&encoded, &mut earlier, &mut work).unwrap();
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    classes.items.get_mut(0).unwrap().act = None;
+    assert_eq!(v1::ProjectClasses::decode(&v1::CEILINGS, &mut Reader::new(current.as_slice())), Ok(classes));
+}
+
+#[test]
 fn copy_subject_round_trips() {
     let watch = v1::Watching { watch: v1::Watch::Copy(v1::CopySubject { task: 41 }) };
     let bytes = crate::watching(&watch);
@@ -1600,7 +1643,13 @@ fn settings_reads_and_answers_require_one_complete_bounded_record() {
         assert_eq!(wire::decode_reading(&bytes, &w::CEILINGS), Some(record));
         assert!(wire::decode_reading(&bytes[..bytes.len() - 1], &w::CEILINGS).is_none());
     }
-    let record = w::SettingAnswer { revision: None, value: Some(Box::new([6, 0, 0, 0])) };
+    let record = w::SettingAnswer {
+        areas_from: None,
+        combine_from: None,
+        files: List::with_capacity(0),
+        revision: None,
+        value: Some(Box::new([6, 0, 0, 0])),
+    };
     let bytes = wire::setting_answer(&record);
     assert_eq!(wire::decode_setting_answer(&bytes, &w::CEILINGS), Some(record));
     let mut limits = w::CEILINGS;
@@ -1910,6 +1959,7 @@ fn aways_rows_are_bounded_at_construction_and_decode() {
 
 fn decision_at_bounds() -> v1::Decision {
     v1::Decision {
+        goal: None,
         number: u32::MAX,
         task: u64::MAX,
         at: u64::MAX,

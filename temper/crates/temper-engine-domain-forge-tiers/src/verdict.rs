@@ -35,6 +35,7 @@ pub fn start(
         landings,
         part: Part::Whole,
         faults: 0,
+        checks: None,
     };
     match receipt {
         None => Next::Dispatch(run),

@@ -649,7 +649,13 @@ fn root_at_with_classes_from(
                             },
                             _ => None,
                         };
-                        let answer = w::SettingAnswer { revision: None, value };
+                        let answer = w::SettingAnswer {
+                            areas_from: None,
+                            combine_from: None,
+                            files: skein_lib::List::with_capacity(0),
+                            revision: None,
+                            value,
+                        };
                         temper_client_domain::step(
                             &mut root,
                             &env,
@@ -939,7 +945,7 @@ fn inbox_read_at(
             .expect("six kinds");
     }
     let inbox = {
-        let counts = contract::Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1 };
+        let counts = contract::Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1, words: 0 };
         temper_fixtures::client_documents::inbox(
             entries,
             counts
@@ -1156,7 +1162,7 @@ pub fn fixture_me(project_name: &[u8]) -> c::Me {
             name: DocumentText::complete(contract::Text::new(Box::from(*b"Pat"), 32).expect("name fits")),
         },
         projects,
-        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: contract::Count { value: 0, limited: false },
         results_seen: 0,

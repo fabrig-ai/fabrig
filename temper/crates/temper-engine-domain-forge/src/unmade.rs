@@ -1,7 +1,8 @@
 //! Start’s taskless landings and holds (temper/docs/design/domain/landing-liveness.md, 6.2 and landing-forming.md, 4).
 use crate::{Domain, Key, LandingRow, Limits, Request, Stored, Writer, landing};
+use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
-use skein_lib::{Env, List, Queue, Set, Time, Token};
+use skein_lib::{Env, List, Map, Queue, Set, Time, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as policy;
 use temper_engine_domain_forge_vocabulary::writes::Seen;
@@ -13,24 +14,25 @@ impl Domain {
             return;
         }
         self.join_changes();
-        let mut owners = Set::with_capacity(self.entries.len());
-        for (_, entry) in &self.entries {
-            owners.insert(entry.entry.task).expect("at most one owner per outbox entry");
-        }
-        let mut unmade = List::with_capacity(self.landing.rows.len());
+        let mut unmade = Map::with_capacity(self.landing.rows.len());
         for (task, row) in &self.landing.rows {
-            if !landing::matches_terminal(&row.landing.phase)
-                && row.entries.is_empty()
-                && !owners.contains(task)
-                && !tasks.contains(task)
-            {
-                unmade.push(*task).expect("bounded restored landings");
+            if !landing::matches_terminal(&row.landing.phase) && !tasks.contains(task) {
+                unmade.insert(*task, List::uncapped()).expect("bounded restored landings");
             }
         }
-        for task in unmade.into_boxed() {
+        for (number, entry) in &self.entries {
+            if let Some(entries) = unmade.get_mut(&entry.entry.task) {
+                entries.push(*number).expect("entries bounded by the outbox");
+            }
+        }
+        while let Some((&task, _)) = unmade.first() {
+            let entries = unmade.remove(&task).expect("selected taskless landing");
             let row = self.landing.rows.get(&task).expect("selected live row");
-            if let Some(top) = unknown_merge(row) {
-                self.landing.unmade.insert(task, Readback { top, stage: Stage::Fresh }).expect("one readback per row");
+            let top = unknown_merge(row);
+            if !entries.is_empty() || top.is_some() {
+                let stage = if entries.is_empty() { Stage::Fresh } else { Stage::Settling };
+                let recovery = Recovery { top, stage, entries: entries.into_boxed() };
+                self.landing.unmade.insert(task, recovery).expect("one recovery per row");
             } else {
                 // Link commits the repaired rows, but cannot step jig's
                 // tasks before jig has linked its own census projections.
@@ -71,26 +73,39 @@ impl Domain {
     }
 }
 
-// The readback holds the row and its train, but has no durable state of its own.
-#[derive(Clone, Copy, Hash, Debug)]
-pub(crate) struct Readback {
-    top: u16,
+// Recovery holds the row and its train, but has no durable state of its own.
+#[derive(Clone, Hash, Debug)]
+pub(crate) struct Recovery {
+    top: Option<u16>,
     stage: Stage,
+    entries: Box<[u64]>,
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
 enum Stage {
+    Settling,
     Fresh,
     Due { at: Time, tip: Option<Commit> },
     Reading { owner: Token, tip: Option<Commit> },
 }
 
-impl Readback {
+impl Recovery {
+    pub(crate) fn settling_entries(&self) -> &[u64] {
+        if let Stage::Settling = self.stage { &self.entries } else { &[] }
+    }
+
     pub(crate) const fn due(&self) -> Option<Time> {
         match self.stage {
             Stage::Due { at, .. } => Some(at),
-            Stage::Fresh | Stage::Reading { .. } => None,
+            Stage::Settling | Stage::Fresh | Stage::Reading { .. } => None,
         }
+    }
+}
+
+pub(crate) fn settling_entry(d: &Domain, task: u64, entry: u64) -> bool {
+    match d.landing.unmade.get(&task) {
+        Some(recovery) => recovery.settling_entries().binary_search(&entry).is_ok(),
+        None => false,
     }
 }
 
@@ -137,16 +152,18 @@ pub(crate) fn advance(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
     if d.stopping || d.landing.unmade.is_empty() {
         return;
     }
+    advance_settling(d, env, out);
     let mut ready = List::with_capacity(d.landing.unmade.len());
     for (task, readback) in &d.landing.unmade {
+        let Some(top) = readback.top else { continue };
         let row = d.landing.rows.get(task).expect("readback keeps its row");
         let repository = target(row).expect("a turn has members");
         let tip = match readback.stage {
             Stage::Fresh if crate::domain::repository_fresh(d, repository) => None,
             Stage::Due { at, tip } if at <= env.now => tip,
-            Stage::Fresh | Stage::Due { .. } | Stage::Reading { .. } => continue,
+            Stage::Settling | Stage::Fresh | Stage::Due { .. } | Stage::Reading { .. } => continue,
         };
-        ready.push((*task, repository, readback.top, tip)).expect("bounded readbacks");
+        ready.push((*task, repository, top, tip)).expect("bounded readbacks");
     }
     for (task, repository, top, tip) in ready.into_boxed() {
         let row = d.landing.rows.get(&task).expect("readback keeps its row");
@@ -161,6 +178,32 @@ pub(crate) fn advance(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
     }
 }
 
+fn advance_settling(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let mut settled = List::with_capacity(d.landing.unmade.len());
+    for (task, recovery) in &d.landing.unmade {
+        if let Stage::Settling = recovery.stage {
+            let mut pending = false;
+            for entry in &recovery.entries {
+                if d.entries.contains_key(entry) {
+                    pending = true;
+                    break;
+                }
+            }
+            if !pending {
+                settled.push(*task).expect("one settlement per taskless landing");
+            }
+        }
+    }
+    for task in settled.into_boxed() {
+        let recovery = d.landing.unmade.get_mut(&task).expect("settling landing");
+        if recovery.top.is_some() {
+            recovery.stage = Stage::Fresh;
+        } else {
+            end_unmade(d, env, task, None, false, out);
+        }
+    }
+}
+
 fn candidate(row: &LandingRow, top: u16) -> Commit {
     row.landing.members.get(usize::from(top)).expect("turn's top").candidate.expect("proved candidate")
 }
@@ -169,7 +212,7 @@ pub(crate) fn reader(d: &Domain, owner: Token) -> Option<u64> {
     for (task, readback) in &d.landing.unmade {
         match readback.stage {
             Stage::Reading { owner: pending, .. } if owner == pending => return Some(*task),
-            Stage::Fresh | Stage::Due { .. } | Stage::Reading { .. } => {}
+            Stage::Settling | Stage::Fresh | Stage::Due { .. } | Stage::Reading { .. } => {}
         }
     }
     None
@@ -188,9 +231,9 @@ pub(crate) fn answered(
     let readback = d.landing.unmade.get_mut(&task).expect("selected readback");
     let tip = match readback.stage {
         Stage::Reading { tip, .. } => tip,
-        Stage::Fresh | Stage::Due { .. } => unreachable!("only a read in flight answers"),
+        Stage::Settling | Stage::Fresh | Stage::Due { .. } => unreachable!("only a read in flight answers"),
     };
-    let top = readback.top;
+    let top = readback.top.expect("a readback has a top");
     if tip.is_some() {
         match crate::domain::ancestry_status(result) {
             change::Status::Passed => end_unmade(d, env, task, Some(top), true, out),
@@ -246,7 +289,10 @@ fn end_unmade(
     readback: bool,
     out: &mut Queue<Request>,
 ) {
-    d.landing.unmade.remove(&task);
+    let settled_entries = match d.landing.unmade.remove(&task) {
+        Some(recovery) => recovery.entries,
+        None => Box::new([]),
+    };
     let mut row = d.landing.rows.get(&task).expect("selected unmade landing").clone();
     let mut waiting = List::with_capacity(env.limits.landing_members);
     let mut landed = List::with_capacity(env.limits.landing_members);
@@ -294,6 +340,7 @@ fn end_unmade(
             repository,
             branch: row.landing.branch,
             changes: waiting.into_boxed(),
+            settled_entries,
             readback,
             landed: landed.into_boxed(),
             unrecorded: unrecorded.into_boxed(),

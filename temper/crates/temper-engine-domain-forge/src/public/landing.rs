@@ -60,7 +60,7 @@ impl Domain {
                     task: names.name(member.change)?,
                     head: member.head,
                     left: match member.left {
-                        Some(value) => Some(left(value)),
+                        Some(value) => left(value),
                         None => None,
                     },
                     judgement: match self.prefix_judgement(row, member) {
@@ -173,8 +173,8 @@ fn step(value: crate::LandingStep) -> w::PublicLandingStep {
         S::Telling => w::PublicLandingStep::Telling,
     }
 }
-fn left(value: policy::Leave) -> w::PublicLeave {
-    match value {
+fn left(value: policy::Leave) -> Option<w::PublicLeave> {
+    Some(match value {
         policy::Leave::Conflict | policy::Leave::EarlierConflict => w::PublicLeave::Conflict,
         policy::Leave::Unit { .. } | policy::Leave::Dependency { .. } | policy::Leave::Held => w::PublicLeave::Held,
         policy::Leave::HeadMoved { .. } => w::PublicLeave::HeadMoved,
@@ -184,7 +184,8 @@ fn left(value: policy::Leave) -> w::PublicLeave {
         policy::Leave::Blamed { gate, red, green, .. } => {
             w::PublicLeave::Blamed(w::PublicBlamed { gate: u64::from(gate), red, green })
         }
-    }
+        policy::Leave::TemperDir { .. } => return None,
+    })
 }
 
 fn search_bound(row: &policy::Landing, member: u16) -> Option<w::PublicSearchBound> {

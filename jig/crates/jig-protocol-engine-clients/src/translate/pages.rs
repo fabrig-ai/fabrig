@@ -49,6 +49,7 @@ pub fn page(
         | reads::Read::Task { .. }
         | reads::Read::Proposal { .. }
         | reads::Read::Escalation { .. }
+        | reads::Read::Words { .. }
         | reads::Read::Question { .. }
         | reads::Read::PersonTask { .. }
         | reads::Read::Result { .. }
@@ -96,6 +97,7 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                     | reads::Read::Task { .. }
                     | reads::Read::Proposal { .. }
                     | reads::Read::Escalation { .. }
+                    | reads::Read::Words { .. }
                     | reads::Read::Question { .. }
                     | reads::Read::PersonTask { .. }
                     | reads::Read::Result { .. }

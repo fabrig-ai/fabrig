@@ -7,11 +7,11 @@ use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
 
 const ASK_CHARTER: u32 = 11;
 
-fn box_owner() -> people::IdentityKey {
+pub(super) fn box_owner() -> people::IdentityKey {
     people::IdentityKey { provider: 3, subject: b"owner-a".as_slice().into() }
 }
 
-fn box_world() -> World {
+pub(super) fn box_world() -> World {
     world_with_owner(box_owner())
 }
 
@@ -41,7 +41,7 @@ fn defaults() -> s::Defaults {
     defaults
 }
 
-fn world_with_owner(identity: people::IdentityKey) -> World {
+pub(super) fn world_with_owner(identity: people::IdentityKey) -> World {
     let defaults = defaults();
     let mut world = World::configured_stock_limits_with(
         &defaults,
@@ -50,6 +50,13 @@ fn world_with_owner(identity: people::IdentityKey) -> World {
         StoryLimits { settings_owner: Some(identity.clone()), ..StoryLimits::default() },
     );
     forge_with_only_temper(&mut world);
+    adopt_with_identity(&mut world, identity);
+    assert!(matches!(world.external(1, raw::Op::Read(raw::Read::Collaborators)),
+        raw::Answer::Collaborators(rows) if rows.len() == 1 && rows[0].user == 1));
+    world
+}
+
+pub(super) fn adopt_with_identity(world: &mut World, identity: people::IdentityKey) {
     world.until(Until::Ready);
     world.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,
@@ -73,9 +80,6 @@ fn world_with_owner(identity: people::IdentityKey) -> World {
     }));
     world.advance_ticks(200);
     assert!(!world.adopted.is_empty(), "adoption: {:?}", world.web_replies);
-    assert!(matches!(world.external(1, raw::Op::Read(raw::Read::Collaborators)),
-        raw::Answer::Collaborators(rows) if rows.len() == 1 && rows[0].user == 1));
-    world
 }
 
 pub(super) fn forge_with_only_temper(world: &mut World) {
@@ -109,7 +113,7 @@ pub(super) fn forge_with_only_temper(world: &mut World) {
     fake::grant(&mut world.fake, b"org/repo", 1, raw::Permission::Admin);
 }
 
-fn approval_rule(role: u32, people: u32) -> settings::Value {
+pub(super) fn approval_rule(role: u32, people: u32) -> settings::Value {
     settings::Value::Rule(settings::LandingRule {
         sets: Box::new([]),
         pattern: forge_top::GatePattern {
@@ -132,7 +136,7 @@ fn asking_proposal(world: &mut World, role: u32, key: u8) -> engine::Assignment 
     proposal(world, role, key, ASK_CHARTER)
 }
 
-fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assignment {
+pub(super) fn hello_approval_worker(world: &mut World) {
     let mut hello_event = protocol::hello_slots(Token::new(7), 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
         &mut hello_event
@@ -145,6 +149,10 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
+}
+
+fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assignment {
+    hello_approval_worker(world);
     let intent = world.chat(1, b"Agent review and one person's approval. Keep reports short.");
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -277,23 +285,8 @@ pub(super) fn approval_identity_world(
             _ => None,
         })
         .expect("signed-in owner");
-    let forge = forge_top::ForgeRecord {
-        number: 1,
-        kind: forge_top::Kind::Forgejo,
-        mode: if fake_forge { forge_top::Mode::Fake } else { forge_top::Mode::Connected },
-        state: forge_top::ForgeState::Kept,
-        place: forge_top::Place {
-            api: forge_top::Address { host: b"forge.example".as_slice().into(), port: 443, tls: None },
-            git: Box::new([]),
-            web: None,
-        },
-        read_only: false,
-        bot: forge_top::Bot { login: b"temper".as_slice().into(), name: Box::new([]), email: Box::new([]) },
-        asked: false,
-        first: None,
-        git_program: None,
-        person: link.then_some(forge_top::Link { user: 7, person }),
-    };
+    let mode = if fake_forge { forge_top::Mode::Fake } else { forge_top::Mode::Connected };
+    let forge = approval_forge(mode, link.then_some(forge_top::Link { user: 7, person }));
     let mut records = vec![Record::Forge { row: Box::new(forge_top::Stored::Forge(forge.clone())) }];
     if second_forge {
         let repository = world
@@ -322,6 +315,90 @@ pub(super) fn approval_identity_world(
     world.restart_same();
     settle(&mut world);
     world
+}
+
+pub(super) fn approval_forge(mode: forge_top::Mode, person: Option<forge_top::Link>) -> forge_top::ForgeRecord {
+    forge_top::ForgeRecord {
+        link_client: None,
+        number: 1,
+        kind: forge_top::Kind::Forgejo,
+        mode,
+        state: forge_top::ForgeState::Kept,
+        place: forge_top::Place {
+            api: forge_top::Address { host: b"forge.example".as_slice().into(), port: 443, tls: None },
+            git: Box::new([]),
+            web: None,
+        },
+        read_only: false,
+        bot: forge_top::Bot { login: b"temper".as_slice().into(), name: Box::new([]), email: Box::new([]) },
+        asked: false,
+        first: None,
+        git_program: None,
+        person,
+    }
+}
+
+pub(super) fn seed_person_link(world: &mut World, identity: &people::IdentityKey, user: u64) {
+    let person = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| match record {
+            Record::Core(jig_domain_core::Record::People(people::Stored::Person { number, identity: held }))
+                if &held.key == identity =>
+            {
+                Some(*number)
+            }
+            _ => None,
+        })
+        .expect("the owner's kept party");
+    world.store.seed(
+        Box::new([
+            Record::Forge { row: Box::new(forge_top::Stored::Forge(approval_forge(forge_top::Mode::Connected, None))) },
+            Record::Forge {
+                row: Box::new(forge_top::Stored::PersonLink(forge_top::PersonLink { forge: 1, person, user, at: 11 })),
+            },
+        ]),
+        Box::new([]),
+    );
+}
+
+#[test]
+fn a_linked_owner_outside_a_box_can_require_and_give_an_approval() {
+    let identity = box_owner();
+    let mut world = world_with_owner(identity.clone());
+    let before = kinds::revision(&world.store.rows);
+    for (key, linked) in [(94, false), (95, true)] {
+        if linked {
+            seed_person_link(&mut world, &identity, 7);
+            world.restart_same();
+            settle(&mut world);
+            assert!(world.root.ready());
+        }
+        world.send(kinds::change(
+            world.signed_in.expect("owner session"),
+            before,
+            key,
+            Box::new([kinds::item(1, 0, 1, &approval_rule(0, 1))]),
+        ));
+        settle(&mut world);
+        if !linked {
+            let Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                ..
+            }))) = world.web_replies.last()
+            else {
+                panic!("no owner can approve: {:?}", world.web_replies)
+            };
+            assert!(String::from_utf8_lossy(why).contains("currently 0 eligible"), "{}", String::from_utf8_lossy(why));
+        }
+        assert_eq!(kinds::revision(&world.store.rows), before + u32::from(linked), "{:?}", world.web_replies);
+    }
+    hello_approval_worker(&mut world);
+    let change = stock_waiting_change(&mut world);
+    post_approval(&mut world, change, 7);
+    assert_eq!(world.merges, 1, "the linked owner approved at the change head");
+    world.close();
 }
 
 #[test]
@@ -1361,7 +1438,82 @@ fn stock_adoption_seeds_safe_human_approval_roles() {
     world.close();
 }
 
-fn stock_waiting_change(world: &mut World) -> u64 {
+#[test]
+fn promoting_a_seeded_maintainer_makes_owner_approval_and_sign_off_possible() {
+    const COLLABORATOR: u64 = 5;
+    let mut world = box_world();
+    fake::grant(&mut world.fake, b"org/repo", COLLABORATOR, raw::Permission::Admin);
+    readopt(&mut world, 110);
+    assert_eq!(
+        collaborator_roles(&world),
+        std::collections::BTreeMap::from([(COLLABORATOR, people::Role::Maintainer)])
+    );
+    let property = kinds::item(1, 0, 1, &approval_rule(0, 1));
+    let owner = world.signed_in.expect("owner session");
+    let before = kinds::revision(&world.store.rows);
+    world.send(kinds::change(owner, before, 111, Box::new([property.clone()])));
+    settle(&mut world);
+    assert_eq!(kinds::revision(&world.store.rows), before);
+    assert!(
+        matches!(
+            world.web_replies.last(),
+            Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                why: people::Why::Refusal(people::Refusal::Judged { setting, .. }),
+                ..
+            }))) if *setting == property.setting
+        ),
+        "owner approval is refused without an owner on the forge: {:?}",
+        world.web_replies
+    );
+
+    let key = forge_top::user_key(1, COLLABORATOR);
+    let person = world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            Record::Core(jig_domain_core::Record::People(people::Stored::Person { number, identity }))
+                if identity.key == key =>
+            {
+                Some(*number)
+            }
+            _ => None,
+        })
+        .expect("seeded collaborator");
+    let mut holdings = project_holdings(&world);
+    holdings.iter_mut().find(|holding| holding.person == person).expect("seeded holding").role = people::Role::Owner;
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(112)),
+                sign_in: owner,
+                key: [112; 16],
+            },
+            people::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles { holdings: holdings.into_boxed_slice() },
+        )),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    settle(&mut world);
+    assert_eq!(world.web_replies.last(), Some(&people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })));
+    assert_eq!(collaborator_roles(&world), std::collections::BTreeMap::from([(COLLABORATOR, people::Role::Owner)]));
+
+    let landing =
+        settings::Value::Landing(settings::ProjectLanding { temper_dir_sign_off: true, ..Default::default() });
+    let sign_off = kinds::item(4, 1, 1, &landing);
+    world.send(kinds::change(owner, before, 113, Box::new([property, sign_off])));
+    settle(&mut world);
+    assert_eq!(kinds::revision(&world.store.rows), before + 1, "the promoted owner can sign: {:?}", world.web_replies);
+    hello_approval_worker(&mut world);
+    let change = stock_waiting_change(&mut world);
+    post_approval(&mut world, change, COLLABORATOR);
+    assert_eq!(world.merges, 1, "the promoted owner's review counts at the head");
+    world.close();
+}
+
+pub(super) fn stock_waiting_change(world: &mut World) -> u64 {
     let ask = world.chat(1, b"Make a small fix.");
     let chat = assigned_chat(world, 106, ask);
     let index = world.assigned.len();
@@ -1383,8 +1535,8 @@ fn stock_waiting_change(world: &mut World) -> u64 {
 }
 
 fn stock_approval_lands(world: &mut World) {
-    let change = stock_waiting_change(world);
     give_writer_legacy_membership(world);
+    let change = stock_waiting_change(world);
     for user in [1, 7, 3, 5, 5] {
         post_approval(world, change, user);
         assert_eq!(world.merges, 0, "temper, unknown users, other roles and duplicates cannot count: {user}");
@@ -1454,45 +1606,48 @@ fn give_writer_legacy_membership(world: &mut World) {
     }));
     settle(world);
     world.signed_in = Some(owner);
-    let mut holdings = Vec::new();
-    let mut person = None;
-    for row in world.store.rows.values() {
-        match row {
+    let writer_key = temper_engine_domain_forge::user_key(1, 1_u64);
+    let person = world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
             Record::Core(jig_domain_core::Record::People(people::Stored::Person { number, identity }))
-                if identity.key == temper_engine_domain_forge::user_key(1, 1_u64) =>
+                if identity.key == writer_key =>
             {
-                person = Some(*number);
+                Some(*number)
             }
-            Record::Core(jig_domain_core::Record::People(people::Stored::Roles { project: 1, holdings: rows })) => {
-                holdings = rows.to_vec();
-            }
-            _ => {}
-        }
-    }
-    holdings.push(people::Holding { person: person.expect("retained writer identity"), role: people::Role::Member });
-    world.send(engine::Event::Party(engine::PartyInput::Act {
-        act: Box::new({
-            let intent = jig_domain_people::PartyIntent::one(
-                jig_domain_contract::requests::ApplicationScope::Project(1),
-                jig_domain_contract::ops::Op::SetRoles { holdings: holdings.into_boxed_slice() },
-            );
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(151)),
-                    sign_in: owner,
-                    key: [151; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
-        }),
-        carrying: None,
-        models: Box::new([]),
-        kinds: Box::new([]),
-    }));
+            _ => None,
+        })
+        .expect("retained writer identity");
+    let mut holdings = project_holdings(world);
+    holdings.push(people::Holding { person, role: people::Role::Member });
+    // A writer's legacy holding can exist on disk, but an owner cannot grant it now.
+    world.store.seed(
+        Box::new([Record::Core(jig_domain_core::Record::People(people::Stored::Roles {
+            project: 1,
+            holdings: holdings.into_boxed_slice(),
+        }))]),
+        Box::new([]),
+    );
+    world.restart_same();
     settle(world);
+    assert!(world.root.ready(), "restore the legacy roster");
     assert_eq!(collaborator_roles(world).get(&1), Some(&people::Role::Member), "legacy writer has the required role");
+}
+
+fn project_holdings(world: &World) -> Vec<people::Holding> {
+    world
+        .store
+        .rows
+        .values()
+        .find_map(|row| match row {
+            Record::Core(jig_domain_core::Record::People(people::Stored::Roles { project: 1, holdings })) => {
+                Some(holdings.to_vec())
+            }
+            _ => None,
+        })
+        .expect("project roster")
 }
 
 fn stock_produce(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {

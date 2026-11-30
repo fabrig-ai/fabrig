@@ -190,6 +190,7 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         | Read::Task { .. }
         | Read::Proposal { .. }
         | Read::Escalation { .. }
+        | Read::Words { .. }
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }

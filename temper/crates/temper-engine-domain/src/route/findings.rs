@@ -13,8 +13,17 @@ use jig_domain_contract::{
 };
 use skein_lib::{List, Map, Queue};
 use temper_engine_domain_translate::project_settings;
+mod class;
+pub(super) mod escalating;
+mod outlook;
 mod repairing;
 pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
+
+pub(super) fn record_decision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: forge::Decided) {
+    let mut out = Queue::uncapped();
+    domain.forge.write_decided(&super::environment_forge(env), row, &mut out).expect("room checked in the act");
+    forge_route::outputs(domain, env, decision, &mut out);
+}
 
 pub(crate) fn goal_ended(
     domain: &mut Domain,
@@ -78,7 +87,7 @@ pub(super) fn named_for(domain: &Domain, project: u32, act: &forge::Triage) -> B
                 Box::new([])
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => Box::new([]),
+        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) | forge::Triage::Escalate(_) => Box::new([]),
     }
 }
 
@@ -114,7 +123,9 @@ pub(super) fn keep_areas(domain: &mut Domain, facts: &Facts) {
         let number = project.number;
         let areas = domain.forge.project_areas(number);
         for area in &areas.areas {
-            keep_area_owner(domain, facts, number, &area.owner, &mut tasks);
+            if let Some(owner) = &area.owner {
+                keep_area_owner(domain, facts, number, owner, &mut tasks);
+            }
         }
         if let Some(owner) = domain.forge.project_triager(number) {
             keep_area_owner(domain, facts, number, owner, &mut tasks);
@@ -157,19 +168,25 @@ fn standing_charter(domain: &Domain, project: u32, charter: u32) -> Option<Holde
 #[must_use]
 pub fn holder(domain: &Domain, project: u32, area: Option<&[u8]>, roster: Option<&Roster>) -> Holder {
     let areas = domain.forge.project_areas(project);
+    holder_in(domain, project, area, &areas.areas, roster)
+}
+fn holder_in(domain: &Domain, project: u32, area: Option<&[u8]>, areas: &[forge::AreaInForce], roster: Option<&Roster>) -> Holder {
     let triager = domain.forge.project_triager(project);
-    let mut standing = List::with_capacity(17);
-    for area in &areas.areas {
-        if let Some(holder) = stands(domain, project, &area.owner, roster) {
-            standing.push((&area.owner, holder)).expect("sixteen areas");
+    let mut standing = List::with_capacity(2);
+    for row in areas {
+        if area == Some(row.name.as_ref())
+            && let Some(owner) = &row.owner
+            && let Some(holder) = stands(domain, project, owner, roster)
+        {
+            standing.push((owner, holder)).expect("one named area");
         }
     }
     if let Some(owner) = triager
         && let Some(holder) = stands(domain, project, owner, roster)
     {
-        standing.push((owner, holder)).expect("one triager beside areas");
+        standing.push((owner, holder)).expect("one triager beside the named area");
     }
-    forge::owner(area, &areas, triager, standing.as_slice())
+    forge::owner(area, areas, triager, standing.as_slice())
 }
 /// Resolve the follow owner's first standing area where liveness is known
 /// (temper/docs/design/domain/forge/follows.md, 6).
@@ -182,7 +199,9 @@ pub(super) fn follow_area(domain: &mut Domain, env: &Env<Limits>, project: u32, 
         forge::settings::FollowOwner::Person(party) => Holder::Party(party),
     };
     for area in domain.forge.project_areas(project).areas {
-        if stands(domain, project, &area.owner, roster.as_ref()) == Some(owner) {
+        if let Some(area_owner) = &area.owner
+            && stands(domain, project, area_owner, roster.as_ref()) == Some(owner)
+        {
             return Some(area.name);
         }
     }
@@ -213,6 +232,20 @@ fn permitted(
         Filer::Party(party) => role(roster, party) == Some(super::people::Role::Owner) || mine(roster, party, held),
     };
     if allowed { Ok(()) } else { Err(FindingRefusal::NotYours(held)) }
+}
+
+/// The holder itself, without a project owner's override of another holder's act.
+fn holds(domain: &Domain, project: u32, number: u32, by: Filer, roster: Option<&Roster>) -> Result<bool, FindingRefusal> {
+    let row = domain.forge.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+    let held = holder(domain, project, row.area.as_deref(), roster);
+    Ok(owns(by, held, roster))
+}
+
+fn owns(by: Filer, held: Holder, roster: Option<&Roster>) -> bool {
+    match by {
+        Filer::Task(task) => held == Holder::Task(task),
+        Filer::Party(party) => mine(roster, party, held),
+    }
 }
 
 /// Trusted root filing entry, also used after a party's membership admission.
@@ -286,11 +319,21 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
+        forge::Triage::Escalate(act) => {
+            return match escalating::escalate(domain, env, by, call.project, call.number, act, roster) {
+                Ok(task) => forge::TriageFindingAnswer::Escalated(task),
+                Err(why) => forge::TriageFindingAnswer::Refused(why),
+            };
+        }
         forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
     }
     let blame = match &call.act {
         forge::Triage::Blame(_) => true,
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) => false,
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call, roster, named);
     let result = if blame {
@@ -314,6 +357,10 @@ fn prepare_triage(
     named: &[NamedTask],
 ) -> Result<forge::FindingWrite, FindingRefusal> {
     permitted(domain, call.project, call.number, by, roster)?;
+    if holds(domain, call.project, call.number, by, roster)? {
+        let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
+        domain.forge.check_open_escalation(row)?;
+    }
     match &call.act {
         forge::Triage::Route(goal) => {
             let Some(row) = super::work::named(named, *goal) else { return Err(FindingRefusal::NoGoal) };
@@ -321,7 +368,11 @@ fn prepare_triage(
                 return Err(FindingRefusal::NoGoal);
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Repair(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Repair(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Escalate(_) => {}
     }
     domain.forge.prepare_triage_finding(by, call)
 }
@@ -410,8 +461,10 @@ fn settings_holder(domain: &Domain, facts: &Facts, project: u32, area: Option<&[
     let triager = domain.forge.project_triager(project);
     let mut standing = List::with_capacity(17);
     for area in &areas.areas {
-        if let Some(holder) = settings_stands(domain, facts, project, &area.owner) {
-            standing.push((&area.owner, holder)).expect("sixteen areas");
+        if let Some(owner) = &area.owner
+            && let Some(holder) = settings_stands(domain, facts, project, owner)
+        {
+            standing.push((owner, holder)).expect("sixteen areas");
         }
     }
     if let Some(owner) = triager
@@ -419,7 +472,7 @@ fn settings_holder(domain: &Domain, facts: &Facts, project: u32, area: Option<&[
     {
         standing.push((owner, holder)).expect("one triager beside areas");
     }
-    forge::owner(area, &areas, triager, standing.as_slice())
+    forge::owner(area, &areas.areas, triager, standing.as_slice())
 }
 
 /// Read the old holders while the effective settings still precede the save.
@@ -449,19 +502,31 @@ pub(super) fn settings_holders(
 }
 
 pub(super) fn settings_saved(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
     facts: &Facts,
     before: &[(u32, u32, Holder)],
+    out: &mut Queue<forge::Request>,
 ) {
-    let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
+    let mut moves = List::uncapped();
     for &(project, number, old) in before {
         let Some(row) = domain.forge.finding(project, number) else { continue };
         let new = settings_holder(domain, facts, project, row.area.as_deref());
-        if new == old {
-            continue;
+        if new != old {
+            moves.push((project, number, new)).expect("one move per affected finding");
         }
+    }
+    owners_moved(domain, env, decision, moves.as_slice(), out);
+}
+
+fn owners_moved(
+    domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision,
+    moves: &[(u32, u32, Holder)], out: &mut Queue<forge::Request>,
+) {
+    let mut groups = Map::<(u32, u64), List<u32>>::uncapped();
+    for &(project, number, new) in moves {
+        domain.forge.leave_escalation(&env.limits.forge, project, number, out);
         match new {
             Holder::Task(task) => {
                 let key = (project, task);
@@ -596,7 +661,7 @@ pub fn document(
         if !keep {
             continue;
         }
-        if rows.push(row.row(held)).is_err() {
+        if rows.push(domain.forge.finding_row(row, held)).is_err() {
             cut = true;
         }
     }
@@ -605,7 +670,10 @@ pub fn document(
     for area in areas.areas {
         listed
             .push(forge::AreaRow {
-                holder: stands(domain, project, &area.owner, roster),
+                holder: match &area.owner {
+                    Some(owner) => stands(domain, project, owner, roster),
+                    None => None,
+                },
                 name: area.name,
                 words: area.words,
                 owner: area.owner,
@@ -619,6 +687,10 @@ pub fn document(
         triager: domain.forge.project_triager(project).cloned(),
         holder: holder(domain, project, None, roster),
         cut,
+        areas_from: match areas.source {
+            Some(source) => Some(source.revision),
+            None => None,
+        },
     }
 }
 fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
@@ -640,10 +712,61 @@ fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
 #[must_use]
 pub fn read(domain: &Domain, project: u32, number: u32, roster: Option<&Roster>) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
-    Some(forge::FindingAnswer {
-        row: row.row(holder(domain, project, row.area.as_deref(), roster)),
+    let held = holder(domain, project, row.area.as_deref(), roster);
+    Some(answer(domain, row, held, Box::new([])))
+}
+
+pub(super) fn read_by(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    number: u32,
+    by: Filer,
+    roster: Option<&Roster>,
+) -> Option<forge::FindingAnswer> {
+    let row = domain.forge.finding(project, number)?;
+    let held = holder(domain, project, row.area.as_deref(), roster);
+    let outlook = if owns(by, held, roster) && row.kind == forge::FindingKind::Red && row.blame.is_some() {
+        outlook::read(domain, env, by, row)
+    } else {
+        Box::new([])
+    };
+    Some(answer(domain, row, held, outlook))
+}
+
+fn answer(domain: &Domain, row: &forge::Finding, held: Holder, outlook: Box<[u8]>) -> forge::FindingAnswer {
+    forge::FindingAnswer {
+        row: domain.forge.finding_row(row, held),
         body: row.body.clone(),
         filer: row.filer,
         blame: row.blame.clone(),
-    })
+        outlook,
+    }
+}
+
+fn append(text: &mut List<u8>, words: &[u8]) {
+    for &byte in words {
+        text.push(byte).expect("bounded findings words");
+    }
+}
+
+/// The already-committed file edit replaces the old effective areas.
+pub(super) fn areas_changed(
+    domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, project: u32,
+    areas: &[forge::AreaInForce], out: &mut Queue<forge::Request>,
+) {
+    let roster = roster(domain, env, project);
+    let mut moves = List::uncapped();
+    let current = domain.forge.project_areas(project);
+    for (_, row) in domain.forge.findings(project) {
+        if !row.state.ended() && !row.needs_no_triage() {
+            let area = row.area.as_deref();
+            let old = holder_in(domain, project, area, areas, roster.as_ref());
+            let new = holder_in(domain, project, area, &current.areas, roster.as_ref());
+            if old != new {
+                moves.push((project, row.number, new)).expect("one move per open finding");
+            }
+        }
+    }
+    owners_moved(domain, env, decision, moves.as_slice(), out);
 }

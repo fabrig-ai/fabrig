@@ -113,6 +113,10 @@ pub fn see_answer(
         SeeAnswer::Search { words } => search_text(words),
         SeeAnswer::Landing(landing) => landing_text(landing),
         SeeAnswer::Gates(repository) => gates_text(repository),
+        SeeAnswer::Areas(areas) => match areas_text(areas) {
+            Ok(text) => Ok(text),
+            Err(_) => Err(b"see: areas answer is too large.".as_slice()),
+        },
         SeeAnswer::Proposal(proposal) => proposal_text(proposal, catalogue),
     };
     match text {
@@ -170,6 +174,7 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
         SeeAnswer::Call { .. } => "file OWNER/NAME PATH [BRANCH]",
         SeeAnswer::Landing(_) => "settings landing",
         SeeAnswer::Gates(_) => "settings gates OWNER/NAME",
+        SeeAnswer::Areas(_) => "settings project-areas",
         SeeAnswer::Proposal(_) => "proposal tN/K or pN/K",
         SeeAnswer::Ways(_) => "ways",
         SeeAnswer::Person(value) => match &value.read {
@@ -356,7 +361,8 @@ fn check_counts(checks: &temper_engine_domain_forge::RepositoryGates) -> Box<[u8
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "each address text shares the renderer's refusal result")]
-fn gates_text(repository: &engine::SeeRepository) -> Result<Box<[u8]>, &'static [u8]> {
+fn gates_text(gates: &engine::SeeGates) -> Result<Box<[u8]>, &'static [u8]> {
+    let repository = &gates.repository;
     let mut parts = List::uncapped();
     parts.push(join(&[b"gates of ", &repository.name, b":\n"])).expect("admitted gates text");
     if repository.checks.gates.is_empty() {
@@ -406,8 +412,69 @@ fn gates_text(repository: &engine::SeeRepository) -> Result<Box<[u8]>, &'static 
             ]))
             .expect("admitted tier text");
     }
+    match &gates.source {
+        engine::SeeChecks::File(commit) => {
+            let hex = engine::commit_text(commit);
+            parts
+                .push(join(&[b"from .temper/ci.toml at ", hex.get(..12).expect("commit has twelve digits"), b"\n"]))
+                .expect("CI file source");
+        }
+        engine::SeeChecks::Settings(file) => {
+            parts.push(b"\n.temper/ci.toml to propose:\n```toml\n".as_slice().into()).expect("CI file heading");
+            parts.push(file.clone()).expect("admitted CI file");
+            parts.push(b"```\n\n".as_slice().into()).expect("CI file end");
+        }
+        engine::SeeChecks::None => {}
+    }
     parts.push(NOT_SETTING.into()).expect("admitted gates text");
     Ok(join_parts(&parts))
+}
+
+fn areas_text(answer: &engine::SeeAreas) -> Result<Box<[u8]>, Problem> {
+    use engine::SeeAreaSource;
+    let mut text = crate::answers::Text::new();
+    text.add(b"project areas")?;
+    if let SeeAreaSource::File { commit, .. } = &answer.source {
+        let hex = engine::commit_text(commit);
+        text.add(b" from .temper/areas.toml at ")?;
+        text.add(hex.get(..12).expect("commit has twelve digits"))?;
+    }
+    text.add(b":\n")?;
+    if answer.areas.is_empty() {
+        text.add(b"  none\n")?;
+    }
+    for area in &answer.areas {
+        text.add(b"  ")?;
+        text.add(&area.name)?;
+        text.add(b": ")?;
+        if let Some(owner) = &area.owner {
+            crate::finding::owner(&mut text, Some(owner))?;
+        } else {
+            text.add(b"no owner")?;
+        }
+        text.add(b"\n    ")?;
+        text.literal(&area.words)?;
+        text.add(b"\n")?;
+    }
+    match &answer.source {
+        SeeAreaSource::File { ignored, .. } => {
+            for entry in ignored {
+                text.add(b"area ")?;
+                text.add(&entry.name)?;
+                text.add(b" is not in .temper/areas.toml: its owner (")?;
+                crate::finding::owner(&mut text, Some(&entry.owner))?;
+                text.add(b") owns nothing\n    ")?;
+                text.literal(&entry.words)?;
+                text.add(b"\n")?;
+            }
+        }
+        SeeAreaSource::Settings(file) => {
+            text.add(b"\n.temper/areas.toml to propose as a change of the home repository:\n```toml\n")?;
+            text.literal(file)?;
+            text.add(b"```\n")?;
+        }
+    }
+    Ok(text.finish(false)?.into_parts().0)
 }
 
 fn ignored_text(paths: &[Box<[u8]>]) -> Box<[u8]> {

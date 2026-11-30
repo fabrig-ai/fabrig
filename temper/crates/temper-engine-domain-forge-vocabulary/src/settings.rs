@@ -566,6 +566,8 @@ impl Refusal {
                 temper_protocol_reaches::Refusal::Words { .. } => b"an item's words past 120 bytes",
                 temper_protocol_reaches::Refusal::NoSet { .. } => b"an item naming a path set the table lacks",
                 temper_protocol_reaches::Refusal::Twice { .. } => b"a second item without words of its subject",
+                temper_protocol_reaches::Refusal::ActSubject { .. } => b"an act on an item of another subject",
+                temper_protocol_reaches::Refusal::ActTwice { .. } => b"a second item of one act",
                 temper_protocol_reaches::Refusal::Number { .. } => b"a path set numbered twice or outside 1 to 6",
                 temper_protocol_reaches::Refusal::Name { .. } => b"a path set's name empty or past 40 bytes",
                 temper_protocol_reaches::Refusal::Patterns { .. } => b"a path set with no pattern or more than 6",
@@ -1257,7 +1259,8 @@ pub(crate) mod landing;
 mod repairs;
 pub use landing::{
     CARRIER, COPY_IDLE_ASK_SECONDS_DEFAULT, Flakes, LIVE_COPIES_PER_PERSON_DEFAULT, ProjectGates, ProjectLanding,
-    gates_bytes, gates_from, gates_heap, gates_record, job_path, landing_from, landing_record,
+    RepositoryGateBounds, SIGN_OFF_DEFAULT, gates_bytes, gates_from, gates_heap, gates_record, job_path,
+    judge_gate_timeout, landing_from, landing_record,
 };
 pub use repairs::{
     NamedLater, NamedLlm, NamedModel, RepairGoal, RepairGoalSettings, RepairSettings, Repairs, repairs_heap,

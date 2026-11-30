@@ -52,6 +52,7 @@ pub use store::{
 pub use admission::{completes, try_step};
 pub use boundary::Request as Output;
 pub use boundary::*;
+pub use deployment_charters::snapshot_after as deployment_charters_after;
 pub use domain::{Domain, Refused, StartStop, fire, refused, release, step};
 pub use jig_domain_core::{Charter, Delegate, Dependency, Model, ProcedureStep, RunCharter, RunPolicy, StepEnd};
 pub use limits::{
@@ -62,8 +63,9 @@ pub use link::{inbox_sender, inbox_words};
 pub use route::{Approval, AskHow, Freshness, Gate, HostDelivery, HostRequest, LandingRule, adopt_repository_part};
 pub use temper_engine_domain_forge::commit_text;
 pub use temper_engine_domain_see::{
-    ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeLanding, SeeName,
-    SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository, SeeSettings, SeeWords,
+    ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeAreaSource, SeeAreas,
+    SeeChecks, SeeGates, SeeLanding, SeeName, SeeNames, SeeNotRead, SeePerson, SeeProposal, SeeRead, SeeRepository,
+    SeeSettings, SeeWords,
 };
 pub use translate::{Config, LANDING_ATTEMPTS, LandingRules, forge_declaration, landing_stock};
 

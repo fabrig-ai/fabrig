@@ -90,7 +90,8 @@ fn row(
             return None;
         }
     }
-    let eligible = super::kinds::eligible_members(domain, roster, wait.forge, approval.role);
+    let eligible =
+        super::kinds::eligible_members(domain, roster, wait.forge, approval.role);
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
         signed.push(signed_person(signers, wait.project, review.person)).expect("eight signed people");
@@ -122,7 +123,7 @@ fn row(
     }
     let yours = if eligible.len() < approval.required {
         YourReview::TooFew
-    } else if !super::forge_route::forge_human(domain, wait.forge, party, &watcher.identity) {
+    } else if !super::forge_route::forge_human(domain, wait.forge, party, &roster_member(roster, party)?.identity) {
         YourReview::NoAccount
     } else if approval.role != role.number() {
         YourReview::OtherRole

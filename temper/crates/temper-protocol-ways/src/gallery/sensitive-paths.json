@@ -38,7 +38,8 @@
           {
             "kind": "findings",
             "words": "a repair goal for a routine red after landing",
-            "class": "decide"
+            "class": "decide",
+            "act": "repair"
           }
         ],
         "sets": [

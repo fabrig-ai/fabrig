@@ -178,7 +178,7 @@ fn first_run_words(
                     record: jig_client::Family {
                         family: temper_client_protocol_wire::FORGE,
                         version: temper_client_protocol_wire::CLIENT_VERSION,
-                        bytes: settings_ways(),
+                        bytes: settings_ways(after.is_none()),
                     },
                     digest: [0; 32],
                 })
@@ -327,7 +327,13 @@ fn first_run_words(
                         read,
                         result: jig_client::Readout::Family {
                             family: wire::FORGE,
-                            record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: None })),
+                            record: Some(wire::setting_answer(&w::SettingAnswer {
+                                areas_from: None,
+                                combine_from: None,
+                                files: List::with_capacity(0),
+                                revision: None,
+                                value: None,
+                            })),
                         },
                     })
                 } else {
@@ -386,7 +392,7 @@ fn first_run_words(
     copy_tree_at(view.tree(), &bounds.tree)
 }
 /// A hand-made ways delivery keeps the terminal's settings golden on the shown path, not the loading state.
-fn settings_ways() -> Box<[u8]> {
+fn settings_ways(with_files: bool) -> Box<[u8]> {
     use skein_lib::List;
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let card = w::Card {
@@ -443,8 +449,53 @@ fn settings_ways() -> Box<[u8]> {
         own: path,
         words: None,
         may_change: true,
+        files: if with_files { settings_files() } else { List::with_capacity(0) },
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
     })
+}
+
+fn settings_files() -> skein_lib::List<temper_client_protocol_wire::v1::RepositoryFile> {
+    use temper_client_protocol_wire::v1 as w;
+    let taken = w::FileRevision { number: 1, commit: b"1111222233334444555566667777888899990000".as_slice().into() };
+    let waiting = w::FileRevision { number: 2, commit: b"aaaabbbbccccddddeeeeffffaaaabbbbccccdddd".as_slice().into() };
+    let removed = w::FileRevision { number: 3, commit: b"0123456789abcdef0123456789abcdef01234567".as_slice().into() };
+    skein_lib::List::from_boxed(Box::new([
+        w::RepositoryFile {
+            forge: 1,
+            repository: 1,
+            name: b"playground/widget".as_slice().into(),
+            stored: w::FileState::Held(taken.clone()),
+            taken: Some(taken.clone()),
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 2,
+            name: b"playground/worker".as_slice().into(),
+            stored: w::FileState::Held(waiting),
+            taken: None,
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 3,
+            name: b"playground/site".as_slice().into(),
+            stored: w::FileState::Absent(removed),
+            taken: Some(taken.clone()),
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 4,
+            name: b"playground/manual".as_slice().into(),
+            stored: w::FileState::Held(taken.clone()),
+            taken: Some(taken),
+            refused: Some(w::FileRefusal {
+                commit: Some(b"feedbeeffeedbeeffeedbeeffeedbeeffeedbeef".as_slice().into()),
+                words: b"unknown tier".as_slice().into(),
+            }),
+        },
+    ]))
 }
 
 fn demo_me() -> contract::Me {

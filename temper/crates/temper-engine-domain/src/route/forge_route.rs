@@ -7,12 +7,9 @@ use super::{
     forge, forge_change, forge_issues, people, save, save_connector_answer, tasks,
 };
 use crate::{PersonForge, commit_text};
-use forge::change_words::{
-    CONTEXT_OPENING, change_context, delegate_amendment_words, delegate_words, news_words, parameter_word_room,
-    producer_amendment_words, production_words, repair_flake, repair_no_test,
-};
 #[cfg(test)]
 use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
+use forge::change_words::{delegate_amendment_words, news_words, producer_amendment_words, production_words};
 use jig_domain_contract::ops::Op;
 
 use alloc::boxed::Box;
@@ -42,6 +39,9 @@ pub(crate) use forge::routing::{
 
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 use temper_engine_domain_translate::{Holdings, change_llm};
+use forge::change_words::{CONTEXT_OPENING, change_context, delegate_words, parameter_word_room, repair_flake, repair_no_test};
+use temper_engine_domain_translate::change_delegate::{close_authority, review_llm};
+use temper_engine_domain_translate::change_plan::prepared_parameter_conflict;
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -1188,6 +1188,8 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             | Work::Connector(..)
             | Work::EngineStore(_)
             | Work::RepairFindings { .. }
+            | Work::EscalateFindings(_)
+            | Work::RecordFindingDecision(_)
             | Work::Forge(_)
             | Work::ProjectGoal { .. }
             | Work::AgreedGoal(_)
@@ -1526,10 +1528,20 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
         },
         None => None,
     };
+    let head_before = match inherited {
+        Some((_, forge_change::Delegate::Head { before })) => Some(before),
+        Some(_) | None => None,
+    };
+    if context.executor == (tasks::Executor::Job { kind: forge::HEAD_KIND }) && head_before.is_none() {
+        return None;
+    }
     let adopted = match inherited {
         Some((row, _)) => domain.forge.repository(row.repository),
         None => domain.forge.home(context.project),
     };
+    if head_before.is_some() && adopted.is_none() {
+        return None;
+    }
     let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
     if let Some(repository) = adopted {
         include_repository(&mut selected, repository)?;
@@ -1559,11 +1571,14 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             include_repository(&mut selected, &repository)?;
         }
     }
-    let context_repositories =
-        domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
-    for provider in &context_repositories {
-        let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
-        include_repository(&mut selected, &repository)?;
+    // The head job checks out its change's repository alone (worker/jobs.md, 2).
+    if head_before.is_none() {
+        let context_repositories =
+            domain.forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
+        for provider in &context_repositories {
+            let repository = domain.forge.repository(*provider)?.for_project(context.project)?;
+            include_repository(&mut selected, &repository)?;
+        }
     }
     let mut workspace_bytes = 0_u64;
     let mut repositories = List::with_capacity(env.limits.forge.resources_per_task);
@@ -1698,7 +1713,13 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             writes.push(authority::Write { effect, held: authority::Writer::Task }).ok()?;
             names.push(name).ok()?;
         }
-        repositories.push(workspace_repository(item, push, save)?).ok()?;
+        let mut checkout = workspace_repository(item, push, save)?;
+        if let Some(before) = head_before {
+            checkout.push.as_ref()?;
+            checkout.expected = Some(before);
+            checkout.save = None;
+        }
+        repositories.push(checkout).ok()?;
     }
     let documents =
         documents::workspace(domain, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
@@ -1755,10 +1776,7 @@ fn workspace_effect(
 }
 
 fn hook_timeout_max_seconds(domain: &Domain, project: u32) -> u32 {
-    match domain.forge.landing_settings(project) {
-        Some(settings) => settings.hook_timeout_max_seconds,
-        None => forge::settings::ProjectLanding::default().hook_timeout_max_seconds,
-    }
+    temper_engine_domain_translate::change_delegate::hook_timeout_max_seconds(&domain.forge, project)
 }
 
 /// The run or job takes its project's bound from the settings built at restore.
@@ -2431,21 +2449,6 @@ fn drop_settled_change(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<f
     }
 }
 
-pub(super) fn prepared_parameter_conflict(parameters: &[tasks::Parameter]) -> bool {
-    let mut prepared = false;
-    let mut other = false;
-    for parameter in parameters {
-        match parameter {
-            tasks::Parameter::Bytes { name: forge::routing::PREPARED_SOURCE, .. } => prepared = true,
-            tasks::Parameter::Number { name: 11, .. } | tasks::Parameter::Bytes { name: 3 | 16..=19, .. } => {
-                other = true;
-            }
-            tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } => {}
-        }
-    }
-    prepared && other
-}
-
 /// Register the connector's procedure beside the task's first due step.
 /// Parameter 1 names a project-unique repository tag, 2 the base,
 /// 3 an optional already-pushed branch, 4 the pull body, 5 priority, and 10 the pull title.
@@ -3094,6 +3097,8 @@ pub(crate) fn read_repositories(domain: &Domain, project: u32) -> Box<[Box<[u8]>
     names.into_boxed()
 }
 
+/// One builder's authority before the change takes its slot and level
+/// (temper/docs/design/domain/forge/change/opened.md, 3).
 /// Intersect the run's grants with the resources the change reads and writes.
 fn change_grants(
     domain: &Domain,
@@ -4135,11 +4140,11 @@ fn change_delegate(
             forge::jobs::finish(bound.spec, bound.result, hook, push)?,
             bound.result,
             skein_lib::Duration::from_secs(u64::from(hook_timeout_max_seconds(domain, context.project))),
-            close::authority(&context),
+            close_authority(&context),
         ));
     }
     let mut authority =
-        if kind == forge_change::Delegate::Close { close::authority(&context) } else { child_authority(&context)? };
+        if kind == forge_change::Delegate::Close { close_authority(&context) } else { child_authority(&context)? };
     // domain/agent/agents.md: only producing, repairs and resolutions may ask.
     authority.tools.0 &= !domain.config.tool_families.settings;
     let asking = match kind {
@@ -4305,7 +4310,7 @@ fn change_delegate(
                     ]),
                 },
                 match gate.kind {
-                    forge_change::GateKind::Agent => way_change::review_llm(row, number).cloned(),
+                    forge_change::GateKind::Agent => review_llm(row, number).cloned(),
                     forge_change::GateKind::Check => row.producing_llm.clone(),
                     forge_change::GateKind::Follow => unreachable!("the forge dispatches a follow check"),
                     forge_change::GateKind::Person => None,
@@ -4318,7 +4323,7 @@ fn change_delegate(
             )
         }
     };
-    let (executor, charter_scope, charter) = match way_change::delegate(row, kind) {
+    let (executor, charter_scope, charter) = match temper_engine_domain_ways::work::change::delegate(row, kind) {
         Some((executor, scope, reference)) => (executor, scope, reference),
         None => (executor, charter_scope, None),
     };
@@ -4418,6 +4423,10 @@ fn context_questions<'a>(domain: &'a Domain, task: u64, row: &'a forge::ChangeRo
         return &relayed.questions;
     }
     &row.questions
+}
+
+pub(super) fn task_refusal(refusal: ChangeBuildRefused) -> tasks::Refusal {
+    refusal.task_refusal()
 }
 
 fn before_context(words: &[u8]) -> &[u8] {
@@ -5461,7 +5470,10 @@ fn outputs_judging(
     mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
-        if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
+        if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::ReplayJudgement { task, .. }
+        | forge::Request::ChangeRelayStalled { task } = &request
+        {
             domain.forge.set_settling(*task, false, out);
         }
         match request {
@@ -5485,6 +5497,7 @@ fn outputs_judging(
             forge::Request::HistoryPage { read, answer } => {
                 super::kinds::history_answer(domain, env, decision, read, answer);
             }
+            forge::Request::StartupWarning { line } => domain.startup_warnings.push(line),
             forge::Request::LandingRead(note) => super::diagnostics::emit(domain, crate::Fact::LandingRead(note)),
             forge::Request::LinkDisagreed { change, named, landing } => {
                 super::diagnostics::emit(domain, crate::Fact::LinkDisagreed { change, named, landing });
@@ -5492,10 +5505,28 @@ fn outputs_judging(
             forge::Request::ConversionAskDropped { change, landing, kind } => {
                 super::diagnostics::emit(domain, crate::Fact::ConversionAskDropped { change, landing, kind });
             }
-            forge::Request::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded } => {
+            forge::Request::LandingUnmade {
+                task,
+                repository,
+                branch,
+                changes,
+                settled_entries,
+                readback,
+                landed,
+                unrecorded,
+            } => {
                 super::diagnostics::emit(
                     domain,
-                    crate::Fact::LandingUnmade { task, repository, branch, changes, readback, landed, unrecorded },
+                    crate::Fact::LandingUnmade {
+                        task,
+                        repository,
+                        branch,
+                        changes,
+                        settled_entries,
+                        readback,
+                        landed,
+                        unrecorded,
+                    },
                 );
             }
             forge::Request::HoldDropped { name, task } => {
@@ -5503,6 +5534,9 @@ fn outputs_judging(
             }
             forge::Request::LinkNoted { forge, note } => {
                 super::diagnostics::emit(domain, crate::Fact::ForgeLink { forge, note });
+            }
+            forge::Request::PersonLinkNoted { forge, person, note } => {
+                super::diagnostics::emit(domain, crate::Fact::PersonLink { forge, person, note });
             }
             forge::Request::Decided { to, key, took, reach } => {
                 decide_call(domain, env, decision, to, core_call(key), CallAnswer::Decided { took, reach });
@@ -5544,6 +5578,15 @@ fn outputs_judging(
             }
             forge::Request::Install { forge, request, back } => {
                 assert!(super::now(domain, Request::Install { forge, request, back }), "install door");
+            }
+            forge::Request::LinkStart { forge, person, request, client, place } => {
+                assert!(
+                    super::now(domain, Request::LinkStart { forge, person, request, client, place }),
+                    "link start door"
+                );
+            }
+            forge::Request::LinkFinish { forge, person, request, code } => {
+                assert!(super::now(domain, Request::LinkFinish { forge, person, request, code }), "link finish door");
             }
             forge::Request::Bound { request, answer } => {
                 emit(decision, &env.limits, Delivery::Bound { request, answer });
@@ -5726,7 +5769,15 @@ fn outputs_judging(
                 super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
-            forge::Request::SaveTemperRevision { row, moved } => {
+            forge::Request::UnreadableAreas { project, commit } => {
+                super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
+            }
+            forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+                if let Some(areas) = old_areas {
+                    let project = row.project;
+                    super::findings::areas_changed(domain, env, decision, project, &areas, out);
+                    forge::findings::mark_findings(project, out);
+                }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
                 }
@@ -5737,6 +5788,13 @@ fn outputs_judging(
                 );
             }
             forge::Request::Save { mut record, release, read_afresh } => {
+                if let forge::Stored::Forge(_)
+                | forge::Stored::Repository(_)
+                | forge::Stored::Writer(_)
+                | forge::Stored::PersonLink(_) = &record
+                {
+                    domain.give_signers();
+                }
                 if let forge::Stored::Entry { entry, .. } = &record {
                     entry_numbers::keep(domain, env, entry.number);
                 }
@@ -5756,6 +5814,9 @@ fn outputs_judging(
                 }
                 if let forge::Stored::Milestone(row) = &record {
                     super::parts::marked(domain, row.task);
+                }
+                if let forge::Stored::RepositoryRevision(row) = &record {
+                    super::ways::mark(domain, row.project);
                 }
                 // Both opening and finding a pull save the change with its number.
                 if let forge::Stored::ChangeHot(hot) = &record
@@ -5780,6 +5841,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::Erase { key } => {
+                if let forge::Key::Forge(_) | forge::Key::Repository(_) | forge::Key::Writer(_) = &key {
+                    domain.give_signers();
+                }
                 if let forge::Key::Milestone(task) = &key {
                     super::parts::marked(domain, *task);
                 }
@@ -5858,21 +5922,18 @@ fn outputs_judging(
                         );
                         match outcome {
                             Ok(seeds) => {
+                                domain.give_signers();
                                 report_adoption(domain, &adopted.repository);
-                                let was_home = match previous {
-                                    Some(previous) => previous.home,
-                                    None => false,
-                                };
-                                if adopted.repository.home || was_home {
-                                    emit(
-                                        decision,
-                                        &env.limits,
-                                        Delivery::TakeForgeAdoption {
-                                            repository: adopted.repository.provider,
-                                            request: reply_to,
-                                        },
-                                    );
-                                }
+                                // A non-home writer also waits for its adoption to be durable
+                                // before the forge can observe its own .temper/ revision.
+                                emit(
+                                    decision,
+                                    &env.limits,
+                                    Delivery::TakeForgeAdoption {
+                                        repository: adopted.repository.provider,
+                                        request: reply_to,
+                                    },
+                                );
                                 super::ways::mark(domain, adopted.repository.project);
                                 super::forge_up(
                                     domain,
@@ -6292,6 +6353,11 @@ fn outputs_judging(
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
             forge::Request::RelayRefusal { .. } => {}
+            forge::Request::ChangeRelayStalled { task } => {
+                // This is a timer hold, not another chance to relay or take inbox words.
+                let end = hold_change_decision(domain, env, task, forge_change::Cause::Stalled, None).end;
+                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+            }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
                     forge_change::Decision::Effect(effect) => {
@@ -7127,40 +7193,20 @@ pub(super) fn resource_report(
     Some(Up::Resources(resources::Up::Resource { project, name, role, hold }))
 }
 
-/// temper/docs/design/domain/forge/change/README.md, 1: parameter 16 carries canonical commit text.
-#[cfg(test)]
-#[test]
-fn catch_up_parameter_requires_a_lowercase_commit_and_pads_sha_one() {
-    let mut sha_one = [0_u8; 32];
-    sha_one.get_mut(..20).expect("SHA-1 prefix").fill(0xaa);
-    assert_eq!(catch_up_commit(&[b'a'; 40]), Some(sha_one));
-    assert_eq!(catch_up_commit(&[b'a'; 64]), Some([0xaa; 32]));
-    for text in [b"".as_slice(), &[b'a'; 39], &[b'a'; 41], &[b'a'; 63], &[b'a'; 65], &[b'A'; 40], &[b'g'; 64]] {
-        assert_eq!(catch_up_commit(text), None);
-    }
-}
-
-/// temper/docs/design/domain/forge/change/questions.md, 1: the amendment reason fits the message bound.
-#[cfg(test)]
-#[test]
-fn a_producer_amendment_cuts_a_long_reason_at_its_end() {
-    let prefix = b"Task 41, your change, was amended to spec revision 3. Your spec now holds its amended words; work to them from here on. Its reason: ";
-    let short = producer_amendment_words(41, 3, b"Widen to the CLI", 512);
-    assert_eq!(short.as_ref(), b"Task 41, your change, was amended to spec revision 3. Your spec now holds its amended words; work to them from here on. Its reason: Widen to the CLI");
-    let reason = "\u{00e9}".repeat(256);
-    let long = producer_amendment_words(41, 3, reason.as_bytes(), 512);
-    assert!(long.len() <= 512);
-    assert!(long.starts_with(prefix));
-    assert!(long.ends_with("…".as_bytes()));
-    let mut expected = List::uncapped();
-    append(&mut expected, prefix);
-    append(&mut expected, "\u{00e9}".repeat(188).as_bytes());
-    append(&mut expected, "…".as_bytes());
-    assert_eq!(long.as_ref(), expected.as_slice(), "the cut keeps UTF-8 whole");
-}
-
 pub(crate) use follow_route::make_refused as follow_make_refused;
 
 mod milestones;
 
 pub(super) use milestones::saved as milestone_saved;
+
+#[cfg(test)]
+fn change_inputs<'a>(domain: &'a Domain, limits: &'a Limits) -> temper_engine_domain_translate::change_plan::Inputs<'a> {
+    temper_engine_domain_translate::change_plan::Inputs {
+        core: jig_domain_core::test_access::core(&domain.engine),
+        forge: &domain.forge,
+        connector: domain.config.forge_connector,
+        forge_limits: &limits.forge,
+        task_limits: &limits.tasks,
+        authority_segments: limits.authority.segments,
+    }
+}

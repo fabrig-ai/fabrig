@@ -285,7 +285,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
         panic!("me")
     };
     assert_eq!(me.needs, 2);
-    assert_eq!(me.need_counts, people::Needs { questions: 1, proposals: 1, escalations: 0, person_tasks: 0 });
+    assert_eq!(me.need_counts, people::Needs { questions: 1, proposals: 1, escalations: 0, person_tasks: 0, words: 0 });
 }
 
 #[test]

@@ -47,6 +47,7 @@ fn news(world: &mut World, number: u64) {
             at: world.env.wall,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     });
 }

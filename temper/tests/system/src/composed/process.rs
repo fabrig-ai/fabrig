@@ -301,6 +301,14 @@ impl Process {
         self.agent.is_none()
     }
 
+    /// No local work, including channel delivery, exit and reap, before a worker request.
+    pub(super) fn idle_for_landing_wait(&self) -> bool {
+        (self.agent.is_none() || self.settled)
+            && self.up.is_empty()
+            && (self.answered.is_none() || self.exited || self.reading.is_none() || self.waiting.is_none())
+            && (!self.exited || self.reaping.is_none())
+    }
+
     /// The next local Smith clock, mapped onto the composed world's clock.
     pub(super) fn wake_at(&self) -> Option<Time> {
         let start = self.clock_start?;

@@ -10,7 +10,7 @@ pub use jig_domain_tasks::{
     FundingRecord, Grace, Grant, Guide, HOLD_ACCOUNT_BYTES, HOLD_WORDS, Held, History, Hold, HoldRow, HoldSource,
     Holding, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Last, Limits, Line, LiveRoom, LlmChoice, LlmFault,
     LlmLater, MODELS, MessageKind, Mode, ModelEffort, Models, MoveRefusal, NOW_LINE, Name, New, Newest, NewsClass,
-    NewsWait, NoticeCredit, NoticeState, Numbers, OpenAttempt, Owner, Parameter, Part, PartKey, PartKind, Party,
+    NewsWait, NoticeCredit, NoticeState, Numbers, OpenAttempt, Owner, Parameter, Part, PartKey, PartKind, Party, Passed,
     Pattern, Payer, PeriodTimes, PersonAction, PersonAddress, PersonAnswer, PersonOffer, PersonProposal,
     PersonProposalState, PersonStallNotice, PersonWait, Phase, PlacedHold, PoolSlots, Problem, Proposal,
     ProposalAction, ProposalHolder, ProposalKind, ProposalOutcome, ProposalRow, ProposalState, QuestionAnswerNotice,

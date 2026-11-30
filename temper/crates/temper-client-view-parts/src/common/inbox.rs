@@ -29,6 +29,7 @@ pub fn source_task(object: ObjectKey) -> Option<u64> {
         | ObjectKey::Escalation(task)
         | ObjectKey::PersonTask(task)
         | ObjectKey::Result(task)
+        | ObjectKey::Words { task, .. }
         | ObjectKey::Question { task, .. } => Some(task),
         ObjectKey::Proposal(proposal) => match proposal.proposer {
             Proposer::Task(task) => Some(task),
@@ -42,6 +43,7 @@ pub fn source_task(object: ObjectKey) -> Option<u64> {
 #[must_use]
 pub fn card_words(page: &ReadValue) -> Box<[u8]> {
     let (title, spec) = match page {
+        ReadValue::Words(words) => return words.words.bytes().into(),
         ReadValue::Question(question) => return question.words.bytes().into(),
         ReadValue::Escalation(held) => (held.task.chip.title.bytes(), &held.task.spec),
         ReadValue::PersonTask(task) => (task.task.title.bytes(), &task.spec),
@@ -81,6 +83,7 @@ pub fn card_key(object: ObjectKey) -> skein_ui::Key {
             Proposer::Party(party) => (29, party, key.number),
         },
         ObjectKey::Escalation(task) => (2, task, 0),
+        ObjectKey::Words { task, message } => (7, task, message),
         ObjectKey::Question { task, message } => (3, task, message),
         ObjectKey::PersonTask(task) => (4, task, 0),
         ObjectKey::Result(task) => (5, task, 0),
@@ -95,6 +98,7 @@ pub fn waiting_since(page: &ReadValue) -> Option<skein_lib::Wall> {
     match page {
         ReadValue::Proposal(proposal) => Some(proposal.waiting.since),
 
+        ReadValue::Words(words) => Some(words.at),
         ReadValue::Question(question) => Some(question.since),
 
         ReadValue::Escalation(escalation) => match escalation.task.hold.as_ref() {

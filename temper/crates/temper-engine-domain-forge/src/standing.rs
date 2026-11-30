@@ -7,7 +7,7 @@ use temper_engine_domain_forge_change as change;
 
 use crate::{
     ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository,
-    Requires, Reviewer, TemperDirEvidence, Touched,
+    Requires, Reviewer, TemperDirCheck, TemperDirEvidence, Touched,
     change_way::{ChangeWay, WAY_RULE_SCOPE, WayRequirements, way_gate, way_gate_number},
     domain::branch_resource_name,
     gates, judge, landing, settings,
@@ -332,14 +332,24 @@ impl Domain {
         judge::sign_offs(&approvals.into_boxed(), head, clean.as_slice(), reviewers)
     }
 
-    /// A project's one clean owner approval for a change covered by the check.
-    pub(crate) fn temper_dir_sign_off(&self, project: u32, evidence: TemperDirEvidence) -> Option<Criterion> {
-        let temper = match evidence {
-            TemperDirEvidence::Uncovered => false,
-            TemperDirEvidence::Pending | TemperDirEvidence::Passed { .. } => true,
-            TemperDirEvidence::GoalPassed { temper, .. } => temper,
+    /// A project's one clean owner approval for a change touching `.temper/`.
+    pub(crate) fn temper_dir_sign_off(
+        &self,
+        repository: &Repository,
+        evidence: TemperDirEvidence,
+    ) -> Option<Criterion> {
+        let ci = match evidence.check {
+            TemperDirCheck::Passed { ci, .. } | TemperDirCheck::GoalPassed { ci, .. } => ci.touched,
+            TemperDirCheck::Pending | TemperDirCheck::Uncovered => false,
         };
-        if temper && self.landing_settings(project)?.temper_dir_sign_off {
+        let project = repository.project;
+        let forge = repository.provider.forge;
+        let needs_owner = if ci {
+            self.signers(project, forge) == &crate::Signers::Owners
+        } else {
+            evidence.sign_off && self.temper_dir_sign_off_in_force(project, forge)
+        };
+        if needs_owner {
             Some(Criterion::Approval {
                 role: jig_domain_core_vocabulary::people::Role::Owner.number(),
                 people: 1,
@@ -415,7 +425,7 @@ impl Domain {
                 }
             }
         }
-        if !up_to_date && let Some(criterion) = self.temper_dir_sign_off(repository.project, evidence.temper_dir) {
+        if !up_to_date && let Some(criterion) = self.temper_dir_sign_off(repository, evidence.temper_dir) {
             criteria.push(criterion).ok()?;
         }
         Some(criteria.into_boxed())
@@ -434,15 +444,20 @@ impl Domain {
         let repository = self.repositories.get(&row.repository)?;
         let criteria = self.landing_criteria(row, head, evidence, up_to_date)?;
         let goal = landing.is_none() && crate::domain::temper_dir::covers_goal(self, row, repository);
-        let checked = match evidence.temper_dir {
-            TemperDirEvidence::Uncovered => !goal,
-            TemperDirEvidence::Pending => false,
-            TemperDirEvidence::Passed { tree } => match landing {
-                Some(landing) => landing::temper_dir_tree(landing, head, evidence.base_tip) == Some(tree),
-                None => !goal && tree == head,
-            },
-            TemperDirEvidence::GoalPassed { head: judged, base, tree, .. } => {
-                landing.is_none()
+        let owners = self.signers(repository.project, repository.provider.forge) == &crate::Signers::Owners;
+        let checked = match evidence.temper_dir.check {
+            TemperDirCheck::Uncovered => !goal,
+            TemperDirCheck::Pending => false,
+            TemperDirCheck::Passed { tree, ci } => {
+                (owners || !ci.present)
+                    && match landing {
+                        Some(landing) => landing::temper_dir_tree(landing, head, evidence.base_tip) == Some(tree),
+                        None => !goal && tree == head,
+                    }
+            }
+            TemperDirCheck::GoalPassed { head: judged, base, tree, ci, .. } => {
+                (owners || !ci.present)
+                    && landing.is_none()
                     && judged == head
                     && evidence.head == Some(head)
                     && base == evidence.base_tip

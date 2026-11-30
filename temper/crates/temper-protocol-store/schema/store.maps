@@ -351,6 +351,7 @@ record LandingGateFailed
 record LandingLeftChange
 record LandingFallback
 record LandingBlamed
+record LandingTemperDir
 enum LandingLeave by hand
 enum LandingCombine = l::Combine
 record LandingMember by hand
@@ -392,6 +393,7 @@ record ReceiptName stands for name
 enum ReceiptCheck = d::Check { gate tuple, tier tuple }
 record ReceiptKey = d::ReceiptKey { check_name = check }
 record LandingFlakeRerun = d::FlakeRerun { findings slice, pending slice }
+record ChecksRevision = d::ChecksRevision
 record LandingFollow = d::LandingFollow { start via s::time, since via s::time, wall via s::wall, reruns slice }
 record LandingFollows by hand
 record LandingRow = d::LandingRow { last_event via s::wall, turn_since via s::wall, asks = previous_asks slice, entries slice, flake_reruns slice, follows }
@@ -485,6 +487,7 @@ record ProjectGates by hand
 record ProjectWays = d::settings::ProjectWays
 record ReachKindOf stands for kind
 enum ClassSubject = temper_protocol_reaches::Subject { kind tuple, set tuple }
+enum ClassAct = temper_protocol_reaches::Act
 record ClassItem = temper_protocol_reaches::Item
 record PathSet = temper_protocol_reaches::PathSet { patterns slice }
 record ProjectClasses by hand
@@ -696,6 +699,7 @@ record FindingSignature by hand
 record VerdictFiling = d::VerdictFiling
 record TierRow by hand
 record Finding by hand
+record Escalation = d::Escalation { findings slice }
 record Device by hand
 record WrittenPush
 record WrittenCreate
@@ -726,6 +730,8 @@ record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile
 record DotTemperRefusal = d::DotTemperRefusal
 record DotTemperRevision = d::DotTemperRevision { files slice }
+record RepositoryRevision = d::RepositoryRevision { files slice }
 record DocumentFile = d::DocumentFile
+record PersonLink = d::PersonLink
 enum Value by hand
 record Row by hand

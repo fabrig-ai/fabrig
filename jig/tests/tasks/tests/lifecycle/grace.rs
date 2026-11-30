@@ -161,6 +161,7 @@ fn a_graces_ask_to_finish_is_admitted_into_a_full_inbox() {
                     at: world.env.wall,
                     hits: 1,
                     eligible: true,
+                    passed: None,
                 },
             },
         });

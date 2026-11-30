@@ -56,7 +56,9 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
-    if crate::questions::holdings::quiet_delivery(domain, task, word) {
+    if crate::inbox::silent(task.executor, task.requester, word)
+        || crate::questions::holdings::quiet_delivery(domain, task, word)
+    {
         return WakeRule::Never;
     }
     let agent = match task.executor {
@@ -189,7 +191,9 @@ fn batch_state(domain: &Domain, number: u64, word: &Word) -> (u32, Wall, bool) {
     let mut oldest = word.at;
     let mut latched = false;
     for item in &task.inbox {
-        if category(&item.kind) == category(&word.kind) {
+        if category(&item.kind) == category(&word.kind)
+            && !crate::inbox::held_words(task.executor, task.requester, item)
+        {
             hits = hits.saturating_add(item.hits);
             oldest = oldest.min(item.at);
             latched |= item.eligible;
@@ -227,6 +231,7 @@ pub(crate) fn met(
         at: env.wall,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("kept task has merged notice room");
@@ -260,10 +265,11 @@ pub(crate) fn after_message(
     word: Word,
     out: &mut Queue<Request>,
 ) {
-    if crate::gathering::executor(record(domain, number).expect("message task live").executor) {
+    let row = record(domain, number).expect("message task live");
+    if crate::inbox::silent(row.executor, row.requester, &word) || crate::gathering::executor(row.executor) {
         return;
     }
-    let decision = match record(domain, number).expect("message task live").executor {
+    let decision = match row.executor {
         crate::Executor::Procedure { .. } => match word.kind {
             MessageKind::News { .. } | MessageKind::PersonStalled { .. } => rule(domain, number, &word),
             MessageKind::EffectNotMade { .. }
@@ -301,7 +307,9 @@ pub(crate) fn after_message(
             if latched || hits >= count || env.wall.as_nanos() >= at {
                 let task = task_mut(domain, number).expect("batch task live");
                 for item in &mut task.record.inbox {
-                    if category(&item.kind) == category(&word.kind) {
+                    if category(&item.kind) == category(&word.kind)
+                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                    {
                         item.eligible = true;
                     }
                 }
@@ -321,7 +329,9 @@ pub(crate) fn after_message(
             if ready {
                 let task = task_mut(domain, number).expect("paced task live");
                 for item in &mut task.record.inbox {
-                    if category(&item.kind) == category(&word.kind) {
+                    if category(&item.kind) == category(&word.kind)
+                        && !crate::inbox::held_words(task.record.executor, task.record.requester, item)
+                    {
                         item.eligible = true;
                     }
                 }

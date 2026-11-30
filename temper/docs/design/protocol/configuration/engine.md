@@ -57,7 +57,10 @@ project's entry is kind 4's value with its `gates` as kind 5's
 `repositories`. Where a bullet says a value refuses the start at its
 member, the forge refuses the change of settings instead, naming its
 field. The landing rules were settings already, temper's kinds 1 and 2
-(`settings.md`).
+(`settings.md`). A repository whose own revision holds `.temper/ci.toml`
+takes its gates and tiers, and the tries it sets, from the file in
+these names and forms instead (`../ci-file.md`;
+`../../domain/landing-settings.md`, 1.4).
 
 ```
 "landing": {

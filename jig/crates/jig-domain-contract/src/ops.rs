@@ -314,6 +314,15 @@ pub enum ResultKind {
     Cancelled,
 }
 
+/// Where a word passed from and who reads it (domain/tasks/messages.md, section 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Passed {
+    /// The task the word was addressed to.
+    pub task: u64,
+    /// Whether the holding task's requesting person reads it instead of the task.
+    pub requester: bool,
+}
+
 /// One durable whole message in a task's bounded inbox
 /// (domain/tasks/messages.md, section 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -332,6 +341,8 @@ pub struct Word {
     pub hits: u32,
     /// A batching threshold already reached, retained across restart.
     pub eligible: bool,
+    /// The mark of a word that passed up rather than reaching its addressee.
+    pub passed: Option<Passed>,
 }
 
 /// Root-verified requester/creator identity; requester topology and financial source are

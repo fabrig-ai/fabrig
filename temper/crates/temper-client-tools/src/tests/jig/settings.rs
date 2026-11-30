@@ -2306,7 +2306,7 @@ fn unknown_settings_decisions_explain_that_the_proposal_is_not_waiting() {
 
 fn forge_value(kind: u32) -> Box<[u8]> {
     let json = if kind == 4 {
-        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":true}}]}"#.as_slice()
+        br#"{"items":[{"setting":{"kind":"project-landing","project":1},"set":{"by":"turn","batch":4,"temper_dir_sign_off":false}}]}"#.as_slice()
     } else if kind == 5 {
         br#"{"items":[{"setting":{"kind":"project-gates","project":1},"set":{"repositories":[{"forge":1,"repository":7,"gates":[{"name":"gate","workflow":"gate.yml","blocking":true,"report":{"artifact":"report","format":"lines","fuzzy":"slow::","matched":"slow","rest":"quick"}}],"tiers":[{"name":"slow","workflow":"slow.yml","artifact":"report","format":"junit","branch":"goal"}]}]}}]}"#.as_slice()
     } else if kind == 8 {
@@ -2349,9 +2349,234 @@ fn forge_setting_page(value: Option<Box<[u8]>>) -> jig_client::Readout {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     jig_client::Readout::Family {
         family: wire::FORGE,
-        record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value })),
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            areas_from: None,
+            combine_from: None,
+            files: List::with_capacity(0),
+            revision: None,
+            value,
+        })),
     }
 }
+fn file_rows() -> List<temper_client_protocol_wire::v1::RepositoryFile> {
+    use temper_client_protocol_wire::v1 as w;
+    let taken = w::FileRevision { number: 7, commit: b"abcdabcdabcd1111111111111111111111111111".as_slice().into() };
+    let later = w::FileRevision { number: 8, commit: b"dcbaabcdabcd2222222222222222222222222222".as_slice().into() };
+    list([
+        w::RepositoryFile {
+            forge: 1,
+            repository: 7,
+            name: b"team/taken".as_slice().into(),
+            stored: w::FileState::Held(taken.clone()),
+            taken: Some(taken.clone()),
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 8,
+            name: b"team/waiting".as_slice().into(),
+            stored: w::FileState::Held(later.clone()),
+            taken: None,
+            refused: None,
+        },
+        w::RepositoryFile {
+            forge: 1,
+            repository: 9,
+            name: b"team/removed".as_slice().into(),
+            stored: w::FileState::Absent(later),
+            taken: Some(taken),
+            refused: Some(w::FileRefusal {
+                commit: Some(b"deadbeefabcd3333333333333333333333333333".as_slice().into()),
+                words: b"tier needs a workflow".as_slice().into(),
+            }),
+        },
+    ])
+}
+
+#[test]
+fn project_settings_show_repository_files_without_changing_the_apply_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    for (kind, name, golden_stem) in
+        [(4, "project-landing", "project_landing_files"), (5, "project-gates", "project_gates_files")]
+    {
+        let setting = c::Setting::Application { kind, scope: 1, number: 1 };
+        let bytes = forge_value(kind);
+        let page = jig_client::Readout::Family {
+            family: wire::FORGE,
+            record: Some(wire::setting_answer(&w::SettingAnswer {
+                areas_from: None,
+                combine_from: None,
+                value: Some(bytes.clone()),
+                revision: Some(5),
+                files: file_rows(),
+            })),
+        };
+        for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut root = fixtures::signed_in(fixtures::PARTY);
+            let mut argv = vec!["settings", "show", name, "1"];
+            if historical {
+                argv.extend(["--revision", "5"]);
+            }
+            let call = root.submit_prepared(fixtures::call(&argv), json, None);
+            if !historical {
+                root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: 5 }));
+            }
+            if historical {
+                let w::Read::RevisionSetting(query) = forge_query(&root, call) else { panic!("revision read") };
+                assert_eq!((query.kind, query.scope, query.number, query.revision), (kind, 1, 1, 5));
+            } else {
+                let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current read") };
+                assert_eq!((query.kind, query.scope, query.number), (kind, 1, 1));
+            }
+            // Even a historical reply with file rows must not display them.
+            root.serve_readout(call, page.clone());
+            let answer = root.answer(call).unwrap();
+            assert_eq!(answer.status, 0);
+            let text = core::str::from_utf8(&answer.stdout).unwrap();
+            if historical {
+                assert!(!text.contains("team/"), "{text}");
+                assert!(!text.contains("\"files\":"), "{text}");
+            } else if json {
+                assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), bytes);
+                golden(&format!("{golden_stem}_json"), &answer.stdout);
+            } else {
+                golden(golden_stem, &answer.stdout);
+            }
+        }
+    }
+}
+
+#[test]
+fn project_areas_show_the_home_file_without_changing_the_apply_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    const KIND: u32 = 14;
+    const PROJECT: u32 = 1;
+    const SETTINGS_REVISION: u32 = 5;
+    const COMMIT: &str = "1a2b3c4d5e6f0000111122223333444455556666";
+    const FILE_REVISION: u64 = 4;
+    const SOURCE: &str = "areas from acme/shop's .temper/areas.toml at 1a2b3c4d5e6f, revision 4: store, ci; names and words here are ignored, and each entry sets the owner of the file's area of its name";
+    const OLD: &str = "area old is not in .temper/areas.toml: its owner owns nothing";
+    const FORMER: &str = "area former is not in .temper/areas.toml: its owner owns nothing";
+    let value = forge_file_value(br#"{"items":[{"setting":{"kind":"project-areas","project":1},"set":{"areas":[{"name":"old","words":"Old code","owner":{"task":42}},{"name":"store","words":"Stored words","owner":{"role":0}},{"name":"former","words":"Former code","owner":{"party":2}}]}}]}"#);
+    let page = jig_client::Readout::Family {
+        family: wire::FORGE,
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            value: Some(value.clone()),
+            revision: Some(SETTINGS_REVISION),
+            files: list([]),
+            areas_from: Some(w::HeldAreas {
+                home: b"acme/shop".as_slice().into(),
+                revision: w::FileRevision { number: FILE_REVISION, commit: COMMIT.as_bytes().into() },
+                names: list([b"store".as_slice().into(), b"ci".as_slice().into()]),
+            }),
+            combine_from: None,
+        })),
+    };
+    for (json, historical) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut root = fixtures::signed_in(fixtures::PARTY);
+        let mut argv = vec!["settings", "show", "project-areas", "1"];
+        if historical {
+            argv.extend(["--revision", "5"]);
+        }
+        let call = root.submit_prepared(fixtures::call(&argv), json, None);
+        if !historical {
+            let setting = c::Setting::Application { kind: KIND, scope: PROJECT, number: 1 };
+            root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: SETTINGS_REVISION }));
+        }
+        if historical {
+            let w::Read::RevisionSetting(query) = forge_query(&root, call) else { panic!("revision read") };
+            assert_eq!((query.kind, query.scope, query.number, query.revision), (KIND, PROJECT, 1, SETTINGS_REVISION));
+        } else {
+            let w::Read::Setting(query) = forge_query(&root, call) else { panic!("current read") };
+            assert_eq!((query.kind, query.scope, query.number), (KIND, PROJECT, 1));
+        }
+        root.serve_readout(call, page.clone());
+        let answer = root.answer(call).expect("one forge read answers the call");
+        assert_eq!(answer.status, 0);
+        if json {
+            let shown: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("setting JSON");
+            if historical {
+                assert!(shown.get("areas_from").is_none(), "{shown}");
+            } else {
+                assert_eq!(
+                    shown["areas_from"],
+                    serde_json::json!({
+                        "home": "acme/shop", "revision": { "number": FILE_REVISION, "commit": COMMIT }, "names": ["store", "ci"],
+                    })
+                );
+            }
+            assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
+        } else {
+            let stdout = core::str::from_utf8(&answer.stdout).expect("setting text");
+            assert!(stdout.contains("Stored words"), "{stdout}");
+            if historical {
+                assert!(!stdout.contains(".temper/areas.toml"), "{stdout}");
+            } else {
+                let tail = stdout.lines().skip(2).take(3).collect::<Vec<_>>();
+                assert_eq!(tail, [SOURCE, OLD, FORMER]);
+            }
+        }
+    }
+}
+
+#[test]
+fn project_landing_shows_the_home_combine_beside_the_stored_value() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    const KIND: u32 = 4;
+    const PROJECT: u32 = 1;
+    const NUMBER: u32 = 1;
+    const SETTINGS_REVISION: u32 = 5; // The inventory fixture's current revision.
+    const COMMIT: &str = "1a2b3c4d5e6f0000111122223333444455556666";
+    const HOME: &[u8] = b"team/home";
+    const FILE_REVISION: u64 = 9;
+    const PROVENANCE_LINE: usize = 2; // The heading and stored value precede the source line.
+    let held = w::HeldCombine {
+        home: HOME.into(),
+        revision: w::FileRevision { number: FILE_REVISION, commit: COMMIT.as_bytes().into() },
+        main: w::SettingsCombine::Squash,
+        other: w::SettingsCombine::Merge,
+    };
+    let value = forge_value(KIND);
+    let page = jig_client::Readout::Family {
+        family: wire::FORGE,
+        record: Some(wire::setting_answer(&w::SettingAnswer {
+            value: Some(value.clone()),
+            revision: Some(SETTINGS_REVISION),
+            files: list([]),
+            areas_from: None,
+            combine_from: Some(held),
+        })),
+    };
+    for json in [false, true] {
+        let mut root = fixtures::signed_in(fixtures::PARTY);
+        let call = root.submit_prepared(fixtures::call(&["settings", "show", "project-landing", "1"]), json, None);
+        let setting = c::Setting::Application { kind: KIND, scope: PROJECT, number: NUMBER };
+        root.serve(call, forge_inventory(setting, c::ApplicationFollows::Changed { revision: SETTINGS_REVISION }));
+        root.serve_readout(call, page.clone());
+        let answer = root.answer(call).expect("setting answer");
+        if json {
+            let shown: serde_json::Value = serde_json::from_slice(&answer.stdout).expect("setting JSON");
+            assert_eq!(
+                shown["combine_from"],
+                serde_json::json!({
+                    "home": "team/home", "revision": { "number": FILE_REVISION, "commit": COMMIT },
+                    "main": "squash", "other": "merge",
+                })
+            );
+            assert_eq!(forge_file_value(&file_from_setting(&answer.stdout)), value);
+        } else {
+            let stdout = core::str::from_utf8(&answer.stdout).expect("setting text");
+            assert_eq!(
+                stdout.lines().nth(PROVENANCE_LINE),
+                Some(
+                    "combine: team/home's .temper/ways.toml at 1a2b3c4d5e6f, revision 9, sets it, main squash and other merge; its value here is ignored"
+                )
+            );
+        }
+    }
+}
+
 fn forge_query(root: &fixtures::Harness, call: u32) -> temper_client_protocol_wire::v1::Read {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let (_, jig_client::Readable::Family { scope, record, .. }) = root.family_reads.get(&call).expect("forge read")
@@ -2481,7 +2706,7 @@ fn forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_
             assert_eq!(answer.status, 0);
             let text = core::str::from_utf8(&answer.stdout).unwrap();
             if kind == 4 {
-                assert!(text.contains("\"temper_dir_sign_off\":true"), "{text}");
+                assert!(text.contains("\"temper_dir_sign_off\":false"), "{text}");
                 assert!(text.contains("\"copy_idle_ask_seconds\":259200"), "{text}");
                 assert!(text.contains("\"live_copies_per_person\":16"), "{text}");
             }

@@ -161,6 +161,21 @@ impl Core {
         }
     }
 
+    /// Allocate an application-made delegate without opening project funding.
+    pub(crate) fn application_delegate_seed(&mut self, task: u64) -> Option<RepairSeed> {
+        self.start_input();
+        let context = self.tasks.delegation(task)?;
+        let number = fresh(&mut self.counters, Family::Task)?;
+        Some(RepairSeed {
+            number,
+            project: context.project,
+            funder: tasks::Funder::Task(task),
+            opens: (None, None),
+            budget: 0,
+            authority: context.authority,
+        })
+    }
+
     /// Allocate a deployment-started procedure task that runs no agent
     /// (jig/docs/design/domain/authority.md, 6): the project's ceiling authority
     /// and a budget of zero, so a period reserved whole never stops it. None
@@ -288,6 +303,7 @@ impl Core {
                         at,
                         hits: 1,
                         eligible: false,
+                        passed: None,
                     },
                 })
             }

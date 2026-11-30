@@ -1497,6 +1497,7 @@ pub fn form_read_value(v: &c::ReadValue) -> n::ReadValue {
         | c::ReadValue::Task(_)
         | c::ReadValue::Proposal(_)
         | c::ReadValue::Escalation(_)
+        | c::ReadValue::Words(_)
         | c::ReadValue::Question(_)
         | c::ReadValue::PersonTask(_)
         | c::ReadValue::Result(_)

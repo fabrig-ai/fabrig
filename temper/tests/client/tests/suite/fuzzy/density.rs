@@ -107,7 +107,10 @@ impl World {
                         let object = c::ObjectKey::Question { task: *task, message: *message };
                         self.observed.insert("sent answer");
                         assert!(self.answered.contains(&object), "only an answered card sends");
-                        assert!(!self.root.pages().needs().held(object), "the held deadline fired");
+                        assert!(
+                            !self.root.pages().needs().held(needs::Subject::Object(object)),
+                            "the held deadline fired"
+                        );
                         self.pending.push(Up::Answer {
                             attempt: *attempt,
                             envelope: RequestEnvelope::Final,
@@ -154,6 +157,7 @@ impl World {
             triager: None,
             holder: w::Holder::Role(w::HolderRole { number: 0 }),
             cut: false,
+            areas_from: None,
         };
         self.family(forge::findings::watch(project, &self.env.limits.forge), wire::findings(&document));
     }
@@ -403,7 +407,13 @@ impl World {
             value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("bounded density fixture");
             return Some(Readout::Family {
                 family: wire::FORGE,
-                record: Some(wire::setting_answer(&w::SettingAnswer { revision: None, value: Some(writer.finish()) })),
+                record: Some(wire::setting_answer(&w::SettingAnswer {
+                    areas_from: None,
+                    combine_from: None,
+                    files: List::with_capacity(0),
+                    revision: None,
+                    value: Some(writer.finish()),
+                })),
             });
         }
         None
@@ -468,6 +478,7 @@ impl World {
                 why: b"Within the landing rule.".as_slice().into(),
                 overturned: false,
                 facts: None,
+                goal: None,
             })
             .expect("bounded density fixture");
         }
@@ -994,14 +1005,17 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
                     world.observed.insert("held answer");
                     world.answered.push(QUESTION);
                     world.act(needs::Act::Choose { object: QUESTION, words: b"Small".as_slice().into() });
-                    assert!(world.root.pages().needs().held(QUESTION), "choice is held before sending");
+                    assert!(
+                        world.root.pages().needs().held(needs::Subject::Object(QUESTION)),
+                        "choice is held before sending"
+                    );
                 }
             }
             10 => {
-                if world.root.pages().needs().held(QUESTION) {
+                if world.root.pages().needs().held(needs::Subject::Object(QUESTION)) {
                     world.observed.insert("undone answer");
                     world.answered.retain(|object| *object != QUESTION);
-                    world.act(needs::Act::Undo { object: QUESTION });
+                    world.act(needs::Act::Undo { subject: needs::Subject::Object(QUESTION) });
                 }
             }
             11 => {
@@ -1110,7 +1124,7 @@ fn frame(projects: u32) -> c::Me {
         sign_in_expires: Wall::from_nanos(86_400_000_000_000),
         party: c::MeParty { number: 1, kind: c::PartyKind::Person, login: text(b"person"), name: text(b"Person") },
         projects: List::from_boxed(projects.into_boxed_slice()),
-        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0 },
+        needs: c::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 0, words: 0 },
         needs_total: 0,
         updates: c::Count { value: 0, limited: false },
         results_seen: 0,
@@ -1282,6 +1296,8 @@ fn task_document(task: u64, project: u32) -> c::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(task, project),
         goal: None,
         priority: None,

@@ -618,6 +618,7 @@ pub(crate) fn refusal(why: &people::Refusal) -> Box<[u8]> {
         | Refusal::NoEscalationHolder
         | Refusal::Unlinked { .. }
         | Refusal::NotRequester { .. }
+        | Refusal::NotAPerson { .. }
         | Refusal::QuestionAnswered { .. }
         | Refusal::Concluded { .. }
         | Refusal::Llm { .. } => {}

@@ -5,8 +5,8 @@ use jig_domain_authority as a;
 use jig_domain_contract::ops;
 use skein_lib::Wall;
 
-const G: u64 = FIRST;
-const A: u64 = 3;
+pub(crate) const G: u64 = FIRST;
+pub(crate) const A: u64 = 3;
 const B: u64 = 4;
 const CLOSE: people::Closer = people::Closer { connector: CONNECTOR, code: PROCEDURE };
 const CLOSER_REPORT: &[u8] = b"Milestone T9: x";
@@ -388,8 +388,8 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
     assert_eq!(row.phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
 }
 
-fn question_world(seed: u64) -> World {
-    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, true);
+pub(crate) fn question_world(seed: u64, person_answers: bool) -> World {
+    let mut world = gathering_world(seed, Some(people::Role::Member), true, false, None, person_answers);
     let mut parent = gathering();
     parent.authority.tools = jig_domain_core::ToolFamilies::JIG.message.0;
     create(&mut world, Box::new([parent]));
@@ -411,16 +411,28 @@ fn gathering_question(world: &mut World) -> u64 {
         ops::Op::Message { task: G, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
         None,
     ));
-    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, .. })) = world.answers.last() else {
         panic!("question admitted: {:?}", world.answers.last())
     };
     *message
 }
 
+pub(crate) fn answer_gathering_question(world: &mut World, sign_in: u64, question: u64, words: &[u8]) {
+    ask_as(
+        world,
+        sign_in,
+        118,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::Message { task: G, words: words.into(), kind: tasks::MessageKind::Answer { question } },
+        ),
+    );
+}
+
 #[test]
 fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester() {
     use jig_domain_core::{documents, reads};
-    let mut world = question_world(388);
+    let mut world = question_world(388, true);
     finish(&mut world);
     let question = gathering_question(&mut world);
     assert_eq!(live_row(&world, A).questions[0].answerer, tasks::Party::Person(PARTY));
@@ -435,19 +447,7 @@ fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester
     let documents::Document::Question(document) = frame.as_ref() else { panic!("question document") };
     assert_eq!(document.from, tasks::Party::Task(A));
     assert_eq!(document.words.bytes.as_ref(), b"proceed?");
-    ask_as(
-        &mut world,
-        sign_in,
-        118,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-            jig_domain_contract::ops::Op::Message {
-                task: G,
-                words: b"proceed".as_slice().into(),
-                kind: jig_domain_contract::ops::MessageKind::Answer { question },
-            },
-        ),
-    );
+    answer_gathering_question(&mut world, sign_in, question, b"proceed");
     assert!(live_row(&world, A).questions.is_empty(), "answer: {:?}", world.people_answers.last());
     assert!(live_row(&world, A).inbox.iter().any(|word| word.from == tasks::Party::Task(G)
         && word.kind == tasks::MessageKind::Answer { question }
@@ -457,24 +457,30 @@ fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester
     assert_eq!(inbox(&mut world, sign_in, reads::Group::Questions).as_slice(), NO_QUESTIONS);
 }
 
-#[test]
-fn a_deployments_gathering_keeps_its_delegates_question_out_of_person_inboxes() {
-    use jig_domain_core::{self as core, reads};
-    let seed = 389;
-    let mut world = question_world(seed);
+pub(crate) fn deployment_gathering(seed: u64) -> World {
+    let mut world = question_world(seed, true);
     // A deployment-owned gathering is a restored fixture, not a person's Create.
     let mut row = live_row(&world, G).clone();
     row.requester = tasks::Party::Deployment { project: PROJECT };
-    world
-        .store
-        .seed(Box::new([jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]));
+    crate::passed_messages::seed_row(&mut world, row);
     world.restart(seed, false);
     crate::run_helpers::hello(&mut world);
-    let question = gathering_question(&mut world);
-    assert_eq!(live_row(&world, A).questions[0].answerer, tasks::Party::Task(G));
-    assert!(live_row(&world, G).inbox.iter().any(|word| word.number == question
-        && word.from == tasks::Party::Task(A)
-        && word.kind == tasks::MessageKind::Question));
+    world
+}
+
+#[test]
+fn a_deployments_gathering_refuses_its_delegates_unread_words_and_question() {
+    use jig_domain_core::{self as core, reads};
+    let mut world = deployment_gathering(389);
+    let before = (live_row(&world, G).clone(), live_row(&world, A).clone());
+    for (position, kind, question) in [(0, tasks::MessageKind::Words, false), (1, tasks::MessageKind::Question, true)] {
+        crate::passed_messages::send(&mut world, G, position, kind, b"proceed");
+        assert_eq!(
+            world.answers.last().expect("the delegate's answer").2,
+            core::CallPart::MessageRefused(tasks::Problem::new(Some(G), tasks::Refusal::Unread { question }))
+        );
+        assert_eq!((live_row(&world, G), live_row(&world, A)), (&before.0, &before.1));
+    }
     let sign_in = world.sign_in.expect("signed in");
     assert_eq!(inbox(&mut world, sign_in, reads::Group::Questions).as_slice(), NO_QUESTIONS);
     other_party(&mut world, people::Role::Member);
@@ -632,7 +638,7 @@ fn delegate_needs_no_escalation_holder_and_refuses_a_task_requested_conversation
 fn a_gatherings_question_passes_from_its_person_at_eight_hours() {
     const PARTY_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(8 * 3600);
     const ESCALATION_ROLE: u32 = 0; // The plan fixture's policy.
-    let mut world = question_world(391);
+    let mut world = question_world(391, true);
     finish(&mut world);
     let (now, wall) = world.clocks();
     world.set_clock(now, wall);

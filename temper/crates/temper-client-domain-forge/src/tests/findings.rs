@@ -17,6 +17,7 @@ fn row(state: w::FindingState) -> w::FindingRow {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 

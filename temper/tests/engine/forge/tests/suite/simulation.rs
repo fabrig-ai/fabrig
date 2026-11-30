@@ -1512,6 +1512,8 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::Manifest { .. }
                 | top::Request::AdoptAccess { .. }
                 | top::Request::Reachable { .. }
+                | top::Request::LinkStart { .. }
+                | top::Request::LinkFinish { .. }
                 | top::Request::Install { .. }
                 | top::Request::Accept { .. }
                 | top::Request::CarriedUnused { .. }
@@ -1523,6 +1525,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::LandingDecision { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::Resource { .. }
@@ -1539,6 +1542,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::ResourceRefused { .. }
                 | top::Request::HeadRefused { .. }
                 | top::Request::FullTableFact { .. }
+                | top::Request::UnreadableAreas { .. }
                 | top::Request::CatchUpLanding { .. }
                 | top::Request::CatchUpMade { .. }
                 | top::Request::LostReadFailed { .. }
@@ -1584,8 +1588,10 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::ConversionAskDropped { .. }
                 | top::Request::LandingUnmade { .. }
                 | top::Request::LandingRead(_)
+                | top::Request::StartupWarning { .. }
                 | top::Request::HoldDropped { .. }
                 | top::Request::LinkNoted { .. }
+                | top::Request::PersonLinkNoted { .. }
                 | top::Request::Decided { .. }
                 | top::Request::LoadHistory { .. }
                 | top::Request::HistoryPage { .. }
@@ -3639,6 +3645,7 @@ fn a_removed_forge_reads_nothing_after() {
         record: top::Stored::Forge(top::ForgeRecord {
             person: None,
             git_program: None,
+            link_client: None,
             number: 1,
             kind: top::Kind::Forgejo,
             mode: top::Mode::Connected,

@@ -100,9 +100,11 @@ mod hold_words;
 pub use hold_words::{HOLD_WORDS, HoldWords, hold_words};
 mod holds;
 mod inbox;
+pub use inbox::words_address;
 mod words;
 pub use words::directing_words;
 mod deferrals;
+pub use deferrals::DEFERRAL_WORDS;
 mod index;
 mod inspect;
 mod questions;
@@ -173,13 +175,13 @@ pub use boundary::{
     Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, Contract, Deadline,
     DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource, Holding,
     HoldingEntry, HoldingEntryKind, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message, MessageKind, Name, New,
-    NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, PersonAddress, PersonAnswer, PersonOffer,
+    NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress, PersonAnswer, PersonOffer,
     PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage,
-    QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap, RecurringState,
-    RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups, ResultKind,
-    ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd, Stored, Stub,
-    Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict, WakePolicy,
-    WakeRule, Was, Word, Writer, WriterSlot,
+    ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap,
+    RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups,
+    ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd,
+    Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict,
+    WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,

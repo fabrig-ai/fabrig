@@ -326,6 +326,8 @@ macro_rules! start_fixture {
                             | Request::Manifest { .. }
                             | Request::AdoptAccess { .. }
                             | Request::Reachable { .. }
+                            | Request::LinkStart { .. }
+                            | Request::LinkFinish { .. }
                             | Request::Install { .. }
                             | Request::Accept { .. }
                             | Request::EraseCarried { .. }
@@ -547,6 +549,8 @@ macro_rules! start_fixture {
                                 | engine::Request::AdoptAccess { .. }
                                 | engine::Request::Reachable { .. }
                                 | engine::Request::Accept { .. }
+                                | engine::Request::LinkStart { .. }
+                                | engine::Request::LinkFinish { .. }
                                 | engine::Request::Install { .. }
                                 | engine::Request::EraseCarried { .. }
                                 | engine::Request::Setup { .. }

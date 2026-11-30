@@ -98,7 +98,7 @@ pub(in crate::tests) fn document() -> Me {
             name: DocumentText::complete(text(b"Pat")),
         },
         projects,
-        needs: Needs { questions: 1, proposals: 2, escalations: 3, person_tasks: 4 },
+        needs: Needs { questions: 1, proposals: 2, escalations: 3, person_tasks: 4, words: 0 },
         needs_total: 10,
         results_seen: 0,
         cut: false,

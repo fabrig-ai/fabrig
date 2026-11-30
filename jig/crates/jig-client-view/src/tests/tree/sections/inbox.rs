@@ -226,3 +226,20 @@ fn owner_inbox_both_full_groups_two_read_windows_counts_source_cuts_fit_the_whol
         .is_none()
     );
 }
+
+#[test]
+fn an_inbox_words_card_shows_its_own_phrase_sender_and_addressee() {
+    let mut entry = row(InboxObject::Words { message: 7 });
+    entry.card = Some(Card::Words(Box::new(jig_client::contract::Words {
+        task: u64::MAX,
+        message: 7,
+        addressed: 12,
+        from: Requester::Task(42),
+        at: skein_lib::Wall::EPOCH,
+        words: DocumentText { bytes: Text::new(Box::from(b"ready".as_slice()), 32).unwrap(), cut: false },
+    })));
+    let tree = build(&domain(whole([entry], false)), &words(false));
+    for text in [b"Words message: 7".as_slice(), b"From task: 42", b"Addressed to task: 12", b"ready"] {
+        assert!(tree.nodes().iter().flat_map(|node| node.text.iter()).any(|run| run.text.as_ref() == text), "{text:?}");
+    }
+}

@@ -37,6 +37,29 @@ fn project_waits_print_each_row_and_continue_with_all_filters() {
 }
 
 #[test]
+fn project_waits_print_deferrals_before_the_page_continuation() {
+    let continued = f::extended(PROJECT, &["--after", "1122"]);
+    let mut root = f::signed_in(f::PARTY);
+    let first = submit(&mut root, PROJECT);
+    let first = answer(&mut root, first, deferred_rows(QUESTIONER, b"Review history"), Some(f::cursor()));
+    let next = submit(&mut root, continued.as_slice());
+    let c::Read::Waits { after, .. } = &root.reads[&next].1 else { panic!("waits continuation") };
+    assert_eq!(after.as_ref(), Some(&f::cursor()));
+    let last = answer(&mut root, next, deferred_rows(DEPENDENT, b"Read the layout"), None);
+    let row = concat!(
+        " · question 228316 to task 34 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC",
+        " · hears task 34 · deferred since 2026-11-24 06:19 UTC: waiting for the answer to question 248962,",
+        " because the user rules on the budget\n",
+    );
+    let first_expected = skein_lib::bytes::concat(&[HEADING, b"820 Review history", row.as_bytes(), MORE]);
+    let last_expected = skein_lib::bytes::concat(&[HEADING, b"833 Read the layout", row.as_bytes()]);
+    assert_eq!(first.status, 0);
+    assert_eq!(first.stdout, first_expected);
+    assert_eq!(last.status, 0);
+    assert_eq!(last.stdout, last_expected);
+}
+
+#[test]
 fn empty_project_waits_distinguish_filters_from_continuation() {
     for (extra, words) in [
         (&[][..], b"no waits\n".as_slice()),
@@ -123,6 +146,28 @@ fn project_waits_json_uses_page_time_and_has_no_continuation_after_the_last_row(
 }
 
 #[test]
+fn project_waits_json_carries_the_rows_deferral() {
+    let argv = f::extended(PROJECT, &["--json"]);
+    let json = print(argv.as_slice(), deferred_rows(QUESTIONER, b"Review history"), None);
+    f::unique_keys(&json.stdout).expect("valid waits JSON");
+    let expected = skein_lib::bytes::concat(&[
+        br#""wait":{"task":820,"kind":"question","object":{"question":{"number":228316,"answerer":34}},"since":1795500420000000000,"bound":{"at":1795507620000000000,"then":"pass_up"},"hears":{"task":34},"#,
+        f::ANSWER_DEFERRAL_JSON,
+        br#"},"overdue":false}],"read_on":null}"#,
+    ]);
+    assert!(json.stdout.ends_with(&expected), "{json:?}");
+}
+
+fn deferred_rows(task: u64, title: &[u8]) -> List<c::WaitRow> {
+    let mut chip = f::goal(task, c::WaitsOn::Question { number: f::OWN_QUESTION }).chip;
+    chip.title = f::document_text(title);
+    chip.details.details.project = PROJECT_NUMBER;
+    let mut wait = f::question_to_task(task);
+    wait.deferral = Some(f::budget_deferral(c::DeferUntil::Answer { question: f::BUDGET_QUESTION }));
+    List::from_boxed(Box::new([c::WaitRow { chip, wait }]))
+}
+
+#[test]
 fn project_waits_name_what_holds_an_answer_and_keep_the_numeric_things_in_json() {
     use temper_client_protocol_wire::waits::CHANGE_PRODUCING;
     let mut rows = List::with_capacity(2);
@@ -144,6 +189,7 @@ fn project_waits_name_what_holds_an_answer_and_keep_the_numeric_things_in_json()
             since: NOW,
             bound: Bound::None(reason),
             hears: None,
+            deferral: None,
         };
         rows.push(c::WaitRow { chip, wait }).expect("two held answers");
     }
@@ -262,7 +308,8 @@ fn example_rows() -> List<c::WaitRow> {
         let mut chip = f::goal(task, c::WaitsOn::Nothing).chip;
         chip.title = f::document_text(title);
         chip.details.details.project = PROJECT_NUMBER;
-        rows.push(c::WaitRow { chip, wait: c::Wait { task, kind, object, since, bound, hears } }).expect("example row");
+        rows.push(c::WaitRow { chip, wait: c::Wait { task, kind, object, since, bound, hears, deferral: None } })
+            .expect("example row");
     }
     rows
 }

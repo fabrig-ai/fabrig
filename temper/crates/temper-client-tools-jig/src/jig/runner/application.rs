@@ -29,6 +29,8 @@ pub struct Reading {
     pub items: Option<List<c::SettingItem>>,
     pub current: BTreeMap<(u32, u32, u32), Readout>,
     pub query: Option<Query>,
+    /// The host's current answer, for show-only details beside the value.
+    pub shown: Option<Readout>,
     /// The preceding explicit set revision, or unavailable history, per setting.
     pub previous: Map<(u32, u32, u32), Option<u32>>,
     /// The setting and earlier revision being inspected.
@@ -36,7 +38,14 @@ pub struct Reading {
 }
 impl Reading {
     pub(super) fn new() -> Self {
-        Self { items: None, current: BTreeMap::new(), query: None, previous: Map::uncapped(), seeking: None }
+        Self {
+            items: None,
+            current: BTreeMap::new(),
+            query: None,
+            shown: None,
+            previous: Map::uncapped(),
+            seeking: None,
+        }
     }
 }
 pub(super) fn read(runner: &Runner, reading: &mut reads::Reading, query: Query, out: &mut Queue<Out>) {
@@ -265,6 +274,7 @@ fn setting_received(
             unreachable!("inventory gave the setting state")
         };
         document.value = value;
+        reading.application.shown = Some(page);
     } else {
         let page = match decoded {
             Ok(value) => Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(Box::new(c::SettingDocument {

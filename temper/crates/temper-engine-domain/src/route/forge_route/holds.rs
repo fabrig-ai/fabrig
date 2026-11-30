@@ -395,7 +395,9 @@ pub(in crate::route) fn hold_changed_charter(
         }
         Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed }, .. }) => {
             let Some(choice) = choice else { return false };
-            let Some(speed) = super::refused_speed(domain, *model, choice) else { return false };
+            let Some(speed) = super::refused_speed(domain, *model, choice) else {
+                return false;
+            };
             Some((*model, Some(speed)))
         }
         Why::Moved { .. }

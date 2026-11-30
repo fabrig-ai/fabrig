@@ -48,6 +48,7 @@ pub struct Decided {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub reach: Reach,
+    pub goal: Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedCall {
@@ -81,6 +82,7 @@ pub struct DecisionView {
     pub overturned: bool,
     pub reach: Reach,
     pub facts: Option<DecidedTask>,
+    pub goal: Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedTask {

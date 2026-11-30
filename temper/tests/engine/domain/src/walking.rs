@@ -341,6 +341,7 @@ pub fn config(seed: u64) -> engine::Config {
             charter_room: None,
             charter_admission: None,
             kept_starts: Box::new([]),
+            procedure_takes: Box::new([]),
             person_answers: false,
 
             hub_turns: HUB_TURNS,
@@ -1052,6 +1053,8 @@ impl World {
                 | engine::Request::Manifest { .. }
                 | engine::Request::AdoptAccess { .. }
                 | engine::Request::Reachable { .. }
+                | engine::Request::LinkStart { .. }
+                | engine::Request::LinkFinish { .. }
                 | engine::Request::Install { .. }
                 | engine::Request::Accept { .. }
                 | engine::Request::EraseCarried { .. }

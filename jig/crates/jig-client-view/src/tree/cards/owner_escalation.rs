@@ -32,6 +32,7 @@ pub fn card(
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)

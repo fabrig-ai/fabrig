@@ -7,4 +7,4 @@ resource: o/n on example.com
 acts:
   task stop 41 REASON --key KEY
   task cancel 41 REASON --key KEY
-digest: task 054548b213c09e97
+digest: task 72f5189cd160c391

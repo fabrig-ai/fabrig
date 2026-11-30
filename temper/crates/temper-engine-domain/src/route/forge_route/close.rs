@@ -43,17 +43,6 @@ pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'
     None
 }
 
-// A close job uses no model and reserves none of its change's spend
-// (temper/docs/design/domain/forge/change/repairs.md).
-pub(super) fn authority(context: &tasks::DelegationContext) -> tasks::Authority {
-    let mut authority = context.authority.clone();
-    authority.budget.spend = 0;
-    authority.delegation.kinds = Box::new([]);
-    authority.delegation.tasks = 0;
-    authority.delegation.depth = 0;
-    authority
-}
-
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;

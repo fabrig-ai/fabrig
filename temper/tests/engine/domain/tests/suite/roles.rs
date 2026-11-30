@@ -5,7 +5,7 @@
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_engine_domain::{Key, Record, Write};
-use temper_engine_domain_world::roles::{Base, Settings, World, reroute_replayed};
+use temper_engine_domain_world::roles::{Base, NonPeople, Settings, World, reroute_replayed};
 
 fn successful() -> people::Reply {
     people::Reply::Outcome(people::Outcome::RolesSet { project: 1 })
@@ -21,6 +21,44 @@ fn roster(world: &World, owner: usize) -> jig_domain_people::PartyIntent {
         jig_domain_contract::ops::Op::SetRoles {
             holdings: Box::new([people::Holding { person: world.people[owner], role: people::Role::Owner }]),
         },
+    )
+}
+
+#[test]
+fn a_roster_refuses_the_first_new_or_changed_non_person_and_keeps_existing_holdings() {
+    use people::Role::{Member, Owner};
+
+    let mut world =
+        World::new(Settings { non_people: Some(NonPeople::ServiceMember), ..Settings::calm(9313, Base::Rejected) });
+    let [service, writer] = world.non_people.expect("restored service and writer parties");
+    let owner = people::Holding { person: world.people[0], role: Owner };
+    let other = people::Holding { person: world.people[1], role: Member };
+    let service_member = people::Holding { person: service, role: Member };
+    let service_owner = people::Holding { person: service, role: Owner };
+    let writer_member = people::Holding { person: writer, role: Member };
+    let before = world.store.rows.clone();
+    for (key, holdings, party) in [
+        (80, [owner, other, service_owner, writer_member], service),
+        (81, [owner, other, writer_member, service_owner], writer),
+    ] {
+        world.ask(0, key, set_roster(&holdings), people::Reply::Refused(people::Refusal::NotAPerson { party }), false);
+        world.run();
+        assert_eq!(world.store.rows, before, "refusal sets none of the roster and keeps no answer");
+    }
+    world.ask(0, 82, set_roster(&[owner, other, service_member]), successful(), false);
+    world.run();
+    assert_eq!(world.referee.replacements, 1, "change a person without disturbing the service's holding");
+    world.ask(0, 83, set_roster(&[owner, other]), successful(), false);
+    world.run();
+    assert_eq!(world.referee.replacements, 2, "omitting the service removes its holding");
+    assert!(world.referee.done());
+    world.close();
+}
+
+fn set_roster(holdings: &[people::Holding]) -> people::PartyIntent {
+    people::PartyIntent::one(
+        people::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings: holdings.into() },
     )
 }
 

@@ -35,6 +35,7 @@ fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
     };
     let key = temper_protocol_store::keys::encode(&forge::Key::Forge(1), u32::MAX).expect("forge key");
     let forge = forge::Stored::Forge(forge::ForgeRecord {
+        link_client: None,
         number: 1,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,

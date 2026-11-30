@@ -882,7 +882,11 @@ fn project_erasure_erases_its_newest_charter_set() {
     use crate::tests::project_charters::{erased, set};
     let (mut core, limits) = core();
     let env = environment(&limits);
-    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters(set(1)))));
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::Charters { set: set(1), followers: Box::new([]) }),
+    ));
     assert_eq!(core.project_charters(1), 1);
     let (_answer, mut out) = begin(&mut core, &limits, 1, None);
     deletion::tasks_erased(&mut core, &env, &mut out, 1);

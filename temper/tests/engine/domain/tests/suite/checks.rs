@@ -477,6 +477,7 @@ fn held_branch(ended: bool) -> (World, forge::Name) {
     if ended {
         // The taskless, recordless holder retained by reconcile's ended-forge story.
         records.push(forge::Stored::Forge(forge::ForgeRecord {
+            link_client: None,
             number: 1,
             person: None,
             git_program: None,

@@ -175,8 +175,13 @@ fn a_dependency_landing_releases_a_cohort() {
 #[test]
 fn the_engines_tables_reach_their_bounds() {
     let mut sweep = Sweep::new("the_engines_tables_reach_their_bounds");
-    let kinds =
-        [bounds::FORGE_WRITE_ENTRIES, bounds::FORGE_READ_ADMISSIONS, bounds::BRANCH_HOLDS, bounds::LANDING_ROWS];
+    let kinds = [
+        bounds::FORGE_WRITE_ENTRIES,
+        bounds::FORGE_READ_ADMISSIONS,
+        bounds::BRANCH_HOLDS,
+        bounds::LANDING_ROWS,
+        workload::REPOSITORY_REVISIONS,
+    ];
     for kind in kinds {
         sweep.configure(kind);
     }
@@ -194,15 +199,10 @@ fn the_engines_tables_reach_their_bounds() {
         // Seed 130 draws one branch goal and one three-member train.
         let seed = 130;
         eprintln!("the_engines_tables_reach_their_bounds seed {seed}");
-        // With activation on its own tick, keep forge replies across one more
-        // 100 ms tick so the quiet-point sample sees the overlapping reads.
-        let run = workload::run_bounds_with_reply_delay(
-            &Streams::new(seed),
-            &sweep,
-            &limits,
-            skein_lib::Duration::from_millis(100),
-        )
-        .expect("world checks and Ends for every goal");
+        // Keep calls in flight across the train's admissions so the quiet-point
+        // samples see the overlap in both the read and write tables.
+        let run = workload::run_all_bounds(&Streams::new(seed), &sweep, &limits, skein_lib::Duration::from_millis(400))
+            .expect("world checks and Ends for every goal");
         eprintln!("seed {seed}: tables reached {:?}", run.ledger.fell());
         sweep.ran(&run.ledger);
     }

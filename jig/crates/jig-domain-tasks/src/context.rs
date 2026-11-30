@@ -80,8 +80,11 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
     if crate::questions::holdings::gives_reason(domain, task) {
         reasons = reasons.union(Reasons::QUESTION);
     }
-    if !task.unrecorded.is_empty() {
-        reasons = reasons.union(Reasons::WORDS);
+    for word in &task.unrecorded {
+        if word.kind == crate::MessageKind::Words {
+            reasons = reasons.union(Reasons::WORDS);
+            break;
+        }
     }
     let mut questions = List::with_capacity(u32::try_from(task.questions.len()).expect("bounded question credits"));
     for credit in &task.questions {

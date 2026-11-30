@@ -355,6 +355,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::Setting(_)
         | Stored::RefusedSetting(_)
         | Stored::Flight { .. }
+        | Stored::PersonLink(_)
         | Stored::Forge(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
@@ -363,6 +364,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::PersonBrief(_)
         | Stored::ProjectFacts(_)
         | Stored::DotTemperRevision(_)
+        | Stored::RepositoryRevision(_)
         | Stored::KeptDocuments(_)
         | Stored::Documents(_)
         | Stored::Looked(_)
@@ -370,6 +372,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::Decided(_)
         | Stored::Device(_)
         | Stored::Finding(_)
+        | Stored::Escalation(_)
         | Stored::LandedDraft(_)
         | Stored::Red(_)
         | Stored::RedNumber { .. }

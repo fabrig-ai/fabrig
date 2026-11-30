@@ -25,6 +25,8 @@ pub fn task(limits: &Limits) -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(&rows),
         goal: Some(u64::MAX),
         priority: Some(u32::MAX),

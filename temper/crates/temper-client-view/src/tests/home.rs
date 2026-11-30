@@ -1069,6 +1069,57 @@ fn first_need_keeps_card_order_navigation_and_terminal_words() {
     }
 }
 #[test]
+#[expect(clippy::disallowed_methods, reason = "locate the approval's internal link in the terminal's numbering")]
+fn a_compact_approval_offers_review_on_its_line() {
+    const QUESTION: &[u8] = b"Approve A change on GitHub";
+    const REVIEW: &str = "Review on GitHub ↗";
+    const URL: &[u8] = b"https://github.example/work/hello/pull/24/files";
+    // The question is at the epoch; at FOUR_MINUTES this newer approval is three minutes old.
+    const APPROVAL_SINCE: skein_lib::Wall = skein_lib::Wall::from_nanos(60_000_000_000);
+    let mut root = everyday(false, &[QUESTIONS[0]], true);
+    let row = d::forge::approvals::Row {
+        kind: d::forge::forges::Kind::GitHub,
+        since: APPROVAL_SINCE,
+        address: URL.into(),
+        ..super::needs::approval_row()
+    };
+    super::needs::approvals(&mut root, core::slice::from_ref(&row), 0);
+
+    let browser = timed_view(&root, true);
+    let tree = browser.tree();
+    let card = styled(tree, crate::look::NEED_CARD);
+    contains(&f::nodes_text(subtree(tree, card.id)), "Which license?");
+    let line = styled(tree, crate::look::HOME_LINE);
+    let parts = children(subtree(tree, line.id));
+    assert_eq!(parts.len(), 4, "glyph, disclosure, age, and one act");
+    assert_eq!(parts[1].role, Role::Disclosure);
+    let folded = children(subtree(tree, parts[1].id))[0];
+    assert!(folded.states.as_slice().contains(&skein_ui::State::ShownFolded));
+    assert_eq!(f::nodes_text(subtree(tree, folded.id)).as_ref(), QUESTION);
+    assert_eq!(parts[3].role, Role::Link);
+    assert_eq!(parts[3].name.as_deref(), Some(REVIEW.as_bytes()));
+    assert_eq!(tree.external(parts[3].id), Some(row.address.as_ref()));
+
+    let terminal = timed_view(&root, false);
+    let node = main_find(terminal.tree(), Role::Link, QUESTION);
+    let mut print = skein_ui_text::Print::new(&terminal.limits().tree).unwrap();
+    skein_ui_text::render(terminal.tree(), b"temper", None, &mut print);
+    let number = print.numbers.iter().position(|id| *id == node).unwrap() + 1;
+    let number = skein_lib::Decimal::of(u64::try_from(number).unwrap());
+    let expected = skein_lib::bytes::concat(&[
+        b"[",
+        number.as_bytes(),
+        b"] ",
+        QUESTION,
+        " · 3 min ".as_bytes(),
+        REVIEW.as_bytes(),
+        b" <",
+        URL,
+        b">\n",
+    ]);
+    assert!(skein_lib::bytes::find(print.text.as_slice(), &expected).is_some(), "missing compact approval in terminal");
+}
+#[test]
 fn unread_need_waits_in_both_shells_and_keeps_unknown_headline() {
     let root = everyday(false, &QUESTIONS[..1], false);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
@@ -1168,9 +1219,14 @@ fn a_compact_question_keeps_its_choice_and_undo_in_place() {
     assert!(skein_lib::bytes::find(print.text.as_slice(), &line).is_some());
     needs_act(&mut root, choice);
     let mut answered = f::browser_page_view(&root);
-    assert_action(&mut answered, Role::Button, b"Undo", d::pages::Act::Needs(N::Undo { object: PARSED }));
+    assert_action(
+        &mut answered,
+        Role::Button,
+        b"Undo",
+        d::pages::Act::Needs(N::Undo { subject: d::pages::needs::Subject::Object(PARSED) }),
+    );
     assert!(!main_nodes(answered.tree()).iter().any(|node| node.styles.as_slice().contains(&crate::look::HOME_LINE)));
-    needs_act(&mut root, N::Undo { object: PARSED });
+    needs_act(&mut root, N::Undo { subject: d::pages::needs::Subject::Object(PARSED) });
     let mut restored = f::browser_page_view(&root);
     assert_action(
         &mut restored,
@@ -2199,10 +2255,15 @@ fn home_answered_lines_precede_card_count_falls_and_undo_restores_it() {
         assert_eq!(parts[0].styles.as_slice(), &[crate::look::HOME_HEAD]);
         assert_eq!(parts[1].styles.as_slice(), &[crate::look::ANSWERED]);
         assert_eq!(parts[2].styles.as_slice(), &[crate::look::NEED_CARD]);
-        assert_action(&mut view, Role::Button, b"Undo", d::pages::Act::Needs(N::Undo { object: PARSED }));
+        assert_action(
+            &mut view,
+            Role::Button,
+            b"Undo",
+            d::pages::Act::Needs(N::Undo { subject: d::pages::needs::Subject::Object(PARSED) }),
+        );
     }
     contains(&printed(&f::page_view(&root)), "Add a README: MIT");
-    needs_act(&mut root, N::Undo { object: PARSED });
+    needs_act(&mut root, N::Undo { subject: d::pages::needs::Subject::Object(PARSED) });
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         main_find(view.tree(), Role::Heading { level: 1 }, b"Two things need you.");
         assert!(!main_nodes(view.tree()).iter().any(|n| n.styles.as_slice().contains(&crate::look::ANSWERED)));
@@ -3996,6 +4057,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                             goal: None,
                             reason: None,
                             cleared: None,
+                            no_longer_run: None,
                         })
                         .unwrap();
                     }
@@ -4008,6 +4070,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool, a
                 triager: None,
                 holder,
                 cut,
+                areas_from: None,
             };
             drive(
                 &mut root,

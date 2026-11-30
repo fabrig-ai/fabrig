@@ -298,6 +298,7 @@ fn settings_inbox_outcomes_keep_the_revision_and_rejection_reason() {
             at: skein_lib::Wall::EPOCH,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         assert_eq!(engine::inbox_words(1, &word).as_ref(), expected.as_bytes());
     }
@@ -838,6 +839,7 @@ fn settings_proposals_carry_typed_project_questions() {
                     subject: temper_protocol_reaches::Subject::Kind(temper_protocol_reaches::Kind::Implementation),
                     words: Box::default(),
                     class: temper_protocol_reaches::Class::Decide,
+                    act: None,
                 }]),
                 sets: Box::default(),
             }),

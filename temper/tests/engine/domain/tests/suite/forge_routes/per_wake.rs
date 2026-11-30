@@ -302,7 +302,7 @@ fn the_reference_goal_reads_its_cut_then_its_questions_part() {
         QUESTION_CALL,
         engine::Tool::Message { target: first.task, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
-    let engine::CallAnswer::Sent { message, deferred: false } = answer else {
+    let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
         panic!("delegate's question sent: {answer:?}")
     };
     world.until(Until::Ready);
@@ -455,7 +455,7 @@ fn a_tasks_words_to_a_coordinator_are_offered_to_the_run_they_wake() {
             QUESTION_CALL,
             engine::Tool::Message { target: first.task, form: engine::MessageForm::Words, words: words.into() },
         );
-        let engine::CallAnswer::Sent { message, deferred: false } = answer else {
+        let engine::CallAnswer::Sent { message, deferred: false, .. } = answer else {
             panic!("delegate words sent: {answer:?}")
         };
         world.until(Until::Ready);

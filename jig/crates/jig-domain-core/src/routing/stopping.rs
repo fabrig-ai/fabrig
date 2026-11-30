@@ -210,7 +210,7 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
                 result: Err(tasks::MoveRefusal::Unknown),
             }))))))
         }
-        In::Charters(set) => Err(crate::settings::project_sets::refused(
+        In::Charters { set, .. } => Err(crate::settings::project_sets::refused(
             set.project,
             set.revision,
             crate::ProjectChartersFault::Stopping,

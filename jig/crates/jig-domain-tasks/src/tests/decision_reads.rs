@@ -195,6 +195,7 @@ fn word(number: u64, kind: crate::MessageKind) -> crate::Word {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     }
 }
 

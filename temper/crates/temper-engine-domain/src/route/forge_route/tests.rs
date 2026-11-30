@@ -461,7 +461,9 @@ fn a_nested_goal_holding_its_branch_under_its_own_number_keeps_the_default_desti
     assert_eq!(domain.forge.hold(&name).expect("old branch held").task, GOAL_TASK);
     let change = crate::ChangeCall::words(b"Small fix".as_slice().into(), None);
     assert_eq!(change.landing, None);
-    let Ok(destination) = super::change_destination(&domain, &env, GOAL_TASK, &adopted(1), &change) else {
+    let Ok(destination) =
+        super::change_inputs(&domain, &env.limits).change_destination(GOAL_TASK, &adopted(1), &change)
+    else {
         panic!("legacy goal's change admitted")
     };
     assert_eq!(destination.as_ref(), b"main");
@@ -840,6 +842,7 @@ fn two_forges_with_link(link: Option<super::forge::Link>) -> (super::Domain, ske
             forge::Stored::Forge(forge::ForgeRecord {
                 person: if number == 1 { link } else { None },
                 git_program: None,
+                link_client: None,
                 number,
                 kind: forge::Kind::Forgejo,
                 mode: forge::Mode::Connected,
@@ -868,25 +871,68 @@ fn forge_party_with_link(
     key: jig_domain_people::IdentityKey,
     link: Option<super::forge::Link>,
 ) -> (super::Domain, skein_lib::Env<super::Limits>) {
+    forge_people_with_link(key, link, None)
+}
+
+fn forge_people_with_link(
+    key: jig_domain_people::IdentityKey,
+    link: Option<super::forge::Link>,
+    second: Option<jig_domain_people::IdentityKey>,
+) -> (super::Domain, skein_lib::Env<super::Limits>) {
     use jig_domain_people as people;
     let (mut domain, env) = two_forges_with_link(link);
-    crate::tests::restore_people(
+    let holding = people::Holding { person: 1, role: people::Role::Maintainer };
+    let (second, holdings): (_, Box<[_]>) = if let Some(key) = second {
+        let record = people::Stored::Person {
+            number: 2,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        };
+        (Some(record), Box::new([holding, people::Holding { person: 2, role: people::Role::Owner }]))
+    } else {
+        (None, Box::new([holding]))
+    };
+    let records = [
+        second,
+        Some(people::Stored::Person {
+            number: 1,
+            identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
+        }),
+        Some(people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) }),
+        Some(people::Stored::Roles { project: 5, holdings }),
+    ];
+    crate::tests::restore_people(&mut domain, &env, records.into_iter().flatten(), None);
+    (domain, env)
+}
+
+#[test]
+fn a_persons_link_shadows_the_seed_in_both_forge_lookups_without_moving_roles() {
+    use super::forge;
+    use jig_domain_people as people;
+    let (mut domain, env) = forge_people_with_link(
+        forge::user_key(1, 7),
+        None,
+        Some(people::IdentityKey { provider: 3, subject: b"owner".as_slice().into() }),
+    );
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 7),
+        Some((1, people::Role::Maintainer))
+    );
+    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1), Some(7));
+    restore_forge(
         &mut domain,
         &env,
-        [
-            people::Stored::Person {
-                number: 1,
-                identity: people::Identity { key, login: Box::new([]), name: Box::new([]) },
-            },
-            people::Stored::SignIn { number: 10, person: 1, expires: skein_lib::Wall::from_nanos(100) },
-            people::Stored::Roles {
-                project: 5,
-                holdings: Box::new([people::Holding { person: 1, role: people::Role::Maintainer }]),
-            },
-        ],
-        None,
+        forge::Stored::PersonLink(forge::PersonLink { forge: 1, person: 2, user: 7, at: 11 }),
     );
-    (domain, env)
+    assert_eq!(
+        temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 7),
+        Some((2, people::Role::Owner))
+    );
+    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 2), Some(7));
+    assert!(temper_engine_domain_translate::forge_people::forge_human(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 2));
+    assert_eq!(temper_engine_domain_translate::forge_people::person_forge_user(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1), None);
+    assert!(!temper_engine_domain_translate::forge_people::forge_human(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 1, 1));
+    assert_eq!(test_access::core(domain.test_engine()).people.role(1, 5), Some(people::Role::Maintainer));
+    assert_eq!(temper_engine_domain_translate::forge_people::forge_person(&test_access::core(domain.test_engine()).people, &domain.forge, 5, 3, 7), None);
 }
 
 #[test]
@@ -1404,7 +1450,7 @@ fn passed_evidence(
         readback_owed: false,
         nearest_write: None,
         touched: forge::Touched::UNKNOWN,
-        temper_dir: forge::TemperDirEvidence::Uncovered,
+        temper_dir: forge::TemperDirEvidence::UNCOVERED,
         prior,
         head: Some(head),
         base_tip,
@@ -3604,35 +3650,6 @@ fn malformed_repairs_refuses_a_change_start() {
 }
 
 /// temper/docs/design/domain/worker/jobs.md: the root writes R1's repository-relative command.
-#[test]
-#[expect(
-    clippy::disallowed_macros,
-    clippy::disallowed_methods,
-    reason = "unit fixtures format expected protocol bytes and resolution text"
-)]
-fn a_merge_jobs_spec_is_its_command_and_its_two_commits() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    for (head, head_text) in COMMITS {
-        for (base, base_text) in COMMITS {
-            let bytes =
-                super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, 4096).expect("merge spec");
-            let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
-            assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/merge");
-            assert!(decoded.find && !decoded.refusal);
-            assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/merge");
-            let expected = alloc::format!(
-                "{{\"version\":1,\"head\":\"{}\",\"base\":\"{}\"}}",
-                core::str::from_utf8(head_text).unwrap(),
-                core::str::from_utf8(base_text).unwrap(),
-            );
-            assert_eq!(decoded.request.as_ref(), expected.as_bytes());
-            let bound = u32::try_from(bytes.len()).unwrap();
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound), Some(bytes));
-            assert_eq!(super::forge::jobs::merge(b"fabrig", Some(b".temper/merge"), head, base, bound - 1), None);
-        }
-    }
-}
-
 fn word_parts(parts: &[&[u8]]) -> Box<[u8]> {
     let mut words = super::List::uncapped();
     for part in parts {
@@ -3722,6 +3739,7 @@ fn live_delegate_amendment(
                 at: env.wall,
                 hits: 1,
                 eligible: true,
+                passed: None,
             })
             .unwrap();
     }
@@ -3792,6 +3810,7 @@ fn a_change_with_no_message_room_still_sends_the_questions_held_notice() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     reset_tasks_for_restore(&mut domain, &env, 7);
     for record in [record, asker] {
@@ -4746,7 +4765,7 @@ fn a_changes_spending_floors_use_its_saved_charters() {
             &mut skein_lib::Queue::uncapped(),
         );
         assert!(domain.forge.change(context.task).is_some());
-        let spend = super::change_spend(&domain, context.task);
+        let spend = super::change_inputs(&domain, &env.limits).change_spend(context.task);
         assert_eq!(spend.is_some(), found);
         if let Some(spend) = spend {
             assert_eq!(spend.coding, expected);
@@ -4772,6 +4791,7 @@ fn producer_read() -> super::forge_change::Facts {
         semantic_recheck: false,
         recheck: forge_change::Recheck::None,
         repair_head: None,
+        red_until: None,
         source_head: None,
         pending: Box::new([]),
         ask: None,
@@ -5244,7 +5264,7 @@ fn a_held_branch_change_refuses_each_parameter_past_capacity() {
             SPEND,
         );
         if capacity < PARAMETERS {
-            assert_eq!(result.unwrap_err().task_refusal(), tasks::Refusal::Spec, "capacity {capacity}");
+            assert_eq!(super::task_refusal(result.unwrap_err()), tasks::Refusal::Spec, "capacity {capacity}");
         } else {
             assert_eq!(result.unwrap().spec.parameters.len(), usize::try_from(PARAMETERS).unwrap());
         }
@@ -5284,6 +5304,7 @@ fn result_pull_address(domain: &mut super::Domain, env: &skein_lib::Env<super::L
     let web = web.finish();
     let row = forge::ForgeRecord {
         person: None,
+        link_client: None,
         number: change_row(Some(7)).repository.forge,
         kind: forge::Kind::Forgejo,
         mode: forge::Mode::Connected,
@@ -5622,6 +5643,39 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
 }
 
 #[test]
+fn an_expired_change_relay_holds_without_taking_the_offered_step() {
+    use super::{Work, forge, forge_change as change, tasks};
+    const WORDS: &[u8] =
+        b"no progress at producing for 30 minutes: waiting for message room to relay the answer to question 30";
+    let (mut domain, env, task) =
+        crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
+    offer_fixture_procedure(&mut domain, task);
+    let mut row = task_change_row(task, None);
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    hold.words = WORDS.into();
+    row.change.state = change::State::Held { was: Box::new(change::State::Producing { requested: true }), hold };
+    domain.forge.restore_begin(env.wall);
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    let attempt = test_access::core(&domain.engine).tasks.task(task).expect("offered task").attempt;
+
+    let mut out = skein_lib::Queue::uncapped();
+    out.push(forge::Request::ChangeRelayStalled { task });
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::outputs(&mut domain, &env, &mut decision, &mut out);
+    let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::Hold { .. }))) = domain.work.pop() else {
+        panic!("expiry takes a hold, not a relay step")
+    };
+    assert!(domain.work.is_empty());
+    connector_event(&mut domain, &env, connector, up);
+    let after = test_access::core(&domain.engine).tasks.task(task).expect("held task");
+    assert_eq!(after.attempt, attempt);
+    let tasks::Phase::Held { why: tasks::Hold::Stalled, source: Some(source), .. } = &after.phase else {
+        panic!("ordinary stall hold, got {:?}", after.phase)
+    };
+    assert_eq!(source.as_ref(), &tasks::HoldSource::Account { connector: 0, entry: None, words: WORDS.into() });
+}
+
+#[test]
 fn a_hold_decided_while_its_procedure_is_not_due_keeps_its_account() {
     use super::{Work, forge_change};
     let (mut domain, env, task) = idle_change_procedure();
@@ -5678,30 +5732,6 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         assert!(spec.find);
         assert!(spec.fallback.is_empty());
     }
-}
-
-/// temper/docs/design/domain/worker/jobs.md: preserve the close request whole.
-#[test]
-fn a_close_jobs_spec_is_its_command_and_its_request() {
-    use temper_protocol_worker_wire::v1::{self, Record};
-    let request = br#"{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}"#;
-    let bytes = super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, 16384).expect("close spec");
-    let decoded = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("job spec");
-    assert_eq!(decoded.command.as_ref(), b"fabrig/.temper/hooks/close");
-    assert!(decoded.find && decoded.refusal);
-    assert_eq!(decoded.fallback.as_ref(), b"fabrig/.temper/close");
-    assert_eq!(decoded.request.as_ref(), request);
-    let bound = u32::try_from(bytes.len()).expect("bounded spec");
-    assert_eq!(super::forge::jobs::close(b"fabrig", Some(b".temper/close"), request, bound), Some(bytes));
-    assert_eq!(
-        super::forge::jobs::close(
-            b"fabrig",
-            Some(b".temper/close"),
-            request,
-            bound.checked_sub(1).expect("nonempty spec")
-        ),
-        None
-    );
 }
 
 fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, project: u32, commits: &[[u8; 32]]) {
@@ -6683,6 +6713,7 @@ fn a_prepare_inbox_answer_precedes_a_live_child_without_a_record() {
         at: env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     }]);
     assert_eq!(read_preparation(&mut domain, &env, &row, &context), Preparation::Idle);
     prepare_child(&mut domain, &env, row.landing.task, tasks::Phase::Active(tasks::Active::Due));

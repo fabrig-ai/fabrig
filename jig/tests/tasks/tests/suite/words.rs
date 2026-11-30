@@ -33,7 +33,16 @@ fn say(world: &mut World, from: Party, target: u64, number: u64, kind: MessageKi
         project: 1,
         operation: tasks::Message {
             task: target,
-            word: Word { number, from, kind, words: text.into(), at: Wall::EPOCH, hits: 1, eligible: false },
+            word: Word {
+                number,
+                from,
+                kind,
+                words: text.into(),
+                at: Wall::EPOCH,
+                hits: 1,
+                eligible: false,
+                passed: None,
+            },
         },
     })
 }
@@ -63,6 +72,59 @@ fn read_inbox(world: &mut World, attempt: u64) {
         }),
         Reply::Turn(Accepted::New)
     );
+}
+
+fn answer(world: &mut World, question: u64, number: u64) -> Word {
+    assert_eq!(say(world, Party::Task(TASK), WATCHED, question, MessageKind::Question, b"which form?"), Reply::Done);
+    assert_eq!(
+        say(world, Party::Task(WATCHED), TASK, number, MessageKind::Answer { question }, b"the second form!\n"),
+        Reply::Done
+    );
+    assert!(world.record(TASK).questions.is_empty(), "delivery already settled the question");
+    world.record(TASK).inbox.iter().find(|word| word.number == number).expect("answer in the inbox").clone()
+}
+
+#[test]
+fn an_unrecorded_answer_wakes_once_without_a_words_reason_or_a_try() {
+    let mut world = goal();
+    world.claim(TASK, 1);
+    let answer = answer(&mut world, MESSAGE, MESSAGE + 1);
+    read_inbox(&mut world, 1);
+    assert!(world.record(TASK).inbox.is_empty());
+    assert_eq!(world.record(TASK).unrecorded.as_ref(), std::slice::from_ref(&answer));
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
+    assert_eq!(world.record(TASK).words_woken, answer.number);
+    assert_eq!(world.record(TASK).last_message, answer.number);
+    assert!(!world.run_context(TASK).reasons.contains(Reasons::WORDS));
+    assert!(!world.contexts[&TASK].reasons.contains(Reasons::WORDS));
+    world.claim(TASK, 2);
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
+    assert_eq!(world.record(TASK).tries, Tries::NONE);
+}
+
+#[test]
+fn an_unrecorded_answer_and_its_wake_watermark_survive_restart_and_the_tasks_codec() {
+    let mut world = goal();
+    world.claim(TASK, 1);
+    words(&mut world, MESSAGE);
+    let earlier = world.record(TASK).inbox[0].clone();
+    let answer = answer(&mut world, MESSAGE + 1, MESSAGE + 2);
+    words(&mut world, MESSAGE + 3);
+    let later = world.record(TASK).inbox.last().expect("later words").clone();
+    read_inbox(&mut world, 1);
+    world.terminal(TASK, End::Parked);
+    let before = world.record(TASK).clone();
+    assert_eq!(before.unrecorded.as_ref(), &[earlier, answer, later]);
+    assert_eq!(before.words_woken, MESSAGE + 3);
+    world.restart();
+    assert_eq!(world.record(TASK).unrecorded, before.unrecorded);
+    assert_eq!(world.record(TASK).words_woken, before.words_woken);
+    assert_tasks_codec(before);
+    world.claim(TASK, 2);
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
 }
 
 #[test]
@@ -126,6 +188,39 @@ fn recording_words_removes_only_named_kept_messages_and_reports_unknown_numbers(
     assert_eq!(world.record(TASK).words_woken, 0);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
     assert!(!world.run_context(TASK).reasons.contains(Reasons::WORDS));
+}
+
+#[test]
+fn recording_an_answer_uses_its_message_number_and_leaves_no_wake() {
+    let mut world = goal();
+    world.claim(TASK, 1);
+    let answer = answer(&mut world, MESSAGE, MESSAGE + 1);
+    read_inbox(&mut world, 1);
+    assert_eq!(
+        record_words(&mut world, &[MESSAGE, answer.number]),
+        Reply::WordsRecorded { recorded: Box::new([answer.number]), unknown: Box::new([MESSAGE]) }
+    );
+    assert!(world.record(TASK).unrecorded.is_empty());
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
+    assert_eq!(world.record(TASK).words_woken, 0);
+}
+
+#[test]
+fn an_ended_question_notice_is_not_kept() {
+    let mut world = goal();
+    world.claim(TASK, 1);
+    assert_eq!(
+        say(&mut world, Party::Task(TASK), WATCHED, MESSAGE, MessageKind::Question, b"which form?"),
+        Reply::Done
+    );
+    response(&mut world, |reply_to| Event::CancelQuestion { reply_to, task: TASK, question: MESSAGE });
+    assert_eq!(world.record(TASK).inbox[0].kind, MessageKind::QuestionEnded { question: MESSAGE });
+    read_inbox(&mut world, 1);
+    assert!(world.record(TASK).inbox.is_empty());
+    assert!(world.record(TASK).unrecorded.is_empty());
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
 }
 
 #[test]
@@ -197,7 +292,9 @@ fn conversations_standing_requester_ended_and_resuming_tasks_keep_no_words() {
         let mut world = goal_with(member, &LIMITS, matches!(exemption, Exempt::Resuming));
         world.claim(TASK, 1);
         words(&mut world, MESSAGE);
+        answer(&mut world, MESSAGE + 1, MESSAGE + 2);
         read_inbox(&mut world, 1);
+        assert!(world.record(TASK).inbox.is_empty(), "{exemption:?}");
         assert!(world.record(TASK).unrecorded.is_empty(), "{exemption:?}");
         world.terminal(TASK, End::Parked);
         assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle), "{exemption:?}");
@@ -230,6 +327,29 @@ fn unrecorded_words_share_count_and_byte_room_but_leave_a_delegate_its_result() 
 }
 
 #[test]
+fn kept_answers_still_take_the_inbox_room_they_were_admitted_in() {
+    for limits in [
+        Limits { inbox_messages: 3, run_inbox: 3, ..LIMITS },
+        Limits { message_bytes: 17, inbox_bytes: LIMITS.result_bytes + 2 * 17, ..LIMITS },
+    ] {
+        let mut world = goal_with(task(TASK, &[]), &limits, false);
+        world.claim(TASK, 1);
+        words(&mut world, MESSAGE);
+        let answer = answer(&mut world, MESSAGE + 1, MESSAGE + 2);
+        read_inbox(&mut world, 1);
+        let reply = say(&mut world, PERSON_PARTY, TASK, MESSAGE + 3, MessageKind::Words, b"x");
+        let Reply::Refused(problem) = reply else { panic!("full inbox refuses words: {reply:?}") };
+        assert_eq!(problem.why, Refusal::Busy);
+        assert!(problem.capacity.is_some());
+        assert_eq!(
+            record_words(&mut world, &[answer.number]),
+            Reply::WordsRecorded { recorded: Box::new([answer.number]), unknown: Box::new([]) }
+        );
+        assert_eq!(say(&mut world, PERSON_PARTY, TASK, MESSAGE + 3, MessageKind::Words, b"x"), Reply::Done);
+    }
+}
+
+#[test]
 fn unrecorded_words_run_before_a_closer_then_the_next_park_makes_it() {
     let mut world = World::new(9236, LIMITS);
     let mut member = task(TASK, &[]);
@@ -255,7 +375,6 @@ fn unrecorded_words_run_before_a_closer_then_the_next_park_makes_it() {
 
 #[test]
 fn unrecorded_words_and_their_wake_watermark_survive_restart_and_the_tasks_codec() {
-    use jig_protocol_store_records::codec::tasks as codec;
     let mut world = goal();
     world.claim(TASK, 1);
     words(&mut world, MESSAGE);
@@ -267,6 +386,14 @@ fn unrecorded_words_and_their_wake_watermark_survive_restart_and_the_tasks_codec
     world.restart();
     assert_eq!(world.record(TASK).unrecorded, before.unrecorded);
     assert_eq!(world.record(TASK).words_woken, before.words_woken);
+    assert_tasks_codec(before);
+    world.claim(TASK, 2);
+    world.terminal(TASK, End::Parked);
+    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
+}
+
+fn assert_tasks_codec(before: TaskRecord) {
+    use jig_protocol_store_records::codec::tasks as codec;
     let limits = codec::limits(&LIMITS).expect("world limits");
     let cold = Stored::LiveCold {
         number: TASK,
@@ -283,7 +410,4 @@ fn unrecorded_words_and_their_wake_watermark_survive_restart_and_the_tasks_codec
     let ended = Stored::Ended(Box::new(before));
     let bytes = codec::encode(&ended, &limits, &[]).expect("whole record");
     assert_eq!(codec::decode(&bytes, &limits, &[]), Ok(ended));
-    world.claim(TASK, 2);
-    world.terminal(TASK, End::Parked);
-    assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
 }

@@ -94,7 +94,8 @@ pub fn admits(party: u64, scope: &Scope, key: &crate::Key) -> bool {
         | Scope::History { subtree: true, .. }
         | Scope::Activity { .. }
         | Scope::Inbox {
-            group: Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks,
+            group:
+                Group::Needs | Group::Proposals | Group::Escalations | Group::Questions | Group::PersonTasks | Group::Words,
             ..
         } => false,
     }

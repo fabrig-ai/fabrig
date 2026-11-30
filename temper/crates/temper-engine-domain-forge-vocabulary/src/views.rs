@@ -397,10 +397,10 @@ fn findings_bytes(view: &crate::Findings) -> usize {
         }
     }
     for area in &view.areas {
-        size = size
-            .saturating_add(area.name.len())
-            .saturating_add(area.words.len())
-            .saturating_add(area.owner.owned_bytes());
+        size = size.saturating_add(area.name.len()).saturating_add(area.words.len());
+        if let Some(owner) = &area.owner {
+            size = size.saturating_add(owner.owned_bytes());
+        }
     }
     if let Some(triager) = &view.triager {
         size = size.saturating_add(triager.owned_bytes());

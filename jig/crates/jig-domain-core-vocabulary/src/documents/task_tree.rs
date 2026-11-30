@@ -12,6 +12,7 @@ pub use jig_domain_contract::parts::{
 use super::{Chip, Cursor, Missing, Proposer, Text};
 use crate::Limits;
 use alloc::boxed::Box;
+use jig_domain_contract::parts::Wait;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Wall};
 
@@ -141,11 +142,14 @@ pub struct Task {
     pub settings: Option<TaskSettings>,
     pub waits_on: super::WaitsOn,
     /// The line's first wait, which may be a descendant's.
-    pub wait: Option<crate::Wait>,
+    pub wait: Option<Wait>,
     /// The earliest bound among the first wait and the task's own waits.
     pub nearest: Option<crate::Nearest>,
-    pub waits: List<crate::Wait>,
+    pub waits: List<Wait>,
     pub wait_count: u32,
+    /// The askers' waits for questions this task holds, within the document's lines.
+    pub received: List<Wait>,
+    pub received_count: u32,
     pub label: u32,
     pub flags: tasks::Flags,
     pub last_activity: Wall,
@@ -507,6 +511,8 @@ pub fn overview_bound(limits: &super::DocumentLimits) -> Option<u64> {
         u64::try_from(size_of::<Task>())
             .ok()?
             .checked_add(recipe_metadata)?
+            .checked_add(List::<Wait>::price(limits.lines)?)?
+            .checked_add(lines.checked_mul(u64::try_from(tasks::DEFERRAL_WORDS).ok()?)?)?
             .checked_add(specification)?
             .checked_add(u64::try_from(tasks::HOLD_WORDS).ok()?)?
             .checked_add(text.checked_mul(8)?)?

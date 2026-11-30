@@ -20,7 +20,8 @@ fn each_need_kind_counts_beyond_cache_and_rechecks_current_recipients() {
             task += 1;
             let kind = match kind {
                 EntryKind::Proposal { number, .. } => EntryKind::Proposal { proposer: Proposer::Task(task), number },
-                other @ (EntryKind::Question { .. }
+                other @ (EntryKind::Words { .. }
+                | EntryKind::Question { .. }
                 | EntryKind::Escalation { .. }
                 | EntryKind::PersonTask
                 | EntryKind::Reply { .. }
@@ -34,12 +35,21 @@ fn each_need_kind_counts_beyond_cache_and_rechecks_current_recipients() {
         }
     }
     assert_eq!(test.d.cached_waiting(&LIMITS, 1).expect("prefix").len(), 2);
-    assert_eq!(test.d.need_counts(1), Some(Needs { questions: 2, proposals: 2, escalations: 2, person_tasks: 2 }));
+    assert_eq!(
+        test.d.need_counts(1),
+        Some(Needs { questions: 2, proposals: 2, escalations: 2, person_tasks: 2, words: 0 })
+    );
     assert_eq!(test.d.needs(1), Some(8));
     assert_eq!(test.d.need_counts(99), None);
     test.send(Event::Roles { project: 2, holdings: Box::new([]) });
-    assert_eq!(test.d.need_counts(1), Some(Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1 }));
+    assert_eq!(
+        test.d.need_counts(1),
+        Some(Needs { questions: 1, proposals: 1, escalations: 1, person_tasks: 1, words: 0 })
+    );
     test.send(Event::Waiting { source: NeedSource::Task(1), entries: Box::new([]) });
-    assert_eq!(test.d.need_counts(1), Some(Needs { questions: 0, proposals: 1, escalations: 1, person_tasks: 1 }));
+    assert_eq!(
+        test.d.need_counts(1),
+        Some(Needs { questions: 0, proposals: 1, escalations: 1, person_tasks: 1, words: 0 })
+    );
     assert_eq!(test.d.needs(1), Some(3));
 }

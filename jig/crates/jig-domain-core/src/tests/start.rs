@@ -258,6 +258,7 @@ fn every_operational_entrance_consumes_input() {
                     at: env.wall,
                     hits: 1,
                     eligible: false,
+                    passed: None,
                 };
                 let _route = core.sent(request, 1, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks);
             },

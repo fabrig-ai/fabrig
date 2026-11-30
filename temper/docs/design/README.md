@@ -211,7 +211,7 @@ forge, temper adds:
   - `domain/forge/updates.md`: lazy, mechanical updates.
   - `domain/forge/adoption.md`: adopting repositories, rules, workflows and landing branches.
   - `domain/forge/adoption-connection.md`: a forge's connection, access state and removal.
-  - `domain/forge/adoption-person.md`: a box's person on its forges.
+  - `domain/forge/adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
   - `domain/forge/change/README.md`: the change procedure and its documents.
   - `domain/forge/change/drift.md`: a change's drift and its own writes.
   - `domain/forge/change/panel.md`: a change's panel.
@@ -275,6 +275,7 @@ forge, temper adds:
   - `protocol/git-operations.md`: the checkout's git operations.
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
   - `protocol/way-file.md`: a way's file, `ways.toml`'s defaults, the stock ways' files and the texts a work's record keeps.
+  - `protocol/ci-file.md`: a repository's `.temper/ci.toml`, its gates and tiers and their tries, and its checks.
   - `protocol/way-gallery.md`: the gallery of ways temper ships, its reference pages for Ask temper, and its tests.
   - `protocol/configuration/settings-kinds.md`: the settings kinds and their values.
   - `protocol/configuration/settings-output.md`: output-derived bounds for larger models.

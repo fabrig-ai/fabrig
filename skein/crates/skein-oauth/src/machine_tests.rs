@@ -771,6 +771,46 @@ mod openid;
 mod revoke;
 
 #[test]
+fn a_public_client_uses_s256_on_an_exact_https_return() {
+    const REDIRECT: &[u8] = b"https://temper.example/forges/2/link";
+    let mut configured = registration(true, WireFormat::Form);
+    configured.redirect_uri = boxed(REDIRECT);
+    let mut sign_in = openid::sign_in(configured);
+    if let Event::SignIn { nonce, .. } = &mut sign_in {
+        *nonce = None;
+    }
+    let mut client = Client::new(limits()).expect("client");
+    let Some(Request::Visit { url }) = step(&mut client, sign_in) else { panic!("hosted visit admitted") };
+    assert!(bytes::find(url.expose(), b"code_challenge_method=S256").is_some());
+    let mut returned = Redirect {
+        uri: boxed(b"https://temper.example/forges/3/link"),
+        state: state(),
+        code: Some(secret(b"code")),
+        error: None,
+        client_id: None,
+    };
+    assert_eq!(client.admits(&returned, time(2)), Err(Inadmissible::Address));
+    returned.uri = boxed(REDIRECT);
+    assert_eq!(client.admits(&returned, time(2)), Ok(()));
+    let Redirect { uri, state, code, error, client_id } = returned;
+    let post = request(step(&mut client, Event::Redirected { uri, state, code, error, client_id, now: time(2) }));
+    assert!(bytes::find(&post.body, b"redirect_uri=https%3A%2F%2Ftemper.example%2Fforges%2F2%2Flink").is_some());
+    assert!(bytes::find(&post.body, b"code_verifier=").is_some());
+    assert!(bytes::find(&post.body, b"client_secret").is_none());
+    for (uri, varying) in [
+        (b"https://temper.example/forges/2/link".as_slice(), true),
+        (b"http://temper.example/forges/2/link", false),
+        (b"https://a@temper.example/forges/2/link", false),
+        (b"https://temper.example:0/forges/2/link", false),
+    ] {
+        let mut configured = registration(true, WireFormat::Form);
+        configured.redirect_uri = boxed(uri);
+        configured.terms = Some(terms::terms(false, varying));
+        assert_eq!(validate_registration(&configured, &limits(), true), Err(Failure::InvalidRedirect));
+    }
+}
+
+#[test]
 fn confidential_redirects_admit_https_and_fixed_loopback() {
     for uri in [
         b"http://127.0.0.1:8080/cb".as_slice(),

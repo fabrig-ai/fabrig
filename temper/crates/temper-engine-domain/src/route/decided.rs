@@ -94,7 +94,7 @@ fn change_person(builder: &tasks::RunContext, parent: &jig_domain_contract::ops:
 #[cfg(test)]
 mod tests;
 
-fn always(words: &[u8]) -> bool {
+pub(super) fn always(words: &[u8]) -> bool {
     words == b"Asks: always"
         || words.starts_with(b"Asks: always\n")
         || words.ends_with(b"\nAsks: always")

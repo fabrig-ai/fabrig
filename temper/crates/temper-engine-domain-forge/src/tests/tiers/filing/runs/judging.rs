@@ -9,6 +9,7 @@ fn routed(d: &mut Domain, made: bool) -> Finding {
     finding.goal = Some(GOAL);
     if made {
         finding.repair = Some(FindingRepair {
+            answered: false,
             goal: GOAL,
             made,
             attempts: 2,

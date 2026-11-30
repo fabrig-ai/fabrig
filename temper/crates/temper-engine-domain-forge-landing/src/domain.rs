@@ -116,14 +116,14 @@ fn notify_leave(landing: &mut Landing) -> Option<Decision> {
     None
 }
 
-/// Leave the members held by the turn's candidate check, before any merge
+/// Leave the members marked by the turn's candidate check, before any merge
 /// of that candidate is committed (domain/forge/temper-dir.md, 4).
 #[must_use]
-pub fn candidate_fault(mut landing: Landing, facts: &Facts, covered: &[bool]) -> Stepped {
-    assert_eq!(landing.members.len(), covered.len(), "one coverage fact per member");
-    for (member, covers) in landing.members.iter_mut().zip(covered) {
-        if *covers && active(member) {
-            mark_left(member, landing.task, crate::Leave::Held);
+pub fn candidate_fault(mut landing: Landing, facts: &Facts, departing: &[bool], why: crate::Leave) -> Stepped {
+    assert_eq!(landing.members.len(), departing.len(), "one departure fact per member");
+    for (member, departing) in landing.members.iter_mut().zip(departing) {
+        if *departing && active(member) {
+            mark_left(member, landing.task, why);
         }
     }
     if landing.round.branch.is_empty() {
@@ -1077,7 +1077,7 @@ fn gate_step(
             Decision::Wait { until: Some(poll), on: Awaited::Receipt { member, gate: number } }
         }
         Flight::Broke | Flight::Mine { run: Some(Verdict::Fault(_)) } => {
-            if gate.faults >= project.gate_retries {
+            if gate.faults >= fact.retry_limit(project) {
                 if fact.blocking {
                     return Decision::Hold(Hold::Faults { member, gate: number });
                 }

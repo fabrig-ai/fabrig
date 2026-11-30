@@ -754,6 +754,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
         at: world.env.wall,
         hits: 1,
         eligible: true,
+        passed: None,
     });
     row.inbox = inbox.into_boxed_slice();
     world.restart();
@@ -767,6 +768,7 @@ fn a_restored_met_and_amendment_leave_all_ordinary_sender_room_available() {
             at: world.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         };
         assert_eq!(
             response(&mut world, |reply_to| Event::Message {

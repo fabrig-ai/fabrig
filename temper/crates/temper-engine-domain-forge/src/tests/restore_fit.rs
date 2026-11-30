@@ -59,6 +59,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             changes: Box::new([]),
             tiers: Box::new([]),
         }),
+        RecordKind::PersonLink => Stored::PersonLink(PersonLink { forge: 1, person: n, user: n, at: 0 }),
         RecordKind::Forge => Stored::Forge(records::record(u16::try_from(number).expect("fixture forge"))),
         RecordKind::Landing => Stored::Landing(LandingRow {
             read_hold: None,
@@ -208,6 +209,15 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             commit: [1; 32],
             state: KeptState::Reading,
         }),
+        RecordKind::RepositoryRevision => Stored::RepositoryRevision(RepositoryRevision {
+            repository: REPO,
+            project: 1,
+            number: 0,
+            commit: None,
+            files: Box::new([]),
+            observed: 1,
+            refused: None,
+        }),
         RecordKind::DotTemperRevision => Stored::DotTemperRevision(DotTemperRevision {
             project: u32::try_from(n).unwrap(),
             number: 1,
@@ -252,6 +262,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 })
         }
         RecordKind::Decided => Stored::Decided(Decided {
+            goal: None,
             project: 1,
             number: 1,
             party: 1,
@@ -282,6 +293,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             at: Wall::EPOCH,
         }),
         RecordKind::Finding => Stored::Finding(Finding {
+            escalation: None,
             project: 1,
             number: u32::try_from(n).expect("fixture number"),
             kind: FindingKind::Qa,
@@ -1194,6 +1206,7 @@ fn landing_logs_restore_and_report_their_missing_repository() {
     let record = Stored::LandingLog(LandingLog {
         repository: REPO,
         landings: Box::new([LoggedLanding {
+            checks: None,
             tiers: Box::new([]),
             commit: [7; 32],
             branch: b"main".as_slice().into(),
@@ -1230,6 +1243,7 @@ fn landing_logs_restore_and_report_their_missing_repository() {
 #[test]
 fn landing_log_fields_fit_at_the_limit_and_refuse_one_more() {
     let landing = LoggedLanding {
+        checks: None,
         tiers: Box::new([]),
         commit: [7; 32],
         branch: vec![b'x'; usize::try_from(LIMITS.name_bytes).unwrap()].into(),

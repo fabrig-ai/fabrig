@@ -133,6 +133,18 @@ pub struct CallError {
     pub text: Box<[u8]>,
 }
 
+/// Scripted service exchange, only installed by the person's link stories.
+pub type LinkEvidence = BTreeMap<(u64, Box<[u8]>), (u64, Box<[u8]>)>;
+
+pub struct LinkExchange {
+    pub forge: u16,
+    pub client: Box<[u8]>,
+    pub place: forge_top::Place,
+    pub address: Box<[u8]>,
+    pub starts: Vec<u64>,
+    pub evidence: LinkEvidence,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "independent outside fault and observation switches remain explicit")]
 pub struct World {
     /// Seeded engine faults; absent in all existing stories.
@@ -159,6 +171,7 @@ pub struct World {
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
+    pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
@@ -190,6 +203,8 @@ pub struct World {
     /// Attempt times for persistent scripted read faults, when a story observes retry spacing.
     pub scripted_forge_attempts: Option<Vec<(Time, skein_forge::api::Read)>>,
     pub adopted: Vec<forge_top::ApplicationOutcome>,
+    pub link_exchange: Option<LinkExchange>,
+    pub link_answers: Vec<(Token, forge_top::LinkAccountAnswer)>,
     pub work_answers: Option<Vec<(Token, engine::ApplicationAnswer)>>,
     pub ways_reads: Vec<engine::WorkWays>,
     /// Durable limit-setting words at the service face.
@@ -317,6 +332,7 @@ pub struct StoryLimits {
     pub forge_calls: Option<u32>,
     pub forge_rate: Option<u32>,
     pub forge_rows: Option<u32>,
+    pub decided_per_project: Option<u32>,
     pub forge_resources: Option<u32>,
     pub forge_repositories: Option<u32>,
     pub forge_resources_per_task: Option<u32>,
@@ -402,6 +418,7 @@ pub struct StoryLimits {
     /// Saved and delivered producer branches may coexist with landing branches.
     pub forge_branches: Option<u32>,
     pub forge_statuses: Option<u32>,
+    pub forge_peer_repositories: Option<u32>,
     pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
@@ -1572,6 +1589,9 @@ impl World {
             if let Some(rows) = timing.forge_rows {
                 limits.forge.client.rows = rows;
             }
+            if let Some(rows) = timing.decided_per_project {
+                limits.forge.decided_per_project = rows;
+            }
             if let Some(resources) = timing.forge_resources {
                 limits.forge.client.resources = resources;
             }
@@ -1752,7 +1772,7 @@ impl World {
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
         let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
-        fake_config.limits.repositories = 2;
+        fake_config.limits.repositories = timing.forge_peer_repositories.unwrap_or(2);
         if let Some(commits) = timing.forge_commits {
             fake_config.limits.commits = commits;
         }
@@ -1945,6 +1965,7 @@ impl World {
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
+            finding_reads: Vec::new(),
             copy_reads: Vec::new(),
             documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
@@ -1971,6 +1992,8 @@ impl World {
             scripted_forge_reads: Vec::new(),
             scripted_forge_attempts: None,
             adopted: Vec::new(),
+            link_exchange: None,
+            link_answers: Vec::new(),
             work_answers: None,
             ways_reads: Vec::new(),
             limit_settings: Vec::new(),
@@ -2174,6 +2197,7 @@ impl World {
         self.store.seed(
             Box::new([Record::Forge {
                 row: Box::new(forge_top::Stored::Forge(forge_top::ForgeRecord {
+                    link_client: None,
                     number: 1,
                     kind: forge_top::Kind::Forgejo,
                     mode: forge_top::Mode::Owned,
@@ -3386,6 +3410,9 @@ impl World {
                             | engine::ForgeReadAnswer::DocumentsShow(_)
                             | engine::ForgeReadAnswer::DocumentsVersions(_)),
                     } => self.documents_reads.push((reply, answer)),
+                    Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(finding), .. } => {
+                        self.finding_reads.push(finding);
+                    }
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
@@ -3463,6 +3490,9 @@ impl World {
                     {
                         answers.push((to.into_token(), answer));
                     }
+                    Delivery::Application { to, outcome: Some(engine::ApplicationAnswer::LinkAccount(answer)) } => {
+                        self.link_answers.push((to.into_token(), answer));
+                    }
                     Delivery::Application { outcome, .. } => match outcome {
                         Some(engine::ApplicationAnswer::Adopt(outcome)) => self.adopted.push(outcome),
                         Some(engine::ApplicationAnswer::Follow(outcome)) => self.follow_answers.push(outcome),
@@ -3507,6 +3537,30 @@ impl World {
                 | engine::Request::Party(_)
                 | engine::Request::Store(_)
                 | engine::Request::Busy(_) => {}
+                engine::Request::LinkStart { forge, person, request, client, place } => {
+                    let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link start") };
+                    assert_eq!((forge, &client, &place), (exchange.forge, &exchange.client, &exchange.place));
+                    exchange.starts.push(person);
+                    let answer = forge_top::LinkStart::Address(exchange.address.clone());
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::LinkStarted {
+                        forge,
+                        request,
+                        answer,
+                    })));
+                }
+                engine::Request::LinkFinish { forge, person, request, code } => {
+                    let Some(exchange) = &mut self.link_exchange else { panic!("unexpected link finish") };
+                    assert_eq!(forge, exchange.forge);
+                    let answer = match exchange.evidence.remove(&(person, code)) {
+                        Some((user, login)) => forge_top::LinkEvidence::User { person, user, login },
+                        None => forge_top::LinkEvidence::Unknown,
+                    };
+                    self.events.push_back(engine::Event::Forge(Box::new(forge_top::Event::LinkFinished {
+                        forge,
+                        request,
+                        answer,
+                    })));
+                }
                 engine::Request::Unsettled(write) => {
                     assert!(self.drained.is_none(), "unfinished entries precede Drained");
                     self.unsettled.push(write);
@@ -3663,7 +3717,7 @@ impl World {
             panic!("live producer")
         };
         let tasks::Party::Task(target) = row.requester else { panic!("producer's change") };
-        let engine::CallAnswer::Sent { message, deferred: false } = self.scripted_call(
+        let engine::CallAnswer::Sent { message, deferred: false, .. } = self.scripted_call(
             producer,
             number,
             engine::Tool::Message { target, form: engine::MessageForm::Question, words: words.into() },
@@ -3742,6 +3796,7 @@ impl World {
                 asked: tasks::Party::Task(change),
                 line: sender.activity,
                 offer: None,
+                passed: None,
             });
             sender.questions = credits.into_boxed_slice();
         }
@@ -3754,6 +3809,7 @@ impl World {
             at: self.env.wall,
             hits: 1,
             eligible: true,
+            passed: None,
         });
         target.inbox = inbox.into_boxed_slice();
         target.last_message = question;
@@ -4213,8 +4269,23 @@ impl World {
         lost
     }
 
+    // Opening and draining are distinct: background observations are queued
+    // after catch-up and can still be in flight when the engine opens.
+    fn await_open(&mut self) {
+        for _ in 0..STEPS {
+            if !self.ends.awaiting_open() {
+                return;
+            }
+            self.tick();
+        }
+        assert!(!self.ends.awaiting_open(), "engine did not open: {:?}", self.root.start_phase());
+    }
+
     pub fn until(&mut self, target: Until) {
-        for _ in 0..200 {
+        if matches!(target, Until::Ready | Until::ForgeReplies) {
+            self.await_open();
+        }
+        for _ in 0..STEPS {
             self.tick();
             let done = match target {
                 Until::Ready | Until::ForgeReplies => {
@@ -4266,7 +4337,11 @@ impl World {
     }
 
     pub fn adopt(&mut self) {
-        self.adopt_with_checks(true, Box::new([]));
+        self.adopt_in(1);
+    }
+
+    pub fn adopt_in(&mut self, project: u32) {
+        self.adopt_landing_with_checks(project, b"main", b"temper/", true, Box::new([]));
     }
 
     pub fn sign_in(&mut self) {
@@ -4296,28 +4371,28 @@ impl World {
                 raw::Answer::Branch(raw::Created::Created)
             );
         }
-        self.adopt_landing_with_checks(landing, b"temper/", true, Box::new([]));
+        self.adopt_landing_with_checks(1, landing, b"temper/", true, Box::new([]));
     }
 
     pub fn adopt_with_checks(&mut self, ci: bool, checks: Box<[u32]>) {
-        self.adopt_landing_with_checks(b"main", b"temper/", ci, checks);
+        self.adopt_landing_with_checks(1, b"main", b"temper/", ci, checks);
     }
 
     pub fn adopt_with_prefix(&mut self, prefix: &[u8]) {
-        self.adopt_landing_with_checks(b"main", prefix, true, Box::new([]));
+        self.adopt_landing_with_checks(1, b"main", prefix, true, Box::new([]));
     }
 
-    fn adopt_landing_with_checks(&mut self, landing: &[u8], prefix: &[u8], ci: bool, checks: Box<[u32]>) {
+    fn adopt_landing_with_checks(&mut self, project: u32, landing: &[u8], prefix: &[u8], ci: bool, checks: Box<[u32]>) {
         self.sign_in();
         self.send(engine::Event::Party(engine::PartyInput::Application {
-            scope: jig_domain_people::ApplicationScope::Project(1),
+            scope: jig_domain_people::ApplicationScope::Project(project),
             reply_to: ReplyTo::new(Token::new(91)),
             sign_in: self.signed_in.expect("signed in"),
             key: [91; 16],
             digest: [5; 32],
             carried: None,
             request: engine::Application::Forge(forge_top::Ask::Adopt(forge_top::Adoption {
-                project: 1,
+                project,
                 home: true,
                 forge: forge_world::REPO.forge,
                 host: Box::from(&b"forge.example"[..]),
@@ -4849,6 +4924,7 @@ impl World {
             }
             self.collect();
         }
+        self.await_open();
         let mut quiet = 0;
         for _ in 0..STEPS {
             let commit = self.store.applied;

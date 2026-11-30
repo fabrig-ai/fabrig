@@ -1144,6 +1144,20 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "how-files",
+        heading: "Agents review every change, and code lands it",
+        parts: &[
+            Part::Named { role: Role::Heading { level: 2 }, name: "Gates and tiers from files" },
+            Part::Named { role: Role::Text, name: "a landing changes them, an owner signs" },
+            Part::StyleCount { style: temper_client_view::look::HOW_FILE, count: 2 },
+            Part::Named { role: Role::Paragraph, name: "cowsql/vsr" },
+            Part::Text { text: "Its gates and tiers come from .temper/ci.toml at b61485dad64b." },
+            Part::Named { role: Role::Paragraph, name: "cowsql/vsr-rs" },
+            Part::Text { text: "Its gates and tiers come from its settings." },
+            Part::Text { text: "9c04d7e1a2b3 waits for the next start." },
+        ],
+    },
+    Holds {
         name: "night-how-follows",
         heading: "Draft first, then agents build it on its own branch",
         parts: &[

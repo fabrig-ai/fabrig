@@ -30,7 +30,16 @@ fn message_words(world: &mut World, source: Party, target: u64, number: u64, kin
         project: 1,
         operation: tasks::Message {
             task: target,
-            word: Word { number, from: source, kind, words: words.into(), at: Wall::EPOCH, hits: 1, eligible: false },
+            word: Word {
+                number,
+                from: source,
+                kind,
+                words: words.into(),
+                at: Wall::EPOCH,
+                hits: 1,
+                eligible: false,
+                passed: None,
+            },
         },
     })
 }
@@ -400,6 +409,7 @@ fn person_asked_with(limits: &Limits) -> World {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     });
     assert_eq!(world.record(ASKER).questions[0].answerer, PERSON_PARTY);
@@ -427,6 +437,7 @@ fn person_reply_with(world: &mut World, person: u64, words: &[u8]) -> Reply {
             at: Wall::EPOCH,
             hits: 1,
             eligible: false,
+            passed: None,
         },
     })
 }
@@ -1410,6 +1421,7 @@ fn an_active_goals_subscription_inbox_reservations_outlive_a_read() {
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
+                passed: None,
             },
         });
         assert_eq!(world.record(GOAL).inbox.len(), 1);

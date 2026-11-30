@@ -31,9 +31,11 @@ impl InboxReadGroup {
     #[must_use]
     pub const fn of(kind: InboxGroup) -> Self {
         match kind {
-            InboxGroup::Questions | InboxGroup::Proposals | InboxGroup::Escalations | InboxGroup::PersonTasks => {
-                Self::Needs
-            }
+            InboxGroup::Questions
+            | InboxGroup::Words
+            | InboxGroup::Proposals
+            | InboxGroup::Escalations
+            | InboxGroup::PersonTasks => Self::Needs,
             InboxGroup::Results | InboxGroup::Replies => Self::Updates,
         }
     }
@@ -96,6 +98,11 @@ pub enum Read {
     },
     /// One question.
     Question {
+        task: u64,
+        message: u64,
+    },
+    /// A words message held for the person.
+    Words {
         task: u64,
         message: u64,
     },
@@ -215,6 +222,7 @@ pub enum ReadValue {
     Escalation(Box<super::Escalation>),
     /// A question.
     Question(Box<Question>),
+    Words(Box<super::Words>),
     /// Pending person work with owner contract and optional shown results.
     PersonTask(Box<super::PersonTask>),
     /// A result.

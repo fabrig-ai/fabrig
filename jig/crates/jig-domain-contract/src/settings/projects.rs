@@ -56,6 +56,17 @@ pub struct ComposedCharter {
 impl ProjectCharters {
     #[must_use]
     #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
+    pub fn named(&self, name: &[u8]) -> Option<&ProjectCharter> {
+        for charter in &self.charters {
+            if charter.name.as_ref() == name {
+                return Some(charter);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
     pub fn composed_named(&self, way: &[u8], recipe: &[u8]) -> Option<&ComposedCharter> {
         for charter in &self.composed {
             if charter.way.as_ref() == way && charter.recipe.as_ref() == recipe {

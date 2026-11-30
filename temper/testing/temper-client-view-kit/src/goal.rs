@@ -69,6 +69,7 @@ pub fn red(number: u32, title: &[u8], state: w::FindingState) -> w::FindingRow {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 
@@ -85,6 +86,7 @@ pub fn reds(project: u32, rows: &[w::FindingRow], cut: bool) -> w::Findings {
         triager: None,
         holder: w::Holder::Party(w::HolderParty { number: fixtures::chat::PARTY }),
         cut,
+        areas_from: None,
     }
 }
 
@@ -391,6 +393,7 @@ pub fn read_value(
         | c::Read::Task { .. }
         | c::Read::Proposal { .. }
         | c::Read::Escalation { .. }
+        | c::Read::Words { .. }
         | c::Read::Question { .. }
         | c::Read::PersonTask { .. }
         | c::Read::Result { .. }
