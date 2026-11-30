@@ -445,6 +445,12 @@ task had made it.
   does not reach that person's role, as the task's own delegate to them
   would be (section 3); `Core::check_make` runs that check too, so the
   application may try another person in the same decision.
+- **A party's person task,** for the same act called by a person: a
+  zero-spend person task that party creates, with the authority its
+  `Create` would hold, made by the application in its own decision. Its
+  funder's period and pool are checked without change first and, where
+  they aren't open, opened in that decision before the making, as a
+  `Create`'s admission would open them; no wire or stored form moves.
 
 ## 9. Proposals
 
