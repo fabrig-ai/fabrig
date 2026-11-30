@@ -491,18 +491,7 @@ versioned record Floor { number: u32 build: text 64 }
 - **`Older::Layout(family)`** is a component row at the binary's version
   that does not decode, refused before the root starts (`opening.md`,
   1.8). Its words can name each family; for the settings family
-  (the others name theirs):
-
-  > `<deployment>` holds a store from an older build, whose settings
-  > family's layout differs from this build's, and this start has
-  > changed nothing in it. No build translates a store from before the
-  > baseline, build `<bridge>` included, so every start refuses this one
-  > until it is moved. To
-  > start afresh, stop the service, move `active`, `generations/` and
-  > `transcripts/` out of `<deployment>` together, and start again:
-  > nothing is deleted, and the next start makes a new, empty store.
-  > The new store has no tasks, sign-ins, accounts or keys, and every
-  > client signs in again.
+  (the others name theirs) (`jig/crates/jig-protocol-store/refusals.md`, 2).
 
 ## 4. Sizes
 
