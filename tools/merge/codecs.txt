@@ -35,8 +35,8 @@ jig/crates/jig-protocol-worker-agents/src/generated/channel.rs smith/crates/smit
 jig/crates/jig-protocol-worker-link/src/generated/worker_wire.rs jig/crates/jig-protocol-worker-wire/schema/worker-wire-v22.schema jig/crates/jig-protocol-worker-link/schema/worker_wire.maps
 jig/crates/jig-protocol-worker-wire/src/generated/worker_wire.rs jig/crates/jig-protocol-worker-wire/schema/worker-wire-v22.schema
 jig/examples/ops/client-protocol-wire/src/generated/ops_client.rs jig/examples/ops/client-protocol-wire/schema/ops-client-v1.schema
-jig/testing/jig-client-test-protocol-wire-codec/src/generated/test_client.rs jig/testing/jig-client-test-protocol-wire/schema/test-client-v2.schema
-jig/testing/jig-test-store-codec/src/generated/test_connector.rs jig/testing/jig-test-store/schema/test-connector-v2.schema
+jig/testing/jig-client-test-protocol-wire-codec/src/generated/test_client.rs jig/testing/jig-client-test-protocol-wire-codec/schema/test-client-v2.schema
+jig/testing/jig-test-store-codec/src/generated/test_connector.rs jig/testing/jig-test-store-codec/schema/test-connector-v2.schema
 skein/crates/skein-oauth-codec/src/generated/oauth.rs skein/crates/skein-oauth-codec/schema/oauth-v3.schema
 skein/examples/ui/view-codec/src/generated/notes.rs skein/examples/ui/view/schema/notes-v1.schema
 skein/tests/codec/src/generated/mapped.rs skein/tests/codec/schema/mapped-v1.schema
