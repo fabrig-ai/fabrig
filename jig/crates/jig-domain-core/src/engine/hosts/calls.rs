@@ -96,7 +96,13 @@ pub(in crate::engine) fn call(
             let reader = Reader::Run { to, key, standing };
             core_event(core, env, CoreEvent::Read { reader, read }, out);
         }
-        Decoded::Staged { connector, owner, checks, .. } => {
+        Decoded::Staged { connector, owner, checks, named_tasks, .. } => {
+            if !crate::request_context::fits(&env.limits, &named_tasks) {
+                drop_owner(connector, owner, out);
+                let answer = SettledAnswer::Host { error: true, body: copy_of(b"too many named tasks") };
+                answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+                return;
+            }
             let Some(caller) = caller(core, key.task) else {
                 drop_owner(connector, owner, out);
                 let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
@@ -123,9 +129,10 @@ pub(in crate::engine) fn call(
                 }
             }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
+            let named_tasks = crate::request_context::read(core, &named_tasks);
             out.push(Request::Ask(
                 connector,
-                Ask::Requests(requests::Ask::Call { owner, to, key, deadline, caller, disposition }),
+                Ask::Requests(requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks }),
             ));
         }
         Decoded::Answered(_) => unreachable!("an answer given at decode returned at the fleet fence"),
@@ -137,7 +144,8 @@ pub(super) fn caller(core: &Core, task: u64) -> Option<Box<requests::Caller>> {
     let context = core.tasks.run_context(task)?;
     let tools = core.call_tools(context.executor);
     let roster = crate::settings::facts::roster(core, delegation.project);
-    Some(Box::new(requests::Caller { context, delegation, tools, roster }))
+    let tail_priority = core.tasks.tail_priority(delegation.project);
+    Some(Box::new(requests::Caller { context, delegation, tools, roster, tail_priority }))
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

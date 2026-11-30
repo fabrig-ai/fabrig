@@ -104,6 +104,8 @@ pub enum Decoded {
         recorded: bool,
         /// The jig checks whose operands the decoder could name.
         checks: Box<[CallCheck]>,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),
@@ -149,7 +151,12 @@ pub struct Ask {
 #[derive(Hash, Debug)]
 pub enum Asked {
     /// The root keeps the typed ask under `owner` until take-up or drop.
-    Staged { connector: Connector, owner: Token },
+    Staged {
+        connector: Connector,
+        owner: Token,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
+    },
     /// The protocol layer answered the ask itself, including decode errors.
     Answered(link::AskAnswer),
 }

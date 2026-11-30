@@ -102,7 +102,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             scope,
             jig_domain_contract::ops::Op::Application { connector: domain.config.forge_connector, digest },
         )),
-        carrying: Some(core::Carrying::Application { owner, carried }),
+        carrying: Some(core::Carrying::Application { owner, carried, named_tasks: Box::new([]) }),
         models: Box::new([]),
     })));
 }

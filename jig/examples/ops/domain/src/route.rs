@@ -93,7 +93,7 @@ fn event_in(
                         digest,
                     },
                 )),
-                carrying: Some(core::Carrying::Application { owner, carried: None }),
+                carrying: Some(core::Carrying::Application { owner, carried: None, named_tasks: Box::new([]) }),
                 models: Box::new([]),
             })));
         }
@@ -156,6 +156,7 @@ fn event_in(
                         owner,
                         recorded: writes,
                         checks,
+                        named_tasks: Box::new([]),
                     },
                 })),
             )));

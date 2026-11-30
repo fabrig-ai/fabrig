@@ -30,12 +30,13 @@ pub(crate) struct Flight {
 }
 
 /// The request in admission: its connector, the owner retaining its
-/// value, and the number of the value it carried.
-#[derive(Clone, Copy, Hash, Debug)]
+/// value, the number of the value it carried, and the tasks it names.
+#[derive(Hash, Debug)]
 pub(crate) struct Input {
     pub connector: u16,
     pub owner: Token,
     pub carried: Option<u64>,
+    pub named_tasks: Box<[u64]>,
 }
 
 pub(crate) fn start(
@@ -67,8 +68,8 @@ pub(crate) fn start(
         return first(input.carried, out);
     }
     assert!(core.application_input.is_none(), "one admission at a time");
+    let Input { connector, owner, .. } = input;
     core.application_input = Some(input);
-    let connector = input.connector;
     let routed = super::party::people::route_people(core, env, work, people::Event::Act { act, models });
     // Still here only when people did not admit it: refused, answered
     // from a retained answer, or joined to the flight of its key.
@@ -80,7 +81,7 @@ pub(crate) fn start(
     if core.connectors.contains(&connector) {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Requests(contract::requests::Ask::Drop { owner: input.owner }),
+            contract::Ask::Requests(contract::requests::Ask::Drop { owner }),
         )));
     }
     out
@@ -124,12 +125,14 @@ pub(crate) fn admitted(
     let Party { request, person, role, .. } = party;
 
     let input = core.application_input.take();
-    let carried = match input {
+    let carried = match &input {
         Some(input) => input.carried,
         None => None,
     };
-    let owner = match input {
-        Some(input) if input.connector == connector && core.connectors.contains(&connector) => input.owner,
+    let (owner, named_tasks) = match input {
+        Some(input) if input.connector == connector && core.connectors.contains(&connector) => {
+            (input.owner, input.named_tasks)
+        }
         Some(_) | None => {
             if let Some(number) = carried {
                 routed.out.push(unused(number));
@@ -162,6 +165,7 @@ pub(crate) fn admitted(
         kind,
         deployment_role: core.people.role(person, people::DEPLOYMENT),
     };
+    let named_tasks = crate::request_context::read(core, &named_tasks);
     let request = core
         .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
     routed.out.push(Output::Port(Request::Ask(
@@ -174,6 +178,7 @@ pub(crate) fn admitted(
             scope,
             role,
             facts,
+            named_tasks,
             retention: env.limits.people.request_retention,
         }),
     )));

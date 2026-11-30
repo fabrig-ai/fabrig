@@ -2,7 +2,7 @@
 
 use super::{
     Authority, Class, Contract, EndedBy, Executor, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase, Spec,
-    Word,
+    TaskResult, Word,
 };
 use crate::parts::ExecutorKind;
 use crate::recipes::{Name, Recipes};
@@ -194,6 +194,7 @@ pub enum Payer {
 /// Owned task facts as read by the decision that makes the snapshot. Not stored or sent
 /// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "independent task facts, not alternatives of a single state")]
 pub struct RunContext {
     /// A standing task's wake, rather than a retry or continuation (standing.md, 5.1).
     pub session_wake: bool,
@@ -208,7 +209,12 @@ pub struct RunContext {
     pub task: u64,
     pub root: u64,
     pub depth: u32,
+    /// Requester tasks, nearest first, excluding this task.
+    pub lineage: Box<[AncestorContext]>,
+    pub served_chat: Option<ChatContext>,
     pub goal: Option<GoalContext>,
+    pub tracked: Option<u32>,
+    pub asked_requester: bool,
     pub label: u32,
     pub closer: Option<u64>,
     pub phase: Phase,
@@ -272,6 +278,30 @@ pub struct RunContext {
     pub subscriptions: Box<[Subscription]>,
 }
 
+/// One requester task and its work binding.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AncestorContext {
+    pub task: u64,
+    pub executor: Executor,
+    pub contract: Contract,
+    pub requester: Party,
+    pub work: Option<WorkBinding>,
+}
+
+/// The name and current recipe revision of an ancestor's work.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkBinding {
+    pub name: Name,
+    pub revision: u64,
+}
+
+/// The person conversation served by the task's requester tree.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ChatContext {
+    pub task: u64,
+    pub requester: Party,
+}
+
 /// The nearest tracked ancestor in the task's requester lineage.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GoalContext {
@@ -279,6 +309,8 @@ pub struct GoalContext {
     pub words: Box<[u8]>,
     pub executor: ExecutorKind,
     pub ended_by: EndedBy,
+    pub phase: Phase,
+    pub parked_result: Option<TaskResult>,
     /// The task currently serving as the goal's closer, if made.
     pub closer: Option<u64>,
 }

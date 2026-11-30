@@ -82,6 +82,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
             checks: Box::new([port::CallCheck::Read(Box::new(
                 read.description(connector.0, &env.limits.observability.vocabulary),
             ))]),
+            named_tasks: Box::new([]),
         },
     };
     let mut out = Queue::uncapped();

@@ -909,7 +909,7 @@ fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                         scope,
                         jig_domain_contract::ops::Op::Application { connector: number, digest },
                     )),
-                    carrying: Some(core::Carrying::Application { owner, carried }),
+                    carrying: Some(core::Carrying::Application { owner, carried, named_tasks: Box::new([]) }),
                     models: Box::new([]),
                 })));
             }

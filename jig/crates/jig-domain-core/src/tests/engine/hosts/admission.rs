@@ -101,6 +101,7 @@ fn refuse(engine: &mut Engine, env: &Env<Limits>, attempt: Token, check: CallChe
             owner: OWNER,
             recorded: false,
             checks: Box::new([check]),
+            named_tasks: Box::new([]),
         },
     );
     let mut out = host(engine, env, FIRST, input);

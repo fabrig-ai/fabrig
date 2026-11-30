@@ -443,7 +443,7 @@ fn admit_application(core: &mut Core, env: &Env<Limits>, scope: requests::Applic
                 scope,
                 ops::Op::Application { connector: 1, digest: [3; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );

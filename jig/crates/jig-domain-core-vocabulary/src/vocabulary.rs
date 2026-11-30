@@ -186,7 +186,12 @@ pub enum Carrying {
     Settings(Box<crate::settings::Change>),
     Proposed(Box<crate::settings::Proposed>),
     Model(crate::settings::catalogue::ModelAct),
-    Application { owner: Token, carried: Option<Carried> },
+    Application {
+        owner: Token,
+        carried: Option<Carried>,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
+    },
 }
 
 /// One engine-tool family and any condition the authority check needs.
