@@ -2,7 +2,6 @@
 
 2026-11-29. Where the tree's code lags or departs from [branches.md](branches.md).
 
-- **Not yet:** 3, *Its brief says so*: the second line names no goal's plan (`goal-plan.md`, 2). [in flight: change 24885]
 
 
 `change/repairs.md` has no known implementation gap in a resolution's files:
