@@ -9,4 +9,4 @@ unread: 2, oldest first; no run has recorded them
 acts:
   task stop 41 REASON --key KEY
   task cancel 41 REASON --key KEY
-digest: task e1360f20c6647c83
+digest: task 0831716d41a117e7

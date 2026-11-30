@@ -8,6 +8,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Env, Queue, ReplyTo, Set, Wall};
 
+/// Maximum UTF-8 bytes in a question deferral's reason.
+pub const DEFERRAL_WORDS: usize = 200;
+
 pub(crate) struct Act {
     pub project: u32,
     pub task: u64,
@@ -151,7 +154,7 @@ fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
 }
 
 fn valid_words(words: &[u8]) -> bool {
-    if words.is_empty() || words.len() > 200 {
+    if words.is_empty() || words.len() > DEFERRAL_WORDS {
         return false;
     }
     if !skein_lib::bytes::is_utf8(words) {
@@ -196,6 +199,14 @@ fn first_holding_mut(domain: &mut Domain, holder: u64, question: u64) -> Option<
         }
     }
     None
+}
+
+impl Domain {
+    /// The deferral in the question's current holding, not its pass-up context.
+    #[must_use]
+    pub fn question_deferral(&self, asker: u64, question: u64) -> Option<&QuestionDeferral> {
+        current_deferral(self, asker, credit(self, asker, question)?)
+    }
 }
 
 fn current_deferral<'a>(domain: &'a Domain, asker: u64, credit: &'a QuestionCredit) -> Option<&'a QuestionDeferral> {

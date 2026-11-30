@@ -59,6 +59,8 @@ refuses h::history_line_to_domain
 with context h::history_line_to_domain
 refuses h::chip_ending_to_domain
 with context h::chip_ending_to_domain
+refuses h::wait_deferral_to_domain
+with context h::wait_deferral_to_domain
 refuses h::wait_resource_name_to_domain
 with context h::wait_resource_name_to_domain
 refuses h::task_line_to_domain
@@ -562,6 +564,11 @@ enum Unbounded = c::Unbounded { behind tuple }
 record WaitAtBound
 record WaitNoBound stands for reason
 enum WaitBound = c::waits::Bound { at { at via s::wall }, none tuple }
+record WaitUntilAnswer
+record WaitUntilTask
+record WaitUntilAt
+enum WaitUntil = c::DeferUntil { at { at via s::wall } }
+record WaitDeferral by hand
 record Wait = c::Wait { since via s::wall }
 record Nearest = c::Nearest { at via s::wall }
 # Check row part envelopes before the chip and structured wait.

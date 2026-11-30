@@ -378,6 +378,8 @@ fn task() -> Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: Chip {
             task: 9,
             title: DocumentText::complete(text(&[b't'; 32])),

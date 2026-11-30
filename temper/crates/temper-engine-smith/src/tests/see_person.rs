@@ -307,6 +307,8 @@ fn task() -> d::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         label: 2,
         flags: tasks::Flags::PLAIN,
         last_activity: row().last_activity,
