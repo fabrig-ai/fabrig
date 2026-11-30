@@ -9,7 +9,8 @@ pub const READ: u32 = 4096;
 pub const SEND: u32 = 4096;
 pub const HEADERS: u32 = 32;
 pub const BUFFER: u32 = 32_768;
-pub const FORGE_BODY: u32 = 524_288;
+// Smallest power of two holding a full fake git tree (710,928 bytes in the answer).
+pub const FORGE_BODY: u32 = 1 << 20;
 pub const JSON_DEPTH: u32 = 32;
 pub const MODEL_CEILING: u32 = 16_384;
 pub const PATH_BYTES: u32 = 4096;
@@ -23,7 +24,7 @@ pub const LLM_TOOLS: u32 = 64;
 pub const LLM_HISTORY: u32 = 1024;
 pub const LLM_METADATA_BYTES: u32 = 8192;
 pub const LLM_DETAIL_BYTES: u32 = 4096;
-pub const FORGE_RAW_BYTES: u32 = 8192;
+pub const FORGE_RAW_BYTES: u32 = 32_768;
 pub const FORGE_STRING_BYTES: u32 = 8192;
 pub const FORGE_INNER: u32 = 64;
 /// One complete drain, including worst-case JSON escaping and a checkpoint.
