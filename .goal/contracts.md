@@ -19,11 +19,36 @@ pub struct Brought {
     pub gained: Box<[Setting]>,
     /// Live tasks that gained one.
     pub tasks: u32,
-    /// Settings that lack one they were to gain and were left, at a list's bound
-    /// or because the widened value failed its check; ascending.
-    pub left: Box<[Setting]>,
-    /// Live tasks that lack one they were to gain, left at `tasks.executor_kinds`.
-    pub tasks_left: u32,
+    /// Each list left lacking one it was to gain, ascending by `Lacking`.
+    pub left: Box<[Left]>,
+}
+
+/// A list a start could not bring every executor to.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Left {
+    pub list: Lacking,
+    /// The executors it lacks and was to gain, in `Defaults::brought`'s order.
+    pub executors: Box<[authority::Executor]>,
+    /// Why: its own bound (`authority.executors` for a setting's list,
+    /// `tasks.executor_kinds` for a task's), or its setting's widened value
+    /// failed its check and the setting was kept whole.
+    pub why: LeftBy,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Lacking {
+    /// A setting's ceiling: `Rules`, `Policy(n)` or `ProjectPolicy { project }`.
+    Ceiling(Setting),
+    /// One of a policy's roles, by number.
+    Role { setting: Setting, role: u32 },
+    /// A live task's delegation.
+    Task(u64),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LeftBy {
+    Bound,
+    Check,
 }
 
 impl Core {
@@ -34,8 +59,12 @@ impl Core {
 }
 ```
 
+- A list near its bound takes what fits, in `brought`'s order, and is named in `left` with the rest. Nothing is dropped to make room.
+- A list is in `left` only where its own bound, or its setting's check, stopped it, never where what it fits under lacks the executor. For example, a delegate whose creator lacks job 6 is not named; its creator is.
+- For `LeftBy::Check`, the entry is the setting's `Ceiling`, with every executor the setting was to gain.
 - A project's policy can be in both `gained` and `left`: it gained in its ceiling and in some roles, and one role was left at its bound.
 - `executors` holds the executors gained anywhere. An executor that only appears in what was left is not in it.
+- `Lacking` orders by its arms, then by its setting, role or task. If `Setting` has no `Ord`, order `left` the same way by hand and drop the derive.
 
 ## 2. The finding names its executor
 

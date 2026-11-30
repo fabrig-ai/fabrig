@@ -153,13 +153,15 @@
        authority, so a held landing released after the start lands.
 
     A list of executors that names none stays so: a ceiling, a role or a
-    task that delegates to nothing gains nothing. A list that would pass
-    its bound with the executors it is to gain (`authority.executors`
-    for the rules' and a policy's lists, `tasks.executor_kinds` for a
-    task's) takes none of them and stays as it was. The rest of its
-    holder is still widened, a role only with what its ceiling then
-    holds, and a delegate only with what its creator then holds. The
-    start goes on. A setting so widened is checked as one a change sets
+    task that delegates to nothing gains nothing. A list near its bound
+    (`authority.executors` for the rules' and a policy's lists,
+    `tasks.executor_kinds` for a task's) takes the executors it is to
+    gain in `brought`'s order while it has room, and lacks the rest.
+    Nothing is dropped to make room. The rest of its holder is still
+    widened, a role only with what its ceiling then holds, and a
+    delegate only with what its creator then holds. A list is named as
+    left only where its own bound stopped it, never where what it fits
+    under lacks the executor. The start goes on. A setting so widened is checked as one a change sets
     (`settings.md`, 2); one that would fail keeps its own value whole,
     and the start goes on. None of it makes a revision, since no party
     decided it: a stored change keeps the revision that made it, and the
@@ -173,15 +175,17 @@
     the rules, one for each policy projects are made from, one for each
     live project's policy, and a task's live and cold rows for each live
     task. The core names what the start did through
-    `Core::settings_brought`: the executors it brought, the settings and
-    the number of live tasks that gained one, and the settings and the
-    number of live tasks that lack one and were left, at a bound or a
-    check. The application logs this in one line once the start has
-    ended, as it warns of kept items. For what was left, the line names
-    the bound to raise and says that a later start brings the executor
-    to projects' policies and live work, but not to the deployment's
-    own rules and policies. An owner adds it to those by a change of
-    settings.
+    `Core::settings_brought`: the executors it brought, and the settings
+    and the number of live tasks that gained one. It also names each
+    list left lacking one, with the executors it lacks: the rules'
+    ceiling, a policy's ceiling or its role, or a live task's
+    delegation, each named with the bound that stopped it, or as a
+    setting kept whole because its widened value failed its check. The
+    application logs this in one line once the start has ended, as it
+    warns of kept items. For what was left, the line names the bound to
+    raise and says that a later start brings the executor to projects'
+    policies and live work, but not to the deployment's own rules and
+    policies. An owner adds it to those by a change of settings.
 
   A saved project policy above the current policy byte budget refuses the
   start naming its project and policy; the named restore failure is retained

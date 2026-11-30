@@ -69,11 +69,16 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   brought in one line once the start has ended, beside the kept
   settings' warning (`brought charter 17, job 5 and job 6 to the
   deployment's rules, policy 1, 3 projects' policies and 12 live
-  tasks`). For what it left without them, at a bound or a check, the
-  same line names the bound (`authority.executors`,
-  `tasks.executor_kinds`) and says that once it is raised, a restart
-  brings them to the projects' policies and live tasks named, while the
-  deployment's own rules and policy 1 take them by a change of
+  tasks`). A list at its bound takes what fits, in the stock's order,
+  and drops nothing. A delegation's kinds hold at most 24 on
+  dev.fabrig.ai: the stock's lists are at 24, and dev's own, which
+  delegate two charters of its own, are at 23. For each list it left
+  lacking one, the same line names the list and the executors it lacks,
+  with the bound that stopped it (`the deployment's rules lack job 7
+  at authority.executors`, `task 26449 lacks job 6 at
+  tasks.executor_kinds`). It then says that once that bound is raised,
+  a restart brings them to the projects' policies and live tasks named,
+  while the deployment's own rules and policy 1 take them by a change of
   settings. The list goes once dev.fabrig.ai has run a build that
   brought them to its live work, as code for an older store does.
 
