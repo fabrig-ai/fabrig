@@ -11,4 +11,4 @@ waits: 4
 acts:
   task stop 41 REASON --key KEY
   task cancel 41 REASON --key KEY
-digest: task 936f95b85a34f1a6
+digest: task 48b7064f86e86099

@@ -711,6 +711,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }
@@ -828,6 +829,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }
@@ -938,6 +940,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::LandingReady { .. }
         | Request::LandingDecision { .. }
         | Request::ReplayJudgement { .. }
+        | Request::ChangeRelayStalled { .. }
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::Reviewed { .. }

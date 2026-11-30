@@ -116,10 +116,12 @@ digest: task 7c1e09a2b44f0d13
   nearest bound: `holds at WALL`, `passes up at WALL`, `is overdue at
   WALL` or `gives up at WALL`, led by that wait's kind where the nearest
   bound is another wait's than the first, `· news holds at WALL`. Where
-  none of its waits has a bound, the line ends with the *since*. Walls
-  are in the text's form; the draft's sample prints them shorter
-  (`../../draft/bounded-waits.md`, 9), and ctl keeps one form for every
-  wall it prints.
+  none of its waits has a bound, the line ends with the *since*. Where
+  its first wait carries a deferral, the line ends with it, as `waits:`
+  prints one (below). Walls are in the text's form; the drafts' samples
+  print them shorter (`../../draft/bounded-waits.md`, 9;
+  `../../draft/deferred-questions.md`, 8), and ctl keeps one form for
+  every wall it prints.
 - **`waits:`** follows `waiting on:` and its `unread:` lines where the
   task's document lists waits of its own, and is left out where it lists
   none: `waits: N`, how many it has, then one line each, in the
@@ -140,13 +142,31 @@ digest: task 7c1e09a2b44f0d13
   `no bound: behind task N`, `no bound: an operator's hold` or `no bound:
   behind an outage`, whose object names the forge as its thing. A holder
   prints as `requester:` prints a
-  party, a role as `role R in project P`, a task as `task T`. A document
-  that cut its waits to its lines ends them with `  … K more`:
+  party, a role as `role R in project P`, a task as `task T`. A wait
+  that carries its holder's deferral (jig's `domain/engine/waits.md`, 2)
+  ends with ` · deferred since WALL: UNTIL, because WHY`: WALL the
+  deferral's *since*; UNTIL `waiting for the answer to question Q`,
+  `waiting for task T to end` or `waiting until WALL`; WHY the holder's
+  words as given, one line of at most 200 bytes, printed as ctl prints
+  a party's words on a line. A document that cut its waits to its lines
+  ends them with `  … K more`:
 
   ```
   waits: 2
-    question 228316 to task 34 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC · hears task 34
+    question 228316 to task 34 · since 2026-11-24 06:07 UTC · passes up at 2026-11-24 08:07 UTC · hears task 34 · deferred since 2026-11-24 06:19 UTC: waiting for the answer to question 248962, because the user rules on the budget
     dependency task 17 · since 2026-11-24 05:50 UTC · no bound: no deadline · hears task 34
+  ```
+- **`received:`** follows `waits:` where the task's document lists
+  questions it holds (jig's `domain/engine/waits.md`, 4), and is left
+  out where it lists none: `received: N`, the document's count, then one
+  line each, in its order, indented two spaces, each its asker's wait
+  as `waits:` prints one but for its object, `question Q from task A`,
+  A the asker, the wait's task; cut to its lines, it ends with `  … K
+  more`:
+
+  ```
+  received: 1
+    question 248985 from task 24170 · since 2026-11-29 09:02 UTC · passes up at 2026-11-29 11:02 UTC · hears task 21405 · deferred since 2026-11-29 09:20 UTC: waiting for the answer to question 248962, because the user rules on the budget
   ```
 - **`waits`** (`tools-reads.md`, 1) prints a heading, `waits of project
   P · now WALL`, the page's *now*, then a line a wait in the read's
@@ -434,8 +454,13 @@ may change with them.
   `waits_on` is), `since` (a wall in nanoseconds), `bound` (`{"at": …,
   "then": …}`, `then` one of `hold`, `pass_up`, `overdue` and `give_up`,
   or `{"none": …}`, one of `no_deadline`, `standing`, `operator_hold`,
-  `outage` and `{"behind": N}`) and `hears` (`null` or the holder). `waits_on` stays
-  as jig gives it (1).
+  `outage` and `{"behind": N}`) and `hears` (`null` or the holder), and,
+  only where it carries one, `deferral`: `until` (`{"answer": Q}`,
+  `{"task": T}` or `{"at": …}`, a wall in nanoseconds), `words` and
+  `since` (a wall in nanoseconds). A wait with none has no `deferral`
+  key, so its JSON reads as before. A task's document adds `received`,
+  an array of waits in its order, empty for none, and `received_count`
+  (1, *`received:`*). `waits_on` stays as jig gives it (1).
 - **`waits`** prints the record `waits`: `now` (a wall in nanoseconds,
   the first page's), `waits`, an array in the read's order, each `{"chip":
   …, "wait": …, "overdue": …}`, the chip as a task line prints its

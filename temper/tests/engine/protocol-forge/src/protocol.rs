@@ -839,6 +839,7 @@ impl Protocol {
                 | top::Request::FailRepair { .. }
                 | top::Request::ChangeDecision { .. }
                 | top::Request::ReplayJudgement { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::News { .. }

@@ -352,6 +352,7 @@ fn outputs(
             | Request::ProjectionFailed { .. }
             | Request::Reviewed { .. }
             | Request::ReplayJudgement { .. }
+            | Request::ChangeRelayStalled { .. }
             | Request::RelayRefusal { .. }
             | Request::ChangeDecision { .. }
             | Request::News { .. }

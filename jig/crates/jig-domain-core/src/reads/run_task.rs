@@ -127,12 +127,15 @@ fn value(
         .or(Err(tasks::Refusal::Unknown))?;
     let state = task_state(row);
     let hold = task_hold(&core.tasks, row);
+    let (received, received_count) = crate::runs::waits::received(core, limits, row.number);
     Ok(TaskRead {
         task: row.number,
         state,
         spec_revision: row.revisions.spec,
         dependencies: row.dependencies.clone(),
         questions: row.questions.clone(),
+        received: received.into_boxed(),
+        received_count,
         words,
         verdict_code: verdict_code(row, field),
         result_pending,
@@ -364,7 +367,7 @@ mod tests {
                 words: skein_lib::bytes::zeroed(tasks::HOLD_WORDS),
             })),
         };
-        let read = value(
+        let mut read = value(
             &core,
             &limits,
             1,
@@ -374,6 +377,21 @@ mod tests {
         )
         .expect("largest task read");
         assert_eq!(read.words.bytes.len(), 64);
+        limits.documents.lines = 1;
+        read.received = Box::new([crate::Wait {
+            task: 3,
+            kind: crate::WaitKind::Question,
+            object: crate::WaitObject::Question { number: 2, answerer: row.number },
+            since: skein_lib::Wall::EPOCH,
+            bound: crate::Bound::At { at: skein_lib::Wall::from_nanos(10), then: crate::AtBound::PassUp },
+            hears: None,
+            deferral: Some(crate::WaitDeferral {
+                until: tasks::DeferUntil::Answer { question: 1 },
+                words: Box::new([b'W'; tasks::DEFERRAL_WORDS]),
+                since: skein_lib::Wall::EPOCH,
+            }),
+        }]);
+        read.received_count = 1;
         let retained = u64::try_from(size_of::<Result<TaskRead, tasks::Refusal>>()).unwrap() + owned_bytes(&read);
         assert_eq!(answer_bound(&limits), Some(retained));
         assert_eq!(answer_carrier_bound(&limits), retained.checked_sub(64));

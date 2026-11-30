@@ -652,6 +652,28 @@ fn later_green_repairs_red_without_replacing_its_verdict() {
     );
 }
 
+#[test]
+fn a_held_red_change_takes_a_repair_verdict_only_after_release() {
+    let mut d = verifying();
+    red(&mut d);
+    let since = env().wall;
+    let bound = Wall::from_nanos(since.as_nanos() + LIMITS.waits.step.as_nanos());
+    advance(&mut d, SECOND, since, false);
+    let name = cancellation_hold(&mut d, SECOND);
+    advance(&mut d, SECOND, bound, false);
+    assert!(matches!(d.change(SECOND).unwrap().change.state, change::State::Held { .. }));
+    assert!(d.holds.contains_key(&name));
+    green(&mut d, 2, &[REPAIR]);
+    assert_eq!(d.change_verification(SECOND), change::Verification::Cleared);
+    advance(&mut d, SECOND, bound, false);
+    assert!(matches!(d.change(SECOND).unwrap().change.state, change::State::Held { .. }));
+    let released = Wall::from_nanos(bound.as_nanos() + LIMITS.queue_window.as_nanos());
+    let mut out = Queue::uncapped();
+    step(&mut d, &Env { wall: released, ..env() }, Event::ReleaseChange { task: SECOND, release: None }, &mut out);
+    advance(&mut d, SECOND, released, false);
+    assert_eq!(d.change(SECOND).unwrap().change.state, change::State::Cleared { merge: LAST });
+}
+
 fn repairing_range(older: Option<skein_forge::api::Commit>, newer: Option<skein_forge::api::Commit>) -> Domain {
     let mut d = verifying();
     red(&mut d);
@@ -983,17 +1005,24 @@ fn deleted_branch(d: &mut Domain, task: u64, name: &Name) {
 
 #[test]
 fn cancelling_a_red_landing_releases_its_branch_without_touching_its_pull() {
-    let mut d = verifying();
-    red(&mut d);
-    advance(&mut d, SECOND, env().wall, false);
-    let name = cancellation_hold(&mut d, SECOND);
-    assert!(contains(
-        &cancel_effects(&mut d, SECOND),
-        &Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: SECOND }))
-    ));
-    no_pull_cancellation(&cancel_release(&mut d, SECOND));
-    deleted_branch(&mut d, SECOND, &name);
-    assert_eq!(d.change(SECOND).expect("change").change.state, change::State::Uncleared { merge: LAST });
+    for held in [false, true] {
+        let mut d = verifying();
+        red(&mut d);
+        advance(&mut d, SECOND, env().wall, false);
+        let name = cancellation_hold(&mut d, SECOND);
+        if held {
+            let bound = Wall::from_nanos(env().wall.as_nanos() + LIMITS.waits.step.as_nanos());
+            advance(&mut d, SECOND, bound, false);
+            assert!(matches!(d.change(SECOND).unwrap().change.state, change::State::Held { .. }));
+        }
+        assert!(contains(
+            &cancel_effects(&mut d, SECOND),
+            &Request::Up(contract::Up::Effects(contract::effects::Up::Closed { task: SECOND }))
+        ));
+        no_pull_cancellation(&cancel_release(&mut d, SECOND));
+        deleted_branch(&mut d, SECOND, &name);
+        assert_eq!(d.change(SECOND).expect("change").change.state, change::State::Uncleared { merge: LAST });
+    }
 }
 
 fn no_pull_cancellation(out: &Queue<Request>) {

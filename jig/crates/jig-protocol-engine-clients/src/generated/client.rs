@@ -2761,6 +2761,31 @@ pub fn wait_bound_to_record(value: &jig_domain_core_vocabulary::waits::Bound) ->
 }
 
 #[must_use]
+pub fn wait_until_to_record(value: &jig_domain_tasks::DeferUntil) -> jig_client_protocol_wire::v44::WaitUntil {
+    match value {
+        jig_domain_tasks::DeferUntil::Answer { question: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Answer(jig_client_protocol_wire::v44::WaitUntilAnswer {
+            question: *field_000000
+        }),
+        jig_domain_tasks::DeferUntil::Task { task: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::Task(jig_client_protocol_wire::v44::WaitUntilTask {
+            task: *field_000000
+        }),
+        jig_domain_tasks::DeferUntil::At { at: field_000000 } => jig_client_protocol_wire::v44::WaitUntil::At(jig_client_protocol_wire::v44::WaitUntilAt {
+            at: skein_codec::convert::wall_to_record(field_000000)
+        }),
+    }
+}
+
+#[must_use]
+pub fn wait_deferral_to_record(value: &jig_domain_core_vocabulary::waits::WaitDeferral) -> jig_client_protocol_wire::v44::WaitDeferral {
+    let jig_domain_core_vocabulary::waits::WaitDeferral { until: field_000000, words: field_000001, since: field_000002 } = value;
+    jig_client_protocol_wire::v44::WaitDeferral {
+        until: wait_until_to_record(field_000000),
+        words: field_000001.clone(),
+        since: skein_codec::convert::wall_to_record(field_000002)
+    }
+}
+
+#[must_use]
 pub fn nearest_to_record(value: &jig_domain_core_vocabulary::waits::Nearest) -> jig_client_protocol_wire::v44::Nearest {
     let jig_domain_core_vocabulary::waits::Nearest { at: field_000000, then: field_000001, kind: field_000002 } = value;
     jig_client_protocol_wire::v44::Nearest {

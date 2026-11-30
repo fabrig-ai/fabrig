@@ -1511,6 +1511,8 @@ impl Domain {
         let mut next = read_session::deadline(self);
         for at in &[
             fresh_change::deadline(self),
+            crate::waits::relay_answer::deadline(self),
+            crate::waits::forming_deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
             self.room.deadline,
@@ -2983,6 +2985,9 @@ pub fn resume(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let before = out.len();
     drive(d, env, out);
     read_afresh_complete(d, env, out);
+    if d.restore_phase == RestorePhase::Active {
+        crate::unmade::advance(d, env, out);
+    }
     catching_up::advance(d, env, out);
     catching_up::mark(d, out);
     crate::goal_plan::save_requested(d, out);
@@ -3110,7 +3115,9 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             d.projection_waits.insert(*goal).expect("one wait per issue");
         }
     }
+    crate::waits::relay_answer::fire(d, env, out);
     fresh_change::fire(d, env, out);
+    crate::waits::fire_forming(d, env, out);
     let mut changes = List::with_capacity(env.limits.changes);
     for (task, when) in &d.change_due {
         if *when <= env.wall && changes.room() > 0 && d.change_due_active(*task) {
@@ -3281,6 +3288,10 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                 ) = outcome
                 {
                     outage::away(d, env, kept.entry.repository.forge);
+                }
+                if crate::unmade::settling_entry(d, task, entry) {
+                    settle_unmade_entry(d, env, task, entry, outcome, out);
+                    continue;
                 }
                 let looked = outcome != skein_forge_client::Outcome::Queued && d.entry_looks.remove(&entry);
                 // The landing owns merge readback and round cleanup; neither creates a root effect hold.
@@ -5460,7 +5471,9 @@ fn step_change(d: &mut Domain, env: &Env<Limits>, input: StepInput, out: &mut Qu
         return;
     }
     if let Some(merge) = landed_commit(&row.change.state) {
-        step_verified(d, env, task, merge, heard, out);
+        if heard.cancelled || !matches_held(&row.change.state) {
+            step_verified(d, env, task, merge, heard, out);
+        }
         return;
     }
     if row.frozen() {
@@ -5671,6 +5684,13 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Red { merge, .. }
         | change::State::Cleared { merge }
         | change::State::Uncleared { merge } => Some(*merge),
+        change::State::Held { was, .. } => {
+            if let change::State::Red { merge, .. } = was.as_ref() {
+                Some(*merge)
+            } else {
+                None
+            }
+        }
         change::State::Taking { .. }
         | change::State::Producing { .. }
         | change::State::Opening { .. }
@@ -5691,8 +5711,7 @@ pub(crate) fn landed_commit(state: &change::State) -> Option<skein_forge::api::C
         | change::State::Repairing { .. }
         | change::State::Landing { .. }
         | change::State::NoChange { .. }
-        | change::State::Ended
-        | change::State::Held { .. } => None,
+        | change::State::Ended => None,
     }
 }
 
@@ -5758,6 +5777,13 @@ fn step_verified(
     let stepped = change::step(&row.change, &facts, &heard, env.wall, &env.limits.change_policy);
     let prior = row.change.clone();
     row.change = stepped.change;
+    if stepped.decision == change::Decision::Hold(change::Cause::Stalled)
+        && let change::State::Red { merge, .. } = prior.state
+        && let change::State::Held { hold, .. } = &mut row.change.state
+    {
+        hold.words = crate::hold_account::red_stall_words(env.limits.waits.step, &merge);
+        d.change_due.remove(&task);
+    }
     if let Some(took) = stepped.took {
         crate::landing::members::take(&mut row, took, out);
     }
@@ -5779,6 +5805,25 @@ fn step_verified(
             close_refusal: None,
         },
     );
+}
+
+fn red_step_bound(
+    d: &Domain,
+    env: &Env<Limits>,
+    row: &ChangeRow,
+    verdict: change::Verification,
+) -> Option<skein_lib::Wall> {
+    if connection_wait::contains(d, row.task) {
+        return None;
+    }
+    let since = if let change::State::Red { .. } = row.change.state {
+        row.change.since
+    } else if verdict == change::Verification::Red {
+        env.wall
+    } else {
+        return None;
+    };
+    crate::waits::figure_bound(d, row, since, env.limits.waits.step)
 }
 
 fn status(ci: skein_forge::api::Ci) -> change::Status {
@@ -6777,11 +6822,17 @@ fn resume_change_after_outage(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = d.changes.get(&task) else { return };
+    if let change::State::Red { .. } = row.change.state
+        && let Some(bound) = crate::waits::figure_bound(d, row, row.change.since, env.limits.waits.step)
+        && let Some(until) = d.change_due.get_mut(&task)
+    {
+        *until = bound;
+    }
     let timed = crate::waits::timed_change(d, env, row);
     let prior = row.change.since;
     let prior_behind = row.behind_wait;
     let elapsed = outage::gap(prior, start, env.wall);
-    if timed.is_some() && elapsed > Duration::ZERO {
+    if timed.is_some() && elapsed > Duration::ZERO && crate::waits::relay_answer::oldest(row).is_none() {
         let moved = crate::waits::step_bound(prior, elapsed);
         let mut clock = row.change.clock;
         if let Some(clock) = &mut clock
@@ -6960,6 +7011,20 @@ fn hold_change_wait(
     );
 }
 
+pub(crate) fn hold_refused_train(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    let row = d.changes.get(&task).expect("a change waiting on a refused train");
+    let Some((refusal, _)) = d.forming_refusal(row.repository, &row.base) else { return };
+    let crate::FormingRefusal::Jig { number, why, .. } = &refusal.cause else { return };
+    let words = crate::hold_account::refused_train_stall_words(env.limits.waits.step, *number, why);
+    d.change_due.remove(&task);
+    d.procedure_wakes.remove(&task);
+    if let Some(owner) = step_owner(d, task) {
+        d.steps.remove(&owner);
+        outage::forget_read(d, owner);
+    }
+    hold_change_wait(d, env, task, None, Some(words), out);
+}
+
 pub(crate) fn hold_candidate_member(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -7012,14 +7077,52 @@ pub(super) fn hold_room_change(
     out: &mut Queue<Request>,
 ) {
     let mut row = d.changes.get(&task).expect("change waiting for room").clone();
+    row.effect_account = Some(account);
+    let hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    save_stalled_change(d, env, row, hold, out);
+    emit(
+        out,
+        Request::ChangeDecision {
+            task,
+            decision: change::Decision::Hold(change::Cause::Stalled),
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+}
+
+pub(crate) fn hold_relay_change(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    words: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let mut row = d.changes.get(&task).expect("change with a stalled answer").clone();
+    row.change.released = None;
+    if let Some(owner) = step_owner(d, task) {
+        outage::forget_read(d, owner);
+    }
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    hold.words = words;
+    save_stalled_change(d, env, row, hold, out);
+    emit(out, Request::ChangeRelayStalled { task });
+}
+
+fn save_stalled_change(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut row: ChangeRow,
+    hold: change::Hold,
+    out: &mut Queue<Request>,
+) {
+    let task = row.task;
     let before = crate::panel::ready(&row);
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
-    row.change.state = change::State::Held {
-        was: Box::new(row.change.state),
-        hold: change::Hold::new(change::Cause::Stalled, env.wall),
-    };
-    row.effect_account = Some(account);
+    row.change.state = change::State::Held { was: Box::new(row.change.state), hold };
     if let Some(owner) = step_owner(d, task) {
         d.steps.remove(&owner);
     }
@@ -7033,17 +7136,6 @@ pub(super) fn hold_room_change(
     crate::room::pass(d, task);
     wake_after_turn(d, &row, owned);
     save_queue_change(d, env, before, row, out);
-    emit(
-        out,
-        Request::ChangeDecision {
-            task,
-            decision: change::Decision::Hold(change::Cause::Stalled),
-            entry: None,
-            evidence: None,
-            close_at: None,
-            close_refusal: None,
-        },
-    );
 }
 
 fn titled_change(
@@ -7996,6 +8088,7 @@ fn change_facts(
     base_tip: skein_forge::api::Commit,
 ) -> change::Facts {
     let (verification_bound, wait) = d.change_verification_settings(row);
+    let verification = d.change_verification(row.task);
     let pull = match &pending.pull {
         Some(pull) if pull.merged.is_some() => change::Pull::Merged { commit: pull.merged.expect("checked merged") },
         Some(pull) if pull.state == skein_forge::api::State::Closed => change::Pull::Closed,
@@ -8041,8 +8134,9 @@ fn change_facts(
         repair_head: row.delegate_head,
         source_head: pending.source_tip,
         pending: pending.pending.clone(),
-        verification: d.change_verification(row.task),
+        verification,
         verification_bound,
+        red_until: red_step_bound(d, env, row, verification),
         wait,
         ask: crate::landing::members::head(row).cloned(),
         landing: d.landing_of(row.task),
@@ -9718,10 +9812,13 @@ fn ended_change_state(
     cancelled: bool,
     now: skein_lib::Wall,
 ) -> change::State {
+    if cancelled
+        && let change::State::Landed { .. } | change::State::Red { .. } | change::State::Held { .. } = state
+        && let Some(merge) = landed_commit(state)
+    {
+        return change::State::Uncleared { merge };
+    }
     match state {
-        change::State::Landed { merge, .. } | change::State::Red { merge, .. } if cancelled => {
-            change::State::Uncleared { merge: *merge }
-        }
         change::State::NoChange { words } => change::State::NoChange { words: words.clone() },
         change::State::Landed { merge, since } => change::State::Landed { merge: *merge, since: *since },
         change::State::Red { merge, since } => change::State::Red { merge: *merge, since: *since },
@@ -10498,14 +10595,40 @@ fn erase_flight(d: &mut Domain, task: u64, entry: u64, out: &mut Queue<Request>)
     }
 }
 
+/// Retire a taskless landing's write without stepping its gone owner.
+fn settle_unmade_entry(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    entry: u64,
+    outcome: skein_forge_client::Outcome,
+    out: &mut Queue<Request>,
+) {
+    use skein_forge_client::Outcome;
+    writes::outbox::outcome(d, task, entry, outcome, out);
+    writes::kept::rejudge_effect(d, env, out);
+    match outcome {
+        Outcome::Uncertain | Outcome::Queued => {}
+        Outcome::Made { .. } | Outcome::Failed(_) | Outcome::Raced { .. } | Outcome::Held | Outcome::Withdrawn => {
+            d.entry_looks.remove(&entry);
+            erase_entry(d, env, task, entry, out);
+            full::update(d, env, out);
+        }
+    }
+}
+
 /// Settle one entry as not made, freeing its room.
 fn not_made(d: &mut Domain, env: &Env<Limits>, task: u64, number: u64, out: &mut Queue<Request>) {
+    erase_entry(d, env, task, number, out);
+    emit(out, port::not_made(number, task));
+}
+
+fn erase_entry(d: &mut Domain, env: &Env<Limits>, task: u64, number: u64, out: &mut Queue<Request>) {
     take_entry(d, number, task);
     outage::forget_entry(d, number);
-    crate::landing::not_made(d, env, task, number, out);
+    crate::landing::forget_entry(d, env, task, number, out);
     emit(out, Request::Erase { key: Key::Entry(number) });
     erase_flight(d, task, number, out);
-    emit(out, port::not_made(number, task));
 }
 
 /// A closing task's held entries are settled not made, as many as the
@@ -11851,20 +11974,30 @@ fn held_landing(d: &Domain, entry: &skein_forge_client::Entry) -> bool {
 }
 
 fn settle_outbox(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    // A held entry waits for a person, out of the client's outbox.
     let mut entries = List::with_capacity(env.limits.entries);
-    for (_, row) in &d.entries {
-        if held_landing(d, &row.entry) {
-            continue;
-        }
-        if !row.held && row.handoff == Handoff::Restored {
-            entries.push(row.entry.clone()).expect("entry list capacity");
+    for (number, row) in &d.entries {
+        let taskless = crate::unmade::settling_entry(d, row.entry.task, *number);
+        if taskless || (!held_landing(d, &row.entry) && !row.held && row.handoff == Handoff::Restored) {
+            entries.push((*number, taskless)).expect("entry list capacity");
         }
     }
-    for entry in &entries {
-        // The restored set precedes entries kept by startup reconciliation.
-        d.entries.get_mut(&entry.number).expect("restored entry remains").handoff = Handoff::Handed;
-        child(d, env, skein_forge_client::Event::Make { entry: entry.clone() }, out);
+    for (number, taskless) in entries.into_boxed() {
+        let row = d.entries.get_mut(&number).expect("restored entry remains");
+        if taskless && row.held {
+            let task = row.entry.task;
+            erase_entry(d, env, task, number, out);
+        } else if taskless && row.entry.attempt.is_none() {
+            withdraw(d, env, number, out);
+        } else {
+            // The restored set precedes entries kept by startup reconciliation.
+            row.handoff = Handoff::Handed;
+            let entry = row.entry.clone();
+            child(d, env, skein_forge_client::Event::Make { entry }, out);
+            if taskless {
+                // Install withdrawal before the client can resume the entry.
+                withdraw(d, env, number, out);
+            }
+        }
     }
     child(d, env, skein_forge_client::Event::SettleOutbox, out);
 }
@@ -11979,6 +12112,11 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         }
         for number in entries.into_boxed() {
             let task = d.entries.get(&number).expect("collected entry").entry.task;
+            if crate::unmade::settling_entry(d, task, number) {
+                settle_unmade_entry(d, env, task, number, skein_forge_client::Outcome::Withdrawn, out);
+                child(d, env, skein_forge_client::Event::Withdraw { entry: number }, out);
+                continue;
+            }
             d.named_outcome(number, skein_forge_client::Outcome::Withdrawn);
             writes::outbox::outcome(d, task, number, skein_forge_client::Outcome::Withdrawn, out);
             outcome_facts(d, env, number, task, skein_forge_client::Outcome::Withdrawn, out);
@@ -12293,6 +12431,7 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
 
 impl Domain {
     pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
+        crate::waits::relay_answer::remember_change(self, row);
         let step = crate::parts::change_step(&row.change);
         if self.change_steps.get(&row.task).copied() == step {
             return false;

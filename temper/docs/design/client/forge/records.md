@@ -294,6 +294,11 @@
     (`../../draft/home-at-a-glance.md`, 6 and 7). The forge lists every
     such change of the project; the engine's root, filling provenance,
     drops each whose row names a goal or a chat and cuts the rest to 32.
+    Every reader of the document has the same rows, a held change
+    whoever requested it: its hold's cause and `since` are the change
+    panel's, which every reader sees (section 4). Its held card on Needs
+    you reaches its requester alone, so this row is what shows it to
+    everyone else reading the project's Home and Work.
     A change both queued and here is one card, its attention this row's;
   - `attending_more`, what `attending` cut.
 

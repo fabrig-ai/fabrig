@@ -1535,25 +1535,10 @@ mod tests {
     }
 
     fn settings() -> Settings {
-        Settings {
-            engine: jig_client_shell_native::Engine::Plain(io::Addr::Ip("127.0.0.1:8367".parse().expect("loopback"))),
-            directory: b"tui/at/127.0.0.1/8367".as_slice().into(),
-            theme: None,
-            address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
-            scheme: Some(Scheme::Dark),
-            plain: false,
-            version: Box::default(),
-            boxed: false,
-            link_file: None,
-            note: None,
-            files: None,
-            depth: Depth::Indexed,
-            size: Size { rows: 24, columns: 80 },
-            limits: limits::tui(),
-            opener: None,
-            record: None,
-            front: None,
-        }
+        use crate::start::testing::{origin, run_settings};
+        let address = origin();
+        let Origin::Http(socket) = address else { panic!("plain origin") };
+        run_settings(jig_client_shell_native::Engine::Plain(io::Addr::Ip(socket)), address)
     }
 
     #[test]

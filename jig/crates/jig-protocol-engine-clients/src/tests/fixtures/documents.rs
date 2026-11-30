@@ -165,6 +165,8 @@ pub fn task_with_hold() -> d::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         label: 0,
         flags: t::Flags::PLAIN,
         last_activity: Wall::EPOCH,

@@ -264,7 +264,7 @@ fn needs(
         .flatten()
         .min();
     }
-    super::ask::answered_lines(b, root, &lines, w, bindings);
+    super::ask::answered_lines(b, &lines, w, bindings);
     let total = match facts.needs {
         Needs::Count { count, .. } => count,
         Needs::Unknown => 0,

@@ -95,6 +95,15 @@ pub(in crate::codec) fn wire_wait(value: &c::Wait) -> w::Wait {
         since: value.since.as_nanos(),
         bound: wire_wait_bound(value.bound),
         hears: value.hears.as_ref().map(super::wire_escalation_holder),
+        deferral: value.deferral.as_ref().map(|deferral| w::WaitDeferral {
+            until: match deferral.until {
+                c::DeferUntil::Answer { question } => w::WaitUntil::Answer(w::WaitUntilAnswer { question }),
+                c::DeferUntil::Task { task } => w::WaitUntil::Task(w::WaitUntilTask { task }),
+                c::DeferUntil::At { at } => w::WaitUntil::At(w::WaitUntilAt { at: at.as_nanos() }),
+            },
+            words: deferral.words.bytes().into(),
+            since: deferral.since.as_nanos(),
+        }),
     }
 }
 

@@ -1739,12 +1739,14 @@ fn a_ready_change_without_landing_room_has_no_deadline() {
 
 #[test]
 fn a_ready_change_names_the_landing_make_jig_refused() {
-    use jig_domain_core_vocabulary::waits::{ReportedBound, Unbounded};
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
     use temper_client_protocol_wire::waits as code;
     const REFUSED: u64 = 80;
     let retry = advanced_wall(env().wall, LIMITS.queue_window);
     let mut d = active_train();
-    ready_train_waiter(&mut d);
+    let mut waiter = train_waiter(TRAIN_WAITER);
+    waiter.change.since = Wall::from_nanos(env().wall.as_nanos() - 1);
+    outputs(&mut d, Event::Change { row: waiter });
     let report = refuse_train_of_waiter(
         &mut d,
         FormingRefusal::Jig { number: REFUSED, why: Box::from(b"Live".as_slice()), retry },
@@ -1755,7 +1757,7 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
             [step_wait(
                 code::CHANGE_READY,
                 env().wall,
-                ReportedBound::None(Unbounded::NoDeadline),
+                ReportedBound::At { at: advanced_wall(env().wall, LIMITS.waits.step), then: AtBound::Hold },
                 &[
                     wait_thing(code::THING_LANDING_MAKE, REFUSED),
                     wait_thing(code::THING_TRAIN_RETRY, retry.as_nanos()),
@@ -1764,6 +1766,95 @@ fn a_ready_change_names_the_landing_make_jig_refused() {
             .as_slice()
         )
     );
+}
+
+#[test]
+fn a_refused_train_holds_its_waiter_at_the_step_figure_and_release_starts_again() {
+    use jig_domain_core_vocabulary::waits::{AtBound, ReportedBound};
+    use temper_client_protocol_wire::waits as code;
+    use temper_engine_domain_forge_change::{Cause, State};
+    let mut d = active_train();
+    let clock = env();
+    let since = clock.wall;
+    let bound = advanced_wall(since, clock.limits.waits.step);
+    ready_train_waiter(&mut d);
+    refuse_train_of_waiter(
+        &mut d,
+        FormingRefusal::Jig {
+            number: 40,
+            why: Box::from(b"Live".as_slice()),
+            retry: advanced_wall(since, LIMITS.queue_window),
+        },
+    );
+    // A new refusal replaces the make and retry, not the original clock.
+    let retried = advanced_wall(since, LIMITS.queue_window);
+    let next_try = advanced_wall(retried, LIMITS.queue_window);
+    let report = refuse_train_at(&mut d, &at_wall(&clock, retried), 41, next_try);
+    assert_eq!(
+        wait_report(&report, TRAIN_WAITER),
+        Some(
+            [step_wait(
+                code::CHANGE_READY,
+                since,
+                ReportedBound::At { at: bound, then: AtBound::Hold },
+                &[wait_thing(code::THING_LANDING_MAKE, 41), wait_thing(code::THING_TRAIN_RETRY, next_try.as_nanos())],
+            )]
+            .as_slice()
+        ),
+    );
+    // Consume restored wakes from the landing fixture before reading the next timer.
+    fire_at(&mut d, &clock, retried);
+    assert_eq!(d.next_wall_deadline(), Some(bound));
+    fire_at(&mut d, &clock, Wall::from_nanos(bound.as_nanos() - 1));
+    assert!(landing::waiting(&d, d.change(TRAIN_WAITER).unwrap()));
+    let held = fire_at(&mut d, &clock, bound);
+    let row = d.change(TRAIN_WAITER).unwrap();
+    let State::Held { was, hold } = &row.change.state else { panic!("the train's waiter must hold at the figure") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, bound));
+    assert_eq!(
+        hold.words.as_ref(),
+        b"no progress at ready for 30 minutes: waiting for landing 41's make, refused by jig; the last answer: Project"
+    );
+    assert!(matches!(was.as_ref(), State::Ready { .. }));
+    assert_eq!(wait_report(&held, TRAIN_WAITER), Some([].as_slice()));
+    let (repository, branch) = d.empty_refused_train(&d.waiting_trains()).expect("the last waiter left its train");
+    outputs(&mut d, Event::TrainRefusal { repository, branch, cause: None });
+    assert!(d.forming_refusal(REPO, b"main").is_none());
+
+    let released = advanced_wall(bound, LIMITS.queue_window);
+    let mut out = Queue::uncapped();
+    step(&mut d, &at_wall(&clock, released), Event::ReleaseChange { task: TRAIN_WAITER, release: None }, &mut out);
+    assert_eq!(d.change(TRAIN_WAITER).unwrap().change.since, released);
+    let retry = advanced_wall(released, LIMITS.queue_window);
+    let report = refuse_train_at(&mut d, &at_wall(&clock, released), 42, retry);
+    let next = advanced_wall(released, LIMITS.waits.step);
+    assert_eq!(
+        wait_report(&report, TRAIN_WAITER),
+        Some(
+            [step_wait(
+                code::CHANGE_READY,
+                released,
+                ReportedBound::At { at: next, then: AtBound::Hold },
+                &[wait_thing(code::THING_LANDING_MAKE, 42), wait_thing(code::THING_TRAIN_RETRY, retry.as_nanos())],
+            )]
+            .as_slice()
+        ),
+    );
+}
+
+fn refuse_train_at(d: &mut Domain, clock: &Env<Limits>, number: u64, retry: Wall) -> Box<[Request]> {
+    let mut out = Queue::uncapped();
+    step(
+        d,
+        clock,
+        Event::TrainRefusal {
+            repository: REPO,
+            branch: Box::from(b"main".as_slice()),
+            cause: Some(FormingRefusal::Jig { number, why: Box::from(b"Project".as_slice()), retry }),
+        },
+        &mut out,
+    );
+    collected(out)
 }
 
 fn refuse_train_of_waiter(d: &mut Domain, cause: FormingRefusal) -> Box<[Request]> {

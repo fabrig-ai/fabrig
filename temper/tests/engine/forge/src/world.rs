@@ -2515,6 +2515,7 @@ impl World {
                     self.seen.push(other).expect("world output capacity");
                 }
                 other @ (top::Request::Bound { .. }
+                | top::Request::ChangeRelayStalled { .. }
                 | top::Request::RelayRefusal { .. }
                 | top::Request::PlaygroundActs { .. }
                 | top::Request::ResetAct { .. }

@@ -1,6 +1,6 @@
 //! After-landing transitions (temper/docs/design/domain/after-landing.md, 6).
 use super::*;
-use crate::{Verification, Wait};
+use crate::{Hold, Verification, Wait};
 
 fn merged(verification: Verification) -> Facts {
     Facts {
@@ -78,28 +78,35 @@ fn verifying_waits_from_the_first_observation_and_finishes_at_the_bound() {
 }
 
 #[test]
-fn red_at_the_merge_waits_without_a_deadline_and_stays_red_on_verifying() {
-    let mut f = merged(Verification::Red);
+fn red_at_the_merge_waits_until_the_step_figure_and_stays_red_on_verifying() {
+    let mut f = Facts { red_until: Some(at(100)), ..merged(Verification::Red) };
     let next = step(&change(State::Landing { head: HEAD }), &f, &heard(), at(20), &LIMITS);
     assert_eq!(next.change.state, State::Red { merge: MERGE, since: at(20) });
-    assert_eq!(next.decision, Decision::Wait { until: None });
+    assert_eq!(next.decision, Decision::Wait { until: Some(at(100)) });
     for verification in [Verification::Verifying, Verification::Red, Verification::Unfollowed] {
         f.verification = verification;
-        assert_eq!(step(&next.change, &f, &heard(), at(100), &LIMITS), next);
+        assert_eq!(step(&next.change, &f, &heard(), at(99), &LIMITS), next);
     }
+    let held = step(&next.change, &f, &heard(), at(100), &LIMITS);
+    assert_eq!(held.decision, Decision::Hold(Cause::Stalled));
+    assert_eq!(
+        held.change.state,
+        State::Held { was: Box::new(next.change.state), hold: Hold::new(Cause::Stalled, at(100)) }
+    );
 }
 
 #[test]
 fn a_red_verdict_after_the_bound_still_waits_for_repair() {
-    let f = merged(Verification::Red);
+    let f = Facts { red_until: Some(at(100)), ..merged(Verification::Red) };
     let next = step(&change(State::Landed { merge: MERGE, since: at(20) }), &f, &heard(), at(40), &LIMITS);
-    assert_eq!(next.change.state, State::Red { merge: MERGE, since: at(20) });
-    assert_eq!(next.decision, Decision::Wait { until: None });
+    assert_eq!(next.change.state, State::Red { merge: MERGE, since: at(40) });
+    assert_eq!(next.change.since, at(40));
+    assert_eq!(next.decision, Decision::Wait { until: Some(at(100)) });
 }
 
 #[test]
 fn cleared_finishes_from_the_merge_landed_or_red_even_past_the_bound() {
-    let f = merged(Verification::Cleared);
+    let f = Facts { red_until: Some(at(99)), ..merged(Verification::Cleared) };
     for state in [
         State::Landing { head: HEAD },
         State::Landed { merge: MERGE, since: at(20) },

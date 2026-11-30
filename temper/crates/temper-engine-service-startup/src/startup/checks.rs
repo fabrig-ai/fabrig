@@ -967,6 +967,7 @@ fn map_value(refused: crate::store::Refusal) -> Option<(u32, u32)> {
 fn task_store_refusal(engine: &config::Engine, refused: crate::store::Refusal) -> Problems {
     if let Some((needs, has)) = map_value(refused)
         && let Some(codec) = jig_protocol_store::codec::tasks::limits(&engine.limits.core.tasks)
+        && let codec = jig_protocol_store::codec::tasks::admitted_limits(&codec)
         && jig_protocol_store::tasks_v13::Row::encoded_bound(&codec) == Some(u64::from(needs))
         && task_record_binds(&codec)
     {
