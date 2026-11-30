@@ -144,7 +144,7 @@ Moved before this draft, and kept as they are: the merge and close jobs and the 
 - **`ci.toml`:** its form and `format`; every check kind 5's and kind 4's members have when proposed (`../domain/landing-settings.md`, 1.1), names and bounds among them; each `workflow` a file under the forge's workflow directory in the tree that lands; a tier's `branch` a branch the repository has, or `goal`; and the repository one where an owner can sign (3.4).
 - **`areas.toml`:** its form and `format`; at most 16 areas, as kind 14 holds; each name well formed and unique; each `words` within kind 14's bounds.
 - **`ways.toml`'s `[defaults] combine`:** its methods among the forge's, as kind 4's are checked.
-- **`charters/triager.md`:** as any charter file.
+- **`.temper/charters/triager.md`:** as any charter file.
 
 ## 7. fabrig and dev.fabrig.ai
 
