@@ -295,19 +295,6 @@ impl Core {
     }
 
     /// Decide whether a connector's settled write holds or wakes its task.
-    /// The application's `route/forge_route.rs` still calls this until change 27209.
-    #[must_use]
-    pub fn connector_outbox(
-        &self,
-        task: u64,
-        connector: u16,
-        entry: u64,
-        outcome: OutboxOutcome,
-        procedure: bool,
-    ) -> Option<Up> {
-        self.outbox_outcome(task, connector, entry, outcome, procedure, None)
-    }
-
     pub(super) fn outbox_outcome(
         &self,
         task: u64,
@@ -340,7 +327,6 @@ impl Core {
                 tasks::HoldSource::Account { connector: owner, entry: Some(number), .. } => {
                     *owner == connector && *number == entry
                 }
-                // The compatibility query still lets its caller supply account words separately.
                 tasks::HoldSource::Effect { connector: owner, entry: number } => {
                     account.is_some() && *owner == connector && *number == entry
                 }

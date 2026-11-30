@@ -7,6 +7,7 @@ use jig_core_world::{
 };
 use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::application;
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_link::Hello;
 use jig_domain_people as people;
@@ -608,5 +609,5 @@ fn a_starts_restore_asks_once_with_a_persons_model() {
         }
     }
     assert_eq!(told, 1);
-    assert_eq!(restored.engine.core().settings.models[63], value.model);
+    assert_eq!(test_access::core(&restored.engine).settings.models[63], value.model);
 }

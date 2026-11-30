@@ -294,7 +294,7 @@ fn rehearsal_stops_at_switch_without_wires_or_system_reads() {
     assert_eq!(host.domain.start_phase(), Some(Phase::Switch));
     assert_eq!(host.domain.start_failure(), None);
     assert_eq!(host.phases.last(), Some(&Phase::Sweep));
-    assert!(host.domain.engine.core().tasks.task(1).is_some(), "the live fixture was restored and linked");
+    assert!(test_access::core(&host.domain.engine).tasks.task(1).is_some(), "the live fixture was restored and linked");
     assert!(!host.domain.ready());
     assert!(host.reads.is_empty(), "no connector reached its system");
     assert!(host.wires.is_none());
@@ -402,7 +402,7 @@ fn populated_rows() -> Vec<Record> {
     ] {
         tasks::step(&mut test_access::core_mut(&mut source.engine).tasks, &task_env, event, &mut out);
     }
-    assert!(source.engine.core().tasks.task(1).is_some());
+    assert!(test_access::core(&source.engine).tasks.task(1).is_some());
     for _ in 0..out.len() {
         let request = out.pop().expect("fixture task output");
         if let tasks::Request::Save { record } = request {
@@ -431,7 +431,7 @@ fn people_project_and_live_task_open_in_the_core_phase_order() {
             Phase::Switch
         ]
     );
-    assert!(host.domain.engine.core().tasks.task(1).is_some());
+    assert!(test_access::core(&host.domain.engine).tasks.task(1).is_some());
 }
 
 #[test]

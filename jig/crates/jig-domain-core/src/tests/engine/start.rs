@@ -5,6 +5,7 @@ mod call_facts;
 
 use super::{Engine, Event, Request, SEED, config, engine, environment, fresh_engine};
 use crate::engine::Class;
+use crate::test_access;
 use crate::{
     Core, CoreRecord, Counters, Key, Limits, Output, Record,
     documents::StoreCensus,
@@ -242,11 +243,11 @@ impl World {
         let Some(Request::Held(Peer::Store(store::Out::Switch))) = self.out.pop() else {
             panic!("switch is held even with no pending generation")
         };
-        assert!(!self.engine.core().start_opened());
+        assert!(!test_access::core(&self.engine).start_opened());
         self.step(Event::Store(store::In::Switched));
         self.phase(Phase::Wires);
         let Some(Request::Write(store::Write::Wires)) = self.out.pop() else { panic!("Wires commits its mark") };
-        assert!(!self.engine.core().start_opened());
+        assert!(!test_access::core(&self.engine).start_opened());
     }
 
     fn reach_loaded_open(&mut self) -> OpenedFunding {
@@ -298,7 +299,7 @@ impl World {
         let Some(Request::Now(Peer::Application(application::Out::Start { phase: None }))) = self.out.pop() else {
             panic!("unexpected start output")
         };
-        assert!(self.out.is_empty() && self.engine.core().start_opened());
+        assert!(self.out.is_empty() && test_access::core(&self.engine).start_opened());
         funding
     }
 }
@@ -543,7 +544,10 @@ fn empty_store_opens_through_every_phase() {
     world.switch();
     let resume = world.continuation();
     world.step(Event::Resume(Resume(Token::new(resume.0.raw().checked_add(1).expect("next token")))));
-    assert!(world.out.is_empty() && !world.engine.core().start_opened(), "an unknown continuation opens nothing");
+    assert!(
+        world.out.is_empty() && !test_access::core(&world.engine).start_opened(),
+        "an unknown continuation opens nothing"
+    );
     world.step(Event::Resume(resume));
     world.opened();
     world.step(Event::Resume(resume));
@@ -728,8 +732,8 @@ fn live_pages_echo_the_cursor_and_restore_the_project_and_task() {
     world.switch();
     world.release();
     world.opened();
-    assert!(world.engine.core().projects.to_boxed().contains(&1));
-    assert_eq!(world.engine.core().tasks.task(1).expect("restored task").project, 1);
+    assert!(test_access::core(&world.engine).projects.to_boxed().contains(&1));
+    assert_eq!(test_access::core(&world.engine).tasks.task(1).expect("restored task").project, 1);
 }
 
 #[test]
@@ -799,10 +803,10 @@ fn only_the_current_connector_finishes_restore_and_roles_decide_nothing() {
     };
     let key = ResourceKey { project: 1, name: name.clone() };
     world.step(Event::Connector(SECOND, report()));
-    assert!(world.engine.core().resource_roles.get(&key).is_none());
+    assert!(test_access::core(&world.engine).resource_roles.get(&key).is_none());
     world.step(Event::Connector(FIRST, report()));
     assert!(world.out.is_empty(), "restored roles do not decide the reported hold");
-    assert_eq!(world.engine.core().resource_roles.get(&key), Some(&resources::ResourceRole::Context));
+    assert_eq!(test_access::core(&world.engine).resource_roles.get(&key), Some(&resources::ResourceRole::Context));
     world.step(restored(FIRST));
     world.restore(SECOND);
     world.step(restored(FIRST));
@@ -1086,7 +1090,7 @@ fn account_hold_restores_before_its_owning_connectors_procedure_context() {
         FIRST,
         Up::Resources(resources::Up::Hold { task: TASK, why, source: Some(source), fence: None }),
     ));
-    let revision = world.engine.core().tasks.task(TASK).expect("held task").revisions.hold;
+    let revision = test_access::core(&world.engine).tasks.task(TASK).expect("held task").revisions.hold;
     let mut records = Map::with_capacity(world.store.rows.len().checked_add(world.out.len()).unwrap());
     for (key, record) in &world.store.rows {
         assert!(records.insert(key.clone(), record.clone()).unwrap().is_none());
@@ -1209,7 +1213,7 @@ fn failed_or_wrong_start_page_keeps_its_phase() {
         assert!(world.out.is_empty(), "a failed page does not ask or refuse a new phase");
         world.step(world.store.load(load, range));
         assert!(world.out.is_empty());
-        assert_eq!(world.engine.core().start_phase(), Some(Phase::LoadCore));
+        assert_eq!(test_access::core(&world.engine).start_phase(), Some(Phase::LoadCore));
     }
 }
 
@@ -1223,8 +1227,8 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
         world.step(Event::Store(store::In::Fill { bytes: seen }));
         world.step(census(seen));
     }
-    assert_eq!(world.engine.core().fill, 0);
-    assert!(world.engine.core().census.is_none());
+    assert_eq!(test_access::core(&world.engine).fill, 0);
+    assert!(test_access::core(&world.engine).census.is_none());
     world.step(world.store.load(load, range));
     world.release();
     world.phase(Phase::LoadInbox);
@@ -1233,15 +1237,15 @@ fn store_reports_wait_for_adoption_and_then_apply_immediately() {
     world.reach_sweep();
     world.page();
     world.switch();
-    assert!(world.engine.core().census.is_none(), "reports stay buffered through the Wires write");
+    assert!(test_access::core(&world.engine).census.is_none(), "reports stay buffered through the Wires write");
     world.release();
     world.opened();
-    assert_eq!(world.engine.core().census.as_ref().expect("latest census applied").commit, 6);
-    assert_eq!(world.engine.core().fill, 6);
+    assert_eq!(test_access::core(&world.engine).census.as_ref().expect("latest census applied").commit, 6);
+    assert_eq!(test_access::core(&world.engine).fill, 6);
     world.step(census(7));
-    assert_eq!(world.engine.core().census.as_ref().expect("latest census applied").commit, 7);
+    assert_eq!(test_access::core(&world.engine).census.as_ref().expect("latest census applied").commit, 7);
     world.step(Event::Store(store::In::Fill { bytes: 7 }));
-    assert_eq!(world.engine.core().fill, 7);
+    assert_eq!(test_access::core(&world.engine).fill, 7);
 }
 
 #[test]
@@ -1256,7 +1260,7 @@ fn stopping_drops_an_outstanding_start_page() {
     };
     world.step(world.store.load(load, range));
     assert!(world.out.is_empty(), "a page delivered after stopping cannot number or load again");
-    assert_eq!(world.engine.core().start_phase(), Some(Phase::LoadCore));
+    assert_eq!(test_access::core(&world.engine).start_phase(), Some(Phase::LoadCore));
 }
 
 #[test]

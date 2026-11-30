@@ -1,6 +1,7 @@
 //! Task replies preserve their caller and choose one continuation.
 use crate::engine::Peer;
 use crate::engine::host::Assemble;
+use crate::test_access;
 use crate::{
     engine::{self, Class, Engine, Event, Request},
     routing::flight::{Flight, Internal},
@@ -496,7 +497,10 @@ fn an_application_part_uses_the_people_childs_request_when_its_core_handle_diffe
         assert_eq!(found, request);
         assert_eq!(outcome, people::Outcome::MarkedSeen { seen });
         assert!(part.is_empty());
-        assert!(engine.core().judgements.outstanding().is_none(), "the application asked its core part first");
+        assert!(
+            test_access::core(&engine).judgements.outstanding().is_none(),
+            "the application asked its core part first"
+        );
         drop(finish_decision(&mut engine.core, &env));
     }
     let mut out = Queue::uncapped();
@@ -529,7 +533,7 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
     let mut engine = Engine::from_core(core);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, Event::Application(application::In::Stopping), &mut out);
-    assert!(engine.core().stopping());
+    assert!(test_access::core(&engine).stopping());
     out.clear();
 
     let seen = people::Seen::Results { through: 0 };
@@ -627,7 +631,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     };
     assert_eq!(parent, application);
     assert_eq!(outcome, people::Outcome::Adopted { project: 1 });
-    assert_eq!(engine.core().application_part_request(request), None);
+    assert_eq!(test_access::core(&engine).application_part_request(request), None);
     assert!(!engine.core.application_mut(application).expect("live application").1.part);
     assert!(out.is_empty());
     engine::step(

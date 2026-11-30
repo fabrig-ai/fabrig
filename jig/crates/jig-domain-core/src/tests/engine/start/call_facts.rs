@@ -4,6 +4,7 @@ use super::{
     live_rows_with_tasks, tasks,
 };
 use crate::engine::host::{self, Assemble, Channel};
+use crate::test_access;
 use crate::{CoreEvent, RunProof, ToolFamilies};
 use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet as fleet;
@@ -124,7 +125,7 @@ fn workers(world: &mut World) {
             },
         ));
         assert!(
-            world.engine.core().fleet.owns_attempt(channel(task).0, Token::new(task), Token::new(attempt)),
+            test_access::core(&world.engine).fleet.owns_attempt(channel(task).0, Token::new(task), Token::new(attempt)),
             "worker adopts its claim: {:?}",
             world.out
         );

@@ -39,12 +39,6 @@ impl Engine {
     pub const fn host_pieces_dropped(&self) -> u64 {
         self.core.hosting.port.pieces_dropped()
     }
-
-    /// Shared access to the core for the application's reads.
-    #[must_use]
-    pub fn core(&self) -> &Core {
-        &self.core
-    }
 }
 
 fn charter_admitted(core: &Core, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {

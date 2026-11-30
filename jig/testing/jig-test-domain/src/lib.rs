@@ -535,10 +535,10 @@ impl Domain {
         &mut self.engine
     }
 
-    /// The composed core, for access not yet provided by the engine's functions.
+    /// Inspect the testing root through the core's test-access gate.
     #[must_use]
     pub fn core(&self) -> &core::Core {
-        self.engine.core()
+        core::test_access::core(&self.engine)
     }
 
     /// Let a world supply connector release answers (jig/docs/design/domain/people/acts.md, 2).
@@ -558,7 +558,7 @@ impl Domain {
     /// Borrow the core's settings; the testing root only translates this lookup.
     #[must_use]
     pub fn settings(&self) -> &core::settings::Current {
-        &self.engine.core().current
+        &core::test_access::core(&self.engine).current
     }
 
     /// Read the newest value through its owning connector (connectors.md, 17).

@@ -31,7 +31,7 @@ pub(super) fn restored(engine: Engine, world: &World, env: Env<core::Limits>) ->
                 let root::Record::Core(record) = record else { panic!("jig live row") };
                 start.record(record.clone());
                 assert!(start.next.is_some(), "stored row is kept");
-                assert_eq!(start.engine.core().start_failure(), None);
+                assert_eq!(test_access::core(&start.engine).start_failure(), None);
             }
         }
     }
@@ -57,10 +57,12 @@ fn unknown_introduction_target_replays_its_original_diagnostic_after_start_link(
     assert_eq!(original.settled.as_ref().expect("retained rendering").answer, answer);
     let mut h = stored(&world);
     linked(&mut h);
-    assert_eq!(h.engine.core().call_record(key), Some(original.clone()));
-    assert!(matches!(h.engine.core().replay_call(key), Some(core::CallReplay::Core(part)) if part == original.part));
+    assert_eq!(test_access::core(&h.engine).call_record(key), Some(original.clone()));
+    assert!(
+        matches!(test_access::core(&h.engine).replay_call(key), Some(core::CallReplay::Core(part)) if part == original.part)
+    );
     assert_eq!(
-        h.engine.core().call_record(key).expect("replayed record").settled.expect("same rendering").answer,
+        test_access::core(&h.engine).call_record(key).expect("replayed record").settled.expect("same rendering").answer,
         answer
     );
 }
@@ -84,9 +86,7 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
     let mut h = stored(&world);
     linked(&mut h);
     h.open();
-    let (stored, outcome) = h
-        .engine
-        .core()
+    let (stored, outcome) = test_access::core(&h.engine)
         .people
         .next_answer(Some(people::RequestKey { person: 1, key: [90; 16] }))
         .expect("retained malformed Create");
@@ -125,7 +125,7 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
 fn recurring_lifetime_count_past_live_capacity_survives_start_link() {
     let world = World::new(Setup { seed: SEED, ..Setup::default() });
     let mut h = stored(&world);
-    let task = h.engine.core().tasks.task(1).expect("standing root");
+    let task = test_access::core(&h.engine).tasks.task(1).expect("standing root");
     let parent = task.funder;
     let funder = tasks::Funder::Recurring { project: 1, task: 1, period: 1 };
     let made = h.env.limits.tasks.tasks.checked_add(1).expect("small live capacity");
@@ -138,7 +138,7 @@ fn recurring_lifetime_count_past_live_capacity_survives_start_link() {
         closed: false,
     })));
     linked(&mut h);
-    assert_eq!(h.engine.core().tasks.funding(funder).expect("retained recurring funding").made, made);
+    assert_eq!(test_access::core(&h.engine).tasks.funding(funder).expect("retained recurring funding").made, made);
 }
 
 /// Restore the direct core through durable Wires before testing runtime inputs.
@@ -146,7 +146,7 @@ pub(super) fn reopen(engine: Engine, world: &World, env: &Env<core::Limits>) -> 
     let mut start = restored(engine, world, Env { now: env.now, wall: env.wall, limits: env.limits });
     linked(&mut start);
     start.open();
-    assert!(start.engine.core().start_opened());
+    assert!(test_access::core(&start.engine).start_opened());
     start.engine
 }
 

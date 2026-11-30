@@ -1,5 +1,6 @@
 //! The owner-set closed-window fixture runs over the simulated disk.
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 
 use crate::closed_proofs;
 
@@ -25,7 +26,7 @@ fn a_closed_proof_restores_until_the_next_attempt() {
     let mut start = jig_core_kit::fixtures::start::Start::new(engine, env, false);
     start.record(core::Record::Core(core::CoreRecord::RunProof(closed.clone())));
     assert!(start.next.is_some(), "the store walk continues after the closed proof");
-    assert_eq!(start.engine.core().proofs.get(&closed.task), Some(&closed));
+    assert_eq!(test_access::core(&start.engine).proofs.get(&closed.task), Some(&closed));
     world.restart(f::SEED, false);
     assert_eq!(f::proof(&world), &closed, "a later open keeps it closed");
     f::hello(&mut world);

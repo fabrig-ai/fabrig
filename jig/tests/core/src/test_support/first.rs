@@ -3,6 +3,7 @@ use jig_domain_contract::{
     Connector, Declaration,
     effects::{EffectForm, EffectKind, Recovery},
 };
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, engine::Engine};
 use skein_lib::Env;
 
@@ -19,7 +20,7 @@ pub fn open_first(engine: Engine, env: &Env<core::Limits>) -> Engine {
         false,
     );
     start.open();
-    assert!(start.engine.core().start_opened());
+    assert!(test_access::core(&start.engine).start_opened());
     start.engine
 }
 

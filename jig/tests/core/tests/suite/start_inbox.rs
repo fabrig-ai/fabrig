@@ -6,6 +6,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_core_world::world::fixture;
 use jig_domain_contract::ops;
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, start::Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -156,7 +157,7 @@ fn load_core(rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) ->
     }
     start.advance();
     start.assert_phase(Phase::LoadInbox);
-    assert!(!start.engine.core().people.ready());
+    assert!(!test_access::core(&start.engine).people.ready());
     start
 }
 
@@ -248,7 +249,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
     let mut restored = load_core(&world.store.rows, &limits);
     load_inbox(&mut restored, &world.store.rows);
     through_wires(&mut restored);
-    let restored = restored.engine.core();
+    let restored = test_access::core(&restored.engine);
     let window = core::documents::Window { rows: 16, after: None };
     let core::documents::Document::Inbox(inbox) = core::documents::make(
         restored,
@@ -294,7 +295,7 @@ fn start_restores_inbox_chats_and_unread_results_from_one_store() {
     let mut restored = load_core(&world.store.rows, &limits);
     load_inbox(&mut restored, &world.store.rows);
     through_wires(&mut restored);
-    let restored = restored.engine.core();
+    let restored = test_access::core(&restored.engine);
     assert!(restored.people.ready());
     let person = 1;
     assert!(restored.people.needs(person).expect("restored party needs") >= 2);

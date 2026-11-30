@@ -147,6 +147,47 @@ fn comment_end(source: &[u8], start: usize) -> usize {
     end
 }
 
+// This is a naming guard; the compiler also checks aliases and receiver types.
+pub(crate) fn engine_core_read(source: &str) -> Option<usize> {
+    if !source.contains("core") {
+        return None;
+    }
+    let bytes = source.as_bytes();
+    let mut at = 0;
+    let mut tokens = [(0, ""); 4];
+    while at < bytes.len() {
+        let start = at;
+        let token = if bytes[at].is_ascii_whitespace() {
+            at += 1;
+            continue;
+        } else if matches!(bytes.get(at..at + 2), Some(b"//" | b"/*")) {
+            at = comment_end(bytes, at);
+            continue;
+        } else if let Some(end) = literal_end(source, at) {
+            at = end;
+            ""
+        } else if identifier_byte(bytes[at]) {
+            if bytes.get(at..at + 2) == Some(b"r#") {
+                at += 2;
+            }
+            let word = at;
+            while bytes.get(at).copied().is_some_and(identifier_byte) {
+                at += 1;
+            }
+            &source[word..at]
+        } else {
+            at += 1;
+            &source[start..at]
+        };
+        tokens.rotate_left(1);
+        tokens[3] = (start, token);
+        if matches!(tokens.map(|(_, token)| token), ["Engine", ":", ":", "core"] | [".", "core", "(", ")"]) {
+            return Some(source[..tokens[0].0].bytes().filter(|byte| *byte == b'\n').count() + 1);
+        }
+    }
+    None
+}
+
 // Foreign boundary fields are allowed only at their declared construction site.
 fn foreign_fields(path: &Path, source: &str) -> Vec<usize> {
     if !path.ends_with("testing/jig-test-worker/src/tests/fixtures.rs")

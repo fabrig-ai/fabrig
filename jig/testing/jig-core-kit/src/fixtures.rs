@@ -624,7 +624,7 @@ pub fn opened_before_catch_up(seed: u64) -> Engine {
     let engine = Engine::new(config.core, &connectors, &env.limits).expect("configured engine");
     let mut start = start::Start::new(engine, env, false);
     start.open();
-    let core = start.engine.core();
+    let core = test_access::core(&start.engine);
     assert!(core.ready() && core.start_opened());
     for &connector in &core.connectors {
         assert!(!core.caught_up(connector));

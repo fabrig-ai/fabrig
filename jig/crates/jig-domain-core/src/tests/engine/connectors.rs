@@ -10,6 +10,7 @@ use super::*;
 use crate::engine::Class;
 use crate::engine::{Peer, Request, hosts::HostWork};
 use crate::engine::{application, host::Assemble, store::Write};
+use crate::test_access;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_contract::{
@@ -67,7 +68,7 @@ fn compare(core: &mut Core, engine: &Engine, env: &Env<Limits>, expected: Queue<
     engine::hosts::emit(core, env, expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
-    assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
+    assert_eq!(hash.hash_one(core), hash.hash_one(test_access::core(engine)), "same core state after the decision");
 }
 
 #[test]
@@ -98,8 +99,8 @@ fn lifecycle_port() {
         }
         compare(&mut core, &engine, &env, expected, out);
     }
-    assert!(engine.core().caught_up(EMPTY.0));
-    assert!(!engine.core().caught_up(DECLARER.0));
+    assert!(test_access::core(&engine).caught_up(EMPTY.0));
+    assert!(!test_access::core(&engine).caught_up(DECLARER.0));
 }
 
 #[test]
@@ -117,7 +118,7 @@ fn reservation_answers_in_the_step() {
         };
         assert_eq!(reserved, expected);
         assert!(out.is_empty(), "a reservation produces no other outputs");
-        assert!(engine.core().call_pending(CALL));
+        assert!(test_access::core(&engine).call_pending(CALL));
     }
 }
 
@@ -140,13 +141,13 @@ fn connector_decision_notifies_then_saves_without_relay() {
         panic!("the engine then saves the core call: {out:?}");
     };
     assert_eq!((kept, row.key, &row.part, row.settled.as_ref()), (key, key, &part, None));
-    assert_eq!(engine.core().call_record(key), Some(row));
-    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert_eq!(test_access::core(&engine).call_record(key), Some(row));
+    assert_eq!(test_access::core(&engine).counters.deployment.calls, 1);
     assert!(out.is_empty(), "the connector owns the relay");
 
     engine::step(&mut engine, &env, input(), &mut out);
     assert!(out.is_empty(), "a second decision for a kept call emits neither notice nor write");
-    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert_eq!(test_access::core(&engine).counters.deployment.calls, 1);
 }
 
 #[test]
@@ -208,7 +209,7 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     let [collaborator] = collaborators.as_ref() else { panic!("one preflighted collaborator") };
     let identity = collaborator.identity.clone();
     let person = collaborator.candidate;
-    assert!(engine.core().people.identity(person).is_none(), "preflight reserves the person number only");
+    assert!(test_access::core(&engine).people.identity(person).is_none(), "preflight reserves the person number only");
     let event = CoreEvent::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
     let input =
         Event::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
@@ -231,7 +232,7 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
         holdings.as_ref(),
         [people::Holding { person: PERSON, role: ops::Role::Owner }, people::Holding { person, role: ROLE }]
     );
-    assert_eq!(engine.core().people.role_for_identity(identity, PROJECT), Some((person, ROLE)));
+    assert_eq!(test_access::core(&engine).people.role_for_identity(identity, PROJECT), Some((person, ROLE)));
     assert!(out.is_empty());
 }
 
@@ -266,7 +267,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     };
     assert_eq!(echoed, request);
     assert!(out.is_empty(), "only the owner notification");
-    assert!(engine.core().judgements.outstanding().is_none(), "the owner is not a judgement");
+    assert!(test_access::core(&engine).judgements.outstanding().is_none(), "the owner is not a judgement");
 
     let start = Up::Effects(effects::Up::Start {
         owner: Token::new(u64::MAX),
@@ -295,10 +296,10 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     );
     assert!(out.is_empty(), "an unasked answer follows its normal route");
     // Pin the invariant without invoking the fail-stop on an incomplete decision.
-    assert_eq!(engine.core().judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
+    assert_eq!(test_access::core(&engine).judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
 
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
-    assert!(engine.core().judgements.outstanding().is_none());
+    assert!(test_access::core(&engine).judgements.outstanding().is_none());
     engine::finish(&mut engine, &env, &mut out);
 }
 
@@ -759,7 +760,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             let mut out = Queue::uncapped();
             crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
-            assert!(!engine.core().pending_calls.contains_key(&key));
+            assert!(!test_access::core(&engine).pending_calls.contains_key(&key));
             drop(crate::finish_decision(&mut engine.core, &env));
         }
     }
@@ -884,7 +885,7 @@ fn a_connector_numbers_topics_before_installing_them() {
         }
     );
     assert!(out.is_empty(), "numbering appends just its notification");
-    assert!(engine.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+    assert!(test_access::core(&engine).tasks.task(TASK).unwrap().subscriptions.is_empty());
 
     let input = Event::Connector(
         DECLARER,
@@ -913,7 +914,7 @@ fn a_connector_numbers_topics_before_installing_them() {
         Up::Topics(topics::Up::Subscribe { reply: ReplyTo::new(reply), task: TASK, subscription }),
     );
     engine::step(&mut engine, &env, input, &mut out);
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
     assert_subscription_answer(
         &out,
         CALL,

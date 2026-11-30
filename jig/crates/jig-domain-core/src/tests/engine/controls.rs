@@ -1,6 +1,7 @@
 //! Controls from a declared connector take the task entrance (jig/docs/design/domain/engine/peers.md, 5).
 
 use crate::engine::{self, Class, Engine, Event, Peer, Request};
+use crate::test_access;
 use crate::tests::{make_tree, tree_core_with_write_hold};
 use crate::{Limits, Record, Write};
 use jig_domain_contract::{Ask, Connector, Up, procedures, resources};
@@ -110,14 +111,14 @@ fn connector_compound_saves_both_controls_when_both_fit() {
 #[test]
 fn connector_compound_saves_neither_when_a_later_control_refuses() {
     let (mut engine, env) = world();
-    let before = engine.core().tasks.task(FIRST).expect("first delegate").clone();
+    let before = test_access::core(&engine).tasks.task(FIRST).expect("first delegate").clone();
     let out = compound(&mut engine, &env, procedures::Operation::Release(release(LAST)));
     for output in &out {
         if let Request::Write(Write::Save(Record::Tasks(_))) = output {
             panic!("a refused compound must not write task rows: {out:?}");
         }
     }
-    assert_eq!(engine.core().tasks.task(FIRST), Some(&before));
+    assert_eq!(test_access::core(&engine).tasks.task(FIRST), Some(&before));
 }
 
 #[test]
@@ -154,5 +155,5 @@ fn connector_repair_refusal_names_the_seed_to_resources() {
         }
     }
     assert_eq!(refused, Some((CONNECTOR, Some(number), number, &tasks::Refusal::Executor)));
-    assert!(engine.core().tasks.task(number).is_none());
+    assert!(test_access::core(&engine).tasks.task(number).is_none());
 }

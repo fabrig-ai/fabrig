@@ -1,6 +1,7 @@
 //! Pool-funded automatic work (jig/docs/design/domain/authority.md, 6.2).
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Request};
+use crate::test_access;
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const REPAIR_CONNECTOR: Connector = Connector(1);
@@ -98,7 +99,7 @@ fn a_pool_seed_opens_missing_funding_in_the_make_decision() {
         assert_eq!(core.tasks.funding(POOL).is_some(), pool_open);
         let mut engine = Engine::from_core(core);
         let out = repair(&mut engine, &env, seed);
-        let core = engine.core();
+        let core = test_access::core(&engine);
         let writes: Vec<_> = out
             .into_iter()
             .filter_map(|request| {
@@ -207,7 +208,7 @@ fn a_pool_the_period_cannot_carve_refuses_the_repair_make() {
     let number = seed.number();
     let mut engine = Engine::from_core(core);
     let out = repair(&mut engine, &env, seed);
-    let core = engine.core();
+    let core = test_access::core(&engine);
     for request in &out {
         if let Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::RepairRefused { .. })) = request {
             panic!("the configured connector does not declare resources");

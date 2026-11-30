@@ -1,4 +1,4 @@
-use crate::tree::test_access::breaches;
+use crate::{names::engine_core_read, tree::test_access::breaches};
 use std::path::Path;
 
 #[test]
@@ -53,5 +53,17 @@ fn test_only_gate_is_allowed_without_production_activation() {
     ] {
         let manifest = source.parse().expect("fixture manifest");
         assert!(breaches(Path::new(path), &manifest).is_empty(), "{path}: {source}");
+    }
+}
+
+#[test]
+fn a_core_read_is_refused_by_path_or_method_call() {
+    for (source, line) in [
+        ("let read = engine::Engine /* path */ :: core;", Some(1)),
+        ("fn read(engine: &Engine) -> &Core {\n    engine.\n        r#core(/* no arguments */)\n}", Some(2)),
+        ("// Engine::core\nconst EXAMPLE: &str = r#\"engine.core()\"#;", None),
+        ("engine.core_facts();", None),
+    ] {
+        assert_eq!(engine_core_read(source), line, "{source}");
     }
 }

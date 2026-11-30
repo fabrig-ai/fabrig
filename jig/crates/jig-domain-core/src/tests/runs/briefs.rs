@@ -5,6 +5,7 @@ use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{self, Engine, Event, Request};
 use crate::routing::run::{briefs::Sections, preparation};
+use crate::test_access;
 use crate::tests::*;
 use jig_domain_contract::{Connector, parts};
 
@@ -222,8 +223,8 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         panic!("both planners receive the preparation: {out:?}");
     };
     assert_eq!(first, second);
-    let context = engine.core().tasks.run_context(TASK).unwrap();
-    assert_eq!(first.attempt, *engine.core().preparation_attempts.get(&TASK).unwrap());
+    let context = test_access::core(&engine).tasks.run_context(TASK).unwrap();
+    assert_eq!(first.attempt, *test_access::core(&engine).preparation_attempts.get(&TASK).unwrap());
     assert!(first.attempt > context.previous_attempt);
     assert_eq!(first.executor, context.executor);
     assert_eq!(first.spec, context.spec);
@@ -281,7 +282,10 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         ]
     );
     assert!(claimed(&out).is_empty());
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    assert_eq!(
+        test_access::core(&engine).tasks.task(TASK).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Preparing)
+    );
     let key = CallKey { task: TASK, attempt: attempt.checked_sub(1).unwrap(), completion: 1, position: 0 };
     let call = SettledCall {
         serial: 1,
@@ -332,15 +336,15 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     );
     let ClaimedRun::Agent { assignment, kinds, version, .. } = &run.run else { panic!("agent") };
     assert_eq!(*kinds, jig_domain_fleet::Kinds::Workers);
-    assert_eq!(*version, engine.core().charter_version(TASK).unwrap());
+    assert_eq!(*version, test_access::core(&engine).charter_version(TASK).unwrap());
     assert_eq!(assignment.answered.as_ref(), [Settled { key, call }]);
     assert_eq!(assignment.brief.len(), 4);
-    let row = engine.core().tasks.task(TASK).unwrap();
+    let row = test_access::core(&engine).tasks.task(TASK).unwrap();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
     assert_eq!(row.numbers.reserved, assignment.run.budget);
     for name in [&one, &two] {
         assert_eq!(
-            engine.core().tasks.writer(name).expect("planned writer").writer,
+            test_access::core(&engine).tasks.writer(name).expect("planned writer").writer,
             tasks::Writer::Run { task: TASK, attempt }
         );
     }
@@ -399,7 +403,7 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
     assert_eq!(drops(&out, TASK).as_slice(), [FIRST_WORKSPACE, HOME, PULL]);
     assert!(claimed(&out).is_empty());
     assert!(now(&out).is_empty());
-    let row = engine.core().tasks.task(TASK).unwrap();
+    let row = test_access::core(&engine).tasks.task(TASK).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
     let Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }) = &row.retry_notice else {
         panic!("the refusal is remembered");
@@ -408,7 +412,7 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
     assert_eq!(row.attempt, 0);
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert_eq!(row.numbers.reserved, 0);
-    assert!(!engine.core().proofs.contains_key(&TASK));
+    assert!(!test_access::core(&engine).proofs.contains_key(&TASK));
 }
 
 #[test]
@@ -417,11 +421,11 @@ fn a_workspace_claim_is_outstanding_until_the_connector_answers() {
 
     let (mut engine, env, attempt) = awaiting_claim();
     assert_eq!(
-        engine.core().judgements.outstanding(),
+        test_access::core(&engine).judgements.outstanding(),
         Some((SERVING, Subject::Claim { task: TASK, attempt, part: FIRST_WORKSPACE }))
     );
     drop(judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true));
-    assert_eq!(engine.core().judgements.outstanding(), None);
+    assert_eq!(test_access::core(&engine).judgements.outstanding(), None);
 }
 
 const WORKSPACE_READ: u16 = 2;
@@ -526,7 +530,10 @@ fn assert_claimed_choice(engine: &Engine, out: &[Request], attempt: u64, expecte
     };
     assert_eq!((*named, optional.as_ref()), (attempt, expected));
     assert_eq!(claimed(out).len(), 1);
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
+    assert_eq!(
+        test_access::core(engine).tasks.task(TASK).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Claimed { attempt })
+    );
 }
 
 #[test]
@@ -538,10 +545,10 @@ fn optional_writes_follow_grants_without_holding_the_run() {
         let out = offer_optional(&mut engine, &env, &write, &slot);
         let attempt = claim_choice(&out, &[kept]);
         let expected = if kept { core::slice::from_ref(&write) } else { &[] };
-        assert_eq!(engine.core().brief_workspaces.get(&TASK).unwrap().writes.as_ref(), expected);
+        assert_eq!(test_access::core(&engine).brief_workspaces.get(&TASK).unwrap().writes.as_ref(), expected);
         let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
         assert_claimed_choice(&engine, &out, attempt, &[kept]);
-        let owner = match engine.core().tasks.writer(&slot) {
+        let owner = match test_access::core(&engine).tasks.writer(&slot) {
             Some(writer) => Some(writer.writer),
             None => None,
         };
@@ -567,7 +574,10 @@ fn a_busy_optional_writer_does_not_wait_the_run() {
     let attempt = claim_choice(&out, &[false]);
     let out = judged(&mut engine, &env, SERVING, attempt, FIRST_WORKSPACE, true);
     assert_claimed_choice(&engine, &out, attempt, &[false]);
-    assert_eq!(engine.core().tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
+    assert_eq!(
+        test_access::core(&engine).tasks.writer(&slot).unwrap().writer,
+        tasks::Writer::Effect { entry: IN_FLIGHT }
+    );
 }
 
 #[test]
@@ -634,8 +644,8 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     drop(finish_decision(&mut engine.core, &env));
     assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE })]);
     assert!(claimed(&out).is_empty());
-    assert!(engine.core().tasks.writer(&slot).is_none());
-    let row = engine.core().tasks.task(TASK).unwrap();
+    assert!(test_access::core(&engine).tasks.writer(&slot).is_none());
+    let row = test_access::core(&engine).tasks.task(TASK).unwrap();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
     assert_eq!(row.tries, tasks::Tries::NONE);
 
@@ -699,12 +709,14 @@ fn a_plan_with_duplicate_part_tokens_holds_for_effects_and_drops_both_occurrence
 }
 
 fn assert_effects_hold(engine: &Engine) {
-    let tasks::Phase::Held { why: tasks::Hold::Effects, .. } = engine.core().tasks.task(TASK).unwrap().phase else {
+    let tasks::Phase::Held { why: tasks::Hold::Effects, .. } =
+        test_access::core(engine).tasks.task(TASK).unwrap().phase
+    else {
         panic!("an unprepared workspace holds the task for its effects");
     };
-    assert!(engine.core().brief_sections.is_empty());
-    assert!(engine.core().brief_workspaces.is_empty());
-    assert!(!engine.core().claiming.contains_key(&TASK));
+    assert!(test_access::core(engine).brief_sections.is_empty());
+    assert!(test_access::core(engine).brief_workspaces.is_empty());
+    assert!(!test_access::core(engine).claiming.contains_key(&TASK));
 }
 
 fn sized(engine: &mut Engine, env: &Env<Limits>, task: u64, section: Token, size: u32) -> Box<[Request]> {
@@ -740,7 +752,7 @@ fn only_a_section_declarer_plans_after_the_notes_index() {
     let [(SERVING, parts::Ask::Plan(plan))] = parts_asks(&out).as_slice() else { panic!("one plan: {out:?}") };
     assert_eq!((plan.task, plan.project, plan.requester, plan.root), (TASK, 1, tasks::Party::Task(1), 1));
     let task = read_brief_part(
-        engine.core(),
+        test_access::core(&engine),
         BriefTextLimits {
             parts: env.limits.brief_parts,
             read_bytes: env.limits.brief.read_bytes,
@@ -770,7 +782,7 @@ fn only_a_section_declarer_plans_after_the_notes_index() {
     );
     assert_eq!((plan.slots, plan.budget), (4, env.limits.brief.brief_bytes));
     assert!(plan.documents.is_empty());
-    assert!(engine.core().brief_workspaces.is_empty());
+    assert!(test_access::core(&engine).brief_workspaces.is_empty());
 }
 
 #[test]
@@ -847,8 +859,8 @@ fn a_replacement_claim_drops_the_previous_attempts_proof_once() {
     assert_eq!(dropped, Some((TASK, previous)));
     let runs = claimed(&out);
     let [run] = runs.as_slice() else { panic!("one held replacement claim") };
-    assert!(engine.core().current_proof(TASK, run.attempt));
-    assert!(!engine.core().current_proof(TASK, previous));
+    assert!(test_access::core(&engine).current_proof(TASK, run.attempt));
+    assert!(!test_access::core(&engine).current_proof(TASK, previous));
 }
 
 #[test]
@@ -904,15 +916,18 @@ fn a_required_plan_with_too_few_slots_fails_permanently_and_drops_all_sections()
     };
     assert_eq!(failure.fate, parts::Fate::Permanent);
     assert_eq!(failure.reason().as_ref(), b"brief: no room for its required sections");
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().tries.permanent, 1);
+    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().tries.permanent, 1);
 }
 
 #[test]
 fn a_waiting_plan_does_not_use_the_only_gathering_slot() {
     let (mut engine, env) = agent(&[SERVING], 6);
     finish_index(&mut engine, &env, TASK);
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert!(engine.core().brief.is_idle());
+    assert_eq!(
+        test_access::core(&engine).tasks.task(TASK).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Preparing)
+    );
+    assert!(test_access::core(&engine).brief.is_idle());
     complete_pair(&mut engine, &env, 4);
     planned(&mut engine, &env, TASK, pair());
     sized(&mut engine, &env, TASK, HOME, 8);
@@ -955,13 +970,16 @@ fn a_notes_index_from_an_abandoned_preparation_cannot_plan_the_replacement_brief
         CoreEvent::Tasks(tasks::Event::PreparationWaiting { task: TASK }),
         &mut Queue::uncapped(),
     );
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     let mut replacement = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Activate, &mut replacement);
     let replacement = replacement.into_boxed();
     assert!(notes_load(&replacement).is_none(), "the replacement waits for notes to become idle");
     assert!(parts_asks(&replacement).is_empty());
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+    assert_eq!(
+        test_access::core(&engine).tasks.task(TASK).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Preparing)
+    );
 
     for _ in 0..env.limits.notes.scopes {
         let Some(load) = notes_load(&out) else { break };
@@ -1027,7 +1045,7 @@ fn stale_preparation_abandons_a_plan_or_drops_each_held_part() {
                 assert_eq!(asks.as_slice().last(), Some(&(2, &parts::Ask::Abandon { task: TASK })));
             }
         }
-        assert!(engine.core().brief.is_idle());
+        assert!(test_access::core(&engine).brief.is_idle());
     }
 }
 
@@ -1091,9 +1109,9 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         step_core_for_test(&mut engine, &env, event, &mut Queue::uncapped());
         let out = sized(&mut engine, &env, TASK, PULL, 9);
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
-        assert!(!engine.core().claiming.contains_key(&TASK));
-        assert!(engine.core().brief.is_idle());
-        let Some(Sections::Complete(_)) = engine.core().brief_sections.get(&TASK) else {
+        assert!(!test_access::core(&engine).claiming.contains_key(&TASK));
+        assert!(test_access::core(&engine).brief.is_idle());
+        let Some(Sections::Complete(_)) = test_access::core(&engine).brief_sections.get(&TASK) else {
             panic!("brief stayed complete")
         };
     }

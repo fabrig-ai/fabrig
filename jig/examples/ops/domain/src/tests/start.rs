@@ -3,6 +3,7 @@ use super::{Domain, Env, Event, Limits, Output, Released, Store, core, fixture, 
 use crate::{Key, Range, Record, Write};
 use core::engine::{Resume, store};
 use core::start::Phase;
+use jig_domain_core::test_access;
 use skein_lib::{List, Map, Token};
 
 pub(super) fn page(load: Token, items: Box<[store::Item]>, next: Option<store::Cursor>) -> Event {
@@ -37,7 +38,7 @@ pub(super) fn load_core(domain: &mut Domain, env: &Env<Limits>) -> Token {
 }
 
 pub(super) fn settings_items(domain: &Domain) -> Box<[store::Item]> {
-    let records = jig_test_profile::fixtures::initial_settings_current(&domain.engine.core().current);
+    let records = jig_test_profile::fixtures::initial_settings_current(&test_access::core(&domain.engine).current);
     let mut items = List::with_capacity(u32::try_from(records.len()).expect("fixture row count"));
     for row in records {
         items.push(store::Item::Record(row)).expect("one item per settings row");
@@ -49,7 +50,7 @@ fn exact_charter_room() -> (Domain, Env<Limits>, u64) {
     let (config, mut limits) = super::fixture_configuration(1);
     let stock = Domain::new(config.clone(), &limits).unwrap();
     let charter = &config.core.defaults.charters[0];
-    let models = core::settings::catalogue::entries(&stock.engine.core().current);
+    let models = core::settings::catalogue::entries(&test_access::core(&stock.engine).current);
     let bound = stock.charter_room.encoded_bound(charter, &models).unwrap();
     limits.charter_bytes = bound;
     (
@@ -102,7 +103,7 @@ fn a_charter_change_fits_before_it_can_apply() {
     let sign_in = sign_in.expect("owner sign-in");
     let setting = core::settings::Setting::Charter(1);
     for (key, short) in [(1_u8, true), (2, false)] {
-        let against = domain.engine.core().current.newest();
+        let against = test_access::core(&domain.engine).current.newest();
         step(
             &mut domain,
             &env,
@@ -136,8 +137,8 @@ fn a_charter_change_fits_before_it_can_apply() {
         );
         let outputs = super::settle(&mut domain, &env);
         if short {
-            assert!(domain.engine.core().current.changed(setting), "fitting charter applied: {outputs:?}");
-            assert!(domain.engine.core().current.newest() > against);
+            assert!(test_access::core(&domain.engine).current.changed(setting), "fitting charter applied: {outputs:?}");
+            assert!(test_access::core(&domain.engine).current.newest() > against);
         } else {
             let expected = jig_protocol_charter::Unfit { charter: 1, bound: Some(room + 7), room }.words();
             let mut refused = false;
@@ -152,7 +153,7 @@ fn a_charter_change_fits_before_it_can_apply() {
                 }
             }
             assert!(refused, "oversize charter refusal: {outputs:?}");
-            assert_eq!(domain.engine.core().current.newest(), against);
+            assert_eq!(test_access::core(&domain.engine).current.newest(), against);
         }
     }
 }
@@ -179,7 +180,7 @@ fn a_restored_charter_fits_before_the_start_leaves_load_core() {
         let outputs = super::settle(&mut domain, &env);
         if short {
             assert!(domain.ready(), "fitting restore opens: {:?}, {outputs:?}", domain.start_failure());
-            assert!(domain.engine.core().current.changed(setting));
+            assert!(test_access::core(&domain.engine).current.changed(setting));
         } else {
             assert!(!domain.ready());
             let [Output::Stop] = outputs.as_ref() else { panic!("oversize restore: {outputs:?}") };
@@ -262,7 +263,7 @@ fn restoring_numbering_keeps_the_next_page_and_numbers_the_first_commit() {
     const COMMITS: u64 = 41;
     let (mut domain, env) = fixture();
     let load = load_core(&mut domain, &env);
-    let mut header = domain.engine.core().counters.deployment();
+    let mut header = test_access::core(&domain.engine).counters.deployment();
     header.commits = COMMITS;
     let cursor = store::Cursor { interval: 1, after: Box::from([7]) };
     step(

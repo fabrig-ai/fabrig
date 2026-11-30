@@ -1,5 +1,6 @@
 use crate::engine::application;
 use crate::engine::{self, Engine, Event, Peer, Request};
+use crate::test_access;
 use crate::tests::*;
 
 const PREPARING: u64 = 1;
@@ -220,7 +221,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
         }
     }
     for task in [PREPARING, SECOND] {
-        let row = engine.core().tasks.task(task).unwrap();
+        let row = test_access::core(&engine).tasks.task(task).unwrap();
         let tasks::Phase::Active(tasks::Active::Claimed { .. }) = row.phase else {
             panic!("both preparations can claim after the ordered reads");
         };
@@ -230,7 +231,10 @@ fn two_preparations_share_one_load_slot_without_failing() {
 
 fn assert_both_preparing(engine: &Engine) {
     for task in [PREPARING, SECOND] {
-        assert_eq!(engine.core().tasks.task(task).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
+        assert_eq!(
+            test_access::core(engine).tasks.task(task).unwrap().phase,
+            tasks::Phase::Active(tasks::Active::Preparing)
+        );
     }
 }
 

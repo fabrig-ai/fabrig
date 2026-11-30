@@ -1,6 +1,7 @@
 //! Direct started-start projection rows become ordinary serving feeds.
 use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_domain_contract as jig;
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     engine::{self, Engine, Peer, application},
@@ -16,7 +17,7 @@ fn start() -> Start {
     let declarations = configuration.declarations();
     let engine = Engine::new(configuration.core, &declarations, &limits).expect("configured projection connectors");
     let mut h = Start::new(engine, Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, false);
-    let mut header = h.engine.core().counters.deployment();
+    let mut header = test_access::core(&h.engine).counters.deployment();
     header.commits = 1;
     h.deployment(header);
     h
@@ -78,11 +79,11 @@ fn early_pieces_and_pending_closing_header_become_a_serving_feed() {
     row(&mut h, task.clone());
     row(&mut h, core::ProjectionRecord::TaskWords { goal: 17, task: 18, words: b"child".as_slice().into() });
     row(&mut h, core::ProjectionRecord::Milestone { goal: 17, milestone: milestone.clone() });
-    let pending = h.engine.core().connectors.clone();
+    let pending = test_access::core(&h.engine).connectors.clone();
     let header = goal(pending.clone());
     row(&mut h, header.clone());
     row(&mut h, core::ProjectionRecord::GoalWords { goal: 17, task: 17, words: b"goal".as_slice().into() });
-    assert_eq!(h.engine.core().start_failure(), None);
+    assert_eq!(test_access::core(&h.engine).start_failure(), None);
     link(&mut h);
     h.assert_phase(Phase::Sweep);
     assert!(h.out.is_empty());
@@ -118,15 +119,15 @@ fn early_pieces_and_pending_closing_header_become_a_serving_feed() {
 fn an_orphan_stays_loaded_until_the_link_step() {
     let mut h = start();
     row(&mut h, piece());
-    assert_eq!(h.engine.core().start_failure(), None);
+    assert_eq!(test_access::core(&h.engine).start_failure(), None);
     let expected = core::start::Failure::Link {
         record: core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Task { goal: 17, task: 18 })),
         linked: core::Linked::Record(core::Key::Core(core::CoreKey::Projection(core::ProjectionKey::Goal(17)))),
     };
     link(&mut h);
     h.refused(Phase::Link, &expected);
-    assert_eq!(h.engine.core().start_failure(), Some(expected));
-    assert_eq!(h.engine.core().start_phase(), Some(Phase::Link));
+    assert_eq!(test_access::core(&h.engine).start_failure(), Some(expected));
+    assert_eq!(test_access::core(&h.engine).start_phase(), Some(Phase::Link));
     assert!(h.out.is_empty());
 }
 
@@ -148,6 +149,6 @@ fn a_fit_refusal_names_the_stored_projection_key() {
         held: u64::from(limit) + 1,
         limit: u64::from(limit),
     };
-    assert_eq!(h.engine.core().start_failure(), Some(expected.clone()));
+    assert_eq!(test_access::core(&h.engine).start_failure(), Some(expected.clone()));
     h.refused(Phase::LoadCore, &expected);
 }

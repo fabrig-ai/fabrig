@@ -127,7 +127,7 @@ fn a_delayed_judge_cannot_keep_or_charge_an_effect_after_its_calling_run_is_canc
             }),
         ),
     );
-    let before = core.core().tasks.task(key.task).expect("closing task").numbers;
+    let before = test_access::core(&core).tasks.task(key.task).expect("closing task").numbers;
     let outputs = verdict(&mut core, &env, judge);
     assert!(
         outputs
@@ -140,8 +140,8 @@ fn a_delayed_judge_cannot_keep_or_charge_an_effect_after_its_calling_run_is_canc
             | core::Request::Held(_)
             | core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
     )));
-    assert_eq!(core.core().tasks.task(key.task).expect("closing task").numbers, before);
-    assert!(!core.core().call_pending(key));
+    assert_eq!(test_access::core(&core).tasks.task(key.task).expect("closing task").numbers, before);
+    assert!(!test_access::core(&core).call_pending(key));
 }
 
 fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes() {
@@ -153,7 +153,7 @@ fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes()
         &env,
         core::EffectOrigin::Call { to: ReplyTo::new(Token::new(9910)), key, deadline: env.wall },
     );
-    let mut policy = core.core().authority.policy(1).expect("policy").clone();
+    let mut policy = test_access::core(&core).authority.policy(1).expect("policy").clone();
     policy.requirements[0].must_be_guarded = true;
     policy.requirements[0].guard = authority::Guard::Guarded;
     let mut facts = Queue::uncapped();
@@ -163,7 +163,7 @@ fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes()
         &mut facts,
     );
     assert_eq!(facts.pop(), Some(authority::PolicyFact::Changed { project: 1 }));
-    let before = core.core().tasks.task(key.task).expect("live task").numbers;
+    let before = test_access::core(&core).tasks.task(key.task).expect("live task").numbers;
     let outputs = verdict(&mut core, &env, judge);
     assert!(outputs.iter().any(|request| matches!(request, core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Call(row)))) if matches!(row.part, core::CallPart::EffectDenied { answer: authority::Answer::Refuse, .. }))));
     assert!(
@@ -171,7 +171,7 @@ fn a_delayed_judge_is_checked_against_the_policy_that_exists_when_it_completes()
             .iter()
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
-    assert_eq!(core.core().tasks.task(key.task).expect("live task").numbers, before);
+    assert_eq!(test_access::core(&core).tasks.task(key.task).expect("live task").numbers, before);
 }
 
 fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
@@ -188,7 +188,7 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
             jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Wake { task }),
         ),
     );
-    let step = core.core().tasks.task(task).expect("procedure").attempt + 1;
+    let step = test_access::core(&core).tasks.task(task).expect("procedure").attempt + 1;
     let judge = begin(&mut core, &env, core::EffectOrigin::Procedure { task, step, entry: None });
     let _requests = jig_core_kit::fixtures::step_engine(
         &mut core,
@@ -207,7 +207,7 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
             }),
         ),
     );
-    let before = core.core().tasks.task(task).expect("closing procedure").numbers;
+    let before = test_access::core(&core).tasks.task(task).expect("closing procedure").numbers;
     let outputs = verdict(&mut core, &env, judge);
     assert!(outputs.iter().any(|request| matches!(
         request,
@@ -222,7 +222,7 @@ fn a_delayed_judge_cannot_commit_a_step_of_a_cancelled_procedure() {
             | core::Request::Held(_)
             | core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))
     )));
-    assert_eq!(core.core().tasks.task(task).expect("closing procedure").numbers, before);
+    assert_eq!(test_access::core(&core).tasks.task(task).expect("closing procedure").numbers, before);
 }
 
 fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_missing_acknowledgement() {
@@ -279,7 +279,7 @@ fn every_connector_must_acknowledge_closure_and_duplicates_cannot_replace_a_miss
             ));
         }
         assert!(matches!(
-            core.core().tasks.task(key.task).expect("still closing").phase,
+            test_access::core(&core).tasks.task(key.task).expect("still closing").phase,
             tasks::Phase::Closing(tasks::Closing { stage: tasks::Stage::Effects, .. })
         ));
     }
@@ -319,7 +319,14 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         }
     }
     assert_eq!(
-        core.core().proofs.get(&key.task).expect("retained proof").terminal.as_ref().expect("canonical terminal").end,
+        test_access::core(&core)
+            .proofs
+            .get(&key.task)
+            .expect("retained proof")
+            .terminal
+            .as_ref()
+            .expect("canonical terminal")
+            .end,
         tasks::End::Parked
     );
     test_access::core_mut(&mut core).remember_unpriced_terminal(
@@ -332,7 +339,14 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         assert!(!matches!(requests.pop().expect("request count"), core::Request::Write(_)));
     }
     assert_eq!(
-        core.core().proofs.get(&key.task).expect("retained proof").terminal.as_ref().expect("canonical terminal").end,
+        test_access::core(&core)
+            .proofs
+            .get(&key.task)
+            .expect("retained proof")
+            .terminal
+            .as_ref()
+            .expect("canonical terminal")
+            .end,
         tasks::End::Parked
     );
 }
@@ -376,7 +390,7 @@ fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Li
     ] {
         fleet::step(&mut test_access::core_mut(engine).fleet, &env, event, &mut Queue::uncapped());
     }
-    assert!(engine.core().fleet.owns_attempt(ANSWERING, run, attempt));
+    assert!(test_access::core(engine).fleet.owns_attempt(ANSWERING, run, attempt));
 }
 
 fn deliver_answer(
@@ -452,7 +466,7 @@ fn late_busy_or_refused_descriptions_cannot_answer_a_cancelled_run() {
                 core::Request::Write(_) | core::Request::Held(_) | core::Request::Now(_)
             ));
         }
-        assert!(!core.core().call_pending(key));
+        assert!(!test_access::core(&core).call_pending(key));
     }
 }
 
@@ -538,7 +552,7 @@ fn describe_effect(
 }
 
 fn procedure_origin(core: &core::engine::Engine, task: u64) -> core::EffectOrigin {
-    let (_, _, step) = core.core().tasks.procedure_due(task).expect("procedure due");
+    let (_, _, step) = test_access::core(core).tasks.procedure_due(task).expect("procedure due");
     core::EffectOrigin::Procedure { task, step, entry: None }
 }
 
@@ -577,10 +591,13 @@ fn an_undeclared_kind_is_refused_before_a_run_or_procedure_asks_its_judge() {
         };
         let (mut core, env, origin) = restore();
         let asking = if procedure { task } else { key.task };
-        let before = core.core().tasks.task(asking).expect("live requester").numbers;
+        let before = test_access::core(&core).tasks.task(asking).expect("live requester").numbers;
         let mut unknown = description();
         unknown.effect.kind = 3;
-        assert_eq!(core.core().connector_needed_judges(1, &unknown.effect).expect("checkable effect").len(), 1);
+        assert_eq!(
+            test_access::core(&core).connector_needed_judges(1, &unknown.effect).expect("checkable effect").len(),
+            1
+        );
         let outputs = describe_effect(&mut core, &env, origin, unknown);
         assert!(outputs.iter().any(|request| matches!(request,
             core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Drop {
@@ -591,10 +608,10 @@ fn an_undeclared_kind_is_refused_before_a_run_or_procedure_asks_its_judge() {
             request,
             core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Judge { .. } | jig::effects::Ask::Keep { .. }))
         )));
-        assert_eq!(core.core().tasks.task(asking).expect("live requester").numbers, before);
+        assert_eq!(test_access::core(&core).tasks.task(asking).expect("live requester").numbers, before);
         if !procedure {
             assert_eq!(
-                core.core().call_parts.get(&key),
+                test_access::core(&core).call_parts.get(&key),
                 Some(&core::CallPart::EffectDenied { answer: authority::Answer::Refuse, findings: Box::new([]) })
             );
         }
@@ -621,7 +638,7 @@ fn a_kept_procedures_waiting_effect_is_refused_naming_its_pending_dependency() {
     let (mut world, task, dependency) = dependency_world(SEED, tasks::Executor::Procedure { connector: 1, code: 1 });
     add_dependency(&mut world, task, dependency);
     let (mut core, env) = plan_core(&world, SEED, true);
-    let before = core.core().tasks.task(task).expect("live procedure").clone();
+    let before = test_access::core(&core).tasks.task(task).expect("live procedure").clone();
     let origin = procedure_origin(&core, task);
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
@@ -640,7 +657,7 @@ fn a_kept_procedures_waiting_effect_is_refused_naming_its_pending_dependency() {
             })
         )
     )));
-    assert_eq!(core.core().tasks.task(task), Some(&before));
+    assert_eq!(test_access::core(&core).tasks.task(task), Some(&before));
 }
 
 #[test]
@@ -667,7 +684,7 @@ fn a_configured_kept_start_starts_its_procedure_and_refuses_its_waiting_effect()
     let (mut configuration, _) = jig_core_world::faults::plan_fixture(SEED);
     configuration.core.kept_starts = Box::new([tasks::KeptStart { connector: 1, code: 1 }]);
     let (mut core, env) = recovered_with(&world, configuration.core, &limits, &[effect_kind(5, true)]);
-    let before = core.core().tasks.task(task).expect("live procedure").clone();
+    let before = test_access::core(&core).tasks.task(task).expect("live procedure").clone();
     let origin = procedure_origin(&core, task);
     let outputs = describe_effect(&mut core, &env, origin, description());
     let problem = tasks::Problem::naming(Some(task), tasks::Refusal::Kept, &[dependency]);
@@ -686,7 +703,7 @@ fn a_configured_kept_start_starts_its_procedure_and_refuses_its_waiting_effect()
             })
         )
     )));
-    assert_eq!(core.core().tasks.task(task), Some(&before));
+    assert_eq!(test_access::core(&core).tasks.task(task), Some(&before));
 }
 
 #[test]
@@ -702,7 +719,7 @@ fn a_kept_procedures_non_waiting_effect_is_admitted() {
             .iter()
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
-    assert_eq!(core.core().tasks.task(task).expect("live procedure").waiting_on.as_ref(), &[dependency]);
+    assert_eq!(test_access::core(&core).tasks.task(task).expect("live procedure").waiting_on.as_ref(), &[dependency]);
 }
 
 #[test]
@@ -732,7 +749,7 @@ fn a_procedures_waiting_effect_is_admitted_after_its_dependencys_met() {
             .iter()
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
-    assert!(core.core().tasks.task(task).expect("live procedure").waiting_on.is_empty());
+    assert!(test_access::core(&core).tasks.task(task).expect("live procedure").waiting_on.is_empty());
     assert!(
         jig_core_world::fixtures::live_row(&world, task)
             .inbox
@@ -755,7 +772,7 @@ fn a_kept_agent_effect_call_is_answered_with_its_pending_dependency() {
     assert!(outputs.iter().any(|request| matches!(request,
         core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { key: named, part: core::CallPart::EffectRefused(why), .. }) if *named == key && *why == problem)
     )));
-    assert_eq!(core.core().call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
+    assert_eq!(test_access::core(&core).call_parts.get(&key), Some(&core::CallPart::EffectRefused(problem)));
 }
 
 #[test]
@@ -782,7 +799,7 @@ fn a_kept_tasks_refused_effect_is_denied_rather_than_kept() {
         )
     )));
     assert!(matches!(
-        core.core().call_parts.get(&key),
+        test_access::core(&core).call_parts.get(&key),
         Some(core::CallPart::EffectDenied { answer: authority::Answer::Refuse, .. })
     ));
 }

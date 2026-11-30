@@ -1,6 +1,7 @@
 //! Decision opening gates stale listings when the start opens (domain/engine/restart.md, domain/engine/fleet.md).
 use jig_core_kit::fixtures::start::Start;
 use jig_domain_core::engine::{Peer, host};
+use jig_domain_core::test_access;
 use jig_domain_link::{Hello, Hosting, LinkDown};
 use skein_lib::{Duration, Env, Time, Token, Wall};
 
@@ -64,13 +65,13 @@ fn stale_worker_listings_cancel_only_after_either_start_opens() {
         let mut start = Start::new(engine, env, false);
         // The held Wires continuation is the last point before open the ports expose.
         start.before_open();
-        assert!(!start.engine.core().start_opened());
-        assert!(!start.engine.core().start_opened());
+        assert!(!test_access::core(&start.engine).start_opened());
+        assert!(!test_access::core(&start.engine).start_opened());
         assert_eq!(listing(&mut start, 0).len(), 0);
         start.advance();
         assert_eq!(start.phases.last(), Some(&None));
-        assert!(start.engine.core().start_opened());
-        assert!(start.engine.core().start_opened());
+        assert!(test_access::core(&start.engine).start_opened());
+        assert!(test_access::core(&start.engine).start_opened());
         assert_eq!(listing(&mut start, 1), [(Token::new(8), Token::new(42), Token::new(11))]);
     }
 }

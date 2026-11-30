@@ -238,7 +238,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
                 },
             ));
             assert_eq!(
-                engine.core().people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
+                test_access::core(&engine).people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
                 b"later-person",
                 "{}",
                 row.shows
@@ -246,7 +246,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
         }
         for &(person, project, expected) in &row.roles {
             assert_eq!(
-                engine.core().people.role(person, project),
+                test_access::core(&engine).people.role(person, project),
                 expected,
                 "{}: person {person}, project {project}",
                 row.shows

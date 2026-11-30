@@ -1,6 +1,7 @@
 //! The account, not the task's executor, owns a connector's task hold notices.
 
 use super::*;
+use crate::test_access;
 use crate::tests::{make_tree, new_row, step_core_for_test, tree_core_with_write_hold};
 use resources::{HoldFence, TaskHoldRefusal};
 
@@ -118,7 +119,7 @@ fn notice(revision: u64, words: Option<&[u8]>) -> resources::Ask {
 
 fn held(engine: &mut Engine, env: &Env<Limits>, fence: Option<HoldFence>, words: &[u8]) -> u64 {
     let out = hold(engine, env, fence, words);
-    let row = engine.core().tasks.task(TARGET).expect("task held");
+    let row = test_access::core(engine).tasks.task(TARGET).expect("task held");
     let tasks::Phase::Held { why: WHY, .. } = row.phase else {
         panic!("expected standing account hold: {:?}", row.phase)
     };
@@ -134,7 +135,7 @@ fn account_hold_begins_and_moves_once_even_on_the_connectors_own_procedure() {
     assert!(next > revision);
     let replay = hold(&mut engine, &env, Some(HoldFence::Revision(next)), NEW_WORDS);
     notices(&replay, &[]);
-    assert_eq!(engine.core().tasks.task(TARGET).unwrap().revisions.hold, next);
+    assert_eq!(test_access::core(&engine).tasks.task(TARGET).unwrap().revisions.hold, next);
 }
 
 #[test]
@@ -143,7 +144,7 @@ fn account_hold_ends_when_a_party_releases_it() {
     let revision = held(&mut engine, &env, None, WORDS);
     let out = control(&mut engine, &env, OWNER_PARTY, release(None));
     notices(&out, &[notice(revision, None)]);
-    assert_eq!(engine.core().tasks.task(TARGET).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(test_access::core(&engine).tasks.task(TARGET).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
 }
 
 #[test]
@@ -151,7 +152,7 @@ fn account_hold_ends_when_a_hold_with_another_source_replaces_it() {
     let (mut engine, env) = world();
     let revision = held(&mut engine, &env, None, WORDS);
     let out = task_event(&mut engine, &env, tasks::Event::Hold { task: TARGET, why: tasks::Hold::Stopped });
-    let row = engine.core().tasks.task(TARGET).unwrap();
+    let row = test_access::core(&engine).tasks.task(TARGET).unwrap();
     let tasks::Phase::Held { why: tasks::Hold::Stopped, source: None, .. } = row.phase else {
         panic!("the new hold replaces the account's hold");
     };
@@ -177,17 +178,17 @@ fn account_hold_ends_on_failure() {
 }
 
 fn take_refused(engine: &mut Engine, env: &Env<Limits>, fence: HoldFence, why: TaskHoldRefusal) {
-    let before = engine.core().tasks.task(TARGET).cloned();
+    let before = test_access::core(engine).tasks.task(TARGET).cloned();
     let out = hold(engine, env, Some(fence), b"the account would change the hold");
     notices(&out, &[resources::Ask::TaskHoldRefused { task: TARGET, why }]);
-    assert_eq!(engine.core().tasks.task(TARGET), before.as_ref());
+    assert_eq!(test_access::core(engine).tasks.task(TARGET), before.as_ref());
 }
 
 #[test]
 fn account_hold_fence_refuses_a_placed_task() {
     let (mut engine, env) = world();
     drop(place(&mut engine, &env));
-    let row = engine.core().tasks.task(TARGET).unwrap();
+    let row = test_access::core(&engine).tasks.task(TARGET).unwrap();
     assert_eq!(row.placed, Some(PLACED));
     let revision = row.revisions.hold;
     take_refused(&mut engine, &env, HoldFence::Revision(revision), TaskHoldRefusal::Placed);
@@ -228,7 +229,7 @@ fn account_hold_fenced_release_lifts_only_the_standing_revision() {
     let revision = held(&mut engine, &env, None, WORDS);
     let out = control(&mut engine, &env, DEPLOYMENT, release(Some(revision)));
     notices(&out, &[notice(revision, None)]);
-    assert_eq!(engine.core().tasks.task(TARGET).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(test_access::core(&engine).tasks.task(TARGET).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     let replay = control(&mut engine, &env, DEPLOYMENT, release(Some(revision)));
     release_refused(&replay, 0);
 }
@@ -239,10 +240,10 @@ fn account_hold_fenced_release_cannot_lift_a_partys_later_hold() {
     let revision = held(&mut engine, &env, None, WORDS);
     drop(control(&mut engine, &env, OWNER_PARTY, release(None)));
     drop(place(&mut engine, &env));
-    let before = engine.core().tasks.task(TARGET).unwrap().clone();
+    let before = test_access::core(&engine).tasks.task(TARGET).unwrap().clone();
     assert_eq!(before.placed, Some(PLACED));
     assert!(before.revisions.hold > revision);
     let out = control(&mut engine, &env, DEPLOYMENT, release(Some(revision)));
     release_refused(&out, before.revisions.hold);
-    assert_eq!(engine.core().tasks.task(TARGET), Some(&before));
+    assert_eq!(test_access::core(&engine).tasks.task(TARGET), Some(&before));
 }

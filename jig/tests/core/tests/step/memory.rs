@@ -16,7 +16,7 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let meter = Meter::new();
     meter.start();
     let mut domain = jig_test_profile::new_engine(jig_test_profile::config(192).core, &limits).expect("fixture core");
-    test_access::core_mut(&mut domain).counters = core::Counters::new(domain.core().counters.deployment());
+    test_access::core_mut(&mut domain).counters = core::Counters::new(test_access::core(&domain).counters.deployment());
     let setup = meter.end();
     // The current catalogue adds a boxed default and the resolved charter map;
     // two run-byte bounds cover their owned model and policy bytes in this fixture.

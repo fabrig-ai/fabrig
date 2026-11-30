@@ -3,6 +3,7 @@
 use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_domain_accounts as accounts;
 use jig_domain_contract::{Ask, lifecycle};
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     engine::{Peer, application},
@@ -17,7 +18,7 @@ fn start(seed: u64, pending: bool, stored: bool) -> Start {
     let engine = jig_test_profile::new_engine(jig_test_profile::config(seed).core, &limits).expect("configured engine");
     let mut start = Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits }, pending);
     if stored {
-        let mut header = start.engine.core().counters.deployment();
+        let mut header = test_access::core(&start.engine).counters.deployment();
         header.commits = 1;
         start.deployment(header);
     }
@@ -53,7 +54,7 @@ fn stored_account_bound_keeps_its_detail_for_active_and_pending_starts() {
                 limit: h.env.limits.accounts.accounts,
             },
         };
-        assert_eq!(h.engine.core().start_failure(), Some(expected.clone()));
+        assert_eq!(test_access::core(&h.engine).start_failure(), Some(expected.clone()));
         h.refused(Phase::LoadCore, &expected);
         assert!(h.out.is_empty());
     }
@@ -77,7 +78,7 @@ fn stored_people_bytes_keep_the_outer_key_and_bound() {
     };
     h.record(core::Record::People(record));
     assert_eq!(
-        h.engine.core().start_failure(),
+        test_access::core(&h.engine).start_failure(),
         Some(Failure::LiveSet {
             set: LiveSet::PeopleBound(people::RestoreBound::IdentityBytes),
             key: core::Key::People(people::Key::Person(41)),
@@ -138,14 +139,14 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
     assert!(matches!(h.next, Some(Exchange::Commit(_))), "Wires requires release");
     assert!(matches!(h.out.pop(), Some(core::Request::Write(core::Write::Wires))));
     assert!(h.out.is_empty());
-    assert!(h.engine.core().tasks.checked());
+    assert!(test_access::core(&h.engine).tasks.checked());
     meter.start();
     h.advance();
     assert!(h.phases.contains(&Some(Phase::AdoptRuns)));
     let released = meter.end();
     meter.check(released, 18_000, &h.env.limits);
     println!("started account release including owned outputs: peak={} held={}", released.peak(), released.held());
-    assert!(!h.engine.core().tasks.checked());
+    assert!(!test_access::core(&h.engine).tasks.checked());
     assert!(
         h.out
             .into_boxed()
@@ -161,7 +162,7 @@ fn an_empty_start_store_seeds_before_opening() {
     let mut h = start(204, false, false);
     h.advance();
     assert!(matches!(h.next, Some(Exchange::Commit(_))), "empty seed requires a commit");
-    assert!(!h.engine.core().people.ready());
+    assert!(!test_access::core(&h.engine).people.ready());
     let mut policy = false;
     let mut deployment_roles = false;
     let mut project_roles = false;
@@ -191,14 +192,14 @@ fn an_empty_start_store_seeds_before_opening() {
     assert!(policy && deployment_roles && project_roles && settings);
     h.advance();
     h.open();
-    assert_eq!(h.engine.core().start_phase(), None);
-    assert!(h.engine.core().people.ready());
+    assert_eq!(test_access::core(&h.engine).start_phase(), None);
+    assert!(test_access::core(&h.engine).people.ready());
     for owner in owners {
         let (person, role) =
-            h.engine.core().people.role_for_identity(owner.identity, owner.project).expect("seed owner");
+            test_access::core(&h.engine).people.role_for_identity(owner.identity, owner.project).expect("seed owner");
         assert_eq!(role, people::Role::Owner);
-        assert_eq!(h.engine.core().people.role(person, people::DEPLOYMENT), Some(people::Role::Owner));
-        assert!(h.engine.core().authority.policy(owner.project).is_some());
+        assert_eq!(test_access::core(&h.engine).people.role(person, people::DEPLOYMENT), Some(people::Role::Owner));
+        assert!(test_access::core(&h.engine).authority.policy(owner.project).is_some());
     }
-    assert!(h.engine.core().charter(1).is_some());
+    assert!(test_access::core(&h.engine).charter(1).is_some());
 }

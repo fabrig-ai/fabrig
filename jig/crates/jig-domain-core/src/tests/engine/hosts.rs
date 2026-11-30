@@ -6,6 +6,7 @@ mod request_context;
 use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::{host::Assemble, hosts::HostWork};
+use crate::test_access;
 use crate::{
     CoreEvent, CoreRecord, Limits, Output, Record, SettledAnswer, SettledCall, Timer,
     engine::{
@@ -136,7 +137,7 @@ fn hello_mismatch_and_loss_reach_the_worker_position() {
 
 #[expect(clippy::manual_find, reason = "step tests use loops without closures")]
 fn first_view(engine: &Engine) -> Option<fleet::HostView> {
-    for view in engine.core().fleet.host_views().into_boxed() {
+    for view in test_access::core(engine).fleet.host_views().into_boxed() {
         if view.channel == FIRST.0 {
             return Some(view);
         }
@@ -254,7 +255,7 @@ fn a_due_advance_appends_the_waiting_placement_through_the_host_port() {
     fn waiting() -> (Engine, Env<Limits>, Queue<Request>) {
         let (mut engine, env, assembled) = committed_claim(0);
         let out = step(&mut engine, &env, Event::Hosting(Hosting::Assembled(assembled)));
-        assert!(engine.core().fleet.ready_to_resume(true), "the durable claim awaits placement");
+        assert!(test_access::core(&engine).fleet.ready_to_resume(true), "the durable claim awaits placement");
         (engine, env, out)
     }
 
@@ -274,7 +275,7 @@ fn a_due_advance_appends_the_waiting_placement_through_the_host_port() {
     engine::fire(&mut engine, &env, Timer::Advance, &mut out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the same placement appends in order");
-    assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
+    assert_eq!(hash.hash_one(test_access::core(&engine)), hash.hash_one(test_access::core(&direct)));
 }
 
 #[test]
@@ -386,7 +387,7 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
     let Assembled::Run { assignment, .. } = assembled else { panic!("a durable claim") };
     let attempt = Token::new(assignment.attempt);
     // The fleet has restarted; its worker lists the durable claim before adoption.
-    engine.core.fleet = run_choice::placement_fleet(engine.core(), &env.limits);
+    engine.core.fleet = run_choice::placement_fleet(test_access::core(&engine), &env.limits);
     let hello_out = host(
         &mut engine,
         &env,
@@ -405,7 +406,7 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
             },
         },
     );
-    let attempts = engine.core().fleet.attempt_views().into_boxed();
+    let attempts = test_access::core(&engine).fleet.attempt_views().into_boxed();
     let [reported] = attempts.as_ref() else { panic!("the worker lists one stray: {hello_out:?} {attempts:?}") };
     assert_eq!((reported.run, reported.attempt, reported.state), (RUN, attempt, fleet::AttemptState::Stray));
     (engine, env, *assignment)
@@ -414,7 +415,7 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
 #[test]
 fn a_turn_writes_its_body_before_its_held_acknowledgement() {
     let (mut engine, env, attempt) = assigned();
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     let out = host(&mut engine, &env, FIRST, turn(attempt));
     let mut journal = Journal::uncapped(32, 0);
     let mut decision = journal.decide();
@@ -437,7 +438,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
         }
     }
     assert!(saw_turn, "the live turn and its body reach the write in the input decision");
-    assert_eq!(engine.core().transcript_bytes(), before, "the body has left in the write");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before, "the body has left in the write");
     journal.accept(decision);
     let mut released = Queue::uncapped();
     journal.release(&mut released);
@@ -485,7 +486,7 @@ fn adopt(engine: &mut Engine, env: &Env<Limits>, assignment: crate::Assignment) 
 fn stray_with_turn_and_part() -> (Engine, Env<Limits>, crate::Assignment, u64) {
     let (mut engine, env, assignment) = stray();
     let attempt = Token::new(assignment.attempt);
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     for input in [turn(attempt), part(attempt, 1)] {
         let held = host(&mut engine, &env, FIRST, input);
         assert!(held.is_empty(), "a stray piece awaits adoption: {held:?}");
@@ -499,7 +500,7 @@ fn adoption_moves_a_strays_turn_and_part_into_writes() {
     let attempt = Token::new(assignment.attempt);
     let part_bytes = skein_lib::length::len_u64(PART_BODY.len());
     let turn_bytes = skein_lib::length::len_u64(TURN_BODY.len());
-    assert_eq!(engine.core().transcript_bytes(), before + turn_bytes + part_bytes);
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before + turn_bytes + part_bytes);
     adopt(&mut engine, &env, assignment);
     let turn_out = place(&mut engine, &env);
     let mut turn_saved = None;
@@ -509,7 +510,7 @@ fn adoption_moves_a_strays_turn_and_part_into_writes() {
         }
     }
     assert_eq!(turn_saved, Some(TURN_BODY), "adoption hands the turn on: {turn_out:?}");
-    assert_eq!(engine.core().transcript_bytes(), before + part_bytes, "only the stray part is still held");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before + part_bytes, "only the stray part is still held");
     let part_out = place(&mut engine, &env);
     let mut part_saved = None;
     for output in &part_out {
@@ -518,12 +519,20 @@ fn adoption_moves_a_strays_turn_and_part_into_writes() {
         }
     }
     assert_eq!(part_saved, Some(PART_BODY), "adoption hands the part on: {part_out:?}");
-    assert_eq!(engine.core().fleet.transcript_bytes(), 0, "the fleet has handed both bodies on");
-    assert_eq!(engine.core().transcript_bytes(), before + part_bytes, "only the saved resume part counts now");
+    assert_eq!(test_access::core(&engine).fleet.transcript_bytes(), 0, "the fleet has handed both bodies on");
+    assert_eq!(
+        test_access::core(&engine).transcript_bytes(),
+        before + part_bytes,
+        "only the saved resume part counts now"
+    );
     step(&mut engine, &env, Event::Resume(resume_from(&turn_out)));
     step(&mut engine, &env, Event::Resume(resume_from(&part_out)));
     host(&mut engine, &env, FIRST, numbered_turn(attempt, 2, None));
-    assert_eq!(engine.core().transcript_bytes(), before, "the following admitted turn retires the saved part");
+    assert_eq!(
+        test_access::core(&engine).transcript_bytes(),
+        before,
+        "the following admitted turn retires the saved part"
+    );
 }
 
 #[test]
@@ -531,7 +540,7 @@ fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
     let (mut engine, env, assignment, before) = stray_with_turn_and_part();
     let attempt = Token::new(assignment.attempt);
     let bytes = skein_lib::length::len_u64(TURN_BODY.len() + PART_BODY.len());
-    assert_eq!(engine.core().transcript_bytes(), before + bytes);
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before + bytes);
     let mut fenced = Queue::uncapped();
     tests::step_core_for_test(
         &mut engine,
@@ -544,7 +553,7 @@ fn fencing_a_stray_releases_its_turn_and_part_without_writes() {
     for out in [&fenced, &turn, &part] {
         no_piece_writes(out);
     }
-    assert_eq!(engine.core().transcript_bytes(), before, "the fence released both bodies");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before, "the fence released both bodies");
 }
 
 fn no_piece_writes(out: &Queue<Request>) {
@@ -562,7 +571,7 @@ fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
         if stopping {
             step(&mut engine, &env, Event::Application(application::In::Stopping));
         }
-        let before = engine.core().transcript_bytes();
+        let before = test_access::core(&engine).transcript_bytes();
         let out = host(&mut engine, &env, FIRST, numbered_turn(attempt, number, read));
         let mut busy = None;
         for output in &out {
@@ -572,8 +581,8 @@ fn read_task_and_stop_refusals_return_busy_without_retaining_turns() {
         }
         assert_eq!(busy, Some((attempt, number)), "the refused turn gets busy: {out:?}");
         no_piece_writes(&out);
-        assert_eq!(engine.core().transcript_bytes(), before, "no refused body was retained");
-        assert_eq!(engine.core().fleet.turns(), 0, "busy releases the admission");
+        assert_eq!(test_access::core(&engine).transcript_bytes(), before, "no refused body was retained");
+        assert_eq!(test_access::core(&engine).fleet.turns(), 0, "busy releases the admission");
     }
 }
 
@@ -623,7 +632,13 @@ fn finished(attempt: Token, spent: u64, result: tasks::TaskResult) -> host::Ende
 }
 
 fn recorded(engine: &Engine) -> &crate::TerminalRecord {
-    engine.core().proofs.get(&RUN.raw()).expect("claimed attempt").terminal.as_ref().expect("recorded terminal")
+    test_access::core(engine)
+        .proofs
+        .get(&RUN.raw())
+        .expect("claimed attempt")
+        .terminal
+        .as_ref()
+        .expect("recorded terminal")
 }
 
 fn ended_task(out: &Queue<Request>) -> &tasks::TaskRecord {
@@ -641,7 +656,7 @@ fn ended_task(out: &Queue<Request>) -> &tasks::TaskRecord {
 fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let (mut engine, env, attempt) = assigned();
     let result = tasks::TaskResult::Report { words: b"decoded result".as_slice().into() };
-    let before = engine.core().tasks.task(RUN.raw()).unwrap().numbers.spent;
+    let before = test_access::core(&engine).tasks.task(RUN.raw()).unwrap().numbers.spent;
     let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(finished(attempt, 3, result.clone()))));
     let task = ended_task(&out);
     assert_eq!(task.numbers.spent, before + 3);
@@ -864,7 +879,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     let (mut engine, env, attempt) = assigned();
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"opaque name");
     let to = retain_part(&mut engine, &env, to, key);
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     let call = terminal(false, b"ok");
     let bytes = call.owned_bytes().expect("bounded answer");
     let input = Event::Hosting(Hosting::Rendered { to, key, call: call.clone() });
@@ -883,7 +898,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
     let expected = saved.clone();
     let Some(Request::Held(Peer::Resume(resume))) = out.pop() else { panic!("the relay waits for a resume") };
     assert!(out.is_empty(), "the root has no settlement output or early relay");
-    assert_eq!(engine.core().transcript_bytes(), before.checked_add(bytes).unwrap());
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before.checked_add(bytes).unwrap());
 
     let mut journal = Journal::uncapped(32, 0);
     let mut decision = journal.decide();
@@ -904,7 +919,7 @@ fn a_rendered_call_commits_its_bytes_before_the_engine_relays_them() {
         panic!("one relayed answer: {out:?}");
     };
     assert_eq!((*actual, call.as_ref(), answer.as_ref()), (attempt, b"opaque name".as_slice(), Some(&expected)));
-    assert_eq!(engine.core().transcript_bytes(), before);
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before);
     assert!(step(&mut engine, &env, Event::Resume(resume)).is_empty(), "a resume is consumed once");
 }
 
@@ -959,7 +974,7 @@ fn a_call_asked_again_before_rendering_carries_the_decided_part() {
         panic!("the original call finishes without a rendered answer: {out:?}");
     };
     engine::reclaim(&mut engine);
-    let record = engine.core().call_record(key).expect("named call decision");
+    let record = test_access::core(&engine).call_record(key).expect("named call decision");
     assert_eq!(record.part, part);
     assert_eq!(record.settled, None);
 
@@ -1060,7 +1075,7 @@ fn a_settings_inventory_names_the_callers_project_members_and_model_offer() {
     let crate::documents::Document::Settings(document) = document.as_ref() else {
         panic!("settings inventory document")
     };
-    assert_eq!(document.newest, engine.core().current.newest());
+    assert_eq!(document.newest, test_access::core(&engine).current.newest());
     let SettingsFacts::Inventory(facts) = facts.as_ref() else { panic!("inventory facts") };
     assert_eq!((facts.project, facts.payer), (1, Some(tasks::Payer::Project(1))));
     let [first, second] = facts.members.as_ref() else { panic!("both project members: {:?}", facts.members) };
@@ -1110,7 +1125,7 @@ fn an_unknown_application_setting_names_the_scope_and_head_for_rendering() {
         let SettingsFacts::Setting { project, head, scope_exists: known } = facts.as_ref() else {
             panic!("setting facts")
         };
-        assert_eq!((*project, *head, *known), (1, engine.core().current.newest(), scope_exists));
+        assert_eq!((*project, *head, *known), (1, test_access::core(&engine).current.newest(), scope_exists));
         step(&mut engine, &env, Event::Hosting(Hosting::Answered { to: ReplyTo::new(reply), answer: None }));
         engine::reclaim(&mut engine);
     }
@@ -1237,7 +1252,7 @@ fn a_rendered_call_refused_on_part_size_or_serials_preserves_its_live_address() 
         let token = to.into_token();
         assert_eq!((token, refused_key, refused_name.as_ref(), &tool), (right, key, name, &call.tool));
         assert!(out.is_empty(), "a refusal writes nothing and holds nothing");
-        assert!(!engine.core().call_settled.contains_key(&key));
+        assert!(!test_access::core(&engine).call_settled.contains_key(&key));
 
         let refusal = terminal(true, b"busy");
         let out = step(
@@ -1286,8 +1301,8 @@ fn a_staged_call_is_taken_up_once_with_its_key_and_wall_deadline() {
     };
     assert_eq!((*key, deadline.as_nanos()), (call_key(attempt), env.wall.as_nanos() + DEADLINE.as_nanos()));
     assert_eq!(caller.context.task, key.task);
-    assert_eq!(caller.context, engine.core().tasks.run_context(key.task).unwrap());
-    assert_eq!(caller.delegation, engine.core().tasks.delegation(key.task).unwrap());
+    assert_eq!(caller.context, test_access::core(&engine).tasks.run_context(key.task).unwrap());
+    assert_eq!(caller.delegation, test_access::core(&engine).tasks.delegation(key.task).unwrap());
 }
 
 fn assert_refused(engine: &mut Engine, env: &Env<Limits>, attempt: Token, name: &[u8], expected: Option<SettledCall>) {
@@ -1333,7 +1348,7 @@ fn a_staged_call_beyond_fleet_room_is_busy_without_a_record_room_notice() {
             panic!("one admitted call: {out:?}")
         };
     }
-    assert!(engine.core().call_room(call_key(attempt)), "the record fence is not full");
+    assert!(test_access::core(&engine).call_room(call_key(attempt)), "the record fence is not full");
     assert_refused(&mut engine, &env, attempt, b"n1", None);
 }
 
@@ -1446,17 +1461,17 @@ fn held_word(engine: &mut Engine, env: &Env<Limits>, attempt: Token, word: tasks
 #[test]
 fn a_held_message_is_retained_until_the_journal_resumes_it() {
     let (mut engine, env, attempt) = assigned();
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     let word = word(19);
     let out = held_word(&mut engine, &env, attempt, word.clone());
     assert_eq!(out.len(), 1, "one held continuation");
     assert_eq!(
-        engine.core().transcript_bytes(),
+        test_access::core(&engine).transcript_bytes(),
         before.checked_add(7).expect("fixture word bytes"),
         "word is owned by the engine while held"
     );
     let out = step(&mut engine, &env, Event::Resume(resume_from(&out)));
-    assert_eq!(engine.core().transcript_bytes(), before, "the word now belongs to the delivery");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before, "the word now belongs to the delivery");
     for output in &out {
         if let Request::Held(Peer::Host(FIRST, Down::Message { run: RUN, attempt: actual, word: actual_word })) = output
         {
@@ -1470,11 +1485,11 @@ fn a_held_message_is_retained_until_the_journal_resumes_it() {
 #[test]
 fn an_undelivered_message_releases_its_continuation_bytes() {
     let (mut engine, env, attempt) = assigned();
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     let message = word(19);
     let bytes = skein_lib::length::len_u64(message.words.len());
     let out = held_word(&mut engine, &env, attempt, message);
-    assert_eq!(engine.core().transcript_bytes(), before + bytes);
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before + bytes);
     host(&mut engine, &env, FIRST, host::In::Lost);
     let out = step(&mut engine, &env, Event::Resume(resume_from(&out)));
     for output in &out {
@@ -1484,7 +1499,7 @@ fn an_undelivered_message_releases_its_continuation_bytes() {
             panic!("the lost host receives no message: {out:?}");
         }
     }
-    assert_eq!(engine.core().transcript_bytes(), before, "the undelivered word was dropped");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before, "the undelivered word was dropped");
 }
 
 #[test]
@@ -1495,7 +1510,7 @@ fn a_turn_over_fleet_room_is_busy_and_not_retained() {
         let out = host(&mut engine, &env, FIRST, part(attempt, number));
         assert!(out.is_empty(), "the fleet has room for this stray part: {out:?}");
     }
-    let before = engine.core().transcript_bytes();
+    let before = test_access::core(&engine).transcript_bytes();
     let mut out = host(&mut engine, &env, FIRST, turn(attempt));
     let Some(Request::Held(Peer::Host(FIRST, Down::TurnBusy { run: RUN, attempt: refused, turn: 1 }))) = out.pop()
     else {
@@ -1503,7 +1518,7 @@ fn a_turn_over_fleet_room_is_busy_and_not_retained() {
     };
     assert_eq!(refused, attempt);
     assert!(out.is_empty(), "over-room turn produces only busy");
-    assert_eq!(engine.core().transcript_bytes(), before, "no body was kept");
+    assert_eq!(test_access::core(&engine).transcript_bytes(), before, "no body was kept");
 }
 
 fn with_part(attempt: Token, part: u64) -> host::Ended {
@@ -1548,17 +1563,17 @@ fn a_stray_answers_part_waits_for_adoption_even_after_link_loss() {
         let result = tasks::TaskResult::Report { words: b"kept outcome".as_slice().into() };
         let mut ended = finished(attempt, 1, result.clone());
         ended.part = Some((CONNECTOR, Token::new(9)));
-        let baseline = engine.core().fleet.transcript_bytes();
+        let baseline = test_access::core(&engine).fleet.transcript_bytes();
         let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended)));
         assert!(parts(&out).is_empty());
-        assert_eq!(engine.core().fleet.transcript_bytes(), baseline + 12);
+        assert_eq!(test_access::core(&engine).fleet.transcript_bytes(), baseline + 12);
         if lost {
             assert!(parts(&host(&mut engine, &env, FIRST, host::In::Lost)).is_empty());
         }
         let out = adopt(&mut engine, &env, assignment);
         assert_eq!(*parts(&out), [Ask::Left { task: RUN.raw(), attempt: attempt.raw(), part: Token::new(9) }]);
         assert_eq!(ended_task(&out).phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
-        assert_eq!(engine.core().fleet.transcript_bytes(), baseline);
+        assert_eq!(test_access::core(&engine).fleet.transcript_bytes(), baseline);
         assert!(parts(&place(&mut engine, &env)).is_empty());
     }
 }
@@ -1626,7 +1641,7 @@ fn a_staged_ask_is_taken_up_once_and_answered_without_a_commit() {
     };
     assert_eq!((*channel, *from), (FIRST.0, attempt));
     assert_eq!(caller.context.task, RUN.raw());
-    assert_eq!(caller.delegation, engine.core().tasks.delegation(RUN.raw()).unwrap());
+    assert_eq!(caller.delegation, test_access::core(&engine).tasks.delegation(RUN.raw()).unwrap());
     let answer = link::AskAnswer::Bytes(b"answer".as_slice().into());
     let input = Event::Hosting(Hosting::Asked { channel: FIRST, run: RUN, attempt, number: 1, answer: answer.clone() });
     assert_eq!(engine::class(&input), Class::Taken);

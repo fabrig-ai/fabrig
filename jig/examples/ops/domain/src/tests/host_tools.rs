@@ -137,7 +137,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
     assert!(out.is_empty());
     assert_eq!((task, attempt, named, answer), (run.run, run.attempt, name, Some(call)));
     engine::reclaim(&mut domain.engine);
-    assert_eq!(domain.engine.core().fleet.calls(), 0, "a refusal frees the pending call");
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0, "a refusal frees the pending call");
 }
 
 fn subscription_writes(mut writes: Queue<crate::Write>) {
@@ -265,7 +265,7 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     let (mut domain, env, run) = started_chat();
     step(&mut domain, &env, staged(&run, Token::new(run.attempt.raw() + 1), 1));
     assert!(domain.staged_calls.is_empty(), "stale staging was disposed");
-    assert_eq!(domain.engine.core().fleet.calls(), 0);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0);
     let out = take(&mut domain, &env);
     let [
         Output::Host {
@@ -282,9 +282,9 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
 
     step(&mut domain, &env, staged(&run, run.attempt, 1));
     assert!(domain.staged_calls.is_empty(), "take-up moved the request");
-    assert_eq!(domain.engine.core().fleet.calls(), 1);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 1);
     let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
-    let core = domain.engine.core();
+    let core = test_access::core(&domain.engine);
     assert!(
         core.call_pending(key) || core.call_parts.contains_key(&key),
         "the effect entered the usual effect decision"
@@ -305,5 +305,5 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     }
     step(&mut domain, &env, staged(&run, run.attempt, calls + 1));
     assert!(domain.staged_calls.is_empty(), "busy staging was disposed");
-    assert_eq!(domain.engine.core().fleet.calls(), calls);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), calls);
 }

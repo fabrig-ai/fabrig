@@ -6,6 +6,7 @@ use crate::engine::{
     self, Class, Engine, Event, Peer, Request,
     host::{Assemble, Hosting, LoadedNote},
 };
+use crate::test_access;
 use jig_domain_notes as notes;
 use skein_lib::{Env, ReplyTo, Token};
 
@@ -43,7 +44,7 @@ fn a_loaded_note_missing_from_the_store_is_reported_missing() {
 fn a_loaded_note_in_another_project_is_inaccessible() {
     let (mut engine, env, attempt) = assigned();
     let mut entry = super::super::entry(NOTE);
-    let calling_project = engine.core().tasks.task(RUN.raw()).expect("calling task").project;
+    let calling_project = test_access::core(&engine).tasks.task(RUN.raw()).expect("calling task").project;
     entry.scope = notes::Scope::Project { project: calling_project + 1 };
     assert!(notes::valid_entry(&entry, &env.limits.notes), "only the scope's visibility should refuse the note");
     assert_eq!(recall(&mut engine, &env, attempt, Some(Box::new(entry))), LoadedNote::Inaccessible);

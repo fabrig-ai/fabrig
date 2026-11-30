@@ -1,7 +1,11 @@
 //! Keep the core's exclusive access in kits and worlds (`jig/docs/design/domain/testing.md`, 4).
 
-use crate::manifest::workspace::read_manifest;
-use std::path::Path;
+use super::production;
+use crate::{
+    manifest::{source_files, workspace::read_manifest},
+    names::engine_core_read,
+};
+use std::{fs, path::Path};
 use toml::{Table, Value};
 
 const GATE: &str = "test-access";
@@ -24,7 +28,7 @@ fn dependency_breaches<'a>(
 
 pub(crate) fn breaches(path: &Path, manifest: &Table) -> Vec<String> {
     // The same test surfaces excluded by count 6 of the domain API draft.
-    if path.iter().any(|part| matches!(part.to_str(), Some("testing" | "tests" | "benchmarks"))) {
+    if !production(path) {
         return Vec::new();
     }
     let mut failures = Vec::new();
@@ -61,6 +65,24 @@ pub fn production_manifests_do_not_enable_test_access(root: &Path) {
         let path = Path::new(member).join("Cargo.toml");
         let manifest = read_manifest(&root.join(&path));
         failures.extend(breaches(&path, &manifest));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+pub fn production_source_does_not_read_through_engine_core(root: &Path) {
+    let mut files = Vec::new();
+    source_files(root, true, &[".rs"], &mut files);
+    files.sort();
+    let mut failures = Vec::new();
+    for file in files {
+        let path = file.strip_prefix(root).expect("source is under the workspace root");
+        if !production(path) || path.starts_with("jig/crates/jig-domain-core") || path.ends_with("tests.rs") {
+            continue;
+        }
+        let source = fs::read_to_string(&file).expect("source is readable");
+        if let Some(line) = engine_core_read(&source) {
+            failures.push(format!("{}:{line}: read through Engine::core", path.display()));
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

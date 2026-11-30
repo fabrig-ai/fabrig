@@ -1,6 +1,7 @@
 //! Application-made goals use their requester's money and identity (domain/authority.md, 6.3).
 use super::*;
 use crate::engine::{self, Class, Engine, Event, Peer, Request, application};
+use crate::test_access;
 use jig_domain_contract::{self as contract, Connector, procedures};
 
 const DECLARED: Connector = Connector(1);
@@ -94,7 +95,7 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
             panic!("goal refused: {problem:?}");
         }
     }
-    let core = engine.core();
+    let core = test_access::core(&engine);
     let row = core.tasks.task(number).expect("agent goal admitted");
     assert_eq!(row.executor, tasks::Executor::Agent { charter: 1 });
     assert_eq!(row.requester, tasks::Party::Task(TASK));
@@ -166,8 +167,8 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
         }
     }
     assert!(refused, "the making refuses the preflighted model to the seed's reply: {out:?}");
-    assert_eq!(engine.core().tasks.task(TASK), Some(&before));
-    assert!(engine.core().tasks.task(number).is_none());
+    assert_eq!(test_access::core(&engine).tasks.task(TASK), Some(&before));
+    assert!(test_access::core(&engine).tasks.task(number).is_none());
 }
 
 #[test]
@@ -208,7 +209,7 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
     assert_eq!(core.check_make(&env.limits, &make), Ok(()));
     let mut engine = Engine::from_core(core);
     make_goal(&mut engine, &env, make);
-    let row = engine.core().tasks.task(number).expect("reported making fits");
+    let row = test_access::core(&engine).tasks.task(number).expect("reported making fits");
     assert!(row.holdings.is_empty(), "both paths normalize shared resources");
 }
 
@@ -250,7 +251,11 @@ fn a_seed_exchange_returns_the_same_project_seed_without_advancing_other_work() 
         let request = Token::new(42 + u64::try_from(index).expect("table index"));
         assert_engine_seed(&mut engine, &env, request, ask, seed.as_ref());
     }
-    assert_eq!(engine.core().counters.deployment, expected.counters.deployment, "unused seeds still take numbers");
+    assert_eq!(
+        test_access::core(&engine).counters.deployment,
+        expected.counters.deployment,
+        "unused seeds still take numbers"
+    );
 
     for core in [&mut expected, (&mut engine.core)] {
         send_task(
@@ -291,7 +296,7 @@ fn a_delegate_seed_carries_its_live_owners_delegation() {
         .delegate(TASK, &delegation, DECLARED.0, CLOSER.code, asked.spec, asked.contract)
         .expect("procedure delegate fits the returned delegation");
     drop(make_goal(&mut engine, &env, make));
-    let row = engine.core().tasks.task(number).expect("procedure delegate admitted");
+    let row = test_access::core(&engine).tasks.task(number).expect("procedure delegate admitted");
     assert_eq!(row.requester, tasks::Party::Task(TASK));
 }
 
@@ -341,7 +346,7 @@ fn a_seeded_goal_binds_an_internal_admission_reply_when_the_engine_takes_make() 
     let make = seed.goal(TASK, &context, bad).expect("the goal fits before admission");
     let mut engine = Engine::from_core(core);
     let out = make_goal(&mut engine, &env, make);
-    assert!(engine.core().tasks.task(number).is_none(), "admission refused the model");
+    assert!(test_access::core(&engine).tasks.task(number).is_none(), "admission refused the model");
     let mut refused = false;
     for output in &out {
         if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {

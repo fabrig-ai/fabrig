@@ -13,6 +13,10 @@ pub mod vocabulary;
 use crate::manifest::{CrateManifest, parse_manifest};
 use std::{fs, path::Path};
 
+fn production(path: &Path) -> bool {
+    !path.iter().any(|part| matches!(part.to_str(), Some("tests" | "testing" | "benchmarks")))
+}
+
 /// The kit's manifests and, as a workspace manifest without a name, the share of the workspace's
 /// dependencies that they inherit.
 fn manifests(root: &Path) -> Vec<CrateManifest> {

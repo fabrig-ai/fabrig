@@ -10,6 +10,7 @@ use crate::engine::Peer;
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::reads::{Answer, ApplicationFacts, Read, Reader};
+use crate::test_access;
 use crate::{
     Config, Core, CoreEvent, Limits, Output, Timer,
     engine::{self, Admit, Engine, Event, Request},
@@ -82,7 +83,7 @@ fn same_decision(core: &Core, engine: &Engine, requests: &Queue<Output>, out: &Q
             panic!("unexpected request in this fixture: {request:?}");
         }
     }
-    assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "core state after the decision");
+    assert_eq!(hash.hash_one(core), hash.hash_one(test_access::core(engine)), "core state after the decision");
 }
 
 #[test]
@@ -169,7 +170,7 @@ fn account_port_grants_an_application_credential() {
     drop(crate::routing::step(&mut core, &env, CoreEvent::Account(credential())));
     let direct = core.accounts.credential_grant(NUMBER, env.now);
     assert_eq!(direct, Some(Grant { form: Form::Application, account: NUMBER, generation: GENERATION, valid }));
-    assert_eq!(engine.core().accounts.credential_grant(NUMBER, env.now), direct);
+    assert_eq!(test_access::core(&engine).accounts.credential_grant(NUMBER, env.now), direct);
 }
 
 fn arm_timer(core: &mut Core, env: &Env<Limits>) {
@@ -302,14 +303,14 @@ fn idle_counts_a_queued_placement_until_stopping() {
     assert!(!engine::idle(&engine), "stopping still owes its first drain notification");
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     let outputs = hash.hash_one(&out);
-    let state = hash.hash_one(engine.core());
+    let state = hash.hash_one(test_access::core(&engine));
     let later = Env { now: Time::from_nanos(1), ..env };
     for admit in [Admit::All, Admit::Finishing] {
         assert_ne!(engine::due(&engine, later.now, later.wall, admit), Some(Timer::Advance));
     }
     engine::fire(&mut engine, &later, Timer::Advance, &mut out);
     assert_eq!(hash.hash_one(&out), outputs, "a stopping engine appends nothing");
-    assert_eq!(hash.hash_one(engine.core()), state, "a stopping engine does not advance");
+    assert_eq!(hash.hash_one(test_access::core(&engine)), state, "a stopping engine does not advance");
 
     let mut expected = Queue::uncapped();
     let (mut direct, _) = engine_with_placement_ready();
@@ -327,8 +328,8 @@ fn idle_counts_a_queued_placement_until_stopping() {
     engine::hosts::emit(&mut direct.core, &env, requests, &mut expected);
     engine::finish(&mut engine, &env, &mut out);
     assert_eq!(hash.hash_one(&out), hash.hash_one(&expected), "the finish pass appends the same marked outputs");
-    assert_eq!(hash.hash_one(engine.core()), hash.hash_one(direct.core()));
-    assert!(engine.core().fleet.is_ready(), "stopping did not clear the queued placement");
+    assert_eq!(hash.hash_one(test_access::core(&engine)), hash.hash_one(test_access::core(&direct)));
+    assert!(test_access::core(&engine).fleet.is_ready(), "stopping did not clear the queued placement");
     assert!(engine::idle(&engine), "stopping no longer resumes the fleet");
 }
 
@@ -338,7 +339,7 @@ fn idle_does_not_count_placement_while_settling() {
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, Event::Application(application::In::Settling), &mut out);
     let _header = engine.core.decision_header(false);
-    assert!(engine.core().fleet.is_ready(), "the placement is still queued");
+    assert!(test_access::core(&engine).fleet.is_ready(), "the placement is still queued");
     assert!(engine::idle(&engine), "settling does not resume placement");
 }
 
@@ -347,7 +348,7 @@ fn idle_does_not_count_effect_staging() {
     let mut engine = fresh_engine(&limits());
     let _header = engine.core.decision_header(false);
     let _owner = engine.core.effect_owner();
-    assert!(!engine.core().quiescent(true));
+    assert!(!test_access::core(&engine).quiescent(true));
     assert!(engine::idle(&engine), "the effect waits for the rest of its input");
 }
 
@@ -371,14 +372,14 @@ fn construction_at_the_bound_preserves_the_core_state() {
     at.fleet.configured_workers = u32::try_from(config.defaults.workers.len()).expect("fixture worker count");
     let (core, engine) = twins(&config, &at);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    assert_eq!(hash.hash_one(engine.core()), hash.hash_one(core));
+    assert_eq!(hash.hash_one(test_access::core(&engine)), hash.hash_one(core));
 }
 
 #[test]
 fn mutable_access_updates_the_shared_core() {
     let mut engine = fresh_engine(&limits());
     let header = engine.core.counters.next_commit();
-    assert_eq!(engine.core().counters.deployment(), header);
+    assert_eq!(test_access::core(&engine).counters.deployment(), header);
 }
 
 const READ_REPLY: ReplyTo = ReplyTo::new(Token::new(901));
@@ -441,10 +442,10 @@ fn the_store_port_round_trips_a_retained_task_read() {
         panic!("previous output stays first")
     };
     let load = read_load(&mut out);
-    assert!(!engine.core().quiescent(true));
+    assert!(!test_access::core(&engine).quiescent(true));
     assert!(engine::idle(&engine), "the read waits for the store's answer");
 
-    let mut task = engine.core().tasks.task(1).expect("task fixture").clone();
+    let mut task = test_access::core(&engine).tasks.task(1).expect("task fixture").clone();
     task.number = RETAINED;
     task.root = RETAINED;
     task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
@@ -470,20 +471,20 @@ fn a_store_terminal_without_a_live_load_changes_nothing() {
     let old = read_load(&mut out);
     store_answer(&mut engine, &env, old, Answer::Failed(Failure::Gone), &mut out);
     assert_eq!(read_answer(&mut out), crate::reads::Answer::None(crate::reads::Why::Gone));
-    assert_eq!(engine.core().inspection_read_loads(), 1, "the retired read still occupies its slot");
+    assert_eq!(test_access::core(&engine).inspection_read_loads(), 1, "the retired read still occupies its slot");
     engine::reclaim(&mut engine);
-    assert_eq!(engine.core().inspection_read_loads(), 0, "reclaim frees the retired slot");
+    assert_eq!(test_access::core(&engine).inspection_read_loads(), 0, "reclaim frees the retired slot");
     engine::step(&mut engine, &env, read_input(), &mut out);
     let current = read_load(&mut out);
     assert_ne!(old, current, "a load token is never reused");
 
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    let before = hash.hash_one(engine.core());
+    let before = hash.hash_one(test_access::core(&engine));
     env.now = Time::from_nanos(1);
     for name in [old, Token::new(u64::MAX)] {
         store_answer(&mut engine, &env, name, Answer::Failed(Failure::Busy), &mut out);
         assert!(out.is_empty());
-        assert_eq!(hash.hash_one(engine.core()), before, "an unowned terminal does not open a decision");
+        assert_eq!(hash.hash_one(test_access::core(&engine)), before, "an unowned terminal does not open a decision");
     }
     store_answer(&mut engine, &env, current, Answer::Failed(Failure::Gone), &mut out);
     assert_eq!(read_answer(&mut out), crate::reads::Answer::None(crate::reads::Why::Gone));
@@ -605,7 +606,7 @@ fn a_scope_recall_loads_and_returns_two_notes_in_order_through_the_port() {
     let owner = Token::new(900);
     let index = notes_page(&notes_request(&mut engine, &env, recall(owner)), notes_lines());
     assert_ne!(index, owner);
-    assert!(!engine.core().loads.room(&env.limits));
+    assert!(!test_access::core(&engine).loads.room(&env.limits));
     let out = notes_terminal(
         &mut engine,
         &env,
@@ -646,7 +647,7 @@ fn a_scope_recall_loads_and_returns_two_notes_in_order_through_the_port() {
         }
     }
     assert!(recalled);
-    assert!(engine.core().loads.room(&env.limits));
+    assert!(test_access::core(&engine).loads.room(&env.limits));
 }
 
 fn no_store_request(output: &Request) {
@@ -673,7 +674,7 @@ fn failed_or_incompatible_notes_pages_refuse_the_operation_once() {
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
     let owner = Token::new(900);
-    let header = engine.core().counters.deployment();
+    let header = test_access::core(&engine).counters.deployment();
     for result in [
         engine::store::Answer::Failed(engine::store::Failure::Gone),
         notes_records(Box::new([crate::Record::Core(crate::CoreRecord::Deployment(header))]), false),
@@ -716,13 +717,13 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
         }
     }
     assert!(seen);
-    assert!(engine.core().call_room(key), "the busy recall returned the call's place");
-    assert!(!engine.core().notes.busy());
+    assert!(test_access::core(&engine).call_room(key), "the busy recall returned the call's place");
+    assert!(!test_access::core(&engine).notes.busy());
     let out = notes_request(&mut engine, &env, notes::Event::DropProject { owner, project: 3 });
     for output in &out {
         no_store_request(output);
     }
-    assert!(engine.core().notes.busy(), "the child waits for its retried page");
+    assert!(test_access::core(&engine).notes.busy(), "the child waits for its retried page");
     let out = notes_terminal(&mut engine, &env, window, engine::store::Answer::Failed(engine::store::Failure::Failed));
     let range = notes::Range::Project { project: 3, after: None };
     let page = notes_page(&out, range.clone());
@@ -731,8 +732,8 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     assert_ne!(page, retry);
     assert!(notes_terminal(&mut engine, &env, page, notes_records(Box::new([]), false)).is_empty());
     notes_terminal(&mut engine, &env, retry, notes_records(Box::new([]), false));
-    assert!(!engine.core().notes.busy());
-    assert!(engine.core().loads.room(&env.limits));
+    assert!(!test_access::core(&engine).notes.busy());
+    assert!(test_access::core(&engine).loads.room(&env.limits));
 }
 
 #[test]
@@ -767,9 +768,9 @@ fn terminal_work_keeps_quiescence_behind_reclaim() {
     let mut engine = fresh_engine(&env.limits);
     let window = super::fixture_window(&mut engine.core, TASK, WINDOW);
     let _out = notes_terminal(&mut engine, &env, window, engine::store::Answer::Failed(engine::store::Failure::Failed));
-    let empty_before = engine.core().loads.is_empty();
+    let empty_before = test_access::core(&engine).loads.is_empty();
     engine.core.reclaim();
-    assert_eq!((empty_before, engine.core().loads.is_empty()), (false, true));
+    assert_eq!((empty_before, test_access::core(&engine).loads.is_empty()), (false, true));
 }
 
 #[test]
@@ -809,7 +810,7 @@ fn declarations_are_checked_in_construction_order() {
 
     let declarations = [Declaration { resources: Box::new([resource]), ..second }, paired];
     let engine = Engine::new(config, &declarations, &limits).expect("kind namespaces are separate and fit exactly");
-    assert_eq!(engine.core().declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
+    assert_eq!(test_access::core(&engine).declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
 }
 
 fn read_for_party_and_application(
@@ -852,7 +853,7 @@ fn an_application_reads_a_task_with_its_partys_visibility() {
     const OUTSIDER: u64 = 2;
     const OUTSIDER_SIGN_IN: u64 = 12;
     let (mut engine, env) = retained_fixture();
-    let identity = engine.core().people.identity(1).unwrap().clone();
+    let identity = test_access::core(&engine).people.identity(1).unwrap().clone();
     engine.core.people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
     engine.core.people.start_restore(Wall::EPOCH);
     let people_env = env.with(env.limits.people);
@@ -942,7 +943,7 @@ fn an_application_task_read_omits_empty_or_unrelated_hold_words() {
     ] {
         let (mut engine, env) = retained_fixture();
         // New holds reject empty words, but a retained live row can carry them.
-        let mut row = engine.core().tasks.task(HOLD_TASK).expect("live task fixture").clone();
+        let mut row = test_access::core(&engine).tasks.task(HOLD_TASK).expect("live task fixture").clone();
         let expected = match &held {
             Some((why, _)) => Some(*why),
             None => None,
@@ -953,7 +954,7 @@ fn an_application_task_read_omits_empty_or_unrelated_hold_words() {
             row.held_since = Some(row.phase_since);
             row.revisions.hold = 1;
         }
-        let ledger = *engine.core().tasks.funding(row.funder).expect("fixture task's period");
+        let ledger = *test_access::core(&engine).tasks.funding(row.funder).expect("fixture task's period");
         fixtures::restore(&mut engine.core, &env.limits, Box::new([row]));
         for event in [
             tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) },
@@ -976,8 +977,8 @@ fn an_application_task_page_carries_each_holds_words() {
     use crate::documents::{PhaseClass, QueryOrder, TaskQuery};
     const ACCOUNT_TASK: u64 = 2;
     let (mut engine, env) = retained_fixture();
-    let funder = engine.core().tasks.task(HOLD_TASK).expect("fixture task").funder;
-    let account = super::new_row(engine.core(), ACCOUNT_TASK, funder, None);
+    let funder = test_access::core(&engine).tasks.task(HOLD_TASK).expect("fixture task").funder;
+    let account = super::new_row(test_access::core(&engine), ACCOUNT_TASK, funder, None);
     fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(HOLD_PERSON), Box::new([account]));
     hold_task(&mut engine, &env, HOLD_TASK, tasks::Hold::Waited, wait_source(WAIT_WORDS));
     hold_task(&mut engine, &env, ACCOUNT_TASK, tasks::Hold::Effects, account_source(ACCOUNT_WORDS));

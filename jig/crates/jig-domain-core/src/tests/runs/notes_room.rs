@@ -2,6 +2,7 @@
 use crate::engine::application;
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
+use crate::test_access;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -571,8 +572,8 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
             panic!("made due without starting a load: {load:?}");
         }
     }
-    assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
-    assert!(engine.core().contexts.is_empty(), "the waiting decision does not prepare again");
+    assert_eq!(test_access::core(&engine).tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
+    assert!(test_access::core(&engine).contexts.is_empty(), "the waiting decision does not prepare again");
     drop(finish_decision(&mut engine.core, &env));
     let _header = engine.core.decision_header(false);
     settle_fleet(&mut engine.core.fleet, &env.with(env.limits.fleet));
@@ -588,8 +589,11 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
 
     out.clear();
     engine::fire(&mut engine, &env, Timer::Activate, &mut out);
-    assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert_eq!(engine.core().contexts.len(), 1);
+    assert_eq!(
+        test_access::core(&engine).tasks.task(FIRST).unwrap().phase,
+        tasks::Phase::Active(tasks::Active::Preparing)
+    );
+    assert_eq!(test_access::core(&engine).contexts.len(), 1);
     assert_ne!(due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
 }
 
@@ -661,8 +665,8 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     for n in 1..limits.load_slots {
         fixture_window(&mut engine.core, u64::from(n) + 100, (1, 1));
     }
-    assert!(!engine.core().loads.room(&limits));
-    assert_eq!(engine.core().note_flights(), 0);
+    assert!(!test_access::core(&engine).loads.room(&limits));
+    assert_eq!(test_access::core(&engine).note_flights(), 0);
     engine::step(
         &mut engine,
         &env,
@@ -676,8 +680,8 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
         &mut out,
     );
     assert!(out.is_empty(), "the store, not the engine, issues the continuation");
-    assert!(!engine.core().loads.room(&limits), "the nonterminal page keeps its slot");
-    assert_eq!(engine.core().note_flights(), 0);
+    assert!(!test_access::core(&engine).loads.room(&limits), "the nonterminal page keeps its slot");
+    assert_eq!(test_access::core(&engine).note_flights(), 0);
     engine::step(
         &mut engine,
         &env,
@@ -687,7 +691,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
         }),
         &mut out,
     );
-    assert!(!loads::awaited(engine.core(), token), "the final page retires the window's token");
+    assert!(!loads::awaited(test_access::core(&engine), token), "the final page retires the window's token");
     let mut notes_page = None;
     for request in &out {
         if let Request::Held(Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Notes(_) })) =
@@ -698,13 +702,13 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
     }
     let notes_page = notes_page.expect("notes take the freed slot in the same decision");
     assert_ne!(notes_page, token);
-    assert!(!engine.core().loads.room(&limits), "notes now hold the last slot");
-    assert!(engine.core().note_flights() > 0, "all three turns reached the brief");
-    let window = engine.core().transcripts.get(&FIRST).unwrap();
+    assert!(!test_access::core(&engine).loads.room(&limits), "notes now hold the last slot");
+    assert!(test_access::core(&engine).note_flights() > 0, "all three turns reached the brief");
+    let window = test_access::core(&engine).transcripts.get(&FIRST).unwrap();
     assert!(window.loaded);
     assert_eq!(window.turns.len(), 3);
     let rendered = read_brief_part(
-        engine.core(),
+        test_access::core(&engine),
         BriefTextLimits { parts: 1, read_bytes: 256, brief_bytes: 256 },
         FIRST,
         BriefPart::TranscriptTail,
@@ -717,7 +721,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
         next = load(&out);
     }
     assert!(next.is_none());
-    assert!(engine.core().loads.room(&limits), "the last notes page returns the slot");
+    assert!(test_access::core(&engine).loads.room(&limits), "the last notes page returns the slot");
 }
 
 fn turn(number: u32) -> TranscriptRow {

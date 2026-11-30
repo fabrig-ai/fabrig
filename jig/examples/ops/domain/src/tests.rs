@@ -751,7 +751,7 @@ fn an_unencodable_charter_ends_the_claimed_attempt_as_invalid() {
         }
     }
     settle(&mut domain, &env);
-    let row = domain.engine.core().tasks.task(1).expect("claimed chat");
+    let row = test_access::core(&domain.engine).tasks.task(1).expect("claimed chat");
     assert!(row.attempt > 0, "a charter encoding error does not refuse the preparation");
     assert_eq!(row.tries.invalid, 1);
     assert_eq!(row.refusals, 0);
@@ -1010,9 +1010,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     const ONCE: usize = 1;
     let (mut domain, mut env, assignment) = started_chat();
     let kind = tasks::SubscriptionKind::Timer { at: Wall::from_nanos(DUE), period: None };
-    let subscribe = domain
-        .engine
-        .core()
+    let subscribe = test_access::core(&domain.engine)
         .run_act(
             core::CallKey { task: CHAT, attempt: assignment.attempt.raw(), completion: 1, position: 0 },
             ReplyTo::new(Token::new(77)),
@@ -1023,7 +1021,7 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     step(&mut domain, &env, Event::Engine(core::Event::Hosting(subscribe)));
     settle(&mut domain, &env);
     let mut subscription = None;
-    let chat = domain.engine.core().tasks.task(CHAT).expect("live chat");
+    let chat = test_access::core(&domain.engine).tasks.task(CHAT).expect("live chat");
     for sub in &chat.subscriptions {
         if sub.kind == kind {
             assert!(subscription.replace(sub.number).is_none(), "one timer");
@@ -1034,15 +1032,19 @@ fn a_new_task_timer_stays_due_at_the_watermark() {
     env.wall = Wall::from_nanos(DUE);
     let mut commits = fill_to_watermark(&mut domain, &env);
     crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Tasks));
-    assert_eq!(domain.engine.core().tasks.next_deadline(), Some(Time::from_nanos(DUE)), "refusal leaves the timer due");
+    assert_eq!(
+        test_access::core(&domain.engine).tasks.next_deadline(),
+        Some(Time::from_nanos(DUE)),
+        "refusal leaves the timer due"
+    );
     assert!(take(&mut domain, &env).is_empty(), "a refused timer changes nothing");
     while let Some(number) = commits.pop() {
         step(&mut domain, &env, Event::Store(Store::Committed { number, fill: 0 }));
     }
     settle(&mut domain, &env);
     crate::fire(&mut domain, &env, crate::Timer::Core(core::Timer::Tasks));
-    assert_eq!(domain.engine.core().tasks.next_deadline(), None);
-    let task = domain.engine.core().tasks.task(CHAT).expect("chat remains live");
+    assert_eq!(test_access::core(&domain.engine).tasks.next_deadline(), None);
+    let task = test_access::core(&domain.engine).tasks.task(CHAT).expect("chat remains live");
     let mut fired = 0;
     for word in &task.inbox {
         if let tasks::MessageKind::Timer { subscription: fired_subscription } = word.kind

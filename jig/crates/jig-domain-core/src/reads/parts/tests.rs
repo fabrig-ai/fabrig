@@ -2,6 +2,7 @@
 
 use crate::engine::{self, Engine, Event, Peer, Request, application, party, store};
 use crate::reads::{ApplicationFacts, Position, Read, Reader, Row, Scope, row_key};
+use crate::test_access;
 use crate::tests::{core_with_limits, fixtures, inbox_kind, limits, new_row, send_task, stored_row};
 use crate::{Record, documents};
 use jig_domain_contract::{
@@ -94,7 +95,7 @@ fn request(engine: &mut Engine, env: &Env<crate::Limits>, read: Read) -> Queue<R
 }
 
 fn query(engine: &mut Engine, env: &Env<crate::Limits>) -> Queue<Request> {
-    let parent = engine.core().tasks.task(PARENT).expect("parent task");
+    let parent = test_access::core(engine).tasks.task(PARENT).expect("parent task");
     let phase = match &parent.phase {
         tasks::Phase::Waiting => documents::PhaseClass::Waiting,
         tasks::Phase::Active(_) => documents::PhaseClass::Working,
@@ -102,7 +103,7 @@ fn query(engine: &mut Engine, env: &Env<crate::Limits>) -> Queue<Request> {
             panic!("a live fixture parent: {other:?}");
         }
     };
-    let kind = engine.core().part_kinds[0];
+    let kind = test_access::core(engine).part_kinds[0];
     request(
         engine,
         env,
@@ -188,8 +189,8 @@ fn row_facts(ask: &PartsAsk) -> &parts::TaskFacts {
 }
 
 fn live_line(engine: &Engine, env: &Env<crate::Limits>, number: u64) -> parts::TaskLine {
-    let row = engine.core().tasks.task(number).expect("live delegate");
-    documents::task_line(engine.core(), &env.limits, PARTY, row, None).expect("party's line")
+    let row = test_access::core(engine).tasks.task(number).expect("live delegate");
+    documents::task_line(test_access::core(engine), &env.limits, PARTY, row, None).expect("party's line")
 }
 
 #[test]
@@ -207,8 +208,8 @@ fn gathering_parts_keep_ordered_live_retained_and_summary_lines() {
         live_line(&engine, &env, SECOND),
         live_line(&engine, &env, FIRST),
         live_line(&engine, &env, UNTRACKED),
-        documents::task_line_from_summary(engine.core(), &env.limits, PARTY, &summary).unwrap(),
-        documents::task_line(engine.core(), &env.limits, PARTY, &older, first_page.ended_read).unwrap(),
+        documents::task_line_from_summary(test_access::core(&engine), &env.limits, PARTY, &summary).unwrap(),
+        documents::task_line(test_access::core(&engine), &env.limits, PARTY, &older, first_page.ended_read).unwrap(),
     ];
     let out = query(&mut engine, &env);
     let out = load_page(&mut engine, &env, out, first_page, next);

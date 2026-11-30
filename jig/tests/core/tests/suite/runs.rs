@@ -2,6 +2,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Hosting;
+use jig_domain_core::test_access;
 use jig_domain_link::{Form, Hello, Scheme};
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_tasks as tasks;
@@ -195,13 +196,14 @@ fn a_large_tool_turn_keeps_its_place_between_other_texts() {
     );
 }
 
-fn transcript_core(window: (u64, u32)) -> core::Core {
+fn transcript_engine(window: (u64, u32)) -> core::engine::Engine {
     let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(105).core;
-    let mut core = jig_test_profile::new_core(config, &limits).expect("fixture core configuration");
+    let mut engine = jig_test_profile::new_engine(config, &limits).expect("fixture core configuration");
+    let core = test_access::core_mut(&mut engine);
     core.begin_transcript(1, 3, None);
     core.transcripts.get_mut(&1).expect("begun transcript").window = Some(window);
-    core
+    engine
 }
 
 fn stored_turn(attempt: u64, turn: u32, body: &[u8]) -> core::TurnRecord {
@@ -218,12 +220,13 @@ fn stored_turn(attempt: u64, turn: u32, body: &[u8]) -> core::TurnRecord {
 }
 
 fn loaded_transcript_pages_reject_repeated_and_reversed_turns() {
-    let mut core = transcript_core((2, 2));
+    let mut engine = transcript_engine((2, 2));
+    let core = test_access::core_mut(&mut engine);
     assert!(!core.append_transcript(1, stored_turn(2, 1, b"before window"), None));
     assert!(core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(1, 2, b"old"), None));
-    assert_eq!(core.transcripts.get(&1).expect("loaded transcript").bytes, 8);
+    assert_eq!(test_access::core(&engine).transcripts.get(&1).expect("loaded transcript").bytes, 8);
 }
 
 fn a_chat_resumed_after_a_compaction_is_sent_only_its_window() {
@@ -253,11 +256,12 @@ fn a_window_past_the_resume_limit_starts_fresh_with_its_tail() {
     let fresh = world.assigned.as_ref().expect("fresh chat");
     assert!(!fresh.run.policy.resume);
     assert!(fresh.transcript.is_empty());
-    let mut core = transcript_core((2, 2));
+    let mut engine = transcript_engine((2, 2));
+    let core = test_access::core_mut(&mut engine);
     assert!(core.append_transcript(1, stored_turn(2, 2, &[b'b'; 200]), Some(Box::from(&[b'b'; 200][..]))));
     assert!(core.append_transcript(1, stored_turn(3, 1, &[b'c'; 100]), Some(Box::from(&[b'c'; 100][..]))));
     let tail = core::read_brief_part(
-        &core,
+        test_access::core(&engine),
         core::BriefTextLimits { parts: 2, read_bytes: 128, brief_bytes: 256 },
         1,
         core::BriefPart::TranscriptTail,

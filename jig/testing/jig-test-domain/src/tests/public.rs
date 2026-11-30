@@ -174,7 +174,7 @@ fn a_read_waits_for_newer_commits_before_its_completing_step() {
     let core::Write::Save(header) = test_access::core_mut(&mut domain.engine).counters.commit_header() else {
         panic!("one deployment header")
     };
-    let number = domain.engine.core().counters.deployment().commits;
+    let number = test_access::core(&domain.engine).counters.deployment().commits;
     let mut decision = domain.journal.decide();
     let saved = Write::Save(Record::Core(header));
     decision.push_write(saved.clone());

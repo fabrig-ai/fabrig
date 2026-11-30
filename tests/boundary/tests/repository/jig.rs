@@ -10,13 +10,17 @@ fn the_kit_inherits_from_the_workspace_manifest_above_it() {
 
 #[test]
 fn production_manifests_do_not_link_core_children() {
-    let root = workspace();
-    repository::children::production_manifests_do_not_link_core_children(&root.join("jig"));
+    repository::children::production_manifests_do_not_link_core_children(&workspace());
 }
 
 #[test]
 fn production_manifests_do_not_enable_test_access() {
     repository::test_access::production_manifests_do_not_enable_test_access(&workspace());
+}
+
+#[test]
+fn production_source_does_not_read_through_engine_core() {
+    repository::test_access::production_source_does_not_read_through_engine_core(&workspace());
 }
 
 #[test]

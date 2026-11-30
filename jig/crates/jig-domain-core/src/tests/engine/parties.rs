@@ -1,6 +1,7 @@
 //! The parties' port and public read continuations (jig/docs/design/domain/engine/peers.md, 1 and 6).
 
 use super::{Engine, Event, Request, engine, environment, fixtures, fresh_engine, sign_in};
+use crate::test_access;
 use crate::{Limits, PublicAnswer, PublicDocument, PublicRead, WatchRefusal, documents, reads};
 use engine::{Class, Peer, Resume, party};
 use jig_domain_contract::ops::{Act, Actor, Op};
@@ -234,7 +235,7 @@ fn milestone_parts_carry_the_held_and_ended_delegate_facts() {
     use jig_domain_tasks as tasks;
     use skein_lib::List;
     let (mut engine, env, ended) = milestone_with_delegates();
-    let phase = match &engine.core().tasks.task(MILESTONE).unwrap().phase {
+    let phase = match &test_access::core(&engine).tasks.task(MILESTONE).unwrap().phase {
         tasks::Phase::Waiting => documents::PhaseClass::Waiting,
         tasks::Phase::Active(_) => documents::PhaseClass::Working,
         other @ (tasks::Phase::Closing(_) | tasks::Phase::Held { .. } | tasks::Phase::Ended(_)) => {

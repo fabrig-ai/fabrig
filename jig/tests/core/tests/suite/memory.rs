@@ -3,6 +3,7 @@ use jig_core_world::world::Setup;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit};
+use jig_domain_core::test_access;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -38,7 +39,7 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
         let mut requests = skein_lib::Queue::uncapped();
         meter.start();
         engine::step(&mut engine, &env, input, &mut requests);
-        assert!(engine.core().start_opened());
+        assert!(test_access::core(&engine).start_opened());
         let measured = meter.end();
         drop(requests);
         let held = meter.check(measured, bound, &limits.engine);

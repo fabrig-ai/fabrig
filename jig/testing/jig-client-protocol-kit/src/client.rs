@@ -1,5 +1,6 @@
 //! The application-held client against the real engine over native HTTP bytes.
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core::test_access;
 mod accounts;
 mod facts;
 mod operations;
@@ -501,7 +502,7 @@ impl Story {
                 jig_test_domain::Record::Core(core::Record::People(people::Stored::SignIn {
                     number, person, ..
                 })) if *person == fixtures::FIRST_OWNER
-                    && world.domain.engine().core().people.person(*number, now, wall) == Some(*person) =>
+                    && test_access::core(world.domain.engine()).people.person(*number, now, wall) == Some(*person) =>
                 {
                     Some(*number)
                 }

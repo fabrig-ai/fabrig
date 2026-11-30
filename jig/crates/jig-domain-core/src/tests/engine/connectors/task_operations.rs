@@ -4,6 +4,7 @@ use super::*;
 use crate::engine::Class;
 use crate::engine::Peer;
 use crate::engine::host::Down;
+use crate::test_access;
 use crate::tests::{new_row, send_task, tree_core_with_write_hold};
 use jig_domain_link::LinkDown;
 
@@ -47,7 +48,11 @@ fn same_operation(
     engine::step(port, env, input, &mut out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected), hash.hash_one(&out), "{expected:?} differs from {out:?}");
-    assert_eq!(hash.hash_one(direct.core()), hash.hash_one(port.core()), "same core state after the operation");
+    assert_eq!(
+        hash.hash_one(test_access::core(direct)),
+        hash.hash_one(test_access::core(port)),
+        "same core state after the operation"
+    );
     out
 }
 
@@ -78,7 +83,8 @@ fn hold(source: Option<Box<ops::HoldSource>>) {
         Up::Resources(resources::Up::Hold { fence: None, task, why, source: source.clone() }),
         true,
     );
-    let tasks::Phase::Held { why: held, source: kept, .. } = &port.core().tasks.task(task).unwrap().phase else {
+    let tasks::Phase::Held { why: held, source: kept, .. } = &test_access::core(&port).tasks.task(task).unwrap().phase
+    else {
         panic!("the running task was held");
     };
     assert_eq!((*held, kept), (why, &source));
@@ -147,7 +153,7 @@ fn writer_and_retained() {
             }),
             false,
         ));
-        let writer = port.core().tasks.writer(&resource).expect("writer reserved");
+        let writer = test_access::core(&port).tasks.writer(&resource).expect("writer reserved");
         assert_eq!(writer.writer, resources::Writer::Effect { entry: ENTRY });
         assert_eq!(*kept.get_or_insert(writer.number), writer.number, "taking the same slot again is idempotent");
     }
@@ -161,7 +167,7 @@ fn writer_and_retained() {
             Up::Resources(resources::Up::WriterFreed { resource: resource.clone(), entry }),
             false,
         ));
-        let slot = port.core().tasks.writer(&resource);
+        let slot = test_access::core(&port).tasks.writer(&resource);
         if freed {
             assert!(slot.is_none());
         } else {
@@ -194,9 +200,9 @@ fn writer_and_retained() {
         Up::Resources(resources::Up::Retained { task: CHILD, root: ROOT, holding: holding.clone() }),
         false,
     ));
-    assert!(port.core().tasks.task(CHILD).unwrap().holdings.is_empty());
-    assert_eq!(port.core().tasks.task(ROOT).unwrap().holdings.as_ref(), [holding]);
-    assert_eq!(port.core().tasks.holder(&resource), Some(ROOT));
+    assert!(test_access::core(&port).tasks.task(CHILD).unwrap().holdings.is_empty());
+    assert_eq!(test_access::core(&port).tasks.task(ROOT).unwrap().holdings.as_ref(), [holding]);
+    assert_eq!(test_access::core(&port).tasks.holder(&resource), Some(ROOT));
 }
 
 fn interests_and_notice() {
@@ -226,7 +232,7 @@ fn interests_and_notice() {
         Some(topics::Ask::Subscribed { request: OWNER, key: CALL, subscription: SUBSCRIPTION, topic: TOPIC }),
         &crate::CallPart::Subscribed { subscription: SUBSCRIPTION },
     );
-    assert_eq!(port.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    assert_eq!(test_access::core(&port).tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
     let word = ops::Word {
         number: 47, // Already numbered; it must not take the engine's next message number.
         from: ops::Party::Task(TASK),
@@ -245,7 +251,7 @@ fn interests_and_notice() {
         Up::Topics(topics::Up::Notice { task: TASK, word: word.clone() }),
         true,
     ));
-    let row = port.core().tasks.task(TASK).unwrap();
+    let row = test_access::core(&port).tasks.task(TASK).unwrap();
     assert_eq!(row.last_message, word.number);
     assert_eq!(row.inbox.last(), Some(&word));
     let reply = || ReplyTo::new(Token::new(88));
@@ -258,7 +264,7 @@ fn interests_and_notice() {
         Up::Topics(topics::Up::Unsubscribe { reply: reply(), task: TASK, subscription: SUBSCRIPTION }),
         true,
     ));
-    assert!(port.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+    assert!(test_access::core(&port).tasks.task(TASK).unwrap().subscriptions.is_empty());
 }
 
 fn hold_notices(out: &Queue<Request>) -> impl Iterator<Item = (Connector, &resources::Ask)> {
@@ -362,7 +368,7 @@ fn hold_world() -> (Engine, Env<Limits>) {
 fn take_recipe_hold() -> (Engine, Env<Limits>, resources::Name, Queue<Request>) {
     let (mut engine, env) = hold_world();
     let resource = report_write(&mut engine, &env, DECLARED);
-    let mut member = task_with_work(engine.core(), ROOT);
+    let mut member = task_with_work(test_access::core(&engine), ROOT);
     member.holdings = Box::new([write(resource.clone())]);
     let out = make_task(&mut engine, &env, member);
     (engine, env, resource, out)
@@ -409,7 +415,7 @@ fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
     }
     let out = cancel_task(&mut engine, &env, ROOT);
     assert_hold_notices(&out, &[(DECLARER, resources::Ask::HoldReleased { task: ROOT, resource })]);
-    assert!(engine.core().tasks.task(ROOT).is_none());
+    assert!(test_access::core(&engine).tasks.task(ROOT).is_none());
 }
 
 fn cancel_task(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Request> {
@@ -476,7 +482,7 @@ fn an_entryless_hold_tells_its_holders_recipe_and_executor() {
         tasks::Event::Resource { name: pool.clone(), hold: tasks::HoldKind::Pooled { taken: tasks::Taken::Waits } },
     );
     send_task(&mut engine.core, &env.limits, tasks::Event::Slots { pool: pool.clone(), slots: 1 });
-    let mut member = task_with_work(engine.core(), ROOT);
+    let mut member = task_with_work(test_access::core(&engine), ROOT);
     member.holdings = Box::new([tasks::Holding::Slot { pool: pool.clone(), kind: SLOT_KIND }]);
     let out = make_task(&mut engine, &env, member);
     let mut notices = hold_notices(&out);
@@ -492,7 +498,7 @@ fn an_entryless_hold_tells_its_holders_recipe_and_executor() {
 fn a_recipe_move_tells_the_holder_connector_once() {
     const MOVED_REVISION: u64 = 2;
     let (mut engine, env) = hold_world();
-    let mut member = task_with_work(engine.core(), ROOT);
+    let mut member = task_with_work(test_access::core(&engine), ROOT);
     member.holdings = Box::new([
         write(report_write(&mut engine, &env, DECLARED)),
         write(report_write(&mut engine, &env, SECOND_HOLD)),
@@ -526,7 +532,7 @@ fn a_phase_move_reaches_the_resource_connector_once() {
         Event::Connector(DECLARER, Up::Resources(resources::Up::Hold { fence: None, task: ROOT, why, source: None })),
         &mut out,
     );
-    let context = engine.core().tasks.task_context(ROOT).expect("held task");
+    let context = test_access::core(&engine).tasks.task_context(ROOT).expect("held task");
     assert_eq!(context.phase, ops::Phase::Held { was: ops::Was::Active(ops::Active::Due), why, source: None });
     assert_hold_notices(&out, &[(DECLARER, resources::Ask::HolderMoved { task: ROOT, context })]);
 }
@@ -534,7 +540,7 @@ fn a_phase_move_reaches_the_resource_connector_once() {
 #[test]
 fn a_writer_without_a_hold_has_no_context_outside_restoration() {
     let (mut engine, env, resource, _) = take_recipe_hold();
-    let mut child = new_row(engine.core(), CHILD, tasks::Funder::Task(ROOT), None);
+    let mut child = new_row(test_access::core(&engine), CHILD, tasks::Funder::Task(ROOT), None);
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Task(ROOT), Box::new([child]));
     let mut out = Queue::uncapped();
@@ -569,9 +575,9 @@ fn a_writer_without_a_hold_has_no_context_outside_restoration() {
 fn waiting_claim() -> (Engine, Env<Limits>, resources::Name, Queue<Request>) {
     let (mut engine, env) = hold_world();
     let resource = report_write(&mut engine, &env, DECLARED);
-    let prerequisite = new_row(engine.core(), ROOT, PERIOD, None);
+    let prerequisite = new_row(test_access::core(&engine), ROOT, PERIOD, None);
     drop(make_task(&mut engine, &env, prerequisite));
-    let mut waiting = task_with_work(engine.core(), CHILD);
+    let mut waiting = task_with_work(test_access::core(&engine), CHILD);
     waiting.dependencies = Box::new([ROOT]);
     waiting.holdings = Box::new([write(resource.clone())]);
     let out = make_task(&mut engine, &env, waiting);
@@ -679,7 +685,10 @@ fn a_busy_effect_writer_is_refused_and_can_retry_after_the_slot_is_freed() {
         }
     }
     assert!(refused, "the busy take must say why");
-    assert_eq!(engine.core().tasks.writer(&resource).unwrap().writer, resources::Writer::Effect { entry: ENTRY });
+    assert_eq!(
+        test_access::core(&engine).tasks.writer(&resource).unwrap().writer,
+        resources::Writer::Effect { entry: ENTRY }
+    );
     let mut out = Queue::uncapped();
     engine::step(
         &mut engine,
@@ -700,5 +709,8 @@ fn a_busy_effect_writer_is_refused_and_can_retry_after_the_slot_is_freed() {
             },
         )],
     );
-    assert_eq!(engine.core().tasks.writer(&resource).unwrap().writer, resources::Writer::Effect { entry: WAITING });
+    assert_eq!(
+        test_access::core(&engine).tasks.writer(&resource).unwrap().writer,
+        resources::Writer::Effect { entry: WAITING }
+    );
 }

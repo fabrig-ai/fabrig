@@ -7,6 +7,7 @@ use crate::engine::{
     Engine, Event, Peer, Request,
     host::{AdmissionDetail, AdmissionRefusal, Assemble, Assembled, CallCheck, Decoded, Down, Hosting},
 };
+use crate::test_access;
 use crate::tests::{self, fixtures::CurrentFixtures};
 use crate::{CallPart, Core, CoreRecord, Limits, Record, ToolFamilies, ToolFamily, ToolKind, Write};
 use jig_domain_authority as authority;
@@ -21,7 +22,7 @@ use skein_lib::{Env, List, ReplyTo, Token, Wall};
 #[test]
 fn a_current_fleet_attempt_without_its_proof_drops_the_call() {
     let (mut engine, env, attempt) = assigned();
-    assert!(engine.core().fleet.owns_attempt(FIRST.0, RUN, attempt));
+    assert!(test_access::core(&engine).fleet.owns_attempt(FIRST.0, RUN, attempt));
     assert!(engine.core.proofs.remove(&RUN.raw()).is_some());
     assert_refused(&mut engine, &env, attempt, b"n1", Some(terminal(true, b"invalid call")));
 }
@@ -33,7 +34,7 @@ fn a_staged_call_with_fleet_room_but_no_record_room_is_busy() {
     for index in 0..engine.core.call_parts.capacity() {
         engine.core.call_parts.insert(crate::CallKey { position: index + 1, ..key }, CallPart::Unavailable).unwrap();
     }
-    assert_eq!(engine.core().fleet.calls(), 0);
+    assert_eq!(test_access::core(&engine).fleet.calls(), 0);
     let name = b"n1";
     let out = host(&mut engine, &env, FIRST, staged(attempt, name)).into_boxed();
     let [
@@ -191,7 +192,7 @@ fn a_staged_tool_refusal_names_the_first_ungranted_family() {
 #[test]
 fn an_out_of_scope_note_is_refused_before_take_up() {
     let (mut engine, env, attempt) = assigned();
-    let project = engine.core().tasks.task(RUN.raw()).unwrap().project;
+    let project = test_access::core(&engine).tasks.task(RUN.raw()).unwrap().project;
     let scope = notes::Scope::Project { project: project + 1 };
     let why = refuse(&mut engine, &env, attempt, CallCheck::Note(scope.clone()));
     assert_eq!(why.detail, AdmissionDetail::Note(scope));
@@ -299,7 +300,7 @@ fn an_unsupported_llm_choice_names_its_charter_and_fault() {
 fn a_delegation_refusal_names_the_role_and_its_ceiling() {
     let (mut engine, env, attempt) = assigned();
     let role = authority::Executor::Role(u32::MAX);
-    let context = engine.core().tasks.delegation(RUN.raw()).unwrap();
+    let context = test_access::core(&engine).tasks.delegation(RUN.raw()).unwrap();
     let member = authority::Delegate {
         executor: role,
         authority: crate::translate::tasks_authority(&context.authority),
@@ -380,7 +381,7 @@ fn a_fresh_delegation_denial_names_executors_without_recording_them() {
             ),
         ])),
     };
-    let act = engine.core().run_act(key, ReplyTo::new(reply), op, None).unwrap();
+    let act = test_access::core(&engine).run_act(key, ReplyTo::new(reply), op, None).unwrap();
     let mut out = step(&mut engine, &env, Event::Hosting(act));
     let Some(Request::Write(Write::Save(Record::Core(CoreRecord::Call(row))))) = out.pop() else {
         panic!("save the decision before its render request: {out:?}");
