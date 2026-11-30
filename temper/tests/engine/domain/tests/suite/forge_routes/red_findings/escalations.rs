@@ -2,7 +2,7 @@
 use super::*;
 use forge_top::{self as forge, settings as s};
 
-const CALL: &str = r#"{"act":"escalate","numbers":[4,5],"question":"Two tests broke in temper. Repair them?","context":"Both fail since S7 landed.","choices":["A repair goal","Backlog them"],"noun":"reds","phrase":"in temper","repair":0,"because":"decision"}"#;
+pub(super) const CALL: &str = r#"{"act":"escalate","numbers":[4,5],"question":"Two tests broke in temper. Repair them?","context":"Both fail since S7 landed.","choices":["A repair goal","Backlog them"],"noun":"reds","phrase":"in temper","repair":0,"because":"decision"}"#;
 const SPEC: &str = "Two tests broke in temper. Repair them?\n\nBoth fail since S7 landed.\n\nChoice: A repair goal (recommended)\nChoice: Backlog them\nFindings: 2/4 2/5\nGroup: reds · in temper";
 
 fn question(world: &mut World, by: &engine::Assignment, name: u64, input: &str) -> (u64, engine::CallAnswer) {
@@ -10,12 +10,12 @@ fn question(world: &mut World, by: &engine::Assignment, name: u64, input: &str) 
     let Ok(forge::FindingDone::Escalated(task)) = reply(&answer).result else { panic!("{answer:?}") };
     (task, answer)
 }
-fn reply(answer: &engine::CallAnswer) -> &forge::FindingReply {
+pub(super) fn reply(answer: &engine::CallAnswer) -> &forge::FindingReply {
     let engine::CallAnswer::Finding(answer) = answer else { panic!("finding answer") };
     let engine::FindingToolAnswer::Write(reply) = answer.as_ref() else { panic!("finding write") };
     reply
 }
-fn finding_call(world: &mut World, by: &engine::Assignment, name: u64, input: &str) -> engine::CallAnswer {
+pub(super) fn finding_call(world: &mut World, by: &engine::Assignment, name: u64, input: &str) -> engine::CallAnswer {
     world.scripted_call(by, name, repairs::call(by, input).tool)
 }
 fn escalation(world: &World, number: u64) -> Option<&forge::Escalation> {
@@ -25,7 +25,7 @@ fn escalation(world: &World, number: u64) -> Option<&forge::Escalation> {
     let forge::Stored::Escalation(row) = row.as_ref() else { panic!("escalation row") };
     Some(row)
 }
-fn report(world: &mut World, number: u64, words: &[u8], key: u8) {
+pub(super) fn report(world: &mut World, number: u64, words: &[u8], key: u8) {
     let project = task(world, number).project;
     let revision = task(world, number).revisions.person;
     act(
@@ -265,7 +265,7 @@ fn assert_unauthorized(world: &mut World, triager: &engine::Assignment, call: u6
     );
 }
 
-fn areas(triager: s::AreaOwner) -> s::Value {
+pub(super) fn areas(triager: s::AreaOwner) -> s::Value {
     s::Value::ProjectAreas(s::ProjectAreas {
         areas: Box::new([
             s::Area { name: b"tests".as_slice().into(), words: b"Test failures".as_slice().into(), owner: triager },

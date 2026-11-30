@@ -499,6 +499,7 @@ pub struct FindingAnswer {
     pub body: Box<[u8]>,
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
+    pub outlook: Box<[u8]>,
 }
 impl Finding {
     #[must_use]

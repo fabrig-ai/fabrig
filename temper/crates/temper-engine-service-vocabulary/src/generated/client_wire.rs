@@ -834,7 +834,7 @@ pub fn blamed_landing_to_record(value: &temper_engine_domain_forge::BlamedLandin
 }
 
 pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswer, context: &crate::family::Context<'_>) -> Result<temper_client_protocol_wire::v1::FindingDetail, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003 } = value;
+    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003, outlook: field_000004 } = value;
     Ok(temper_client_protocol_wire::v1::FindingDetail {
         row: finding_row_to_record(field_000000),
         body: field_000001.clone(),
@@ -845,7 +845,8 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
                 Some(converted)
             }
             None => None,
-        }
+        },
+        outlook: field_000004.clone()
     })
 }
 

@@ -625,6 +625,7 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 domain.forge.commit_escalation(&env.limits.forge, row, &mut out);
                 forge_route::outputs(domain, env, decision, &mut out);
             }
+            Work::RecordFindingDecision(row) => findings::record_decision(domain, env, decision, row),
             Work::RepairFindings { goal, writes, answered } => {
                 assert!(domain.engine.core().tasks.task(goal).is_some(), "a preflighted repair goal was made");
                 if let Some(task) = answered {

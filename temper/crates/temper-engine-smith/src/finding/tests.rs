@@ -279,11 +279,29 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
             body: "reproduce é".as_bytes().into(),
             filer: f::Filer::Task(2),
             blame: None,
+            outlook: Box::new([]),
         }),
     })));
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
 }
+#[test]
+fn finding_show_separates_the_body_and_outlook() {
+    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+        project: 3,
+        number: 12,
+        finding: Some(f::FindingAnswer {
+            row: row(12),
+            body: b"reproduce".as_slice().into(),
+            filer: f::Filer::Task(2),
+            blame: None,
+            outlook: b"Repair: you decide\nAttempts: 0 of 2".as_slice().into(),
+        }),
+    })));
+    assert!(!shown.error());
+    assert!(shown.text().ends_with(b"\n\nreproduce\n\nRepair: you decide\nAttempts: 0 of 2"));
+}
+
 #[test]
 fn finding_list_prints_a_named_charter_owner_as_written() {
     let owner = f::settings::AreaOwner::CharterNamed(b"triager".as_slice().into());

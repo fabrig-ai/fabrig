@@ -67,6 +67,7 @@ pub(crate) enum Work {
         answered: Option<u64>,
     },
     EscalateFindings(forge::Escalation),
+    RecordFindingDecision(forge::Decided),
     Forge(forge::Event),
     LandingAdmission {
         row: forge::LandingRow,

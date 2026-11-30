@@ -228,6 +228,14 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
 }
 
 impl Domain {
+    #[must_use]
+    pub fn person_away_at(&self, party: u64, project: u32, wall: Wall) -> bool {
+        match self.aways.get(&(party, project)) {
+            Some(row) => row.on_at(wall),
+            None => false,
+        }
+    }
+
     /// Whether an admitted project can write a decision at this wall without erasing a row inside its day.
     #[must_use]
     pub fn decided_room(&self, env: &Env<Limits>, project: u32) -> bool {

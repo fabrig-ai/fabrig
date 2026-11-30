@@ -147,7 +147,7 @@ enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
-record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame }
+record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
 record FindingRepair { more: list 15 u32 words: text 4096 }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
 record Triaged { goal: option u64 }

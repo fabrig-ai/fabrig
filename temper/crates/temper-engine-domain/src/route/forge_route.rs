@@ -984,6 +984,7 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::EngineStore(_)
             | Work::RepairFindings { .. }
             | Work::EscalateFindings(_)
+            | Work::RecordFindingDecision(_)
             | Work::Forge(_)
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)

@@ -7,8 +7,16 @@ pub(crate) use forge::findings::{cut_words, news_words, ownership_words};
 use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
 use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{List, Map, Queue};
+mod class;
 pub(super) mod escalating;
+mod outlook;
 mod repairing;
+
+pub(super) fn record_decision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: forge::Decided) {
+    let mut out = Queue::uncapped();
+    domain.forge.write_decided(&super::environment_forge(env), row, &mut out).expect("room checked in the act");
+    forge_route::outputs(domain, env, decision, &mut out);
+}
 
 pub(crate) fn goal_ended(
     domain: &mut Domain,
@@ -156,10 +164,14 @@ fn permitted(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<()
 fn holds(domain: &Domain, project: u32, number: u32, by: Filer) -> Result<bool, FindingRefusal> {
     let row = domain.forge.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
     let held = holder(domain, project, row.area.as_deref());
-    Ok(match by {
+    Ok(owns(domain, project, by, held))
+}
+
+fn owns(domain: &Domain, project: u32, by: Filer, held: Holder) -> bool {
+    match by {
         Filer::Task(task) => held == Holder::Task(task),
         Filer::Party(party) => mine(domain, project, party, held),
-    })
+    }
 }
 
 /// Trusted root filing entry, also used after a party's membership admission.
@@ -531,10 +543,39 @@ fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
 #[must_use]
 pub fn read(domain: &Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
-    Some(forge::FindingAnswer {
-        row: row.row(holder(domain, project, row.area.as_deref())),
+    let held = holder(domain, project, row.area.as_deref());
+    Some(answer(row, held, Box::new([])))
+}
+
+pub(super) fn read_by(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    number: u32,
+    by: Filer,
+) -> Option<forge::FindingAnswer> {
+    let row = domain.forge.finding(project, number)?;
+    let held = holder(domain, project, row.area.as_deref());
+    let outlook = if owns(domain, project, by, held) && row.kind == forge::FindingKind::Red && row.blame.is_some() {
+        outlook::read(domain, env, by, row)
+    } else {
+        Box::new([])
+    };
+    Some(answer(row, held, outlook))
+}
+
+fn answer(row: &forge::Finding, held: Holder, outlook: Box<[u8]>) -> forge::FindingAnswer {
+    forge::FindingAnswer {
+        row: row.row(held),
         body: row.body.clone(),
         filer: row.filer,
         blame: row.blame.clone(),
-    })
+        outlook,
+    }
+}
+
+fn append(text: &mut List<u8>, words: &[u8]) {
+    for &byte in words {
+        text.push(byte).expect("bounded findings words");
+    }
 }

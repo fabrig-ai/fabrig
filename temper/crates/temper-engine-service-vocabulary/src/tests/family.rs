@@ -4831,12 +4831,14 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
         ] {
             let (row, expected_row) = finding_row_pair();
             let (blame, expected_blame) = finding_blame_pair(strength);
+            let outlook: &[u8] = if strength.is_some() { b"Repair: you decide\nAttempts: 0 of 2" } else { b"" };
             let bytes = family::forge_read(
                 root::ForgeReadAnswer::Finding(Some(Box::new(forge::FindingAnswer {
                     row,
                     body: repeated(b'b', 4096),
                     filer,
                     blame,
+                    outlook: outlook.into(),
                 }))),
                 b"",
                 &w::CEILINGS,
@@ -4852,6 +4854,7 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     body: repeated(b'b', 4096),
                     filer: expected.clone(),
                     blame: expected_blame,
+                    outlook: outlook.into(),
                 }))
             );
         }

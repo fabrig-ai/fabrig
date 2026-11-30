@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xf8, 0xd1, 0xdd, 0xeb, 0x7d, 0x72, 0xb6, 0xf2, 0x14, 0x0a, 0xe7, 0x40, 0x4a, 0xc2, 0x57, 0xeb, 0x17, 0xbc, 0x72,
-    0x30, 0x81, 0x61, 0xae, 0x60, 0xdd, 0x6a, 0x02, 0x67, 0x80, 0x65, 0xf2, 0x37,
+    0xc7, 0xa2, 0x87, 0x86, 0x2d, 0x11, 0x24, 0xf1, 0x85, 0x3f, 0xe2, 0x02, 0xc3, 0x8a, 0xfb, 0x95, 0xad, 0x84, 0xba,
+    0x59, 0x86, 0x41, 0x42, 0x25, 0x51, 0x52, 0x69, 0x7f, 0x8e, 0x56, 0xc4, 0x1e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -96,6 +96,7 @@ pub struct Limits {
     pub blamed_landing_goals: u32,
     pub finding_blame_landings: u32,
     pub finding_detail_body: u32,
+    pub finding_detail_outlook: u32,
     pub finding_repair_more: u32,
     pub finding_repair_words: u32,
     pub finding_blame_act_landing_some: u32,
@@ -484,6 +485,7 @@ pub const CEILINGS: Limits = Limits {
     blamed_landing_goals: 64,
     finding_blame_landings: 256,
     finding_detail_body: 4_096,
+    finding_detail_outlook: 1_024,
     finding_repair_more: 15,
     finding_repair_words: 4_096,
     finding_blame_act_landing_some: 32,
@@ -872,6 +874,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "blamed_landing_goals",
     "finding_blame_landings",
     "finding_detail_body",
+    "finding_detail_outlook",
     "finding_repair_more",
     "finding_repair_words",
     "finding_blame_act_landing_some",
@@ -1264,6 +1267,7 @@ impl Limits {
             self.blamed_landing_goals,
             self.finding_blame_landings,
             self.finding_detail_body,
+            self.finding_detail_outlook,
             self.finding_repair_more,
             self.finding_repair_words,
             self.finding_blame_act_landing_some,
@@ -1657,6 +1661,7 @@ impl Limits {
             blamed_landing_goals: self.blamed_landing_goals.min(most),
             finding_blame_landings: self.finding_blame_landings.min(most),
             finding_detail_body: self.finding_detail_body.min(most),
+            finding_detail_outlook: self.finding_detail_outlook.min(most),
             finding_repair_more: self.finding_repair_more.min(most),
             finding_repair_words: self.finding_repair_words.min(most),
             finding_blame_act_landing_some: self.finding_blame_act_landing_some.min(most),
@@ -2047,6 +2052,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::BLAMED_LANDING_GOALS,
     paths::FINDING_BLAME_LANDINGS,
     paths::FINDING_DETAIL_BODY,
+    paths::FINDING_DETAIL_OUTLOOK,
     paths::FINDING_REPAIR_MORE,
     paths::FINDING_REPAIR_WORDS,
     paths::FINDING_BLAME_ACT_LANDING,
@@ -2752,6 +2758,7 @@ pub mod paths {
     pub const FINDING_DETAIL_BODY: Path = Path::new("FindingDetail.body");
     pub const FINDING_DETAIL_FILER: Path = Path::new("FindingDetail.filer");
     pub const FINDING_DETAIL_BLAME: Path = Path::new("FindingDetail.blame");
+    pub const FINDING_DETAIL_OUTLOOK: Path = Path::new("FindingDetail.outlook");
     pub const FINDING_DETAIL_TAIL: Path = Path::new("FindingDetail (tail)");
     pub const FINDING_REPAIR_MORE: Path = Path::new("FindingRepair.more");
     pub const FINDING_REPAIR_WORDS: Path = Path::new("FindingRepair.words");
@@ -11514,6 +11521,7 @@ pub struct FindingDetail {
     pub body: Box<[u8]>,
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
+    pub outlook: Box<[u8]>,
 }
 
 // Record: FindingDetail.
@@ -11524,11 +11532,12 @@ impl FindingDetail {
         skein_codec::bounds::Node::Named("Filer"),
         skein_codec::bounds::Node::Named("FindingBlame"),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_detail_outlook) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 102;
+    pub const ENCODED_AT_ZERO: u64 = 106;
 }
 
 impl Record for FindingDetail {
@@ -11557,6 +11566,7 @@ impl Record for FindingDetail {
         field::write(field::Text { limit: limits.finding_detail_body.min(CEILINGS.finding_detail_body) }, &self.body, limits, out, paths::FINDING_DETAIL_BODY)?;
         field::write(field::Nested, &self.filer, limits, out, paths::FINDING_DETAIL_FILER)?;
         field::write(field::Optional { item: field::Nested }, &self.blame, limits, out, paths::FINDING_DETAIL_BLAME)?;
+        field::write(field::Text { limit: limits.finding_detail_outlook.min(CEILINGS.finding_detail_outlook) }, &self.outlook, limits, out, paths::FINDING_DETAIL_OUTLOOK)?;
         Ok(())
     }
 
@@ -11566,6 +11576,7 @@ impl Record for FindingDetail {
             body: field::read(field::Text { limit: limits.finding_detail_body.min(CEILINGS.finding_detail_body) }, limits, reader, paths::FINDING_DETAIL_BODY)?,
             filer: field::read(field::Nested, limits, reader, paths::FINDING_DETAIL_FILER)?,
             blame: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_DETAIL_BLAME)?,
+            outlook: field::read(field::Text { limit: limits.finding_detail_outlook.min(CEILINGS.finding_detail_outlook) }, limits, reader, paths::FINDING_DETAIL_OUTLOOK)?,
         })
     }
 }
@@ -12002,7 +12013,7 @@ impl FindingResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 103;
+    pub const ENCODED_AT_ZERO: u64 = 107;
 }
 
 impl Record for FindingResult {
@@ -12057,7 +12068,7 @@ impl FindingAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 105;
+    pub const ENCODED_AT_ZERO: u64 = 109;
 }
 
 impl Record for FindingAnswer {
@@ -40705,6 +40716,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.blamed_landing_goals,
     CEILINGS.finding_blame_landings,
     CEILINGS.finding_detail_body,
+    CEILINGS.finding_detail_outlook,
     CEILINGS.finding_repair_more,
     CEILINGS.finding_repair_words,
     CEILINGS.finding_blame_act_landing_some,

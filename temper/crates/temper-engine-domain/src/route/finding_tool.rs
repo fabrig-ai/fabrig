@@ -93,7 +93,7 @@ pub(crate) fn call(
             return;
         }
         FindingCall::Show { number } => {
-            let finding = findings::read(domain, project, number);
+            let finding = findings::read_by(domain, env, project, number, by);
             host_route::read(
                 domain,
                 to,

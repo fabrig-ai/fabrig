@@ -90,6 +90,7 @@ fn serve(root: &mut f::Harness, call: u32) {
         body: b"Boot twice".as_slice().into(),
         filer: w::Filer::Party(w::HolderParty { number: 8 }),
         blame: None,
+        outlook: Box::new([]),
     };
     let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
     root.serve_readout(
@@ -407,6 +408,7 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
             body: b"Boot twice".as_slice().into(),
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: None,
+            outlook: Box::new([]),
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
@@ -624,6 +626,7 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 body: b"Boot twice".as_slice().into(),
                 filer: w::Filer::Party(w::HolderParty { number: 8 }),
                 blame: blame.clone(),
+                outlook: Box::new([]),
             };
             let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
             root.serve_readout(

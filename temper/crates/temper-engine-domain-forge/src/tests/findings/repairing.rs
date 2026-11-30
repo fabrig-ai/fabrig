@@ -57,7 +57,7 @@ fn repairs_settings_refuse_first_and_admission_returns_unchanged_oldest_findings
 
 #[test]
 #[expect(clippy::disallowed_types, reason = "ordinary test cases collect independent invalid finding pairs")]
-fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_cap() {
+fn repair_refusals_check_kind_state_repository_then_attempts() {
     let first = row(1);
     let second = row(2);
     let mut cases: Vec<(Finding, Finding, &str)> = vec![];
@@ -129,8 +129,13 @@ fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_
         assert_eq!(refusal(&d, &[2]).as_ref(), expected.as_bytes());
         assert_eq!((d.finding(1, 1), d.finding(1, 2)), (Some(&first), Some(&second)), "refusal writes nothing");
     }
-    let live = |goal| FindingRepair {
-        answered: false,
+}
+
+#[test]
+fn repair_cap_counts_distinct_live_goals_but_not_answered_ones() {
+    const CAP: u8 = 2;
+    let live = |goal, answered| FindingRepair {
+        answered,
         goal,
         made: true,
         attempts: 1,
@@ -139,24 +144,22 @@ fn repair_refusals_check_kind_state_repository_attempts_then_distinct_live_goal_
         until: Some(Wall::from_nanos(1)),
         judging: None,
     };
-    let d = fixture(&[
-        first.clone(),
-        second.clone(),
-        Finding { repair: Some(live(30)), ..row(3) },
-        Finding { repair: Some(live(30)), ..row(4) },
-    ]);
+    let mut rows = [
+        Finding { repair: Some(live(30, false)), ..row(1) },
+        Finding { repair: Some(live(30, false)), ..row(2) },
+        Finding { repair: Some(live(40, true)), ..row(3) },
+    ];
     assert!(
-        d.prepare_repair_findings(1, 1, &act(&[2]), Filer::Task(7), &[]).is_ok(),
-        "two findings naming one goal count once, even past the kept deadline"
+        fixture(&rows).check_repair_cap(1, CAP).is_ok(),
+        "two findings naming one goal count once, even past the kept deadline; answered does not count"
     );
-    let mut rows =
-        vec![first, second, Finding { repair: Some(live(30)), ..row(3) }, Finding { repair: Some(live(40)), ..row(4) }];
-    assert_eq!(refusal(&fixture(&rows), &[2]).as_ref(), b"project 1 has its 2 repair goals live: goal 30, goal 40");
-    rows[3].repair.as_mut().expect("repair fixture").until = None;
-    assert!(
-        fixture(&rows).prepare_repair_findings(1, 1, &act(&[2]), Filer::Task(7), &[]).is_ok(),
-        "no deadline no cap"
+    rows[2].repair.as_mut().expect("repair fixture").answered = false;
+    assert_eq!(
+        fixture(&rows).check_repair_cap(1, CAP).expect_err("distinct live goals at cap").words(1, 1, b"").as_ref(),
+        b"project 1 has its 2 repair goals live: goal 30, goal 40"
     );
+    rows[2].repair.as_mut().expect("repair fixture").until = None;
+    assert!(fixture(&rows).check_repair_cap(1, CAP).is_ok(), "no deadline no cap");
 }
 
 #[test]

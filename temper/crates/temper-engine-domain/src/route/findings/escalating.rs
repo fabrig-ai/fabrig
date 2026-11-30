@@ -1,5 +1,5 @@
 //! Make a finding holder's question in the decision that links its findings (domain/escalations.md, 2–3).
-use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, forge, forge_route, tasks};
+use super::{Decision, Domain, Env, Filer, FindingRefusal, Limits, Work, append, class, forge, forge_route, tasks};
 use alloc::boxed::Box;
 use jig_domain_contract::procedures;
 use skein_lib::{Decimal, List, Queue};
@@ -27,6 +27,15 @@ pub(super) fn escalate(
         numbers.push(number).expect("bounded escalation findings");
     }
     domain.forge.check_escalation(project, numbers.as_slice())?;
+    let asked = match (by, act.because) {
+        (Filer::Task(task), forge::Because::Class) => match class::for_task(domain, env, project, task) {
+            Some(judged) if judged.decides() => return Err(class::refusal(project, number, &act.more, true)),
+            Some(judged) if judged.room => Some(judged.row(project, task, env.wall, act.question.clone())),
+            Some(_) | None => None,
+        },
+        (Filer::Task(_), forge::Because::Decision)
+        | (Filer::Party(_), forge::Because::Class | forge::Because::Decision) => None,
+    };
     let culprit = person_address(culprit(&domain.forge, project, numbers.as_slice()));
     let fallback = match by {
         Filer::Task(task) => person_address(crate::route::decided::person(domain, task)),
@@ -63,6 +72,9 @@ pub(super) fn escalate(
         repair,
         answered: false,
     }));
+    if let Some(row) = asked {
+        domain.work.push(Work::RecordFindingDecision(row));
+    }
     Ok(task)
 }
 
@@ -158,12 +170,6 @@ fn question(project: u32, numbers: &[u32], act: &forge::EscalateAct) -> Box<[u8]
         append(&mut text, &act.phrase);
     }
     text.into_boxed()
-}
-
-fn append(text: &mut List<u8>, words: &[u8]) {
-    for &byte in words {
-        text.push(byte).expect("bounded question words");
-    }
 }
 
 fn refused(why: tasks::Refusal) -> FindingRefusal {

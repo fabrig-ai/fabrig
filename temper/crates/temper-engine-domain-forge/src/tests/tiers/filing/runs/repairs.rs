@@ -209,6 +209,9 @@ impl World {
     fn repair(&mut self, number: u32, goal: u64, answered: Option<u64>) -> Option<Move> {
         let act = RepairAct { answered, more: Box::new([]), words: b"Fix what is red.".as_slice().into() };
         let mut writes = self.d.prepare_repair_findings(PROJECT, number, &act, TRIAGER, &[]).ok()?.into_vec();
+        if answered.is_none() {
+            self.d.check_repair_cap(PROJECT, REPAIRS.goals).ok()?;
+        }
         // The world supplies jig's fresh goal and stamps the admitted write as the root does.
         assert_eq!(writes.len(), 1);
         let mut write = writes.pop().unwrap();

@@ -328,6 +328,7 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             body: filled(4096),
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
+            outlook: filled(1024),
         })),
     ] {
         let answer = v1::FindingAnswer { result };

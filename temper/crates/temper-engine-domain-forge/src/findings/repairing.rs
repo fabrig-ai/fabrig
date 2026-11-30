@@ -4,7 +4,8 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Map};
 
 impl Domain {
-    /// Check all findings before returning any writes, oldest first.
+    /// Check all findings before returning any writes, oldest first. The caller
+    /// judges the class before checking the project-wide cap.
     #[expect(
         clippy::too_many_lines,
         reason = "one ordered repair admission checks every finding before returning writes"
@@ -28,7 +29,13 @@ impl Domain {
                 return Err(FindingRefusal::Words(b"findings".as_slice().into()));
             }
         }
-        if !crate::settings::words_fit(&act.words, 4096) {
+        // Ordinary repairs take the whole text, including lines past the row's why.
+        let words_fit = if act.answered.is_some() {
+            crate::settings::words_fit(&act.words, 4096)
+        } else {
+            !act.words.is_empty() && super::body_fits(&act.words)
+        };
+        if !words_fit {
             return Err(FindingRefusal::Words(b"words".as_slice().into()));
         }
         let mut rows = List::with_capacity(16);
@@ -115,8 +122,6 @@ impl Domain {
                     ])));
                 }
             }
-        } else {
-            self.check_cap(project, repairs.goals)?;
         }
         let mut ordered = Map::with_capacity(16);
         for mut row in rows.into_boxed() {
@@ -131,7 +136,9 @@ impl Domain {
         }
         Ok(writes.into_boxed())
     }
-    fn check_cap(&self, project: u32, goals: u8) -> Result<(), FindingRefusal> {
+    /// The distinct goals counted by the cap; a person's answered repair takes no slot.
+    #[must_use]
+    pub fn live_repair_goals(&self, project: u32) -> Map<u64, ()> {
         let mut live = Map::uncapped();
         for (_, row) in self.findings(project) {
             if let Some(repair) = &row.repair
@@ -141,6 +148,11 @@ impl Domain {
                 live.insert(repair.goal, ()).expect("distinct live goals");
             }
         }
+        live
+    }
+
+    pub fn check_repair_cap(&self, project: u32, goals: u8) -> Result<(), FindingRefusal> {
+        let live = self.live_repair_goals(project);
         if live.len() >= u32::from(goals) {
             let mut words = List::uncapped();
             for part in [

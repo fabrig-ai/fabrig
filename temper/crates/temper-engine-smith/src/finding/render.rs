@@ -207,7 +207,12 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
         text.literal(reason)?;
     }
     text.add(b"\n\n")?;
-    text.literal(&finding.body)
+    text.literal(&finding.body)?;
+    if !finding.outlook.is_empty() {
+        text.add(b"\n\n")?;
+        text.literal(&finding.outlook)?;
+    }
+    Ok(())
 }
 fn list_lines(doc: &f::Findings) -> Result<List<Box<[u8]>>, Problem> {
     let mut lines = List::uncapped();
