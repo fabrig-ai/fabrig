@@ -326,7 +326,15 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
     made(&world, G, G, None);
     delegate(&mut world, 130, G, Box::new([people_member(b"joined work", 10)]));
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(&mut world, sign_in, 131, people::Ask::Conclude { project: PROJECT, task: G });
+    ask_as(
+        &mut world,
+        sign_in,
+        131,
+        jig_domain_people::PartyIntent::one(
+            jig::requests::ApplicationScope::Project(PROJECT),
+            ops::Op::Conclude { task: G },
+        ),
+    );
     finish(&mut world); // the pre-existing chat frees the worker
     finish(&mut world);
     let closer = live_row(&world, G).closer.expect("live closer");

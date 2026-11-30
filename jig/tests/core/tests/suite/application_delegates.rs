@@ -78,11 +78,12 @@ fn work(world: &mut World) -> u64 {
 }
 
 fn delegate(world: &mut World, key: core::CallKey, child: core::Delegate) -> &core::CallPart {
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9_000 + u64::from(key.completion))),
+    world.send(world.run_act(
         key,
-        batch: Box::new([child]),
-    }));
+        ReplyTo::new(Token::new(9_000 + u64::from(key.completion))),
+        jig::ops::Op::Create { batch: jig::ops::Batch::Tasks(Box::new([child])) },
+        None,
+    ));
     &world.answers.last().expect("the run's delegation answered").2
 }
 
