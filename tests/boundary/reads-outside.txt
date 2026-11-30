@@ -7,8 +7,6 @@ jig-protocol-transcript 1
 jig-worker-wire-world 2
 jig/tests/codec-families.rs 16
 skein-browser-world 1
-skein-codec 1
-skein-codegen 1
 skein-fake-peers 5
 skein-tls-kit 9
 skein-ui 5

@@ -12,6 +12,16 @@ mod tests {
     use core::fmt::Write;
     use skein_codec::schema::{DeclIx, Schema, parse};
 
+    const EVERY_V1: &str = include_str!("../../schema/every-v1.schema");
+
+    fn digest_hex(digest: [u8; 32]) -> String {
+        let mut hex = String::new();
+        for byte in digest {
+            write!(hex, "{byte:02x}").expect("string write");
+        }
+        hex
+    }
+
     fn shipped_schemas() -> Vec<(&'static str, &'static str)> {
         generated::families().into_iter().map(|family| (family.name, family.text)).collect()
     }
@@ -46,11 +56,7 @@ mod tests {
     #[test]
     fn every_fixture_family_digest_is_golden() {
         for (version, text, digest) in [
-            (
-                1_u16,
-                include_str!("../../schema/every-v1.schema"),
-                "8b13d594a02c726d494e5811152222d9f3d294c9f396773f71b517f000e786fb",
-            ),
+            (1_u16, EVERY_V1, "8b13d594a02c726d494e5811152222d9f3d294c9f396773f71b517f000e786fb"),
             (
                 3_u16,
                 skein_codec_tests::EVERY_SCHEMA,
@@ -58,22 +64,25 @@ mod tests {
             ),
         ] {
             let schema = parse(text.as_bytes()).expect("every schema");
-            let mut hex = String::new();
-            for byte in schema.fingerprints().family().digest() {
-                write!(hex, "{byte:02x}").expect("string write");
-            }
-            assert_eq!(hex, digest, "every-v{version}");
+            assert_eq!(digest_hex(schema.fingerprints().family().digest()), digest, "every-v{version}");
         }
+    }
+
+    #[test]
+    fn every_fixture_root_layout_digest_is_golden() {
+        let schema = parse(EVERY_V1.as_bytes()).expect("every fixture");
+        let root = schema.root(b"Every", None).expect("fixture root");
+        let layout = schema.layout(root, &[]).expect("valid fixture layout");
+        assert_eq!(digest_hex(layout.digest()), "af4da6fb6a57fb1390a72872f460677da61b608b9720f58adf1be7f2ec5b668e");
     }
 
     #[test]
     fn plain_secret_family_digest_is_golden() {
         let schema = parse(skein_codec_tests::SECRETS_SCHEMA.as_bytes()).expect("secret schema");
-        let mut hex = String::new();
-        for byte in schema.fingerprints().family().digest() {
-            write!(hex, "{byte:02x}").expect("string write");
-        }
-        assert_eq!(hex, "2200dc3e6cdd4d9d39470fa819a334d7a520502516089dff06c75bf2d1dcb05a");
+        assert_eq!(
+            digest_hex(schema.fingerprints().family().digest()),
+            "2200dc3e6cdd4d9d39470fa819a334d7a520502516089dff06c75bf2d1dcb05a"
+        );
     }
 
     #[test]
