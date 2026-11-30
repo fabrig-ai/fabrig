@@ -90,7 +90,7 @@ fn a_charter_change_fits_before_it_can_apply() {
                 running: settings::Running::Stays,
                 items: Box::new([settings::Item { setting, edit: settings::Edit::Set(charter_overlay(short)) }]),
             });
-            core::Event::Act {
+            core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
                         reply: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::from(key))),

@@ -17,9 +17,9 @@ pub use jig_domain_contract::ops::{
     Phase, RecurringOverlap, RecurringTemplate, ResultField, ResultFollowups, ResultKind, ResultsWake, Spec, Stage,
     SubscriptionKind, SuspendWhy, Suspended, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word,
 };
-pub use jig_domain_contract::procedures::{ProcedureDecision, ProcedureMessage, StepEnd};
+pub use jig_domain_contract::procedures::{DelegationContext, ProcedureDecision, ProcedureMessage, StepEnd};
 pub use jig_domain_contract::resources::{Holding, Name};
-pub use jig_domain_contract::topics::NewsClass;
+pub use jig_domain_contract::topics::{NewsClass, Subscription};
 use skein_lib::{List, ReplyTo, Wall};
 
 /// A connector's procedure whose tasks, made with a pending dependency, are active and
@@ -28,13 +28,6 @@ use skein_lib::{List, ReplyTo, Wall};
 pub struct KeptStart {
     pub connector: u16,
     pub code: u32,
-}
-
-/// Root-issued subscription kept with its owner task.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct Subscription {
-    pub number: u64,
-    pub kind: SubscriptionKind,
 }
 
 /// The shared inbox classification (domain/tasks/messages.md, sections 1–3).
@@ -1583,18 +1576,6 @@ pub enum Cause {
     Unpriced,
     /// The core cancelled a waiting attempt at a turn boundary.
     Parked { cumulative: Option<u64> },
-}
-
-/// Authority and accounting view for a run's delegation call.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct DelegationContext {
-    pub project: u32,
-    pub requester: Party,
-    /// A held or closing ancestor cannot take a proposal decision.
-    pub deciding: bool,
-    pub authority: Authority,
-    pub numbers: Numbers,
-    pub tasks_left: u32,
 }
 
 /// Current connector access, independent of the resource's hold kind.

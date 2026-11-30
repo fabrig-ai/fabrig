@@ -129,7 +129,8 @@ fn ask(
 fn outcome(output: &[Request]) -> people::Outcome {
     for request in output {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                held.as_ref()
         {
             return outcome.clone();
         }
@@ -252,7 +253,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
     let _proposal = proposed(&output);
     for request in &output {
         if let Request::Held(held) = request
-            && let Held::NeedArrived { .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::NeedArrived { .. }) = held.as_ref()
         {
             panic!("a party's settings proposal does not tell arrivals");
         }
@@ -281,7 +282,9 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
         }),
     );
     let [Request::Held(held)] = output.as_ref() else { panic!("one held arrival: {output:?}") };
-    let Held::NeedArrived { party, project, task, needs } = held.as_ref() else { panic!("arrival: {held:?}") };
+    let Held::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held.as_ref() else {
+        panic!("arrival: {held:?}")
+    };
     assert_eq!((*party, *project, *task, *needs), (1, 1, 7, 1));
 }
 

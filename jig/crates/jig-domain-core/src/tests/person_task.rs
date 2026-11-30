@@ -1,5 +1,6 @@
 //! A person's projectless task (jig/docs/design/domain/authority.md, 6.1).
 use super::runs::run_choice::{account, granted, host};
+use crate::engine::application;
 use crate::tests::*;
 use jig_domain_contract as contract;
 
@@ -64,7 +65,7 @@ fn fixture_with_project(project: bool) -> (Core, Env<Limits>) {
 }
 
 fn event(seed: PersonSeed, llm: Option<tasks::LlmChoice>) -> Event {
-    Event::PersonTask {
+    Event::Application(application::In::PersonTask {
         seed: Box::new(seed),
         executor: tasks::Executor::Agent { charter: 1 },
         llm,
@@ -76,7 +77,7 @@ fn event(seed: PersonSeed, llm: Option<tasks::LlmChoice>) -> Event {
             inputs: Box::new([]),
         },
         contract: tasks::Contract::Report { words: 64 },
-    }
+    })
 }
 
 fn make_person(core: &mut Core, env: &Env<Limits>) -> u64 {
@@ -467,7 +468,11 @@ fn a_real_projects_new_period_does_not_renew_projectless_money() {
     let task = make_person(&mut core, &env);
     let period = *core.tasks.funding(PERIOD).unwrap();
     let pool = *core.tasks.funding(POOL).unwrap();
-    drop(step(&mut core, &env, Event::Period { project: 1, period: 1, budget: CEILING_SPEND, next: None }));
+    drop(step(
+        &mut core,
+        &env,
+        Event::Application(application::In::Period { project: 1, period: 1, budget: CEILING_SPEND, next: None }),
+    ));
     assert_eq!(core.period(1), 1, "real project's period opened");
     assert_eq!(core.period(PROJECT), 0);
     assert_eq!(core.tasks.funding(PERIOD), Some(&period));
@@ -492,7 +497,7 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
         );
         for request in &out {
             if let Request::Now(now) = request
-                && let Now::RestoreRefused = now.as_ref()
+                && let Now::Application(application::Out::RestoreRefused) = now.as_ref()
             {
                 panic!("no recipient is valid for projectless work");
             }

@@ -6,8 +6,9 @@ use crate::boundary::Work;
 use crate::{BriefBody, BriefKind, Decision, Domain, ForgeBriefKind, Limits};
 use alloc::boxed::Box;
 use jig_domain_brief as brief;
-use jig_domain_contract::{Ask, Connector, Up, parts};
+use jig_domain_contract::{Ask, Connector, Up, parts, procedures};
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{In, Out, Peer, store};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
@@ -238,8 +239,13 @@ fn abandonment_drops_every_document_row_and_its_titles() {
     let (section_plans, answer) = forge_plan(&mut domain, &env, plan);
     let gathered = step(&mut domain, &env, answer);
     assert_eq!(gathered.len(), 2);
-    let abandoned =
-        step(&mut domain, &env, In::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects })));
+    let mut abandoned = Queue::uncapped();
+    super::step_core_for_test(
+        &mut domain.engine,
+        &crate::limits::environment_core(&env),
+        core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }),
+        &mut abandoned,
+    );
     route(&mut domain, &env, abandoned);
     assert_drops(&mut domain, &env, &section_plans);
 }
@@ -318,9 +324,14 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     assert_eq!(row.delegate, None);
     assert_eq!(row.delegate_status, change::Status::Failed);
     assert_eq!(row.producer_failure.as_deref(), Some(FAILURE));
-    let Some(Work::Tasks(tasks::Event::Cancel { by, operation, .. })) = domain.work.pop() else {
+    let Some(Work::Connector(
+        connector,
+        Up::Procedures(procedures::Up::Control { by, control: procedures::Control::Cancel(operation), .. }),
+    )) = domain.work.pop()
+    else {
         panic!("release must cancel the restored job before the change steps")
     };
+    assert_eq!(connector.0, domain.config.forge_connector);
     assert_eq!(by, tasks::Party::Task(change_task));
     assert_eq!(operation.task, child_number);
     assert_eq!(operation.reason.as_ref(), b"its change was released");
@@ -420,7 +431,12 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
         tasks::Event::Prepare { task, reply_to: skein_lib::ReplyTo::new(Token::new(task)) },
         &mut Queue::uncapped(),
     );
-    drop(step(domain, env, In::Core(core::Event::Tasks(tasks::Event::PreparationWaiting { task }))));
+    super::step_core_for_test(
+        &mut domain.engine,
+        &crate::limits::environment_core(env),
+        core::Event::Tasks(tasks::Event::PreparationWaiting { task }),
+        &mut Queue::uncapped(),
+    );
     let mut out = crate::engine::fire(&mut domain.engine, env, core::Timer::Activate);
     for _ in 0..=env.limits.notes.scopes {
         let mut next = None;
@@ -516,8 +532,7 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
         In::Connector(connector, Up::Parts(parts::Up::Claim { task, attempt, part, taken: true })),
     );
     while let Some(output) = ready.pop() {
-        if let Out::Core(core::Request::Held(held)) = output
-            && let core::Held::Claimed(claimed) = *held
+        if let Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) = output
             && let core::ClaimedRun::Agent { assignment, .. } = claimed.run
         {
             let [brief::GatherPlaced::Core { kind: brief::Core::Task, .. }, sections @ ..] = assignment.brief.as_ref()
@@ -892,6 +907,22 @@ fn a_dismissal_makes_the_watchers_document_again() {
     assert_eq!(got.len(), 2, "one answer and one document: {got:?}");
     assert!(got.contains(&dismissal_answer()));
     assert!(got.contains(&dismissal_document(watcher, &[1])));
+}
+
+#[test]
+fn connector_marks_remake_a_watched_application_subject_once_per_decision() {
+    let (mut domain, env) = dismissal_root();
+    let watcher = watch_dismissals(&mut domain, &env, 1);
+    let mut requests = Queue::uncapped();
+    for _ in 0_u32..2 {
+        requests.push(forge::Request::Marked { tasks: Box::new([forge::DISMISSED_SUBJECT]) });
+    }
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::forge_route::outputs(&mut domain, &env, &mut decision, &mut requests);
+    let mut out = Queue::uncapped();
+    let _empty = crate::domain::close(&mut domain, &env, decision, &mut out);
+    assert!(out.is_empty());
+    assert_eq!(settle_dismissals(&mut domain, &env).as_ref(), [dismissal_document(watcher, &[])]);
 }
 
 #[test]

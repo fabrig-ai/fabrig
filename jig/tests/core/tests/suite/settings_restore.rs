@@ -34,7 +34,7 @@ fn configured(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let owner = sign_in(&mut world);
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Owner }]),
     })));
@@ -218,7 +218,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
     // Both requests enter the world's queue before its store can answer the first load.
     let edit = template_edit(&world, 9);
     world.send_all(vec![
-        root::Event::Core(core::Event::Act {
+        root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(41)),
@@ -230,8 +230,8 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
             )),
             carrying: None,
             models: Box::new([]),
-        }),
-        root::Event::Core({
+        })),
+        root::Event::CoreForTest({
             let change =
                 Box::new(settings::Change { against: 2, items: Box::new([edit]), running: settings::Running::Stays });
             core::Event::Act {
@@ -254,7 +254,7 @@ fn a_revision_made_while_a_restore_loads_refuses_it_stale() {
         }),
     ]);
     let replies = &world.client_peer.as_ref().expect("client").delivered;
-    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Core(core::Held::PeopleReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
+    assert!(replies.iter().any(|(_, delivery)| matches!(delivery, root::Delivery::Party(core::engine::party::Out::Reply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Stale { newest: 3 }) })) }) if *to == ReplyTo::new(Token::new(41)))), "{replies:?}");
     assert_eq!(world.domain.settings().newest(), 3);
     assert!(inventory(&mut world, owner).pending.is_empty());
     world.close();
@@ -378,12 +378,14 @@ fn a_restore_leaves_out_and_names_a_deleted_projects_items() {
     let (mut world, owner) = application(HISTORY);
     let items = Box::new([app(b"on"), project_policy_item(&world, PROJECT, 120), run_charter(&world, b"after")]);
     changed(&change(&mut world, owner, 1, 1, items), 2);
-    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
-        1,
-        [2; 16],
-        ReplyTo::new(Token::new(SEED)),
-        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
-        jig_domain_contract::ops::Op::RemoveProject { grace: None },
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        jig_core_world::fixtures::deployment_event(
+            1,
+            [2; 16],
+            ReplyTo::new(Token::new(SEED)),
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
     )));
     world.advance(skein_lib::Duration::from_secs(6));
     let (proposal, left_out) = restored(&restore(&mut world, owner, 3, 1, REASON));

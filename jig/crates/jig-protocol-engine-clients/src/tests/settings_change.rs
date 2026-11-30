@@ -53,8 +53,13 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     keyed.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("settings envelope");
     exchange.send(crate::Message::Request(writer.finish()));
     exchange.authenticate();
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
-    let core::Event::Act { act, carrying: Some(core::Carrying::Settings(change)), .. } = *event else {
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core entrance") };
+    let jig_domain_core_vocabulary::engine::party::In::Act {
+        act,
+        carrying: Some(core::Carrying::Settings(change)),
+        ..
+    } = *event
+    else {
         panic!("settings entrance")
     };
     let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("settings entrance") };
@@ -345,10 +350,14 @@ fn send_template(ask: &w::Ask) -> (Exchange, skein_lib::Token) {
     (exchange, owner)
 }
 #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture accepts only a carried settings set")]
-fn admitted_items(event: core::Event) -> Box<[s::Item]> {
+fn admitted_items(event: core::engine::party::In) -> Box<[s::Item]> {
     match event {
-        core::Event::Act { carrying: Some(core::Carrying::Settings(change)), .. } => change.items,
-        core::Event::Act { carrying: Some(core::Carrying::Proposed(change)), .. } => change.items,
+        jig_domain_core_vocabulary::engine::party::In::Act {
+            carrying: Some(core::Carrying::Settings(change)), ..
+        } => change.items,
+        jig_domain_core_vocabulary::engine::party::In::Act {
+            carrying: Some(core::Carrying::Proposed(change)), ..
+        } => change.items,
         other => panic!("settings entrance: {other:?}"),
     }
 }
@@ -384,7 +393,7 @@ fn supported_template_efforts_reach_the_core() {
         None,
     ) {
         let (mut exchange, _owner) = send_template(&ask);
-        let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance: {ask:?}") };
+        let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core entrance: {ask:?}") };
         let items = admitted_items(*event);
         let [s::Item { setting: s::Setting::Template(4), edit: s::Edit::Set(s::Value::Template(template)) }] =
             items.as_ref()
@@ -465,8 +474,13 @@ fn settings_proposals_reach_the_core_with_the_whole_set_and_exact_digest() {
     );
     exchange.send(crate::Message::Request(proposal_envelope(bytes)));
     exchange.authenticate();
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core proposal") };
-    let core::Event::Act { act, carrying: Some(core::Carrying::Proposed(change)), .. } = *event else {
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core proposal") };
+    let jig_domain_core_vocabulary::engine::party::In::Act {
+        act,
+        carrying: Some(core::Carrying::Proposed(change)),
+        ..
+    } = *event
+    else {
         panic!("settings proposal entrance")
     };
     let jig_domain_people::operations::Actor::Party { sign_in, .. } = act.by else {

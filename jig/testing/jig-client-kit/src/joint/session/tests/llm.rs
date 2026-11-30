@@ -382,8 +382,10 @@ fn task_source(session: &mut Session, now: Time, wall: Wall, number: u64) -> Box
         .delivered
         .iter()
         .find_map(|(_, delivery)| {
-            if let root::Delivery::Core(core::Held::Read { answer: core::reads::Answer::Document(document), .. }) =
-                delivery
+            if let root::Delivery::Party(core::engine::party::Out::Read {
+                answer: core::reads::Answer::Document(document),
+                ..
+            }) = delivery
                 && let core::documents::Document::Task(task) = document.as_ref()
             {
                 Some(task.clone())
@@ -455,7 +457,7 @@ fn question_offers_keep_the_named_model() {
     session.driver.world.client_peer.as_mut().expect("joint peer").delivered.clear();
     session
         .held(
-            root::Delivery::Core(core::Held::Read {
+            root::Delivery::Party(core::engine::party::Out::Read {
                 reply: skein_lib::ReplyTo::new(token),
                 answer: reads::Answer::Document(Box::new(documents::Document::Question(source))),
             }),

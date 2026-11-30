@@ -5,7 +5,6 @@ use crate::{
 };
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
-use jig_domain_core_vocabulary as core;
 use jig_domain_people as p;
 use skein_lib::{ReplyTo, Token};
 #[test]
@@ -146,7 +145,7 @@ fn a_third_exchange_past_the_client_s_bound_is_busy() {
     for _ in 0..2_u32 {
         exchange.send(crate::Message::Request(body.clone()));
         exchange.authenticate();
-        let Some(Request::Core(_)) = exchange.out.pop() else {
+        let Some(Request::Party(_)) = exchange.out.pop() else {
             panic!("admitted ask");
         };
     }
@@ -176,8 +175,10 @@ fn send_ask(exchange: &mut Exchange, key: [u8; 16]) -> Token {
 }
 
 fn take_ask(exchange: &mut Exchange, expected_key: [u8; 16]) -> ReplyTo {
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("ask reaches the core") };
-    let core::Event::Act { act, carrying: None, .. } = *event else { panic!("core ask") };
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("ask reaches the core") };
+    let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
+        panic!("core ask")
+    };
     let jig_domain_people::operations::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
         panic!("core ask")
     };
@@ -458,8 +459,8 @@ fn remove_project_decodes_to_the_people_ask() {
                 f::encode_ask(&value),
             )));
             exchange.authenticate();
-            let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core request") };
-            let jig_domain_core_vocabulary::Event::Act { act, carrying: None, .. } = *event else {
+            let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core request") };
+            let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
                 panic!("people ask")
             };
             let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
@@ -498,8 +499,8 @@ fn set_visibility_reaches_the_people_child_as_sent() {
                 f::encode_ask(&value),
             )));
             exchange.authenticate();
-            let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core request") };
-            let jig_domain_core_vocabulary::Event::Act { act, carrying: None, .. } = *event else {
+            let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core request") };
+            let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
                 panic!("people ask")
             };
             let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else { panic!("people ask") };
@@ -589,8 +590,10 @@ fn measure_crosses_the_keyed_wire_and_answers_as_release() {
     let mut exchange = Exchange::new();
     exchange.send(Message::Request(f::keyed(w::Owner::Jig, w::VERSION, encoded)));
     exchange.authenticate();
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core entrance") };
-    let core::Event::Act { act, carrying: None, .. } = *event else { panic!("keyed people request") };
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core entrance") };
+    let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying: None, .. } = *event else {
+        panic!("keyed people request")
+    };
     let jig_domain_people::operations::Actor::Party { sign_in, key, .. } = act.by else {
         panic!("keyed people request")
     };

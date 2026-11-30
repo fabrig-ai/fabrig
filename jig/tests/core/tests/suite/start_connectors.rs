@@ -175,18 +175,13 @@ impl Harness {
     fn engine_output(&mut self, output: Out) {
         match output {
             Out::Write(_)
-            | Out::Core(core::Request::Ask {
-                ask: core::Ask::Catalogue { .. } | core::Ask::Workers(_) | core::Ask::Providers(_),
-                ..
-            }) => {}
-            Out::Core(core::Request::Now(now)) => {
+            | Out::Now(Peer::Application(
+                application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
+            )) => {}
+            Out::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
-                assert!(matches!(*now, core::Now::Account(_)));
             }
-            Out::Core(core::Request::Held(held)) => {
-                let core::Held::NeedArrived { party, project, task, needs } = *held else {
-                    panic!("idle restored task needs no other external delivery")
-                };
+            Out::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
                 assert!(self.wires, "a recovery decision follows durable Wires");
                 self.arrivals.push((party, project, task, needs));
             }

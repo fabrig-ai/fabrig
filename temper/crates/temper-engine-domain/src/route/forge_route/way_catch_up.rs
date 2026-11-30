@@ -1,5 +1,6 @@
 //! A catch-up by way (temper/docs/design/domain/forge/updates.md, 1).
 use super::{Box, Domain, Env, Limits, List, Work, forge, tasks, work_change};
+use jig_domain_contract::procedures;
 use jig_domain_core as core;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::bytes::concat;
@@ -153,7 +154,7 @@ pub(super) fn answered(domain: &mut Domain, env: &Env<Limits>, reading: Reading,
         Err(why) => return refused(domain, &target, why),
     };
     domain.catch_up_making.insert(number, target).expect("one admission per catch-up");
-    domain.work.push(Work::Tasks(event));
+    crate::route::forge_procedure(domain, event);
 }
 
 pub(crate) fn make_refused(domain: &mut Domain, env: &Env<Limits>, number: u64, why: &tasks::Problem) {
@@ -169,7 +170,7 @@ fn make(
     env: &Env<Limits>,
     target: &Target,
     commit: Commit,
-) -> Result<(u64, tasks::Event), &'static [u8]> {
+) -> Result<(u64, procedures::Up), &'static [u8]> {
     if domain.config.merge_kind.is_none() {
         return Err(b"the engine declares no merge job kind");
     }
@@ -231,8 +232,14 @@ fn make(
         Ok(event) => event,
         Err(why) => return Err(super::landing_route::refusal_words(Some(why))),
     };
-    let tasks::Event::MakeApplicationDelegate { batch, .. } = &mut event else {
-        unreachable!("the repair seed makes an application's delegate")
+    let batch = match &mut event {
+        procedures::Up::MakeApplicationDelegate { batch, .. } => batch,
+        procedures::Up::Make { .. }
+        | procedures::Up::Step { .. }
+        | procedures::Up::Waits { .. }
+        | procedures::Up::Wake { .. }
+        | procedures::Up::Control { .. }
+        | procedures::Up::Repair(_) => unreachable!("the repair seed makes an application's delegate"),
     };
     let child = batch.first_mut().expect("one catch-up");
     let root = domain.tasks().root(target.holder).expect("catch-up's live holder has a root");

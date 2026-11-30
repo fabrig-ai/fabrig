@@ -235,11 +235,9 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
                 assert!(feed.closing);
                 feeds += 1;
             }
-            other @ (Request::Write(_)
-            | Request::Ask { .. }
-            | Request::ProjectMade { .. }
-            | Request::Held(_)
-            | Request::Now(_)) => panic!("feed decision: {other:?}"),
+            other @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+                panic!("feed decision: {other:?}")
+            }
         }
     }
     assert_eq!(keys.as_slice(), &[K::Goal(1)]);
@@ -258,11 +256,9 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
                 connector: 1,
                 ask: crate::Ask::Connector(contract::Ask::Projections(contract::projections::Ask::Forget { goal: 1 })),
             } => {}
-            other @ (Request::Write(_)
-            | Request::Ask { .. }
-            | Request::ProjectMade { .. }
-            | Request::Held(_)
-            | Request::Now(_)) => panic!("last settlement: {other:?}"),
+            other @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+                panic!("last settlement: {other:?}")
+            }
         }
     }
     let mut expected = skein_lib::List::uncapped();

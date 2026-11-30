@@ -168,7 +168,8 @@ fn ask(core: &mut Core, limits: &Limits, sign_in: u64, key: u8, ask: jig_domain_
 fn outcome(output: &[Request]) -> people::Outcome {
     for request in output {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                held.as_ref()
         {
             return outcome.clone();
         }
@@ -644,7 +645,7 @@ fn read_policy(core: &mut Core, limits: &Limits, sign_in: u64, project: u32, rev
             proposal: None,
         },
     );
-    let Held::Read { answer, .. } = held else { panic!("setting terminal") };
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = held else { panic!("setting terminal") };
     answer
 }
 #[test]

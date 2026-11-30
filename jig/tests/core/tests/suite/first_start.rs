@@ -6,6 +6,7 @@ use jig_core_world::store_peer::with_start_mark;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads};
 use jig_domain_people as people;
 use jig_test_domain as root;
@@ -27,8 +28,9 @@ fn sign_in(world: &mut World, subject: u64) -> (u64, u64) {
     world.send(signin(Token::new(11_001), 0, &subject.to_be_bytes(), b"owner", b"First owner"));
     let (
         _,
-        root::Delivery::Core(core::Held::PeopleReply {
-            reply: people::Reply::SignedIn { person, sign_in, .. }, ..
+        root::Delivery::Party(core::engine::party::Out::Reply {
+            reply: people::Reply::SignedIn { person, sign_in, .. },
+            ..
         }),
     ) = world.client_peer.as_mut().expect("client peer").delivered.pop().expect("signed in reply")
     else {
@@ -42,11 +44,11 @@ fn project(world: &mut World, sign_in: u64) -> documents::Project {
 }
 
 fn project_at(world: &mut World, sign_in: u64, number: u32) -> documents::Project {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_002)), sign_in },
         read: reads::Read::Project { project: number },
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::Document(document), .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("project read reply")
     else {
         panic!("project document reply")
@@ -225,11 +227,11 @@ fn with_models(seed: u64, models: Box<[core::Model]>, role: authority::Models) -
 
 // The core’s Frame is the source of the protocol’s me document.
 fn frame(world: &mut World, sign_in: u64) -> documents::Frame {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party { reply: ReplyTo::new(Token::new(11_003)), sign_in },
         read: reads::Read::Frame,
-    }));
-    let (_, root::Delivery::Core(core::Held::Read { answer: reads::Answer::Document(document), .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Read { answer: reads::Answer::Document(document), .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("frame read reply")
     else {
         panic!("frame document reply")
@@ -332,7 +334,7 @@ fn a_roles_models_follow_their_names_across_restarts() {
 fn named_edit(world: &mut World, sign_in: u64, key: u8, name: &[u8]) -> people::Reply {
     let mut member = jig_test_profile::fixtures::people_member(b"work", 1);
     member.authority.models = Some(people::Models::Named(1));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(11_010)), sign_in, key: [key; 16] },
             jig_domain_contract::requests::ApplicationScope::Project(1),
@@ -348,8 +350,8 @@ fn named_edit(world: &mut World, sign_in: u64, key: u8, name: &[u8]) -> people::
         )),
         carrying: None,
         models: Box::new([name.into()]),
-    }));
-    let (_, root::Delivery::Core(core::Held::PeopleReply { reply, .. })) =
+    })));
+    let (_, root::Delivery::Party(core::engine::party::Out::Reply { reply, .. })) =
         world.client_peer.as_mut().expect("client peer").delivered.pop().expect("keyed reply")
     else {
         panic!("keyed answer")
@@ -499,7 +501,12 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
         ..Setup::default()
     });
     world.client_peer = Some(ClientPeer::default());
-    world.send(root::Event::Core(core::Event::Period { project: REMOVED_PROJECT, period: 1, budget: 700, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: REMOVED_PROJECT,
+        period: 1,
+        budget: 700,
+        next: None,
+    })));
     let (mut changed, _) = named_projects();
     changed.core.seed_projects =
         changed.core.seed_projects.into_vec().into_iter().filter(|project| project.number == 1).collect();
@@ -510,7 +517,7 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
     assert_eq!(restored.policy.ceiling.ceiling.spend, 1000);
     assert_eq!(restored.policy.escalation_role, Some(0));
     let ask = jig_core_world::fixtures::chat(&world, REMOVED_PROJECT, Box::from(&b"still funded"[..]));
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -526,7 +533,7 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
         }),
         carrying: None,
         models: Box::new([]),
-    }));
+    })));
     let root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(jig_domain_tasks::Key::Live(1)))]
     else {

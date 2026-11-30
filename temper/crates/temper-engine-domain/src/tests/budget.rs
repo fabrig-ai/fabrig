@@ -3,13 +3,14 @@ use super::{agent_assignment, agent_claim, claim_requests, held_assignment, keep
 use crate::{Decision, Delivery, Domain, Event, Limits, Request, Write};
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
 fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: core::Now) {
     let mut requests = Queue::with_capacity(1);
     requests.push(core::Request::Now(Box::new(output)));
-    crate::route::route_core_requests(domain, env, decision, requests);
+    crate::tests::route_requests_for_test(domain, env, decision, requests);
 }
 
 pub(super) fn list_turn_worker(domain: &mut Domain, env: &Env<Limits>) {
@@ -50,10 +51,11 @@ fn pending_turn(domain: &mut Domain, env: &Env<Limits>, read: Option<Token>) {
 
 fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::engine::Out> {
     let run = Token::new(1);
-    let _adopted = crate::engine::step(
+    let core_env = crate::limits::environment_core(env);
+    super::step_core_for_test(
         &mut domain.engine,
-        env,
-        core::engine::In::Core(core::Event::Fleet(jig_domain_fleet::Event::Adopt {
+        &core_env,
+        core::Event::Fleet(jig_domain_fleet::Event::Adopt {
             reply_to: ReplyTo::new(run),
             run,
             attempt: Token::new(1),
@@ -64,9 +66,9 @@ fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::
             worked: false,
             holds: Box::new([]),
             grants: Box::new([]),
-        })),
+        }),
+        &mut Queue::uncapped(),
     );
-    let core_env = crate::limits::environment_core(env);
     let requests = core::resume_fleet(domain.engine.core_mut(), &core_env);
     let mut out = Queue::uncapped();
     core::engine::append(&mut domain.engine, &core_env, requests, &mut out);
@@ -96,14 +98,14 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
         let out = if read.is_some() {
             adopt_turn(&mut domain, &env, 0)
         } else {
-            crate::engine::step(
+            let mut out = Queue::uncapped();
+            super::step_core_for_test(
                 &mut domain.engine,
-                &env,
-                core::engine::In::Core(core::Event::Fleet(jig_domain_fleet::Event::Interrupt {
-                    run: Token::new(1),
-                    attempt: Token::new(1),
-                })),
-            )
+                &crate::limits::environment_core(&env),
+                core::Event::Fleet(jig_domain_fleet::Event::Interrupt { run: Token::new(1), attempt: Token::new(1) }),
+                &mut out,
+            );
+            out
         };
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, out);
         assert_eq!(domain.held_bytes(), 0);
@@ -125,9 +127,9 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
         text: b"completed section".as_slice().into(),
     }]);
     let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
-    crate::route::route_core_requests(&mut domain, &env, &mut decision, claim_requests(claim));
+    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, claim_requests(claim));
     assert_eq!(domain.held_bytes(), 17);
-    now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task });
+    now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task }));
     assert_eq!(domain.held_bytes(), 0);
 }
 
@@ -153,7 +155,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
         match path {
             0 => {
                 keep_assignment(&mut domain, assignment);
-                now(&mut domain, &env, &mut decision, core::Now::DropAssignment { task: 1 });
+                now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task: 1 }));
                 assert_eq!(domain.held_bytes(), 0);
             }
             1 => {
@@ -201,7 +203,7 @@ fn replacing_a_turn_write_releases_only_the_old_body_and_issue_releases_the_new_
         let Write::Save(crate::Record::Core(row)) = write else { unreachable!() };
         requests.push(core::Request::Write(core::Write::Save(row)));
     }
-    crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+    crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     assert_eq!(domain.held_bytes(), 7);
     crate::decision::accept_routed(
         &mut domain.journal,

@@ -54,11 +54,11 @@ fn a_relayed_call_leaves_an_answer_for_the_next_attempt() {
         .expect("a Smith call name");
     let right = world.host_call(&name, b"deliver", b"opaque input", true);
     assert_call(&inspect(&world, seed), key, &["a relay in flight"]);
-    world.send(root::Event::Core(core::Event::NamedAnswer {
+    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
-    }));
+    })));
     world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,

@@ -55,7 +55,7 @@ pub(super) fn drained(engine: &mut Engine) {
         clients.down(jig_protocol_engine_clients::Event::Close);
     }
     if engine.accounts.is_some() {
-        engine.step(root::Event::Core(jig_domain_core::Event::Account(jig_domain_accounts::Event::Close)));
+        engine.step(root::Event::Engine(jig_domain_core::engine::In::Account(jig_domain_accounts::Event::Close)));
     }
 }
 pub(super) fn advance(engine: &mut Engine) {

@@ -2,6 +2,7 @@
 //! (jig/docs/design/domain/engine/executors-tools.md, 1).
 
 use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
+use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
 use crate::{CallKey, Core, Limits, Now, Request};
 use alloc::boxed::Box;
@@ -182,7 +183,7 @@ fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) ->
 pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     if let Some(row) = core.tasks.task(read.task) {
@@ -233,7 +234,7 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
     }
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     match result {
@@ -682,7 +683,7 @@ mod tests {
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }),
         );
         let Some(Request::Now(now)) = out.pop() else { panic!("unrecorded task read answer") };
-        let Now::Read { answer, .. } = *now else { panic!("task read") };
+        let Now::Hosting(Assemble::Read { answer, .. }) = *now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none(), "read changes no durable state");
         core.reclaim();
@@ -735,7 +736,7 @@ mod tests {
 
     fn read_answer(mut out: Queue<Request>) -> Result<TaskRead, tasks::Refusal> {
         let Some(Request::Now(now)) = out.pop() else { panic!("task answer, not another load") };
-        let Now::Read { answer, .. } = *now else { panic!("task read") };
+        let Now::Hosting(Assemble::Read { answer, .. }) = *now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none());
         *answer

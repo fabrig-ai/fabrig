@@ -6,7 +6,9 @@ use jig_conformance::{
     Application, Clock, Harness, Input,
     referee::{Promise, Violation},
 };
-use jig_domain_contract::ops;
+use jig_domain_contract::{ops, requests::ApplicationScope};
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::{Assemble, Hosting};
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -234,7 +236,7 @@ fn ended(world: &World, task: u64) -> bool {
     matches!(row(world, task).phase, tasks::Phase::Ended(_))
 }
 fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -309,6 +311,14 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
         proposal: proposal.then(|| b"on-call decides".as_slice().into()),
     });
 }
+fn run_act(call: core::CallKey, reply: ReplyTo, project: u32, op: ops::Op) -> root::Event {
+    root::Event::Engine(core::engine::In::Hosting(Hosting::Act {
+        act: Box::new(ops::Act::one(ops::Actor::Run { call, reply }, ApplicationScope::Project(project), op)),
+        carrying: None,
+        models: Box::new([]),
+    }))
+}
+
 fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
     let (task, attempt) = parent(world);
     let mut authority = row(world, task).authority.clone();
@@ -341,13 +351,12 @@ fn delegate(world: &mut World, count: usize) -> Result<(), Violation> {
             wake: Some(tasks::WakePolicy::DEFAULT),
         })
         .collect();
-    world.send(root::Event::Core(core::Event::run_act(
+    world.send(run_act(
         core::CallKey { task, attempt, completion: 1, position: 0 },
         ReplyTo::new(Token::new(8120)),
         1,
         ops::Op::Create { batch: ops::Batch::Tasks(batch) },
-        None,
-    )));
+    ));
     world.drain()?;
     let children = match state(world).parts.last() {
         Some(core::CallPart::Delegated(members)) => members.iter().map(|member| member.task).collect(),
@@ -571,7 +580,7 @@ impl ScenarioApplication for Ops {
             }
             Action::RunAmend => {
                 let (task, attempt) = parent(world);
-                world.send(root::Event::Core(core::Event::run_act(
+                world.send(run_act(
                     core::CallKey { task, attempt, completion: 2, position: 0 },
                     ReplyTo::new(Token::new(8002)),
                     1,
@@ -592,8 +601,7 @@ impl ScenarioApplication for Ops {
                             keep_parameters: false,
                         },
                     },
-                    None,
-                )));
+                ));
             }
             Action::Conversation { forgettable } => {
                 let mut member = jig_test_profile::fixtures::conversation_member(forgettable);
@@ -718,7 +726,12 @@ impl ScenarioApplication for Ops {
                     .expect("standing batch");
                 finish(world, task)?;
                 for _ in 0..2 {
-                    world.send(root::Event::Core(core::Event::Period { project: 1, period, budget: 1000, next: None }));
+                    world.send(root::Event::Engine(core::engine::In::Application(application::In::Period {
+                        project: 1,
+                        period,
+                        budget: 1000,
+                        next: None,
+                    })));
                     world.drain()?;
                 }
             }
@@ -867,14 +880,14 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
                 messages: assignment.messages.iter().map(|message| message.name.raw()).collect(),
             });
         }
-        root::Output::Core(core::Held::CallAnswer { part, .. }) => state.parts.push(part.clone()),
-        root::Output::Core(core::Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. }) => {
+        root::Output::Assemble(Assemble::Answer { part, .. }) => state.parts.push(part.clone()),
+        root::Output::Party(core::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) => {
             state.answers.push(outcome.clone());
         }
-        root::Output::Core(core::Held::Delivery { watcher, .. }) if *watcher == Token::new(7090) => {
+        root::Output::Party(core::engine::party::Out::Delivery { watcher, .. }) if *watcher == Token::new(7090) => {
             state.query_deliveries += 1;
         }
-        root::Output::Core(core::Held::Read { reply, answer: core::reads::Answer::Tasks(page) })
+        root::Output::Party(core::engine::party::Out::Read { reply, answer: core::reads::Answer::Tasks(page) })
             if *reply == ReplyTo::new(Token::new(7091)) =>
         {
             if let core::reads::EndedGroup::Rows { rows, next, .. } = &page.ended {
@@ -882,22 +895,24 @@ pub(super) fn delivered(peers: &mut Peers, store: &Store, output: &root::Output)
                 state.next.clone_from(next);
             }
         }
-        root::Output::ProjectMade { .. }
+        root::Output::EngineApplication(_)
+        | root::Output::ProjectMade { .. }
         | root::Output::ApplicationDocument { .. }
         | root::Output::ApplicationRead { .. }
         | root::Output::IncidentAssociationRefused { .. }
         | root::Output::Application { .. }
         | root::Output::Commit { .. }
         | root::Output::ConnectorLoad(_)
-        | root::Output::CoreLoad(_)
         | root::Output::Store(_)
-        | root::Output::Core(_)
-        | root::Output::Now(_)
+        | root::Output::Party(_)
+        | root::Output::PartyNow(_)
+        | root::Output::Account(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
         | root::Output::Read { .. }
         | root::Output::Host { .. }
         | root::Output::ToChild(_)
+        | root::Output::Assemble(_)
         | root::Output::Stop => {}
     }
 }
@@ -928,7 +943,7 @@ pub(super) fn infrastructure(peers: &mut Peers, call: &infra::SystemRequest) -> 
 fn standing(world: &mut World) {
     let mut authority = super::config::task_authority(10);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Core(core::Event::StartRecurring {
+    world.send(root::Event::Engine(core::engine::In::Application(application::In::StartRecurring {
         project: 1,
         authority: super::config::task_authority(100),
         template: tasks::RecurringTemplate {
@@ -965,5 +980,5 @@ fn standing(world: &mut World) {
                 tracked: None,
             }]),
         },
-    }));
+    })));
 }

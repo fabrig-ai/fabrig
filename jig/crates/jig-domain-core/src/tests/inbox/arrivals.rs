@@ -40,7 +40,9 @@ fn a_requesters_question_arrival_is_a_held_output() {
 
 fn assert_arrival(out: &[Request], expected: u32) {
     let [Request::Held(held)] = out else { panic!("one held arrival: {out:?}") };
-    let Held::NeedArrived { party, project, task, needs } = held.as_ref() else { panic!("arrival: {held:?}") };
+    let Held::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held.as_ref() else {
+        panic!("arrival: {held:?}")
+    };
     assert_eq!((*party, *project, *task, *needs), (1, 1, 7, expected));
 }
 
@@ -67,7 +69,7 @@ fn a_stall_offer_arrives_as_an_ordinary_person_task_need() {
     let mut arrived = None;
     for _ in 0..out.len() {
         if let Some(Request::Held(held)) = out.pop()
-            && let Held::NeedArrived { party, project, task, needs } = *held
+            && let Held::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = *held
         {
             assert!(arrived.is_none(), "one arrival at the new holder");
             arrived = Some((party, project, task, needs));

@@ -18,7 +18,7 @@ pub(super) fn action(world: &mut World, action: Action) -> Result<(), Violation>
                 let children = world.peers.assignments.iter().map(|(task, _)| *task).collect();
                 state_mut(world).children = children;
             }
-            world.send(root::Event::Core(core::Event::Watch {
+            world.send(root::Event::Party(core::engine::party::In::Watch {
                 watcher: Token::new(7090),
                 sign_in: world.peers.sign_in.expect("signed in"),
                 subject: documents::Watched::Query { query: query() },
@@ -34,7 +34,7 @@ pub(super) fn action(world: &mut World, action: Action) -> Result<(), Violation>
             let mut cursor =
                 Some(transport::Cursor::Store { scope: transport::Scope::Tasks { query: query() }, after: None });
             loop {
-                world.send(root::Event::Core(core::Event::Read {
+                world.send(root::Event::Party(core::engine::party::In::Read {
                     reader: core::reads::Reader::Party {
                         reply: ReplyTo::new(Token::new(7091)),
                         sign_in: world.peers.sign_in.expect("signed in"),
@@ -139,16 +139,17 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
             load: *load,
             result: point(store, range),
         }))),
-        root::Output::ProjectMade { .. }
+        root::Output::EngineApplication(_)
+        | root::Output::ProjectMade { .. }
         | root::Output::ApplicationDocument { .. }
         | root::Output::ApplicationRead { .. }
         | root::Output::IncidentAssociationRefused { .. }
         | root::Output::Application { .. }
         | root::Output::Commit { .. }
         | root::Output::ConnectorLoad(_)
-        | root::Output::CoreLoad(_)
-        | root::Output::Core(_)
-        | root::Output::Now(_)
+        | root::Output::Party(_)
+        | root::Output::PartyNow(_)
+        | root::Output::Account(_)
         | root::Output::Observability(_)
         | root::Output::Infrastructure(_)
         | root::Output::Read { .. }
@@ -162,6 +163,7 @@ pub(crate) fn load(store: &Store, output: &root::Output) -> Option<root::Event> 
                 ..
             },
         )
+        | root::Output::Assemble(_)
         | root::Output::Stop => None,
     }
 }

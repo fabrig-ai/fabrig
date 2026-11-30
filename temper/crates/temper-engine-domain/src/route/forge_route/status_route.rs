@@ -1,6 +1,7 @@
 //! Home's status procedure and its agent (temper/docs/design/domain/forge/attention.md, 3).
 use super::{Box, Domain, Env, Limits, ProcedureStep, RunWorkspace, STATUS_CODE, StepEnd, Work, forge, tasks};
 use jig_domain_contract::ops::Why;
+use jig_domain_contract::procedures;
 
 use temper_engine_domain_views::status;
 
@@ -32,7 +33,7 @@ pub(super) fn start_status_run(
 }
 
 pub(crate) fn admission(domain: &Domain, project: u32, party: u64, task: u64) -> forge::Event {
-    // ConnectorRepair drains OpenPeriod and Make before the queued StatusTask.
+    // Repair drains the funding opens and Make before the queued StatusTask.
     match domain.engine.core().tasks.task(task) {
         Some(_) => forge::Event::StatusTask { project, party, task },
         None => forge::Event::StatusRefused { project, party },
@@ -46,13 +47,16 @@ fn start_task(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64, 
     };
     let task = seed.number();
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.spec_bytes), b"...");
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: STATUS_CODE },
-        spec: tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        holdings: Box::new([]),
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: STATUS_CODE },
+            spec: tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) },
+            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+            holdings: Box::new([]),
+        })),
+    );
     domain.work.push(Work::Forge(forge::Event::StatusTask { project, party, task }));
 }
 
@@ -128,16 +132,19 @@ pub(crate) fn check_account(domain: &mut Domain, procedure: u64) {
     };
     let Some((party, project)) = domain.forge.status_owner(procedure) else { return };
     domain.work.push(Work::Forge(forge::Event::StatusRefused { project, party }));
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(procedure)),
-        by: tasks::Party::Deployment { project },
-        operation: tasks::Cancel {
-            task: procedure,
-            reason: b"no account pays for the person's brief".as_slice().into(),
-            grace: None,
-            message: None,
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: skein_lib::ReplyTo::new(skein_lib::Token::new(procedure)),
+            by: tasks::Party::Deployment { project },
+            control: procedures::Control::Cancel(tasks::Cancel {
+                task: procedure,
+                reason: b"no account pays for the person's brief".as_slice().into(),
+                grace: None,
+                message: None,
+            }),
         },
-    }));
+    );
 }
 
 fn delegate(domain: &Domain, env: &Env<Limits>, task: u64) -> Option<super::super::Delegate> {

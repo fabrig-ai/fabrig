@@ -1,4 +1,5 @@
 //! Offered topic calls are reads before they enter the task hub (domain/authority-checks.md, 1.5).
+use crate::engine::host::Assemble;
 use crate::{
     CallHolder, CallKey, CallPart, Core, Event, Family, Held, Limits, Request, RoutedCall, fresh, routing::Work,
 };
@@ -22,11 +23,15 @@ pub(crate) fn subscribe(
         return out;
     }
     if let Some(record) = core.call_record(key) {
-        out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part: record.part })));
+        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: record.part }))));
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(crate::Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+        out.push(Request::Now(Box::new(crate::Now::Hosting(Assemble::Effect {
+            to,
+            key,
+            part: CallPart::Unavailable,
+        }))));
         return out;
     }
     let mut findings = Queue::uncapped();

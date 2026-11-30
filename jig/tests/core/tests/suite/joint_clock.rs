@@ -215,7 +215,7 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
         proposal: None,
     });
     assert_eq!(world.answers.len(), 0);
-    assert_eq!(world.domain.effect_deadline(), Some(deadline));
+    assert_eq!(world.domain.core().effect_deadline(), Some(deadline));
     assert_eq!(world.next_due(), Some(Time::from_nanos(now.as_nanos() + 500)));
     let corrected = Wall::from_nanos(wall.as_nanos() - 100);
     let elapsed = Time::from_nanos(now.as_nanos() + 20);
@@ -232,19 +232,19 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
     assert!(matches!(world.answers[0].2, core::CallPart::Effect { outcome: None, .. }));
     assert_eq!(world.store.applied, applied, "deadline returns the previously committed part");
     assert_eq!(world.systems[0].observed().len(), makes, "deadline makes no new external effect");
-    assert_eq!(world.domain.effect_deadline(), None);
+    assert_eq!(world.domain.core().effect_deadline(), None);
     world.fire_due(Time::from_nanos(elapsed.as_nanos() + 601), deadline);
     assert_eq!(world.answers.len(), 1, "the original reply right is consumed once");
 }
 
 fn read(world: &mut World, number: u64, value: core::reads::Read) {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(number)),
             sign_in: world.sign_in.expect("signed in"),
         },
         read: value,
-    }));
+    })));
 }
 fn check_source_documents(world: &World, reset: Wall) {
     let documents: Vec<_> = world
@@ -254,8 +254,10 @@ fn check_source_documents(world: &World, reset: Wall) {
         .delivered
         .iter()
         .filter_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Read { answer: core::reads::Answer::Document(document), .. }) =
-                delivery
+            let root::Delivery::Party(core::engine::party::Out::Read {
+                answer: core::reads::Answer::Document(document),
+                ..
+            }) = delivery
             else {
                 return None;
             };
@@ -296,7 +298,7 @@ fn check_source_documents(world: &World, reset: Wall) {
 }
 
 fn ready_worker(world: &mut World) {
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Hello {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
         worker: 0,
         channel: Token::new(7),
         hello: Hello {
@@ -335,14 +337,14 @@ fn source_wall_survives_held_reads_and_a_new_restore_origin() {
             (*number == sign_in).then_some(*person)
         })
         .expect("durable sign-in");
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: 0,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     world.set_clock(Time::from_nanos(1_000_000_000), Wall::from_nanos(10_000_000_000));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Core(core::Event::Fleet(jig_domain_fleet::Event::Limited {
+    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Limited {
         channel: Token::new(7),
         run: Token::new(task),
         attempt: Token::new(attempt),

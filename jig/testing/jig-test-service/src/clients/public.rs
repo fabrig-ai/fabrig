@@ -4,20 +4,20 @@ use super::*;
 fn public_reads_go_to_the_root_and_both_terminals_come_back_as_public() {
     let read = core::PublicRead { owner: 0, kind: 2, version: 1, project: Some(7), task: None };
     let request =
-        kit::Request::Core(Box::new(core::Event::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(1)), read }));
+        kit::Request::Party(Box::new(party::In::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(1)), read }));
     let Routed::Root(event) = to_root(request) else {
         panic!("root public read");
     };
-    let root::Event::Core(core::Event::PublicRead { read: mapped, .. }) = *event else {
+    let root::Event::Engine(In::Party(party::In::PublicRead { read: mapped, .. })) = *event else {
         panic!("public read at root");
     };
     assert_eq!(mapped, read);
     let held =
-        core::Held::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(1)), answer: core::PublicAnswer::Unknown };
+        party::Out::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(1)), answer: core::PublicAnswer::Unknown };
     let Some(kit::Event::Public { answer: core::PublicAnswer::Unknown, .. }) = to_component(held) else {
         panic!("held public terminal");
     };
-    let busy = translation::starting(core::Event::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(2)), read });
+    let busy = translation::starting(party::In::PublicRead { reply: skein_lib::ReplyTo::new(Token::new(2)), read });
     let Some(kit::Event::Public { answer: core::PublicAnswer::Busy, .. }) = busy else {
         panic!("busy public terminal");
     };

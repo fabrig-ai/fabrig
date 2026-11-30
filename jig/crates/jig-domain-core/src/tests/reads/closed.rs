@@ -86,10 +86,10 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
     else {
         panic!("refusal has no flight or save: {closed:?}");
     };
-    let Held::PeopleReply { reply: closed_reply, .. } = reply.as_ref() else {
+    let Held::Party(crate::engine::party::Out::Reply { reply: closed_reply, .. }) = reply.as_ref() else {
         panic!("closed reply");
     };
-    let Held::PeopleReply { reply: unknown_reply, .. } = unknown_reply.as_ref() else {
+    let Held::Party(crate::engine::party::Out::Reply { reply: unknown_reply, .. }) = unknown_reply.as_ref() else {
         panic!("unknown reply");
     };
     assert_eq!(closed_reply, unknown_reply);
@@ -117,7 +117,7 @@ fn an_application_ask_on_a_closed_project_is_refused_as_on_one_never_made() {
         else {
             panic!("read refuses without a handoff or save: {out:?}");
         };
-        let Held::Read { answer, .. } = value.as_ref() else {
+        let Held::Party(crate::engine::party::Out::Read { answer, .. }) = value.as_ref() else {
             panic!("read refusal");
         };
         assert_eq!(*answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
@@ -131,14 +131,19 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     watch_outputs(
         &mut core,
         &limits,
-        Event::Watch { watcher, sign_in: 10, subject: Watched::Task { task: 1 }, window: window() },
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Task { task: 1 },
+            window: window(),
+        }),
     );
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     let application_watcher = Token::new(31);
     watch_outputs(
         &mut core,
         &limits,
-        Event::Watch {
+        Event::Party(crate::engine::party::In::Watch {
             watcher: application_watcher,
             sign_in: 10,
             subject: Watched::Application {
@@ -147,7 +152,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
                 subject: Token::new(500),
             },
             window: window(),
-        },
+        }),
     );
     let internal = core.watch_token(application_watcher).expect("admitted application watch");
     watch_connector_outputs(
@@ -162,15 +167,20 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
     let Some(Request::Held(value)) = out.pop() else {
         panic!("held watch ending");
     };
-    let Held::WatchEnded { watcher: ended, why } = value.as_ref() else {
+    let Held::Party(crate::engine::party::Out::WatchEnded { watcher: ended, why }) = value.as_ref() else {
         panic!("watch ending");
     };
     assert_eq!((*ended, *why), (watcher, views::End::Gone));
-    let out = watch_outputs(&mut core, &limits, Event::Delivered { watcher: application_watcher });
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        Event::Party(crate::engine::party::In::Delivered { watcher: application_watcher }),
+    );
     let Request::Held(value) = &out[0] else {
         panic!("held application watch ending");
     };
-    let Held::ApplicationWatchEnded { watcher: ended, why, .. } = value.as_ref() else {
+    let Held::Party(crate::engine::party::Out::ApplicationWatchEnded { watcher: ended, why, .. }) = value.as_ref()
+    else {
         panic!("application watch ending");
     };
     assert_eq!((*ended, *why), (application_watcher, views::End::Gone));
@@ -182,7 +192,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch {
+            Event::Party(crate::engine::party::In::Watch {
                 watcher,
                 sign_in: 10,
                 subject: Watched::Application {
@@ -191,7 +201,7 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
                     subject: Token::new(500),
                 },
                 window: window(),
-            },
+            }),
         );
         assert_eq!(out.len(), 2);
         assert_watch_refusal(&out[1], WatchRefusal::NotAllowed);
@@ -201,7 +211,11 @@ fn a_watch_on_a_closed_project_is_refused_and_a_live_one_ends() {
         );
     }
     for subject in [Watched::Task { task: 1 }, Watched::Tree { task: 1 }, Watched::Run { task: 1 }] {
-        let out = watch_outputs(&mut core, &limits, Event::Watch { watcher, sign_in: 10, subject, window: window() });
+        let out = watch_outputs(
+            &mut core,
+            &limits,
+            Event::Party(crate::engine::party::In::Watch { watcher, sign_in: 10, subject, window: window() }),
+        );
         assert_watch_refusal(&out[0], WatchRefusal::NotAllowed);
         assert_eq!(out.len(), 1, "no retained load");
     }
@@ -251,7 +265,9 @@ fn no_party_reads_a_closed_projects_scope() {
                 },
                 crate::reads::Read::Activity { task: 1, before: None },
             ] {
-                let Held::Read { answer, .. } = read_start(&mut core, &limits, sign_in, read) else {
+                let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
+                    read_start(&mut core, &limits, sign_in, read)
+                else {
                     panic!("a closed scope admits no load");
                 };
                 assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Unknown));
@@ -561,7 +577,7 @@ fn project_notes_are_the_projects_visibility() {
         ),
         Some(crate::reads::Answer::None(crate::reads::Why::Unknown))
     );
-    let Held::Read { answer, .. } =
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 11, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("no project role admits no load")
@@ -655,7 +671,7 @@ fn a_party_lists_two_chats_documents() {
     }
     assert_eq!(page.next, None, "one read lists both documents");
     remove_observer(&mut core, &limits);
-    let Held::Read { answer, .. } =
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
         read_start(&mut core, &limits, 11, crate::reads::Read::Notes { project: 1, from: None })
     else {
         panic!("a party with no role reads none")

@@ -1,0 +1,73 @@
+//! Assemble or render the engine's host outputs at their journal mark
+//! (`jig/docs/design/domain/engine/peers.md`, 4).
+use super::{CallAnswer, Decision, Delivery, Domain, Env, Limits, emit, forge_route, relay_call};
+use alloc::boxed::Box;
+use jig_domain_core::{
+    self as core,
+    engine::host::{Assemble, Hosting},
+};
+
+pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, value: Assemble) {
+    match value {
+        Assemble::Answer { to, key, part } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            let answer = forge_route::effect_answer(domain, key, &part);
+            relay_call(domain, &env.limits, decision, to, answer);
+        }
+        Assemble::Claimed(claimed) => {
+            let assembled = crate::assemble::assemble(domain, *claimed);
+            emit(decision, &env.limits, Delivery::Hosting(Box::new(Hosting::Assembled(assembled))));
+        }
+        Assemble::Refused { .. }
+        | Assemble::Dropped { .. }
+        | Assemble::Read { .. }
+        | Assemble::Effect { .. }
+        | Assemble::NoteBusy { .. } => unreachable!("immediate host assembly"),
+    }
+}
+
+pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, value: Assemble) {
+    match value {
+        Assemble::Refused { to, tool, .. } => {
+            super::host_route::refused(&env.limits, decision, to, tool);
+        }
+        Assemble::Dropped { task } => {
+            drop(domain.job_workspaces.remove(&task));
+            if let Some(parts) = domain.assignment_parts.remove(&task) {
+                let section_bytes = crate::budget::section_bytes(&parts.sections);
+                domain.release_bytes(section_bytes, "dropped assignment sections were held");
+                domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
+            }
+        }
+        Assemble::Read { to, key, kind, answer } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            match kind {
+                core::reads::RunReadKind::RelatedTaskText => {
+                    let core::reads::Answer::RelatedTaskText(answer) = *answer else {
+                        unreachable!("related task read")
+                    };
+                    super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
+                }
+                core::reads::RunReadKind::Proposal => {
+                    let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
+                    super::see::proposal::answered(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Settings => {
+                    let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
+                    super::host_route::settings(domain, to, Box::new(answer));
+                }
+                core::reads::RunReadKind::Requester => super::see::person::answered(domain, to, *answer),
+            }
+        }
+        Assemble::Effect { to, key, part } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            let answer = CallAnswer::from_core(&part).expect("effect wait answer");
+            relay_call(domain, &env.limits, decision, to, answer);
+        }
+        Assemble::NoteBusy { to, key } => {
+            let to = super::host_route::bind_jig(domain, to, key);
+            relay_call(domain, &env.limits, decision, to, CallAnswer::NoteRefused(jig_domain_notes::Refusal::Busy));
+        }
+        Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("held host assembly"),
+    }
+}

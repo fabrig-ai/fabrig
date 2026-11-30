@@ -1,5 +1,5 @@
 //! Volatile links for the asking person's party (protocol/client/sign-in.md, The asked link).
-use super::{Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, core, people, routes, sign_in, w};
+use super::{Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, people, routes, sign_in, w};
 use crate::sign_in::{AskedLink, LinkKind, Past, Reservation};
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
@@ -86,10 +86,10 @@ impl Component {
             self.respond(exchange, routes::link_ask_answer(w::LinkAskAnswer::Busy));
         } else {
             self.pending.exchanges.insert(exchange, Waiting::LinkAskWhose { sign_in, cap }).expect("admitted ask");
-            out.push(Request::Core(Box::new(core::Event::People(people::Event::Whose {
+            out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Whose {
                 reply_to: ReplyTo::new(exchange),
                 sign_in,
-            }))));
+            })));
         }
     }
     pub(super) fn link_ask_whose(
@@ -177,10 +177,10 @@ impl Component {
         let cap = link.cap;
         self.asked.reserved.insert(connection.name, link).expect("admitted reservation");
         self.pending.exchanges.insert(connection.name, Waiting::AskedWhose { cap }).expect("admitted sign-in");
-        out.push(Request::Core(Box::new(core::Event::People(people::Event::Whose {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Whose {
             reply_to: ReplyTo::new(connection.name),
             sign_in,
-        }))));
+        })));
         true
     }
     pub(super) fn asked_whose(
@@ -198,7 +198,7 @@ impl Component {
         match reply {
             people::Reply::Signer(Some(signer)) if signer.kind == people::Kind::Person => {
                 self.pending.exchanges.insert(exchange, Waiting::Core { held: None }).expect("reserved sign-in");
-                out.push(Request::Core(Box::new(core::Event::SignIn {
+                out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::SignIn {
                     reply_to: ReplyTo::new(exchange),
                     identity: signer.identity,
                     held: None,

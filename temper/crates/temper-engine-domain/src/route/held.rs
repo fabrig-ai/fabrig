@@ -1,25 +1,24 @@
 //! The core's held outputs, each released after its decision commits
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{Decision, Delivery, Domain, Env, Limits, emit, forge_route, relay_call};
-use jig_domain_core as core;
-use jig_domain_core::engine::host::Hosting;
+use super::{Decision, Delivery, Domain, Env, Limits, emit};
+use jig_domain_core::engine::party;
 
-pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, held: core::Held) {
-    match held {
-        core::Held::NeedArrived { party, project, needs, .. } => {
+pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: party::Out) {
+    match output {
+        party::Out::NeedArrived { party, project, needs, .. } => {
             let name = domain.engine.core().project_name(project).expect("a need belongs to a project");
             let (topic, payload) = crate::push::words(project, needs, name);
             for push in domain.forge.pushes(party, &topic, &payload) {
                 emit(decision, &env.limits, Delivery::Push(push));
             }
         }
-        core::Held::PublicRead { .. } => {}
-        core::Held::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
-        core::Held::PublicWait { read } => emit(decision, &env.limits, Delivery::PublicWait { read }),
-        core::Held::SourceSignedOut { to, channel, name, result } => {
+        party::Out::PublicRead { reply, answer } => {
+            emit(decision, &env.limits, Delivery::Public { reply, answer, admitted: true });
+        }
+        party::Out::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });
         }
-        core::Held::PeopleReply { to, reply } => {
+        party::Out::Reply { to, reply } => {
             let token = to.into_token();
             let to = skein_lib::ReplyTo::new(token);
             if domain.playground_replies.contains_key(&token) {
@@ -28,52 +27,18 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 emit(decision, &env.limits, Delivery::WebReply { to, reply });
             }
         }
-        core::Held::CarriedUnused { number } => emit(decision, &env.limits, Delivery::CarriedUnused { number }),
-        core::Held::CallAnswer { to, key, part } => {
-            let to = super::host_route::bind_jig(domain, to, key);
-            let answer = forge_route::effect_answer(domain, key, &part);
-            relay_call(domain, &env.limits, decision, to, answer);
-        }
-        core::Held::Result { person, task, words } => {
+        party::Out::CarriedUnused { number } => emit(decision, &env.limits, Delivery::CarriedUnused { number }),
+        party::Out::Result { person, task, words } => {
             emit(decision, &env.limits, Delivery::Result { person, task, words });
         }
-        core::Held::Claimed(claimed) => {
-            let assembled = crate::assemble::assemble(domain, *claimed);
-            emit(decision, &env.limits, Delivery::Hosting(Hosting::Assembled(assembled)));
-        }
-        core::Held::ReadUsage { .. }
-        | core::Held::ReadList { .. }
-        | core::Held::Sources { .. }
-        | core::Held::PauseWorker { .. }
-        | core::Held::CheckSource { .. }
-        | core::Held::SignOutSource { .. }
-        | core::Held::Grant { .. }
-        | core::Held::Acknowledge { .. }
-        | core::Held::AcknowledgePart { .. }
-        | core::Held::AcknowledgeTurn { .. }
-        | core::Held::Cancel { .. }
-        | core::Held::Inbound { .. }
-        | core::Held::Relay { .. }
-        | core::Held::Assign { .. }
-        | core::Held::TaskTerminalAcknowledged { .. }
-        | core::Held::TaskPartKept { .. }
-        | core::Held::PartBusy { .. }
-        | core::Held::TaskTurnKept { .. }
-        | core::Held::Refuse { .. }
-        | core::Held::TurnBusy { .. }
-        | core::Held::StopRun { .. } => unreachable!("held host deliveries cross the engine port"),
-        core::Held::Store(_) => {
-            unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-        }
-        core::Held::Read { reply, answer } => super::kinds::revision_answer(domain, env, decision, reply, answer),
-        core::Held::Delivery { watcher, document } => {
+        party::Out::Read { reply, answer } => super::kinds::revision_answer(domain, env, decision, reply, answer),
+        party::Out::Delivery { watcher, document } => {
             emit(decision, &env.limits, Delivery::Document { watcher, document });
         }
-        core::Held::WatchEnded { watcher, why } | core::Held::ApplicationWatchEnded { watcher, why, .. } => {
+        party::Out::WatchEnded { watcher, why } | party::Out::ApplicationWatchEnded { watcher, why, .. } => {
             emit(decision, &env.limits, Delivery::WatchEnded { watcher, why });
         }
-        core::Held::Drained => emit(decision, &env.limits, Delivery::Drained),
-        core::Held::Applied { to, token, .. } => {
+        party::Out::Applied { to, token, .. } => {
             let right = to.into_token();
             let to = skein_lib::ReplyTo::new(right);
             if domain.playground_replies.contains_key(&right) {
@@ -87,20 +52,11 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 );
             }
         }
-        core::Held::ApplicationDelivery { .. } => {
+        party::Out::ApplicationDelivery { .. } => {
             unreachable!("application delivery is taken where it is made (panels.rs)")
         }
-        core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } => {
-            unreachable!("the current application has no note caller")
-        }
-        core::Held::Connector(_, _) => unreachable!("connector releases use the engine port"),
-        core::Held::Acted { to, outcome } => {
-            let token = to.into_token();
-            if domain.playground_replies.contains_key(&token) {
-                super::playground::acted(domain, env, decision, token, outcome);
-            } else {
-                unreachable!("act reply belongs to the playground");
-            }
+        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+            unreachable!("immediate party output must not be held")
         }
     }
 }

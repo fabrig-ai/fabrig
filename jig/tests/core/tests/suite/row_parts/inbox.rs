@@ -33,12 +33,12 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
 }
 
 fn watch(world: &mut World, watcher: u64, project: Option<u32>, kinds: &[u32]) {
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("inbox party"),
         subject: d::Watched::Inbox { project, parts: query(kinds, true).parts },
         window: d::Window { rows: 4, after: None },
-    }));
+    })));
 }
 
 fn inbox(world: &World, name: u64) -> &d::Inbox {
@@ -46,7 +46,9 @@ fn inbox(world: &World, name: u64) -> &d::Inbox {
         .iter()
         .rev()
         .find_map(|(_, delivery)| {
-            let root::Delivery::Core(core::Held::Delivery { watcher, document }) = delivery else { return None };
+            let root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) = delivery else {
+                return None;
+            };
             if watcher.raw() != name {
                 return None;
             }
@@ -115,7 +117,7 @@ fn a_settings_proposal_without_a_live_task_has_nothing_for_each_part() {
     world.domain.script_parts();
     watch(&mut world, WATCHER, None, &[1, 4]);
     let [need] = inbox(&world, WATCHER).needs.as_slice() else { panic!("one settings proposal") };
-    assert_eq!(need.object, d::InboxObject::Proposal { proposer: people::Proposer::Party(1), number: proposal });
+    assert_eq!(need.object, d::InboxObject::Proposal { proposer: d::Proposer::Party(1), number: proposal });
     assert_eq!(need.parts.as_slice(), [core::RowPart::Nothing, core::RowPart::Nothing]);
     assert!(world.domain.take_parts().is_none());
     close(&mut world, WATCHER);

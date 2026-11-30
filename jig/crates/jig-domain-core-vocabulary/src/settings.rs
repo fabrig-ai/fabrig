@@ -319,13 +319,13 @@ fn include_project(projects: &mut skein_lib::Set<u32>, project: u32) {
     }
 }
 
-#[derive(Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
 pub struct Change {
     pub against: u32,
     pub items: Box<[Item]>,
     pub running: Running,
 }
-#[derive(Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
 pub struct Proposed {
     pub against: u32,
     pub items: Box<[Item]>,

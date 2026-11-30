@@ -60,7 +60,6 @@ fn accept(journal: &mut Journal<Write, Box<Held>>, requests: Queue<Request>) -> 
                 writes = writes.checked_add(1).unwrap();
             }
             Request::Held(held) => decision.push_held(held),
-            Request::ProjectMade { .. } => {}
             Request::Ask { .. } | Request::Now(_) => panic!("timer/reply must not escape the journal"),
         }
     }
@@ -112,7 +111,7 @@ fn people_timer_expires_signins_durably_and_later_replies_wait_for_that_commit()
     assert_eq!(journal.release(&mut released), Released::Some);
     assert_eq!(released.len(), 1);
     let held = released.pop().unwrap();
-    let Held::PeopleReply { reply: people::Reply::SignedOut, .. } = held.as_ref() else {
+    let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::SignedOut, .. }) = held.as_ref() else {
         panic!("expired session reply")
     };
 }

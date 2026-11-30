@@ -21,7 +21,7 @@ fn limits() -> Limits {
     client.rows = 8;
     Limits::new(client, 4).expect("client limits")
 }
-fn submitted(ask: &w::Ask) -> (jig_engine_clients_kit::Peer, skein_lib::Token, jig_domain_core::Event) {
+fn submitted(ask: &w::Ask) -> (jig_engine_clients_kit::Peer, skein_lib::Token, jig_domain_core::engine::party::In) {
     let mut peer = jig_engine_clients_kit::Peer::started(&jig_engine_clients_kit::fixtures::settings());
     let bearer = jig_engine_clients_kit::fixtures::signed_in(&mut peer);
     let keyed = w::Keyed {
@@ -32,7 +32,7 @@ fn submitted(ask: &w::Ask) -> (jig_engine_clients_kit::Peer, skein_lib::Token, j
         value: None,
     };
     let socket = peer.post(b"/jig/v1/request", encoded!(&keyed), Some(&bearer));
-    let event = peer.take_core().expect("authenticated core request");
+    let event = peer.take_party().expect("authenticated core request");
     (peer, socket, event)
 }
 #[test]
@@ -55,7 +55,7 @@ fn settings_proposals_and_running_decisions_keep_the_client_contract() {
     let (_, _, engine) = submitted(&wire_ask);
     assert!(matches!(
         engine,
-        jig_domain_core::Event::Act { carrying: Some(jig_domain_core::Carrying::Proposed(change)), .. } if change.against == 6 && change.items.len() == 1
+        jig_domain_core::engine::party::In::Act { carrying: Some(jig_domain_core::Carrying::Proposed(change)), .. } if change.against == 6 && change.items.len() == 1
     ));
     let w::Ask::Propose(wire) = wire_ask else { panic!("proposal") };
     assert_eq!(wire.project, 0);
@@ -77,7 +77,7 @@ fn settings_proposals_and_running_decisions_keep_the_client_contract() {
             c::Running::Moves => jig_domain_people::Running::Moves,
         };
         assert!(
-            matches!(engine, jig_domain_core::Event::Act { act, carrying: None, .. } if matches!(act.ops.as_slice(), [jig_domain_contract::ops::Op::DecideProposal { running: Some(value), .. }] if *value == expected))
+            matches!(engine, jig_domain_core::engine::party::In::Act { act, carrying: None, .. } if matches!(act.ops.as_slice(), [jig_domain_contract::ops::Op::DecideProposal { running: Some(value), .. }] if *value == expected))
         );
         let w::Ask::Decide(wire) = wire_ask else { panic!("decide") };
         let w::DecideOn::Proposal(wire) = &wire.on else { panic!("proposal decision") };
@@ -357,7 +357,7 @@ fn engine_running_and_pending_settings_limit_refusals_keep_their_client_names() 
     ] {
         let wire = w::Ask::Message(w::Message { project: 1, task: 1, words: Box::new([]) });
         let (mut peer, socket, event) = submitted(&wire);
-        let jig_domain_core::Event::Act { act, carrying: None, .. } = event else { panic!("people ask") };
+        let jig_domain_core::engine::party::In::Act { act, carrying: None, .. } = event else { panic!("people ask") };
         let jig_domain_contract::ops::Actor::Party { reply: reply_to, .. } = act.by else { panic!("people ask") };
         peer.answer_request(reply_to, p::Reply::Outcome(p::Outcome::refused(source)));
         let answer = w::KeyedAnswer::decode(limits.wire(), &mut Reader::new(peer.answered(socket).expect("answer")))

@@ -419,10 +419,8 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::ForgeCall { .. }
         | root::Delivery::Bound { .. }
         | root::Delivery::Hosting(_)
-        | root::Delivery::Fleet(_)
         | root::Delivery::PartLoad { .. }
         | root::Delivery::EngineStore(_)
-        | root::Delivery::PublicWait { .. }
         | root::Delivery::Resume(_)
         | root::Delivery::Load { .. }
         | root::Delivery::Restarting { .. }

@@ -12,6 +12,7 @@ use jig_domain_accounts as accounts;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
@@ -137,7 +138,12 @@ fn deleted_world(seed: u64) -> World {
         ),
     );
     crate::parking::finish_and_close(&mut world, 7, b"retained result", 59);
-    world.send(root::Event::Core(core::Event::Period { project: PROJECT, period: 2, budget: 1000, next: None }));
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+        project: PROJECT,
+        period: 2,
+        budget: 1000,
+        next: None,
+    })));
     let next = fixtures::chat(&world, PROJECT, b"live conversation".as_slice().into());
     world.assignments.clear();
     request(&mut world, 61, next);
@@ -200,12 +206,8 @@ fn deleted_world(seed: u64) -> World {
 }
 
 fn act(world: &mut World, key: u8, (scope, op): (ApplicationScope, Op)) {
-    world.send(root::Event::Core(jig_core_world::fixtures::deployment_event(
-        1,
-        [key; 16],
-        ReplyTo::new(Token::new(u64::from(key))),
-        scope,
-        op,
+    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(
+        jig_core_world::fixtures::deployment_event(1, [key; 16], ReplyTo::new(Token::new(u64::from(key))), scope, op),
     )));
 }
 
@@ -281,7 +283,7 @@ fn restart_world(world: &mut World) {
         })
         .collect();
     if !hosting.is_empty() {
-        world.send(root::Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
             worker: 0,
             channel: Token::new(7),
             hello: Hello {
@@ -762,16 +764,16 @@ fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4]
 
 fn watch_end(world: &mut World, project: u32, watcher: u64) -> core::WatchRefusal {
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::routed());
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject: documents::Watched::Query {
             query: documents::TaskQuery { project: Some(project), requester: None, ..profile_fixtures::own_tasks() },
         },
         window: documents::Window { rows: 2, after: None },
-    }));
+    })));
     let peer = world.client_peer.take().expect("watch caller");
-    let core::Now::WatchRefused { watcher: ended, why } = peer.now.last().expect("watch refused") else {
+    let core::engine::party::Out::WatchRefused { watcher: ended, why } = peer.now.last().expect("watch refused") else {
         panic!("unknown project's watch ends")
     };
     assert_eq!(*ended, Token::new(watcher));
@@ -1065,7 +1067,7 @@ fn deployment_spend_keeps_paging_periods_without_a_project_role() {
     let mut world = deleted_world(SEED);
     let before = spend(&mut world);
     assert_eq!(before.get(&1), Some(&7));
-    world.send(root::Event::Core(core::Event::People(people::Event::Roles {
+    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
         project: PROJECT,
         holdings: Box::new([]),
     })));

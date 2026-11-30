@@ -30,13 +30,13 @@ fn indexed(store: &Store) -> Vec<u64> {
         .collect()
 }
 fn read(world: &mut World, from: Option<reads::Cursor>) {
-    world.send(root::Event::Core(core::Event::Read {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
         reader: core::reads::Reader::Party {
             reply: ReplyTo::new(Token::new(READ)),
             sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
         },
         read: reads::Read::Tasks { query: query(), live: None, ended: from },
-    }));
+    })));
 }
 pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Result<bool, Violation> {
     match action {
@@ -70,12 +70,12 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
                     })
                     .collect();
             }
-            world.send(root::Event::Core(core::Event::Watch {
+            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
                 watcher: Token::new(WATCH),
                 sign_in: world.peers.peers.parties[0].sign_in.expect("signed in"),
                 subject: documents::Watched::Query { query: query() },
                 window: documents::Window { rows: 4, after: None },
-            }));
+            })));
         }
         Action::EndTask => {
             let task = *world.peers.children.iter().find(|task| !super::ended(world, **task)).expect("live query task");
@@ -155,14 +155,18 @@ fn line(store: &Store, line: &documents::TaskLine) {
 }
 pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::Delivery) {
     match delivery {
-        root::Delivery::Core(core::Held::Delivery { watcher, document }) if *watcher == Token::new(WATCH) => {
+        root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document })
+            if *watcher == Token::new(WATCH) =>
+        {
             let documents::Document::Lines(lines) = document.as_ref() else { panic!("watched query") };
             for value in &lines.lines {
                 line(store, value);
             }
             peers.query.deliveries += 1;
         }
-        root::Delivery::Core(core::Held::Read { reply, answer }) if *reply == ReplyTo::new(Token::new(READ)) => {
+        root::Delivery::Party(core::engine::party::Out::Read { reply, answer })
+            if *reply == ReplyTo::new(Token::new(READ)) =>
+        {
             let reads::Answer::Tasks(page) = answer else { panic!("ended query page: {answer:?}") };
             let reads::EndedGroup::Rows { rows, next, .. } = &page.ended else { panic!("ended index") };
             for value in rows {
@@ -174,6 +178,7 @@ pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::
         root::Delivery::AssignedJob { .. }
         | root::Delivery::Link { .. }
         | root::Delivery::ProjectMade { .. }
+        | root::Delivery::EngineApplication(_)
         | root::Delivery::Host { .. }
         | root::Delivery::CallBusy { .. }
         | root::Delivery::ApplicationDocument { .. }
@@ -181,9 +186,10 @@ pub(crate) fn delivered(peers: &mut Neighbours, store: &Store, delivery: &root::
         | root::Delivery::Application { .. }
         | root::Delivery::Projection { .. }
         | root::Delivery::Message { .. }
-        | root::Delivery::Core(_)
+        | root::Delivery::Party(_)
         | root::Delivery::CallAnswer { .. }
         | root::Delivery::Assigned { .. }
+        | root::Delivery::Assemble(_)
         | root::Delivery::Hosting(_)
         | root::Delivery::System { .. }
         | root::Delivery::LostRead { .. }

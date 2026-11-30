@@ -252,8 +252,10 @@ fn check(wire: w::Ask, expected: PartyIntent, carries: Carries, names: &[&[u8]])
             &mut exchange.out,
         );
     }
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core act for {wire:?}") };
-    let core::Event::Act { act, carrying, models } = *event else { panic!("act for {wire:?}") };
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core act for {wire:?}") };
+    let jig_domain_core_vocabulary::engine::party::In::Act { act, carrying, models } = *event else {
+        panic!("act for {wire:?}")
+    };
     let Actor::Party { reply, sign_in, key } = act.by else { panic!("party actor for {wire:?}") };
     assert_eq!((sign_in, key), (f::NUMBER, [5; 16]));
     assert_eq!(PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound }, expected, "{wire:?}");

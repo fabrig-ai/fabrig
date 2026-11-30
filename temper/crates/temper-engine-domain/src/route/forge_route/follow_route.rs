@@ -4,6 +4,7 @@ use super::{Box, Domain, Env, Limits, List, ProcedureStep, StepEnd, Work, append
 use forge::follows::{FollowQuestion, FollowRefusal};
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::ops::{Batch, Op};
+use jig_domain_contract::{Up, procedures};
 use jig_domain_core::Dependency;
 use skein_forge::api::Commit;
 mod acts;
@@ -68,13 +69,16 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
     row.task = Some(seed.number());
     match setting.owner {
         forge::settings::FollowOwner::Person(_) => {
-            domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-                seed: Box::new(seed),
-                executor,
-                spec,
-                contract,
-                holdings: Box::new([]),
-            }));
+            crate::route::forge_procedure(
+                domain,
+                procedures::Up::Repair(Box::new(procedures::Repair {
+                    seed,
+                    executor,
+                    spec,
+                    contract,
+                    holdings: Box::new([]),
+                })),
+            );
             domain.work.push(Work::Forge(forge::Event::Follow { row }));
         }
         forge::settings::FollowOwner::Task(owner) => {
@@ -83,9 +87,9 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, follow
                 return;
             };
             match seed.delegate(owner, &context, domain.config.forge_connector, super::FOLLOW_CODE, spec, contract) {
-                Ok(event) => {
+                Ok(make) => {
                     domain.work.push(Work::Forge(forge::Event::Follow { row }));
-                    domain.work.push(Work::Tasks(event));
+                    crate::route::forge_procedure(domain, make);
                 }
                 Err(why) => stop(domain, row, owner, refusal(why)),
             }
@@ -612,7 +616,7 @@ pub(crate) fn made(domain: &mut Domain, task: u64, step: u64, first: Option<u64>
         }
     }
     if pending.more {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        crate::route::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     }
     for entry in &pending.row.queue {
         if let Some(task) = entry.change

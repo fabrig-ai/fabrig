@@ -929,7 +929,7 @@ fn a_settings_file_changes_a_projects_questions_and_a_change_takes_them() {
                 edit: settings::Edit::Set(settings::Value::Application(bytes.clone())),
             }]),
         });
-        jig_domain_core::Event::Act {
+        jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(skein_lib::Token::new(94)),

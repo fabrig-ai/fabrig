@@ -1,5 +1,6 @@
 //! The root's person reads, including handoffs and delivery (domain/agent/ask-temper.md, 1).
 use crate::route::see::{Address, address};
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{
     documents as d,
     reads::{Answer, Read, Why},
@@ -322,11 +323,11 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
 }
 
 fn take_read(domain: &mut crate::Domain, key: crate::CallKey) -> Read {
-    let Some(crate::Work::Core(jig_domain_core::Event::Read {
+    let Some(crate::Work::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Read {
         reader:
             jig_domain_core::reads::Reader::Run { to, key: actual, standing: jig_domain_core::reads::Standing::Requester },
         read,
-    })) = domain.work.pop()
+    }))) = domain.work.pop()
     else {
         panic!("the flight asks one read as the requester");
     };
@@ -344,13 +345,13 @@ fn person_now(
     answer: Answer,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::Read {
+    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::Hosting(Assemble::Read {
         kind: jig_domain_core::reads::RunReadKind::Requester,
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
         answer: Box::new(answer),
-    })));
-    crate::route::route_core_requests(domain, env, decision, out);
+    }))));
+    crate::tests::route_requests_for_test(domain, env, decision, out);
 }
 
 fn delivered(
@@ -510,7 +511,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
                     },
                 )),
             });
-            crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+            crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
             if line == "change 99" {
                 assert!(expected_document.is_none());
                 SeeAnswer::NotRead(SeeNotRead::Unknown)

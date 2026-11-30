@@ -330,11 +330,9 @@ impl Core {
         for _ in 0..out.len() {
             match out.pop().expect("extent output count") {
                 Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent { .. })))) => {}
-                request @ (Request::ProjectMade { .. }
-                | Request::Write(_)
-                | Request::Ask { .. }
-                | Request::Held(_)
-                | Request::Now(_)) => out.push(request),
+                request @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+                    out.push(request);
+                }
             }
         }
         out.push(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Extent {

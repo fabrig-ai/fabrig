@@ -188,10 +188,10 @@ impl Component {
             }
         };
         self.pending.exchanges.insert(exchange, Waiting::Authorize { sign_in, authorization }).expect("same slot");
-        out.push(Request::Core(Box::new(jig_domain_core_vocabulary::Event::People(people::Event::Whose {
+        out.push(Request::Party(Box::new(jig_domain_core_vocabulary::engine::party::In::Whose {
             reply_to: ReplyTo::new(exchange),
             sign_in,
-        }))));
+        })));
     }
     pub(super) fn authorize_reply(
         &mut self,

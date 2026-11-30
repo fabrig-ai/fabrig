@@ -1,5 +1,6 @@
 //! Deployment acts retain the same child decisions as party requests (domain/people/acts.md, 3).
 use super::dispatch::Party;
+use crate::engine::application;
 use crate::vocabulary::connector_ask;
 use crate::{Carried, Carrying, Core, Event, Held, Limits, PersonTaskRoute, Request, routing::Work};
 use alloc::boxed::Box;
@@ -119,7 +120,7 @@ fn answer(by: Actor, source: Option<u16>, carried: Option<Carried>, outcome: peo
 
 pub(super) fn acted(reply_to: Option<ReplyTo>, key: people::ActKey, outcome: people::Outcome) -> Held {
     match reply_to {
-        Some(to) => Held::Acted { to, outcome },
+        Some(to) => Held::Application(application::Out::Acted { to, outcome }),
         None => {
             Held::Connector(contract::Connector(key.connector), contract::Released::Answered { key: key.key, outcome })
         }

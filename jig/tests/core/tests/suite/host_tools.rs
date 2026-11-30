@@ -136,7 +136,7 @@ fn a_release_naming_its_hold_revision_lifts_the_hold() {
     let mut world = World::new(Setup { seed: 179, ..Setup::default() });
     world.hold_procedures = true;
     world.delegate();
-    world.send(root::Event::Core(core::Event::Tasks(jig_domain_tasks::Event::Hold {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold {
         task: CHILD,
         why: jig_domain_tasks::Hold::Budget,
     })));
@@ -156,7 +156,7 @@ fn a_release_of_an_uncertain_effect_without_again_is_refused() {
     let mut world = World::new(Setup { seed: 180, ..Setup::default() });
     world.hold_procedures = true;
     world.delegate();
-    world.send(root::Event::Core(core::Event::Tasks(jig_domain_tasks::Event::Hold {
+    world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold {
         task: CHILD,
         why: jig_domain_tasks::Hold::Uncertain { entry: EFFECT },
     })));
@@ -178,7 +178,7 @@ fn a_decide_naming_an_old_escalation_revision_is_answered_moved() {
     world.hold_procedures = true;
     world.delegate();
     for why in [jig_domain_tasks::Hold::Stopped, jig_domain_tasks::Hold::Budget] {
-        world.send(root::Event::Core(core::Event::Tasks(jig_domain_tasks::Event::Hold { task: CHILD, why })));
+        world.send(root::Event::CoreForTest(core::Event::Tasks(jig_domain_tasks::Event::Hold { task: CHILD, why })));
     }
     world.tool_call(
         b"decide",

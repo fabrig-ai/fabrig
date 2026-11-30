@@ -78,10 +78,10 @@ impl Step {
         exchange
     }
     pub fn admitted(&mut self) -> (ReplyTo, c::PublicRead) {
-        let Some(Request::Core(event)) = self.out.pop() else {
+        let Some(Request::Party(event)) = self.out.pop() else {
             panic!("public core request");
         };
-        let c::Event::PublicRead { reply, read } = *event else {
+        let c::engine::party::In::PublicRead { reply, read } = *event else {
             panic!("public read");
         };
         (reply, read)

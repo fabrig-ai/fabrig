@@ -103,7 +103,7 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
     let answers = world.people_answers.len();
     world.store.fault(Fault::Hold { commits: 1 });
     for request in [70, 71] {
-        world.send(root::Event::Core(core::Event::Act {
+        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request))),
@@ -119,7 +119,7 @@ fn parties_run_ahead_of_held_completions_but_every_answer_waits() {
             )),
             carrying: None,
             models: Box::new([]),
-        }));
+        })));
     }
     assert!(world.store.held.len() >= 2);
     assert_eq!(world.people_answers.len(), answers);
@@ -163,11 +163,11 @@ fn a_runs_write_answer_waits_for_an_unrelated_commit_in_flight() {
     world.turn(1, 1, None, b"unrelated turn");
     let right = world.host_call(b"write-held", b"write", b"{}", true);
     let key = world.call_key(2);
-    world.send(root::Event::Core(core::Event::NamedAnswer {
+    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
-    }));
+    })));
     world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
@@ -253,7 +253,7 @@ fn a_seen_conversation_is_read_back_through_the_store_after_restart() {
 fn a_ended_escalation_is_read_through_the_store() {
     let mut world = World::new(Setup { seed: 132, ..Setup::default() });
     let task = world.assigned.as_ref().expect("the world's chat").task;
-    world.send(root::Event::Core(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
+    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Stalled })));
     world.end(tasks::End::Parked, 0);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))]
@@ -333,8 +333,11 @@ fn submit_delayed_turn(world: &mut World, task: u64, attempt: u64) {
             }
             other @ (root::Request::Deliver(_)
             | root::Request::Staged(_)
-            | root::Request::Now(_)
+            | root::Request::Party(_)
+            | root::Request::Account(_)
+            | root::Request::ApplicationNow(_)
             | root::Request::Busy { .. }
+            | root::Request::Assemble(_)
             | root::Request::Stop) => panic!("nothing leaves before the turn commit: {other:?}"),
         }
     }

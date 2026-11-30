@@ -234,25 +234,25 @@ pub enum Up {
 
 ## 5. The claimed run, held for the root
 
-- **One output,** `Held::Claimed`, in the claim's decision: the task, its
-  attempt, its workspaces by `PartRef` in connector order, and its run. An
-  agent's run is what `Now::RunPrepared` carried, its brief's placed
-  sections among it, with `Ask::ClaimDone`'s fleet kinds and version and
-  the run's settled calls in place of their keys, so that no root reads
-  them from the core (`Core::settled_calls`); a job's is what
-  `Ask::JobClaimed` carried, its workspace named and not copied. It is held
-  as any held output, released once the claim's commit is durable
-  (`decisions.md`, 1.2).
+- **One output,** `Peer::Hosting(Assemble::Claimed(..))`, held in the
+  claim's decision (`peers.md`, 4): the task, its attempt, its workspaces
+  by `PartRef` in connector order, and its run. `ClaimedRun::Agent`
+  carries the assignment with its brief's placed sections and its
+  settled calls, together with the fleet's kinds and version. No root
+  reads the settled calls from the core. `ClaimedRun::Job` carries the
+  job's kind, spec, deadline, result bound and grants, its workspace
+  named and not copied. The journal releases the output once the claim's
+  commit is durable (`decisions.md`, 1.2).
 - **Put together by the root, in one function:** each root has one
   `assemble`, through which an output that names a connector's parts goes
   on its way into the journal: it takes each section and workspace from
   the connector that keeps it, a section no longer held going in as
   missing (`briefs.md`, 1.4), and returns the root's own output
-  (`../root.md`, section 7). For `Held::Claimed` that output is the
-  run put together, which the root gives back to the engine by the hosts'
-  port, `In::Hosting` (`vocabulary.md`, 2.7): the engine keeps it and
-  starts it on its fleet, the claim being durable by then, and holds its
-  assignment for the host the fleet places it on.
+  (`../root.md`, section 7). For `Assemble::Claimed` that output is the
+  run put together, which the root gives back to the engine as
+  `In::Hosting(Hosting::Assembled(..))` (`vocabulary.md`, 2.7). The engine
+  keeps it and starts it on its fleet, the claim being durable by then,
+  and holds its assignment for the host the fleet places it on.
 - **Why one output for both executors:** an agent's run and a job's are
   both a claimed attempt whose parts the root puts together and whose start
   waits for the claim's commit; one output keeps one route and one
@@ -260,9 +260,10 @@ pub enum Up {
 - **Why held, and why given back:** a run's start may leave only once its
   claim is durable (`executors.md`, 1, step 4). The engine keeps an
   assignment until a host takes it, a job's until its end is acknowledged,
-  and forgets one the fleet never started; `Now::DropAssignment` tells the
-  root to forget what it keeps beside it. The root puts the run together
-  at its claim, not as its assignment leaves for its host, since the
+  and forgets one the fleet never started. The hosting peer's
+  `Assemble::Dropped { task }`, marked now, tells the root to forget
+  what it keeps beside it. The root puts the run together at its claim,
+  not as its assignment leaves for its host, since the
   fleet's start needs the workstream that only a workspace's connector
   knows (`vocabulary.md`, 3).
 

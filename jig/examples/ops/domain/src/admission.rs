@@ -1,6 +1,5 @@
 //! Root admission by variant and backlog (skein/docs/foundation/programming-model.md, 7.1–7.2).
 use crate::{Domain, Event, Limits, step};
-use jig_domain_core::engine::host;
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::Env;
@@ -11,15 +10,15 @@ pub use jig_domain_link::Class;
 #[must_use]
 pub fn class(event: &Event) -> Class {
     match event {
-        Event::Core(event) => Class::of(event.new_work()),
+        Event::Party(input) => Class::of(input.new_work()),
+        #[cfg(test)]
+        Event::CoreForTest(event) => Class::of(event.new_work()),
+        Event::Engine(input) => Class::of(input.new_work()),
         Event::Timer(timer) => Class::of(timer.new_work()),
         Event::Observability(event) => observability_class(event),
         Event::Infrastructure(event) => infrastructure_class(event),
-        Event::Host { input, .. } => match input {
-            host::In::Call(_) | host::In::Ask(_) => Class::New,
-            host::In::Up(up) => Class::of(up.new_work()),
-            host::In::Hello { .. } | host::In::Mismatch | host::In::Lost | host::In::Ended(_) => Class::Admitted,
-        },
+        Event::Host { input, .. } => Class::of(input.new_work()),
+        Event::Hosting(input) => Class::of(input.new_work()),
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
@@ -31,7 +30,6 @@ pub fn class(event: &Event) -> Class {
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
         | Event::ConnectorRead { .. }
-        | Event::Hosting(_)
         | Event::CallAnswered { .. } => Class::Admitted,
     }
 }
@@ -183,10 +181,13 @@ fn split(domain: &Domain, env: &Env<Limits>, event: Event) -> (Event, Option<Eve
             };
             (Event::Infrastructure(infrastructure::Event::System(settle)), rest)
         }
+        #[cfg(test)]
+        Event::CoreForTest(_) => unreachable!("a test event is not mixed"),
         Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
-        | Event::Core(..)
+        | Event::Party(..)
+        | Event::Engine(..)
         | Event::Observability(..)
         | Event::Infrastructure(..)
         | Event::Host { .. }

@@ -10,6 +10,7 @@
 //! | Judging | Final verdict | Terminal | Keep and committed make, or drop and goal news |
 //! | Kept | Outcome | Settled or uncertain | Writer settlement and task news |
 
+use crate::engine::host::Assemble;
 use crate::vocabulary::connector_ask;
 pub use jig_domain_core_vocabulary::effects::*;
 
@@ -84,6 +85,13 @@ pub(crate) struct Waiting {
     deadline: Wall,
 }
 
+#[cfg(test)]
+impl Waiting {
+    pub(crate) fn fixture(to: ReplyTo, key: CallKey, deadline: Wall) -> Self {
+        Self { to, key, deadline }
+    }
+}
+
 fn save(core: &Core, out: &mut Queue<Request>, key: CallKey, part: CallPart) {
     out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(CallRecord {
         key,
@@ -99,7 +107,7 @@ fn answer(core: &mut Core, out: &mut Queue<Request>, to: ReplyTo, key: CallKey, 
     }
     if core.decide_pending_call(key, part.clone()) {
         save(core, out, key, part.clone());
-        out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part })));
+        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part }))));
     }
 }
 
@@ -180,14 +188,18 @@ pub(crate) fn start(
                     return out;
                 }
                 Some(part) => {
-                    out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part: part.clone() })));
+                    out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
                     drop_staged(core, &mut out, number, owner);
                     return out;
                 }
                 None => {}
             }
             if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-                out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect {
+                    to,
+                    key,
+                    part: CallPart::Unavailable,
+                }))));
                 drop_staged(core, &mut out, number, owner);
                 return out;
             }
@@ -257,12 +269,12 @@ fn propose_start(
         return out;
     }
     if let Some(part) = core.call_parts.get(&key) {
-        out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part: part.clone() })));
+        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
         drop_staged(core, &mut out, number, owner);
         return out;
     }
     if core.counters.deployment().calls == u64::MAX || !core.reserve_call(key, CallHolder::Routed) {
-        out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
         drop_staged(core, &mut out, number, owner);
         return out;
     }
@@ -428,7 +440,11 @@ fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out
         match flight.origin {
             EffectOrigin::Call { to, key, .. } | EffectOrigin::Propose { to, key, .. } => {
                 core.release_pending_call(key);
-                out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect {
+                    to,
+                    key,
+                    part: CallPart::Unavailable,
+                }))));
             }
             EffectOrigin::Accept { to, key, .. } => {
                 accept_refused(core, work, out, to, key, authority::Answer::Wait, None);
@@ -677,7 +693,7 @@ fn complete(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mu
                 let part = CallPart::EffectDenied { answer: checked, findings: reasons.into_boxed() };
                 if checked == authority::Answer::Wait {
                     core.release_pending_call(key);
-                    out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part })));
+                    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
                 } else {
                     answer(core, out, to, key, part);
                 }
@@ -719,7 +735,11 @@ fn complete(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mu
         match origin {
             Making::Call { to, key, .. } => {
                 core.release_pending_call(key);
-                out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect {
+                    to,
+                    key,
+                    part: CallPart::Unavailable,
+                }))));
             }
             Making::Accept { to, key, .. } => {
                 accept_refused(core, work, out, to, key, authority::Answer::Refuse, None);
@@ -1181,11 +1201,11 @@ fn accept_refused(
         Some(key) => {
             if why == authority::Answer::Wait {
                 core.release_pending_call(key);
-                out.push(Request::Now(Box::new(Now::EffectAnswer {
+                out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect {
                     to,
                     key,
                     part: CallPart::EffectDenied { answer: why, findings: Box::new([]) },
-                })));
+                }))));
             } else {
                 answer(
                     core,
@@ -1394,7 +1414,7 @@ fn settled(
                 if let Some(reply) = core.effect_replies.remove(&entry)
                     && claim_current(core, reply.key)
                 {
-                    out.push(Request::Held(Box::new(Held::CallAnswer { to: reply.to, key, part })));
+                    out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to: reply.to, key, part }))));
                 }
             }
             connector::OutboxOutcome::Uncertain | connector::OutboxOutcome::Held { .. } => {}
@@ -1408,8 +1428,8 @@ fn settled(
         },
         None => false,
     };
-    if let Some(event) = core.connector_outbox(task, connector_number, entry, outcome, procedure) {
-        work.push(Work::Event(Event::Tasks(event)));
+    if let Some(up) = core.connector_outbox(task, connector_number, entry, outcome, procedure) {
+        work.push(Work::Connector(connector_number, up));
     }
 }
 
@@ -1451,11 +1471,11 @@ pub(crate) fn deadline(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
         if claim_current(core, waiting.key)
             && let Some(part) = core.call_parts.get(&waiting.key)
         {
-            out.push(Request::Held(Box::new(Held::CallAnswer {
+            out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer {
                 to: waiting.to,
                 key: waiting.key,
                 part: part.clone(),
-            })));
+            }))));
         }
     }
     out
@@ -1473,8 +1493,10 @@ fn projection_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>
             }
         }
     }
-    if let Some(event) = core.connector_news(goal, 0, tasks::NewsClass::Kept, Box::from(words), env.wall) {
-        work.push(Work::Event(Event::Tasks(event)));
+    if let Some(contract::topics::Up::Notice { task, word }) =
+        core.connector_news(goal, 0, tasks::NewsClass::Kept, Box::from(words), env.wall)
+    {
+        work.push(Work::Event(Event::Tasks(tasks::Event::Notice { task, word })));
     }
 }
 
@@ -1487,7 +1509,7 @@ impl Core {
 
     /// Earliest absolute wall time among retained effect reply rights
     /// (`domain/engine/vocabulary.md`, 1.4). Stale rights remain visible until the
-    /// existing effect-deadline event consumes them; this query changes nothing.
+    /// answer timer consumes them; this query changes nothing.
     #[must_use]
     pub fn effect_deadline(&self) -> Option<Wall> {
         next_deadline(self)

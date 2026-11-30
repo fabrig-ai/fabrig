@@ -2,6 +2,7 @@
 //! (client/forge/records.md, Where each row came from).
 use super::{projection_settled::live_task, resume_fixture as fixture};
 use crate::{Decision, Domain, Limits, Record, Work, boundary::Read};
+use jig_domain_contract::{Connector, Up, requests};
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -186,7 +187,8 @@ fn answer(root: &mut Domain, env: &Env<Limits>, row: Option<tasks::TaskRecord>, 
     let mut decision = Decision::decide(&mut root.journal, &env.limits.journal);
     crate::changes_from::loaded(root, env, &mut decision, task, row);
     release(root, env, decision);
-    let Some(Work::Core(core::Event::Marked { connector, subjects })) = root.work.pop() else {
+    let Some(Work::Connector(Connector(connector), Up::Requests(requests::Up::Marked { subjects }))) = root.work.pop()
+    else {
         panic!("arrival marks changes")
     };
     assert_eq!(connector, root.config.forge_connector);

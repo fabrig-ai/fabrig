@@ -3,6 +3,7 @@
 use super::Store;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops::{Actor, Op};
+use jig_domain_core::Event;
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use std::collections::BTreeMap;
@@ -23,8 +24,13 @@ impl Makes {
         self.configured =
             config.defaults.policies.iter().map(|(number, seed)| (*number, seed.policy.clone())).collect();
     }
-    pub(super) fn ask(&mut self, store: &Store<'_>, event: &core::Event) {
-        if let core::Event::Act { act, carrying: None, .. } = event
+    pub(super) fn ask(
+        &mut self,
+        store: &Store<'_>,
+        act: &jig_domain_contract::ops::Act,
+        carrying: Option<&core::Carrying>,
+    ) {
+        if carrying.is_none()
             && !act.compound
             && let Actor::Party { sign_in, key, .. } = &act.by
             && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
@@ -37,8 +43,8 @@ impl Makes {
             }
         }
     }
-    pub(super) fn act(&mut self, event: &core::Event) {
-        if let core::Event::Act { act, .. } = event
+    pub(super) fn act(&mut self, event: &Event) {
+        if let Event::Act { act, .. } = event
             && let [Op::MakeProject { policy, .. }] = act.ops.as_slice()
             && let Some(policy) = self.configured.get(policy)
             && let Actor::Deployment { connector, key, .. } = &act.by

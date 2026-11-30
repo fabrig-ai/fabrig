@@ -101,7 +101,8 @@ fn ask(core: &mut Core, limits: &Limits, revision: u32, key: u8) -> Box<[Request
 fn outcome(output: &[Request]) -> people::Outcome {
     for request in output {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Outcome(outcome), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply { reply: people::Reply::Outcome(outcome), .. }) =
+                held.as_ref()
         {
             return outcome.clone();
         }
@@ -736,7 +737,10 @@ fn a_busy_history_load_is_retryable_under_the_same_key() {
     let mut busy = false;
     for request in &output {
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::Again(people::Again::Busy), .. } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::Again(people::Again::Busy),
+                ..
+            }) = held.as_ref()
         {
             busy = true;
         }

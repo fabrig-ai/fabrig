@@ -11,6 +11,7 @@ use jig_domain_contract::{
     requests::ApplicationScope,
 };
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -47,7 +48,7 @@ fn close(task: u64, project: u32, grace: Option<Duration>) -> (ApplicationScope,
     (ApplicationScope::Project(project), Op::Close { task, grace, reason: REASON.into() })
 }
 fn event(key: u8, (scope, op): (ApplicationScope, Op), carried: Option<core::Carried>) -> root::Event {
-    root::Event::Core(core::Event::Act {
+    root::Event::Engine(In::Application(application::In::Act {
         act: Box::new(Act::one(
             Actor::Deployment {
                 connector: jig::Connector(CONNECTOR),
@@ -59,7 +60,7 @@ fn event(key: u8, (scope, op): (ApplicationScope, Op), carried: Option<core::Car
         )),
         carrying: carried.map(core::Carrying::Key),
         models: Box::new([]),
-    })
+    }))
 }
 fn act(world: &mut World, key: u8, act: (ApplicationScope, Op)) {
     world.send(event(key, act, None));
@@ -167,7 +168,7 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
     let people::Outcome::AccountKeyKept { source } = *answered(&world) else { panic!("key kept") };
     let account = world.domain.accounts().source(source).expect("bounded deployment act fixture").account;
     // A party's key travels through the same carried-value entrance.
-    world.send(root::Event::Core(core::Event::Act {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(1000)),
@@ -182,7 +183,7 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
         )),
         carrying: Some(core::Carrying::Key(core::Carried { number: (1_u64 << 63) + 1, digest: [8; 32] })),
         models: Box::new([]),
-    }));
+    })));
     let people::Reply::Outcome(people::Outcome::AccountKeyKept { source: own }) =
         *world.people_answers.last().expect("bounded deployment act fixture")
     else {
@@ -198,63 +199,59 @@ fn a_connector_removes_a_deployment_account_and_not_a_persons() {
 }
 #[test]
 fn a_connector_adopts_its_own_resource_into_a_project() {
-    // This story scripts the root at the core boundary: it answers the routed Ask::Adopt.
-    let (mut core, env) = adoption_core(1804);
+    // This story scripts the root at the connector boundary: it answers the routed Ask::Adopt.
+    let (config, limits) = configuration(1804);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let declarations = config.declarations();
+    let mut engine = Engine::new(config.core, &declarations, &env.limits).expect("configured fixture");
+    jig_core_world::test_support::first::open_first(engine.core_mut(), &env);
     let adoption = adoption();
-    let mut out = core::step(
-        &mut core,
+    let out = enter(
+        &mut engine,
         &env,
-        jig_core_world::fixtures::deployment_event(
+        In::Application(jig_core_world::fixtures::deployment_event(
             CONNECTOR,
             [KEY; 16],
             ReplyTo::new(Token::new(1)),
             ApplicationScope::Project(PROJECT),
             Op::Adopt { adoption: adoption.clone() },
-        ),
+        )),
     );
     let mut routed = None;
-    while let Some(next) = out.pop() {
-        if let core::Request::Ask {
-            connector: CONNECTOR,
-            ask:
-                core::Ask::Connector(jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt {
-                    request,
-                    project: PROJECT,
-                    adoption: kept,
-                })),
-        } = next
+    for next in out {
+        if let Out::Ask(
+            PORT,
+            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt { request, project: PROJECT, adoption: kept }),
+        ) = next
         {
             assert_eq!(kept, adoption);
             routed = Some(request);
         }
     }
-    let mut out = core::step(
-        &mut core,
+    let out = enter(
+        &mut engine,
         &env,
-        core::Event::People(people::Event::Decided {
-            request: routed.expect("adoption routed"),
-            outcome: people::Outcome::Adopted { project: PROJECT },
-        }),
+        In::Connector(
+            PORT,
+            jig::Up::Lifecycle(jig::lifecycle::Up::Decided {
+                request: routed.expect("adoption routed"),
+                outcome: people::Outcome::Adopted { project: PROJECT },
+            }),
+        ),
     );
     let mut saved = false;
     let mut answered = false;
-    while let Some(next) = out.pop() {
+    for next in out {
         match next {
-            core::Request::Write(core::Write::Save(core::Record::People(people::Stored::Acted { .. }))) => saved = true,
-            core::Request::Held(held)
-                if matches!(
-                    *held,
-                    core::Held::Acted { outcome: people::Outcome::Adopted { project: PROJECT }, .. }
-                ) =>
-            {
+            Out::Write(Write::Save(core::Record::People(people::Stored::Acted { .. }))) => saved = true,
+            Out::Held(Peer::Application(application::Out::Acted {
+                outcome: people::Outcome::Adopted { project: PROJECT },
+                ..
+            })) => {
                 assert!(saved);
                 answered = true;
             }
-            core::Request::Write(_)
-            | core::Request::Ask { .. }
-            | core::Request::Held(_)
-            | core::Request::Now(_)
-            | core::Request::ProjectMade { .. } => {}
+            _ => {}
         }
     }
     assert!(answered);
@@ -379,13 +376,13 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let mut out = core::step(
         &mut core,
         &env,
-        jig_core_world::fixtures::deployment_event(
+        core::Event::Application(jig_core_world::fixtures::deployment_event(
             CONNECTOR,
             [KEY; 16],
             ReplyTo::new(Token::new(1)),
             ApplicationScope::Project(PROJECT + 1),
             Op::Adopt { adoption: adoption() },
-        ),
+        )),
     );
     let mut answered = false;
     while let Some(next) = out.pop() {
@@ -394,21 +391,18 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
             core::Request::Held(held)
                 if matches!(
                     *held,
-                    core::Held::Acted {
+                    core::Held::Application(application::Out::Acted {
                         outcome: people::Outcome::Refused(people::Refused {
                             at: None,
                             why: people::Why::Refusal(people::Refusal::Unknown)
                         }),
                         ..
-                    }
+                    })
                 ) =>
             {
                 answered = true;
             }
-            core::Request::Write(_)
-            | core::Request::Held(_)
-            | core::Request::Now(_)
-            | core::Request::ProjectMade { .. } => {}
+            core::Request::Write(_) | core::Request::Held(_) | core::Request::Now(_) => {}
         }
     }
     assert!(answered);
@@ -624,7 +618,13 @@ fn a_project_made_at_either_entrance_replays_to_the_resends_reply_address() {
         let (mut engine, env) = project_engine();
         let application = |to: Token| {
             let (scope, op) = make_project(OWNER);
-            In::Core(jig_core_world::fixtures::deployment_event(CONNECTOR, PORT_KEY, ReplyTo::new(to), scope, op))
+            In::Application(jig_core_world::fixtures::deployment_event(
+                CONNECTOR,
+                PORT_KEY,
+                ReplyTo::new(to),
+                scope,
+                op,
+            ))
         };
         let first = Token::new(1);
         let next = Token::new(2);
@@ -642,11 +642,8 @@ fn a_project_made_at_either_entrance_replays_to_the_resends_reply_address() {
 fn make_answered(out: &Out, connector: bool, reply: Token) -> bool {
     match out {
         Out::Held(Peer::Connector(PORT, jig::Released::Answered { key: PORT_KEY, outcome: MADE })) => connector,
-        Out::Core(core::Request::Held(held)) => {
-            !connector
-                && matches!(
-                    held.as_ref(), core::Held::Acted { to, outcome: MADE } if *to == ReplyTo::new(reply)
-                )
+        Out::Held(Peer::Application(application::Out::Acted { to, outcome: MADE })) => {
+            !connector && *to == ReplyTo::new(reply)
         }
         _ => false,
     }

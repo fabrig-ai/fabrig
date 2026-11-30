@@ -1,6 +1,9 @@
 //! Values carried by an application request (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{CallKey, Outcome, Role, party::Again};
+use crate::ops::{
+    CallKey, Op, Outcome, Role,
+    party::{Again, Holding},
+};
 use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 
 /// Role scope named by an application's client (`client/domain/contract/watches.md`, 1.1).
@@ -26,11 +29,62 @@ impl ApplicationScope {
     }
 }
 
+/// The part of a party's act compared under its key and kept with its answer (domain/operations.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PartyIntent {
+    pub scope: ApplicationScope,
+    pub ops: List<Op>,
+    pub compound: bool,
+}
+
+impl PartyIntent {
+    /// One operation, not an explicitly grouped request.
+    #[must_use]
+    pub fn one(scope: ApplicationScope, op: Op) -> Self {
+        let mut ops = List::with_capacity(1);
+        ops.push(op).expect("one operation");
+        Self { scope, ops, compound: false }
+    }
+
+    /// An operation that was requested alone, not part of a compound.
+    #[must_use]
+    pub fn single(&self) -> Option<&Op> {
+        if let [op] = self.ops.as_slice()
+            && !self.compound
+        {
+            Some(op)
+        } else {
+            None
+        }
+    }
+
+    /// The project named by this request, excluding deployment and own scope.
+    #[must_use]
+    pub fn named_project(&self) -> Option<u32> {
+        match self.scope {
+            ApplicationScope::Project(project) => Some(project),
+            ApplicationScope::Deployment | ApplicationScope::Own => None,
+        }
+    }
+
+    /// The project number used to consult roles and route a decision.
+    #[must_use]
+    pub fn project(&self) -> u32 {
+        self.named_project().unwrap_or(0)
+    }
+
+    /// A roster replacement borrows the members checked and linked by people.
+    #[must_use]
+    pub fn roster(&self) -> Option<(u32, &[Holding])> {
+        if let Some(Op::SetRoles { holdings }) = self.single() { Some((self.named_project()?, holdings)) } else { None }
+    }
+}
+
 /// What the engine asks of an application request connector.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Operation that ends later: decide the admitted request and answer with `Up::Decided`.
-    /// The connector can ask for the request's core part first (`ApplicationPart` through `In::Core`).
+    /// The connector can ask for the request's core part first with `Up::Part`.
     Decide {
         request: Token,
         token: Token,
@@ -52,9 +106,11 @@ pub enum Ask {
     PartAnswered { request: Token, outcome: Outcome },
 }
 
-/// An application request connector's decisions and change marks.
+/// An application request connector's parts, decisions and change marks.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Run a core part under the admitted request; answered by `Ask::PartAnswered`.
+    Part { request: Token, intent: PartyIntent },
     /// The retained outcome of the request, or why it may need trying again.
     Decided { request: Token, outcome: Result<Token, Again> },
     /// Unasked: the subjects that changed.

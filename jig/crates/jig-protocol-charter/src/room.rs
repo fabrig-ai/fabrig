@@ -2,7 +2,7 @@
 //! (jig/docs/design/domain/engine/decoding.md, 8).
 use crate::{assignment::NO_CHANGE, hosted};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::{self as core, settings};
+use jig_domain_core_vocabulary::{self as core, engine::party, settings};
 use skein_lib::{Decimal, List, ReplyTo, len_u64};
 use smith_charter::{Record, v5 as wire};
 
@@ -274,9 +274,9 @@ impl Room {
     pub fn settings(
         &self,
         current: &settings::Current,
-        event: core::Event,
-    ) -> Result<core::Event, (ReplyTo, u32, settings::Setting, Unfit)> {
-        let core::Event::Act { act, carrying, models } = event else { return Ok(event) };
+        event: party::In,
+    ) -> Result<party::In, (ReplyTo, u32, settings::Setting, Unfit)> {
+        let party::In::Act { act, carrying, models } = event else { return Ok(event) };
         let refusal = match &carrying {
             Some(core::Carrying::Settings(change)) => self.settings_refusal(current, &change.items),
             Some(core::Carrying::Proposed(change)) => self.settings_refusal(current, &change.items),
@@ -295,11 +295,11 @@ impl Room {
         };
         if let Some((at, setting, failure)) = refusal {
             let core::Actor::Party { reply, .. } = act.by else {
-                return Ok(core::Event::Act { act, carrying, models });
+                return Ok(party::In::Act { act, carrying, models });
             };
             return Err((reply, at, setting, failure));
         }
-        Ok(core::Event::Act { act, carrying, models })
+        Ok(party::In::Act { act, carrying, models })
     }
 
     fn settings_refusal(

@@ -3,6 +3,9 @@ use crate::{Engine, PartyOutput, clients, stop};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
+use jig_domain_core::engine::application::Out as ApplicationOut;
+use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::engine::party;
 use jig_domain_host as host;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -37,7 +40,35 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
         }
 
         root::Request::Deliver(delivery) => deliver(engine, delivery),
-        root::Request::Now(now) => immediate(engine, now),
+        root::Request::Party(value) => party_now(engine, value),
+        root::Request::Assemble(value) => assemble(engine, value),
+        root::Request::ApplicationNow(out) => match out {
+            ApplicationOut::Indexed { .. } | ApplicationOut::Recalled { .. } | ApplicationOut::NotesRefused { .. } => {
+                stop::unavailable(engine, b"accounts");
+            }
+            ApplicationOut::RecipesMoved { .. } | ApplicationOut::ChartersRefused { .. } => {}
+            ApplicationOut::ProjectMade { .. }
+            | ApplicationOut::Drained
+            | ApplicationOut::Restarting { .. }
+            | ApplicationOut::Acted { .. }
+            | ApplicationOut::Numbered { .. }
+            | ApplicationOut::Start { .. }
+            | ApplicationOut::Refused { .. }
+            | ApplicationOut::RequestRefused { .. }
+            | ApplicationOut::BriefFailed { .. }
+            | ApplicationOut::RestoreRefused
+            | ApplicationOut::Workers(_)
+            | ApplicationOut::Providers(_)
+            | ApplicationOut::Catalogue { .. } => {
+                unreachable!("the test root routes these outputs itself")
+            }
+        },
+        root::Request::Account(request) => {
+            // Configuration is parsed whole; inactive account components receive no requests.
+            if let Some(accounts) = &mut engine.accounts {
+                accounts.request(request);
+            }
+        }
         root::Request::Busy { event } => {
             if let Some(drain) = &mut engine.drain {
                 drain.busy.push(event);
@@ -56,6 +87,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             unreachable!("the root resumes its own start continuation")
         }
         root::Delivery::ProjectMade { .. } => {}
+        root::Delivery::EngineApplication(out) => application_held(engine, out),
 
         root::Delivery::System { connector: number, call } => {
             let event = system(engine, number).answer(call);
@@ -74,7 +106,8 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
             }
         }
         root::Delivery::Procedure { .. } => stop::unavailable(engine, b"procedures"),
-        root::Delivery::Core(held) => core_held(engine, held),
+        root::Delivery::Party(value) => party_held(engine, value),
+        root::Delivery::Assemble(value) => assemble(engine, value),
         root::Delivery::Host { channel, down } => host_notice(engine, channel, down),
         root::Delivery::Store(out) => crate::store::request(engine, jig_test_store::StoreOut::Engine(out)),
         root::Delivery::ConnectorLoad { number, after } => {
@@ -82,13 +115,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
         }
         held @ (root::Delivery::ApplicationDocument { .. }
         | root::Delivery::ApplicationRead { .. }
-        | root::Delivery::Application { .. }) => {
-            if let Some(clients) = &mut engine.clients {
-                clients.down(clients::application(held).expect("application output"));
-            } else {
-                engine.outputs.push(PartyOutput::Held(held));
-            }
-        }
+        | root::Delivery::Application { .. }) => connector_application(engine, held),
         root::Delivery::Link { channel, down } => {
             if let jig_domain_host::LinkDown::Relayed { run, attempt, call, .. } = &down {
                 engine.tools.forget_name(channel, *run, *attempt, call);
@@ -97,29 +124,7 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
                 workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
             }
         }
-        root::Delivery::AssignedJob { channel, job, items } => {
-            let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
-                Some(bytes) => Box::new([jig_protocol_worker_wire::Part {
-                    token: job.workspace.as_ref().expect("job workspace items have a workspace").items,
-                    bytes,
-                }]),
-                None => Box::new([]),
-            };
-            let values = engine.values.grants(&job.grants, engine.env.now);
-            if let Some(workers) = &mut engine.workers {
-                workers.down(
-                    engine.env.now,
-                    jig_protocol_engine_workers::Event::Down {
-                        channel,
-                        down: jig_domain_host::LinkDown::AssignJob { job },
-                        parts,
-                        values,
-                    },
-                    &mut engine.tools,
-                    &mut engine.events,
-                );
-            }
-        }
+        root::Delivery::AssignedJob { channel, job, items } => assigned_job(engine, channel, job, items),
         root::Delivery::Assigned { channel, assignment } => {
             if let Some(workers) = &mut engine.workers {
                 workers.assignment(
@@ -153,6 +158,38 @@ fn deliver(engine: &mut Engine, delivery: root::Delivery) {
     }
 }
 
+fn connector_application(engine: &mut Engine, held: root::Delivery) {
+    if let Some(clients) = &mut engine.clients {
+        clients.down(clients::application(held).expect("application output"));
+    } else {
+        engine.outputs.push(PartyOutput::Held(held));
+    }
+}
+
+fn assigned_job(engine: &mut Engine, channel: Token, job: host::JobAssignment, items: Option<Box<[u8]>>) {
+    let parts: Box<[jig_protocol_worker_wire::Part]> = match items {
+        Some(bytes) => Box::new([jig_protocol_worker_wire::Part {
+            token: job.workspace.as_ref().expect("job workspace items have a workspace").items,
+            bytes,
+        }]),
+        None => Box::new([]),
+    };
+    let values = engine.values.grants(&job.grants, engine.env.now);
+    if let Some(workers) = &mut engine.workers {
+        workers.down(
+            engine.env.now,
+            jig_protocol_engine_workers::Event::Down {
+                channel,
+                down: jig_domain_host::LinkDown::AssignJob { job },
+                parts,
+                values,
+            },
+            &mut engine.tools,
+            &mut engine.events,
+        );
+    }
+}
+
 fn send_host(engine: &mut Engine, channel: Token, down: host::LinkDown) {
     if let Some(workers) = &mut engine.workers {
         workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
@@ -179,26 +216,44 @@ pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::Sy
     engine.systems.get_mut(index).expect("the test application owns two connectors")
 }
 
-fn immediate(engine: &mut Engine, now: core::Now) {
-    match now {
-        // Configuration is parsed whole; inactive account components receive no requests.
-        core::Now::Account(request) => {
-            if let Some(accounts) = &mut engine.accounts {
-                accounts.request(request);
+fn application_held(engine: &mut Engine, out: ApplicationOut) {
+    match out {
+        ApplicationOut::Drained => stop::drained(engine),
+        ApplicationOut::Restarting { .. } => {}
+        acted @ ApplicationOut::Acted { .. } => {
+            engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
+        }
+        ApplicationOut::ProjectMade { .. }
+        | ApplicationOut::Numbered { .. }
+        | ApplicationOut::Start { .. }
+        | ApplicationOut::Refused { .. }
+        | ApplicationOut::RequestRefused { .. }
+        | ApplicationOut::BriefFailed { .. }
+        | ApplicationOut::RestoreRefused
+        | ApplicationOut::Workers(_)
+        | ApplicationOut::Providers(_)
+        | ApplicationOut::Catalogue { .. }
+        | ApplicationOut::Indexed { .. }
+        | ApplicationOut::Recalled { .. }
+        | ApplicationOut::NotesRefused { .. }
+        | ApplicationOut::RecipesMoved { .. }
+        | ApplicationOut::ChartersRefused { .. } => {
+            unreachable!("the test root routes these outputs itself")
+        }
+    }
+}
+
+fn assemble(engine: &mut Engine, value: Assemble) {
+    match value {
+        Assemble::Answer { to, key, part } => {
+            if let Some(event) = engine.tools.render(to, key, &part, true) {
+                engine.events.push(event);
             }
         }
-        value @ (core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. }) => {
-            if let Some(clients) = &mut engine.clients {
-                let event = clients::immediate(value, &mut engine.admission).expect("immediate client output");
-                clients.down(event);
-            } else {
-                engine.outputs.push(PartyOutput::Now(value));
-            }
+        value @ Assemble::Read { kind: core::reads::RunReadKind::Requester, .. } => {
+            engine.outputs.push(PartyOutput::Assemble(value));
         }
-        value @ core::Now::Read { kind: core::reads::RunReadKind::Requester, .. } => {
-            engine.outputs.push(PartyOutput::Now(value));
-        }
-        core::Now::Read { to, key, kind, answer } => match kind {
+        Assemble::Read { to, key, kind, answer } => match kind {
             core::reads::RunReadKind::Settings => {
                 let answer = core::SettingsAnswer::from_read(*answer).expect("settings answer");
                 if let Some(event) = engine.tools.settings_answer(to, key, &answer) {
@@ -214,22 +269,13 @@ fn immediate(engine: &mut Engine, now: core::Now) {
             core::reads::RunReadKind::RelatedTaskText => engine.tools.forget(key),
             core::reads::RunReadKind::Requester => unreachable!("requester read delivered to party output"),
         },
-        core::Now::EffectAnswer { to, key, part } => {
+        Assemble::Effect { to, key, part } => {
             if let Some(event) = engine.tools.render(to, key, &part, false) {
                 engine.events.push(event);
             }
         }
-        core::Now::NoteBusy { key, .. } | core::Now::SettledCallRefused { key, .. } => engine.tools.forget(key),
-        core::Now::NotesIndexed { .. } | core::Now::NotesRecalled { .. } | core::Now::NotesRefused { .. } => {
-            stop::unavailable(engine, b"accounts");
-        }
-        core::Now::RequestRefused { .. }
-        | core::Now::DropAssignment { .. }
-        | core::Now::BriefFailed { .. }
-        | core::Now::Host(_)
-        | core::Now::PartBusy { .. }
-        | core::Now::RestoreRefused => stop::invalid_restore(engine),
-        core::Now::RecipesMoved { .. } | core::Now::ProjectChartersRefused { .. } => {}
+        Assemble::NoteBusy { key, .. } | Assemble::Refused { key, .. } => engine.tools.forget(key),
+        Assemble::Claimed(_) | Assemble::Dropped { .. } => unreachable!("the root owns assignment assembly"),
     }
 }
 
@@ -250,43 +296,41 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
     }
 }
 
-fn core_held(engine: &mut Engine, held: core::Held) {
-    if let core::Held::PublicWait { .. } = held {
-        unreachable!("the root consumes its durability callbacks");
-    } else if let core::Held::Drained = held {
-        stop::drained(engine);
-    } else if let core::Held::Store(_) = held {
-        unreachable!("store loads cross the engine port (jig/docs/design/domain/engine/vocabulary.md, 2.4)")
-    } else if let held @ (core::Held::PublicRead { .. }
-    | core::Held::Read { .. }
-    | core::Held::Delivery { .. }
-    | core::Held::WatchEnded { .. }
-    | core::Held::PeopleReply { .. }
-    | core::Held::CarriedUnused { .. }) = held
-    {
-        if let Some(client) = &mut engine.clients {
-            client.down(clients::to_component(held).expect("clients output"));
-        } else {
-            engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-        }
-    } else if let core::Held::NeedArrived { .. } | core::Held::Restarting { .. } = held {
-    } else if let held @ (core::Held::Acted { .. } | core::Held::Result { .. } | core::Held::SourceSignedOut { .. }) =
-        held
-    {
-        engine.outputs.push(PartyOutput::Held(root::Delivery::Core(held)));
-    } else if let core::Held::CallAnswer { to, key, part } = held {
-        if let Some(event) = engine.tools.render(to, key, &part, true) {
-            engine.events.push(event);
-        }
-    } else if let core::Held::NotesWritten { .. } | core::Held::NotesDeleted { .. } = held {
-        stop::unavailable(engine, b"accounts");
-    } else if let core::Held::Applied { .. }
-    | core::Held::ApplicationDelivery { .. }
-    | core::Held::ApplicationWatchEnded { .. } = held
-    {
-        stop::invalid_restore(engine);
+fn party_now(engine: &mut Engine, value: party::Out) {
+    if let Some(clients) = &mut engine.clients {
+        let event = clients::immediate(value, &mut engine.admission).expect("immediate client output");
+        clients.down(event);
     } else {
-        unreachable!("the root forwards only non-connector engine outputs: {held:?}");
+        engine.outputs.push(PartyOutput::Immediate(value));
+    }
+}
+
+fn party_held(engine: &mut Engine, value: party::Out) {
+    match value {
+        value @ (party::Out::PublicRead { .. }
+        | party::Out::Read { .. }
+        | party::Out::Delivery { .. }
+        | party::Out::WatchEnded { .. }
+        | party::Out::Reply { .. }
+        | party::Out::CarriedUnused { .. }) => {
+            if let Some(client) = &mut engine.clients {
+                client.down(clients::to_component(value).expect("clients output"));
+            } else {
+                engine.outputs.push(PartyOutput::Held(root::Delivery::Party(value)));
+            }
+        }
+        party::Out::NeedArrived { .. } => {}
+        value @ (party::Out::Result { .. } | party::Out::SourceSignedOut { .. }) => {
+            engine.outputs.push(PartyOutput::Held(root::Delivery::Party(value)));
+        }
+        party::Out::Applied { .. }
+        | party::Out::ApplicationDelivery { .. }
+        | party::Out::ApplicationWatchEnded { .. } => {
+            stop::invalid_restore(engine);
+        }
+        party::Out::SignInRefused { .. } | party::Out::WatchRefused { .. } | party::Out::RunText { .. } => {
+            unreachable!("immediate party output must not be held");
+        }
     }
 }
 

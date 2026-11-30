@@ -440,7 +440,7 @@ fn project_deletion_erases_its_states_with_release_project_and_preserves_other_s
                 assert!(!core.current.applications.contains_key(&setting(2, 1, 2)));
                 released.push(connector).unwrap();
             }
-            Request::ProjectMade { .. } | Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
+            Request::Write(_) | Request::Ask { .. } | Request::Now(_) => {}
         }
     }
     assert_eq!(erased.as_slice(), &[setting(2, 1, 1), setting(2, 1, 2)]);

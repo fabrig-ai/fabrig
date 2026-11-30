@@ -423,7 +423,12 @@ fn an_erasure_can_load_and_retry_while_client_read_slots_are_full() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::Watch { watcher, sign_in: 10, subject: Watched::Task { task }, window: window() },
+            Event::Party(crate::engine::party::In::Watch {
+                watcher,
+                sign_in: 10,
+                subject: Watched::Task { task },
+                window: window(),
+            }),
         );
         let Request::Held(held) = &out[0] else {
             panic!("client load");

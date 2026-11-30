@@ -119,6 +119,7 @@ impl World {
                 });
             }
             other @ (root::Delivery::ProjectMade { .. }
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::Host { .. }
@@ -131,9 +132,10 @@ impl World {
             | root::Delivery::Connector(..)
             | root::Delivery::Resume(_)
             | root::Delivery::ConnectorLoad { .. }
-            | root::Delivery::Core(_)
+            | root::Delivery::Party(_)
             | root::Delivery::CallAnswer { .. }
             | root::Delivery::Assigned { .. }
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::System { .. }
             | root::Delivery::LostRead { .. }
@@ -143,7 +145,7 @@ impl World {
     }
 }
 fn sign_in(reply: Token) -> root::Event {
-    root::Event::Core(core::Event::SignIn {
+    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply),
@@ -152,5 +154,5 @@ fn sign_in(reply: Token) -> root::Event {
             login: b"person".as_slice().into(),
             name: b"Person".as_slice().into(),
         },
-    })
+    }))
 }

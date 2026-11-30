@@ -1,4 +1,6 @@
 //! Notes readers keep their preparations while waiting for the shared work lane.
+use crate::engine::application;
+use crate::engine::host::Assemble;
 use crate::tests::*;
 use jig_domain_contract as contract;
 use jig_domain_link::{Form, Scheme};
@@ -54,7 +56,7 @@ fn planned(out: &[Request]) -> List<u64> {
     let mut tasks = List::with_capacity(TASKS);
     for request in out {
         if let Request::Held(held) = request
-            && let Held::Claimed(claimed) = held.as_ref()
+            && let Held::Hosting(Assemble::Claimed(claimed)) = held.as_ref()
         {
             tasks.push(claimed.task).expect("two fixture tasks");
         }
@@ -146,7 +148,7 @@ fn four_ready() -> (Core, Limits) {
 fn no_brief_failure(out: &[Request]) {
     for request in out {
         if let Request::Now(now) = request
-            && let Now::BriefFailed { task, failure } = now.as_ref()
+            && let Now::Application(application::Out::BriefFailed { task, failure }) = now.as_ref()
         {
             panic!("task {task} failed: {failure:?}");
         }
@@ -395,7 +397,7 @@ fn capacity_pause(core: &mut Core, limits: &Limits, task: u64, before: &tasks::T
     let mut failures = 0_u32;
     for request in out {
         if let Request::Now(now) = request
-            && let Now::BriefFailed { task: failed, failure } = now.as_ref()
+            && let Now::Application(application::Out::BriefFailed { task: failed, failure }) = now.as_ref()
         {
             assert_eq!(*failed, task);
             assert_eq!(failure.fate, jig_domain_brief::GatherFate::Capacity);
@@ -544,14 +546,14 @@ fn a_busy_notes_operation_still_releases_its_waiting_brief() {
 
 #[test]
 fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
-    use crate::engine::{self, Admit, Engine, In, Out, Peer};
+    use crate::engine::{self, Admit, Engine, Out, Peer};
     let (core, limits, _) = preparing();
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     engine::fire(&mut engine, &env, Timer::Retention, &mut out);
     out.clear();
-    engine::step(&mut engine, &env, In::Core(Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST })), &mut out);
+    step_core_for_test(&mut engine, &env, Event::Tasks(tasks::Event::PreparationWaiting { task: FIRST }), &mut out);
     for request in &out {
         if let Out::Held(Peer::Store(load)) = request {
             panic!("made due without starting a load: {load:?}");
@@ -631,7 +633,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
             })) => {
                 assert!(load_token.replace(load).is_none(), "one held request for the entire window");
             }
-            other @ (Out::Core(_) | Out::Held(_) | Out::Ask(..) | Out::Now(_)) => {
+            other @ (Out::Held(_) | Out::Ask(..) | Out::Now(_)) => {
                 panic!("unexpected preparation output: {other:?}")
             }
         }
@@ -863,7 +865,7 @@ fn cold_notes_wait_for_a_window_to_release_its_slot() {
 #[test]
 fn stopping_releases_a_notes_reader_waiting_for_room() {
     let (mut core, limits, window, _, _) = behind_window();
-    watch_outputs(&mut core, &limits, Event::Stopping);
+    watch_outputs(&mut core, &limits, Event::Application(application::In::Stopping));
     let out = failed(&mut core, &limits, window);
     assert!(load(&out).is_none(), "stopping does not issue the queued page");
     assert!(!core.notes.busy(), "the child received a terminal for its unsent page");

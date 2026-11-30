@@ -52,7 +52,7 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
                 public: Box::new([task]),
             })),
         });
-        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+        crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let Some(crate::boundary::Work::Connector(
             _,
             jig_domain_contract::Up::Parts(jig_domain_contract::parts::Up::Public { reply, answer }),
@@ -116,8 +116,11 @@ fn public_reads_past_public_reads_are_busy_and_freed_on_every_answer() {
         assert_eq!(domain.public_reads, 1);
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let mut requests = Queue::uncapped();
-        requests.push(core::Request::Held(Box::new(core::Held::PublicRead { reply: REPLY, answer })));
-        crate::route::route_core_requests(&mut domain, &env, &mut decision, requests);
+        requests.push(core::Request::Held(Box::new(core::Held::Party(core::engine::party::Out::PublicRead {
+            reply: REPLY,
+            answer,
+        }))));
+        crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let mut out = Queue::uncapped();
         crate::domain::close(&mut domain, &env, decision, &mut out);
         assert_eq!(domain.public_reads, 1);

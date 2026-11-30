@@ -1,3 +1,4 @@
+use crate::engine::application;
 use crate::tests::*;
 
 fn unread_window(transient: u32, closed: bool) -> (Core, Limits) {
@@ -141,7 +142,7 @@ fn incompatible_window_answers_fail_and_never_close_the_window() {
         let mut failed = false;
         for request in requests {
             if let Request::Now(now) = request
-                && let Now::BriefFailed { task: 1, failure } = *now
+                && let Now::Application(application::Out::BriefFailed { task: 1, failure }) = *now
             {
                 assert_eq!(failure.words.as_ref(), b"its window could not be loaded");
                 failed = true;

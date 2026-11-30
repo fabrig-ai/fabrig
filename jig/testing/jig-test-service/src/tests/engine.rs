@@ -1,6 +1,7 @@
 use super::fixtures;
 use crate::{End, Stop};
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, application};
 use jig_domain_link::{Bounds, EndpointBound, Hello};
 use jig_protocol_accounts::table::{Scheme, Value};
 use jig_protocol_engine_workers::{self as engine, GrantValue};
@@ -162,7 +163,7 @@ fn each_connectors_fresh_reads_finish_after_the_start_opens() {
 }
 
 fn period(driven: &mut fixtures::Driven, number: u64) {
-    driven.party(core::Event::Period { project: 1, period: number, budget: 100, next: None });
+    driven.application(application::In::Period { project: 1, period: number, budget: 100, next: None });
 }
 
 // Offer real work with commit answers withheld until admission returns the
@@ -174,7 +175,7 @@ fn fill_to_watermark(driven: &mut fixtures::Driven) -> u64 {
     for number in first_period..=last_probe {
         period(driven, number);
         if let Some(event) = driven.busy.pop() {
-            let jig_test_domain::Event::Core(core::Event::Period { period, .. }) = *event else {
+            let jig_test_domain::Event::Engine(In::Application(application::In::Period { period, .. })) = *event else {
                 panic!("the period probe is returned at the watermark");
             };
             return period;
@@ -203,7 +204,8 @@ fn a_party_request_is_returned_busy_at_the_watermark() {
     let _next_period = fill_to_watermark(&mut driven);
     driven.chat(101, b"retained");
     let event = driven.busy.pop().expect("unadmitted party input");
-    let jig_test_domain::Event::Core(core::Event::Act { act, carrying: None, .. }) = *event else {
+    let jig_test_domain::Event::Engine(In::Party(core::engine::party::In::Act { act, carrying: None, .. })) = *event
+    else {
         panic!("busy returns the same party request");
     };
     let ask = jig_domain_people::PartyIntent { scope: act.scope, ops: act.ops, compound: act.compound };
@@ -271,9 +273,9 @@ fn a_store_answer_is_work_with_party_outputs_at_the_watermark() {
     let terminal = driven.terminal(number);
     let engine = fixtures::engine(&mut driven.service);
     for _ in 0..engine.env.limits.watermark {
-        engine.parties_out().push(crate::PartyOutput::Busy(Box::new(jig_test_domain::Event::Core(
-            core::Event::Period { project: 1, period: 3, budget: 100, next: None },
-        ))));
+        engine.parties_out().push(crate::PartyOutput::Busy(Box::new(jig_test_domain::Event::Engine(In::Application(
+            application::In::Period { project: 1, period: 3, budget: 100, next: None },
+        )))));
     }
     engine.store.host.above.push(terminal);
     assert!(driven.service.work_pending(skein_lib::Time::from_nanos(1)));
@@ -659,7 +661,7 @@ fn a_calls_terminal_keeps_its_live_address_only_for_settlement() {
             assert_eq!(to.into_token(), skein_lib::Token::new(11));
             (call, false)
         } else {
-            let jig_test_domain::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Rendered {
+            let jig_test_domain::Event::Engine(In::Hosting(core::engine::host::Hosting::Rendered {
                 to,
                 key: named,
                 call,
@@ -971,7 +973,20 @@ fn completions_pass_a_held_call_in_order() {
             },
         },
         pass_call(task, attempt, b"second"),
-        root::Event::Text { task, attempt, turn: PASS_TURN, offset: 0, text: b"later".as_slice().into() },
+        root::Event::Link {
+            channel: skein_lib::Token::new(7),
+            link: root::link::Event::Up(jig_domain_link::LinkUp::Piece {
+                run: skein_lib::Token::new(task),
+                attempt: skein_lib::Token::new(attempt),
+                piece: jig_domain_link::Piece {
+                    turn: PASS_TURN,
+                    retry: 0,
+                    offset: 0,
+                    kind: jig_domain_link::LiveKind::Text,
+                    bytes: b"later".as_slice().into(),
+                },
+            }),
+        },
     ] {
         engine.events.push(event);
     }
@@ -1029,7 +1044,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
     driven.commits = skein_lib::Queue::uncapped();
     let engine = fixtures::engine(&mut driven.service);
     // This peer supplies its records directly at the root's worker boundary.
-    engine.events.push(root::Event::Core(core::Event::Account(jig_domain_accounts::Event::Want)));
+    engine.events.push(root::Event::Engine(In::Account(jig_domain_accounts::Event::Want)));
     engine.events.push(root::Event::Link {
         channel: PASS_CHANNEL,
         link: root::link::Event::Hello {
@@ -1072,7 +1087,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
         unreachable!("fixture creates one task")
     };
     batch[0].flags.conversation = false;
-    driven.party(core::Event::Act {
+    driven.party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act {
             by: jig_domain_contract::ops::Actor::Party {
                 reply: skein_lib::ReplyTo::new(skein_lib::Token::new(PASS_CHAT)),
@@ -1096,7 +1111,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
             driven.reply,
             engine.blocked,
             engine.events.len(),
-            engine.parties.len(),
+            engine.scripted_inputs.len(),
             engine.end
         );
     };

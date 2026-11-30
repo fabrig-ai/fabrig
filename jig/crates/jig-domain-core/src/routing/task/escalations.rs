@@ -1,6 +1,7 @@
 //! Escalation choices and held-recipient routing
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+use crate::engine::application;
 use crate::{
     CallPart, Core, CoreRecord, EscalationDecisionRecord, Limits, Now, Record, Request, RoutedCall, Write,
     routing::{children::append_people, flight::Flight, run::calls::call_decision},
@@ -160,7 +161,7 @@ pub(crate) fn escalation_needed(
 ) {
     let mut follow = Queue::uncapped();
     if !core.route_waiting_escalation(env, &context, &mut follow) {
-        out.push(Request::Now(Box::new(Now::RestoreRefused)));
+        out.push(Request::Now(Box::new(Now::Application(application::Out::RestoreRefused))));
         return;
     }
     for _ in 0..follow.len() {
@@ -189,7 +190,7 @@ pub(crate) fn escalation_stalled(
         return;
     };
     let Some(entry) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-        out.push(Request::Now(Box::new(Now::RestoreRefused)));
+        out.push(Request::Now(Box::new(Now::Application(application::Out::RestoreRefused))));
         return;
     };
     let mut follow = Queue::uncapped();

@@ -1,5 +1,6 @@
 //! Workspace judgements and the tasks child's claim (domain/engine/preparation.md, 4–5).
 
+use crate::engine::host::Assemble;
 use crate::vocabulary::connector_ask;
 use crate::{Claimed, ClaimedRun, Core, CoreRecord, Event, Held, Limits, Record, Request, Write, routing::Work};
 use alloc::boxed::Box;
@@ -249,5 +250,10 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Request>) {
             contract::Ask::Parts(parts::Ask::Claimed { task, attempt, part: part.part }),
         ));
     }
-    out.push(Request::Held(Box::new(Held::Claimed(Box::new(Claimed { task, attempt, workspace, run })))));
+    out.push(Request::Held(Box::new(Held::Hosting(Assemble::Claimed(Box::new(Claimed {
+        task,
+        attempt,
+        workspace,
+        run,
+    }))))));
 }

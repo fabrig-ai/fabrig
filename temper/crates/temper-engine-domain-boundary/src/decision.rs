@@ -160,19 +160,12 @@ pub enum Delivery {
         code: u32,
     },
     /// Pass an assembled claim or settled reply to the engine after durability.
-    Hosting(jig_domain_core::engine::host::Hosting),
+    Hosting(Box<jig_domain_core::engine::host::Hosting>),
     /// A milestone part uses the store's ended-query joins, after preceding commits.
     PartLoad {
         waiter: Token,
         range: Box<jig_domain_core::reads::Range>,
     },
-    /// Root to fleet after durability; the root resumes it internally.
-    Fleet(
-        /// Root-issued `Start`, `TurnKept`, `Acknowledge` or `Cancel` callback. `Start` workstream
-        /// bytes are at most journal `transcript_bytes`; other payloads are fixed-size. Fleet
-        /// start/cancel consequences route back inside the root.
-        jig_domain_fleet::Event,
-    ),
     /// Root to worker: complete bounded assignment after its claim commit.
     Assigned {
         /// Worker protocol destination, bounded by fleet worker room.
@@ -269,9 +262,6 @@ pub enum Delivery {
         reply: ReplyTo,
         answer: jig_domain_core::PublicAnswer,
         admitted: bool,
-    },
-    PublicWait {
-        read: Token,
     },
 }
 
@@ -598,7 +588,6 @@ impl Decision {
                 owned <= skein_lib::usize_of(limits.result_bytes.max(limits.transcript_bytes))
             }
             Delivery::PlaygroundNote { line } => line.len() <= 256,
-            Delivery::Fleet(event) => fleet_delivery_within(event),
             Delivery::Assigned { assignment, .. } => assignment_within(assignment, limits),
             Delivery::Host(host) => host_within(host, limits),
             Delivery::Hosting(_)
@@ -625,7 +614,6 @@ impl Decision {
             | Delivery::Read { .. }
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }
@@ -790,57 +778,6 @@ pub fn uncommitted(journal: &mut Journal, number: u64, out: &mut Queue<Output>) 
     }
     journal.failed(number);
     out.push(Output::Stop);
-}
-
-fn fleet_delivery_within(event: &jig_domain_fleet::Event) -> bool {
-    use jig_domain_fleet::Event;
-    match event {
-        Event::StartJob { .. }
-        | Event::Start { .. }
-        | Event::TurnKept { .. }
-        | Event::Acknowledge { .. }
-        | Event::Cancel { .. } => true,
-        Event::Asked { .. }
-        | Event::CancelUsage { .. }
-        | Event::ReadUsage { .. }
-        | Event::ReadList { .. }
-        | Event::ListRead { .. }
-        | Event::Needs(_)
-        | Event::CleanupPrograms { .. }
-        | Event::CheckProgram { .. }
-        | Event::SignOutProgram { .. }
-        | Event::Sources { .. }
-        | Event::Check { .. }
-        | Event::SignOut { .. }
-        | Event::Untooled { .. }
-        | Event::Mismatch { .. }
-        | Event::Draining { .. }
-        | Event::Logins { .. }
-        | Event::SignedOut { .. }
-        | Event::Inbound { .. }
-        | Event::Adopt { .. }
-        | Event::Cross { .. }
-        | Event::Interrupt { .. }
-        | Event::Restarting { .. }
-        | Event::Loaded
-        | Event::Grant { .. }
-        | Event::Unauthorized { .. }
-        | Event::Usage { .. }
-        | Event::UsageRead { .. }
-        | Event::Limited { .. }
-        | Event::AccountRefused { .. }
-        | Event::Hello { .. }
-        | Event::Lost { .. }
-        | Event::Answer { .. }
-        | Event::Turn { .. }
-        | Event::Part { .. }
-        | Event::PartKept { .. }
-        | Event::PartBusy { .. }
-        | Event::TurnBusy { .. }
-        | Event::PauseWorker { .. }
-        | Event::Paused { .. }
-        | Event::Observe { .. } => false,
-    }
 }
 
 fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {

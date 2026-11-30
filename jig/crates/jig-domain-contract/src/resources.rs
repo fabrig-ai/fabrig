@@ -1,8 +1,8 @@
 //! Resource names, roles and holdings (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{Executor, Refusal, Spec};
+use crate::ops::{Executor, Hold, HoldSource, Refusal, Spec};
 use alloc::boxed::Box;
-use skein_lib::Token;
+use skein_lib::{ReplyTo, Token};
 
 /// What one adopted resource permits this project to do.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -148,7 +148,7 @@ pub enum Ask {
 }
 
 /// A resource connector's holdings answers and observations.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
     /// The task's holdings, or their refusal.
     Holdings { request: Token, holdings: Option<Box<[Holding]>>, refused: Option<HoldingsRefusal> },
@@ -169,4 +169,12 @@ pub enum Up {
     Drift { task: u64, resource: Name },
     /// Unasked: a resource was read afresh after a lost attempt.
     ReadAfresh { resource: Name },
+    /// Hold a task, optionally attributing the hold to a source.
+    Hold { task: u64, why: Hold, source: Option<Box<HoldSource>> },
+    /// Keep a failed task's holding with its root.
+    Retained { task: u64, root: u64, holding: Holding },
+    /// Take the resource's writer slot for an outbox entry.
+    Writer { reply: ReplyTo, task: u64, resource: Name, entry: u64 },
+    /// Free the slot if it is held by this outbox entry.
+    WriterFreed { resource: Name, entry: u64 },
 }

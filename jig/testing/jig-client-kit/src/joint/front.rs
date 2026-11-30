@@ -578,7 +578,7 @@ mod tests {
         let peer = front.session.driver.world.client_peer.as_ref().expect("registered protocol peer");
         assert!(peer.delivered.iter().any(|(_, value)| matches!(
             value,
-            jig_test_domain::Delivery::Core(jig_domain_core::Held::PeopleReply {
+            jig_test_domain::Delivery::Party(jig_domain_core::engine::party::Out::Reply {
                 reply: people::Reply::Again(people::Again::Full { held: 1, .. }),
                 ..
             })
@@ -627,7 +627,7 @@ mod tests {
         let captured = &front.session.driver.world.client_peer.as_ref().expect("actual protocol peer").delivered;
         assert!(captured.iter().any(|(_, value)| matches!(
             value,
-            jig_test_domain::Delivery::Core(jig_domain_core::Held::PeopleReply {
+            jig_test_domain::Delivery::Party(jig_domain_core::engine::party::Out::Reply {
                 reply: people::Reply::Again(people::Again::NotReady),
                 ..
             })
@@ -697,7 +697,7 @@ mod tests {
         assert!(front.session.driver.world.client_peer.as_ref().expect("actual protocol peer").delivered.iter().any(
             |(_, value)| matches!(
                 value,
-                jig_test_domain::Delivery::Core(jig_domain_core::Held::PeopleReply {
+                jig_test_domain::Delivery::Party(jig_domain_core::engine::party::Out::Reply {
                     reply: people::Reply::Again(people::Again::NotReady),
                     ..
                 })
@@ -849,7 +849,8 @@ fn a_persons_joint_inbox_is_the_components_document_for_the_same_core_state() {
         .delivered
         .iter()
         .find_map(|(_, delivery)| {
-            if let jig_test_domain::Delivery::Core(jig_domain_core::Held::Delivery { document, .. }) = delivery
+            if let jig_test_domain::Delivery::Party(jig_domain_core::engine::party::Out::Delivery { document, .. }) =
+                delivery
                 && let jig_domain_core::documents::Document::Inbox(inbox) = document.as_ref()
             {
                 Some(inbox.clone())

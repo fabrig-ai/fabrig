@@ -178,7 +178,10 @@ impl Host {
                     | Request::Workers(_)
                     | Request::ClientsCatalogue { .. }
                     | Request::Deliver(_)
-                    | Request::Now(_) => {}
+                    | Request::Party(_)
+                    | Request::Account(_)
+                    | Request::Assemble(_)
+                    | Request::ApplicationNow(_) => {}
                     Request::Busy { .. } | Request::Staged(_) => {
                         panic!("start host vocabulary")
                     }

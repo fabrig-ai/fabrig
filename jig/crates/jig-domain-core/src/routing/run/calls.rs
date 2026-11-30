@@ -3,6 +3,7 @@
 //! are separate families so each route file stays under 1,500 lines.
 
 use super::{Call, Proposing};
+use crate::engine::host::Assemble;
 use crate::host_work::HostWork;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Event, Held, Limits, Now, Record, Request,
@@ -36,7 +37,7 @@ pub(crate) fn call_decision(core: &mut Core, out: &mut Queue<Request>, to: Reply
         part: part.clone(),
         settled: core.call_settled.get(&key).cloned(),
     })))));
-    out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part })));
+    out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part }))));
 }
 
 pub(crate) fn admit_named_call(
@@ -49,7 +50,7 @@ pub(crate) fn admit_named_call(
         return None;
     }
     if let Some(part) = core.call_parts.get(&key) {
-        out.push(Request::Held(Box::new(Held::CallAnswer { to, key, part: part.clone() })));
+        out.push(Request::Held(Box::new(Held::Hosting(Assemble::Answer { to, key, part: part.clone() }))));
         return None;
     }
     if !core.reserve_call(key, CallHolder::Routed) {
@@ -531,7 +532,7 @@ pub(crate) fn act(
 fn unavailable(to: ReplyTo, key: CallKey) -> Queue<Request> {
     let mut out = Queue::uncapped();
     // Like an unavailable read or effect, this answer has no call row to render durably.
-    out.push(Request::Now(Box::new(Now::EffectAnswer { to, key, part: CallPart::Unavailable })));
+    out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part: CallPart::Unavailable }))));
     out
 }
 

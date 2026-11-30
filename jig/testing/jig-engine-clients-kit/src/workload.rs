@@ -155,7 +155,7 @@ fn exchange(
 }
 
 fn take_request(peer: &mut Peer, expected_sign_in: u64, expected_key: [u8; 16], words: &[u8]) -> ReplyTo {
-    let Some(core::Event::Act { act, carrying: None, .. }) = peer.take_core() else {
+    let Some(core::engine::party::In::Act { act, carrying: None, .. }) = peer.take_party() else {
         panic!("signed request reaches the core");
     };
     let jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key, .. } = act.by else {
@@ -175,7 +175,7 @@ fn take_request(peer: &mut Peer, expected_sign_in: u64, expected_key: [u8; 16], 
             }
         )
     );
-    assert!(peer.take_core().is_none(), "one core request per exchange");
+    assert!(peer.take_party().is_none(), "one core request per exchange");
     reply_to
 }
 

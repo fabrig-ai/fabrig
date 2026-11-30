@@ -1214,7 +1214,6 @@ impl World {
             | Delivery::PartLoad { .. }
             | Delivery::EngineStore(_)
             | Delivery::Public { .. }
-            | Delivery::PublicWait { .. }
             | Delivery::Document { .. }
             | Delivery::WatchEnded { .. }
             | Delivery::Restarting { .. }
@@ -1224,7 +1223,6 @@ impl World {
                 panic!("unexpected walking delivery {delivery:?}")
             }
             Delivery::Resume(_)
-            | Delivery::Fleet(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::MoveStanding { .. }

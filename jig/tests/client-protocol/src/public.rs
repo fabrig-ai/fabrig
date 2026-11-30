@@ -5,6 +5,7 @@ use crate::{
     native::{self, NativeClient, Received, Script},
 };
 use jig_client::contract as c;
+use jig_domain_core::engine::application;
 use skein_http::client as http;
 use skein_io::{
     self as io,
@@ -408,7 +409,7 @@ impl Judge {
             self.phase = 1;
         }
         if !self.period && client.signed_in > 0 {
-            service.0.engine().ok_or("engine")?.parties_in().push(jig_domain_core::Event::Period {
+            service.0.engine().ok_or("engine")?.application_in(application::In::Period {
                 project: 1,
                 period: 1,
                 budget: 100,

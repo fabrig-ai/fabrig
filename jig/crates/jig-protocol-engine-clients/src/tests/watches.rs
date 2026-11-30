@@ -46,8 +46,10 @@ fn a_late_core_document_after_stream_loss_is_acknowledged() {
         },
         &mut world.out,
     );
-    let Some(Request::Core(event)) = world.out.pop() else { panic!("late delivery acknowledgement") };
-    let core::Event::Delivered { watcher: got } = *event else { panic!("document acknowledgement") };
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("late delivery acknowledgement") };
+    let jig_domain_core_vocabulary::engine::party::In::Delivered { watcher: got } = *event else {
+        panic!("document acknowledgement")
+    };
     assert_eq!(got, watcher);
     assert!(world.out.is_empty());
 }
@@ -59,8 +61,10 @@ fn a_late_application_document_after_stream_loss_is_acknowledged() {
         Event::Application(FromApplication::Delivery { watcher, family: 9, record: Box::new([77]) }),
         &mut world.out,
     );
-    let Some(Request::Core(event)) = world.out.pop() else { panic!("late delivery acknowledgement") };
-    let core::Event::Delivered { watcher: got } = *event else { panic!("document acknowledgement") };
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("late delivery acknowledgement") };
+    let jig_domain_core_vocabulary::engine::party::In::Delivered { watcher: got } = *event else {
+        panic!("document acknowledgement")
+    };
     assert_eq!(got, watcher);
     assert!(world.out.is_empty());
 }
@@ -83,8 +87,10 @@ fn a_late_run_text_after_stream_loss_is_acknowledged() {
         },
         &mut world.out,
     );
-    let Some(Request::Core(event)) = world.out.pop() else { panic!("late text acknowledgement") };
-    let core::Event::StreamDelivered { watcher: got } = *event else { panic!("text acknowledgement") };
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("late text acknowledgement") };
+    let jig_domain_core_vocabulary::engine::party::In::StreamDelivered { watcher: got } = *event else {
+        panic!("text acknowledgement")
+    };
     assert_eq!(got, watcher);
     assert!(world.out.is_empty());
 }
@@ -129,7 +135,7 @@ fn a_zero_default_window_refuses_to_start() {
 #[test]
 fn every_watch_subject_preserves_its_identity_and_window() {
     for (label, source, subject, rows) in fixtures::subject_cases() {
-        let Some(core::Event::Watch { watcher, sign_in, subject: actual, window }) =
+        let Some(jig_domain_core_vocabulary::engine::party::In::Watch { watcher, sign_in, subject: actual, window }) =
             watches::watch(Token::new(11), 41, source, 32)
         else {
             panic!("{label}: watch");
@@ -260,10 +266,10 @@ fn unwatch_answers_only_after_its_released_ending() {
     let (_, watcher) = request_task(&mut world, stream, 17);
     world.component.down(&world.env, Event::Admitted { watcher }, &mut world.out);
     let owner = world.unwatch(stream, 17);
-    let Some(Request::Core(event)) = world.out.pop() else {
+    let Some(Request::Party(event)) = world.out.pop() else {
         panic!("unwatch");
     };
-    let core::Event::Unwatch { watcher: actual } = *event else {
+    let jig_domain_core_vocabulary::engine::party::In::Unwatch { watcher: actual } = *event else {
         panic!("unwatch");
     };
     assert_eq!(actual, watcher);
@@ -350,7 +356,7 @@ fn a_run_watch_keeps_the_complete_provisional_position() {
     ];
     for (label, turn, expected) in rows {
         let source = w::Subject::Run(w::SubjectRun { task: u64::MAX, turn, offset: u32::MAX });
-        let Some(core::Event::WatchRun { watcher, sign_in, task, turn, offset }) =
+        let Some(jig_domain_core_vocabulary::engine::party::In::WatchRun { watcher, sign_in, task, turn, offset }) =
             watches::watch(Token::new(11), 41, source, 32)
         else {
             panic!("{label}: run");
@@ -517,8 +523,8 @@ fn an_equal_application_document_is_taken_without_another_record() {
 }
 
 fn assert_delivery_taken(world: &mut fixtures::Exchange, watcher: Token) {
-    let Some(Request::Core(event)) = world.out.pop() else { panic!("delivery settled") };
-    let core::Event::Delivered { watcher: got } = *event else { panic!("delivery acknowledgement") };
+    let Some(Request::Party(event)) = world.out.pop() else { panic!("delivery settled") };
+    let core::engine::party::In::Delivered { watcher: got } = *event else { panic!("delivery acknowledgement") };
     assert_eq!(got, watcher);
 }
 
@@ -664,8 +670,13 @@ fn two_streams_for_one_party_deliver_their_own_sign_ins_saved_expiries() {
         world.token = fixtures::sign_in_token(sign_in);
         let owner = world.stream_open_version(Some(w::VERSION));
         world.authenticate_sign_in_until(sign_in, expires);
-        let Some(Request::Core(event)) = world.out.pop() else { panic!("me watch") };
-        let core::Event::Watch { watcher, sign_in: checked, subject: core::documents::Watched::Frame, .. } = *event
+        let Some(Request::Party(event)) = world.out.pop() else { panic!("me watch") };
+        let jig_domain_core_vocabulary::engine::party::In::Watch {
+            watcher,
+            sign_in: checked,
+            subject: core::documents::Watched::Frame,
+            ..
+        } = *event
         else {
             panic!("me watch")
         };
@@ -856,10 +867,10 @@ fn watch_zero_is_an_ordinary_client_name_on_a_hello_alone_stream() {
         Ok(w::OpenAnswer::Admitted)
     );
     world.unwatch(stream, 0);
-    let Some(Request::Core(event)) = world.out.pop() else {
+    let Some(Request::Party(event)) = world.out.pop() else {
         panic!("unwatch");
     };
-    let core::Event::Unwatch { watcher: found } = *event else {
+    let jig_domain_core_vocabulary::engine::party::In::Unwatch { watcher: found } = *event else {
         panic!("unwatch");
     };
     assert_eq!(found, watcher);

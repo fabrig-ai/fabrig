@@ -317,8 +317,8 @@ fn private_turn_over_wire(record: jig_domain_core::TurnRecord, person: u64, with
     ));
     owned.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("measured read");
     let socket = peer.post(b"/jig/v1/read", bytes.finish(), Some(&bearer));
-    let Some(core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read: requested }) =
-        peer.take_core()
+    let Some(core::engine::party::In::Read { reader: core::reads::Reader::Party { reply, sign_in }, read: requested }) =
+        peer.take_party()
     else {
         panic!("read reaches core")
     };

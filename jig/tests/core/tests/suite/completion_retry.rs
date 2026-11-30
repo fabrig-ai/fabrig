@@ -5,15 +5,12 @@ use jig_test_domain as root;
 use skein_lib::Token;
 
 fn report(world: &mut jig_core_world::world::World, task: u64, attempt: u64, retry: u32, text: &[u8]) {
-    world.send(root::Event::Core(core::Event::RunText {
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        turn: 1,
-        retry,
-        offset: 0,
-        text: text.into(),
-        call: None,
-    }));
+    world.send(jig_core_world::peers::piece(
+        Token::new(7),
+        task,
+        attempt,
+        jig_domain_link::Piece { turn: 1, retry, offset: 0, kind: jig_domain_link::LiveKind::Text, bytes: text.into() },
+    ));
 }
 
 #[test]
@@ -43,8 +40,12 @@ fn an_engine_watch_reopens_from_the_retained_retry_after_its_sole_watcher_leaves
     open(&mut world, 5, core::documents::Watched::Run { task });
     let durable = world.store.applied;
     report(&mut world, task, attempt, 0, b"earlier");
-    world.send(root::Event::Core(core::Event::StreamDelivered { watcher: Token::new(5) }));
-    world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(5) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+        watcher: Token::new(5),
+    })));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+        watcher: Token::new(5),
+    })));
     report(&mut world, task, attempt, 1, b"new prefix");
     open(&mut world, 6, core::documents::Watched::Run { task });
     let party = world.watches.as_ref().expect("independent consumer");
@@ -81,7 +82,7 @@ fn an_actual_assignment_opens_a_call_only_document_with_whole_opaque_identity() 
     let (task, attempt) = (assignment.task, assignment.attempt);
     let durable = world.store.applied;
     let call = supplied_call(u64::MAX, &[0xff, 0, 0x80]);
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: call.clone(),
@@ -108,7 +109,7 @@ fn a_real_committed_turn_keeps_current_calls_without_main_writing_on_reopen() {
     let (task, attempt) = (assignment.task, assignment.attempt);
     report(&mut world, task, attempt, 0, b"accepted main text");
     let main = supplied_call(91, b"same");
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: main.clone(),
@@ -122,10 +123,12 @@ fn a_real_committed_turn_keeps_current_calls_without_main_writing_on_reopen() {
     assert!(run.writing.is_none());
     assert_eq!(run.call.as_ref().expect("current postcommit call").identity, main.identity);
     let first_wall = run.call.as_ref().expect("current postcommit call").began;
-    world.send(root::Event::Core(core::Event::Unwatch { watcher: Token::new(5) }));
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+        watcher: Token::new(5),
+    })));
     let nested = supplied_call(92, b"same");
     let durable = world.store.applied;
-    world.send(root::Event::Core(core::Event::RunCall {
+    world.send(root::Event::CoreForTest(core::Event::RunCall {
         run: Token::new(task),
         attempt: Token::new(attempt),
         call: nested.clone(),

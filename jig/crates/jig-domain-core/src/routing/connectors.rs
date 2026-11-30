@@ -10,9 +10,10 @@ use super::{
 use crate::{Core, Limits, Request, judgements::Subject};
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle, parts, procedures, projections, requests, resources, settings, topics};
+use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, Queue};
+use skein_lib::{Env, Queue, ReplyTo};
 
 #[expect(clippy::too_many_lines, reason = "exhaustive cases route each capability to its owner")]
 pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, source: u16, up: Up) -> Queue<Request> {
@@ -20,6 +21,12 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         Up::Lifecycle(up) => match up {
             lifecycle::Up::Done { .. } => stopping::empty(), // catch-up reports go to the start
             lifecycle::Up::Released { project } => crate::admission::deletion::released(core, env, source, project),
+            lifecycle::Up::Decided { request, outcome } => {
+                super::step_one(core, env, crate::Event::People(people::Event::Decided { request, outcome }), work)
+            }
+            lifecycle::Up::Collaborators { project, collaborators } => {
+                super::step_one(core, env, crate::Event::People(people::Event::Seed { project, collaborators }), work)
+            }
             lifecycle::Up::Adopted { project, name, role, home } => {
                 assert_resource_phase(core, name.connector);
                 crate::effects::adopted(core, &env.limits, project, name, role, home);
@@ -69,14 +76,41 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             resources::Up::ReadAfresh { resource } => {
                 task_event(core, env, work, tasks::Event::ReadAfresh { resource })
             }
+            resources::Up::Hold { task, why, source } => {
+                let event = match source {
+                    Some(source) => tasks::Event::HoldFrom { task, why, source },
+                    None => tasks::Event::Hold { task, why },
+                };
+                task_operation(core, env, work, event)
+            }
+            resources::Up::Retained { task, root, holding } => {
+                task_operation(core, env, work, tasks::Event::Retained { task, root, holding })
+            }
+            resources::Up::Writer { reply, task, resource, entry } => {
+                task_operation(core, env, work, tasks::Event::EffectInFlight { reply_to: reply, task, resource, entry })
+            }
+            resources::Up::WriterFreed { resource, entry } => {
+                task_operation(core, env, work, tasks::Event::EffectSettled { resource, entry })
+            }
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),
-        Up::Topics(topics::Up::News { task, subscription, class, words, topic: _ }) => {
-            if let Some(event) = core.connector_news(task, subscription, class, words, env.wall) {
-                work.push(Work::Event(crate::Event::Tasks(event)));
+        Up::Topics(up) => match up {
+            topics::Up::News { task, subscription, class, words, topic: _ } => {
+                if let Some(topics::Up::Notice { task, word }) =
+                    core.connector_news(task, subscription, class, words, env.wall)
+                {
+                    work.push(Work::Event(crate::Event::Tasks(tasks::Event::Notice { task, word })));
+                }
+                stopping::empty()
             }
-            stopping::empty()
-        }
+            topics::Up::Subscribe { reply, task, subscription } => {
+                task_operation(core, env, work, tasks::Event::SubscribeTopic { reply_to: reply, task, subscription })
+            }
+            topics::Up::Unsubscribe { reply, task, subscription } => {
+                task_operation(core, env, work, tasks::Event::Unsubscribe { reply_to: reply, task, subscription })
+            }
+            topics::Up::Notice { task, word } => task_operation(core, env, work, tasks::Event::Notice { task, word }),
+        },
         Up::Parts(up) => match up {
             parts::Up::Made { watcher, outcome } => {
                 view::routes::route_view(core, env, views::Event::Made { watcher, outcome })
@@ -140,7 +174,25 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 )
             }
             procedures::Up::Waits { task, waits } => crate::runs::waits::report(core, env, source, task, waits),
-            procedures::Up::Wake { task } => task_event(core, env, work, tasks::Event::WakeProcedure { task }),
+            procedures::Up::Wake { task } => task_operation(core, env, work, tasks::Event::WakeProcedure { task }),
+            procedures::Up::Control { reply, by, control } => {
+                task_operation(core, env, work, control_event(reply, by, control))
+            }
+            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::Make { reply_to: reply, reads_project, maker, places, creator, batch },
+            ),
+            procedures::Up::MakeApplicationDelegate { reply, task, batch } => task_operation(
+                core,
+                env,
+                work,
+                tasks::Event::MakeApplicationDelegate { reply_to: reply, reads_project: false, task, batch },
+            ),
+            // Repair is finishing work, also while stopping. Each queued child event
+            // takes the task entrance, including its gate and deletion advance.
+            procedures::Up::Repair(repair) => task::route_connector_repair(core, work, *repair),
         },
         Up::Projections(up) => match up {
             projections::Up::Settled { goal } => children::route_projection_settled(core, goal, source),
@@ -165,6 +217,8 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Requests(up) => match up {
+            // An admitted party's part can finish while the engine drains.
+            requests::Up::Part { request, intent } => application_routes::part(core, env, work, request, intent),
             requests::Up::Decided { request, outcome } => {
                 application_routes::finished(core, env, work, request, outcome)
             }
@@ -178,6 +232,11 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             party::deployment_acts::start(core, env, work, Some(source), act, carrying, Box::new([]))
         }
     }
+}
+
+// Take the task event's entrance in this route, without using a sibling slot.
+fn task_operation(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, event: tasks::Event) -> Queue<Request> {
+    super::step_one(core, env, crate::Event::Tasks(event), work)
 }
 
 pub(crate) fn task_event(
@@ -194,5 +253,16 @@ pub(crate) fn task_event(
 fn assert_resource_phase(core: &Core, connector: u16) {
     if let Some(phase) = core.start_phase() {
         assert!(super::takes_connector_resource(phase, connector), "connector resources load before Link");
+    }
+}
+
+fn control_event(reply_to: ReplyTo, by: tasks::Party, control: procedures::Control) -> tasks::Event {
+    match control {
+        procedures::Control::Cancel(operation) => tasks::Event::Cancel { reply_to, by, operation },
+        procedures::Control::Fail(operation) => tasks::Event::Fail { reply_to, by, operation },
+        procedures::Control::Release(operation) => tasks::Event::Release { reply_to, by, operation },
+        procedures::Control::Compound { project, operations, period, pool_budget, period_budget } => {
+            tasks::Event::Compound { reply_to, by, project, operations, period, pool_budget, period_budget }
+        }
     }
 }

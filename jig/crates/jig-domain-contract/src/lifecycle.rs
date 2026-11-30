@@ -1,6 +1,6 @@
 //! Connector restart and adoption values (jig/docs/design/domain/connectors.md, 2; engine/vocabulary.md, 2.6).
 
-use crate::ops::Role;
+use crate::ops::{Role, party::Outcome};
 use crate::resources::Name;
 use alloc::boxed::Box;
 use skein_lib::Token;
@@ -54,6 +54,24 @@ pub struct Adoption {
     pub options: Box<[Box<[u8]>]>,
 }
 
+/// A provider and its stable subject identify one party. Display fields are not keys.
+/// The application numbers providers; no credential is retained (domain/people/README.md, section 3).
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct IdentityKey {
+    /// The application's configured sign-in provider number.
+    pub provider: u16,
+    /// The provider's bounded stable identifier, independent of its display login.
+    pub subject: Box<[u8]>,
+}
+
+/// One connector-known party mapped to a project role at adoption.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Collaborator {
+    pub identity: IdentityKey,
+    pub candidate: u64,
+    pub role: Role,
+}
+
 /// Lifecycle asks of every connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
@@ -61,7 +79,7 @@ pub enum Ask {
     Restore,
     /// Operation that ends later: catch up from opening, answered by `Up::Done` once per stage.
     CatchUp,
-    /// Notification: adopt this resource into the project; no answer.
+    /// Operation that ends later: adopt this resource into the project, answered by `Up::Decided`.
     Adopt { request: Token, project: u32, adoption: Adoption },
     /// Operation that ends later: release a deleted project's adoptions and settings,
     /// answered by `Up::Released` after commit or at once if none are kept. Asked again at each start.
@@ -71,6 +89,10 @@ pub enum Ask {
 /// A connector's lifecycle answers and adoptions.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// The outcome of the party's adoption request.
+    Decided { request: Token, outcome: Outcome },
+    /// Unasked: identities and project roles learned by adopting a resource.
+    Collaborators { project: u32, collaborators: Box<[Collaborator]> },
     /// Restoration or one half of catching up is done.
     Done { stage: RestartStage },
     /// A deleted project's release is durable, or the connector held nothing for it.

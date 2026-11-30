@@ -148,7 +148,7 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     story.session.driver.send(
         Time::ZERO,
         clock(Time::ZERO),
-        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
             jig_domain_core::CallKey { task: chat, attempt: assignment.attempt, completion: 1, position: 0 },
             skein_lib::ReplyTo::new(Token::new(9_900)),
             DOCUMENT_PROJECT,
@@ -239,7 +239,7 @@ pub(super) fn action(
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::run_act(
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::run_act(
             jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion, position: 0 },
             skein_lib::ReplyTo::new(Token::new(9_900 + u64::from(completion))),
             1,
@@ -334,7 +334,7 @@ fn a_note_written_corrected_by_a_person_and_recalled() {
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::Core(jig_domain_core::Event::Read {
+        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Read {
             reader: jig_domain_core::reads::Reader::Run {
                 to: skein_lib::ReplyTo::new(Token::new(9_902)),
                 key: jig_domain_core::CallKey {
@@ -392,7 +392,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     world.front().session.driver.send(
         now,
         clock(now),
-        root::Event::Core(jig_domain_core::Event::run_act(
+        root::Event::CoreForTest(jig_domain_core::Event::run_act(
             jig_domain_core::CallKey { task: assignment.task, attempt: assignment.attempt, completion: 1, position: 0 },
             skein_lib::ReplyTo::new(Token::new(9801)),
             1,

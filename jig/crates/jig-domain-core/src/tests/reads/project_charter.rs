@@ -24,7 +24,8 @@ fn setting_read(number: u32, revision: u32, project: Option<u32>) -> Read {
 }
 
 fn read(core: &mut Core, env: &Env<Limits>, request: Read) -> Answer {
-    let Held::Read { answer, .. } = read_start(core, &env.limits, SIGN_IN, request) else {
+    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(core, &env.limits, SIGN_IN, request)
+    else {
         panic!("terminal setting read");
     };
     answer

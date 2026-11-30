@@ -1,15 +1,13 @@
 //! The admitted step and ordered journal release (jig's domain/root.md, 3).
 use crate::boundary::{BriefConnector, Event, Fact, Read, Released, Request, Work};
 use crate::limits::{Limits, backlog, core_limits, environment_core, run_policy_bound, valid};
-use crate::route::{
-    forge_route, host_route, policy_translate, route_core_requests, route_engine_requests, route_into, step_routed,
-};
+use crate::route::{forge_route, host_route, policy_translate, route_engine_requests, route_into, step_routed};
 use crate::store_route::request_load;
 use crate::translate::{Config, RootConfig, environment_forge, forge_declaration};
 use crate::{CallKey, Decision, Delivery, Journal, JournalOutput as Output, Range, Write, loads};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
-use jig_domain_contract::StartProblem;
+use jig_domain_contract::{StartProblem, Up, requests};
 use jig_domain_core::Core;
 use jig_domain_core::engine::{self, Admit, Engine};
 use jig_domain_people as people;
@@ -391,7 +389,7 @@ impl Domain {
         self.changed();
         let mut subjects = List::with_capacity(1);
         subjects.push(Token::new(0)).expect("one forges subject");
-        self.work.push(Work::Core(jig_domain_core::Event::Marked { connector: self.config.forge_connector, subjects }));
+        crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
     }
 
     /// Routing capacities are fixed before the first input and priced by the service.
@@ -1101,7 +1099,9 @@ fn finish_close(
         Queue::uncapped()
     };
     let finished = requests.is_empty();
-    route_core_requests(domain, env, &mut decision, requests);
+    let mut outputs = Queue::uncapped();
+    engine::append(&mut domain.engine, &environment_core(env), requests, &mut outputs);
+    route_engine_requests(domain, env, &mut decision, outputs);
     route_into(domain, env, &mut decision);
     domain.kinds = Box::default();
     let persist_header = domain.core_header_loaded;
@@ -1380,7 +1380,9 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         let routed = jig_domain_core::resume_fleet(domain.engine.core_mut(), &environment_core(env));
         let fleet_empty = routed.is_empty();
-        route_core_requests(domain, env, &mut decision, routed);
+        let mut outputs = Queue::uncapped();
+        engine::append(&mut domain.engine, &environment_core(env), routed, &mut outputs);
+        route_engine_requests(domain, env, &mut decision, outputs);
         route_into(domain, env, &mut decision);
         if close(domain, env, decision, out) && fleet_empty {
             #[cfg(test)]
@@ -1461,10 +1463,6 @@ pub(crate) fn fire_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Queu
         }
         if !domain.engine.core().settling() {
             forge_route::copy_idle::sweep(domain, env, &mut decision);
-            let routed =
-                crate::engine::step(&mut domain.engine, env, engine::In::Core(jig_domain_core::Event::EffectDeadline));
-            route_engine_requests(domain, env, &mut decision, routed);
-            route_into(domain, env, &mut decision);
         }
     }
     close(domain, env, decision, out);
@@ -1508,13 +1506,10 @@ fn released_into(
     out: &mut Queue<Request>,
 ) {
     match temper_engine_domain_boundary::take_released(released) {
-        Delivery::PublicWait { read } => {
-            domain.work.push(Work::Core(jig_domain_core::Event::PublicDurable { read }));
-        }
         Delivery::ProjectReleased { connector, project } => {
             domain.work.push(Work::Connector(
                 jig_domain_contract::Connector(connector),
-                jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
+                Up::Lifecycle(jig_domain_contract::lifecycle::Up::Released { project }),
             ));
         }
         Delivery::MoveStanding { project, owner } => crate::route::standing::move_roles(domain, project, owner),
@@ -1550,8 +1545,7 @@ fn released_into(
             }
         },
         Delivery::EngineStore(request) => crate::store_route::released(domain, request, out),
-        Delivery::Fleet(event) => domain.work.push(Work::Fleet(event)),
-        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(hosting))),
+        Delivery::Hosting(hosting) => domain.work.push(Work::Engine(engine::In::Hosting(*hosting))),
         Delivery::Load { waiter, range, after } => {
             request_load(domain, waiter, range, after, out);
         }

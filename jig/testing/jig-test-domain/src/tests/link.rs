@@ -2,9 +2,12 @@ use super::fixtures;
 use crate::{Delivery, Domain, Event, Limits, Request, Work, link};
 use ::core::hash::{BuildHasher, BuildHasherDefault};
 use jig_domain_core as core;
+use jig_domain_core::engine::application;
+use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::engine::{
     self, In, Out, Peer,
     host::{Answer, Assembled, Channel, Down, Ended, Hosting as HostWork},
+    party,
 };
 use jig_domain_fleet as fleet;
 use jig_domain_host as host;
@@ -126,7 +129,7 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
     crate::step(
         &mut expected,
         &env,
-        Event::Core(core::Event::Fleet(fleet::Event::Hello {
+        Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
             worker: 0,
             channel: CHANNEL.0,
             hello: fixtures::hello(),
@@ -192,10 +195,10 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut full = env.with(env.limits.core);
     full.limits.load_slots = 0;
     let mut blocked = Queue::uncapped();
-    engine::step(
+    crate::test_support::step_core_for_test(
         &mut domain.engine,
         &full,
-        In::Core(core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT })),
+        core::Event::Notes(notes::Event::DropProject { owner: Token::new(1), project: PROJECT }),
         &mut blocked,
     );
     assert!(blocked.is_empty(), "the notes page waits for load room");
@@ -203,13 +206,13 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::ProjectMade { project: 2 });
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 2 }))));
     let resumed = core::resume_fleet(domain.engine.core_mut(), &env.with(env.limits.core));
     for request in resumed.into_boxed() {
         requests.push(request);
     }
-    requests.push(core::Request::ProjectMade { project: 3 });
-    crate::routes::route_core(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
+    requests.push(core::Request::Held(Box::new(core::Held::Application(application::Out::ProjectMade { project: 3 }))));
+    crate::test_support::route_requests_for_test(&mut domain, &env, &mut decision, requests, &mut fixtures::work());
     let header =
         domain.engine.core_mut().decision_header(domain.decision_wrote).expect("the writing decision's header");
     decision.push_write(crate::Write::Save(crate::Record::Core(header)));
@@ -290,7 +293,7 @@ fn recorded_end(domain: &Domain) -> tasks::End {
 
 fn linked_delivery(domain: &mut Domain, env: &Env<Limits>, held: core::Held) -> Delivery {
     let mut decision = domain.journal.decide();
-    crate::routes::route_core(
+    crate::test_support::route_requests_for_test(
         domain,
         env,
         &mut decision,
@@ -359,16 +362,16 @@ fn route_claim(
     run: core::ClaimedRun,
     workspace: Box<[jig_domain_contract::parts::PartRef]>,
 ) {
-    crate::routes::route_core(
+    crate::test_support::route_requests_for_test(
         domain,
         env,
         decision,
-        core_request(core::Request::Held(Box::new(core::Held::Claimed(Box::new(core::Claimed {
+        core_request(core::Request::Held(Box::new(core::Held::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
             workspace,
             run,
-        }))))),
+        })))))),
         &mut fixtures::work(),
     );
 }
@@ -388,22 +391,19 @@ fn release_claimed(
     assert!(released.is_empty(), "the host start cannot leave before the claim commits");
     domain.journal.committed(commit.number);
     domain.journal.release(&mut released);
-    let Some(Delivery::Hosting(input @ HostWork::Assembled(_))) = released.pop() else {
+    let Some(Delivery::Hosting(input)) = released.pop() else {
         panic!("the released claim goes to the hosts' port");
     };
     let mut decision = domain.journal.decide();
     let out = match input {
-        HostWork::Assembled(Assembled::Run { assignment, .. }) => {
+        Assembled::Run { assignment, .. } => {
             // The engine tests drive the fleet's placement; this test drives
             // the root's encoding hand-out on either side of the commit.
             let mut out = Queue::uncapped();
             out.push(Out::Held(Peer::Host(CHANNEL, Down::Assign(assignment))));
             out
         }
-        input @ HostWork::Assembled(Assembled::Job(_)) => placed(domain, env, input),
-        HostWork::Answered { .. } | HostWork::Rendered { .. } | HostWork::Asked { .. } => {
-            unreachable!("a released claim assembles an assignment")
-        }
+        input @ Assembled::Job(_) => placed(domain, env, HostWork::Assembled(input)),
     };
     crate::routes::route_engine(domain, &mut decision, out, &mut fixtures::work());
     domain.journal.accept(decision);
@@ -547,7 +547,12 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         fleet::Event::SignedOut { channel: CHANNEL.0, name, result: SignOutResult::SignedOut },
     ] {
         let mut out = Queue::uncapped();
-        engine::step(&mut expected.engine, &env.with(env.limits.core), In::Core(core::Event::Fleet(event)), &mut out);
+        crate::test_support::step_core_for_test(
+            &mut expected.engine,
+            &env.with(env.limits.core),
+            core::Event::Fleet(event),
+            &mut out,
+        );
     }
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
@@ -631,18 +636,18 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         },
     ] {
         let mut out = Queue::uncapped();
-        engine::step(&mut domain.engine, &core_env, In::Core(core::Event::Tasks(event)), &mut out);
+        crate::test_support::step_core_for_test(&mut domain.engine, &core_env, core::Event::Tasks(event), &mut out);
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
     let mut engine_out = Queue::uncapped();
-    engine::step(&mut domain.engine, &core_env, In::Core(core::Event::Stopping), &mut engine_out);
+    engine::step(&mut domain.engine, &core_env, In::Application(application::In::Stopping), &mut engine_out);
     crate::routes::route_engine(&mut domain, &mut decision, engine_out, &mut work);
     for _ in 0..env.limits.routes {
         let Some(next) = work.pop() else { break };
-        let Work::Core(event) = next else { panic!("only the goal's core continuation") };
+        let Work::CoreForTest(event) = next else { panic!("only the goal's core continuation") };
         let mut out = Queue::uncapped();
-        engine::step(&mut domain.engine, &core_env, In::Core(event), &mut out);
+        crate::test_support::step_core_for_test(&mut domain.engine, &core_env, event, &mut out);
         crate::routes::route_engine(&mut domain, &mut decision, out, &mut work);
     }
     assert!(work.is_empty(), "ordinary handoffs finish before the projection pass");
@@ -658,10 +663,11 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         {
             feeds = feeds.checked_add(1).expect("bounded connectors");
         }
-        if let Out::Core(core::Request::Held(held)) = output
-            && let core::Held::WatchEnded { .. } | core::Held::Drained = held.as_ref()
-        {
-            panic!("projection output must defer watch and drain terminals");
+        if let Out::Held(Peer::Party(party::Out::WatchEnded { .. })) = output {
+            panic!("projection output must defer watch endings");
+        }
+        if let Out::Held(Peer::Application(application::Out::Drained)) = output {
+            panic!("projection output must defer drain terminals");
         }
     }
     assert_eq!(feeds, 2, "one projection per connector defers watches");
@@ -684,11 +690,11 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         while let Some(request) = out.pop() {
             match request {
                 Request::Commit { .. } => panic!("stopping continuation must make zero new commits"),
-                Request::Deliver(Delivery::Core(core::Held::WatchEnded { watcher: got, why })) => {
+                Request::Deliver(Delivery::Party(party::Out::WatchEnded { watcher: got, why })) => {
                     assert_eq!((got, why), (watcher, jig_domain_views::End::Stopping));
                     endings = endings.checked_add(1).expect("bounded endings");
                 }
-                Request::Deliver(Delivery::Core(core::Held::Drained)) => {
+                Request::Deliver(Delivery::EngineApplication(application::Out::Drained)) => {
                     drained = drained.checked_add(1).expect("one drain");
                 }
                 Request::Deliver(Delivery::Projection { .. }) => {}
@@ -698,7 +704,10 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
                 | Request::Busy { .. }
                 | Request::Staged(_)
                 | Request::Deliver(_)
-                | Request::Now(_)
+                | Request::Party(_)
+                | Request::Account(_)
+                | Request::Assemble(_)
+                | Request::ApplicationNow(_)
                 | Request::Stop) => panic!("unexpected continuation output: {other:?}"),
             }
         }
@@ -712,12 +721,12 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     crate::step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Watch {
+        Event::Engine(In::Party(party::In::Watch {
             watcher,
             sign_in: 1,
             subject: core::documents::Watched::Frame,
             window: core::documents::Window { rows: 1, after: None },
-        }),
+        })),
     );
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
@@ -728,7 +737,7 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
     }
     crate::release(&mut domain, &env, &mut out);
     while out.pop().is_some() {}
-    crate::step(&mut domain, &env, Event::Core(core::Event::Delivered { watcher }));
+    crate::step(&mut domain, &env, Event::Engine(In::Party(party::In::Delivered { watcher })));
     (domain, env, watcher)
 }
 
@@ -745,7 +754,7 @@ fn direct_resume_observes_wall_expiry_without_firing_or_reordering_the_people_ti
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
-    let Request::Deliver(Delivery::Core(core::Held::WatchEnded { watcher: got, why })) =
+    let Request::Deliver(Delivery::Party(party::Out::WatchEnded { watcher: got, why })) =
         out.pop().expect("admitted fixture state")
     else {
         panic!("current-clock expiry still closes the settled watch")
@@ -781,10 +790,10 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
                 },
             }),
         );
-        engine::step(
+        crate::test_support::step_core_for_test(
             &mut expected.engine,
             &env.with(env.limits.core),
-            In::Core(core::Event::RunText {
+            core::Event::RunText {
                 run: fixtures::RUN,
                 attempt: fixtures::ATTEMPT,
                 turn: 3,
@@ -792,7 +801,7 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
                 offset,
                 text: b"words".as_slice().into(),
                 call: None,
-            }),
+            },
             &mut Queue::uncapped(),
         );
         assert_eq!(hash.hash_one(&domain.engine.core().views), hash.hash_one(&expected.engine.core().views));
@@ -877,10 +886,10 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
             },
         }),
     );
-    engine::step(
+    crate::test_support::step_core_for_test(
         &mut expected.engine,
         &env.with(env.limits.core),
-        In::Core(core::Event::RunInput {
+        core::Event::RunInput {
             run: fixtures::RUN,
             attempt: fixtures::ATTEMPT,
             turn: 3,
@@ -889,7 +898,7 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
             id: b"call".as_slice().into(),
             tool: b"tool".as_slice().into(),
             input: b"{}".as_slice().into(),
-        }),
+        },
         &mut Queue::uncapped(),
     );
     let hash = BuildHasherDefault::<DefaultHasher>::default();
@@ -1040,7 +1049,7 @@ fn a_deferred_scripted_end_survives_adoption() {
     crate::step(
         &mut domain,
         &env,
-        Event::Core(core::Event::Fleet(fleet::Event::Adopt {
+        Event::CoreForTest(core::Event::Fleet(fleet::Event::Adopt {
             reply_to: skein_lib::ReplyTo::new(run),
             run,
             attempt,

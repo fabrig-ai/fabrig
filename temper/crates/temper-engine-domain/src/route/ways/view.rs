@@ -78,7 +78,14 @@ pub(crate) fn read(
                 proposer,
                 number,
             );
-            super::super::route_core_requests(domain, env, decision, requests);
+            let mut outputs = skein_lib::Queue::uncapped();
+            jig_domain_core::engine::append(
+                &mut domain.engine,
+                &super::super::environment_core(env),
+                requests,
+                &mut outputs,
+            );
+            super::super::route_engine_requests(domain, env, decision, outputs);
             return;
         }
         Address::Unknown => not_drawn(&[

@@ -1,6 +1,7 @@
 use crate::{PartyOutput, engine, route, tests::fixtures as f};
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;
+use jig_domain_core::engine::{In, application};
 use jig_domain_people as people;
 use jig_test_domain as root;
 use skein_io as io;
@@ -66,7 +67,7 @@ fn a_printed_link_survives_the_first_host_clock() {
     );
     let mut peer = Peer::new(engine, b"POST", b"/jig/v1/sign-in/link", &body, None);
     peer.pump(engine);
-    let Some(root::Event::Core(core::Event::SignIn { .. })) = engine.events.pop() else {
+    let Some(root::Event::Engine(In::Party(core::engine::party::In::SignIn { .. }))) = engine.events.pop() else {
         panic!("the fresh printed link must reach the root on a host already up for ten minutes")
     };
 }
@@ -86,12 +87,13 @@ fn with_no_clients_member_party_outputs_go_to_the_port() {
     let engine = f::engine(&mut service);
     route::request(
         engine,
-        root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply {
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply {
             to: ReplyTo::new(Token::new(23)),
             reply: people::Reply::SignedOut,
         })),
     );
-    let Some(PartyOutput::Held(root::Delivery::Core(core::Held::PeopleReply { to, reply }))) = engine.outputs.pop()
+    let Some(PartyOutput::Held(root::Delivery::Party(core::engine::party::Out::Reply { to, reply }))) =
+        engine.outputs.pop()
     else {
         panic!("party reply")
     };
@@ -259,12 +261,13 @@ fn a_party_s_reply_reaches_the_clients_component() {
     let body = link_body(engine);
     let mut peer = Peer::new(engine, b"POST", b"/jig/v1/sign-in/link", &body, None);
     peer.pump(engine);
-    let Some(root::Event::Core(core::Event::SignIn { reply_to, .. })) = engine.events.pop() else {
+    let Some(root::Event::Engine(In::Party(core::engine::party::In::SignIn { reply_to, .. }))) = engine.events.pop()
+    else {
         panic!("sign-in routed to root")
     };
     route::request(
         engine,
-        root::Request::Deliver(root::Delivery::Core(core::Held::PeopleReply {
+        root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Reply {
             to: reply_to,
             reply: people::Reply::SignedIn { sign_in: 41, person: 1, expires: Wall::from_nanos(100) },
         })),
@@ -334,7 +337,12 @@ fn sign_in_endings_follow_their_own_commits_under_load() {
     }
     engine.env.limits.watermark = WATERMARK;
     for number in [1, 2] {
-        engine.step(root::Event::Core(core::Event::Period { project: 1, period: number, budget: 100, next: None }));
+        engine.step(root::Event::Engine(In::Application(application::In::Period {
+            project: 1,
+            period: number,
+            budget: 100,
+            next: None,
+        })));
     }
     assert!(engine.blocked, "the unacknowledged writing period holds the next period at the watermark");
     let clients = engine.clients.as_mut().expect("clients");
@@ -658,7 +666,9 @@ fn a_stream_gone_at_restart_never_submits_its_watch() {
     let mut peer = versioned_stream(engine, &bearer);
     tick_peer(engine, &mut peer);
     let clients = engine.clients.as_mut().expect("clients");
-    let Some(root::Event::Core(core::Event::Watch { .. })) = clients.startup_frames.iter().next() else {
+    let Some(root::Event::Engine(In::Party(core::engine::party::In::Watch { .. }))) =
+        clients.startup_frames.iter().next()
+    else {
         panic!("the opening watch is waiting at the gate");
     };
     assert!(clients.up(io::Event::Stream {
@@ -805,7 +815,7 @@ fn a_core_refusal_finishes_an_application_read() {
         };
         route::request(
             engine,
-            root::Request::Deliver(root::Delivery::Core(core::Held::Read {
+            root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::Read {
                 reply,
                 answer: core::reads::Answer::None(why),
             })),

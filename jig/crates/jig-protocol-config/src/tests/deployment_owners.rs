@@ -9,6 +9,7 @@ use super::{
     domain::{core_config, two_projects},
     fixtures::{ENGINE_SMALL, with},
 };
+use jig_domain_core::engine::party;
 use jig_domain_core::{Core, CoreRecord, Event, Record, Request, Write};
 use jig_domain_people as people;
 use skein_lib::{Env, ReplyTo, Time, Token, Wall};
@@ -168,7 +169,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
             records.extend(saves(
                 &mut core,
                 &env,
-                Event::SignIn {
+                Event::Party(party::In::SignIn {
                     until: None,
                     held: None,
                     reply_to: ReplyTo::new(Token::new(1)),
@@ -177,7 +178,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
                         login: Box::new([]),
                         name: Box::new([]),
                     },
-                },
+                }),
             ));
             assert_eq!(
                 core.people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),

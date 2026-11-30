@@ -426,7 +426,7 @@ pub(crate) fn answer_parties(
 ) -> Result<(), String> {
     while let Some(output) = engine.parties_out().pop() {
         match output {
-            PartyOutput::Held(root::Delivery::Core(core::Held::PeopleReply { to, reply })) => {
+            PartyOutput::Held(root::Delivery::Party(core::engine::party::Out::Reply { to, reply })) => {
                 let reply = match reply {
                     people::Reply::SignedIn { person, sign_in, .. } => parties::Reply::SignedIn { person, sign_in },
                     people::Reply::Outcome(people::Outcome::Created { first: task, .. }) => {
@@ -449,10 +449,10 @@ pub(crate) fn answer_parties(
                 };
                 party.reply(to.into_token().raw(), reply);
             }
-            PartyOutput::Now(core::Now::SignInRefused { to }) => {
+            PartyOutput::Immediate(core::engine::party::Out::SignInRefused { to }) => {
                 party.reply(to.into_token().raw(), parties::Reply::Again(parties::Again::NotReady));
             }
-            PartyOutput::Held(root::Delivery::Core(core::Held::Delivery { watcher, document })) => {
+            PartyOutput::Held(root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document })) => {
                 if let core::documents::Document::Task(task) = &*document {
                     views.activity_seen |= task.chip.details.observation.is_some();
                 }
@@ -462,17 +462,20 @@ pub(crate) fn answer_parties(
                 {
                     return Err(String::from("committed turns have no writing"));
                 }
-                engine.parties_in().push(core::Event::Delivered { watcher });
+                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::engine::In::Party(
+                    core::engine::party::In::Delivered { watcher },
+                )));
             }
-            PartyOutput::Now(core::Now::RunText { watcher, text, .. }) => {
+            PartyOutput::Immediate(core::engine::party::Out::RunText { watcher, text, .. }) => {
                 views.text_bytes += text.len();
-                engine.parties_in().push(core::Event::StreamDelivered { watcher });
+                engine.scripted_inputs().push(root::Event::Engine(jig_domain_core::engine::In::Party(
+                    core::engine::party::In::StreamDelivered { watcher },
+                )));
             }
             PartyOutput::Busy(event) => {
-                let root::Event::Core(event) = *event else { return Err(format!("party port busy with {event:?}")) };
-                engine.parties_in().push(event);
+                engine.scripted_inputs().push(*event);
             }
-            PartyOutput::Held(_) | PartyOutput::Now(_) => {}
+            PartyOutput::Held(_) | PartyOutput::Now(_) | PartyOutput::Immediate(_) | PartyOutput::Assemble(_) => {}
         }
     }
     Ok(())

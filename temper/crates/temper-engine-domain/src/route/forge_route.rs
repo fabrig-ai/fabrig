@@ -25,16 +25,18 @@ pub(crate) const LANDING_CODE: u32 = 3;
 pub(crate) const AFTER_LANDING_CODE: u32 = 4;
 pub(crate) const STATUS_CODE: u32 = 5;
 pub(super) const STATUS_CHARTER: u32 = 9;
-use jig_domain_contract::{Connector, Up, effects, lifecycle, parts, projections, resources};
+use jig_domain_contract::{
+    Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources, topics,
+};
 use jig_domain_core::effects::connector::EffectDescription;
 
 pub use forge::routing::adopt_repository_part;
 pub(crate) use forge::routing::{
     adoption_failure, adoption_parts, append, branch_parts, branch_what, catch_up_commit, change_delegate_status,
-    change_follows, change_hold_event, change_parameters, change_source, child_authority, decimal, effect_access,
-    gate_executor, goal_phase, hub_name, include_repository, initial_change_title, outbox_outcome, own_hold,
-    permission_number, projection_phase, pull_what, read_name, repair_verdict, repository_name, resource_name,
-    saved_resources, saved_tags, takes_no_messages, topic_name, tree_branch, workspace_repository, write_holding,
+    change_follows, change_parameters, change_source, child_authority, decimal, effect_access, gate_executor,
+    goal_phase, hub_name, include_repository, initial_change_title, outbox_outcome, own_hold, permission_number,
+    projection_phase, pull_what, read_name, repair_verdict, repository_name, resource_name, saved_resources,
+    saved_tags, takes_no_messages, topic_name, tree_branch, workspace_repository, write_holding,
 };
 
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
@@ -378,11 +380,7 @@ pub(crate) fn effect_call(
         Some((reason, as_holder)) => jig_domain_core::EffectOrigin::Propose { to, key, reason, as_holder },
         None => jig_domain_core::EffectOrigin::Call { to, key, deadline },
     };
-    domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-        owner,
-        connector: domain.config.forge_connector,
-        origin,
-    }));
+    super::forge_up(domain, Up::Effects(effects::Up::Start { owner, origin }));
 }
 
 fn stage_call(domain: &mut Domain, owner: Token, task: u64, flight: EffectFlight) {
@@ -433,7 +431,7 @@ fn describe_agent(
             guards: Box::new([]),
         },
     };
-    // A staging owner belongs to the core until EffectStart, so allocate none for a refused description.
+    // A staging owner belongs to the core until the effect starts. A refused description needs none.
     if !domain.forge.effect_room(&env.limits.forge) {
         return Err(skein_forge::api::Error::Busy);
     }
@@ -579,14 +577,17 @@ pub(crate) fn subscribe_call(
         .reserve_connector_subscription(token, key, number, connector, number)
         .expect("one routed call");
     assert!(domain.forge_subscribing.insert(token, subscriber) == Ok(None), "one connector interest");
-    domain.work.push(Work::Tasks(tasks::Event::SubscribeTopic {
-        reply_to: ReplyTo::new(flight),
-        task: key.task,
-        subscription: tasks::Subscription {
-            number,
-            kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
-        },
-    }));
+    super::forge_up(
+        domain,
+        Up::Topics(topics::Up::Subscribe {
+            reply: ReplyTo::new(flight),
+            task: key.task,
+            subscription: topics::Subscription {
+                number,
+                kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
+            },
+        }),
+    );
 }
 
 fn subscription_number(
@@ -695,10 +696,7 @@ pub(crate) fn project_goal(
     let goal = &feed.goal;
     let Some(repository) = domain.forge.home(goal.project) else {
         if feed.closing {
-            domain.work.push(Work::Core(jig_domain_core::Event::ProjectionSettled {
-                goal: goal.number,
-                connector: domain.config.forge_connector,
-            }));
+            super::forge_up(domain, Up::Projections(projections::Up::Settled { goal: goal.number }));
         }
         return;
     };
@@ -852,10 +850,7 @@ fn fail_projection_feed(
 fn projection_failed(domain: &mut Domain, goal: u64, closing: bool) {
     if closing {
         domain.forge.projection_settled(goal);
-        domain.work.push(Work::Core(jig_domain_core::Event::ProjectionSettled {
-            goal,
-            connector: domain.config.forge_connector,
-        }));
+        super::forge_up(domain, Up::Projections(projections::Up::Settled { goal }));
     }
 }
 
@@ -955,6 +950,8 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             Work::GoalSubscribe(subscriber) if subscriber.task == goal && subscriber.topic == topic => {
                 previous = Some(subscriber.clone());
             }
+            #[cfg(test)]
+            Work::Tasks(_) => {}
             Work::GoalSubscribe(_)
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
@@ -965,13 +962,9 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
             | Work::JigCall { .. }
             | Work::WorkerAsk { .. }
             | Work::Decoded { .. }
-            | Work::Core(_)
             | Work::Connector(..)
             | Work::EngineStore(_)
-            | Work::Tasks(_)
             | Work::RepairFindings { .. }
-            | Work::People(_)
-            | Work::Fleet(_)
             | Work::Forge(_)
             | Work::ProjectGoal(_)
             | Work::AgreedGoal(_)
@@ -1013,14 +1006,17 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
 fn queue_topic(domain: &mut Domain, subscriber: forge::Subscriber, new: bool) {
     if new {
         let number = subscriber.number;
-        domain.work.push(Work::Tasks(tasks::Event::SubscribeTopic {
-            reply_to: super::internal(u64::MAX),
-            task: subscriber.task,
-            subscription: tasks::Subscription {
-                number,
-                kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
-            },
-        }));
+        super::forge_up(
+            domain,
+            Up::Topics(topics::Up::Subscribe {
+                reply: super::internal(u64::MAX),
+                task: subscriber.task,
+                subscription: topics::Subscription {
+                    number,
+                    kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
+                },
+            }),
+        );
     }
     domain.work.push(Work::GoalSubscribe(subscriber));
 }
@@ -1812,21 +1808,19 @@ fn watch_change(domain: &mut Domain, env: &Env<Limits>, row: &forge::ChangeRow) 
     }
 }
 
-/// A release of the account for a goal's making reads its branch again (domain/forge/branches.md, 1).
-/// Capture the source before jig restores the held phase; failed releases change nothing.
-pub(crate) fn step_core(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    event: jig_domain_core::Event,
-) -> Queue<jig_domain_core::engine::Out> {
-    step_engine(domain, env, jig_domain_core::engine::In::Core(event))
-}
-
 pub(super) fn step_engine(
     domain: &mut Domain,
     env: &Env<Limits>,
     input: jig_domain_core::engine::In,
 ) -> Queue<jig_domain_core::engine::Out> {
+    let makings = waiting_makings(domain, env);
+    let requests = crate::engine::step(&mut domain.engine, env, input);
+    retry_makings(domain, makings);
+    requests
+}
+
+/// Capture the source before jig restores a held making; failed releases change nothing.
+pub(crate) fn waiting_makings(domain: &Domain, env: &Env<Limits>) -> List<u64> {
     let mut makings = List::with_capacity(env.limits.forge.holds);
     for task in &domain.forge.making_retry_candidates() {
         let Some(row) = domain.engine.core().tasks.task(*task) else { continue };
@@ -1834,7 +1828,10 @@ pub(super) fn step_engine(
             makings.push(*task).expect("goal makings bounded by holds");
         }
     }
-    let requests = crate::engine::step(&mut domain.engine, env, input);
+    makings
+}
+
+pub(crate) fn retry_makings(domain: &mut Domain, makings: List<u64>) {
     // Released or lifted, a passed-over making is asked again in its place
     // (temper/docs/design/domain/forge/room.md, 3).
     for task in makings.into_boxed() {
@@ -1844,7 +1841,6 @@ pub(super) fn step_engine(
             domain.work.push(Work::Forge(forge::Event::RetryGoalBranch { task }));
         }
     }
-    requests
 }
 
 /// Project a task revision before any merge judgement can read its reviews
@@ -4166,18 +4162,21 @@ fn start_queue_repair(domain: &mut Domain, env: &Env<Limits>, task: u64) -> bool
         return false;
     };
     domain.work.push(Work::Forge(forge::Event::QueueRepairStarted { owner: task, repair }));
-    domain.work.push(Work::Core(jig_domain_core::Event::ConnectorRepair {
-        seed: Box::new(seed),
-        executor,
-        spec,
-        contract: tasks::Contract::Change {
-            connector: domain.config.forge_connector,
-            kind: 1,
-            words: env.limits.tasks.result_bytes,
-            choices: Box::new([]),
-        },
-        holdings,
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor,
+            spec,
+            contract: tasks::Contract::Change {
+                connector: domain.config.forge_connector,
+                kind: 1,
+                words: env.limits.tasks.result_bytes,
+                choices: Box::new([]),
+            },
+            holdings,
+        })),
+    );
     true
 }
 
@@ -4748,11 +4747,19 @@ fn cancel_completed_change(domain: &Domain, env: &Env<Limits>, task: u64, reason
 // (temper/docs/design/domain/forge/adoption-connection.md, 1).
 fn cancel_change(domain: &mut Domain, task: u64) {
     let Some(row) = domain.engine.core().tasks.task(task) else { return };
-    domain.work.push(Work::Tasks(tasks::Event::Cancel {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: row.project },
-        operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: row.project },
+            control: procedures::Control::Cancel(tasks::Cancel {
+                task,
+                reason: Box::new([]),
+                grace: None,
+                message: None,
+            }),
+        },
+    );
 }
 
 // The deployment records the vanished CI cause through the task's release path (domain/forge/change/repairs.md).
@@ -4761,11 +4768,14 @@ fn end_change_hold(domain: &mut Domain, task: u64) {
     if task_hold(domain.config.forge_connector, row) != Some(forge::TaskHold::Change { revision: row.revisions.hold }) {
         return;
     }
-    domain.work.push(Work::Tasks(tasks::Event::Release {
-        reply_to: super::internal(u64::MAX),
-        by: tasks::Party::Deployment { project: row.project },
-        operation: tasks::Release { task, again: None, message: None },
-    }));
+    crate::route::forge_procedure(
+        domain,
+        procedures::Up::Control {
+            reply: super::internal(u64::MAX),
+            by: tasks::Party::Deployment { project: row.project },
+            control: procedures::Control::Release(procedures::Release { task, again: None, message: None }),
+        },
+    );
 }
 
 fn landed_change(domain: &Domain, task: u64, merge: &[u8; 32], pull: u64, bound: u32) -> tasks::TaskResult {
@@ -4892,7 +4902,7 @@ fn cancel_change_producer(domain: &Domain, task: u64) -> ProcedureStep {
 /// A pushed dependency or one going on from kept can enable a waiting producer
 /// (domain/forge/change/questions.md, 1). Jig owns the live pending dependency list.
 fn wake_procedure(domain: &mut Domain, task: u64) {
-    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+    super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
 }
 
 fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
@@ -4917,7 +4927,10 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
                     let step = change_step(domain, env, task, entry, repository, &base, false);
                     domain.work.push(Work::Forge(step));
                 } else {
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    domain.work.push(Work::Connector(
+                        Connector(domain.config.forge_connector),
+                        Up::Procedures(procedures::Up::Wake { task }),
+                    ));
                 }
             }
         }
@@ -4948,7 +4961,6 @@ fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: fo
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
 
-#[expect(clippy::too_many_lines, reason = "keeps the exhaustive decision and its procedure handoff together")]
 fn change_decision_from_read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -4975,7 +4987,7 @@ fn change_decision_from_read(
             if let forge_change::Decision::Hold(why) = choice {
                 // The row's hold reaches its task even after another step has parked it.
                 let end = hold_change_decision(domain, env, task, why, evidence).end;
-                domain.work.push(Work::Tasks(change_hold_event(task, &end)));
+                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
                 if let Some(cancel) = cancel_close {
                     close::cancel(domain, task, cancel);
                 }
@@ -5040,8 +5052,7 @@ fn change_decision_from_read(
             return;
         }
     };
-    let hold =
-        if let forge_change::Decision::Hold(_) = choice { Some(change_hold_event(task, &decision.end)) } else { None };
+    let hold = if let forge_change::Decision::Hold(_) = choice { Some(change_hold(task, &decision.end)) } else { None };
     if let Some(words) = close_refusal
         && let Some(Op::Message { words: message, .. }) = decision.ops.first_mut()
     {
@@ -5055,15 +5066,24 @@ fn change_decision_from_read(
     // The Words copy goes first if admitted. A refused or stale step cannot lose
     // the hold; jig ignores an identical hold already admitted by that step.
     if let Some(hold) = hold {
-        domain.work.push(Work::Tasks(hold));
+        super::forge_up(domain, Up::Resources(hold));
     }
     // A merge's wake can be coalesced while this change's preceding read is
     // still due. Retry its landed progress after the cached read can expire.
     if again {
-        domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+        super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
     } else if domain.forge.landing_step_due(task) {
         domain.forge.wait_change(&super::environment_forge(env), task, None);
     }
+}
+
+fn change_hold(task: u64, end: &StepEnd) -> resources::Up {
+    let (why, source) = match end {
+        StepEnd::Hold(why) => (*why, None),
+        StepEnd::HoldFrom { why, source } => (*why, Some(source.clone())),
+        StepEnd::Result(_) | StepEnd::Wait => unreachable!("a change hold decides a task hold"),
+    };
+    resources::Up::Hold { task, why, source }
 }
 
 pub(crate) fn outputs(
@@ -5269,11 +5289,14 @@ fn outputs_judging(
 
             forge::Request::GoalUntopic { goal, topic } => {
                 if let Some(subscriber) = domain.forge.topic_subscriber(goal, &topic) {
-                    domain.work.push(Work::Tasks(tasks::Event::Unsubscribe {
-                        reply_to: super::internal(u64::MAX),
-                        task: goal,
-                        subscription: subscriber.number,
-                    }));
+                    super::forge_up(
+                        domain,
+                        Up::Topics(topics::Up::Unsubscribe {
+                            reply: super::internal(u64::MAX),
+                            task: goal,
+                            subscription: subscriber.number,
+                        }),
+                    );
                     domain.work.push(Work::Forge(forge::Event::Unsubscribe { task: goal, topic }));
                 }
             }
@@ -5321,11 +5344,7 @@ fn outputs_judging(
             forge::Request::MarkedForges => domain.mark_forges(),
             forge::Request::PartMarked { task } => super::parts::marked(domain, task),
             forge::Request::Waits { task, waits } => {
-                domain.work.push(Work::Core(jig_domain_core::Event::Waits {
-                    connector: domain.config.forge_connector,
-                    task,
-                    waits,
-                }));
+                super::forge_up(domain, Up::Procedures(procedures::Up::Waits { task, waits }));
             }
             forge::Request::Marked { tasks } => {
                 const {
@@ -5339,10 +5358,7 @@ fn outputs_judging(
                 for task in tasks {
                     subjects.push(Token::new(task)).expect("bounded panel marks");
                 }
-                domain.work.push(Work::Core(jig_domain_core::Event::Marked {
-                    connector: domain.config.forge_connector,
-                    subjects,
-                }));
+                super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
             }
             forge::Request::Settled { unfinished } => crate::settling::finished(domain, unfinished),
             forge::Request::SaveTemperRevision { row, moved } => {
@@ -5476,28 +5492,37 @@ fn outputs_judging(
                                     );
                                 }
                                 super::ways::mark(domain, adopted.repository.project);
-                                domain.work.push(Work::People(people::Event::Seed {
-                                    project: adopted.repository.project,
-                                    collaborators: seeds,
-                                }));
-                                domain.work.push(Work::People(people::Event::Decided {
-                                    request,
-                                    outcome: people::Outcome::Adopted { project: adopted.repository.project },
-                                }));
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Collaborators {
+                                        project: adopted.repository.project,
+                                        collaborators: seeds,
+                                    }),
+                                );
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Decided {
+                                        request,
+                                        outcome: people::Outcome::Adopted { project: adopted.repository.project },
+                                    }),
+                                );
                             }
                             Err(why) => {
                                 domain.work.push(Work::Forge(forge::Event::ForgetAdoption {
                                     repository: adopted.repository.provider,
                                     restore: previous,
                                 }));
-                                domain.work.push(Work::People(people::Event::Decided { request, outcome: why }));
+                                super::forge_up(
+                                    domain,
+                                    Up::Lifecycle(lifecycle::Up::Decided { request, outcome: why }),
+                                );
                             }
                         }
                     }
                     Err(error) => {
                         // The forge's adoption errors as jig's facts (brief D12).
                         let outcome = adoption_failure(error);
-                        domain.work.push(Work::People(people::Event::Decided { request, outcome }));
+                        super::forge_up(domain, Up::Lifecycle(lifecycle::Up::Decided { request, outcome }));
                     }
                 }
             }
@@ -5527,14 +5552,14 @@ fn outputs_judging(
                     forge::Class::Kept => tasks::NewsClass::Kept,
                     forge::Class::Dropped => tasks::NewsClass::Dropped,
                 };
-                if let Some(event) = domain.engine.core_mut().connector_news(
+                if let Some(up) = domain.engine.core_mut().connector_news(
                     task,
                     subscription,
                     class,
                     news_words(&news, env.limits.tasks.message_bytes),
                     env.wall,
                 ) {
-                    domain.work.push(Work::Tasks(event));
+                    super::forge_up(domain, Up::Topics(up));
                 }
             }
             forge::Request::Taken { task, resource, by } => {
@@ -5627,23 +5652,31 @@ fn outputs_judging(
                         let mut account = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
                         append(&mut account, &words);
                         holds::recovery(domain, task, &mut account);
-                        domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold {
+                                task,
+                                why: tasks::Hold::EffectFailed,
+                                source: Some(Box::new(holds::source(domain, Some(entry), account.into_boxed()))),
+                            }),
+                        );
+                    } else if let Some(Up::Resources(resources::Up::Hold { why, .. })) =
+                        domain.engine.core().connector_outbox(
                             task,
-                            why: tasks::Hold::EffectFailed,
-                            source: Box::new(holds::source(domain, Some(entry), account.into_boxed())),
-                        }));
-                    } else if let Some(tasks::Event::HoldFrom { why, .. }) = domain.engine.core().connector_outbox(
-                        task,
-                        domain.config.forge_connector,
-                        entry,
-                        outbox_outcome(entry, outcome),
-                        procedure,
-                    ) {
-                        domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-                            task,
-                            why,
-                            source: Box::new(holds::source(domain, Some(entry), words)),
-                        }));
+                            domain.config.forge_connector,
+                            entry,
+                            outbox_outcome(entry, outcome),
+                            procedure,
+                        )
+                    {
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold {
+                                task,
+                                why,
+                                source: Some(Box::new(holds::source(domain, Some(entry), words))),
+                            }),
+                        );
                     }
                 }
                 if let Some(named) = domain.forge.named_effect(entry) {
@@ -5721,7 +5754,7 @@ fn outputs_judging(
             forge::Request::Up(up) => super::forge_up(domain, up),
             forge::Request::Retained { task, root, resource } => {
                 if let Some(holding) = write_holding(domain.config.forge_connector, &resource, &env.limits.tasks) {
-                    domain.work.push(Work::Tasks(tasks::Event::Retained { task, root, holding }));
+                    super::forge_up(domain, Up::Resources(resources::Up::Retained { task, root, holding }));
                 } else {
                     holds::hold(
                         domain,
@@ -5732,11 +5765,14 @@ fn outputs_judging(
             }
             forge::Request::ReleaseFailed { task, entry, words } => {
                 if let Some(entry) = entry {
-                    domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-                        task,
-                        why: tasks::Hold::EffectFailed,
-                        source: Box::new(holds::source(domain, Some(entry), words)),
-                    }));
+                    super::forge_up(
+                        domain,
+                        Up::Resources(resources::Up::Hold {
+                            task,
+                            why: tasks::Hold::EffectFailed,
+                            source: Some(Box::new(holds::source(domain, Some(entry), words))),
+                        }),
+                    );
                 } else {
                     holds::hold_as(domain, task, tasks::Hold::EffectFailed, &words);
                 }
@@ -5785,11 +5821,13 @@ fn outputs_judging(
                 );
                 assert!(inserted.is_ok(), "flight {owner:?} for projection entry {number} of goal {goal} fits");
                 domain.engine.core_mut().counters.keep_connector_candidate(number);
-                domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                    owner,
-                    connector: domain.config.forge_connector,
-                    origin: jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) },
-                }));
+                super::forge_up(
+                    domain,
+                    Up::Effects(effects::Up::Start {
+                        owner,
+                        origin: jig_domain_core::EffectOrigin::Projection { goal, entry: Some(number) },
+                    }),
+                );
             }
             forge::Request::ProjectionFailed { goal } => {
                 projection_failed(domain, goal, domain.engine.core().tasks.task(goal).is_none());
@@ -5799,7 +5837,7 @@ fn outputs_judging(
                     // domain/forge/change/drift.md, 1: let the procedure retain its precise
                     // hold and current step before holding the task. A generic
                     // hold here prevents its pending wake from running.
-                    domain.work.push(Work::Tasks(tasks::Event::WakeProcedure { task }));
+                    super::forge_up(domain, Up::Procedures(procedures::Up::Wake { task }));
                 } else {
                     holds::drift(domain, task, &resource);
                 }
@@ -5809,11 +5847,19 @@ fn outputs_judging(
             }
             forge::Request::FollowRun { project, follow } => follow_route::start(domain, env, project, follow),
             forge::Request::CancelFollow { project, task, reason } => {
-                domain.work.push(Work::Tasks(tasks::Event::Cancel {
-                    reply_to: ReplyTo::new(Token::new(task)),
-                    by: tasks::Party::Deployment { project },
-                    operation: tasks::Cancel { task, reason, grace: None, message: None },
-                }));
+                crate::route::forge_procedure(
+                    domain,
+                    procedures::Up::Control {
+                        reply: ReplyTo::new(Token::new(task)),
+                        by: tasks::Party::Deployment { project },
+                        control: procedures::Control::Cancel(tasks::Cancel {
+                            task,
+                            reason,
+                            grace: None,
+                            message: None,
+                        }),
+                    },
+                );
             }
             forge::Request::TierRun { repository, tier, number, tip } => {
                 start_tier_run(domain, env, repository, tier, number, tip);
@@ -5827,14 +5873,19 @@ fn outputs_judging(
                             .forge_effects
                             .insert(owner, EffectFlight::Tier { description: Box::new(description), entry, task })
                             .expect("bounded tier effect handoff");
-                        domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                            owner,
-                            connector: domain.config.forge_connector,
-                            origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Effects(effects::Up::Start {
+                                owner,
+                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
+                            }),
+                        );
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoTier { task, entry }));
-                        domain.work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                        );
                     }
                 } else {
                     tier_decision(domain, env, task, choice, projection);
@@ -5864,14 +5915,19 @@ fn outputs_judging(
                                 EffectFlight::Landing { description: Box::new(description), entry, task, evidence },
                             )
                             .expect("bounded landing effect handoff");
-                        domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                            owner,
-                            connector: domain.config.forge_connector,
-                            origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Effects(effects::Up::Start {
+                                owner,
+                                origin: jig_domain_core::EffectOrigin::Procedure { task, step, entry: Some(entry) },
+                            }),
+                        );
                     } else {
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
-                        domain.work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                        );
                     }
                 } else {
                     landing_decision(domain, env, task, choice, &head_trailers);
@@ -5936,14 +5992,15 @@ fn outputs_judging(
                                         let routed = crate::engine::step(
                                             &mut domain.engine,
                                             env,
-                                            jig_domain_core::engine::In::Core(jig_domain_core::Event::Tasks(
-                                                tasks::Event::EffectInFlight {
-                                                    reply_to: ReplyTo::new(owner),
+                                            jig_domain_core::engine::In::Connector(
+                                                Connector(domain.config.forge_connector),
+                                                Up::Resources(resources::Up::Writer {
+                                                    reply: ReplyTo::new(owner),
                                                     task,
                                                     resource: resource.clone(),
                                                     entry,
-                                                },
-                                            )),
+                                                }),
+                                            ),
                                         );
                                         super::route_engine_requests(domain, env, decision, routed);
                                     }
@@ -5963,15 +6020,17 @@ fn outputs_judging(
                                             .is_ok(),
                                         "admitted procedure effect handoff"
                                     );
-                                    domain.work.push(Work::Core(jig_domain_core::Event::EffectStart {
-                                        owner,
-                                        connector: domain.config.forge_connector,
-                                        origin: jig_domain_core::EffectOrigin::Procedure {
-                                            task,
-                                            step,
-                                            entry: Some(entry),
-                                        },
-                                    }));
+                                    super::forge_up(
+                                        domain,
+                                        Up::Effects(effects::Up::Start {
+                                            owner,
+                                            origin: jig_domain_core::EffectOrigin::Procedure {
+                                                task,
+                                                step,
+                                                entry: Some(entry),
+                                            },
+                                        }),
+                                    );
                                 }
                                 None => {
                                     domain.work.push(Work::Forge(forge::Event::VetoChange {
@@ -6353,7 +6412,7 @@ pub(crate) fn effect_ask(
             match domain.forge_effects.remove(&owner) {
                 Some(EffectFlight::Procedure { entry, task, evidence, description, writer }) => {
                     if let Some(resource) = writer {
-                        domain.work.push(Work::Tasks(tasks::Event::EffectSettled { resource, entry }));
+                        super::forge_up(domain, Up::Resources(resources::Up::WriterFreed { resource, entry }));
                     }
                     if answer == authority::Answer::Wait {
                         retain_review_wait(domain, env, task, &evidence);
@@ -6383,11 +6442,14 @@ pub(crate) fn effect_ask(
                         || domain.engine.core().tasks.waiting_effect_problem(task).is_none()
                     {
                         let words = holds::effect_refusal(domain, task, &description, why, &findings);
-                        domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-                            task,
-                            why: tasks::Hold::Procedure,
-                            source: Box::new(holds::source(domain, Some(entry), words)),
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold {
+                                task,
+                                why: tasks::Hold::Procedure,
+                                source: Some(Box::new(holds::source(domain, Some(entry), words))),
+                            }),
+                        );
                     }
                 }
                 Some(EffectFlight::Projection { row, entry, .. }) => {
@@ -6408,11 +6470,14 @@ pub(crate) fn effect_ask(
                     drop_landing(domain, env, entry, task, evidence, answer, description.effect.kind == 4);
                     if answer != authority::Answer::Wait {
                         let words = holds::effect_refusal(domain, task, &description, why, &findings);
-                        domain.work.push(Work::Tasks(tasks::Event::HoldFrom {
-                            task,
-                            why: tasks::Hold::Effects,
-                            source: Box::new(holds::source(domain, Some(entry), words)),
-                        }));
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold {
+                                task,
+                                why: tasks::Hold::Effects,
+                                source: Some(Box::new(holds::source(domain, Some(entry), words))),
+                            }),
+                        );
                     }
                 }
                 Some(EffectFlight::Tier { entry, task, .. }) => {
@@ -6420,7 +6485,10 @@ pub(crate) fn effect_ask(
                     if answer == authority::Answer::Wait {
                         domain.forge.wait_tier(&super::environment_forge(env), task, None);
                     } else {
-                        domain.work.push(Work::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }));
+                        super::forge_up(
+                            domain,
+                            Up::Resources(resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+                        );
                     }
                 }
                 Some(EffectFlight::Call { key, .. }) => return_call_room(domain, env, decision, owner, key.task),
@@ -6487,9 +6555,7 @@ fn retain_review_wait(domain: &mut Domain, env: &Env<Limits>, task: u64, evidenc
         let mut subjects = List::with_capacity(2);
         subjects.push(Token::new(task)).expect("one changed panel");
         subjects.push(Token::new(crate::APPROVALS_SUBJECT)).expect("approvals beside the panel");
-        domain
-            .work
-            .push(Work::Core(jig_domain_core::Event::Marked { connector: domain.config.forge_connector, subjects }));
+        super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
     }
 }
 

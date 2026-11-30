@@ -149,7 +149,12 @@ impl Parties {
                     "independent application watch admission"
                 );
             }
-            root::Event::Core(core::Event::Watch { watcher, sign_in, subject, .. }) => {
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+                watcher,
+                sign_in,
+                subject,
+                ..
+            })) => {
                 assert_eq!(*sign_in, self.sign_in, "the fixture party owns this sign-in");
                 assert!(
                     self.consumers
@@ -166,7 +171,9 @@ impl Parties {
                     "watch tokens are independent admissions"
                 );
             }
-            root::Event::Core(core::Event::WatchRun { watcher, task, .. }) => {
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
+                watcher, task, ..
+            })) => {
                 assert!(
                     self.consumers
                         .insert(
@@ -182,19 +189,18 @@ impl Parties {
                     "run positions belong to independent watch admissions"
                 );
             }
-            root::Event::Core(core::Event::Delivered { watcher }) => {
+            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) => {
                 if let Some(consumer) = self.consumers.get_mut(&watcher.raw()) {
                     consumer.queued = false;
                     consumer.fence.consumed(self.made);
                 }
             }
-            root::Event::Core(_)
+            root::Event::CoreForTest(_)
             | root::Event::Link { .. }
             | root::Event::Credential { .. }
             | root::Event::ReadApplication { .. }
             | root::Event::Application { .. }
             | root::Event::Turn { .. }
-            | root::Event::Text { .. }
             | root::Event::Answer { .. }
             | root::Event::WriterRead { .. }
             | root::Event::Timer(_)
@@ -323,7 +329,7 @@ impl Parties {
                 consumer.fence.delivered(durable).expect("application watch's durable prerequisite");
                 self.application_deliveries.push((watcher.raw(), durable, *number, document.as_ref().clone()));
             }
-            root::Delivery::Core(core::Held::Delivery { watcher, document }) => {
+            root::Delivery::Party(core::engine::party::Out::Delivery { watcher, document }) => {
                 let consumer = self.consumers.get_mut(&watcher.raw()).expect("admitted party watch");
                 consumer.fence.delivered(durable).unwrap_or_else(|why| {
                     panic!("watch durable prerequisite {watcher:?} at {durable}: {why}; {document:?}")
@@ -360,14 +366,15 @@ impl Parties {
                 }
                 self.deliveries.push((watcher.raw(), durable, *document.clone()));
             }
-            root::Delivery::Core(core::Held::WatchEnded { watcher, why }) => {
+            root::Delivery::Party(core::engine::party::Out::WatchEnded { watcher, why }) => {
                 assert!(durable >= self.made, "watch end follows its deciding commit");
                 self.consumers.remove(&watcher.raw()).expect("ending an open watch");
                 self.endings.push((watcher.raw(), *why));
             }
-            root::Delivery::Core(_)
+            root::Delivery::Party(_)
             | root::Delivery::ApplicationRead { .. }
             | root::Delivery::Application { .. }
+            | root::Delivery::Assemble(_)
             | root::Delivery::Hosting(_)
             | root::Delivery::Projection { .. }
             | root::Delivery::Message { .. }
@@ -375,6 +382,7 @@ impl Parties {
             | root::Delivery::AssignedJob { .. }
             | root::Delivery::Link { .. }
             | root::Delivery::ProjectMade { .. }
+            | root::Delivery::EngineApplication(_)
             | root::Delivery::Host { .. }
             | root::Delivery::CallBusy { .. }
             | root::Delivery::CallAnswer { .. }
@@ -388,8 +396,8 @@ impl Parties {
         }
     }
 
-    pub fn now(&mut self, now: &core::Now) {
-        if let core::Now::RunText { watcher, turn, from, to, text, cut, call, .. } = now {
+    pub fn now(&mut self, now: &core::engine::party::Out) {
+        if let core::engine::party::Out::RunText { watcher, turn, from, to, text, cut, call, .. } = now {
             self.streams.push(Stream {
                 watcher: watcher.raw(),
                 turn: *turn,
@@ -400,7 +408,7 @@ impl Parties {
                 call: call.clone(),
             });
         }
-        if let core::Now::WatchRefused { .. } = now {
+        if let core::engine::party::Out::WatchRefused { .. } = now {
             panic!("scripted party's watch was refused: {now:?}");
         }
     }
@@ -411,7 +419,9 @@ impl Parties {
             .filter_map(|(watcher, consumer)| {
                 if consumer.automatic && consumer.fence.in_flight && !consumer.queued && self.rng.below(5) == 0 {
                     consumer.queued = true;
-                    Some(root::Event::Core(core::Event::Delivered { watcher: Token::new(*watcher) }))
+                    Some(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+                        watcher: Token::new(*watcher),
+                    })))
                 } else {
                     None
                 }
@@ -595,12 +605,12 @@ pub fn application(
 }
 
 pub fn open(world: &mut crate::world::World, watcher: u64, subject: core::documents::Watched) {
-    world.send(root::Event::Core(core::Event::Watch {
+    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject,
         window: core::documents::Window { rows: 16, after: None },
-    }));
+    })));
 }
 
 #[must_use]

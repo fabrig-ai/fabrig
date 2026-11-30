@@ -1,6 +1,7 @@
 //! Frame watches signal project period changes; rereads keep each project's own period.
 //! `client/domain/contract/reads.md`, 1, and `client/domain/contract/watches.md`, 1.1–1.2; `domain/engine/views.md`.
 
+use crate::engine::application;
 use crate::tests::*;
 
 const CONFIGURED_PROJECTS: u32 = 2; // The fixture seeds projects 1 and 2.
@@ -60,7 +61,11 @@ fn period_core(configured: u64) -> (Core, Limits) {
     );
     assert!(has_write(&carved));
     if configured > 0 {
-        watch_outputs(&mut core, &limits, Event::Period { project: 2, period: configured, budget: 1000, next: None });
+        watch_outputs(
+            &mut core,
+            &limits,
+            Event::Application(application::In::Period { project: 2, period: configured, budget: 1000, next: None }),
+        );
     }
     assert!(finish_watch_outputs(&mut core, &limits).is_empty());
     (core, limits)
@@ -70,7 +75,7 @@ fn has_write(out: &[Request]) -> bool {
     for request in out {
         match request {
             Request::Write(_) => return true,
-            Request::ProjectMade { .. } | Request::Held(_) | Request::Now(_) | Request::Ask { .. } => {}
+            Request::Held(_) | Request::Now(_) | Request::Ask { .. } => {}
         }
     }
     false
@@ -80,7 +85,7 @@ fn frame_delivery(out: &[Request], watcher: Token) -> Option<Frame> {
     let mut delivered = None;
     for request in out {
         if let Request::Held(held) = request
-            && let Held::Delivery { watcher: actual, document } = held.as_ref()
+            && let Held::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held.as_ref()
             && *actual == watcher
         {
             let Document::Frame(frame) = document.as_ref() else { panic!("watched frame") };
@@ -92,8 +97,16 @@ fn frame_delivery(out: &[Request], watcher: Token) -> Option<Frame> {
 }
 
 fn open_frame(core: &mut Core, limits: &Limits, watcher: Token) -> Frame {
-    let initial =
-        watch_outputs(core, limits, Event::Watch { watcher, sign_in: 10, subject: Watched::Frame, window: window() });
+    let initial = watch_outputs(
+        core,
+        limits,
+        Event::Party(crate::engine::party::In::Watch {
+            watcher,
+            sign_in: 10,
+            subject: Watched::Frame,
+            window: window(),
+        }),
+    );
     frame_delivery(&initial, watcher).expect("authenticated first frame delivery")
 }
 
@@ -121,14 +134,17 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
     for request in out {
         match request {
             Request::Held(held) => {
-                let Held::Read { answer: crate::reads::Answer::Document(document), .. } = held.as_ref() else {
+                let Held::Party(crate::engine::party::Out::Read {
+                    answer: crate::reads::Answer::Document(document),
+                    ..
+                }) = held.as_ref()
+                else {
                     panic!("authenticated held live read")
                 };
                 let Document::Project(project) = document.as_ref() else { panic!("project read") };
                 assert!(answer.is_none(), "one held answer per read");
                 answer = Some((project.as_ref().clone(), held));
             }
-            Request::ProjectMade { .. } => {}
             Request::Write(_) | Request::Now(_) | Request::Ask { .. } => panic!("read decides nothing"),
         }
     }
@@ -136,7 +152,11 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Box<Held>) {
 }
 
 fn period_outputs(core: &mut Core, limits: &Limits, project: u32, period: u64, budget: u64) -> Box<[Request]> {
-    let first = watch_outputs(core, limits, Event::Period { project, period, budget, next: None });
+    let first = watch_outputs(
+        core,
+        limits,
+        Event::Application(application::In::Period { project, period, budget, next: None }),
+    );
     let finished = finish_watch_outputs(core, limits);
     let count = first.len().checked_add(finished.len()).expect("bounded period outputs");
     let mut out = List::with_capacity(u32::try_from(count).unwrap());
@@ -173,7 +193,13 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     assert_eq!(before.configured_period, 1);
     assert_eq!(before.configured_pools, before.pools);
     assert_frame_project_pool(&initial_frame, before.pools.get(0));
-    assert!(frame_delivery(&watch_outputs(&mut core, &limits, Event::Delivered { watcher }), watcher).is_none());
+    assert!(
+        frame_delivery(
+            &watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher })),
+            watcher
+        )
+        .is_none()
+    );
     let out = period_outputs(&mut core, &limits, 2, 2, 1000);
     let mut funding_writes = 0_u32;
     for request in &out {
@@ -204,7 +230,7 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
                 writes = writes.checked_add(1).expect("bounded period outputs");
             }
             Request::Held(held) => decision.push_held(held),
-            Request::Now(_) | Request::ProjectMade { .. } => {}
+            Request::Now(_) => {}
             Request::Ask { .. } => panic!("no connector or recurring work in this fixture"),
         }
     }
@@ -227,13 +253,17 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     let mut observed = 0_u32;
     let mut read_answers = 0_u32;
     while let Some(held) = released.pop() {
-        if let Held::Delivery { watcher: actual, document } = held.as_ref() {
+        if let Held::Party(crate::engine::party::Out::Delivery { watcher: actual, document }) = held.as_ref() {
             assert_eq!(*actual, watcher);
             assert_eq!(document.as_ref(), &Document::Frame(frame.clone()));
             observed = observed.checked_add(1).expect("bounded period outputs");
-        } else if let Held::Read { answer: crate::reads::Answer::Document(document), .. } = held.as_ref() {
+        } else if let Held::Party(crate::engine::party::Out::Read {
+            answer: crate::reads::Answer::Document(document),
+            ..
+        }) = held.as_ref()
+        {
             assert_eq!(document.as_ref(), &Document::Project(Box::new(after.clone())));
-            let Held::Read { reply, .. } = *held else { panic!("read answer") };
+            let Held::Party(crate::engine::party::Out::Read { reply, .. }) = *held else { panic!("read answer") };
             assert_eq!(reply.into_token(), Token::new(90));
             read_answers = read_answers.checked_add(1).expect("one read answer");
         } else {
@@ -242,7 +272,13 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
     }
     assert_eq!(observed, 1);
     assert_eq!(read_answers, 1);
-    assert!(frame_delivery(&watch_outputs(&mut core, &limits, Event::Delivered { watcher }), watcher).is_none());
+    assert!(
+        frame_delivery(
+            &watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher })),
+            watcher
+        )
+        .is_none()
+    );
 }
 
 #[test]
@@ -260,14 +296,20 @@ fn inflight_frame_signals_coalesce_before_rereading_the_latest_project_target() 
     }
     assert_eq!(first, original_frame, "the already made frame delivery stays whole");
     assert_eq!(before.configured_period, 1, "the already made project read stays whole");
-    let out = watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    let out = watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     let current_frame = frame_delivery(&out, watcher).expect("one coalesced frame delivery");
     assert_frame_project_pool(&current_frame, before.pools.get(0));
     let (current, _) = held_project_read(&mut core, &limits);
     assert_eq!(current.configured_period, 1);
     assert_eq!(current.configured_pools, before.pools);
     assert_observed_pool(&current, &before);
-    assert!(frame_delivery(&watch_outputs(&mut core, &limits, Event::Delivered { watcher }), watcher).is_none());
+    assert!(
+        frame_delivery(
+            &watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher })),
+            watcher
+        )
+        .is_none()
+    );
     assert!(frame_delivery(&finish_watch_outputs(&mut core, &limits), watcher).is_none());
 }
 
@@ -277,7 +319,7 @@ fn an_equal_cross_project_period_changes_neither_frame_signal_nor_project_target
     let watcher = Token::new(30);
     open_frame(&mut core, &limits, watcher);
     let (before, _) = held_project_read(&mut core, &limits);
-    watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+    watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
     let out = period_outputs(&mut core, &limits, 2, 1, 700);
     assert!(frame_delivery(&out, watcher).is_none());
     let (after, _) = held_project_read(&mut core, &limits);
@@ -292,7 +334,7 @@ fn zero_older_over_budget_and_unknown_periods_change_neither_frame_signal_nor_pr
         open_frame(&mut core, &limits, watcher);
         let (before, _) = held_project_read(&mut core, &limits);
         assert_eq!(before.configured_period, 1);
-        watch_outputs(&mut core, &limits, Event::Delivered { watcher });
+        watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher }));
         assert!(frame_delivery(&period_outputs(&mut core, &limits, project, period, budget), watcher).is_none());
         let (after, _) = held_project_read(&mut core, &limits);
         assert_eq!(after, before);

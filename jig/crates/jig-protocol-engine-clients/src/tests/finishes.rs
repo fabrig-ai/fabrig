@@ -68,8 +68,11 @@ fn an_unused_finish_erases_its_held_address_once() {
         Event::Secrets(SecretsAnswer::Carried { exchange: token, number: Some(HELD_NUMBER) }),
         &mut exchange.out,
     );
-    let Some(Request::Core(event)) = exchange.out.pop() else { panic!("core input") };
-    let core::Event::Act { act, carrying: Some(core::Carrying::Key(carried)), .. } = *event else {
+    let Some(Request::Party(event)) = exchange.out.pop() else { panic!("core input") };
+    let jig_domain_core_vocabulary::engine::party::In::Act {
+        act, carrying: Some(core::Carrying::Key(carried)), ..
+    } = *event
+    else {
         panic!("carried input")
     };
     let jig_domain_people::operations::Actor::Party { reply: reply_to, .. } = act.by else { panic!("carried input") };

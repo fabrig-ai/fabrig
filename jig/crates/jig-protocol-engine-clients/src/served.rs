@@ -68,7 +68,7 @@ pub(crate) fn watch(
             let mut event = translate::watches::watch(watcher, sign_in, value, rows)?;
             let mut parts = List::with_capacity(0);
             let mut rows = rows;
-            if let jig_domain_core_vocabulary::Event::Watch { subject, window, .. } = &mut event {
+            if let jig_domain_core_vocabulary::engine::party::In::Watch { subject, window, .. } = &mut event {
                 rows = window.rows;
                 match subject {
                     documents::Watched::Query { query } => {
@@ -91,7 +91,7 @@ pub(crate) fn watch(
                     | documents::Watched::Settings => (),
                 }
             }
-            Some(Opening { request: crate::Request::Core(Box::new(event)), rows, parts })
+            Some(Opening { request: crate::Request::Party(Box::new(event)), rows, parts })
         }
         w::Owner::Family(value) => {
             let record = w::FamilyRecord::decode(limits, &mut skein_lib::Reader::new(&subject.record)).ok()?;

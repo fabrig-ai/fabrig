@@ -256,7 +256,7 @@ fn beside_a_line_of_an_invisible_task_is_unknown() {
     for side in [Side::Earlier, Side::Later] {
         let (mut core, limits) = watch_core();
         watch_outputs(&mut core, &limits, Event::People(people::Event::Roles { project: 1, holdings: Box::new([]) }));
-        let Held::Read { answer, .. } =
+        let Held::Party(crate::engine::party::Out::Read { answer, .. }) =
             read_start(&mut core, &limits, 10, Read::ActivityBeside { task: 1, position: 3, side })
         else {
             panic!("invisible activity must not load")

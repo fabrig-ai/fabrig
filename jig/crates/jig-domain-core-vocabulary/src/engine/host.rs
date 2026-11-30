@@ -1,8 +1,10 @@
 //! The engine's in-process hosts' port (`jig/docs/design/domain/engine/vocabulary.md`, 2.7).
 
-use crate::{Assignment, CallKey, Carrying, SettledAnswer, SettledCall};
+use crate::vocabulary::Claimed;
+use crate::{Assignment, CallKey, CallPart, Carrying, Guide, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, ops::Op};
+use jig_domain_authority as authority;
+use jig_domain_contract::{Connector, ops};
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
 use jig_domain_tasks as tasks;
@@ -19,8 +21,21 @@ pub enum In {
     Call(Box<Call>),
     Ask(Box<Ask>),
     Ended(Box<Ended>),
+    Guides { run: Token, attempt: Token, guides: Box<[Guide]> },
     Mismatch,
     Lost,
+}
+
+impl In {
+    /// Whether this input waits at the root's watermark as new work.
+    #[must_use]
+    pub fn new_work(&self) -> bool {
+        match self {
+            Self::Call(_) | Self::Ask(_) => true,
+            Self::Up(up) => up.new_work(),
+            Self::Hello { .. } | Self::Mismatch | Self::Lost | Self::Ended(_) | Self::Guides { .. } => false,
+        }
+    }
 }
 
 /// A decoded answer, ready for the fleet's attempt fence.
@@ -63,7 +78,7 @@ pub enum Decoded {
     Act {
         completion: u32,
         position: u32,
-        op: Box<Op>,
+        op: Box<ops::Op>,
         carrying: Option<Carrying>,
     },
     Read {
@@ -100,7 +115,8 @@ pub enum Asked {
     Answered(link::AskAnswer),
 }
 
-#[derive(PartialEq, Eq, Hash, Debug)]
+#[derive(Hash, Debug, PartialEq, Eq)]
+#[expect(clippy::large_enum_variant, reason = "the read moves whole into the engine")]
 pub enum Hosting {
     Assembled(Assembled),
     Answered {
@@ -119,6 +135,88 @@ pub enum Hosting {
         attempt: Token,
         number: u64,
         answer: link::AskAnswer,
+    },
+    /// An act translated with the application's own state.
+    Act {
+        act: Box<ops::Act>,
+        carrying: Option<Carrying>,
+        models: Box<[Box<[u8]>]>,
+    },
+    /// A read translated with the application's own state.
+    Read {
+        reader: crate::reads::Reader,
+        read: crate::reads::Read,
+    },
+    /// One root-translated named-call answer that needs a durable core decision.
+    Decided {
+        to: ReplyTo,
+        key: CallKey,
+        part: CallPart,
+    },
+    /// Subscribe to an offered connector topic after checking every read resource.
+    Subscribe {
+        to: ReplyTo,
+        key: CallKey,
+        connector: u16,
+        topic: u64,
+        resources: Box<[authority::Effect]>,
+    },
+}
+
+impl Hosting {
+    /// Whether this input waits at the root's watermark as new work.
+    #[must_use]
+    pub fn new_work(&self) -> bool {
+        match self {
+            Self::Act { act, .. } => crate::vocabulary::act_new_work(act),
+            Self::Read { .. } | Self::Subscribe { .. } => true,
+            Self::Assembled(_)
+            | Self::Answered { .. }
+            | Self::Rendered { .. }
+            | Self::Asked { .. }
+            | Self::Decided { .. } => false,
+        }
+    }
+}
+
+/// What the root assembles or renders for a host, at the mark of the engine's decision.
+#[derive(Hash, Debug)]
+pub enum Assemble {
+    Claimed(Box<Claimed>),
+    /// A named core call answer, assembled and delivered after its decision commits.
+    Answer {
+        to: ReplyTo,
+        key: CallKey,
+        part: CallPart,
+    },
+    /// An unrecorded run read leaves immediately (domain/engine/executors-tools.md, 1).
+    Read {
+        to: ReplyTo,
+        key: CallKey,
+        kind: crate::reads::RunReadKind,
+        answer: Box<crate::reads::Answer>,
+    },
+    /// An effect wait or capacity refusal changed no durable state.
+    Effect {
+        to: ReplyTo,
+        key: CallKey,
+        part: CallPart,
+    },
+    /// A settled answer exceeded its bounded record or no retained call owns it.
+    Refused {
+        to: ReplyTo,
+        key: CallKey,
+        name: Box<[u8]>,
+        tool: Box<[u8]>,
+    },
+    /// The notes child could not serve this named call yet; the host retries its name.
+    NoteBusy {
+        to: ReplyTo,
+        key: CallKey,
+    },
+    /// Forget the application's assignment for a run the host never started.
+    Dropped {
+        task: u64,
     },
 }
 

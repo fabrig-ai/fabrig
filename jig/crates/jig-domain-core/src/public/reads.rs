@@ -15,10 +15,13 @@ use super::{
     index::{Entry, Project},
 };
 use crate::vocabulary::connector_ask;
-use crate::{Core, Held, Limits, Request};
+use crate::{
+    Core, Held, Limits, Request,
+    engine::{self, Resume, party},
+};
 use alloc::boxed::Box;
 use jig_domain_contract as contract;
-use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Token};
 
 /// One read, bounded by `Limits::load_slots`, apart from authenticated loads.
 #[derive(Hash, Debug)]
@@ -32,6 +35,39 @@ pub(crate) struct Pending {
 enum State {
     Asking { public: Box<[u64]> },
     Waiting { document: Option<PublicDocument>, after: u64 },
+}
+
+/// At most one held continuation for each pending public read; each recheck takes a fresh name.
+#[derive(Hash, Debug)]
+pub(crate) struct Resumes {
+    next: u64,
+    reads: Map<Token, Token>,
+}
+
+impl Resumes {
+    pub(crate) const fn new(capacity: u32) -> Self {
+        Self { next: engine::PUBLIC_RESUME_START, reads: Map::with_capacity(capacity) }
+    }
+
+    fn hold(&mut self, read: Token) -> Request {
+        let token = Token::new(self.next);
+        assert!(self.next < engine::hosts::RESUME_START, "public read continuation range");
+        self.next = self.next.checked_add(1).expect("public read continuation names");
+        assert!(
+            self.reads.insert(token, read).expect("one continuation per pending public read").is_none(),
+            "fresh continuation"
+        );
+        Request::Held(Box::new(Held::Resume(Resume(token))))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.reads.is_empty()
+    }
+
+    pub(crate) fn take(&mut self, resume: Resume) -> Option<Token> {
+        self.reads.remove(&resume.0)
+    }
 }
 
 pub(crate) fn start(core: &mut Core, reply: ReplyTo, read: PublicRead) -> Queue<Request> {
@@ -101,7 +137,7 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                 }),
             )
         }
-        State::Waiting { .. } => Request::Held(Box::new(Held::PublicWait { read: id.token() })),
+        State::Waiting { .. } => core.public_resumes.hold(id.token()),
     };
     let mut out = Queue::uncapped();
     out.push(request);
@@ -127,7 +163,7 @@ pub(crate) fn answered(core: &mut Core, token: Token, answer: Option<PublicAppli
     };
     pending.state = State::Waiting { document, after: core.counters.deployment().commits };
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::PublicWait { read: id.token() })));
+    out.push(core.public_resumes.hold(id.token()));
     out
 }
 
@@ -143,7 +179,7 @@ pub(crate) fn durable(core: &mut Core, env: &Env<Limits>, read: Token) -> Queue<
                 // every commit now preceding the completing step (domain/people/public-reading.md, 10).
                 *after = latest;
                 let mut out = Queue::uncapped();
-                out.push(Request::Held(Box::new(Held::PublicWait { read })));
+                out.push(core.public_resumes.hold(read));
                 return out;
             }
         }
@@ -301,6 +337,6 @@ fn lines(project: &Project, ids: &[u64]) -> Box<[PublicLine]> {
 
 fn terminal(reply: ReplyTo, answer: PublicAnswer) -> Queue<Request> {
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(Held::PublicRead { reply, answer })));
+    out.push(Request::Held(Box::new(Held::Party(party::Out::PublicRead { reply, answer }))));
     out
 }

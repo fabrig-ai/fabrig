@@ -125,7 +125,11 @@ pub(crate) fn ended(
     let (requester, wake) = recipient;
     match requester {
         tasks::Party::Person(person) => {
-            out.push(Request::Held(Box::new(Held::Result { person, task, words: super::ending_words(ending) })));
+            out.push(Request::Held(Box::new(Held::Party(crate::engine::party::Out::Result {
+                person,
+                task,
+                words: super::ending_words(ending),
+            }))));
         }
         tasks::Party::Task(parent) => {
             let (kind, words) = super::result_notice(ending);

@@ -7,7 +7,12 @@ fn a_sign_in_reply_names_the_sign_in_its_decision_saved() {
     let mut out = step(
         &mut core,
         &env,
-        Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(Token::new(60)), identity: newcomer() },
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(60)),
+            identity: newcomer(),
+        }),
     );
     let mut saved = None;
     let mut named = None;
@@ -17,7 +22,9 @@ fn a_sign_in_reply_names_the_sign_in_its_decision_saved() {
             saved = Some(*number);
         }
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. }, ..
+            }) = *held
         {
             named = Some(sign_in);
         }
@@ -33,7 +40,12 @@ fn a_sign_in_cap_reaches_peoples_save_and_reply() {
     let mut out = step(
         &mut core,
         &env,
-        Event::SignIn { reply_to: ReplyTo::new(Token::new(64)), identity: newcomer(), held: None, until: Some(cap) },
+        Event::Party(crate::engine::party::In::SignIn {
+            reply_to: ReplyTo::new(Token::new(64)),
+            identity: newcomer(),
+            held: None,
+            until: Some(cap),
+        }),
     );
     let mut saved = None;
     let mut answered = None;
@@ -43,7 +55,9 @@ fn a_sign_in_cap_reaches_peoples_save_and_reply() {
             saved = Some(*expires);
         }
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply: people::Reply::SignedIn { expires, .. }, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { expires, .. }, ..
+            }) = *held
         {
             answered = Some(expires);
         }
@@ -58,7 +72,12 @@ fn the_core_is_quiescent_once_a_sign_in_reply_has_left() {
     drop(step(
         &mut core,
         &env,
-        Event::SignIn { until: None, held: None, reply_to: ReplyTo::new(Token::new(61)), identity: newcomer() },
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(61)),
+            identity: newcomer(),
+        }),
     ));
     let _committed = core.counters.next_commit();
     assert!(core.quiescent(true));
@@ -88,7 +107,9 @@ fn a_replayed_live_sign_in_names_the_same_sign_in() {
     let mut replayed = None;
     for _ in 0..out.len() {
         if let Request::Held(held) = out.pop().expect("output count")
-            && let Held::PeopleReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply {
+                reply: people::Reply::SignedIn { sign_in, .. }, ..
+            }) = *held
         {
             replayed = Some(sign_in);
         }
@@ -107,7 +128,12 @@ fn the_held_sign_in_reaches_people_untouched() {
     let mut out = step(
         &mut core,
         &env,
-        Event::SignIn { until: None, reply_to: ReplyTo::new(Token::new(63)), identity, held: Some(10) },
+        Event::Party(crate::engine::party::In::SignIn {
+            until: None,
+            reply_to: ReplyTo::new(Token::new(63)),
+            identity,
+            held: Some(10),
+        }),
     );
     let mut answer = None;
     for _ in 0..out.len() {
@@ -116,7 +142,7 @@ fn the_held_sign_in_reaches_people_untouched() {
             panic!("reuse writes no sign-in");
         }
         if let Request::Held(held) = request
-            && let Held::PeopleReply { reply, .. } = *held
+            && let Held::Party(crate::engine::party::Out::Reply { reply, .. }) = *held
         {
             answer = Some(reply);
         }
