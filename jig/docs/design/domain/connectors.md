@@ -290,7 +290,11 @@ resources' holders without reading the core (`engine/peers.md`, 5.2).
 A holdings ask carries what the judgement reads of the batch member's
 tree (its parent's lineage); a resource's holder the connector knows.
 Whether a writer slot is ready is the core's to judge when the
-connector asks for it.
+connector asks for it. A task the connector holds through its own
+account is told alike: the hold's revision as it begins or moves, its
+end, and at its restoration each one standing; its taking may name the
+revision it replaces and its release the revision it lifts, each
+refused at any other, so the connector judges none of the task's phase.
 
 Shared resources take no hold: writing into them is ordered by the
 connector's own mechanics, such as a landing queue. A held resource may
