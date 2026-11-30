@@ -133,6 +133,7 @@ pub struct Domain {
     pub(crate) adoption_restore: Map<Token, (Token, Option<forge::Repository>)>,
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
+    next_subscription_request: u64,
     pub(crate) forge_reading:
         Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
     pub(crate) catch_up_making: Map<u64, forge_route::way_catch_up::Target>,
@@ -237,6 +238,13 @@ impl Domain {
         self.held_bytes
             .checked_add(self.engine.core().transcript_bytes())
             .expect("held transcript and turn bytes fit u64")
+    }
+
+    pub(crate) fn subscription_request(&mut self) -> Token {
+        let request = Token::new(self.next_subscription_request);
+        self.next_subscription_request =
+            self.next_subscription_request.checked_add(1).expect("subscription request room");
+        request
     }
 
     pub(crate) fn fresh_part(&mut self) -> Token {
@@ -767,6 +775,7 @@ impl Domain {
             adoption_restore: Map::with_capacity(limits.forge.adoptions),
             making_replies: Map::with_capacity(limits.forge.makings),
             forge_subscribing: Map::with_capacity(limits.fleet.calls),
+            next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
             catch_up_making: Map::uncapped(),
             catch_up_reading: Map::uncapped(),

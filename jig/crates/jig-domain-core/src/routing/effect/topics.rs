@@ -5,8 +5,25 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_contract::topics;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, Queue, ReplyTo, Token};
+
+pub(in crate::routing) fn number_topic(core: &mut Core, request: Token, task: u64) -> topics::Ask {
+    match fresh(&mut core.counters, Family::Message) {
+        Some(subscription) => topics::Ask::TopicNumbered { request, task, subscription, topic: subscription },
+        None => topics::Ask::Refused { request },
+    }
+}
+
+pub(in crate::routing) fn number_call(core: &mut Core, request: Token, reply: ReplyTo, key: CallKey) -> topics::Ask {
+    match fresh(&mut core.counters, Family::Message) {
+        Some(subscription) => {
+            topics::Ask::CallNumbered { request, key, reply: reply.into_token(), subscription, topic: subscription }
+        }
+        None => topics::Ask::Refused { request },
+    }
+}
 
 pub(crate) fn subscribe(
     core: &mut Core,

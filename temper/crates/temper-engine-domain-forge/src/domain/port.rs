@@ -21,7 +21,12 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
             }
         }
         Ask::Topics(
-            topics::Ask::Subscribed { .. } | topics::Ask::Unsubscribed { .. } | topics::Ask::Refused { .. },
+            topics::Ask::TopicNumbered { .. }
+            | topics::Ask::CallNumbered { .. }
+            | topics::Ask::CallReserved { .. }
+            | topics::Ask::Subscribed { .. }
+            | topics::Ask::Unsubscribed { .. }
+            | topics::Ask::Refused { .. },
         ) => {
             unreachable!("the root keeps subscription flights and replies")
         }

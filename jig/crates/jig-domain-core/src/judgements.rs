@@ -129,7 +129,10 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | lifecycle::Ask::ReleaseProject { .. },
         )
         | contract::Ask::Topics(
-            topics::Ask::Subscribed { .. }
+            topics::Ask::TopicNumbered { .. }
+            | topics::Ask::CallNumbered { .. }
+            | topics::Ask::CallReserved { .. }
+            | topics::Ask::Subscribed { .. }
             | topics::Ask::Unsubscribed { .. }
             | topics::Ask::Refused { .. }
             | topics::Ask::Ended { .. },

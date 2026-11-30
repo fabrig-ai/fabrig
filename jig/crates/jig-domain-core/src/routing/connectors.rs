@@ -95,6 +95,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
         },
         Up::Effects(up) => crate::effects::up(core, env, work, source, up),
         Up::Topics(up) => match up {
+            topics::Up::NumberTopic { .. } | topics::Up::NumberCall { .. } | topics::Up::ReserveCall { .. } => {
+                unreachable!("subscription exchanges do not drain siblings")
+            }
             topics::Up::News { task, subscription, class, words, topic: _ } => {
                 if let Some(topics::Up::Notice { task, word }) =
                     core.connector_news(task, subscription, class, words, env.wall)

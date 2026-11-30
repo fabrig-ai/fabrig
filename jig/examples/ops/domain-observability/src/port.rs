@@ -102,7 +102,11 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 topics::Ask::Ended { task, subscription } => {
                     crate::domain::end_topic(domain, task, subscription, &mut system);
                 }
-                topics::Ask::Unsubscribed { .. } | topics::Ask::Refused { .. } => {}
+                topics::Ask::TopicNumbered { .. }
+                | topics::Ask::CallNumbered { .. }
+                | topics::Ask::CallReserved { .. }
+                | topics::Ask::Unsubscribed { .. }
+                | topics::Ask::Refused { .. } => {}
             },
             jig::Ask::Parts(ask) => documents(domain, env, ask, out),
             jig::Ask::Procedures(ask) => procedure(domain, env, ask, &mut system, out),

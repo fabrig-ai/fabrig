@@ -679,7 +679,10 @@ fn topic_ask(domain: &mut Domain, env: &Env<Limits>, ask: topics::Ask, raw: &mut
             let Some((_, topic)) = domain.port.interests.get(&subscription) else { return };
             (subscription, task, *topic)
         }
-        topics::Ask::Refused { .. } => return,
+        topics::Ask::TopicNumbered { .. }
+        | topics::Ask::CallNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Refused { .. } => return,
     };
     domain.port.interests.remove(&subscription);
     for (_, interest) in &domain.port.interests {

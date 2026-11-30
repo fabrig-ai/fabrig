@@ -26,7 +26,7 @@ pub(crate) const AFTER_LANDING_CODE: u32 = 4;
 pub(crate) const STATUS_CODE: u32 = 5;
 pub(super) const STATUS_CHARTER: u32 = 9;
 use jig_domain_contract::{
-    Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources, topics,
+    Ask, Connector, Up, effects, lifecycle, parts, procedures, projections, requests, resources, topics,
 };
 use jig_domain_core::effects::connector::EffectDescription;
 
@@ -545,8 +545,31 @@ pub(crate) fn subscribe_call(
     paths: Box<[Box<[u8]>]>,
 ) {
     let token = to.into_token();
-    let Some(number) = subscription_number(domain, env, decision, token, key) else { return };
-    let to = ReplyTo::new(token);
+    let request = domain.subscription_request();
+    let up = topics::Up::NumberCall { request, reply: ReplyTo::new(token), key };
+    let (number, topic_number, to) = match topic_exchange(domain, env, up) {
+        topics::Ask::CallNumbered { request: answered, key: call, reply, subscription, topic } => {
+            assert_eq!((answered, call), (request, key), "subscription call's numbering answer");
+            (subscription, topic, ReplyTo::new(reply))
+        }
+        topics::Ask::Refused { request: answered } => {
+            assert_eq!(answered, request, "subscription call's numbering refusal");
+            decide_call(
+                domain,
+                &env.limits,
+                decision,
+                ReplyTo::new(token),
+                key,
+                CallAnswer::SubscriptionRefused(tasks::Problem::new(Some(key.task), tasks::Refusal::Busy)),
+            );
+            return;
+        }
+        topics::Ask::TopicNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Subscribed { .. }
+        | topics::Ask::Unsubscribed { .. }
+        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+    };
     let subscriber = forge::Subscriber { task: key.task, number, topic, own_change, goal_tasks: None, paths };
     if let Some((cause, limit)) = subscription_problem(domain, &env.limits, &subscriber) {
         let existing = match domain.forge.topic_subscriber(key.task, &subscriber.topic) {
@@ -569,46 +592,45 @@ pub(crate) fn subscribe_call(
         );
         return;
     }
-    let token = to.into_token();
-    let connector = domain.config.forge_connector;
-    let flight = domain
-        .engine
-        .core_mut()
-        .reserve_connector_subscription(token, key, number, connector, number)
-        .expect("one routed call");
+    let up = topics::Up::ReserveCall { request, reply: to, key, subscription: number, topic: topic_number };
+    let flight = match topic_exchange(domain, env, up) {
+        topics::Ask::CallReserved { request: answered, reply } => {
+            assert_eq!(answered, request, "subscription call's reservation answer");
+            reply
+        }
+        topics::Ask::TopicNumbered { .. }
+        | topics::Ask::CallNumbered { .. }
+        | topics::Ask::Subscribed { .. }
+        | topics::Ask::Unsubscribed { .. }
+        | topics::Ask::Refused { .. }
+        | topics::Ask::Ended { .. } => unreachable!("one routed call"),
+    };
     assert!(domain.forge_subscribing.insert(token, subscriber) == Ok(None), "one connector interest");
+    let subscription = numbered_topic(domain, number, topic_number);
     super::forge_up(
         domain,
-        Up::Topics(topics::Up::Subscribe {
-            reply: ReplyTo::new(flight),
-            task: key.task,
-            subscription: topics::Subscription {
-                number,
-                kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
-            },
-        }),
+        Up::Topics(topics::Up::Subscribe { reply: ReplyTo::new(flight), task: key.task, subscription }),
     );
 }
 
-fn subscription_number(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    to: Token,
-    key: CallKey,
-) -> Option<u64> {
-    let Some(number) = crate::fresh(&mut domain.engine.core_mut().counters, Family::Message) else {
-        decide_call(
-            domain,
-            &env.limits,
-            decision,
-            ReplyTo::new(to),
-            key,
-            CallAnswer::SubscriptionRefused(tasks::Problem::new(Some(key.task), tasks::Refusal::Busy)),
-        );
-        return None;
+/// Take an in-place topics notification without draining work queued before it.
+pub(super) fn topic_exchange(domain: &mut Domain, env: &Env<Limits>, up: topics::Up) -> topics::Ask {
+    use jig_domain_core::engine::{In, Out};
+    let connector = Connector(domain.config.forge_connector);
+    let mut outputs = crate::engine::step(&mut domain.engine, env, In::Connector(connector, Up::Topics(up)));
+    let Some(Out::Ask(source, Ask::Topics(answer))) = outputs.pop() else {
+        unreachable!("the engine answers the synchronous topic request");
     };
-    Some(number)
+    assert_eq!(source, connector, "topic request's connector");
+    assert!(outputs.is_empty(), "topic request appends only its answer");
+    answer
+}
+
+pub(super) fn numbered_topic(domain: &Domain, number: u64, topic: u64) -> topics::Subscription {
+    topics::Subscription {
+        number,
+        kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic },
+    }
 }
 
 /// Name the forge branches a new task will own before the hub admits its batch
@@ -897,13 +919,7 @@ fn subscribe_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64) {
             return;
         }
     }
-    let Some(number) = crate::fresh(&mut domain.engine.core_mut().counters, Family::Message) else { return };
-    let subscriber =
-        forge::Subscriber { task: holder, number, topic, own_change: None, goal_tasks: None, paths: Box::new([]) };
-    if !domain.forge.can_subscribe(&env.limits.forge, &subscriber) {
-        return;
-    }
-    queue_topic(domain, subscriber, true);
+    queue_new_topic(domain, env, holder, topic, None);
 }
 
 fn change_topic(domain: &Domain, task: &tasks::TaskRecord) -> Option<forge::Topic> {
@@ -977,45 +993,68 @@ pub(crate) fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, 
         }
     }
     let Some(members) = goal_members(domain, env, goal, &topic, previous.as_ref()) else { return };
-    let number = match &previous {
-        Some(previous) => previous.number,
-        None => match crate::fresh(&mut domain.engine.core_mut().counters, Family::Message) {
-            Some(number) => number,
-            None => return,
-        },
+    let Some(previous) = previous else {
+        queue_new_topic(domain, env, goal, topic, Some(members));
+        return;
     };
     let subscriber = forge::Subscriber {
         task: goal,
-        number,
+        number: previous.number,
         topic,
         own_change: None,
         goal_tasks: Some(members.tasks),
         paths: members.paths,
     };
-    if previous.as_ref() == Some(&subscriber) {
-        return;
+    if previous != subscriber {
+        queue_topic(domain, env, subscriber, None);
     }
+}
+
+fn queue_new_topic(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    topic: forge::Topic,
+    members: Option<GoalMembers>,
+) {
+    let request = domain.subscription_request();
+    let up = topics::Up::NumberTopic { request, task };
+    match topic_exchange(domain, env, up) {
+        topics::Ask::TopicNumbered { request: answered, task: owner, subscription, topic: hub_topic } => {
+            assert_eq!((answered, owner), (request, task), "task topic's numbering answer");
+            let (goal_tasks, paths) = match members {
+                Some(members) => (Some(members.tasks), members.paths),
+                None => (None, Box::default()),
+            };
+            let subscriber =
+                forge::Subscriber { task, number: subscription, topic, own_change: None, goal_tasks, paths };
+            let subscription = numbered_topic(domain, subscription, hub_topic);
+            queue_topic(domain, env, subscriber, Some(subscription));
+        }
+        topics::Ask::Refused { request: answered } => assert_eq!(answered, request, "task topic's numbering refusal"),
+        topics::Ask::CallNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Subscribed { .. }
+        | topics::Ask::Unsubscribed { .. }
+        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+    }
+}
+
+fn queue_topic(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    subscriber: forge::Subscriber,
+    new: Option<topics::Subscription>,
+) {
     if !domain.forge.can_subscribe(&env.limits.forge, &subscriber)
-        || watch_names(domain, &env.limits, &subscriber).is_none()
+        || (subscriber.goal_tasks.is_some() && watch_names(domain, &env.limits, &subscriber).is_none())
     {
         return;
     }
-    queue_topic(domain, subscriber, previous.is_none());
-}
-
-fn queue_topic(domain: &mut Domain, subscriber: forge::Subscriber, new: bool) {
-    if new {
-        let number = subscriber.number;
+    if let Some(subscription) = new {
         super::forge_up(
             domain,
-            Up::Topics(topics::Up::Subscribe {
-                reply: super::internal(u64::MAX),
-                task: subscriber.task,
-                subscription: topics::Subscription {
-                    number,
-                    kind: tasks::SubscriptionKind::Topic { connector: domain.config.forge_connector, topic: number },
-                },
-            }),
+            Up::Topics(topics::Up::Subscribe { reply: super::internal(u64::MAX), task: subscriber.task, subscription }),
         );
     }
     domain.work.push(Work::GoalSubscribe(subscriber));

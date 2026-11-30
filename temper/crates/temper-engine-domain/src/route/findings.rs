@@ -386,45 +386,57 @@ pub(crate) fn tell_owner(
 
 fn subscribe(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64, project: u32) -> Option<u64> {
     let topic = forge::Topic::Findings { project };
-    let existing = domain.forge.topic_subscriber(task, &topic);
-    let number = if let Some(row) = existing {
-        if subscribed(domain, task, row.number) {
-            return Some(row.number);
+    if let Some(row) = domain.forge.topic_subscriber(task, &topic) {
+        let number = row.number;
+        if subscribed(domain, task, number) {
+            return Some(number);
         }
-        row.number
-    } else {
-        crate::fresh(&mut domain.engine.core_mut().counters, crate::Family::Message).expect("admitted message number")
-    };
-    let existing = existing.is_some();
-    let subscriber =
-        forge::Subscriber { task, number, topic, own_change: None, goal_tasks: None, paths: Box::default() };
-    if !existing && !domain.forge.can_subscribe(&env.limits.forge, &subscriber) {
-        return None;
+        let subscription = forge_route::numbered_topic(domain, number, number);
+        return if install_topic(domain, env, decision, task, subscription) { Some(number) } else { None };
     }
+    let request = domain.subscription_request();
+    let up = topics::Up::NumberTopic { request, task };
+    match forge_route::topic_exchange(domain, env, up) {
+        topics::Ask::TopicNumbered { request: answered, task: owner, subscription: number, topic: hub_topic } => {
+            assert_eq!((answered, owner), (request, task), "findings topic's numbering answer");
+            let subscription = forge_route::numbered_topic(domain, number, hub_topic);
+            let subscriber =
+                forge::Subscriber { task, number, topic, own_change: None, goal_tasks: None, paths: Box::default() };
+            if !domain.forge.can_subscribe(&env.limits.forge, &subscriber)
+                || !install_topic(domain, env, decision, task, subscription)
+            {
+                return None;
+            }
+            super::forge_event(domain, env, decision, forge::Event::Subscribe { subscription: subscriber });
+            Some(number)
+        }
+        topics::Ask::Refused { .. } => unreachable!("admitted message number"),
+        topics::Ask::CallNumbered { .. }
+        | topics::Ask::CallReserved { .. }
+        | topics::Ask::Subscribed { .. }
+        | topics::Ask::Unsubscribed { .. }
+        | topics::Ask::Ended { .. } => unreachable!("the engine answers the number request"),
+    }
+}
+
+fn install_topic(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    task: u64,
+    subscription: topics::Subscription,
+) -> bool {
     let connector = domain.config.forge_connector;
     let requests = forge_route::step_engine(
         domain,
         env,
         jig_domain_core::engine::In::Connector(
             Connector(connector),
-            Up::Topics(topics::Up::Subscribe {
-                reply: super::internal(u64::MAX),
-                task,
-                subscription: topics::Subscription {
-                    number,
-                    kind: tasks::SubscriptionKind::Topic { connector, topic: number },
-                },
-            }),
+            Up::Topics(topics::Up::Subscribe { reply: super::internal(u64::MAX), task, subscription }),
         ),
     );
     super::route_engine_requests(domain, env, decision, requests);
-    if !subscribed(domain, task, number) {
-        return None;
-    }
-    if !existing {
-        super::forge_event(domain, env, decision, forge::Event::Subscribe { subscription: subscriber });
-    }
-    Some(number)
+    subscribed(domain, task, subscription.number)
 }
 fn subscribed(domain: &Domain, task: u64, number: u64) -> bool {
     if let Some(row) = domain.engine.core().tasks.task(task) {

@@ -114,6 +114,7 @@ fn connector_class(up: &Up) -> Class {
             | procedures::Up::Wake { .. }
             | procedures::Up::Repair(_),
         )
+        | Up::Topics(topics::Up::NumberTopic { .. } | topics::Up::NumberCall { .. } | topics::Up::ReserveCall { .. })
         | Up::Projections(projections::Up::Settled { .. } | projections::Up::Outbox { .. })
         | Up::Settings(
             settings::Up::Judged { .. }

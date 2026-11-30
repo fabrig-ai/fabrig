@@ -400,6 +400,9 @@ pub(super) fn connector_ask(
                 ));
             }
         }
+        Ask::Topics(
+            topics::Ask::TopicNumbered { .. } | topics::Ask::CallNumbered { .. } | topics::Ask::CallReserved { .. },
+        ) => unreachable!("subscription exchanges answer in place"),
         Ask::Topics(topics::Ask::Subscribed { request, .. }) => {
             if connector == domain.config.forge_connector
                 && let Some(pending) = domain.forge_subscribing.remove(&request)

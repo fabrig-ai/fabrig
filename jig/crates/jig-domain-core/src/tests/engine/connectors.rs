@@ -712,6 +712,95 @@ fn append_task_answer(core: &mut Core, env: &Env<Limits>, answer: tasks::Request
 }
 
 #[test]
+fn a_connector_numbers_topics_before_installing_them() {
+    const TASK_REQUEST: Token = Token::new(72);
+    const CALL_REQUEST: Token = Token::new(73);
+    const CALL_SUBSCRIPTION: u64 = SUBSCRIPTION + 1;
+    let (mut engine, env) = engine_with_subscribing_run();
+    let mut out = Queue::uncapped();
+    let input = In::Connector(EMPTY, Up::Topics(topics::Up::NumberTopic { request: TASK_REQUEST, task: TASK }));
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(connector, contract::Ask::Topics(ask))) = out.pop() else {
+        panic!("expected the task topic's numbering notification");
+    };
+    assert_eq!(connector, EMPTY);
+    assert_eq!(
+        ask,
+        topics::Ask::TopicNumbered {
+            request: TASK_REQUEST,
+            task: TASK,
+            subscription: SUBSCRIPTION,
+            topic: SUBSCRIPTION
+        }
+    );
+    assert!(out.is_empty(), "numbering appends just its notification");
+
+    let input = In::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::NumberCall { request: CALL_REQUEST, reply: ReplyTo::new(OWNER), key: CALL }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(connector, contract::Ask::Topics(ask))) = out.pop() else {
+        panic!("expected the call topic's numbering notification");
+    };
+    assert_eq!(connector, DECLARER);
+    assert_eq!(
+        ask,
+        topics::Ask::CallNumbered {
+            request: CALL_REQUEST,
+            key: CALL,
+            reply: OWNER,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }
+    );
+    assert!(out.is_empty(), "numbering appends just its notification");
+    assert!(engine.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+
+    let input = In::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::ReserveCall {
+            request: CALL_REQUEST,
+            reply: ReplyTo::new(OWNER),
+            key: CALL,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }),
+    );
+    assert_eq!(engine::class(&input), Class::Taken);
+    engine::step(&mut engine, &env, input, &mut out);
+    let Some(Out::Ask(DECLARER, contract::Ask::Topics(topics::Ask::CallReserved { request: CALL_REQUEST, reply }))) =
+        out.pop()
+    else {
+        panic!("expected the call's task-hub reply");
+    };
+    assert!(out.is_empty(), "reservation appends just its notification");
+    let subscription = topics::Subscription {
+        number: CALL_SUBSCRIPTION,
+        kind: ops::SubscriptionKind::Topic { connector: DECLARER.0, topic: CALL_SUBSCRIPTION },
+    };
+    let input = In::Connector(
+        DECLARER,
+        Up::Topics(topics::Up::Subscribe { reply: ReplyTo::new(reply), task: TASK, subscription }),
+    );
+    engine::step(&mut engine, &env, input, &mut out);
+    assert_eq!(engine.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    assert_subscription_answer(
+        &out,
+        CALL,
+        Some(topics::Ask::Subscribed {
+            request: OWNER,
+            key: CALL,
+            subscription: CALL_SUBSCRIPTION,
+            topic: CALL_SUBSCRIPTION,
+        }),
+        &crate::CallPart::Subscribed { subscription: CALL_SUBSCRIPTION },
+    );
+}
+
+#[test]
 fn a_topic_notifies_only_its_connector() {
     for (remove, accepted) in [(false, true), (true, true), (false, false), (true, false)] {
         let (_, mut engine, env) = port_twins();
@@ -755,7 +844,10 @@ fn a_topic_notifies_only_its_connector() {
                     other @ (topics::Ask::Subscribed { .. }
                     | topics::Ask::Unsubscribed { .. }
                     | topics::Ask::Refused { .. }
-                    | topics::Ask::Ended { .. }) => panic!("wrong topic ask: {other:?}"),
+                    | topics::Ask::Ended { .. }
+                    | topics::Ask::TopicNumbered { .. }
+                    | topics::Ask::CallNumbered { .. }
+                    | topics::Ask::CallReserved { .. }) => panic!("wrong topic ask: {other:?}"),
                 }
                 found += 1;
             }
