@@ -230,7 +230,7 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
     );
     root.host_part = HOST;
     // The current whole charter is short; a fields-only overlay replaces it with the fitting default.
-    assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None))), None);
+    assert_eq!(crate::route::room_refusal(&root, &overlay_items(overlay(0, None)), &[]), None);
 }
 
 fn restored_overlay(
@@ -311,8 +311,157 @@ fn a_stored_overlay_is_judged_over_the_new_default_after_restore() {
 }
 
 #[test]
+fn a_stored_rest_charter_counts_a_model_only_in_the_restored_catalogue() {
+    let (mut store, env) = super::resume::restored_start_store();
+    store.keep(changed_row(rest_charter()));
+    store.keep(changed_value(Setting::Model(NEW_MODEL), Value::Model(Box::new(added_model()))));
+    let mut config = resume_fixture::config(7);
+    config.host_part = REST_HOST;
+    let mut root = Domain::new(config, &env.limits).unwrap();
+    crate::step(&mut root, &env, Event::Restart { pending: false });
+    finish_load_core(&mut root, &env, store);
+    assert_start_unfit(&root, REST_UNFIT);
+}
+
+#[test]
 fn a_partys_change_refuses_the_short_charter_item() {
     assert_eq!(refused(change()), judged());
+}
+
+const NEW_MODEL: u32 = settings::NUMBERS;
+const EXTRA_NAME: &[u8] = b"scripted-next";
+// 39 instruction bytes and 8 model name bytes leave the 53-byte floor.
+// The 13-byte alternative name leaves only 40 bytes for the brief.
+const REST_UNFIT: Unfit = Unfit {
+    charter: CHARTER,
+    wake: jig_domain_tasks::Reasons::FIRST,
+    measure: Measure::Owned,
+    bytes: 60,
+    allowance: 100,
+    floor: 53,
+};
+const REST_HOST: crate::room::HostPart = crate::room::HostPart {
+    allowance: REST_UNFIT.allowance,
+    floor: crate::room::Cost { owned: REST_UNFIT.floor, ..ZERO },
+    ..HOST
+};
+const REST_WORDS: &[u8] = b"charter 1 on a first wake is 60 bytes owned before its brief, leaving its brief 40 of the 53 its floor needs; trim its text, parts or tool families";
+
+fn rest_charter() -> crate::Charter {
+    crate::Charter { rest: true, ..resume_fixture::charter() }
+}
+
+fn extra_model() -> core::Model {
+    core::Model { name: EXTRA_NAME.into(), ..resume_fixture::charter().policy.model }
+}
+
+fn added_model() -> settings::CatalogueModel {
+    settings::CatalogueModel {
+        number: NEW_MODEL,
+        model: extra_model(),
+        source: settings::ModelSource::Person,
+        estimated: true,
+        withdrawn: false,
+        picker: true,
+        shown: None,
+        description: None,
+        first_read: None,
+    }
+}
+
+fn model_items() -> Box<[Item]> {
+    Box::new([Item { setting: Setting::Model(NEW_MODEL), edit: Edit::Set(Value::Model(Box::new(added_model()))) }])
+}
+
+fn rest_items() -> Box<[Item]> {
+    Box::new([
+        Item { setting: Setting::Rules, edit: Edit::Reset },
+        Item { setting: Setting::Charter(CHARTER), edit: Edit::Set(Value::Charter(Box::new(rest_charter()))) },
+    ])
+}
+
+fn limits_items() -> Box<[Item]> {
+    Box::new([Item {
+        setting: Setting::Limits,
+        edit: Edit::Set(Value::Limits(Box::new([settings::Override {
+            name: b"core.settings.alternatives".as_slice().into(),
+            value: 1,
+            reason: b"Allow one alternative".as_slice().into(),
+        }]))),
+    }])
+}
+
+fn rest_configuration(rest: bool, extra: bool) -> crate::Config {
+    let mut config = resume_fixture::config(7);
+    config.host_part = REST_HOST;
+    config.core.defaults.charters[0].rest = rest;
+    if extra {
+        config.core.settings.models = Box::new([resume_fixture::charter().policy.model, extra_model()]);
+    }
+    config
+}
+
+fn no_alternatives() -> Limits {
+    let mut limits = resume_fixture::limits();
+    limits.settings.alternatives = 0;
+    limits
+}
+
+fn rest_refusal(at: u32, setting: Setting) -> people::Reply {
+    people::Reply::Refused(people::Refusal::Judged { at, setting, why: REST_WORDS.into() })
+}
+
+#[test]
+fn a_partys_charter_item_is_judged_with_rest_resolved() {
+    for input in [change(), proposal()] {
+        let (mut root, env) = owner_root_with_config(rest_configuration(false, true), &resume_fixture::limits());
+        assert_eq!(
+            settled(&mut root, &env, with_items(input, rest_items())),
+            rest_refusal(1, Setting::Charter(CHARTER))
+        );
+    }
+}
+
+#[test]
+fn a_model_added_to_rest_is_refused_at_its_item() {
+    let (mut root, env) = owner_root_with_config(rest_configuration(true, false), &resume_fixture::limits());
+    let reply = settled(&mut root, &env, with_items(change(), model_items()));
+    assert_eq!(reply, rest_refusal(0, Setting::Model(NEW_MODEL)));
+}
+
+#[test]
+fn a_catalogue_add_act_cannot_bypass_rest_room() {
+    let (mut root, env) = owner_root_with_config(rest_configuration(true, false), &resume_fixture::limits());
+    let input = PartyInput::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [1; 16] },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            ops::Op::ChangeSettings { against: 0, digest: [2; 32], projects: Box::new([]) },
+        )),
+        carrying: Some(core::Carrying::Model(settings::catalogue::ModelAct::Add {
+            provider: added_model().model.provider,
+            name: EXTRA_NAME.into(),
+        })),
+        models: Box::new([]),
+        kinds: Box::new([]),
+    };
+    assert_eq!(settled(&mut root, &env, input), rest_refusal(0, Setting::Model(NEW_MODEL)));
+}
+
+#[test]
+fn a_limits_item_that_adds_an_alternative_is_refused() {
+    let (mut root, env) = owner_root_with_config(rest_configuration(true, true), &no_alternatives());
+    let reply = settled(&mut root, &env, with_items(change(), limits_items()));
+    assert_eq!(reply, rest_refusal(0, Setting::Limits));
+}
+
+#[test]
+fn an_unselected_model_can_be_added() {
+    let (mut root, env) = owner_root_with_config(rest_configuration(false, false), &resume_fixture::limits());
+    assert_eq!(
+        settled(&mut root, &env, with_items(change(), model_items())),
+        people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
+    );
 }
 
 #[test]
@@ -621,9 +770,13 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
 }
 
 fn changed_row(charter: crate::Charter) -> crate::Record {
+    changed_value(Setting::Charter(charter.number), Value::Charter(Box::new(charter)))
+}
+
+fn changed_value(setting: Setting, value: Value) -> crate::Record {
     crate::Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Changed {
-        setting: Setting::Charter(charter.number),
-        changed: settings::Changed { value: Some(Value::Charter(Box::new(charter))), revision: 1 },
+        setting,
+        changed: settings::Changed { value: Some(value), revision: 1 },
     })))
 }
 
@@ -722,16 +875,20 @@ fn a_stored_charter_that_fits_both_checks_opens() {
 }
 
 fn run_root() -> (Domain, Env<Limits>, u64) {
+    let mut config = resume_fixture::config(7);
+    config.host_part = HOST;
+    run_root_with(config, &resume_fixture::limits())
+}
+
+fn run_root_with(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
     let (source, _, task) = super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
     let mut row = source.engine.core().tasks.task(task).unwrap().clone();
     row.authority.tools = core::RunPolicy::EVERY_FAMILY;
-    let mut config = resume_fixture::config(7);
-    config.host_part = HOST;
     config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
     let (mut root, env) = resume_fixture::root_with_records(
         config,
-        &resume_fixture::limits(),
+        limits,
         &[
             crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
                 *source.engine.core().tasks.funding(row.funder).unwrap(),
@@ -856,10 +1013,32 @@ fn a_runs_unfit_proposal_is_answered_and_its_next_call_is_decided() {
     run_refusal(&fixed_host(&short_charter()), FIXED_WORDS);
 }
 
+#[test]
+fn a_run_continues_after_a_rest_charter_item_is_refused() {
+    let fixture = run_root_with(rest_configuration(false, true), &resume_fixture::limits());
+    run_refusal_with(fixture, rest_items(), REST_WORDS);
+}
+
+#[test]
+fn a_run_continues_after_a_rest_model_item_is_refused() {
+    let fixture = run_root_with(rest_configuration(true, false), &resume_fixture::limits());
+    run_refusal_with(fixture, model_items(), REST_WORDS);
+}
+
+#[test]
+fn a_run_continues_after_a_rest_limits_item_is_refused() {
+    let fixture = run_root_with(rest_configuration(true, true), &no_alternatives());
+    run_refusal_with(fixture, limits_items(), REST_WORDS);
+}
+
 fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let (mut root, env, task) = run_root();
     root.host_part = *host;
-    let (key, mut decision) = run_proposal(&mut root, &env, task, items(), b"a charter");
+    run_refusal_with((root, env, task), items(), words);
+}
+
+fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
+    let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
     let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
         to,
         answer: Some(call),
@@ -917,7 +1096,7 @@ fn owner_root_with_config(mut config: crate::Config, limits: &Limits) -> (Domain
 }
 
 // Release the root's decisions against a durable store; the party is the only outside reader.
-#[expect(clippy::wildcard_enum_match_arm, reason = "this fixture only commits settings and receives party replies")]
+#[expect(clippy::wildcard_enum_match_arm, reason = "this fixture only handles settings outputs and party replies")]
 pub(crate) fn settled(root: &mut Domain, env: &Env<Limits>, input: PartyInput) -> people::Reply {
     // Each change needs fewer than 64 journal and child continuation handoffs.
     const HANDOFFS: u32 = 64;
@@ -930,6 +1109,9 @@ pub(crate) fn settled(root: &mut Domain, env: &Env<Limits>, input: PartyInput) -
                 Request::Store(crate::StoreRequest::Commit { number, .. }) => {
                     crate::try_step(root, env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
                 }
+                Request::Store(crate::StoreRequest::Catalogue { .. })
+                | Request::Party(PartyRequest::Catalogue { .. })
+                | Request::LimitSettingsCommitted { .. } => {}
                 Request::Party(PartyRequest::Deliver(Delivery::WebReply { reply, .. })) => return reply,
                 other => panic!("unexpected settings output: {other:?}"),
             }

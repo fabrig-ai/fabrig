@@ -47,10 +47,12 @@ fn start(room: u64, part: Option<usize>) -> Result<crate::Service, startup::Prob
     );
     let mut defaults = stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     defaults.providers = config::llm::provider_values(&engine.llm);
+    let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
     for charter in &mut defaults.charters {
         if charter.number == 5 {
             // Finish's object wrapper (smith/docs/design/protocol/llm.md, 3) costs 95 bytes; this fixture lowers the host bound, and charter 5 is not under test.
-            let shortfall = ENOUGH.saturating_sub(host.room(charter));
+            let resolved = jig_domain_core::settings::charters::resolved(charter, &defaults.models, &limits).unwrap();
+            let shortfall = ENOUGH.saturating_sub(host.room(&resolved));
             if shortfall > 0 {
                 let keep = charter.policy.instructions.len().checked_sub(usize::try_from(shortfall).unwrap()).unwrap();
                 charter.policy.instructions = charter.policy.instructions.get(..keep).unwrap().into();
@@ -59,7 +61,8 @@ fn start(room: u64, part: Option<usize>) -> Result<crate::Service, startup::Prob
         if charter.number == CHARTER {
             charter.policy.instructions = Box::new([]);
             // Smith adds two line-ending bytes after these non-newline instructions.
-            let instructions = host.room(charter).checked_sub(room).unwrap().checked_sub(2).unwrap();
+            let resolved = jig_domain_core::settings::charters::resolved(charter, &defaults.models, &limits).unwrap();
+            let instructions = host.room(&resolved).checked_sub(room).unwrap().checked_sub(2).unwrap();
             let mut bytes = skein_lib::List::with_capacity(u32::try_from(instructions).unwrap());
             for _ in 0..instructions {
                 bytes.push(b'x').unwrap();
@@ -114,6 +117,50 @@ fn defaults_leaving_2047_bytes_refuse_the_start() {
     );
 }
 
+const FLOOR_WORDS: &[u8] = b"charter 4: charter 4 on a first wake is 51,977 bytes owned before its brief, leaving its brief 13,559 of the 13,560 its floor needs; trim its text, parts or tool families\n";
+
+fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problems> {
+    use jig_domain_tasks::Reasons;
+
+    let mut document = super::stock::limited(&fixtures::engine_alone_document(), b"core.run_bytes", 65_536);
+    document.own.root.journal.run_bytes = 65_536;
+    let engine = fixtures::parse_engine_over(&fixtures::value(&document, b"engine"), &document.jig);
+    let host = crate::settings::host_part(&engine, None);
+    let main = engine.llm.models.first().unwrap().clone();
+    let mut alternative = main.clone();
+    alternative.number = 2;
+    alternative.model.name = b"room-alternative".as_slice().into();
+    let alternative_owned = host.model.owned.checked_add(skein_lib::len_u64(alternative.model.name.len())).unwrap();
+    let mut defaults = stock::with_models(Box::new([main.clone(), alternative]), engine.limits.core.tasks.result_bytes);
+    defaults.providers = config::llm::provider_values(&engine.llm);
+    for charter in &mut defaults.charters {
+        if charter.number == 4 {
+            charter.policy.instructions = Box::new([]);
+            charter.policy.model = main.model.clone();
+            charter.policy.alternatives = Box::new([]);
+            charter.rest = rest;
+            let named = host.on_wake(charter, Reasons::FIRST).owned;
+            // Exactly one byte past the floor after the unnamed model is added.
+            let fixed = host.allowance.checked_sub(host.floor.owned).unwrap().checked_add(1).unwrap();
+            let text_bytes = fixed.checked_sub(named).unwrap().checked_sub(alternative_owned).unwrap();
+            charter.policy.instructions = skein_lib::bytes::zeroed(usize::try_from(text_bytes).unwrap());
+            charter.policy.instructions.fill(b'x');
+        }
+    }
+    alone_start(&document, defaults)
+}
+
+#[test]
+fn a_default_with_rest_refuses_start_at_the_resolved_figure() {
+    let Err(problems) = start_with_rest(true) else { panic!("the resolved list leaves too little room") };
+    assert_eq!(startup::lines(&problems).as_ref(), FLOOR_WORDS);
+}
+
+#[test]
+fn the_same_default_without_rest_starts() {
+    start_with_rest(false).expect("the named model leaves room for the brief");
+}
+
 #[test]
 fn defaults_leaving_2048_bytes_start() {
     start(ENOUGH, None).expect("the least brief room starts");
@@ -147,12 +194,11 @@ fn stock_charters_leave_at_least_2048_bytes() {
             &engine.limits.core.brief_core_budgets,
         );
         let mut problems = startup::Problems::empty();
-        startup::checks::room(&engine, host, &mut problems);
+        let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
+        startup::checks::room(&engine, limits.run_bytes, host, &mut problems);
         assert!(problems.is_empty(), "{:?}", startup::lines(&problems));
         for charter in &engine.charters {
-            let resolved =
-                jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &engine.limits.core)
-                    .unwrap();
+            let resolved = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
             let room = host.room(&resolved);
             std::eprintln!("stock charter {}: stock, room {room}, bound {}", charter.number, host.bound.unwrap());
             assert!(room >= ENOUGH);
@@ -189,11 +235,13 @@ fn stock_charters_pass_the_fixed_check_on_every_wake() {
         std::eprintln!("stock: floor owned {}, encoded {}", host.floor.owned, host.floor.encoded);
         assert!(host.floor.owned > 13_312);
         assert!(host.floor.encoded > 13_312);
+        let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
         for charter in &engine.charters {
+            let charter = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
             let mut owned = (REASON_NAMES[0], 0);
             let mut encoded = owned;
             for name in REASON_NAMES {
-                let cost = host.on_wake(charter, Reasons::named(name).unwrap());
+                let cost = host.on_wake(&charter, Reasons::named(name).unwrap());
                 if cost.owned > owned.1 {
                     owned = (name, cost.owned);
                 }
@@ -212,12 +260,12 @@ fn stock_charters_pass_the_fixed_check_on_every_wake() {
                 host.allowance.saturating_sub(host.floor.encoded).saturating_sub(encoded.1),
             );
             assert_eq!(
-                host.check_fixed(charter),
+                host.check_fixed(&charter),
                 Ok(()),
                 "charter {} largest owned {owned:?}, encoded {encoded:?}",
                 charter.number
             );
-            let first = host.on_wake(charter, Reasons::FIRST);
+            let first = host.on_wake(&charter, Reasons::FIRST);
             assert!(first.owned <= host.allowance - host.floor.owned);
             assert!(first.encoded <= host.allowance - host.floor.encoded);
         }
@@ -265,7 +313,10 @@ fn a_start_without_an_agent_measures_and_refuses_an_unfit_default() {
             let mut instructions = skein_lib::bytes::zeroed(usize::try_from(measured.allowance).unwrap());
             instructions.fill(b'x');
             charter.policy.instructions = instructions;
-            expected = Some(measured.check_fixed(charter).unwrap_err().words());
+            let limits =
+                jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
+            let resolved = jig_domain_core::settings::charters::resolved(charter, &defaults.models, &limits).unwrap();
+            expected = Some(measured.check_fixed(&resolved).unwrap_err().words());
         }
     }
     let expected = expected.unwrap();
@@ -314,7 +365,11 @@ fn a_default_must_leave_its_measured_brief_floor_at_startup() {
         for charter in &mut defaults.charters {
             if charter.number == 4 {
                 charter.policy.instructions = Box::new([]);
-                let fixed = host.on_wake(charter, jig_domain_tasks::Reasons::FIRST).owned;
+                let limits =
+                    jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
+                let resolved =
+                    jig_domain_core::settings::charters::resolved(charter, &defaults.models, &limits).unwrap();
+                let fixed = host.on_wake(&resolved, jig_domain_tasks::Reasons::FIRST).owned;
                 let size = host.allowance - 13_560 - fixed + extra;
                 let mut text = skein_lib::bytes::zeroed(usize::try_from(size).unwrap());
                 text.fill(b'x');
@@ -326,7 +381,7 @@ fn a_default_must_leave_its_measured_brief_floor_at_startup() {
             assert!(start.is_ok(), "the brief floor fits exactly");
         } else {
             let Err(problems) = start else { panic!("a default short of its floor must stop startup") };
-            assert_eq!(startup::lines(&problems).as_ref(), b"charter 4: charter 4 on a first wake is 51,977 bytes owned before its brief, leaving its brief 13,559 of the 13,560 its floor needs; trim its text, parts or tool families\n");
+            assert_eq!(startup::lines(&problems).as_ref(), FLOOR_WORDS);
         }
     }
 }
