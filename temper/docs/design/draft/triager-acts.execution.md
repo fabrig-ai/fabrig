@@ -6,7 +6,7 @@
 
 | Goal | Draft parts | Needs | State |
 |---|---|---|---|
-| T1, the triager acts and its acts check themselves: a red finding's read block for its holder; `repair` judging the routine-repair class in its decision, writing its Decided-for-you row with its goal, refusing with what to do, and taking `answered`, consumed once; a classes item's `act`, the stock's eighth item carrying `repair`; the act `escalate`, its person task made by code in the group's line form, its findings held while open and released as they leave, with `finding escalate` and `finding repair --answered`; charter 14's words; the design updates listed in [triager-acts.md](triager-acts.md), section 9, folded in | 1 to 9 | none | not scheduled: on the user's approval |
+| T1, the triager acts and its acts check themselves: a red finding's read block for its holder; `repair` judging the routine-repair class in its decision, writing its Decided-for-you row with its goal, refusing with what to do, and taking `answered`, consumed once; a classes item's `act`, the stock's eighth item carrying `repair`; the act `escalate`, its person task made by code in the group's line form, its findings held while open and released as they leave, with `finding escalate` and `finding repair --answered`; charter 14's words; the design updates listed in [triager-acts.md](triager-acts.md), section 9, folded in | 1 to 9 | none | landed, approved by the user on 2026-11-30; its walk waits on the user's word |
 
 ## 2. Order
 

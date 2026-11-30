@@ -5,10 +5,10 @@
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, In, Out, Peer, application, host::Assemble, party, store};
+use jig_domain_core::engine::{Peer, application, host::Assemble, party, store};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
-use skein_lib::{Decision, Env, List, Queue};
+use skein_lib::{Decision, Env, List, Queue, Token};
 
 use crate::{Delivery, Domain, Key, Limits, Record, Work, Write, hold, write};
 
@@ -16,11 +16,11 @@ pub(super) fn step_engine(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
-    input: In,
+    input: core::Event,
     work: &mut Queue<Work>,
 ) {
     // The connector keeps its document under the construction token, not the party's watcher.
-    let document = if let In::Connector(number, jig::Up::Parts(jig::parts::Up::Made { watcher, .. })) = &input
+    let document = if let core::Event::Connector(number, jig::Up::Parts(jig::parts::Up::Made { watcher, .. })) = &input
         && let Some(document) = crate::numbered(domain, number.0).take_document(*watcher)
     {
         Some((number.0, document))
@@ -28,14 +28,14 @@ pub(super) fn step_engine(
         None
     };
     let mut out = Queue::uncapped();
-    engine::step(&mut domain.engine, &env.with(env.limits.core), input, &mut out);
+    domain.step_engine(env, input, &mut out);
     route_engine_outputs(domain, decision, out, work, document);
 }
 
 pub(super) fn route_engine(
     domain: &mut Domain,
     decision: &mut Decision<Write, Delivery>,
-    out: Queue<Out>,
+    out: Queue<core::Request>,
     work: &mut Queue<Work>,
 ) {
     route_engine_outputs(domain, decision, out, work, None);
@@ -44,22 +44,24 @@ pub(super) fn route_engine(
 fn route_engine_outputs(
     domain: &mut Domain,
     decision: &mut Decision<Write, Delivery>,
-    mut out: Queue<Out>,
+    mut out: Queue<core::Request>,
     work: &mut Queue<Work>,
     mut document: Option<(u16, connector::ClientDocument)>,
 ) {
     for _ in 0..out.len() {
         match out.pop().expect("engine output count") {
-            Out::Held(Peer::Party(party::Out::ApplicationDelivery { watcher, connector: number, .. })) => {
+            core::Request::Held(Peer::Party(party::Out::ApplicationDelivery {
+                watcher, connector: number, ..
+            })) => {
                 let (owner, value) = document.take().expect("construction owns the delivered document");
                 assert_eq!(owner, number, "construction keeps its connector");
                 hold(decision, Delivery::ApplicationDocument { watcher, number, document: Box::new(value) });
             }
-            Out::Held(Peer::Party(value)) => party_held(domain, decision, value, work),
-            Out::Now(Peer::Party(value)) => domain.now.push(crate::Request::Party(value)),
-            Out::Write(write) => store_write(domain, decision, write),
-            Out::Now(Peer::Application(report)) => application_now(domain, report),
-            Out::Held(Peer::Application(value)) => match value {
+            core::Request::Held(Peer::Party(value)) => party_held(domain, decision, value, work),
+            core::Request::Now(Peer::Party(value)) => domain.now.push(crate::Request::Party(value)),
+            core::Request::Write(write) => store_write(domain, decision, write),
+            core::Request::Now(Peer::Application(report)) => application_now(domain, report),
+            core::Request::Held(Peer::Application(value)) => match value {
                 application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
@@ -79,46 +81,53 @@ fn route_engine_outputs(
                 | application::Out::RecipesMoved { .. }
                 | application::Out::ChartersRefused { .. } => unreachable!("application output is now"),
             },
-            Out::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
+            core::Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
                 let assembled = crate::assemble::assemble(domain, *claimed);
                 hold(decision, Delivery::Hosting(assembled));
             }
-            Out::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => hold(decision, Delivery::Assemble(value)),
-            Out::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
-            Out::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
-            Out::Now(Peer::Hosting(
+            core::Request::Held(Peer::Hosting(value @ Assemble::Answer { .. })) => {
+                hold(decision, Delivery::Assemble(value));
+            }
+            core::Request::Now(Peer::Hosting(Assemble::Dropped { .. })) => {}
+            core::Request::Now(Peer::Hosting(Assemble::NoteBusy { to, .. })) => crate::stopping::call(to, work),
+            core::Request::Now(Peer::Hosting(
                 value @ (Assemble::Read { .. } | Assemble::Effect { .. } | Assemble::Refused { .. }),
             )) => domain.now.push(crate::Request::Assemble(value)),
-            Out::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
-            | Out::Held(Peer::Hosting(
+            core::Request::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
+            | core::Request::Held(Peer::Hosting(
                 Assemble::Dropped { .. }
                 | Assemble::Read { .. }
                 | Assemble::Effect { .. }
                 | Assemble::Refused { .. }
                 | Assemble::NoteBusy { .. },
             )) => unreachable!("host assembly marks"),
-            Out::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
-            Out::Now(Peer::Host(channel, down)) => {
+            core::Request::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
+            core::Request::Now(Peer::Host(channel, down)) => {
                 domain.journal.now(crate::link::delivery(channel, down, false)).expect("uncapped host delivery door");
             }
-            Out::Held(Peer::Host(channel, down)) => hold(decision, crate::link::delivery(channel, down, true)),
-            Out::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
-            Out::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_)) | Out::Held(Peer::Account(_)) => {
+            core::Request::Held(Peer::Host(channel, down)) => {
+                hold(decision, crate::link::delivery(channel, down, true));
+            }
+            core::Request::Held(Peer::Resume(resume)) => hold(decision, Delivery::Resume(resume)),
+            core::Request::Now(Peer::Store(_) | Peer::Connector(..) | Peer::Resume(_))
+            | core::Request::Held(Peer::Account(_)) => {
                 unreachable!("engine peers use their declared durability class")
             }
-            Out::Ask(
+            core::Request::Ask(
                 jig::Connector(0),
                 jig::Ask::Requests(ask @ (jig::requests::Ask::Call { .. } | jig::requests::Ask::Drop { .. })),
             ) => {
                 domain.now.push(crate::Request::Staged(ask));
             }
-            Out::Ask(connector, ask) => match connector.0 {
+            core::Request::Ask(connector, ask) => match connector.0 {
                 1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
                 2 => work.push(Work::Connector { number: 2, event: connector::Event::Ask(ask) }),
                 _ => unreachable!("engine asks a configured connector"),
             },
-            Out::Held(Peer::Connector(connector, released)) => hold(decision, Delivery::Connector(connector, released)),
-            Out::Held(Peer::Store(load)) => hold(decision, Delivery::Store(load)),
+            core::Request::Held(Peer::Connector(connector, released)) => {
+                hold(decision, Delivery::Connector(connector, released));
+            }
+            core::Request::Held(Peer::Store(load)) => hold(decision, Delivery::Store(load)),
         }
     }
 }
@@ -188,8 +197,32 @@ fn party_held(domain: &mut Domain, decision: &mut Decision<Write, Delivery>, hel
     }
 }
 
+// The synchronous notification does not take a place ahead of staging or Start in the work queue.
+fn request_effect_owner(domain: &mut Domain, env: &Env<Limits>, number: u16, request: Token) -> Queue<core::Request> {
+    let mut out = Queue::uncapped();
+    domain.step_engine(
+        env,
+        core::Event::Connector(jig::Connector(number), jig::Up::Effects(jig::effects::Up::Owner { request })),
+        &mut out,
+    );
+    out
+}
+
+pub(super) fn ask_effect_owner(domain: &mut Domain, env: &Env<Limits>, number: u16) -> Token {
+    let request = domain.fresh();
+    let mut out = request_effect_owner(domain, env, number, request);
+    let Some(core::Request::Ask(connector, jig::Ask::Effects(jig::effects::Ask::Owner { request: echoed, owner }))) =
+        out.pop()
+    else {
+        unreachable!("the engine gives the effect owner within the step");
+    };
+    assert!(connector.0 == number && echoed == request && out.is_empty(), "one matching owner notification");
+    owner
+}
+
 pub(super) fn route_connector(
     domain: &mut Domain,
+    env: &Env<Limits>,
     decision: &mut Decision<Write, Delivery>,
     number: u16,
     requests: &mut Queue<connector::Out>,
@@ -197,7 +230,11 @@ pub(super) fn route_connector(
 ) {
     for _ in 0..requests.len() {
         match requests.pop().expect("connector output count") {
-            connector::Out::Up(up) => work.push(Work::Engine(In::Connector(jig::Connector(number), up))),
+            connector::Out::Up(jig::Up::Effects(jig::effects::Up::Owner { request })) => {
+                let out = request_effect_owner(domain, env, number, request);
+                route_engine(domain, decision, out, work);
+            }
+            connector::Out::Up(up) => work.push(Work::Engine(core::Event::Connector(jig::Connector(number), up))),
             connector::Out::Save(record) => write(domain, decision, Write::Save(Record::Connector { number, record })),
             connector::Out::Erase(key) => write(domain, decision, Write::Erase(Key::Connector { number, key })),
             connector::Out::System(call) => hold(decision, Delivery::System { connector: number, call }),
@@ -211,19 +248,12 @@ pub(super) fn route_connector(
             connector::Out::ReadAnswered { reply, answer } => {
                 hold(decision, Delivery::ApplicationRead { reply, number, answer });
             }
-            connector::Out::EffectOwner { effect, origin } => {
-                let owner = domain.engine.core_mut().effect_owner();
-                work.push(Work::Connector {
-                    number,
-                    event: connector::Event::StageEffect { owner, effect, start: Some(origin) },
-                });
-            }
             connector::Out::ApplicationRelease { request, project, release } => {
                 let intent = jig::requests::PartyIntent::one(
                     jig::requests::ApplicationScope::Project(project),
                     jig::ops::Op::Release { task: release.task, revision: release.revision, again: release.again },
                 );
-                work.push(Work::Engine(In::Connector(
+                work.push(Work::Engine(core::Event::Connector(
                     jig::Connector(number),
                     jig::Up::Requests(jig::requests::Up::Part { request, intent }),
                 )));
@@ -325,7 +355,7 @@ mod tests {
         }
         let mut out = Queue::uncapped();
         let ask = jig::Ask::Settings(jig::settings::Ask::Restore { owner, proposal: 12, items: items.into_boxed() });
-        out.push(Out::Ask(jig::Connector(1), ask));
+        out.push(core::Request::Ask(jig::Connector(1), ask));
         let mut decision = domain.journal.decide();
         let mut work = fixtures::work();
         route_engine(&mut domain, &mut decision, out, &mut work);
@@ -344,8 +374,8 @@ mod tests {
             assert_eq!((item.kind, item.scope, &item.edit), (71, 0, &edit));
         }
         connector::step(&mut domain.first, &env.with(env.limits.connector), event, &mut requests);
-        route_connector(&mut domain, &mut decision, number, &mut requests, &mut work);
-        let Some(Work::Engine(In::Connector(
+        route_connector(&mut domain, &env, &mut decision, number, &mut requests, &mut work);
+        let Some(Work::Engine(core::Event::Connector(
             jig::Connector(1),
             jig::Up::Settings(jig::settings::Up::Restored { owner: returned, judged }),
         ))) = work.pop()
@@ -366,7 +396,10 @@ mod tests {
         domain.journal.accept(decision);
         assert_eq!(domain.journal.commit().expect("proposal records share one commit").writes.len(), 3);
         let mut out = Queue::uncapped();
-        out.push(Out::Ask(jig::Connector(1), jig::Ask::Settings(jig::settings::Ask::ForgetReplaced { before: 8 })));
+        out.push(core::Request::Ask(
+            jig::Connector(1),
+            jig::Ask::Settings(jig::settings::Ask::ForgetReplaced { before: 8 }),
+        ));
         let mut decision = domain.journal.decide();
         route_engine(&mut domain, &mut decision, out, &mut work);
         let Some(Work::Connector { number: 1, event }) = work.pop() else {

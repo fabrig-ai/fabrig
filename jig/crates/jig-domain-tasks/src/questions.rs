@@ -7,6 +7,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Map, Queue, ReplyTo, Writer};
 
+pub(crate) mod holdings;
+pub use holdings::WaitingQuestion;
+
 /// Maximum bytes of the answer carried by its requester's notice, including a cut marker.
 pub const ANSWER_NOTICE_BYTES: usize = 256;
 
@@ -52,65 +55,23 @@ impl QuestionCredit {
 }
 
 impl QuestionTicket {
+    pub(crate) fn current_task(self) -> Option<u64> {
+        match self.holder {
+            Some(EscalationHolder::Task(task)) => Some(task),
+            Some(EscalationHolder::Person(_) | EscalationHolder::Role { .. }) => None,
+            None => match self.first {
+                QuestionAnswerer::Task(task) => Some(task),
+                QuestionAnswerer::Person(_) => None,
+            },
+        }
+    }
+
     pub(crate) fn task_may_answer(self, task: u64) -> bool {
         self.first == QuestionAnswerer::Task(task) || self.holder == Some(EscalationHolder::Task(task))
     }
 }
 
-/// The bounded reason for an exhausted question wake (domain/tasks/lifecycle.md, 2).
-#[must_use]
-pub fn open_question_reason(question: OpenQuestion, chain: &[crate::StuckLink], words: &[u8]) -> Box<[u8]> {
-    let mut line = words;
-    if let Some(at) = skein_lib::bytes::find(words, b"\n") {
-        line = words.get(..at).expect("first line in words");
-    }
-    let mut measure = Writer::measure(skein_lib::usize_of(crate::REASON_BYTES));
-    write_reason(&mut measure, question, chain, line);
-    let mut writer = Writer::new(measure.written());
-    write_reason(&mut writer, question, chain, line);
-    writer.finish()
-}
-
-fn write_reason(writer: &mut Writer, question: OpenQuestion, chain: &[crate::StuckLink], line: &[u8]) {
-    let asker = Decimal::of(question.asker);
-    let number = Decimal::of(question.number);
-    if !put_reason(writer, &[b"Task ", asker.as_bytes(), b"'s question ", number.as_bytes(), b" is still open"]) {
-        return;
-    }
-    if !chain.is_empty() {
-        if !put_reason(writer, &[b", through tasks "]) {
-            return;
-        }
-        let mut comma = b"".as_slice();
-        for link in chain {
-            let task = Decimal::of(link.task);
-            if !put_reason(writer, &[comma, task.as_bytes()]) {
-                return;
-            }
-            if let Some(question) = link.question {
-                let number = Decimal::of(question);
-                if !put_reason(writer, &[b" (question ", number.as_bytes(), b")"]) {
-                    return;
-                }
-            }
-            comma = b", ";
-        }
-    }
-    put_reason(writer, &[b": ", line]);
-}
-
-fn put_reason(writer: &mut Writer, parts: &[&[u8]]) -> bool {
-    for part in parts {
-        let prefix = skein_lib::bytes::utf8_prefix(part, writer.room());
-        writer.put(prefix).expect("bounded question reason");
-        if prefix.len() < part.len() {
-            return false;
-        }
-    }
-    true
-}
-
-/// Index only the owner: the credit and received position stay authoritative.
+/// Index question lookup and the passed-up holdings; the records remain authoritative.
 pub(crate) fn index(domain: &mut Domain, number: u64) {
     let id = *domain.names.get(&number).expect("indexed task name");
     let task = domain.tasks.get(id).expect("indexed task");
@@ -120,10 +81,16 @@ pub(crate) fn index(domain: &mut Domain, number: u64) {
         }
         for credit in &previous.questions {
             domain.question_owners.remove(&credit.number);
+            if let Some(holder) = task_holder(credit.offer.as_ref()) {
+                domain.passed_questions.remove(&(holder, credit.number));
+            }
         }
     }
     for credit in &task.record.questions {
         domain.question_owners.insert(credit.number, number).expect("bounded question credits");
+        if let Some(holder) = task_holder(credit.offer.as_ref()) {
+            domain.passed_questions.insert((holder, credit.number), number).expect("bounded passed questions");
+        }
     }
 }
 
@@ -133,8 +100,16 @@ pub(crate) fn unindex(domain: &mut Domain, number: u64) {
     if let Some(previous) = task.published.as_deref() {
         for credit in &previous.questions {
             domain.question_owners.remove(&credit.number);
+            if let Some(holder) = task_holder(credit.offer.as_ref()) {
+                domain.passed_questions.remove(&(holder, credit.number));
+            }
         }
     }
+}
+
+fn task_holder(offer: Option<&QuestionOffer>) -> Option<u64> {
+    let EscalationHolder::Task(holder) = offer?.holder else { return None };
+    Some(holder)
 }
 
 impl Domain {
@@ -143,26 +118,12 @@ impl Domain {
             return None;
         }
         let asker = *self.question_owners.get(&position.message)?;
-        let source = record(self, asker)?;
-        for credit in &source.questions {
-            if credit.number == position.message && credit.answerer == Party::Task(number) {
-                return Some(OpenQuestion { asker, number: credit.number, line: credit.line });
-            }
+        let credit = holdings::credit_for(self, asker, position.message)?;
+        if credit.answerer == Party::Task(number) {
+            Some(OpenQuestion { asker, number: credit.number, line: credit.line })
+        } else {
+            None
         }
-        None
-    }
-
-    pub(crate) fn oldest_open_question(&self, row: &crate::TaskRecord) -> Option<OpenQuestion> {
-        let mut oldest: Option<OpenQuestion> = None;
-        for position in &row.question_lines {
-            if let Some(open) = self.open_position(row.number, position) {
-                oldest = match oldest {
-                    Some(old) if old.number < open.number => Some(old),
-                    Some(_) | None => Some(open),
-                };
-            }
-        }
-        oldest
     }
 
     /// Open questions asked of this task, oldest first (domain/tasks/messages.md, 2).
@@ -239,6 +200,17 @@ impl Domain {
         self.late_task_answer(asker, task, question).is_some()
     }
 
+    /// A deferral gets this question's reference only at its current holder.
+    #[must_use]
+    pub fn question_defer_reference(&self, asker: u64, task: u64, question: u64) -> bool {
+        if let Some(row) = record(self, asker)
+            && let Some(ticket) = credit(row, question)
+        {
+            return ticket.current_task() == Some(task);
+        }
+        self.late_task_answer(asker, task, question).is_some()
+    }
+
     pub(crate) fn late_task_answer(&self, asker: u64, task: u64, question: u64) -> Option<Refusal> {
         if let Some(ticket) = self.settled_question(asker, question)
             && ticket.task_may_answer(task)
@@ -273,6 +245,11 @@ fn settled(asked: u64, line: &crate::QuestionLine) -> Option<QuestionTicket> {
 }
 
 fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word> {
+    if let Some(holding) = &offer.holding
+        && holding.seen
+    {
+        return None;
+    }
     let relay = offer.relay.as_ref()?;
     Some(Word {
         number: relay.entry,
@@ -287,19 +264,22 @@ fn offered_word(asker: u64, question: u64, offer: &QuestionOffer) -> Option<Word
 
 pub(crate) fn waiting_for(domain: &Domain, holder: u64) -> Box<[Word]> {
     let mut entries = List::uncapped();
-    for (asker, _) in &domain.names {
-        let row = record(domain, *asker).expect("live question owner");
-        for credit in &row.questions {
-            if let Some(offer) = &credit.offer
-                && offer.holder == EscalationHolder::Task(holder)
-                && let Some(word) = offered_word(*asker, credit.number, offer)
-            {
-                entries.push(word).expect("bounded by credits of live tasks");
-            }
+    for (&(_, question), &asker) in domain.passed_questions.range((holder, 0)..=(holder, u64::MAX)) {
+        let credit = holdings::credit_for(domain, asker, question).expect("indexed passed question");
+        let offer = credit.offer.as_ref().expect("passed question retains offer");
+        if let Some(word) = offered_word(asker, question, offer) {
+            entries.push(word).expect("bounded by credits of live tasks");
         }
+        holdings::project(&mut entries, asker, question, offer.holding.as_ref());
     }
     if let Some(row) = record(domain, holder) {
         for position in &row.question_lines {
+            if let Some(holding) = &position.holding
+                && position.answer.is_none()
+                && let Some(asker) = holdings::first_asker(domain, holder, position.message)
+            {
+                holdings::project(&mut entries, asker, position.message, Some(holding));
+            }
             if let Some(resolution) = &position.resolution
                 && let Some(notice) = &resolution.notice
             {
@@ -320,21 +300,26 @@ pub(crate) fn pass(
     offer: QuestionOffer,
     out: &mut Queue<Request>,
 ) {
-    let Some(row) = task_mut(domain, asker) else { return };
-    for credit in &mut row.record.questions {
-        if credit.number != question {
-            continue;
-        }
-        let word = offered_word(asker, question, &offer);
-        let holder = offer.holder;
-        credit.offer = Some(offer);
-        publish(domain, env, asker, out);
-        if let EscalationHolder::Task(task) = holder
-            && let Some(word) = word
-        {
-            crate::wake::after_message(domain, env, task, None, word, out);
-        }
-        return;
+    let Some(credit) = crate::deferrals::credit(domain, asker, question).cloned() else { return };
+    let mut offer = offer;
+    let previous = crate::deferrals::leave(domain, &env.limits, asker, &credit);
+    offer.context = match credit.offer {
+        Some(old) => match old.holder {
+            EscalationHolder::Task(_) => previous,
+            EscalationHolder::Person(_) | EscalationHolder::Role { .. } => old.context,
+        },
+        None => previous,
+    };
+    offer.holding = None;
+    let word = offered_word(asker, question, &offer);
+    let holder = offer.holder;
+    crate::deferrals::credit_mut(domain, asker, question).expect("passed question keeps its credit").offer =
+        Some(offer);
+    publish(domain, env, asker, out);
+    if let EscalationHolder::Task(task) = holder
+        && let Some(word) = word
+    {
+        crate::wake::after_message(domain, env, task, None, word, out);
     }
 }
 
@@ -553,6 +538,8 @@ pub(crate) fn settle(
     word: &Word,
     out: &mut Queue<Request>,
 ) {
+    crate::deferrals::leave(domain, &env.limits, heard.task, credit);
+    holdings::conditions::answer_met(domain, heard.task, answer.question, out);
     let ticket = credit.ticket(heard.task);
     let Some(row) = task_mut(domain, ticket.asked) else { return };
     let notice = if answer.notice
@@ -598,7 +585,9 @@ pub(crate) fn cancel(
     let Some(credit) = selected else {
         return refused(to, Some(task), Refusal::Reference, out);
     };
+    crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
+    holdings::conditions::answer_ended(domain, &env.limits, task, question);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);
@@ -723,7 +712,11 @@ pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person:
         }
     }
     let credits = record(domain, number).expect("moving asker live").questions.clone();
+    for credit in &credits {
+        crate::deferrals::leave(domain, &env.limits, number, credit);
+    }
     for credit in &mut task_mut(domain, number).expect("moving asker live").record.questions {
+        credit.offer = None;
         credit.answerer = Party::Person(person);
         credit.asked = Party::Person(person);
     }

@@ -1,4 +1,5 @@
 //! A round's follow-up is retried when its procedure step was taken (landing-waits.md, 3).
+
 use super::{
     form_turn_landing, procedure_root_with_grants, reserve_period, reserved_turn_landing,
     reserved_turn_landing_with_limits, task_event,
@@ -7,7 +8,8 @@ use crate::{Domain, Limits, Work, route::forge_route as route};
 use jig_domain_authority as authority;
 use jig_domain_contract::{Ask, Up, effects, ops, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out};
+use jig_domain_core::engine::{Peer, party};
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
@@ -332,10 +334,7 @@ impl Round {
         let top = top.unwrap();
         self.pull = Some(open_pull(ROUND_PULL, top.branch.clone(), row.landing.branch.clone(), top.candidate.unwrap()));
         self.send(forge::Event::Restore { record: forge::Stored::Landing(row) });
-        self.send(forge::Event::Connection {
-            forge: 1,
-            state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
-        });
+        self.send(super::connected_forge());
         self.send(forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         self.send(forge::Event::CatchUp);
     }
@@ -426,8 +425,9 @@ impl Round {
         self.env.now = self.env.now.saturating_add(Duration::from_secs(10));
         self.env.wall =
             Wall::from_nanos(self.env.wall.as_nanos().checked_add(Duration::from_secs(10).as_nanos()).unwrap());
-        self.entry = crate::fresh(&mut self.domain.engine.core_mut().counters, crate::Family::ConnectorRow)
-            .expect("connector entry for the step");
+        self.entry =
+            crate::fresh(&mut test_access::core_mut(&mut self.domain.engine).counters, crate::Family::ConnectorRow)
+                .expect("connector entry for the step");
         let context = self.domain.engine.core().tasks.run_context(self.task).expect("landing context");
         let preparation = route::landing_route::preparation(&self.domain, &context);
         let out = self.send(forge::Event::StepLanding {
@@ -485,11 +485,8 @@ impl Round {
         }
         panic!("round decision");
     }
-    fn core_requests(&mut self, event: core::Event) -> Queue<core::Request> {
-        core::step(self.domain.engine.core_mut(), &crate::limits::environment_core(&self.env), event)
-    }
-    fn step_core(&mut self, event: core::Event) {
-        drop(self.core_requests(event));
+    fn engine_requests(&mut self, input: core::Event) -> Queue<core::Request> {
+        crate::engine::step(&mut self.domain.engine, &self.env, input)
     }
     fn take_step(&mut self) {
         let (_, _, step) = self.domain.engine.core().tasks.procedure_due(self.task).expect("due landing");
@@ -514,14 +511,7 @@ impl Round {
     fn route(&mut self, mut out: Queue<forge::Request>) {
         let mut decision = crate::Decision::decide(&mut self.domain.journal, &self.env.limits.journal);
         route::outputs(&mut self.domain, &self.env, &mut decision, &mut out);
-        crate::decision::accept_routed(
-            &mut self.domain.journal,
-            &mut self.domain.engine.core_mut().counters,
-            &self.env.limits.journal,
-            decision,
-            true,
-        )
-        .unwrap();
+        crate::tests::accept_test_decision(&mut self.domain, &self.env.limits.journal, decision, true);
     }
     fn forward_handoff(&mut self, expected: policy::Decision) -> Option<u64> {
         let mut out = self.decide();
@@ -545,7 +535,7 @@ impl Round {
         while let Some(work) = self.domain.work.pop() {
             match work {
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
-                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
+                    drop(super::super::step_engine(&mut self.domain, &self.env, core::Event::Connector(connector, up)));
                 }
                 Work::Connector(_, Up::Effects(effects::Up::Start { owner, .. })) => {
                     started = true;
@@ -596,7 +586,7 @@ impl Round {
                     }
                 }
                 Work::Connector(connector, up @ Up::Procedures(procedures::Up::Step { .. })) => {
-                    drop(super::super::step_engine(&mut self.domain, &self.env, In::Connector(connector, up)));
+                    drop(super::super::step_engine(&mut self.domain, &self.env, core::Event::Connector(connector, up)));
                 }
                 Work::Connector(_, Up::Procedures(procedures::Up::Wake { task })) if task == self.task => self.wake(),
                 other => panic!("unexpected handoff {other:?}"),
@@ -772,7 +762,7 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         llm: None,
         reason: b"Land after the other task finishes".as_slice().into(),
     };
-    let result = r.core_requests(core::Event::Act {
+    let result = r.engine_requests(core::Event::Party(party::In::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
             requests::ApplicationScope::Project(PROJECT),
@@ -784,13 +774,12 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         )),
         carrying: None,
         models: Box::new([]),
-    });
+    }));
     for request in &result {
-        if let core::Request::Held(held) = request
-            && let core::Held::Party(core::engine::party::Out::Reply {
-                reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
-                ..
-            }) = held.as_ref()
+        if let core::Request::Held(Peer::Party(party::Out::Reply {
+            reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
+            ..
+        })) = request
             && *task == r.task
         {
             return;
@@ -828,27 +817,27 @@ fn a_landings_merge_is_refused_while_its_dependency_is_pending() {
         panic!("the landing asks to merge despite being kept: {:?}", r.domain.work)
     };
     let mut decision = crate::Decision::decide(&mut r.domain.journal, &r.env.limits.journal);
-    let describe = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(connector, start));
+    let describe = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(connector, start));
     crate::route::route_engine_requests(&mut r.domain, &r.env, &mut decision, describe);
     let Some(Work::Connector(number, described @ Up::Effects(effects::Up::Described { .. }))) = r.domain.work.pop()
     else {
         panic!("the landing describes its merge: {:?}", r.domain.work)
     };
-    let judges = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(number, described));
+    let judges = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(number, described));
     crate::route::route_engine_requests(&mut r.domain, &r.env, &mut decision, judges);
     let mut result = Queue::uncapped();
     while let Some(work) = r.domain.work.pop() {
         let Work::Connector(number, verdict @ Up::Effects(effects::Up::Verdict { .. })) = work else {
             panic!("the landing's judges reply: {work:?}")
         };
-        let mut requests = crate::engine::step(&mut r.domain.engine, &r.env, In::Connector(number, verdict));
+        let mut requests = crate::engine::step(&mut r.domain.engine, &r.env, core::Event::Connector(number, verdict));
         while let Some(request) = requests.pop() {
             result.push(request);
         }
     }
     let mut refused = false;
     for request in &result {
-        if let Out::Ask(
+        if let core::Request::Ask(
             _,
             Ask::Effects(effects::Ask::Drop { owner: dropped, why: effects::EffectRefusal::Dependencies, .. }),
         ) = request
@@ -1056,11 +1045,15 @@ fn a_refused_deletion_holds_once_and_one_release_retries_it() {
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("cleanup hold account") };
     assert!(words.starts_with(b"cleanup: delete branch"));
-    r.step_core(jig_domain_core::Event::Tasks(tasks::Event::Release {
-        reply_to: ReplyTo::new(Token::new(998)),
-        by: tasks::Party::Person(1),
-        operation: tasks::Release { task: r.task, again: None, message: None },
-    }));
+    drop(crate::tests::drive_task(
+        &mut r.domain,
+        &r.env,
+        tasks::Event::Release {
+            reply_to: ReplyTo::new(Token::new(998)),
+            by: tasks::Party::Person(1),
+            operation: tasks::Release { task: r.task, again: None, message: None },
+        },
+    ));
     r.refuse_deletion = false;
     r.forward(D::None);
     r.forward(D::Delete { member: 0 });

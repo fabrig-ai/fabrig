@@ -510,7 +510,7 @@ fn ask_question(
         2035,
         engine::Tool::Message { target: parent.task, form: engine::MessageForm::Question, words },
     );
-    let Some(engine::CallAnswer::Sent { message: question }) = driver.answered(2035).cloned() else {
+    let Some(engine::CallAnswer::Sent { message: question, deferred: false }) = driver.answered(2035).cloned() else {
         panic!("numbered question committed")
     };
     (driver, parent, question, asker)
@@ -533,7 +533,9 @@ fn a_person_answers_a_question_its_task_has_already_read() {
     assert!(
         messages_to(&driver, &parent).iter().any(|(number, words)| *number == question && words.as_ref() == b"ship?")
     );
-    assert!(matches!(driver.answered(2035), Some(engine::CallAnswer::Sent { message }) if *message == question));
+    assert!(
+        matches!(driver.answered(2035), Some(engine::CallAnswer::Sent { message, deferred: false }) if *message == question)
+    );
     driver.send(protocol::turn(Token::new(7), parent.task, parent.attempt, 1, 1, Some(question), b"read question"));
     driver.settle();
     assert!(!live(&driver, parent.task).inbox.iter().any(|word| word.number == question));

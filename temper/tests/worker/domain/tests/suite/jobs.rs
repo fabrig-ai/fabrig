@@ -50,7 +50,7 @@ fn pre_merge_trees_deliver_their_tree_with_the_real_parents() {
     use temper_worker_domain_world::whole::merge;
     let report = merge::run(11, merge::Case::PreMergeTrees).expect("supplied trees deliver");
     assert_eq!(report.pushes, 1);
-    assert_eq!(report.tree[b"code".as_slice()], b"original\n");
+    assert_eq!(report.tree[b"code".as_slice()], b"replayed\n");
     assert_eq!(report.tree[b"left-only".as_slice()], b"left\n");
     assert_eq!(report.tree[b"right-only".as_slice()], b"right\n");
 }

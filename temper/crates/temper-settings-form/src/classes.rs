@@ -4,7 +4,7 @@ use alloc::boxed::Box;
 use skein_json::writer::Encoder;
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as w;
-use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Refusal, Subject};
+use temper_protocol_reaches::{Act, Class, Classes, Item, Kind, PathSet, Refusal, Subject};
 
 pub(super) fn read(d: &Decoder<'_>, at: u32) -> Result<w::ProjectClasses, Error> {
     let fields = d.object(at, &[b"items", b"sets"])?;
@@ -39,7 +39,7 @@ pub(super) fn read(d: &Decoder<'_>, at: u32) -> Result<w::ProjectClasses, Error>
 }
 
 fn item(d: &Decoder<'_>, at: u32) -> Result<Item, Error> {
-    let fields = d.object(at, &[b"kind", b"set", b"words", b"class"])?;
+    let fields = d.object(at, &[b"kind", b"set", b"words", b"class", b"act"])?;
     let subject = match (optional(&fields, b"kind"), optional(&fields, b"set")) {
         (Some(at), None) => {
             let word = match d.string(at) {
@@ -66,7 +66,15 @@ fn item(d: &Decoder<'_>, at: u32) -> Result<Item, Error> {
         b"ask-away" => Class::AskAway,
         _ => return Err(error(b"class", b"decide, ask or ask-away required")),
     };
-    Ok(Item { subject, words, class })
+    let act = match optional(&fields, b"act") {
+        Some(at) => match d.string(at) {
+            Ok(b"repair") => Some(Act::Repair),
+            Ok(_) => return Err(error(b"act", b"repair required")),
+            Err(why) => return Err(why.at(b"act")),
+        },
+        None => None,
+    };
+    Ok(Item { subject, words, class, act })
 }
 
 fn number(d: &Decoder<'_>, at: u32, name: &[u8]) -> Result<u8, Error> {
@@ -113,6 +121,8 @@ fn refusal(why: Refusal) -> Error {
         Refusal::Words { .. } => error(b"items.words", b"at most 120 bytes"),
         Refusal::NoSet { .. } => error(b"items.set", b"must name a set in this table"),
         Refusal::Twice { .. } => error(b"items.words", b"only one item without words per kind or set"),
+        Refusal::ActSubject { .. } => error(b"items.act", b"repair requires a findings item"),
+        Refusal::ActTwice { .. } => error(b"items.act", b"only one item per act"),
         Refusal::Number { .. } => error(b"sets.number", b"distinct numbers from 1 to 6 required"),
         Refusal::Name { .. } => error(b"sets.name", b"from 1 to 40 bytes required"),
         Refusal::Patterns { .. } => error(b"sets.patterns", b"from 1 to 6 patterns required"),
@@ -151,6 +161,12 @@ pub(super) fn render(value: &w::ProjectClasses, out: &mut Encoder) -> bool {
             Class::AskAway => b"ask-away",
             Class::Wait => unreachable!("checked table has no wait item"),
         });
+        if let Some(act) = item.act {
+            out.key(b"act");
+            out.string(match act {
+                Act::Repair => b"repair",
+            });
+        }
         out.object_end();
     }
     out.array_end();

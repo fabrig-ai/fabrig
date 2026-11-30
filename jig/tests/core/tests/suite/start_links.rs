@@ -1,79 +1,46 @@
 //! Starts retain durable diagnostic answers (jig/docs/design/domain/engine/restart.md).
-use jig_core_world::fixtures;
-use jig_core_world::fixtures::phase;
-use jig_core_world::world::Setup;
-use jig_core_world::world::World;
-use jig_core_world::world::fixture;
-use jig_domain_core::{
-    self as core,
-    start::{Action, Phase},
+
+use jig_core_kit::fixtures::start::{Exchange, Start};
+use jig_core_world::{
+    fixtures,
+    world::{Setup, World, fixture},
 };
+use jig_domain_core::test_access;
+use jig_domain_core::{self as core, engine::Engine, start::Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 const SEED: u64 = 2901;
 
-struct Harness {
-    core: core::Core,
-    env: Env<core::Limits>,
-    out: Queue<core::Request>,
+fn stored(world: &World) -> Start {
+    let (config, limits) = fixture(SEED, false);
+    let engine = jig_test_profile::new_engine(config.core, &limits.core).expect("configured engine");
+    restored(engine, world, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core })
 }
 
-impl Harness {
-    fn stored(world: &World) -> Self {
-        let (config, limits) = fixture(SEED, false);
-        let core = jig_test_profile::new_core(config.core, &limits.core).expect("configured core");
-        Self::stored_with(world, core, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core })
-    }
-
-    fn stored_with(world: &World, core: core::Core, env: Env<core::Limits>) -> Self {
-        let mut h = Self { core, env, out: Queue::uncapped() };
-        restore_rows(&mut h.core, world, &h.env);
-        h
-    }
-
-    fn record(&mut self, record: core::Record) {
-        assert_ne!(self.core.restore(&self.env, record), core::Restore::Refused);
-        assert_eq!(self.core.start_failure(), None);
-    }
-
-    fn link(&mut self) -> Action {
-        link(&mut self.core, &self.env, &mut self.out)
-    }
-
-    fn open(&mut self, action: Action) {
-        crate::first_support::open(&mut self.core, &self.env, &mut self.out, action);
-    }
-}
-
-fn restore_rows(core: &mut core::Core, world: &World, env: &Env<core::Limits>) {
-    phase(&core.start_begin(false, env.wall), Phase::LoadCore);
+pub(super) fn restored(engine: Engine, world: &World, env: Env<core::Limits>) -> Start {
+    let mut start = Start::new(engine, env, false);
     for range in core::RestoreRange::LIVE {
         for (key, record) in &world.store.rows {
             if let root::Key::Core(key) = key
                 && range.admits(key)
             {
                 let root::Record::Core(record) = record else { panic!("jig live row") };
-                assert_ne!(core.restore(env, record.clone()), core::Restore::Refused);
-                assert_eq!(core.start_failure(), None);
+                start.record(record.clone());
+                assert!(start.next.is_some(), "stored row is kept");
+                assert_eq!(start.engine.core().start_failure(), None);
             }
         }
     }
+    start
 }
 
-fn link(core: &mut core::Core, env: &Env<core::Limits>, out: &mut Queue<core::Request>) -> Action {
-    phase(&core.start_done(env, Phase::LoadCore, out), Phase::LoadInbox);
-    let _census = core.census(&env.limits);
-    let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
-        let next = Phase::RestoreConnector { connector };
-        phase(&core.start_done(env, previous, out), next);
-        previous = next;
-    }
-    phase(&core.start_done(env, previous, out), Phase::Link);
-    core.start_done(env, Phase::Link, out)
+fn linked(start: &mut Start) {
+    start.link();
+    assert!(matches!(start.next, Some(Exchange::Commit(_))) || start.phases.last() == Some(&Some(Phase::Sweep)));
 }
 
 #[test]
@@ -83,16 +50,19 @@ fn unknown_introduction_target_replays_its_original_diagnostic_after_start_link(
     world.delegate();
     world.tool_call(b"introduce", br#"{"left":2,"right":18446744073709551615}"#, true);
     let key = world.call_key(2);
-    let original = world.domain.core_mut().call_record(key).expect("durable diagnostic");
+    let original = domain_test::core_mut(&mut world.domain).call_record(key).expect("durable diagnostic");
     assert!(matches!(&original.part, core::CallPart::MessageRefused(problem)
         if problem.task == Some(u64::MAX) && problem.why == tasks::Refusal::Unknown));
     let answer = world.host_answers.last().expect("rendered diagnostic").1.answer.clone();
     assert_eq!(original.settled.as_ref().expect("retained rendering").answer, answer);
-    let mut h = Harness::stored(&world);
-    assert!(matches!(h.link(), Action::Step(Phase::Sweep) | Action::Commit(_)));
-    assert_eq!(h.core.call_record(key), Some(original.clone()));
-    assert!(matches!(h.core.replay_call(key), Some(core::CallReplay::Core(part)) if part == original.part));
-    assert_eq!(h.core.call_record(key).expect("replayed record").settled.expect("same rendering").answer, answer);
+    let mut h = stored(&world);
+    linked(&mut h);
+    assert_eq!(h.engine.core().call_record(key), Some(original.clone()));
+    assert!(matches!(h.engine.core().replay_call(key), Some(core::CallReplay::Core(part)) if part == original.part));
+    assert_eq!(
+        h.engine.core().call_record(key).expect("replayed record").settled.expect("same rendering").answer,
+        answer
+    );
 }
 
 #[test]
@@ -111,11 +81,12 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
         panic!("malformed Create has a permanent refusal: {:?}", world.people_answers.last());
     };
     let original = original.clone();
-    let mut h = Harness::stored(&world);
-    let action = h.link();
-    h.open(action);
+    let mut h = stored(&world);
+    linked(&mut h);
+    h.open();
     let (stored, outcome) = h
-        .core
+        .engine
+        .core()
         .people
         .next_answer(Some(people::RequestKey { person: 1, key: [90; 16] }))
         .expect("retained malformed Create");
@@ -123,7 +94,7 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
     assert_eq!(*outcome, original);
     let mut out = Queue::uncapped();
     people::step(
-        &mut h.core.people,
+        &mut test_access::core_mut(&mut h.engine).people,
         &h.env.with(h.env.limits.people),
         people::Event::Act {
             act: Box::new({
@@ -153,8 +124,8 @@ fn retained_malformed_create_keeps_and_replays_the_original_refusal() {
 #[test]
 fn recurring_lifetime_count_past_live_capacity_survives_start_link() {
     let world = World::new(Setup { seed: SEED, ..Setup::default() });
-    let mut h = Harness::stored(&world);
-    let task = h.core.tasks.task(1).expect("standing root");
+    let mut h = stored(&world);
+    let task = h.engine.core().tasks.task(1).expect("standing root");
     let parent = task.funder;
     let funder = tasks::Funder::Recurring { project: 1, task: 1, period: 1 };
     let made = h.env.limits.tasks.tasks.checked_add(1).expect("small live capacity");
@@ -166,17 +137,17 @@ fn recurring_lifetime_count_past_live_capacity_survives_start_link() {
         made,
         closed: false,
     })));
-    assert!(matches!(h.link(), Action::Step(Phase::Sweep) | Action::Commit(_)));
-    assert_eq!(h.core.tasks.funding(funder).expect("retained recurring funding").made, made);
+    linked(&mut h);
+    assert_eq!(h.engine.core().tasks.funding(funder).expect("retained recurring funding").made, made);
 }
 
 /// Restore the direct core through durable Wires before testing runtime inputs.
-pub(super) fn reopen(core: &mut core::Core, world: &World, env: &Env<core::Limits>) {
-    restore_rows(core, world, env);
-    let mut out = Queue::uncapped();
-    let action = link(core, env, &mut out);
-    crate::first_support::open(core, env, &mut out, action);
-    assert!(core.start_opened());
+pub(super) fn reopen(engine: Engine, world: &World, env: &Env<core::Limits>) -> Engine {
+    let mut start = restored(engine, world, Env { now: env.now, wall: env.wall, limits: env.limits });
+    linked(&mut start);
+    start.open();
+    assert!(start.engine.core().start_opened());
+    start.engine
 }
 
 #[test]

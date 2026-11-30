@@ -157,6 +157,7 @@ pub struct World {
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
+    pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
@@ -315,6 +316,7 @@ pub struct StoryLimits {
     pub forge_calls: Option<u32>,
     pub forge_rate: Option<u32>,
     pub forge_rows: Option<u32>,
+    pub decided_per_project: Option<u32>,
     pub forge_resources: Option<u32>,
     pub forge_repositories: Option<u32>,
     pub forge_resources_per_task: Option<u32>,
@@ -1570,6 +1572,9 @@ impl World {
             if let Some(rows) = timing.forge_rows {
                 limits.forge.client.rows = rows;
             }
+            if let Some(rows) = timing.decided_per_project {
+                limits.forge.decided_per_project = rows;
+            }
             if let Some(resources) = timing.forge_resources {
                 limits.forge.client.resources = resources;
             }
@@ -1939,6 +1944,7 @@ impl World {
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
+            finding_reads: Vec::new(),
             copy_reads: Vec::new(),
             documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
@@ -3365,6 +3371,9 @@ impl World {
                             | engine::ForgeReadAnswer::DocumentsShow(_)
                             | engine::ForgeReadAnswer::DocumentsVersions(_)),
                     } => self.documents_reads.push((reply, answer)),
+                    Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(finding), .. } => {
+                        self.finding_reads.push(finding);
+                    }
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }
@@ -3642,7 +3651,7 @@ impl World {
             panic!("live producer")
         };
         let tasks::Party::Task(target) = row.requester else { panic!("producer's change") };
-        let engine::CallAnswer::Sent { message } = self.scripted_call(
+        let engine::CallAnswer::Sent { message, deferred: false } = self.scripted_call(
             producer,
             number,
             engine::Tool::Message { target, form: engine::MessageForm::Question, words: words.into() },
@@ -4242,7 +4251,11 @@ impl World {
     }
 
     pub fn adopt(&mut self) {
-        self.adopt_with_checks(true, Box::new([]));
+        self.adopt_in(1);
+    }
+
+    pub fn adopt_in(&mut self, project: u32) {
+        self.adopt_landing_with_checks(project, b"main", b"temper/", true, Box::new([]));
     }
 
     pub fn sign_in(&mut self) {
@@ -4272,28 +4285,28 @@ impl World {
                 raw::Answer::Branch(raw::Created::Created)
             );
         }
-        self.adopt_landing_with_checks(landing, b"temper/", true, Box::new([]));
+        self.adopt_landing_with_checks(1, landing, b"temper/", true, Box::new([]));
     }
 
     pub fn adopt_with_checks(&mut self, ci: bool, checks: Box<[u32]>) {
-        self.adopt_landing_with_checks(b"main", b"temper/", ci, checks);
+        self.adopt_landing_with_checks(1, b"main", b"temper/", ci, checks);
     }
 
     pub fn adopt_with_prefix(&mut self, prefix: &[u8]) {
-        self.adopt_landing_with_checks(b"main", prefix, true, Box::new([]));
+        self.adopt_landing_with_checks(1, b"main", prefix, true, Box::new([]));
     }
 
-    fn adopt_landing_with_checks(&mut self, landing: &[u8], prefix: &[u8], ci: bool, checks: Box<[u32]>) {
+    fn adopt_landing_with_checks(&mut self, project: u32, landing: &[u8], prefix: &[u8], ci: bool, checks: Box<[u32]>) {
         self.sign_in();
         self.send(engine::Event::Party(engine::PartyInput::Application {
-            scope: jig_domain_people::ApplicationScope::Project(1),
+            scope: jig_domain_people::ApplicationScope::Project(project),
             reply_to: ReplyTo::new(Token::new(91)),
             sign_in: self.signed_in.expect("signed in"),
             key: [91; 16],
             digest: [5; 32],
             carried: None,
             request: engine::Application::Forge(forge_top::Ask::Adopt(forge_top::Adoption {
-                project: 1,
+                project,
                 home: true,
                 forge: forge_world::REPO.forge,
                 host: Box::from(&b"forge.example"[..]),

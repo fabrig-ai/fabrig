@@ -5,44 +5,38 @@
 )]
 use super::*;
 use alloc::vec::Vec;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Queue, Wall};
 
 fn fixture(role: Option<Role>, known: bool) -> (Domain, Env<Limits>) {
     let (mut domain, env) = crate::tests::resume_fixture::root();
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
     let mut holdings = List::with_capacity(2);
     if let Some(role) = role {
         holdings.push(people::Holding { person: 1, role }).unwrap();
     }
     // A second maintainer keeps a one-person approval possible even when the watcher has no account.
     holdings.push(people::Holding { person: 2, role: Role::Maintainer }).unwrap();
-    for record in [
-        people::Stored::Person {
-            number: 1,
-            identity: people::Identity {
-                key: forge::user_key(if known { 1 } else { 3 }, 7),
-                login: Box::new([]),
-                name: Box::new([]),
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            people::Stored::Person {
+                number: 1,
+                identity: people::Identity {
+                    key: forge::user_key(if known { 1 } else { 3 }, 7),
+                    login: Box::new([]),
+                    name: Box::new([]),
+                },
             },
-        },
-        people::Stored::Person {
-            number: 2,
-            identity: people::Identity { key: forge::user_key(1, 8), login: Box::new([]), name: Box::new([]) },
-        },
-        people::Stored::Roles { project: 1, holdings: holdings.into_boxed() },
-    ] {
-        people::step(
-            &mut domain.engine.core_mut().people,
-            &env.with(env.limits.people),
-            people::Event::Restore { record },
-            &mut Queue::uncapped(),
-        );
-    }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+            people::Stored::Person {
+                number: 2,
+                identity: people::Identity { key: forge::user_key(1, 8), login: Box::new([]), name: Box::new([]) },
+            },
+            people::Stored::Roles { project: 1, holdings: holdings.into_boxed() },
+        ],
+        None,
+    );
     (domain, env)
 }
 
@@ -130,7 +124,10 @@ fn a_watcher_sees_the_waits_of_their_role_and_whether_their_review_counts() {
             &records,
         );
         let (mut people, _) = fixture(Some(Maintainer), true);
-        ::core::mem::swap(&mut domain.engine.core_mut().people, &mut people.engine.core_mut().people);
+        ::core::mem::swap(
+            &mut test_access::core_mut(&mut domain.engine).people,
+            &mut test_access::core_mut(&mut people.engine).people,
+        );
         let mut wait = wait(Box::new([approval(1, 1, false)]));
         wait.task = child_task;
         let expected = match tracked {
@@ -228,14 +225,15 @@ pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> (Dom
     env.limits.people.people = 32;
     env.limits.people.holdings = 32;
     env.limits.people.identity_bytes = 128;
-    domain.engine.core_mut().people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
+    test_access::core_mut(&mut domain.engine).people =
+        people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    test_access::core_mut(&mut domain.engine).people.start_restore(env.wall);
     let mut holdings = List::uncapped();
     let mut out = Queue::uncapped();
     for &(person, role, account, name, login) in members {
         holdings.push(people::Holding { person, role }).unwrap();
         people::step(
-            &mut domain.engine.core_mut().people,
+            &mut test_access::core_mut(&mut domain.engine).people,
             &env.with(env.limits.people),
             people::Event::Restore {
                 record: people::Stored::Person {
@@ -251,14 +249,14 @@ pub(crate) fn members_fixture(members: &[(u64, Role, bool, &str, &str)]) -> (Dom
         );
     }
     people::step(
-        &mut domain.engine.core_mut().people,
+        &mut test_access::core_mut(&mut domain.engine).people,
         &env.with(env.limits.people),
         people::Event::Restore { record: people::Stored::Roles { project: 1, holdings: holdings.into_boxed() } },
         &mut out,
     );
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+    assert!(test_access::core_mut(&mut domain.engine).people.start_link());
+    test_access::core_mut(&mut domain.engine).people.start_sweep();
+    assert!(test_access::core_mut(&mut domain.engine).people.start_complete(&env.with(env.limits.people)));
     (domain, env)
 }
 

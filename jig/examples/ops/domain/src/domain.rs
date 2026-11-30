@@ -1,15 +1,15 @@
 //! Copy this entry-point shape. Every child hand-off belongs to the admitted
 //! decision, and its synchronous route finishes before the next entrance
 //! (domain/root.md, 3–4; skein's `programming-model.md`, 7.2).
-use crate::{Event, Limits, Output, Record, Released, Store, Write};
+use crate::{Event, Limits, Output, Released, Store, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit, Engine, In, store as engine_store};
+use jig_domain_core::engine::{Admit, Engine, application, store as engine_store};
 use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
-use skein_lib::{Decision, Env, Journal, Map, Queue, Token, length::len_u64};
+use skein_lib::{Decision, Env, Journal, Map, Queue, Time, Token, Wall, length::len_u64};
 
 /// Configuration is handed to the child that owns each value.
 #[derive(Clone, Debug)]
@@ -56,11 +56,17 @@ pub(crate) enum StartState {
 pub struct Domain {
     pub(crate) deployment: [u8; 16],
     pub(crate) engine: Engine,
+    engine_now: Time,
+    engine_wall: Wall,
+    pub(crate) stopping: bool,
+    pub(crate) settling: bool,
     pub(crate) observability: observability::Domain,
     pub(crate) infrastructure: infrastructure::Domain,
     pub(crate) journal: Journal<Write, Output>,
     pub(crate) charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
     pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
+    pub(crate) charter_bytes: u64,
+    #[cfg(test)]
     pub(crate) charter_room: jig_protocol_charter::Room,
     pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
     pub(crate) staged_calls: Map<Token, (Box<[u8]>, crate::CallBody)>,
@@ -84,7 +90,7 @@ impl Domain {
     /// # Errors
     /// The charter does not fit the hub, or the engine refuses its worker
     /// membership or connector declarations.
-    pub fn new(config: Config, limits: &Limits) -> Result<Self, StartProblem> {
+    pub fn new(mut config: Config, limits: &Limits) -> Result<Self, StartProblem> {
         let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.core, limits.charter_bytes);
         for endpoint in &config.charter_endpoints {
             charter_room.endpoint(&endpoint.name);
@@ -131,6 +137,9 @@ impl Domain {
         assert!(tool_bytes <= limits.charter_bytes, "configured tools fit the charter byte bound");
         let deployment = config.core.deployment;
         let declarations = crate::translate::declarations(config.backend, limits);
+        #[cfg(test)]
+        let room_for_test = charter_room.clone();
+        config.core.charter_room = Some(charter_room.into_sizing());
         let engine = match Engine::new(config.core, &declarations, &limits.core) {
             Ok(engine) => engine,
             Err(problem) => return Err(StartProblem::Core(problem)),
@@ -150,12 +159,18 @@ impl Domain {
         Ok(Self {
             deployment,
             engine,
+            engine_now: Time::ZERO,
+            engine_wall: Wall::EPOCH,
+            stopping: false,
+            settling: false,
             observability,
             infrastructure,
             journal: Journal::uncapped(limits.release, 0),
             charter_endpoints: config.charter_endpoints,
             tools: config.tools,
-            charter_room,
+            charter_bytes: limits.charter_bytes,
+            #[cfg(test)]
+            charter_room: room_for_test,
             read_calls: Map::uncapped(),
             staged_calls: Map::uncapped(),
             next_token: 1,
@@ -200,7 +215,7 @@ impl Domain {
     /// Decisions open only when the core's cold-start script says so.
     #[must_use]
     pub fn ready(&self) -> bool {
-        self.start == StartState::Reported(None) && !self.journal.stopped() && !self.engine.core().stopping()
+        self.start == StartState::Reported(None) && !self.journal.stopped() && !self.stopping
     }
 
     /// The iterate adapter may park once the journal and immediate work settle.
@@ -208,18 +223,45 @@ impl Domain {
     pub fn quiescent(&self) -> bool {
         self.journal.idle()
             && (!self.ready()
-                || (engine::due(
-                    &self.engine,
-                    self.engine.core().inspection_now(),
-                    self.engine.core().inspection_wall(),
-                    Admit::All,
-                ) != Some(core::Timer::Activate)
-                    && engine::idle(&self.engine)))
+                || (core::due(&self.engine, self.engine_now, self.engine_wall, Admit::All)
+                    != Some(core::Timer::Activate)
+                    && core::idle(&self.engine)))
     }
 
     /// Reclaim child-retired slots after an iteration.
     pub fn reclaim(&mut self) {
-        self.engine.core_mut().reclaim();
+        core::reclaim(&mut self.engine);
+    }
+
+    pub(crate) fn engine_at(&mut self, env: &Env<Limits>) -> &mut Engine {
+        self.engine_now = env.now;
+        self.engine_wall = env.wall;
+        &mut self.engine
+    }
+
+    pub(crate) fn step_engine(&mut self, env: &Env<Limits>, input: core::Event, out: &mut Queue<core::Request>) {
+        match &input {
+            core::Event::Application(application::In::Stopping) => self.stopping = true,
+            core::Event::Application(application::In::Settling) => self.settling = true,
+            core::Event::Application(
+                application::In::Act { .. }
+                | application::In::Charters(_)
+                | application::In::MoveRecipes { .. }
+                | application::In::StartRecurring { .. }
+                | application::In::PersonTask { .. }
+                | application::In::Period { .. }
+                | application::In::Index { .. }
+                | application::In::Recall { .. },
+            )
+            | core::Event::Account(_)
+            | core::Event::Connector(..)
+            | core::Event::Host(..)
+            | core::Event::Hosting(_)
+            | core::Event::Party(_)
+            | core::Event::Resume(_)
+            | core::Event::Store(_) => {}
+        }
+        core::step(self.engine_at(env), &env.with(env.limits.core), input, out);
     }
 
     pub(crate) fn token(&mut self) -> Token {
@@ -233,10 +275,7 @@ impl Domain {
 #[derive(Debug)]
 pub(crate) enum Work {
     Event(Event),
-    #[cfg(test)]
-    CoreForTest(crate::test_support::CoreEvent),
-    Engine(In),
-    ResumeFleet,
+    Engine(core::Event),
     Finish,
     Infrastructure(infrastructure::Event),
     Observability(observability::Event),
@@ -250,22 +289,14 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             // The engine keeps the report if it has not adopted its runs yet.
             if !domain.journal.stopped() {
                 let mut filled = Queue::uncapped();
-                engine::step(
-                    &mut domain.engine,
-                    &env.with(env.limits.core),
-                    In::Store(engine_store::In::Fill { bytes: fill }),
-                    &mut filled,
-                );
+                domain.step_engine(env, core::Event::Store(engine_store::In::Fill { bytes: fill }), &mut filled);
                 assert!(filled.is_empty(), "fill reports make no requests");
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
-        #[cfg(test)]
-        Event::CoreForTest(event) => decide(domain, env, Work::CoreForTest(event)),
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
-        | Event::ConnectorRead { .. }
         | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Party(_)
@@ -291,13 +322,9 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let mut decision = domain.journal.decide();
     domain.wrote = false;
-    let finish_only = match &first {
-        Work::Finish => true,
-        #[cfg(test)]
-        Work::CoreForTest(_) => false,
-        Work::Event(_) | Work::Engine(_) | Work::ResumeFleet | Work::Infrastructure(_) | Work::Observability(_) => {
-            false
-        }
+    let stopping_finish = match &first {
+        Work::Finish => domain.stopping,
+        Work::Event(_) | Work::Engine(_) | Work::Infrastructure(_) | Work::Observability(_) => false,
     };
     let mut work = Queue::uncapped();
     work.push(first);
@@ -310,9 +337,8 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
                     break;
                 }
                 // Coalesce projections only after ordinary hand-offs quiesce.
-                let requests = core::finish_decision(domain.engine.core_mut(), &env.with(env.limits.core));
                 let mut out = Queue::uncapped();
-                engine::append(&mut domain.engine, &env.with(env.limits.core), requests, &mut out);
+                core::finish(&mut domain.engine, &env.with(env.limits.core), &mut out);
                 crate::route::engine_out(domain, env, &mut decision, out, &mut work);
                 let Some(next) = work.pop() else { break };
                 next
@@ -327,12 +353,12 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let decision_work_finished = work.is_empty();
     assert!(decision_work_finished, "decision_work_finished: complete synchronous route");
-    if finish_only {
-        assert!(!domain.wrote && !domain.engine.core().counters.dirty(), "stopping continuation makes no commit");
+    let mut out = Queue::uncapped();
+    core::seal(&mut domain.engine, domain.wrote, &mut out);
+    if stopping_finish {
+        assert!(!domain.wrote && out.is_empty(), "stopping continuation makes no commit");
     }
-    if let Some(header) = domain.engine.core_mut().decision_header(domain.wrote) {
-        write(domain, &mut decision, Write::Save(Record::Core(header)));
-    }
+    crate::route::engine_out(domain, env, &mut decision, out, &mut work);
     domain.journal.accept(decision);
     if let Some(commits) = domain.restored_commits.take() {
         domain.journal.restore_numbering(commits);
@@ -375,25 +401,30 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
             out.push(output);
         }
     }
-    if domain.engine.core().stopping() {
-        if !engine::idle(&domain.engine) {
+    if domain.stopping {
+        if !core::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
     }
     if domain.journal.idle() && domain.ready() {
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
-        if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
-            decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
-        } else if !engine::idle(&domain.engine) || timers_due(domain, env) {
-            decide(domain, env, Work::ResumeFleet);
+        let timer = core::due(&domain.engine, env.now, env.wall, admit);
+        if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
+            decide(domain, env, Work::Event(Event::Timer(timer)));
+        } else if !core::idle(&domain.engine) {
+            // Other timers have their own delivery pass. Keep ready resumption here
+            // even when such a timer masks Advance in the engine's query.
+            decide(domain, env, Work::Event(Event::Timer(core::Timer::Advance)));
+        } else if timers_due(domain, env) {
+            decide(domain, env, Work::Finish);
         }
     }
 }
 
 fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
     for due in [
-        engine::next_deadline(&domain.engine, env.now, env.wall, Admit::All),
+        core::next_deadline(&domain.engine, env.now, env.wall, Admit::All),
         observability::next_deadline(&domain.observability),
         infrastructure::next_deadline(&domain.infrastructure),
     ] {

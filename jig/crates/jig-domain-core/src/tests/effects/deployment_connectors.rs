@@ -1,5 +1,6 @@
 //! Configured deployment connector references are supplied independently of their
 //! owners' values (`client/domain/pages.md`, 7; `client/domain/root.md`, 6).
+use crate::engine::{Peer, Request};
 use crate::{documents::Deployment, tests::*};
 use jig_domain_link::{EndpointBound, Hello, Login, LoginState, SourceFailure, SourceName};
 
@@ -231,11 +232,11 @@ fn a_refused_hello_shows_its_agent_shortfall() {
 fn waiting_account() -> (Core, Limits) {
     let (mut core, limits) = source(&[1], 2);
     let env = Env { now: Time::from_nanos(100_000_000_000), wall: Wall::from_nanos(1_000_000_000_000), limits };
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Want)));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Want)));
     drop(step(
         &mut core,
         &env,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Failed {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Failed {
             account: 1,
             failure: accounts::Failure::Later { after: Some(Duration::from_secs(30)) },
         })),
@@ -297,13 +298,13 @@ fn program_facts() -> (Core, Env<Limits>) {
             held: None,
         },
     ] {
-        drop(step(&mut core, &env, Event::Account(accounts::Event::Restore { record })));
+        drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Restore { record })));
     }
-    drop(step(&mut core, &env, Event::Account(accounts::Event::Want)));
+    drop(step(&mut core, &env, CoreEvent::Account(accounts::Event::Want)));
     drop(step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Hello {
+        CoreEvent::Fleet(fleet::Event::Hello {
             channel: Token::new(17),
             worker: 0,
             hello: Hello {
@@ -328,21 +329,19 @@ fn census_reports_replace_the_deployment_and_deliver_each_to_its_watcher() {
     let first = watch_outputs(
         &mut core,
         &limits,
-        Event::Party(crate::engine::party::In::Watch {
+        CoreEvent::Party(crate::engine::party::In::Watch {
             watcher,
             sign_in: 10,
             subject: Watched::Deployment,
             window: window(),
         }),
     );
-    let Request::Held(held) = &first[0] else { panic!("held deployment") };
-    let Held::Party(crate::engine::party::Out::Delivery { document, .. }) = held.as_ref() else {
-        panic!("deployment delivery")
-    };
+    let Output::Port(Request::Held(held)) = &first[0] else { panic!("held deployment") };
+    let Peer::Party(crate::engine::party::Out::Delivery { document, .. }) = held else { panic!("deployment delivery") };
     let Document::Deployment(value) = document.as_ref() else { panic!("deployment") };
     assert_eq!(value.census, None);
     for commit in [12, 13] {
-        drop(watch_outputs(&mut core, &limits, Event::Party(crate::engine::party::In::Delivered { watcher })));
+        drop(watch_outputs(&mut core, &limits, CoreEvent::Party(crate::engine::party::In::Delivered { watcher })));
         let mut heads = List::with_capacity(1);
         heads.push(CensusHead { head: Some(3), rows: 5 }).unwrap();
         let mut keyspaces = List::with_capacity(1);
@@ -364,8 +363,8 @@ fn census_reports_replace_the_deployment_and_deliver_each_to_its_watcher() {
         assert_eq!(deployment(&core, &limits).census, Some(census.clone()));
         let changed = finish_watch_outputs(&mut core, &limits);
         assert_eq!(changed.len(), 1, "each report marks the deployment");
-        let Request::Held(held) = &changed[0] else { panic!("held deployment") };
-        let Held::Party(crate::engine::party::Out::Delivery { watcher: delivered, document }) = held.as_ref() else {
+        let Output::Port(Request::Held(held)) = &changed[0] else { panic!("held deployment") };
+        let Peer::Party(crate::engine::party::Out::Delivery { watcher: delivered, document }) = held else {
             panic!("deployment delivery")
         };
         assert_eq!(*delivered, watcher);
@@ -378,7 +377,7 @@ fn program_inventory(core: &mut Core, env: &Env<Limits>, state: LoginState) {
     drop(step(
         core,
         env,
-        Event::Fleet(fleet::Event::Logins {
+        CoreEvent::Fleet(fleet::Event::Logins {
             channel: Token::new(17),
             logins: Box::new([Login { name: SourceName::new(b"personal").expect("source"), state, email: None }]),
         }),
@@ -387,7 +386,7 @@ fn program_inventory(core: &mut Core, env: &Env<Limits>, state: LoginState) {
 #[test]
 fn lost_host_facts_keep_the_configured_name() {
     let (mut core, env) = program_facts();
-    drop(step(&mut core, &env, Event::Fleet(fleet::Event::Lost { channel: Token::new(17) })));
+    drop(step(&mut core, &env, CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(17) })));
     let value = deployment(&core, &env.limits);
     assert_eq!(value.hosts.get(0).expect("lost host").name.as_deref(), Some(b"alpha".as_slice()));
 }
@@ -469,7 +468,7 @@ fn a_hellos_reason_reaches_the_held_refusal() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Fleet(fleet::Event::Hello {
+        CoreEvent::Fleet(fleet::Event::Hello {
             worker: 0,
             channel,
             hello: Hello {
@@ -484,11 +483,8 @@ fn a_hellos_reason_reaches_the_held_refusal() {
             },
         }),
     );
-    let Some(Request::Held(held)) = out.pop() else {
+    let Some(Output::Host(HostWork::Refuse { channel: refused, hello })) = out.pop() else {
         panic!("held hello refusal");
-    };
-    let Held::Refuse { channel: refused, hello } = *held else {
-        panic!("hello refusal");
     };
     assert_eq!(refused, channel);
     assert_eq!(hello, expected);

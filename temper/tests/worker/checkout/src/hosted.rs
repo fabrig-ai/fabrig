@@ -38,6 +38,7 @@ pub fn spawn_of(command: &Command) -> Spawn {
         Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Unmerged
         | Command::UpdateIndex { .. }
@@ -238,6 +239,26 @@ fn apply_spawn(scenario: &mut Scenario, command: &Command, mut spawn: Spawn) -> 
         let metadata = local::directory(&scenario.checkout, &scenario.at);
         spawn.args = invocation::arguments_at(command, Some(&metadata), Some(&scenario.at));
         spawn.dir = Box::new([]);
+        if matches!(
+            command,
+            Command::SnapshotCheck(
+                invocation::SnapshotCheck::Stage { .. }
+                    | invocation::SnapshotCheck::Tree { .. }
+                    | invocation::SnapshotCheck::Bases { .. }
+                    | invocation::SnapshotCheck::Read { .. }
+                    | invocation::SnapshotCheck::Drops { .. }
+            )
+        ) {
+            let scratch = [metadata.as_slice(), b"/temper-scan"].concat();
+            if matches!(command, Command::SnapshotCheck(invocation::SnapshotCheck::Stage { .. })) {
+                let original = [metadata.as_slice(), b"/index"].concat();
+                let bytes = scenario.checkout.content(&original).expect("worker index").to_vec();
+                scenario.checkout.write(&scratch, &bytes);
+            }
+            let mut env = spawn.env.into_vec();
+            env.push([b"GIT_INDEX_FILE=/worker/", &scratch[..]].concat().into());
+            spawn.env = env.into();
+        }
     } else if !matches!(command, Command::Origin { .. }) {
         spawn.dir = scenario.at.clone().into();
     }

@@ -1,6 +1,8 @@
 //! Settled panels give their room to new changes (domain/forge/change/records.md, 1).
-use super::{change_row, change_start_fixture};
+
+use super::change_start_fixture;
 use crate::{Decision, Key, Record, Write, route::forge_route::start_change};
+use jig_domain_core::test_access;
 use skein_lib::{Env, Queue};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
@@ -22,7 +24,10 @@ fn a_release_room_ask_takes_a_fresh_number_unless_cleanup_is_held() {
             tasks::Phase::Closing(closing)
         };
         let mut fresh = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
-        ::core::mem::swap(&mut domain.engine.core_mut().tasks, &mut fresh.engine.core_mut().tasks);
+        ::core::mem::swap(
+            &mut test_access::core_mut(&mut domain.engine).tasks,
+            &mut test_access::core_mut(&mut fresh.engine).tasks,
+        );
         super::task_event(&mut domain, &env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(record)) });
         let mut out = Queue::uncapped();
         forge::step(
@@ -97,9 +102,7 @@ fn kept(count: u32) -> (crate::Domain, Env<crate::Limits>, Box<jig_domain_tasks:
 }
 
 fn keep(domain: &mut crate::Domain, env: &Env<crate::Limits>, number: u64, state: change::State, goal: u64) {
-    let mut row = change_row(None);
-    row.task = number;
-    row.change.task = number;
+    let mut row = super::task_change_row(number, None);
     row.repository = super::adopted(1).provider;
     row.change.state = state;
     row.ending = Some(forge::Ending::Cancelled);
@@ -250,7 +253,10 @@ fn pin_goal(
     use jig_domain_tasks as tasks;
     let mut goal = domain.engine.core().tasks.task(context.task).unwrap().clone();
     let mut fresh = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
-    ::core::mem::swap(&mut domain.engine.core_mut().tasks, &mut fresh.engine.core_mut().tasks);
+    ::core::mem::swap(
+        &mut test_access::core_mut(&mut domain.engine).tasks,
+        &mut test_access::core_mut(&mut fresh.engine).tasks,
+    );
     goal.tracked = Some(1);
     super::task_event(domain, env, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(goal.clone())) });
     let mut row = domain.forge.change(number).unwrap().clone();

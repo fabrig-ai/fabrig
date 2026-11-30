@@ -1,6 +1,7 @@
 //! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
 pub use crate::copies::Command as CopyCommand;
 pub use crate::projection::Step as Project;
+pub use crate::snapshot::{Check as SnapshotCheck, Parents as MergeParents};
 use crate::{Identity, contents, tree_merge};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Token, Writer, base64};
@@ -45,19 +46,20 @@ pub enum Command {
     SnapshotHead,
     SnapshotMerge {
         head: git::Commit,
-        second: Option<git::Commit>,
+        committed: Option<MergeParents>,
     },
     SnapshotFetch {
         remote: Box<[u8]>,
         head: git::Commit,
         merging: Option<git::Commit>,
-        second: git::Commit,
+        parents: MergeParents,
     },
     SnapshotReachable {
         head: git::Commit,
         merging: Option<git::Commit>,
-        second: git::Commit,
+        parents: MergeParents,
     },
+    SnapshotCheck(SnapshotCheck),
     SnapshotReset {
         commit: git::Commit,
     },
@@ -245,6 +247,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Origin { .. }
         | Command::CountObjects { .. }
@@ -366,6 +369,7 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::SnapshotMerge { .. } | Command::Format => b"rev-parse",
         Command::SnapshotFetch { .. } | Command::Fetch { .. } | Command::FetchCounts { .. } => b"fetch",
         Command::SnapshotReachable { .. } => b"for-each-ref",
+        Command::SnapshotCheck(check) => check.word(),
         Command::SnapshotReset { .. } => b"reset",
         Command::CountObjects { .. } => b"count-objects",
         Command::Repack { .. } => b"repack",
@@ -483,6 +487,7 @@ fn arguments_with_blobs(
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
         | Command::Origin { .. }
@@ -569,14 +574,14 @@ fn arguments_with_blobs(
                 b"+refs/tags/*:refs/temper/delivery/tags/*",
             ],
         ),
-        Command::SnapshotReachable { second, .. } => words(
+        Command::SnapshotReachable { parents, .. } => words(
             &mut out,
             &[
                 b"for-each-ref",
                 b"--count=1",
                 b"--format=%(objectname)",
                 b"--contains",
-                &hex(*second),
+                &hex(parents.second),
                 b"refs/temper/delivery/",
             ],
         ),
@@ -683,11 +688,48 @@ fn arguments_with_blobs(
         }
         Command::Unmerged => words(&mut out, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"]),
         Command::UpdateIndex { .. } => words(&mut out, &[b"update-index", b"--add", b"--remove", b"-z", b"--stdin"]),
-        Command::Add => words(&mut out, &[b"add", b"--all", b"--", b".", HIDDEN_LOG_EXCLUSION]),
+        Command::Add | Command::SnapshotCheck(SnapshotCheck::Stage { .. }) => {
+            words(&mut out, &[b"add", b"--all", b"--", b".", HIDDEN_LOG_EXCLUSION]);
+        }
         Command::DiffIndex { parent } => {
             words(&mut out, &[b"diff-index", b"--cached", b"--quiet", &hex(*parent), b"--"]);
         }
-        Command::WriteTree => push(&mut out, b"write-tree"),
+        Command::WriteTree | Command::SnapshotCheck(SnapshotCheck::Tree { .. }) => push(&mut out, b"write-tree"),
+        Command::SnapshotCheck(SnapshotCheck::Read { parents, tree, base }) => {
+            words(
+                &mut out,
+                &[b"read-tree", b"-m", b"-i", b"--aggressive", &hex(*base), &hex(*tree), &hex(parents.second)],
+            );
+        }
+        Command::SnapshotCheck(SnapshotCheck::Drops { tree, .. }) => words(
+            &mut out,
+            &[
+                b"diff-index",
+                b"--cached",
+                b"-r",
+                b"--name-only",
+                b"-z",
+                b"--no-renames",
+                b"--ignore-submodules=none",
+                b"--diff-filter=ADMT",
+                &hex(*tree),
+                b"--",
+            ],
+        ),
+        Command::SnapshotCheck(SnapshotCheck::Changed { head, tree }) => words(
+            &mut out,
+            &[
+                b"diff-tree",
+                b"--quiet",
+                b"-r",
+                b"--no-renames",
+                b"--no-ext-diff",
+                b"--ignore-submodules=none",
+                &hex(*head),
+                &hex(*tree),
+                b"--",
+            ],
+        ),
         Command::Project(step) => step.arguments(&mut out),
         Command::CommitTree { tree, parent, merging } => {
             words(&mut out, &[b"commit-tree", &hex(*tree), b"-p", &hex(*parent)]);
@@ -696,7 +738,11 @@ fn arguments_with_blobs(
             }
             words(&mut out, &[b"-F", b"-"]);
         }
-        Command::MergeBases { head, upstream } => {
+        Command::MergeBases { head, upstream }
+        | Command::SnapshotCheck(SnapshotCheck::Bases {
+            parents: MergeParents { first: head, second: upstream },
+            ..
+        }) => {
             words(&mut out, &[b"merge-base", b"--all", &hex(*head), &hex(*upstream)]);
         }
         Command::BringsList { bases, base } => {

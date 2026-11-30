@@ -1994,7 +1994,7 @@ fn stop_asking_offers_closes_and_sends_the_narrowed_change_or_person_fact() {
         assert!(fixture.root.pages().stop_asking().unwrap().busy());
         assert!(stop_sent(&stop_act(&mut fixture.root, apply)).is_empty(), "one request while out");
         let table = Classes {
-            items: Box::new([Item { subject, words: Box::default(), class: Class::Decide }]),
+            items: Box::new([Item { subject, words: Box::default(), class: Class::Decide, act: None }]),
             sets: Box::default(),
         };
         let mut items = List::with_capacity(1);

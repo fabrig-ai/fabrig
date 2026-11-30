@@ -8,7 +8,7 @@ fn public_reads_go_to_the_root_and_both_terminals_come_back_as_public() {
     let Routed::Root(event) = to_root(request) else {
         panic!("root public read");
     };
-    let root::Event::Engine(In::Party(party::In::PublicRead { read: mapped, .. })) = *event else {
+    let root::Event::Engine(core::Event::Party(party::In::PublicRead { read: mapped, .. })) = *event else {
         panic!("public read at root");
     };
     assert_eq!(mapped, read);

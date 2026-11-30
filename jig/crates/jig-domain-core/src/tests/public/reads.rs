@@ -4,10 +4,11 @@ mod fixtures;
 #[path = "reads/races.rs"]
 mod races;
 
+use crate::engine::{Peer, Request};
 use crate::{
-    Core, Event, Held, Limits, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts, PublicDocument,
-    PublicExecutor, PublicGoal, PublicIndexLimits, PublicLine, PublicPhase, PublicProject, PublicProjects, PublicRead,
-    Request, documents::Text, people, tasks,
+    Core, CoreEvent, Limits, Output, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts,
+    PublicDocument, PublicExecutor, PublicGoal, PublicIndexLimits, PublicLine, PublicPhase, PublicProject,
+    PublicProjects, PublicRead, documents::Text, people, tasks,
 };
 use fixtures::*;
 use jig_domain_contract as contract;
@@ -17,15 +18,15 @@ fn read(kind: u16, task: Option<u64>) -> PublicRead {
     PublicRead { owner: 0, version: 1, kind, project: Some(1), task }
 }
 
-fn terminal(reply: u64, answer: PublicAnswer) -> Request {
-    Request::Held(Box::new(Held::Party(crate::engine::party::Out::PublicRead {
+fn terminal(reply: u64, answer: PublicAnswer) -> Output {
+    Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::PublicRead {
         reply: ReplyTo::new(Token::new(reply)),
         answer,
     })))
 }
 
 // Requests contain linear reply handles, so compare their complete Debug records.
-fn outputs(mut out: Queue<Request>, expected: &[Request]) {
+fn outputs(mut out: Queue<Output>, expected: &[Output]) {
     assert_eq!(usize::try_from(out.len()).unwrap(), expected.len(), "complete output count: {out:?}");
     for request in expected {
         assert_eq!(format!("{:?}", out.pop().unwrap()), format!("{request:?}"));
@@ -33,51 +34,48 @@ fn outputs(mut out: Queue<Request>, expected: &[Request]) {
     assert!(out.is_empty());
 }
 
-fn start(core: &mut Core, limits: &Limits, reply: u64, read: PublicRead) -> Queue<Request> {
+fn start(core: &mut Core, limits: &Limits, reply: u64, read: PublicRead) -> Queue<Output> {
     core.start_input();
-    crate::step(
+    crate::routing::step(
         core,
         &environment(limits),
-        Event::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(reply)), read }),
+        CoreEvent::Party(crate::engine::party::In::PublicRead { reply: ReplyTo::new(Token::new(reply)), read }),
     )
 }
 
-fn wait(mut out: Queue<Request>) -> Token {
+fn wait(mut out: Queue<Output>) -> Token {
     let before = format!("{out:?}");
-    let Some(Request::Held(held)) = out.pop() else { panic!("one durability callback: {before}") };
-    let Held::Resume(resume) = *held else { panic!("durability callback: {before}") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("one durability callback: {before}") };
+    let Peer::Resume(resume) = held else { panic!("durability callback: {before}") };
     assert!(out.is_empty(), "only the callback: {before}");
     resume.0
 }
 
-fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Request> {
+fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Output> {
     let Some(read) = core.public_resumes.take(crate::engine::Resume(token)) else { return Queue::uncapped() };
-    crate::step(core, env, Event::PublicResume { read })
+    crate::routing::step(core, env, CoreEvent::PublicResume { read })
 }
 
-fn asking(mut out: Queue<Request>, read: PublicRead, public: &[u64]) -> Token {
+fn asking(mut out: Queue<Output>, read: PublicRead, public: &[u64]) -> Token {
     assert_eq!(out.len(), 1, "only the connector ask");
     let request = out.pop().unwrap();
     let before = format!("{request:?}");
-    let Request::Ask {
-        ask: crate::Ask::Connector(contract::Ask::Parts(contract::parts::Ask::Public { reply, .. })),
-        ..
-    } = request
+    let Output::Port(Request::Ask(_, contract::Ask::Parts(contract::parts::Ask::Public { reply, .. }))) = request
     else {
         panic!("{before}")
     };
     let token = reply.into_token();
-    let expected = Request::Ask {
-        connector: read.owner.checked_sub(1).unwrap(),
-        ask: crate::Ask::Connector(contract::Ask::Parts(contract::parts::Ask::Public {
+    let expected = Output::Port(Request::Ask(
+        contract::Connector(read.owner.checked_sub(1).unwrap()),
+        contract::Ask::Parts(contract::parts::Ask::Public {
             reply: ReplyTo::new(token),
             kind: read.kind,
             version: read.version,
             project: 1,
             task: read.task,
             public: Box::from(public),
-        })),
-    };
+        }),
+    ));
     assert_eq!(before, format!("{expected:?}"));
     token
 }

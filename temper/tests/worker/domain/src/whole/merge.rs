@@ -55,7 +55,8 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         let original = world.forge.branch(REMOTE, b"main").expect("initial merge base");
         world.forge.advance(REMOTE, b"topic", b".temper/hooks/pre-merge", b"checked hook\n");
         let ours = world.forge.advance(REMOTE, b"topic", b"left-only", b"left\n");
-        let theirs = world.forge.advance(REMOTE, b"main", b"right-only", b"right\n");
+        world.forge.advance(REMOTE, b"main", b"right-only", b"right\n");
+        let theirs = world.forge.advance(REMOTE, b"main", b"code", b"replayed\n");
         world.pre_merge_trees = Some(temper_worker_domain::checkout::git::Trees {
             head: translate::commit(ours),
             theirs: translate::commit(theirs),

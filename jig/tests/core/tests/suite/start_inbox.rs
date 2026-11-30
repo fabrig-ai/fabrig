@@ -1,20 +1,18 @@
 //! The inbox census builds the same projections through either start entrance.
+use jig_core_kit::fixtures::start::{Exchange, Start};
 use jig_core_world::fixtures::ask_as;
 use jig_core_world::fixtures::chat;
-use jig_core_world::fixtures::phase;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_core_world::world::fixture;
 use jig_domain_contract::ops;
-use jig_domain_core::{
-    self as core,
-    start::{Action, Phase, SweepInput},
-};
+use jig_domain_core::{self as core, start::Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use jig_test_profile::fixtures::people_member;
-use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
+use skein_lib::{Env, ReplyTo, Time, Token, Wall};
 use std::collections::BTreeMap;
 
 const SEED: u64 = 2401;
@@ -142,40 +140,33 @@ fn stored_world_with_proposal(amendment: bool) -> World {
     world
 }
 
-fn load_core(rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) -> core::Core {
-    let mut domain = jig_test_profile::new_core(configuration().core, &limits.core).expect("configured direct core");
-    let env = core_env(limits);
-    {
-        phase(&domain.start_begin(false, env.wall), Phase::LoadCore);
-    }
+fn load_core(rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) -> Start {
+    let engine = jig_test_profile::new_engine(configuration().core, &limits.core).expect("configured engine");
+    let mut start = Start::new(engine, core_env(limits), false);
     for range in core::RestoreRange::LIVE {
         for (key, record) in rows {
             if let root::Key::Core(key) = key
                 && range.admits(key)
             {
                 let root::Record::Core(record) = record else { panic!("jig live row") };
-                load_record(&mut domain, limits, record.clone());
+                start.record(record.clone());
+                assert!(start.next.is_some(), "live row is kept");
             }
         }
     }
-    {
-        phase(&domain.start_done(&core_env(limits), Phase::LoadCore, &mut Queue::uncapped()), Phase::LoadInbox);
-        assert!(!domain.people.ready());
-    }
-    domain
-}
-
-fn load_record(domain: &mut core::Core, limits: &root::Limits, record: core::Record) {
-    let env = core_env(limits);
-    assert_ne!(domain.restore(&env, record), core::Restore::Refused);
+    start.advance();
+    start.assert_phase(Phase::LoadInbox);
+    assert!(!start.engine.core().people.ready());
+    start
 }
 
 fn core_env(limits: &root::Limits) -> Env<core::Limits> {
     Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core }
 }
 
-fn load_inbox(domain: &mut core::Core, rows: &BTreeMap<root::Key, root::Record>, limits: &root::Limits) {
-    let census = domain.census(&limits.core);
+fn load_inbox(start: &mut Start, rows: &BTreeMap<root::Key, root::Record>) {
+    let Some(Exchange::Load { ranges, after: None, .. }) = &start.next else { panic!("first census page") };
+    let [core::RestoreRange::Census(census)] = ranges.as_ref() else { panic!("inbox census") };
     assert!(!census.questions.is_empty());
     assert!(!census.results.is_empty());
     let mut walk = Vec::new();
@@ -193,12 +184,14 @@ fn load_inbox(domain: &mut core::Core, rows: &BTreeMap<root::Key, root::Record>,
         match record {
             core::Record::People(people::Stored::EndedRead { task, .. }) => {
                 positions += 1;
-                assert_eq!(domain.restore(&core_env(limits), record.clone()), core::Restore::Kept);
+                start.record(record.clone());
+                assert!(start.next.is_some(), "census row is kept");
                 let root::Record::Core(ended) = &rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(*task)))]
                 else {
                     panic!("ended owner")
                 };
-                assert_eq!(domain.restore(&core_env(limits), ended.clone()), core::Restore::Kept);
+                start.record(ended.clone());
+                assert!(start.next.is_some(), "census row is kept");
             }
             core::Record::Tasks(tasks::Stored::Result(result)) => {
                 let root::Record::Core(ended) =
@@ -206,10 +199,12 @@ fn load_inbox(domain: &mut core::Core, rows: &BTreeMap<root::Key, root::Record>,
                 else {
                     panic!("result owner")
                 };
-                assert_eq!(domain.restore(&core_env(limits), ended.clone()), core::Restore::Kept);
+                start.record(ended.clone());
+                assert!(start.next.is_some(), "census row is kept");
             }
             core::Record::Tasks(tasks::Stored::Activity(_)) => {
-                assert_eq!(domain.restore(&core_env(limits), record.clone()), core::Restore::Kept);
+                start.record(record.clone());
+                assert!(start.next.is_some(), "census row is kept");
             }
             other @ (core::Record::Core(_)
             | core::Record::Tasks(_)
@@ -221,21 +216,10 @@ fn load_inbox(domain: &mut core::Core, rows: &BTreeMap<root::Key, root::Record>,
     assert_eq!(positions, 2);
 }
 
-fn through_wires(domain: &mut core::Core, limits: &root::Limits) {
-    let env = core_env(limits);
-    let mut out = Queue::uncapped();
-    let mut action = domain.start_done(&env, Phase::LoadInbox, &mut out);
-    for _ in 0..32 {
-        action = match action {
-            Action::Step(Phase::AdoptRuns) => return,
-            Action::Step(Phase::Sweep) => domain.start_sweep(&env, SweepInput::Finished, &mut out),
-            Action::Step(done) => domain.start_done(&env, done, &mut out),
-            Action::Commit(token) => domain.start_resume(&env, token, &mut out),
-            other @ (Action::Idle | Action::Refused(_)) => panic!("opening projections: {other:?}"),
-        };
-        while out.pop().is_some() {}
-    }
-    panic!("bounded start finishes Wires");
+fn through_wires(start: &mut Start) {
+    start.before_open();
+    start.advance();
+    assert!(start.phases.contains(&Some(Phase::AdoptRuns)), "opening projections");
 }
 
 #[test]
@@ -262,11 +246,12 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
         number: proposal.number,
     };
     let mut restored = load_core(&world.store.rows, &limits);
-    load_inbox(&mut restored, &world.store.rows, &limits);
-    through_wires(&mut restored, &limits);
+    load_inbox(&mut restored, &world.store.rows);
+    through_wires(&mut restored);
+    let restored = restored.engine.core();
     let window = core::documents::Window { rows: 16, after: None };
     let core::documents::Document::Inbox(inbox) = core::documents::make(
-        &restored,
+        restored,
         &limits.core,
         1,
         &core::documents::Subject::Inbox { party: 1, project: None, parts: skein_lib::List::with_capacity(0) },
@@ -288,7 +273,7 @@ fn start_restores_a_party_amendment_beside_its_targets_question() {
     assert!(linked.contains(&object));
     assert!(linked.iter().any(|object| matches!(object, core::documents::InboxObject::Question { .. })));
     let core::documents::Document::Frame(me) = core::documents::make(
-        &restored,
+        restored,
         &limits.core,
         1,
         &core::documents::Subject::Frame { party: 1 },
@@ -307,18 +292,22 @@ fn start_restores_inbox_chats_and_unread_results_from_one_store() {
     let mut world = stored_world();
     let limits = limits();
     let mut restored = load_core(&world.store.rows, &limits);
-    load_inbox(&mut restored, &world.store.rows, &limits);
-    through_wires(&mut restored, &limits);
+    load_inbox(&mut restored, &world.store.rows);
+    through_wires(&mut restored);
+    let restored = restored.engine.core();
     assert!(restored.people.ready());
     let person = 1;
     assert!(restored.people.needs(person).expect("restored party needs") >= 2);
     assert_eq!(restored.people.cached_results(person).expect("restored party results").len(), 2);
     for record in world.store.rows.values() {
         if let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))) = record {
-            assert_eq!(restored.people.chat_owner(row.number), world.domain.core_mut().people.chat_owner(row.number));
+            assert_eq!(
+                restored.people.chat_owner(row.number),
+                domain_test::core_mut(&mut world.domain).people.chat_owner(row.number)
+            );
             assert_eq!(
                 restored.people.conversation_seen(person, row.number),
-                world.domain.core_mut().people.conversation_seen(person, row.number)
+                domain_test::core_mut(&mut world.domain).people.conversation_seen(person, row.number)
             );
         }
     }

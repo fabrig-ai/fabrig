@@ -1,7 +1,8 @@
 //! Bounded projection assembly and links (jig/docs/design/domain/engine/restart.md).
+use crate::engine::Request;
 use crate::{
-    Core, CoreKey, CoreRecord, Key, Limits, Projection, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,
-    ProjectionRecord, ProjectionTaskHot, Record, Request, Write,
+    Core, CoreKey, CoreRecord, Key, Limits, Output, Projection, ProjectionGoalHot, ProjectionKey, ProjectionMilestone,
+    ProjectionRecord, ProjectionTaskHot, Record, Write,
     effects::projections::{header, phase_within},
     people,
     start::{Failure, Linked, LiveSet},
@@ -166,7 +167,7 @@ pub(crate) fn start_restore(core: &mut Core, limits: &Limits, mut row: Projectio
 }
 
 impl Core {
-    pub(crate) fn start_projections_repair(&mut self, out: &mut skein_lib::Queue<Request>) {
+    pub(crate) fn start_projections_repair(&mut self, out: &mut skein_lib::Queue<Output>) {
         let mut goals = List::with_capacity(self.projections.len());
         for (goal, _) in &self.projections {
             goals.push(*goal).expect("bounded projection repair");
@@ -193,9 +194,9 @@ impl Core {
                     Some(own) => {
                         let mut row = row.clone();
                         row.phase.clone_from(&own.goal.phase);
-                        out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(
+                        out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(
                             ProjectionRecord::TaskHot { goal: *goal, task: row.hot() },
-                        )))));
+                        ))))));
                         plan.push(row).expect("assembled plan room");
                     }
                     None => {
@@ -203,7 +204,7 @@ impl Core {
                             ProjectionKey::Task { goal: *goal, task: row.number },
                             ProjectionKey::TaskWords { goal: *goal, task: row.number },
                         ] {
-                            out.push(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key)))));
+                            out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))));
                         }
                     }
                 }
@@ -212,13 +213,15 @@ impl Core {
                 let state = self.projections.get_mut(goal).expect("assembled projection");
                 state.plan = plan.into_boxed();
                 state.changed = true;
-                out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(state))))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
+                    state,
+                )))))));
             }
         }
     }
 
     #[expect(clippy::too_many_lines, reason = "bounded assembly joins every projection part and repairs its header")]
-    pub(crate) fn start_projections_link(&mut self, out: &mut skein_lib::Queue<Request>) {
+    pub(crate) fn start_projections_link(&mut self, out: &mut skein_lib::Queue<Output>) {
         let Some(mut assemblies) = self.start.projections.take() else { return };
         for _ in 0..assemblies.len() {
             let (&goal, _) = assemblies.first().expect("bounded assembly walk");
@@ -328,7 +331,9 @@ impl Core {
             projection.plan = plan.into_boxed();
             projection.milestones = milestones.into_boxed();
             if repair_phase {
-                out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(&projection))))));
+                out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(header(
+                    &projection,
+                )))))));
             }
             self.projections.insert(goal, Box::new(projection)).expect("bounded assembled projections");
         }

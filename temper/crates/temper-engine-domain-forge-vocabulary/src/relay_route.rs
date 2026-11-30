@@ -108,6 +108,8 @@ pub fn is_answer(kind: &tasks::MessageKind) -> bool {
     match kind {
         tasks::MessageKind::Answer { .. } => true,
         tasks::MessageKind::Question
+        | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }
         | tasks::MessageKind::Words

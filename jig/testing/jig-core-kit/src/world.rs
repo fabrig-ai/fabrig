@@ -27,6 +27,7 @@ mod sweep;
 mod walking;
 pub use walking::{Scenario, Walking};
 mod deliveries;
+mod holding_wakes;
 mod store;
 mod store_check;
 pub use constructors::fixture;
@@ -148,6 +149,7 @@ pub struct World {
     /// Workload faults, including table saturation at every checked quiet point
     /// (jig/docs/design/domain/testing-workloads.md, 5).
     pub fault_ledger: Option<skein_world::faults::FaultLedger>,
+    holding_wakes: Option<holding_wakes::Ledger>,
     pub(crate) restart_config: (Rc<root::Config>, root::Limits),
     startup: Option<fn(&mut root::Domain)>,
     fixture_rows: Box<[root::Record]>,
@@ -367,6 +369,7 @@ impl World {
         {
             if !self.domain.ready()
                 || self.stopped
+                || timer == core::Timer::Advance
                 || timer == core::Timer::Activate && !self.domain.journal_mut().idle()
             {
                 break;
@@ -436,7 +439,7 @@ impl World {
         carrying: Option<core::Carrying>,
     ) -> root::Event {
         let project = self.domain.core().tasks.task(key.task).expect("fixture run task").project;
-        root::Event::CoreForTest(core::Event::run_act(key, to, project, op, carrying))
+        root::Event::Engine(crate::fixtures::run_act(key, to, project, op, carrying))
     }
 
     pub fn send(&mut self, event: root::Event) {
@@ -545,7 +548,7 @@ impl World {
             self.observer.systems(self.wall, &self.systems)?;
             if consume && let Some(mut event) = self.events.pop_front() {
                 self.start_input(&event);
-                if let root::Event::Engine(engine::In::Connector(
+                if let root::Event::Engine(engine::Event::Connector(
                     _,
                     jig::Up::Procedures(jig::procedures::Up::Step { decision, .. }),
                 )) = &event
@@ -565,11 +568,19 @@ impl World {
                         )
                         | root::Event::StartPageRefused { .. }
                         | root::Event::Engine(
-                            core::engine::In::Store(_)
-                                | core::engine::In::Connector(..)
-                                | core::engine::In::Host(..)
-                                | core::engine::In::Hosting(_)
-                                | core::engine::In::Resume(_)
+                            core::Event::Store(_)
+                                | core::Event::Connector(..)
+                                | core::Event::Host(..)
+                                | core::Event::Hosting(
+                                    core::engine::host::Hosting::Assembled(_)
+                                        | core::engine::host::Hosting::Answered { .. }
+                                        | core::engine::host::Hosting::Rendered { .. }
+                                        | core::engine::host::Hosting::Asked { .. }
+                                        | core::engine::host::Hosting::Read { .. }
+                                        | core::engine::host::Hosting::Decided { .. }
+                                        | core::engine::host::Hosting::Subscribe { .. }
+                                )
+                                | core::Event::Resume(_)
                         )
                 ) {
                     self.observer.inbound(&self.store, self.wall, &mut event)?;
@@ -781,7 +792,7 @@ impl World {
                         self.events.extend(peers.tick(&self.store, env.now));
                     } else {
                         self.period_started = true;
-                        self.events.push_front(root::Event::Engine(jig_domain_core::engine::In::Application(
+                        self.events.push_front(root::Event::Engine(jig_domain_core::Event::Application(
                             application::In::Period { project: 1, period: 1, budget: 1000, next: None },
                         )));
                     }
@@ -815,6 +826,7 @@ impl World {
                 if !self.store.loading() && self.domain.ready() {
                     if let Some(timer) =
                         engine::due(self.domain.engine(), env.now, env.wall, self.domain.timer_admission(&env.limits))
+                        && timer != core::Timer::Advance
                         && (timer != core::Timer::Activate || self.domain.journal_mut().idle())
                     {
                         self.events.push_back(root::Event::Timer(timer));
@@ -828,6 +840,12 @@ impl World {
                     skein_world::inspect::check_waits(&[&inspection], moment)?;
                     skein_world::inspect::check_tables(&[&inspection], moment)?;
                     jig_inspect::records(self.domain.core(), moment, self.record_wall)?;
+                    if let Some(wakes) = &mut self.holding_wakes {
+                        wakes.check(&self.store, self.domain.core(), self.seed)?;
+                        if let Some(faults) = &mut self.fault_ledger {
+                            wakes.report(faults, env.now)?;
+                        }
+                    }
                     if let Some(ledger) = &mut self.fault_ledger {
                         ledger.saturation(
                             &[
@@ -922,7 +940,7 @@ impl World {
         } else {
             people::ProposalDecision::Reject { reason: b"not now".as_slice().into() }
         };
-        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        self.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(request) + 230)),
@@ -1035,7 +1053,7 @@ impl World {
         let mut text = [0; 4];
         let words = char::from(key).encode_utf8(&mut text);
         let task = self.assigned.as_ref().expect("assigned chat").task;
-        self.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        self.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(3000 + u64::from(key))),
@@ -1119,15 +1137,17 @@ impl World {
         {
             return;
         }
-        self.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Subscribe {
-            reads_project: false,
-            reply_to: ReplyTo::new(Token::new(subscription)),
-            task,
-            subscription: tasks::Subscription {
-                number: subscription,
-                kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
+        self.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
+            tasks::Event::Subscribe {
+                reads_project: false,
+                reply_to: ReplyTo::new(Token::new(subscription)),
+                task,
+                subscription: tasks::Subscription {
+                    number: subscription,
+                    kind: tasks::SubscriptionKind::Timer { at: Wall::from_nanos(u64::MAX), period: None },
+                },
             },
-        })));
+        )));
     }
 
     /// Park a scripted executor that is waiting for a later input.

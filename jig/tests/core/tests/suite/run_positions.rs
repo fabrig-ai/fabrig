@@ -25,7 +25,7 @@ fn a_reconnected_run_watch_receives_only_its_unacknowledged_suffix() {
     ));
     let turn = views::TurnName { attempt, turn: 1, retry: 0 };
     for (watcher, recalled) in [(6, turn), (7, views::TurnName { attempt, turn: 2, retry: 0 })] {
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::WatchRun {
             watcher: Token::new(watcher),
             sign_in: world.sign_in.expect("signed in"),
             task,

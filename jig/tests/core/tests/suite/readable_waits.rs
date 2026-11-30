@@ -11,6 +11,7 @@ use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use jig_test_profile::fixtures::unchanged;
 use skein_lib::{Duration, ReplyTo, Token};
 
@@ -209,8 +210,13 @@ fn losing_project_reading_ends_only_the_reading_watch_and_its_last_notice_surviv
     // Give the watch a pending hint so losing it must replace, not add to, the slot.
     let previous_state = tasks::NoticeState::Held { revision: 1 };
     let at = world.wall_time();
-    let previous = world.domain.core_mut().notice(task, by_reading, target, previous_state, Box::new([]), at);
-    world.send(root::Event::CoreForTest(core::Event::Tasks(previous)));
+    let previous =
+        domain_test::core_mut(&mut world.domain).notice(task, by_reading, target, previous_state, Box::new([]), at);
+    let tasks::Event::Notice { task, word } = previous else { panic!("a numbered notice") };
+    world.send(root::Event::connector_up(
+        1,
+        jig_domain_contract::Up::Topics(jig_domain_contract::topics::Up::Notice { task, word }),
+    ));
     let first = watch_word(live_row(&world, task), by_reading).clone();
     assert_eq!(first.kind, tasks::MessageKind::Notice { subscription: by_reading, target, state: previous_state });
     assert_eq!((first.hits, first.eligible), (1, false));
@@ -270,7 +276,8 @@ fn a_task_cannot_depend_on_a_task_of_another_project() {
 }
 
 fn deployment_root(world: &mut World, source: u64) -> u64 {
-    let number = core::fresh(&mut world.domain.core_mut().counters, core::Family::Task).expect("task number");
+    let number =
+        core::fresh(&mut domain_test::core_mut(&mut world.domain).counters, core::Family::Task).expect("task number");
     let source = live_row(world, source);
     let mut authority = source.authority.clone();
     authority.budget.spend = 100;
@@ -299,14 +306,17 @@ fn deployment_root(world: &mut World, source: u64) -> u64 {
         tracked: None,
     }]);
     let creator = tasks::Party::Deployment { project: PROJECT };
-    world.send(root::Event::CoreForTest(core::Event::Tasks(tasks::Event::Make {
-        reads_project: false,
-        maker: None,
-        places: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(CALL)),
-        creator,
-        batch,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Connector(
+        jig_domain_contract::Connector(1),
+        jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(Token::new(CALL))),
+            creator,
+            batch,
+        }),
+    )));
     assert_eq!(live_row(world, number).requester, creator);
     number
 }

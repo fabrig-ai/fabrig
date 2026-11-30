@@ -141,6 +141,7 @@ impl<T: Transport> Git<T> {
                 | Command::SnapshotHead
                 | Command::SnapshotMerge { .. }
                 | Command::SnapshotReachable { .. }
+                | Command::SnapshotCheck(_)
                 | Command::SnapshotReset { .. }
                 | Command::SnapshotFetch { .. }
                 | Command::Fetch { .. }
@@ -226,6 +227,7 @@ impl<T: Transport> Git<T> {
                 unreachable!("not admitted by fake git")
             }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
+            Command::Add if checked.private_index.is_some() => name == b"temper-index" || name == b"objects",
             Command::Clean | Command::Copy(CopyCommand::Clean) | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"
             }
@@ -265,6 +267,7 @@ impl<T: Transport> Git<T> {
             | Command::DiffPaths { .. }
             | Command::GoalTree { .. }
             | Command::MergeBases { .. }
+            | Command::SnapshotCheck(_)
             | Command::ReadMessage { .. }
             | Command::BringsList { .. }
             | Command::Project(_)

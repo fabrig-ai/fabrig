@@ -1,6 +1,7 @@
 //! Closer ending authority is retained and checked at making (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use jig_domain_tasks::{self as tasks, EndedBy, Executor, Party, Problem, Refusal};
 use jig_tasks_world::{LIMITS, Reply, World, task};
+use jig_test_domain::test_support as domain_test;
 
 fn member() -> tasks::New {
     let mut member = task(1, &[]);
@@ -91,14 +92,24 @@ fn a_delegates_closer_must_be_named_by_its_own_delegation() {
     let limits = world.env().limits.core;
     let findings = Box::new([jig_domain_authority::Finding::Executor { source: jig_domain_authority::Source::Task }]);
     assert_eq!(
-        world.domain.core_mut().delegate_preflight(&limits, key, &[member.clone()], skein_lib::Wall::EPOCH),
+        domain_test::core_mut(&mut world.domain).delegate_preflight(
+            &limits,
+            key,
+            &[member.clone()],
+            skein_lib::Wall::EPOCH
+        ),
         Err(Box::new(jig_domain_core::CallPart::DelegationDenied {
             answer: jig_domain_authority::Answer::Refuse,
             findings: findings.clone(),
         })),
     );
     assert_eq!(
-        world.domain.core_mut().procedure_batch_admit(&limits, key.task, &[member], skein_lib::Wall::EPOCH),
+        domain_test::core_mut(&mut world.domain).procedure_batch_admit(
+            &limits,
+            key.task,
+            &[member],
+            skein_lib::Wall::EPOCH
+        ),
         Err(jig_domain_contract::ops::Refused {
             at: None,
             why: jig_domain_contract::ops::Why::Denied { answer: jig_domain_authority::Answer::Refuse, findings }

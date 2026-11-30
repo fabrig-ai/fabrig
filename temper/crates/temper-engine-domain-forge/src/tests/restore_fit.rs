@@ -252,6 +252,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             Stored::Away(Away { party: 1, project: 1, since: Wall::EPOCH, until: None, landed: 0, off: None, main: 0 })
         }
         RecordKind::Decided => Stored::Decided(Decided {
+            goal: None,
             project: 1,
             number: 1,
             party: 1,
@@ -282,6 +283,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             at: Wall::EPOCH,
         }),
         RecordKind::Finding => Stored::Finding(Finding {
+            escalation: None,
             project: 1,
             number: u32::try_from(n).expect("fixture number"),
             kind: FindingKind::Qa,

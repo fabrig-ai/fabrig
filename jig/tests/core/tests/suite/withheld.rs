@@ -28,26 +28,28 @@ fn chat() -> (World, u64, u64, u64) {
     world.client_peer = Some(ClientPeer::default());
     let p = support::sign_in(&mut world);
     let (_, q) = support::party(&mut world, b"reader-q", Some((fixtures::PROJECT, people::Role::Member)));
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: fixtures::PROJECT,
         period: 1,
         budget: 100,
         next: None,
     })));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: jig_domain_link::Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
     let mut chat = fixtures::chat(&world, 1, b"Explain this work".as_slice().into());
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
         chat.ops.get_mut(0)
@@ -178,7 +180,7 @@ fn a_turn_is_withheld_from_all_but_its_person() {
 }
 
 fn watch(world: &mut World, signed: u64, task: u64, watcher: u64) -> documents::Run {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::WatchRun {
         watcher: Token::new(watcher),
         sign_in: signed,
         task,
@@ -191,14 +193,14 @@ fn watch(world: &mut World, signed: u64, task: u64, watcher: u64) -> documents::
         panic!("watch snapshot")
     };
     let documents::Document::Run(run) = *document else { panic!("run snapshot") };
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
         watcher: Token::new(watcher),
     })));
     let now = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
     for output in now {
         let core::engine::party::Out::RunText { watcher: output, .. } = output else { panic!("opening stream") };
         assert_eq!(output, Token::new(watcher));
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::StreamDelivered {
             watcher: output,
         })));
     }
@@ -234,7 +236,7 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
             assert_call(call.as_ref().expect("made call"), tool, input);
         }
         followers.push(watcher.raw());
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::StreamDelivered { watcher })));
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::StreamDelivered { watcher })));
     }
     followers.sort_unstable();
     assert_eq!(followers, [10, 11]);
@@ -268,18 +270,18 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 tool,
                 input,
             );
-            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch {
                 watcher: Token::new(watcher),
             })));
         }
-        world.send(root::Event::CoreForTest(core::Event::RunText {
-            run: Token::new(task),
-            attempt: Token::new(attempt),
-            turn: 1,
-            retry: 0,
-            offset: 0,
-            text: Box::new([]),
-            call: Some(views::Call {
+        world.send(jig_test_domain::test_support::live_text_with_call(
+            Token::new(task),
+            Token::new(attempt),
+            1,
+            0,
+            0,
+            Box::new([]),
+            views::Call {
                 identity: views::CallIdentity {
                     owner: Token::new(1),
                     sequence: u32::from(sequence),
@@ -290,14 +292,14 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 input: INPUT.into(),
                 cut: false,
                 began: None,
-            }),
-        }));
+            },
+        ));
         streams(&mut world, tool, false);
         for (signed, watcher, input) in [(p, 20, INPUT), (q, 21, if tool == PRIVATE { b"" } else { INPUT })] {
             let run = watch(&mut world, signed, task, watcher);
             assert_call(run.call.as_ref().expect("current call snapshot"), tool, input);
             assert_call(run.writing.expect("writing snapshot").call.as_ref().expect("made call"), tool, input);
-            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Unwatch {
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch {
                 watcher: Token::new(watcher),
             })));
         }

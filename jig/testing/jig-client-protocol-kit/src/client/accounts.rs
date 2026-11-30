@@ -2,6 +2,7 @@
 use super::{Duration, Story, client, fixtures};
 use jig_domain_accounts as accounts;
 use jig_domain_link::{Form, Scheme};
+use jig_test_domain::test_support as domain_test;
 
 impl Story {
     #[must_use]
@@ -50,7 +51,7 @@ impl Story {
     }
     /// The fake accounts component supplies the newly signed-in source's first grant.
     pub fn grant_account_sign_in(&mut self, source: u32) {
-        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Account(
+        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Account(
             accounts::Event::Component(accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account: source,
@@ -115,7 +116,7 @@ impl Story {
     }
     /// Script the lower account input; public Resume still crosses the real client path.
     pub fn limit_account_source(&mut self, source: u32) {
-        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Account(
+        self.engine.driver.world.send(jig_test_domain::Event::Engine(jig_domain_core::Event::Account(
             accounts::Event::Limited { account: source, reset: None },
         )));
     }
@@ -123,7 +124,7 @@ impl Story {
     pub fn project_paid_copy(&mut self, task: u64, number: u64) {
         use jig_domain_tasks as tasks;
         let row = self.task_record(task).expect("source task").clone();
-        let counters = &mut self.engine.driver.world.domain.core_mut().counters;
+        let counters = &mut domain_test::core_mut(&mut self.engine.driver.world.domain).counters;
         for _ in counters.deployment().tasks..number {
             jig_domain_core::fresh(counters, jig_domain_core::Family::Task).expect("fixture task number");
         }
@@ -133,12 +134,13 @@ impl Story {
         };
         let mut authority = row.authority;
         authority.budget.spend = 20;
-        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Tasks(
-            tasks::Event::Make {
+        self.engine.driver.world.send(jig_test_domain::Event::connector_up(
+            jig_core_kit::fixtures::CONNECTOR,
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Make {
                 reads_project: false,
                 maker: None,
                 places: Box::new([]),
-                reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3)),
+                reply: Some(skein_lib::ReplyTo::new(skein_lib::Token::new(u64::MAX - 3))),
                 creator: tasks::Party::Deployment { project: row.project },
                 batch: Box::new([tasks::New {
                     recipe: None,
@@ -164,8 +166,8 @@ impl Story {
                     label: row.label,
                     flags: row.flags,
                 }]),
-            },
-        )));
+            }),
+        ));
     }
 }
 

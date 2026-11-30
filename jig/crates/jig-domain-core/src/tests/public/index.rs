@@ -9,7 +9,7 @@ mod limits;
 mod projection;
 
 use crate::public::index::{Entry, Project};
-use crate::{Core, Event, Limits, PublicCounts, PublicIndexLimits, people, tasks};
+use crate::{Core, CoreEvent, Limits, PublicCounts, PublicIndexLimits, people, tasks};
 use fixtures::*;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 

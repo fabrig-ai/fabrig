@@ -6,7 +6,7 @@ use skein_lib::Env;
 
 impl Core {
     /// Restore a start row and step its owner before the next row arrives.
-    pub fn restore(&mut self, env: &Env<Limits>, record: Record) -> Restore {
+    pub(crate) fn restore(&mut self, env: &Env<Limits>, record: Record) -> Restore {
         self.start_input();
         if self.start_failure().is_some() {
             return Restore::Refused;

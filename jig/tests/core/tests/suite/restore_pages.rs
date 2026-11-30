@@ -10,6 +10,7 @@ use jig_core_world::world::World;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, ReplyTo, Token};
 
 const SEED: u64 = 645;
@@ -30,7 +31,7 @@ fn sign_in(token: u64) -> root::Event {
 }
 
 fn ask(world: &World, sign_in: u64, token: u64) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = jig_core_world::fixtures::chat(world, 1, UTF8_TEXTS[0].into());
             jig_domain_contract::ops::Act {
@@ -85,10 +86,12 @@ fn world() -> (World, u64) {
     world.send(sign_in(7100));
     let (sign_in, answer) = reply(&mut world, 7100);
     let people::Reply::SignedIn { person, .. } = answer else { panic!("real sign-in {answer:?}") };
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: 1,
-        holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
+        },
+    )));
     world.store_peer = Some(StorePeer::after(world.store.applied));
     (world, sign_in.expect("root-issued authenticated sign-in"))
 }
@@ -118,7 +121,7 @@ fn a_paused_restore_answers_an_ask_not_ready_without_a_commit_or_retained_answer
     world.finish_restore_pages();
     assert_eq!(world.store.rows, with_start_mark(&rows), "whole original restored facts and the start's mark");
     assert!(world.domain.ready(), "fresh reads do not hold the opening");
-    assert!(!world.domain.core_mut().caught_up(1));
+    assert!(!domain_test::core_mut(&mut world.domain).caught_up(1));
     let applied = world.store.applied;
     world.send(ask(&world, sign_in, 7101));
     let answered = reply(&mut world, 7101).1;

@@ -2,7 +2,7 @@
 //! (client/domain/contract/answers.md, section 1; domain/people/acts.md, section 1).
 //! The core reads the current live record for an ending; no retained archive
 //! is retained here. Unknown names disclose no object. Retry answers are unsaved.
-use crate::{Core, Event, routing::Work};
+use crate::{Core, CoreEvent, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
@@ -42,7 +42,7 @@ fn task_answer(core: &Core, problem: tasks::Problem, at: Option<u32>) -> people:
 
 #[expect(clippy::too_many_lines, reason = "total task refusal translation preserves each party answer")]
 fn task_refusal(core: &Core, problem: tasks::Problem) -> Result<people::Refusal, people::Again> {
-    let tasks::Problem { task, why, blocked_by, capacity, recipe } = problem;
+    let tasks::Problem { task, why, blocked_by, capacity, recipe, deferral: _ } = problem;
     if let Some(words) = recipe {
         return Ok(people::Refusal::Recipe { words });
     }
@@ -212,11 +212,14 @@ fn party(by: tasks::Party) -> people::Party {
 }
 
 pub(crate) fn pool_refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        request,
+        outcome: people::Outcome::refused(why),
+    })));
 }
 
 pub(crate) fn pool_again(work: &mut Queue<Work>, request: Token, why: people::Again) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::Again(why) })));
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome: people::Outcome::Again(why) })));
 }
 
 pub(crate) fn note_person_refusal(why: notes::Refusal) -> people::Outcome {

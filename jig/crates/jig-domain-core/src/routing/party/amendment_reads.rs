@@ -5,7 +5,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
-use crate::{CallHolder, CallKey, CallPart, Core, Limits, Request};
+use crate::{CallHolder, CallKey, CallPart, Core, Limits, Output};
 
 #[derive(Hash, Debug)]
 pub(crate) enum Replay {
@@ -134,7 +134,7 @@ pub(crate) fn current(core: &Core, replay: &Replay) -> bool {
     }
 }
 
-pub(crate) fn busy(core: &mut Core, work: &mut Queue<Work>, out: &mut Queue<Request>, replay: Replay) {
+pub(crate) fn busy(core: &mut Core, work: &mut Queue<Work>, out: &mut Queue<Output>, replay: Replay) {
     match replay {
         Replay::Agent { token, key, target, .. } => crate::routing::run::calls::call_decision(
             core,
@@ -147,12 +147,7 @@ pub(crate) fn busy(core: &mut Core, work: &mut Queue<Work>, out: &mut Queue<Requ
     }
 }
 
-pub(crate) fn resume(
-    core: &mut Core,
-    env: &Env<Limits>,
-    work: &mut Queue<Work>,
-    read: AmendmentRead,
-) -> Queue<Request> {
+pub(crate) fn resume(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, read: AmendmentRead) -> Queue<Output> {
     match read.replay {
         Replay::Agent { token, key, target, revision, amendment } => crate::routing::run::calls::named_amend(
             core,

@@ -111,6 +111,7 @@ fn remap_op(op: &mut Op, moved: &[u64; 64]) {
         | Op::Create { batch: Batch::Tasks(_) }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -218,6 +219,7 @@ fn select_op(selected: &mut Selectors, op: &Op) {
         | Op::Create { batch: Batch::Tasks(_) }
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
+        | Op::Defer { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

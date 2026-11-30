@@ -2338,6 +2338,7 @@ pub enum Stored {
     Decided(crate::Decided),
     Device(crate::Device),
     Finding(crate::Finding),
+    Escalation(crate::Escalation),
     LandedDraft(crate::LandedDraft),
     Red(crate::Red),
     RedPass(crate::RedPass),
@@ -2452,6 +2453,7 @@ pub enum Key {
     Documents { work: u64 },
     PendingDocumentsChange { work: u64, order: u64 },
     PendingOfferDocuments { name: Name, order: u64 },
+    Escalation { task: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
@@ -2679,7 +2681,8 @@ pub enum Event {
     FollowAct {
         request: Token,
         token: Token,
-        retention: skein_lib::Duration,
+        /// None for a tool call whose answer is returned inline and not stored here.
+        retention: Option<skein_lib::Duration>,
         project: u32,
         follow: u32,
         act: crate::follows::FollowAct,
@@ -3593,6 +3596,10 @@ pub enum Request {
     ApplicationAgain {
         request: Token,
         why: jig_domain_people::Again,
+    },
+    FollowAnswer {
+        request: Token,
+        refusal: Option<Box<[u8]>>,
     },
     /// A pushed or first-read change head can enable its dependents (domain/forge/change/questions.md, 1).
     StepDependents {

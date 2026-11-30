@@ -687,6 +687,7 @@ fn opening_value(
         | forge::Stored::Decided(_)
         | forge::Stored::Device(_)
         | forge::Stored::Finding(_)
+        | forge::Stored::Escalation(_)
         | forge::Stored::LandedDraft(_)
         | forge::Stored::Red(_)
         | forge::Stored::RedPass(_)

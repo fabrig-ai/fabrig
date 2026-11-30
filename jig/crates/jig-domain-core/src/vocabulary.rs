@@ -4,24 +4,18 @@ pub use jig_domain_core_vocabulary::vocabulary::*;
 
 use crate::{
     CallKey,
-    engine::{Class, application},
+    engine::{Class, Request, application, hosts::HostWork},
 };
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_brief as brief;
 use jig_domain_contract::ops;
 use jig_domain_fleet as fleet;
-use jig_domain_link::SourceName;
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
 use skein_lib::{List, ReplyTo, Token};
-
-/// Queue a native connector ask under the core's synchronous hand-off mark.
-pub(crate) fn connector_ask(connector: u16, ask: jig_domain_contract::Ask) -> Request {
-    Request::Ask { connector, ask: Ask::Connector(ask) }
-}
 
 /// Core-owned continuations drained within one decision (jig/docs/design/domain/engine/vocabulary.md, 1.3).
 #[derive(Debug)]
@@ -36,7 +30,7 @@ pub(crate) enum Work {
         worker: Option<u32>,
         terminal: Box<jig_domain_fleet::Terminal>,
     },
-    Event(Event),
+    Event(CoreEvent),
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),
@@ -67,182 +61,28 @@ pub(crate) enum Work {
     },
 }
 
-/// An output of the core. Its variant fixes the commit relationship
-/// before the engine converts it to a port output.
+/// One position in the batch selected by the core, before the hosts' port drains it.
 #[derive(Hash, Debug)]
-pub enum Request {
-    /// Store mutation in the current decision.
-    Write(Write),
-    /// Synchronous connector handoff within this decision.
-    Ask { connector: u16, ask: Ask },
-    /// Output held until this decision is durable.
-    Held(Box<Held>),
-    /// Read answer or refusal that decided nothing.
-    Now(Box<Now>),
+pub(crate) enum Output {
+    Port(Request),
+    Host(HostWork),
 }
 
-/// A question or retained-section command for a numbered connector.
-#[derive(Hash, Debug)]
-pub enum Ask {
-    /// Connector port output; the engine forwards it without translation.
-    Connector(jig_domain_contract::Ask),
-}
-
-/// Core output that must follow the decision's commit.
-#[derive(Hash, Debug)]
-pub enum Held {
-    Party(crate::engine::party::Out),
-    Resume(crate::engine::Resume),
-    Hosting(crate::engine::host::Assemble),
-    /// A contract release held until this decision is durable.
-    Connector(jig_domain_contract::Connector, jig_domain_contract::Released),
-    Application(application::Out),
-    /// Load a store range only after every preceding commit is durable.
-    Store(crate::engine::store::Out),
-
-    /// A claimed host receives the parent's conversation references.
-    Assign {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        activation: u64,
-        assignment: fleet::Assignment,
-    },
-    /// Read an account's list on this channel (jig/docs/design/protocol/channel/records.md, 2).
-    ReadUsage {
-        channel: Token,
-        read: u64,
-        source: SourceName,
-    },
-    ReadList {
-        channel: Token,
-        read: u64,
-        endpoint: u32,
-        grant: jig_domain_link::Grant,
-    },
-    /// Replace the connected worker's whole program-source list after commit.
-    Sources {
-        channel: Token,
-        sources: Box<[SourceName]>,
-    },
-    /// Request a fresh observation of one named program source on this channel.
-    CheckSource {
-        channel: Token,
-        name: SourceName,
-    },
-    PauseWorker {
-        channel: Token,
-        mode: jig_domain_link::PauseMode,
-    },
-    /// Ask this channel to sign out one source, without retrying after loss.
-    SignOutSource {
-        channel: Token,
-        name: SourceName,
-    },
-    /// A grant follows every prior commit and its attempt's assignment (domain/engine/decisions.md, 1.2).
-    Grant {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        grant: jig_domain_link::Grant,
-    },
-    /// The host receives the same named label and words the root supplied.
-    Inbound {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        message: fleet::Message,
-    },
-    /// A saved word relayed to its fenced live attempt after commit.
-    Relay {
-        task: u64,
-        attempt: u64,
-        previous: Option<u64>,
-        word: tasks::Word,
-    },
-    /// A host may forget its terminal only after the task decision commits.
-    Acknowledge {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-    },
-    /// The fleet may forget an accepted task terminal after its decision commits.
-    TaskTerminalAcknowledged {
-        task: u64,
-        attempt: u64,
-    },
-    /// The fleet may forget a part after its write commits.
-    TaskPartKept {
-        key: crate::PartKey,
-    },
-    AcknowledgePart {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    PartBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        part: u32,
-    },
-    /// The fleet may forget one accepted turn after its decision commits.
-    TaskTurnKept {
-        task: u64,
-        attempt: u64,
-        turn: u32,
-    },
-    /// A host may forget its turn only after that turn commits.
-    AcknowledgeTurn {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    /// Fence and cancel one hosted attempt after the decision commits.
-    Cancel {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-    },
-    /// Refuse one host request after the decision commits.
-    Refuse {
-        channel: Token,
-        hello: Option<fleet::HelloRefused>,
-    },
-    /// Ask the host to retain and retry a turn that did not enter a decision.
-    TurnBusy {
-        channel: Token,
-        run: Token,
-        attempt: Token,
-        turn: u32,
-    },
-    /// Cancel the current fenced run after its task decision commits.
-    StopRun {
-        task: u64,
-        attempt: u64,
-    },
-}
-
-/// Core output that follows no mutation.
-#[derive(Hash, Debug)]
-pub enum Now {
-    Party(crate::engine::party::Out),
-    Hosting(crate::engine::host::Assemble),
-    Application(application::Out),
-    /// Immediate work consumed within the engine, never by a root.
-    Host(crate::host_work::HostWork),
-    PartBusy {
-        key: crate::PartKey,
-    },
-    /// Secret-free account protocol output with no store decision.
-    Account(accounts::Request),
+impl Output {
+    pub(crate) fn is_now(&self) -> bool {
+        match self {
+            Self::Port(out) => match out {
+                Request::Now(_) => true,
+                Request::Ask(..) | Request::Write(_) | Request::Held(_) => false,
+            },
+            Self::Host(work) => work.is_now(),
+        }
+    }
 }
 
 /// One event routed to a child of the core.
 #[derive(Hash, Debug)]
-pub enum Event {
+pub enum CoreEvent {
     Party(crate::engine::party::In),
     Hosting(crate::engine::host::Hosting),
     Application(application::In),
@@ -319,7 +159,7 @@ pub(crate) fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op) 
     )
 }
 
-impl Event {
+impl CoreEvent {
     /// Make one run operation in the project of its task.
     #[must_use]
     pub fn run_act(call: CallKey, reply: ReplyTo, project: u32, op: ops::Op, carrying: Option<Carrying>) -> Self {
@@ -386,6 +226,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Unsubscribe { .. }
         | tasks::Event::Notice { .. }
         | tasks::Event::Introduce { .. }
+        | tasks::Event::Defer { .. }
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }
@@ -441,7 +282,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::RearmPersonStall { .. }
         | tasks::Event::MetNotice { .. }
         | tasks::Event::QuestionOwedNotice { .. }
-        | tasks::Event::QuestionParked { .. }
+        | tasks::Event::HoldingEntries { .. }
         | tasks::Event::RecheckStuck
         | tasks::Event::NothingAwaitedNotice { .. }
         | tasks::Event::QuestionEndedNotice { .. }
@@ -558,7 +399,7 @@ fn notes_new_work(event: &notes::Event) -> bool {
 
 #[cfg(test)]
 mod admission_tests {
-    use super::Event;
+    use super::CoreEvent;
     use jig_domain_fleet as fleet;
     use jig_domain_notes as notes;
     use jig_domain_people as people;
@@ -619,7 +460,7 @@ mod admission_tests {
                 false,
             ),
         ] {
-            let event = Event::Notes(event);
+            let event = CoreEvent::Notes(event);
             assert_eq!(event.new_work(), new, "{event:?}");
         }
     }
@@ -628,11 +469,11 @@ mod admission_tests {
     fn completions_and_requests_have_distinct_admission() {
         let reply_to = ReplyTo::new(Token::new(1));
         for (event, new) in [
-            (Event::Application(crate::engine::application::In::Stopping), false),
-            (Event::Party(crate::engine::party::In::Unwatch { watcher: Token::new(1) }), false),
-            (Event::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
+            (CoreEvent::Application(crate::engine::application::In::Stopping), false),
+            (CoreEvent::Party(crate::engine::party::In::Unwatch { watcher: Token::new(1) }), false),
+            (CoreEvent::Fleet(fleet::Event::Lost { channel: Token::new(1) }), false),
             (
-                Event::Act {
+                CoreEvent::Act {
                     act: Box::new(jig_domain_contract::ops::Act::one(
                         jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in: 1, key: [1; 16] },
                         jig_domain_contract::requests::ApplicationScope::Own,
@@ -644,7 +485,7 @@ mod admission_tests {
                 true,
             ),
             (
-                Event::Application(crate::engine::application::In::Period {
+                CoreEvent::Application(crate::engine::application::In::Period {
                     project: 1,
                     period: 1,
                     budget: 0,

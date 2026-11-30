@@ -142,7 +142,10 @@ impl Reasons {
     #[must_use]
     pub fn of(kind: &MessageKind) -> Self {
         match kind {
-            MessageKind::Question | MessageKind::PassedQuestion { .. } => Self::QUESTION,
+            MessageKind::Question
+            | MessageKind::PassedQuestion { .. }
+            | MessageKind::DeferralMet { .. }
+            | MessageKind::QuestionReminder { .. } => Self::QUESTION,
             MessageKind::QuestionAnswered { .. } | MessageKind::PassedAnswer { .. } => Self::QUESTION_ANSWERED,
             MessageKind::QuestionEnded { .. } => Self::QUESTION_ENDED,
             MessageKind::QuestionOwed => Self::QUESTION_OWED,

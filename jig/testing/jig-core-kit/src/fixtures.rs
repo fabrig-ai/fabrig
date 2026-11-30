@@ -3,13 +3,54 @@ use crate::world::Setup;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_core::engine::application;
+use jig_domain_core::engine::{self, Engine, application, host};
+use jig_domain_core::test_access;
+
+pub mod start;
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
 use jig_test_profile::fixtures::{CREDENTIAL_RESOURCE, Creating, Goal, account_rows, create_chat, people_member};
 use skein_lib::{Env, Queue, ReplyTo, Token};
+
+/// Take one port input and collect the engine's outputs in order.
+pub fn step_engine(engine: &mut Engine, env: &Env<core::Limits>, input: core::Event) -> Queue<core::Request> {
+    let mut out = Queue::uncapped();
+    engine::step(engine, env, input, &mut out);
+    out
+}
+
+/// Drive what no port input can give, keeping the engine's output marks.
+pub fn drive_engine(
+    engine: &mut Engine,
+    env: &Env<core::Limits>,
+    event: root::test_support::CoreEvent,
+) -> Queue<core::Request> {
+    let mut out = Queue::uncapped();
+    test_access::step_core(engine, env, event, &mut out);
+    out
+}
+
+/// A run's act translated by the application from its own state.
+#[must_use]
+pub fn run_act(
+    key: core::CallKey,
+    to: ReplyTo,
+    project: u32,
+    op: ops::Op,
+    carrying: Option<core::Carrying>,
+) -> core::Event {
+    core::Event::Hosting(host::Hosting::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Run { call: key, reply: to },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            op,
+        )),
+        carrying,
+        models: Box::new([]),
+    })
+}
 
 /// The application's reply address and a connector-scoped key for a deployment act.
 #[must_use]
@@ -72,7 +113,7 @@ pub const CONNECTOR: u16 = 1;
 /// Sign in an identity without a held request.
 #[must_use]
 pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], name: &[u8]) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply_to),
@@ -84,35 +125,17 @@ pub fn sign_in(reply_to: Token, provider: u16, subject: &[u8], login: &[u8], nam
     }))
 }
 
-/// Check the next step of the core's restart script.
-pub fn phase(action: &core::start::Action, expected: core::start::Phase) {
-    assert!(matches!(action, core::start::Action::Step(found) if *found == expected));
-}
-
-/// Restore the inbox and connectors, then link the core's live records.
-pub fn link(core: &mut core::Core, env: &Env<core::Limits>, out: &mut Queue<core::Request>) -> core::start::Action {
-    use core::start::Phase;
-    phase(&core.start_done(env, Phase::LoadCore, out), Phase::LoadInbox);
-    take_workers(out);
-    let mut previous = Phase::LoadInbox;
-    for connector in core.connectors.clone() {
-        let next = Phase::RestoreConnector { connector };
-        phase(&core.start_done(env, previous, out), next);
-        previous = next;
-    }
-    phase(&core.start_done(env, previous, out), Phase::Link);
-    let action = core.start_done(env, Phase::Link, out);
-    take_workers(out);
-    action
-}
-
-/// These direct-core stories have no workers' component; its table is checked by the settings story.
+/// These step fixtures have no workers' or providers' components.
 pub fn take_workers(out: &mut Queue<core::Request>) {
     for _ in 0..out.len() {
-        let request = out.pop().expect("bounded startup outputs");
-        if !matches!(&request, core::Request::Now(now) if matches!(**now, core::Now::Application(application::Out::Workers(_) | application::Out::Providers(_))))
-        {
-            out.push(request);
+        let output = out.pop().expect("bounded startup outputs");
+        if !matches!(
+            &output,
+            core::Request::Now(jig_domain_core::engine::Peer::Application(
+                application::Out::Workers(_) | application::Out::Providers(_)
+            ))
+        ) {
+            out.push(output);
         }
     }
 }
@@ -149,7 +172,7 @@ const HOLDER_REQUEST_BASE: u64 = 8200;
 /// A keyed party request with the caller's reply-token range.
 #[must_use]
 pub fn party_ask(reply_base: u64, sign_in: u64, request: u8, ask: jig_domain_people::PartyIntent) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
             jig_domain_contract::ops::Act {
@@ -376,10 +399,9 @@ pub fn second_party(world: &mut crate::world::World, subject: &[u8], role: jig_d
     };
     holdings.retain(|holding| holding.person != person);
     holdings.push(people::Holding { person, role });
-    world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(people::Event::Roles {
-        project: PROJECT,
-        holdings: holdings.into_boxed_slice(),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles { project: PROJECT, holdings: holdings.into_boxed_slice() },
+    )));
     sign_in
 }
 
@@ -521,26 +543,6 @@ pub fn configured_sources(
     })
 }
 
-/// Restore project policies from a world's durable rows before its tasks.
-pub fn restore_project_policies(core: &mut core::Core, limits: &core::Limits, store: &crate::Store) {
-    for row in store.rows.values() {
-        if let root::Record::Core(core::Record::People(people::Stored::Policy { project, name, value })) = row {
-            assert_eq!(
-                core.restore(
-                    &skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: *limits },
-                    core::Record::People(people::Stored::Policy {
-                        project: *project,
-                        name: name.clone(),
-                        value: value.clone()
-                    }),
-                ),
-                core::Restore::Kept,
-                "durable policy restores"
-            );
-        }
-    }
-}
-
 /// A delegate that writes one of the resource fixture's holds.
 #[must_use]
 pub fn resource_member(world: &crate::world::World, id: u64, words: &[u8]) -> core::Delegate {
@@ -615,26 +617,17 @@ pub fn job_world(seed: u64, ceiling: bool) -> (crate::world::World, u64) {
 
 /// Open the core without answering any connector's catching-up ask.
 #[must_use]
-pub fn opened_before_catch_up(seed: u64) -> core::Core {
-    use core::start::{Action, Phase, SweepInput};
+pub fn opened_before_catch_up(seed: u64) -> Engine {
     let (config, limits) = crate::world::fixture(seed, false);
     let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.core };
     let connectors = config.declarations();
-    let mut core = core::Core::new(config.core, &connectors, &limits.core).expect("configured core");
-    let mut out = Queue::uncapped();
-    let mut action = core.start_begin(false, env.wall);
-    for _ in 0..32 {
-        action = match action {
-            Action::Step(Phase::Sweep) => core.start_sweep(&env, SweepInput::Finished, &mut out),
-            Action::Step(phase) => core.start_done(&env, phase, &mut out),
-            Action::Commit(continuation) => core.start_resume(&env, continuation, &mut out),
-            Action::Idle => break,
-            Action::Refused(failure) => panic!("fresh core refused: {failure:?}"),
-        };
-    }
+    let engine = Engine::new(config.core, &connectors, &env.limits).expect("configured engine");
+    let mut start = start::Start::new(engine, env, false);
+    start.open();
+    let core = start.engine.core();
     assert!(core.ready() && core.start_opened());
     for &connector in &core.connectors {
         assert!(!core.caught_up(connector));
     }
-    core
+    start.engine
 }

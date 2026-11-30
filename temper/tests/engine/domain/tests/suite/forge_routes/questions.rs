@@ -904,7 +904,7 @@ fn a_question_from_another_task_names_the_enabled_route() {
     let question = world.answers[before..]
         .iter()
         .find_map(|answer| match answer {
-            engine::CallAnswer::Sent { message } => Some(*message),
+            engine::CallAnswer::Sent { message, deferred: false } => Some(*message),
             _ => None,
         })
         .expect("the call sent a question");

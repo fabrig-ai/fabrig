@@ -1251,14 +1251,19 @@ fn reaches_columns_follow_the_project_table() {
     let review = Classes::stock(Way::AgentsReview);
     let story = Classes {
         items: Box::new([
-            Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Decide },
-            Item { subject: Subject::Kind(Kind::Retry), words: Box::default(), class: Class::Decide },
-            Item { subject: Subject::Kind(Kind::Implementation), words: Box::default(), class: Class::Decide },
-            Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide },
-            Item { subject: Subject::Set(1), words: Box::default(), class: Class::AskAway },
-            Item { subject: Subject::Kind(Kind::Dependency), words: Box::default(), class: Class::Ask },
-            Item { subject: Subject::Kind(Kind::Departure), words: Box::default(), class: Class::Ask },
-            Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask },
+            Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Decide, act: None },
+            Item { subject: Subject::Kind(Kind::Retry), words: Box::default(), class: Class::Decide, act: None },
+            Item {
+                subject: Subject::Kind(Kind::Implementation),
+                words: Box::default(),
+                class: Class::Decide,
+                act: None,
+            },
+            Item { subject: Subject::Kind(Kind::Tests), words: Box::default(), class: Class::Decide, act: None },
+            Item { subject: Subject::Set(1), words: Box::default(), class: Class::AskAway, act: None },
+            Item { subject: Subject::Kind(Kind::Dependency), words: Box::default(), class: Class::Ask, act: None },
+            Item { subject: Subject::Kind(Kind::Departure), words: Box::default(), class: Class::Ask, act: None },
+            Item { subject: Subject::Kind(Kind::Findings), words: Box::default(), class: Class::Ask, act: None },
         ]),
         sets: Box::new([PathSet {
             number: 1,
@@ -1268,7 +1273,12 @@ fn reaches_columns_follow_the_project_table() {
     };
     let mut words = review.clone();
     let mut items = words.items.to_vec();
-    items.push(Item { subject: Subject::Kind(Kind::Tests), words: b"WORDS".as_slice().into(), class: Class::Ask });
+    items.push(Item {
+        subject: Subject::Kind(Kind::Tests),
+        words: b"WORDS".as_slice().into(),
+        class: Class::Ask,
+        act: None,
+    });
     words.items = items.into_boxed_slice();
     let decided = Classes {
         items: story
@@ -1289,6 +1299,7 @@ fn reaches_columns_follow_the_project_table() {
                     vec![b'x'; temper_protocol_reaches::WORDS_BYTES].into_boxed_slice()
                 },
                 class: Class::Decide,
+                act: None,
             })
             .collect(),
         sets: Box::default(),

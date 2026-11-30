@@ -48,6 +48,11 @@ impl Core {
         fact.max(self.wait_floor(kind).unwrap_or(fact))
     }
 
+    /// Bound of this asker's question or party wait, if it has one.
+    pub(crate) fn deferral_bound(&self, asker: u64, question: u64) -> Option<Wall> {
+        own::deferral_bound(self, &self.wait_limits, asker, question)
+    }
+
     /// A live task's waits. An unknown or ended task has none.
     #[must_use]
     pub fn waits(&self, task: u64) -> Waits {

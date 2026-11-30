@@ -1,3 +1,4 @@
+use crate::engine::Request;
 use crate::settings::{self as s, Current, Edit, Failure, Fault, Item, Overlay, Setting, Value};
 use crate::tests::*;
 use jig_domain_contract as contract;
@@ -173,10 +174,10 @@ fn a_full_store_work_lane_does_not_delay_a_procedure() {
     core.due.insert(2, false).expect("due fixture fits");
     let out = fire_activation(&mut core, &limits, 2);
     for request in out {
-        if let Request::Ask {
-            connector: 1,
-            ask: Ask::Connector(contract::Ask::Procedures(contract::procedures::Ask::Start { context, step: 1, .. })),
-        } = request
+        if let Output::Port(Request::Ask(
+            contract::Connector(1),
+            contract::Ask::Procedures(contract::procedures::Ask::Start { context, step: 1, .. }),
+        )) = request
         {
             assert_eq!(context.task, 2);
             return;

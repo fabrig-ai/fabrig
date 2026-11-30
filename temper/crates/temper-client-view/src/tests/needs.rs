@@ -143,6 +143,7 @@ fn deliver_decided(root: &mut d::Domain, watch: skein_lib::Token) {
         away: false,
     };
     let row = w::Decision {
+        goal: None,
         number: 1,
         task: 99,
         at: 0,
@@ -370,6 +371,7 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
             subject: Subject::Kind(Kind::Implementation),
             words: b"small repairs".as_slice().into(),
             class: Class::Ask,
+            act: None,
         }]),
         sets: Box::new([PathSet {
             number: 1,

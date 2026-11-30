@@ -452,7 +452,7 @@ pub(crate) fn seen_conversation_loaded(
     request: skein_lib::Token,
     row: Option<Box<tasks::TaskRecord>>,
     busy: bool,
-) -> Queue<crate::Request> {
+) -> Queue<crate::Output> {
     let Some((party, people::Seen::Conversation { task, .. })) =
         core.people.seen_context(core.people_request(request).expect("party route"))
     else {
@@ -489,7 +489,7 @@ pub(crate) fn seen_conversation_loaded(
     } else {
         people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) }
     };
-    work.push(Work::Event(crate::Event::People(event)));
+    work.push(Work::Event(crate::CoreEvent::People(event)));
     Queue::uncapped()
 }
 fn matches_ended(phase: &tasks::Phase) -> bool {
@@ -533,13 +533,5 @@ impl Core {
         let mut counts = self.people.need_counts(party)?;
         counts.proposals = counts.proposals.checked_add(self.settings_needs(party))?;
         Some(counts)
-    }
-}
-
-impl Core {
-    /// Enable the person's direct inbox answers (domain/people/README.md, 5).
-    /// Set by the application after `Core::new`, before the first step; off by default.
-    pub fn person_answers(&mut self) {
-        self.person_answers = true;
     }
 }

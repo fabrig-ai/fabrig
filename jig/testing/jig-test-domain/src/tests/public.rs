@@ -1,10 +1,12 @@
 //! Public admission and the journal callback (jig/docs/design/domain/root.md, 3 and 10).
+
 #![expect(
     clippy::disallowed_macros,
     reason = "ordinary Rust fixtures collect store rows and compare complete output records"
 )]
 use super::fixtures;
 use crate::{Delivery, Domain, Event, Limits, Record, Request, Write};
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, PublicAnswer, PublicRead};
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
@@ -14,7 +16,7 @@ fn reply(number: u64) -> ReplyTo {
 }
 
 fn projects(number: u64) -> Event {
-    Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
+    Event::Engine(core::Event::Party(core::engine::party::In::PublicRead {
         reply: reply(number),
         read: PublicRead { owner: 0, kind: 1, version: 1, project: None, task: None },
     }))
@@ -120,7 +122,7 @@ fn a_public_read_at_the_public_watermark_is_busy_and_a_signed_in_read_is_admitte
     crate::try_step(
         &mut domain,
         &env,
-        Event::Engine(core::engine::In::Party(core::engine::party::In::Read {
+        Event::Engine(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: reply(12), sign_in: 1 },
             read: core::reads::Read::Project { project: 999 },
         })),
@@ -146,7 +148,7 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
         crate::try_step(
             &mut domain,
             &env,
-            Event::Engine(core::engine::In::Party(core::engine::party::In::PublicRead {
+            Event::Engine(core::Event::Party(core::engine::party::In::PublicRead {
                 reply: reply(40),
                 read: PublicRead { owner, kind: 14, version: 7, project: Some(1), task: None },
             })),
@@ -159,7 +161,7 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
                 panic!("the connector answered, and its answer waits for durability")
             };
             assert!(held.is_empty());
-            crate::step(&mut domain, &env, Event::Engine(core::engine::In::Resume(resume)));
+            crate::step(&mut domain, &env, Event::Engine(core::Event::Resume(resume)));
         }
         outputs(released(&mut domain, &env), &[answer(40, PublicAnswer::Unknown)]);
     }
@@ -169,7 +171,7 @@ fn an_application_kind_reaches_the_test_connector_and_back() {
 fn a_read_waits_for_newer_commits_before_its_completing_step() {
     let (mut domain, mut env) = fixture();
     crate::try_step(&mut domain, &env, projects(50)).unwrap();
-    let core::Write::Save(header) = domain.engine.core_mut().counters.commit_header() else {
+    let core::Write::Save(header) = test_access::core_mut(&mut domain.engine).counters.commit_header() else {
         panic!("one deployment header")
     };
     let number = domain.engine.core().counters.deployment().commits;

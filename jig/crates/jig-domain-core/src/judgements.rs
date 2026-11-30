@@ -1,7 +1,7 @@
 //! Connector judgements live only through the decision's hand-offs
 //! (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
-use crate::{Ask, Request};
+use crate::{Output, engine::Request};
 use jig_domain_contract::{
     self as contract, effects, lifecycle, parts, procedures, projections, requests, resources, settings, topics,
 };
@@ -37,12 +37,12 @@ impl Pending {
     /// Record the judgements in the batch that leaves the core, not asks held
     /// for a later phase of the start. Public reads register at construction,
     /// where they still have the token used to issue the one-use `ReplyTo`.
-    pub(crate) fn issued(&mut self, out: &Queue<Request>) {
+    pub(crate) fn issued(&mut self, out: &Queue<Output>) {
         for request in out {
-            if let Request::Ask { connector, ask: Ask::Connector(ask) } = request
+            if let Output::Port(Request::Ask(connector, ask)) = request
                 && let Some(subject) = subject(ask)
             {
-                self.asked(*connector, subject);
+                self.asked(connector.0, subject);
             }
         }
     }
@@ -82,7 +82,10 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
                 Some(Subject::Describe(*owner))
             }
             effects::Ask::Judge { owner, judge, .. } => Some(Subject::Verdict(*owner, *judge)),
-            effects::Ask::Keep { .. }
+            effects::Ask::EntryNumbered { .. }
+            | effects::Ask::EntryCandidateCeiling { .. }
+            | effects::Ask::Owner { .. }
+            | effects::Ask::Keep { .. }
             | effects::Ask::KeepProposal { .. }
             | effects::Ask::Drop { .. }
             | effects::Ask::DropProposal { .. }
@@ -120,22 +123,30 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | requests::Ask::Call { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Drop { .. }
-            | requests::Ask::PartAnswered { .. },
+            | requests::Ask::PartAnswered { .. }
+            | requests::Ask::Kept { .. }
+            | requests::Ask::Reserved { .. },
         )
         | contract::Ask::Lifecycle(
-            lifecycle::Ask::Restore
+            lifecycle::Ask::Restore { .. }
             | lifecycle::Ask::CatchUp
             | lifecycle::Ask::Adopt { .. }
-            | lifecycle::Ask::ReleaseProject { .. },
+            | lifecycle::Ask::ReleaseProject { .. }
+            | lifecycle::Ask::Adopted { .. },
         )
         | contract::Ask::Topics(
-            topics::Ask::Subscribed { .. }
+            topics::Ask::TopicNumbered { .. }
+            | topics::Ask::CallNumbered { .. }
+            | topics::Ask::CallReserved { .. }
+            | topics::Ask::Subscribed { .. }
             | topics::Ask::Unsubscribed { .. }
             | topics::Ask::Refused { .. }
             | topics::Ask::Ended { .. },
         )
         | contract::Ask::Procedures(
-            procedures::Ask::Start { .. }
+            procedures::Ask::Seeded { .. }
+            | procedures::Ask::PersonSeeded { .. }
+            | procedures::Ask::Start { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
             | procedures::Ask::WaitsRefused { .. },

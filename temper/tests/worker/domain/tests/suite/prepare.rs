@@ -14,6 +14,10 @@ fn a_prepare_squash_has_the_merged_tree_one_parent_and_commits_even_when_empty()
     }
 }
 #[test]
+fn a_prepare_squash_of_a_head_that_merged_its_base_keeps_the_heads_tree() {
+    assert_eq!(run(24, Case::KeptMergeSquash).expect("world checks").pushes, 1);
+}
+#[test]
 fn a_flagged_prepare_squash_keeps_the_heads_trailers() {
     assert_eq!(run(17, Case::HeadTrailers).expect("world checks").pushes, 1);
 }

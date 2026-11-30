@@ -162,17 +162,18 @@ fn a_deliberately_broken_fixture_skips_the_oracle() {
 
 #[test]
 fn a_dead_hosts_runtime_observation_is_rebuilt() {
-    use jig_domain_fleet as fleet;
     use skein_lib::Token;
     let mut world = World::new(Setup { seed: 1904, ..Setup::default() });
     let assigned = world.assigned.as_ref().expect("assigned task");
     let (run, attempt) = (Token::new(assigned.task), Token::new(assigned.attempt));
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Observe {
-        channel: Token::new(7),
-        run,
-        attempt,
-        report: fleet::Report::Started,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
+            run,
+            attempt,
+            activity: jig_domain_link::AgentActivity::Phase(jig_domain_link::Phase::Active),
+        }),
+    )));
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     jig_core_world::reads::ask(&mut world, 1, core::reads::Read::Task { task: run.raw() });
     let core::reads::Answer::Document(document) = jig_core_world::reads::latest(&world) else {
@@ -190,13 +191,15 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1915, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Limited {
-        channel: Token::new(7),
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        account: 1,
-        reset: Some(Duration::from_secs(30)),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            account: 1,
+            reset: Some(Duration::from_secs(30)),
+        }),
+    )));
     world.end(tasks::End::Failed(tasks::Class::Run), 0);
     world.reads = Some(reads::Parties::new(world.store.applied));
     let before = task_document(&mut world, task, 1);
@@ -211,12 +214,14 @@ fn the_restart_oracle_compares_only_durable_wait_projections() {
 
     let mut world = World::new(Setup { seed: 1916, ..Setup::default() });
     let (task, attempt) = (world.task(), world.attempt());
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Observe {
-        channel: Token::new(7),
-        run: Token::new(task),
-        attempt: Token::new(attempt),
-        report: jig_domain_fleet::Report::Activity(jig_domain_fleet::Activity::Waiting),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Activity {
+            run: Token::new(task),
+            attempt: Token::new(attempt),
+            activity: jig_domain_link::AgentActivity::Phase(jig_domain_link::Phase::Waiting),
+        }),
+    )));
     world.reads = Some(reads::Parties::new(world.store.applied));
     let before = task_document(&mut world, task, 1);
     assert_eq!(before.wait.expect("observed park's first wait").kind, core::WaitKind::News);

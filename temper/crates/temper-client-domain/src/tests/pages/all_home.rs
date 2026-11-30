@@ -635,7 +635,7 @@ fn overturn_uses_the_displayed_rows_project_on_wide_pages() {
                 project: SECOND,
                 task: u64::from(FIRST),
                 words: c::Text::new(
-                    forge::decided::overturn_words(b"Which approach?", b"The smaller change"),
+                    forge::decided::overturn_words(b"Which approach?", b"The smaller change", None),
                     fixture.limits.client.domain.text
                 )
                 .unwrap(),

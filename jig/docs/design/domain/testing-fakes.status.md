@@ -22,8 +22,8 @@
   calls of the shared checks. [in flight: change 11678]
   1.2: the core kit's `World` calls the shared checks at its quiet point,
   with each check's own tests. [in flight: change 11676]
-  1.3: the core world's scenarios of P43, S15 and P77, and P77's client
-  part. [in flight: change 11668]
+  1.3: the core world's scenarios of S15 and P77, and P77's client part.
+  [in flight: change 11668]
   1.3: the core world's scenarios of P76, P93, P98 and P82's residual.
   [in flight: change 11673]
   1.3: the engine-clients world's scenario of P117.

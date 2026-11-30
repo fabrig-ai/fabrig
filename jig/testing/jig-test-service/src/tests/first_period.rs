@@ -108,7 +108,7 @@ fn commits(service: &mut Service) -> u64 {
 fn a_first_start_opens_each_seeded_projects_period() {
     let mut service = started();
     settle(&mut service);
-    f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(jig_domain_core::engine::In::Party(
+    f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(jig_domain_core::Event::Party(
         core::engine::party::In::SignIn {
             until: None,
             held: None,
@@ -129,8 +129,8 @@ fn a_first_start_opens_each_seeded_projects_period() {
             Some(tasks::PeriodTimes { began: skein_lib::Wall::from_nanos(1), next: None }),
             "{label}"
         );
-        f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(
-            jig_domain_core::engine::In::Party(core::engine::party::In::Act {
+        f::engine(&mut service).scripted_inputs().push(jig_test_domain::Event::Engine(jig_domain_core::Event::Party(
+            core::engine::party::In::Act {
                 act: Box::new({
                     let intent = f::chat(project, b"first chat");
                     jig_domain_contract::ops::Act {
@@ -146,8 +146,8 @@ fn a_first_start_opens_each_seeded_projects_period() {
                 }),
                 carrying: None,
                 models: Box::new([]),
-            }),
-        ));
+            },
+        )));
         assert_eq!(
             reply(&mut service),
             people::Reply::Outcome(people::Outcome::Created {

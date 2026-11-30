@@ -2,7 +2,7 @@
 use crate::{End, PartyOutput, route, stop, system::System};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_core::engine::{self, Admit, In, application};
+use jig_domain_core::engine::{self, Admit, application};
 use jig_test_domain as root;
 use skein_lib::{Duration, Env, Queue, Time, Wall};
 
@@ -15,7 +15,7 @@ pub struct Engine {
     pub(crate) admission: Option<skein_lib::Token>,
     pub(crate) values: crate::values::Values,
     pub(crate) tools: crate::tools::Tools,
-    pub(crate) charter_room: jig_protocol_charter::Room,
+    pub(crate) charter_room: core::settings::charter_room::Room,
     check_restored_room: Option<()>,
     aborted: Option<()>,
     pub(crate) env: Env<root::Limits>,
@@ -65,7 +65,7 @@ impl Engine {
             admission: None,
             values,
             tools: crate::tools::Tools::new(&limits.core),
-            charter_room,
+            charter_room: charter_room.into_sizing(),
             check_restored_room: Some(()),
             aborted: None,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
@@ -89,16 +89,13 @@ impl Engine {
     pub const fn scripted_inputs(&mut self) -> &mut Queue<root::Event> {
         &mut self.scripted_inputs
     }
-    pub fn script_core(&mut self, event: core::Event) {
-        self.scripted_inputs.push(root::Event::CoreForTest(event));
-    }
     /// Offer an application input to the ready engine on the same admission lane.
     pub fn application_in(&mut self, input: application::In) {
-        self.scripted_inputs.push(root::Event::Engine(In::Application(input)));
+        self.scripted_inputs.push(root::Event::Engine(core::Event::Application(input)));
     }
     /// Announce an account event from the world at the component entrance.
     pub fn account(&mut self, event: jig_domain_accounts::Event) {
-        self.events.push(root::Event::Engine(In::Account(event)));
+        self.events.push(root::Event::Engine(core::Event::Account(event)));
     }
 
     pub const fn parties_out(&mut self) -> &mut Queue<PartyOutput> {
@@ -150,9 +147,9 @@ impl Engine {
         if !self.domain.ready() {
             return Some(event);
         }
-        let root::Event::Engine(In::Party(event)) = event else { return Some(event) };
+        let root::Event::Engine(core::Event::Party(event)) = event else { return Some(event) };
         match self.charter_room.settings(self.domain.settings(), event) {
-            Ok(event) => Some(root::Event::Engine(In::Party(event))),
+            Ok(event) => Some(root::Event::Engine(core::Event::Party(event))),
             Err((to, at, setting, failure)) => {
                 let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
                 let reply = jig_domain_people::Reply::Refused(why);
@@ -201,8 +198,12 @@ impl Engine {
             );
         }
         let mut next = skein_lib::earliest(self.store.host.next_deadline(), self.values.accounts.next_expiry());
-        let deadline = engine::next_deadline(self.domain.engine(), self.env.now, self.env.wall, self.timer_admission());
-        next = skein_lib::earliest(next, deadline);
+        // The engine can owe a decision before startup opens or while durability is pending.
+        if self.domain.ready() && self.domain.journal_idle() {
+            let deadline =
+                engine::next_deadline(self.domain.engine(), self.env.now, self.env.wall, self.timer_admission());
+            next = skein_lib::earliest(next, deadline);
+        }
         if !self.domain.stopping() {
             for (_, deadline) in self.domain.connector_deadlines() {
                 next = wall_deadline(next, deadline, &self.env);
@@ -378,7 +379,7 @@ pub fn iterate(engine: &mut Engine, now: Time, wall: Wall) {
         let last = engine.first_periods.len().checked_sub(1).expect("configured first period");
         let (project, budget) = *engine.first_periods.get(last).expect("configured first period");
         engine.first_periods.truncate(last);
-        engine.step(root::Event::Engine(In::Application(application::In::Period {
+        engine.step(root::Event::Engine(core::Event::Application(application::In::Period {
             project,
             period: 1,
             budget,
@@ -498,7 +499,10 @@ fn release(engine: &mut Engine) {
 
 fn fire(engine: &mut Engine) {
     let due = engine::due(engine.domain.engine(), engine.env.now, engine.env.wall, engine.timer_admission());
-    if let Some(timer) = due {
+    // The root fires Advance only from release, after earlier outputs drain.
+    if let Some(timer) = due
+        && timer != core::Timer::Advance
+    {
         engine.step(root::Event::Timer(timer));
         return;
     }
