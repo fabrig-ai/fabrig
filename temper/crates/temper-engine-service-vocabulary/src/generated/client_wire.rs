@@ -723,7 +723,7 @@ pub fn finding_clearing_to_record(value: &temper_engine_domain_forge::FindingCle
 
 #[must_use]
 pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> temper_client_protocol_wire::v1::FindingRow {
-    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012 } = value;
+    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013 } = value;
     temper_client_protocol_wire::v1::FindingRow {
         number: *field_000000,
         kind: finding_kind_to_record(field_000001),
@@ -770,6 +770,13 @@ pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> 
         cleared: match field_000012 {
             Some(item) => {
                 let converted = finding_clearing_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        no_longer_run: match field_000013 {
+            Some(item) => {
+                let converted = item.clone();
                 Some(converted)
             }
             None => None,

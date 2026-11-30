@@ -238,6 +238,7 @@ fn row(number: u32) -> f::FindingRow {
         goal: None,
         reason: None,
         cleared: None,
+        no_longer_run: None,
     }
 }
 #[test]
@@ -279,6 +280,33 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
     assert!(!shown.error());
     assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
 }
+#[test]
+fn finding_list_and_show_name_a_tier_no_longer_run() {
+    let retired = f::FindingRow { no_longer_run: Some(b"nightly".as_slice().into()), ..row(12) };
+    let listed = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {
+        project: 3,
+        rows: Box::new([retired.clone(), row(11)]),
+        areas: Box::new([]),
+        triager: None,
+        holder: f::Holder::Task(40),
+        cut: false,
+    }))));
+    assert!(!listed.error());
+    assert_eq!(listed.text(), "triager (-, task 40)\n3/12 new red high tests task 40: boot flaké · tier nightly, no longer run\n3/11 new red high tests task 40: boot flaké".as_bytes());
+    let shown = answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
+        project: 3,
+        number: 12,
+        finding: Some(f::FindingAnswer {
+            row: retired,
+            body: b"reproduce".as_slice().into(),
+            filer: f::Filer::Task(2),
+            blame: None,
+        }),
+    })));
+    assert!(!shown.error());
+    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
+}
+
 #[test]
 fn finding_list_prints_a_named_charter_owner_as_written() {
     let owner = f::settings::AreaOwner::CharterNamed(b"triager".as_slice().into());

@@ -4646,11 +4646,13 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
                 run: 17,
                 at: skein_lib::Wall::from_nanos(19),
             }),
+            no_longer_run: None,
         },
         w::FindingRow {
             goal: Some(820),
             reason: Some(b"duplicate".as_slice().into()),
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
+            no_longer_run: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
@@ -4663,6 +4665,16 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
         },
     )
+}
+fn retired_finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
+    let (mut row, mut expected) = finding_row_pair();
+    row.number = 28;
+    expected.number = 28;
+    row.cleared = None;
+    expected.cleared = None;
+    row.no_longer_run = Some(b"nightly".as_slice().into());
+    expected.no_longer_run = row.no_longer_run.clone();
+    (row, expected)
 }
 #[test]
 fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
@@ -4728,9 +4740,10 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         );
     }
     let (row, expected_row) = finding_row_pair();
+    let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
         project: 3,
-        rows: Box::new([row]),
+        rows: Box::new([retired, row]),
         areas: Box::new([forge::AreaRow {
             name: repeated(b'a', 32),
             words: repeated(b'w', 480),
@@ -4746,7 +4759,7 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
             .unwrap();
     let got = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(got.project, 3);
-    assert_eq!(got.rows.as_slice(), &[expected_row]);
+    assert_eq!(got.rows.as_slice(), &[expected_retired, expected_row]);
     assert!(got.cut);
     assert_eq!(&got.holder, &w::Holder::Party(w::HolderParty { number: 19 }));
     assert_eq!(&got.triager, &Some(w::AreaOwner::Party(w::AreaParty { number: 19 })));

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x1f, 0x7f, 0x87, 0x4c, 0x38, 0xea, 0x2c, 0x5c, 0x0b, 0x44, 0x1e, 0x72, 0xff, 0x3b, 0xb5, 0xf8, 0x71, 0xd4, 0xd4,
-    0xc9, 0x85, 0x6a, 0x24, 0x65, 0xa1, 0x76, 0xf2, 0x48, 0xb3, 0x0e, 0xc8, 0x9e,
+    0xfb, 0xf1, 0x59, 0x5b, 0x59, 0xbc, 0xfc, 0x9a, 0x3b, 0x3f, 0x9a, 0x64, 0xf2, 0xf5, 0x72, 0xc9, 0xca, 0xfb, 0x12,
+    0xe9, 0x23, 0x36, 0x22, 0x3f, 0x9b, 0x0c, 0xff, 0xb6, 0x37, 0xe6, 0x2f, 0x24,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -93,6 +93,7 @@ pub struct Limits {
     pub finding_row_title: u32,
     pub finding_row_why_some: u32,
     pub finding_row_reason_some: u32,
+    pub finding_row_no_longer_run_some: u32,
     pub blamed_landing_goals: u32,
     pub finding_blame_landings: u32,
     pub finding_detail_body: u32,
@@ -472,6 +473,7 @@ pub const CEILINGS: Limits = Limits {
     finding_row_title: 200,
     finding_row_why_some: 200,
     finding_row_reason_some: 400,
+    finding_row_no_longer_run_some: 64,
     blamed_landing_goals: 64,
     finding_blame_landings: 256,
     finding_detail_body: 4_096,
@@ -851,6 +853,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_row_title",
     "finding_row_why_some",
     "finding_row_reason_some",
+    "finding_row_no_longer_run_some",
     "blamed_landing_goals",
     "finding_blame_landings",
     "finding_detail_body",
@@ -1234,6 +1237,7 @@ impl Limits {
             self.finding_row_title,
             self.finding_row_why_some,
             self.finding_row_reason_some,
+            self.finding_row_no_longer_run_some,
             self.blamed_landing_goals,
             self.finding_blame_landings,
             self.finding_detail_body,
@@ -1618,6 +1622,7 @@ impl Limits {
             finding_row_title: self.finding_row_title.min(most),
             finding_row_why_some: self.finding_row_why_some.min(most),
             finding_row_reason_some: self.finding_row_reason_some.min(most),
+            finding_row_no_longer_run_some: self.finding_row_no_longer_run_some.min(most),
             blamed_landing_goals: self.blamed_landing_goals.min(most),
             finding_blame_landings: self.finding_blame_landings.min(most),
             finding_detail_body: self.finding_detail_body.min(most),
@@ -1999,6 +2004,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_ROW_TITLE,
     paths::FINDING_ROW_WHY,
     paths::FINDING_ROW_REASON,
+    paths::FINDING_ROW_NO_LONGER_RUN,
     paths::BLAMED_LANDING_GOALS,
     paths::FINDING_BLAME_LANDINGS,
     paths::FINDING_DETAIL_BODY,
@@ -2681,6 +2687,7 @@ pub mod paths {
     pub const FINDING_ROW_GOAL: Path = Path::new("FindingRow.goal");
     pub const FINDING_ROW_REASON: Path = Path::new("FindingRow.reason");
     pub const FINDING_ROW_CLEARED: Path = Path::new("FindingRow.cleared");
+    pub const FINDING_ROW_NO_LONGER_RUN: Path = Path::new("FindingRow.no_longer_run");
     pub const FINDING_ROW_TAIL: Path = Path::new("FindingRow (tail)");
     pub const BLAME_STRENGTH_TAG: Path = Path::new("BlameStrength (tag)");
     pub const BLAMED_GOAL_GOAL: Path = Path::new("BlamedGoal.goal");
@@ -11080,6 +11087,7 @@ pub struct FindingRow {
     pub goal: Option<u64>,
     pub reason: Option<Box<[u8]>>,
     pub cleared: Option<FindingClearing>,
+    pub no_longer_run: Option<Box<[u8]>>,
 }
 
 // Record: FindingRow.
@@ -11104,11 +11112,13 @@ impl FindingRow {
         skein_codec::bounds::Node::Option { item: 15 },
         skein_codec::bounds::Node::Named("FindingClearing"),
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_row_no_longer_run_some) },
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 88;
 }
 
 impl Record for FindingRow {
@@ -11146,6 +11156,7 @@ impl Record for FindingRow {
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::FINDING_ROW_GOAL)?;
         field::write(field::Optional { item: field::Text { limit: limits.finding_row_reason_some.min(CEILINGS.finding_row_reason_some) } }, &self.reason, limits, out, paths::FINDING_ROW_REASON)?;
         field::write(field::Optional { item: field::Nested }, &self.cleared, limits, out, paths::FINDING_ROW_CLEARED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.finding_row_no_longer_run_some.min(CEILINGS.finding_row_no_longer_run_some) } }, &self.no_longer_run, limits, out, paths::FINDING_ROW_NO_LONGER_RUN)?;
         Ok(())
     }
 
@@ -11164,6 +11175,7 @@ impl Record for FindingRow {
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ROW_GOAL)?,
             reason: field::read(field::Optional { item: field::Text { limit: limits.finding_row_reason_some.min(CEILINGS.finding_row_reason_some) } }, limits, reader, paths::FINDING_ROW_REASON)?,
             cleared: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_ROW_CLEARED)?,
+            no_longer_run: field::read(field::Optional { item: field::Bytes { limit: limits.finding_row_no_longer_run_some.min(CEILINGS.finding_row_no_longer_run_some) } }, limits, reader, paths::FINDING_ROW_NO_LONGER_RUN)?,
         })
     }
 }
@@ -11424,7 +11436,7 @@ impl FindingDetail {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 102;
+    pub const ENCODED_AT_ZERO: u64 = 107;
 }
 
 impl Record for FindingDetail {
@@ -11898,7 +11910,7 @@ impl FindingResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 103;
+    pub const ENCODED_AT_ZERO: u64 = 108;
 }
 
 impl Record for FindingResult {
@@ -11953,7 +11965,7 @@ impl FindingAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 105;
+    pub const ENCODED_AT_ZERO: u64 = 110;
 }
 
 impl Record for FindingAnswer {
@@ -38659,7 +38671,7 @@ impl Record for Findings {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::FINDINGS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::FINDINGS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 30, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
+        field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
         field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
         field::write(field::Optional { item: field::Nested }, &self.triager, limits, out, paths::FINDINGS_TRIAGER)?;
         field::write(field::Nested, &self.holder, limits, out, paths::FINDINGS_HOLDER)?;
@@ -38671,7 +38683,7 @@ impl Record for Findings {
         field::version(reader, VERSION, paths::FINDINGS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::FINDINGS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 30, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 31, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
             areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 14, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
             triager: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_TRIAGER)?,
             holder: field::read(field::Nested, limits, reader, paths::FINDINGS_HOLDER)?,
@@ -39733,6 +39745,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_row_title,
     CEILINGS.finding_row_why_some,
     CEILINGS.finding_row_reason_some,
+    CEILINGS.finding_row_no_longer_run_some,
     CEILINGS.blamed_landing_goals,
     CEILINGS.finding_blame_landings,
     CEILINGS.finding_detail_body,

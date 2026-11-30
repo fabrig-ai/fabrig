@@ -77,7 +77,7 @@ pub(crate) fn configured_all(d: &Domain, repository: Repository) -> &[Tier] {
     }
     &[]
 }
-fn setting<'a>(d: &'a Domain, repository: Repository, name: &[u8]) -> Option<(u16, &'a Tier)> {
+pub(crate) fn setting<'a>(d: &'a Domain, repository: Repository, name: &[u8]) -> Option<(u16, &'a Tier)> {
     for (index, tier) in configured_all(d, repository).iter().enumerate() {
         if tier.name.as_ref() == name {
             return Some((u16::try_from(index).expect("tier index"), tier));

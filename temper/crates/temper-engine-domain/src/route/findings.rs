@@ -455,7 +455,7 @@ pub fn document(domain: &Domain, project: u32, party: u64, filter: forge::Findin
         if !keep {
             continue;
         }
-        if rows.push(row.row(held)).is_err() {
+        if rows.push(domain.forge.finding_row(row, held)).is_err() {
             cut = true;
         }
     }
@@ -500,7 +500,7 @@ fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
 pub fn read(domain: &Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
     let row = domain.forge.finding(project, number)?;
     Some(forge::FindingAnswer {
-        row: row.row(holder(domain, project, row.area.as_deref())),
+        row: domain.forge.finding_row(row, holder(domain, project, row.area.as_deref())),
         body: row.body.clone(),
         filer: row.filer,
         blame: row.blame.clone(),
