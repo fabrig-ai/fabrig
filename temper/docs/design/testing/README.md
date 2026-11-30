@@ -120,7 +120,7 @@ bin/temper-box/tests/suite           what only real files, sockets, locks, child
 crates/temper-box-shell/tests/simulated  temper-box fake's hosts on skein's simulated kernel with their real peers (box/README.md, 2.4)
 crates/temper-forge-setup-shell/tests/step  process-boundary checks over committed source and sample calls, and preparation, private files, locks and commands' captures over supplied facts (shells.md, 2.1); suite keeps TLS fetch, a child's lock, a real child and its deadline (shells.md, 4)
 bin/temper-box/tests/process.rs      owned Forgejo integration and OS process boundaries (2.6); nextest profile process-temper
-bin/temper-box/tests/proof_live.rs   B0's offline driver proof, its twin's walk (2.6, 2.7), nextest profile process-temper; scripts/proof-live.sh rung-b0-offline runs it
+bin/temper-box/tests/proof_live.rs   B0's offline driver proof, its twin's walk (2.6, 2.7), nextest profile process-temper; bin/temper-box/proof-live.sh rung-b0-offline runs it
 testing/temper-box-kit              what temper-box's test binaries share, compiled once for them all (tools/crates/design.md, 3.2): the stories' processes, forges, people and fixtures
 testing/temper-box-kit/src/github.rs   GitHub's App as processes (2.6): the fake GitHub, the fake LLM, an engine alone and a worker alone, the App made on the layer and connected through ctl
 testing/temper-box-kit/src/cluster.rs  the cluster's reader: `testing/temper-box-kit/fixtures/cluster/` started, awaited and stopped on skein-world's `Binary` (../protocol/cluster.md, 5)
@@ -164,7 +164,7 @@ crates/temper-git-transcripts-tool  bin/temper-git-transcripts records against s
 crates/temper-client-gallery-tool    bin/temper-client-gallery: the browser's pages in named states, printed for screenshots (../client/web/gallery.md), its tests in the view's world
 crates/temper-client-journeys-tool   recorded walks replayed through the shipped hosts and printed (../client/web/journeys.md; ../client/tui/journeys.md), run by bin/temper-client-journeys, its tests on walks they record
 crates/temper-stage-one-tool        bin/temper-stage-one: configuring's stage 1, the golden, its check, its judge's brief and the evidence's collection (6.5), its step tests in the focused suite
-scripts/proof-live.sh               the live tier
+bin/temper-box/proof-live.sh        the live tier's launcher, checked by temper-box::suite (box/README.md, 4)
 ```
 
 - **An agent edit takes effect or is refused.** `temper-agent-fixtures`
