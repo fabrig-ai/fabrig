@@ -230,6 +230,16 @@ copy and run as before (`../agent/agents.md`).
   person funds them (jig's `domain/people/acts.md`, 3). A delegate whose
   move jig refuses refuses the close whole, naming it, so the person
   cancels or keeps it first.
+- **Its work's questions after the close** go to its person at once,
+  without a suggestion (`../../draft/one-door.md`, 6). A moved change,
+  its requester now that person, passes each question its agents ask,
+  and one it had taken but not yet passed up, as a follow's change
+  passes one to a person owner (`../forge/follows.md`, 4,
+  *Questions*): a person task addressed to them, its words `Change N
+  asks (question Q): WORDS`; when that task ends, the change answers
+  question Q with its result's words, or, cancelled or failed, with
+  `The change's person gave no answer.` One passed up before the close
+  moves with the change, and its person answers it in their inbox.
 
 ## 6. Starting one, and what a person reads
 
