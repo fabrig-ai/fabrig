@@ -144,7 +144,7 @@ fn stock_figures_cover_development_and_read_cleanly() {
         ("tasks.project_tasks", 768),
         ("people.inbox_tasks", 1_536),
         // The stream-queue derivation and the policy bound already cover development.
-        ("clients.queued_bytes", 520_094_521),
+        ("clients.queued_bytes", 520_095_513),
         ("core.policy_bytes", 16_384),
         ("people.sign_in_lifetime_ms", 86_400_000),
     ] {
@@ -282,16 +282,18 @@ fn profiles_give_infrastructure_its_own_allowance_and_backoff() {
 #[test]
 fn standard_stream_edges_hold_every_first_delivery() {
     use jig_client_protocol_wire as w;
+    // Owned metadata (10), watch (8), version and stream-event tag (2), digest (32).
+    const DELIVERY_OVERHEAD: u64 = 52;
     let limits = crate::stock();
     let clients = limits.clients;
     let delivery = w::Delivery::encoded_bound(&clients.wire).expect("delivery bound") + 1;
     assert_eq!(clients.watches_per_stream, 31);
-    assert_eq!(delivery, u64::from(clients.wire.owned_record) + 20);
+    assert_eq!(delivery, u64::from(clients.wire.owned_record) + DELIVERY_OVERHEAD);
     assert_eq!(
         u64::from(clients.queued_bytes),
         u64::from(clients.watches_per_stream) * delivery + w::Hello::encoded_bound(&clients.wire).expect("hello") + 1
     );
-    assert_eq!(clients.queued_bytes, 520_094_521);
+    assert_eq!(clients.queued_bytes, 520_095_513);
     let record =
         u32::try_from(w::StreamEvent::encoded_bound(&clients.wire).expect("stream bound")).expect("u32 record");
     let base64 = skein_lib::base64::encoded_len(skein_lib::base64::Alphabet::Standard, record).expect("base64");

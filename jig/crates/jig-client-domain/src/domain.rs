@@ -3,6 +3,7 @@ use crate::{
     Document, Down, Event, Handle, Limits, Request, State, Told, Watchable, Why,
     watches::{Held, Previous, Watch},
 };
+use alloc::boxed::Box;
 use skein_lib::{Env, List, Map, Queue, RequestTable, Rng, Time, Token};
 #[derive(Debug)]
 pub(crate) struct Owner {
@@ -243,7 +244,7 @@ impl Domain {
         &mut self,
         subject: Watchable,
         own: bool,
-        latest: Option<Held>,
+        latest: Option<Box<Held>>,
         out: &mut Queue<Request>,
     ) -> u64 {
         let name = self.token();

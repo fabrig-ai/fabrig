@@ -13,8 +13,6 @@ use temper_engine_domain_forge::{MilestoneTotals, parts as encode};
 
 mod load;
 mod milestones;
-#[cfg(test)]
-mod tests;
 pub(crate) use load::{failed, joined, loaded};
 use milestones::{delegates, milestone};
 

@@ -9,12 +9,8 @@ use jig_domain_core::engine::store as engine_store;
 
 pub(crate) fn failed(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter: Token, why: PartFailure) {
     let Some(Read::Parts(mut flight)) = crate::archive::take_read(domain, waiter) else { return };
-    flight.phase = Phase::Making;
-    if why == PartFailure::Busy {
-        flight.refused.loads = true;
-    }
-    push(&mut flight, MadePart::Failed(why));
-    drive(domain, env, decision, Some(waiter), flight);
+    flight.refused.loads |= why == PartFailure::Busy;
+    continue_read(domain, env, decision, waiter, flight, Err(MadePart::Failed(why)));
 }
 
 pub(crate) fn loaded(

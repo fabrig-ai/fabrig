@@ -16,7 +16,7 @@ pub(crate) struct Held {
 #[derive(Clone, Debug)]
 pub(crate) struct Previous {
     pub subject: Watchable,
-    pub held: Held,
+    pub held: Box<Held>,
 }
 
 #[derive(Debug)]
@@ -24,7 +24,8 @@ pub(crate) struct Previous {
 pub(crate) struct Watch {
     pub subject: Watchable,
     pub name: Option<Token>,
-    pub latest: Option<Held>,
+    // Allocate the document and its digest only once the watch holds them.
+    pub latest: Option<Box<Held>>,
     pub state: State,
     pub closing: bool,
     pub answered: bool,
@@ -169,7 +170,10 @@ impl Domain {
             }
             latest @ (Latest::Jig(_) | Latest::Family(_)) => (latest, false),
         };
-        w.latest = Some(Held { value: latest, digest });
+        match &mut w.latest {
+            Some(held) => **held = Held { value: latest, digest },
+            None => w.latest = Some(Box::new(Held { value: latest, digest })),
+        }
         self.live(id, streamed, out);
     }
     fn live(&mut self, id: u64, streamed: bool, out: &mut Queue<Request>) {
@@ -296,8 +300,9 @@ impl Domain {
     }
 }
 
-fn keep_parts(tasks: &mut Tasks, held: Option<Held>) {
-    let Some(Held { value: Latest::Jig(Delivery::Tasks(previous)), .. }) = held else { return };
+fn keep_parts(tasks: &mut Tasks, held: Option<Box<Held>>) {
+    let Some(held) = held else { return };
+    let Latest::Jig(Delivery::Tasks(previous)) = held.value else { return };
     let mut parts = Map::with_capacity(previous.rows.len());
     for row in previous.rows.into_boxed() {
         if !row.parts.is_empty() {
@@ -311,8 +316,9 @@ fn keep_parts(tasks: &mut Tasks, held: Option<Held>) {
     }
 }
 
-fn keep_need_parts(inbox: &mut Inbox, held: Option<Held>) {
-    let Some(Held { value: Latest::Jig(Delivery::Inbox(previous)), .. }) = held else { return };
+fn keep_need_parts(inbox: &mut Inbox, held: Option<Box<Held>>) {
+    let Some(held) = held else { return };
+    let Latest::Jig(Delivery::Inbox(previous)) = held.value else { return };
     let mut parts = Map::with_capacity(previous.needs.len());
     for row in previous.needs.into_boxed() {
         if !row.parts.is_empty() {

@@ -5,6 +5,7 @@ use jig_domain_core::{documents as d, reads};
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_engine_domain_boundary::{delivery_output, released_delivery};
 use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
 
 fn fixture() -> (Driver, engine::Assignment) {
@@ -255,6 +256,128 @@ fn milestone_encoding_keeps_a_sixteen_goal_prefix_within_its_bytes() {
     assert!(encoded.len() <= usize::try_from(wire::MILESTONE_PART_BYTES).expect("part fixture"));
     assert!(!part.goals.is_empty() && part.goals.len() < 16);
     assert_eq!(part.goals.len() + part.more, 17);
+}
+
+fn open_part_watch(driver: &mut Driver, watcher: Token, kind: u32) {
+    driver.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: driver.session(),
+        subject: d::Watched::Query { query: query(kind) },
+        window: d::Window { rows: 1, after: None },
+    }));
+}
+
+fn withhold(driver: &mut Driver, accepts: impl Fn(&engine::Event) -> bool) -> engine::Event {
+    const PART_STEPS: u32 = 30; // A watch takes a query, its part ask and the first load.
+    for _ in 0..PART_STEPS {
+        if let Some(at) = driver.events.iter().position(&accepts) {
+            return driver.events.remove(at).expect("withheld part event");
+        }
+        driver.advance(true);
+    }
+    panic!("no part event by {PART_STEPS} steps");
+}
+
+fn is_load_terminal(event: &engine::Event) -> bool {
+    matches!(event, engine::Event::Store(engine::StoreInput::Loaded { .. }))
+}
+
+fn unload(event: &engine::Event) -> engine::Event {
+    let engine::Event::Store(engine::StoreInput::Loaded { owner, .. }) = event else { panic!("load terminal") };
+    engine::Event::Store(engine::StoreInput::Unloaded { owner: *owner })
+}
+
+fn parts_at(driver: &Driver, named: Token) -> Vec<&d::RowPart> {
+    driver
+        .delivered
+        .iter()
+        .filter_map(|delivery| {
+            if let Delivery::Document { watcher, document } = delivery
+                && *watcher == named
+                && let d::Document::Lines(lines) = document.as_ref()
+            {
+                Some(lines.lines.get(0).expect("watched task").parts.get(0).expect("watched part"))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn step_before_reclaim(driver: &mut Driver, event: engine::Event) {
+    engine::step(&mut driver.root, &driver.env, event);
+    engine::release(&mut driver.root, &driver.env, &mut driver.out);
+    driver.collect();
+}
+
+#[test]
+fn freed_coalesces_busy_parts_until_the_refusing_pool_has_room() {
+    const PROBES: [Token; 2] = [Token::new(500), Token::new(501)];
+    const HOLDERS: u64 = 510;
+    let busy = d::RowPart::Failed(d::PartFailure::Busy);
+    for fill_archive in [false, true] {
+        let (mut driver, run) = fixture();
+        let mut held = Vec::new();
+        for slot in 0..u64::from(driver.env.limits.loads.loads) {
+            let named = Token::new(HOLDERS + slot);
+            if fill_archive {
+                open_part_watch(&mut driver, named, wire::CHAT_PART);
+                // The archive slot is already reserved, but this continuation has not taken a load slot.
+                held.push(withhold(&mut driver, |event| {
+                    matches!(event, engine::Event::Released(value)
+                        if matches!(released_delivery(value), Delivery::Load { .. }))
+                }));
+            } else {
+                // An unowned store load occupies a load slot but has no archive read to return to.
+                let engine::Request::ToChild(load) = delivery_output(Delivery::Load {
+                    waiter: named,
+                    range: engine::Range::Core(engine::CoreRange::TaskResult { task: run.task }),
+                    after: None,
+                }) else {
+                    panic!("load continuation")
+                };
+                driver.send(engine::Event::Released(load));
+                held.push(unload(&withhold(&mut driver, is_load_terminal)));
+            }
+        }
+        for named in PROBES {
+            open_part_watch(&mut driver, named, wire::CHAT_PART);
+        }
+        driver.pump();
+        for named in PROBES {
+            assert_eq!(parts_at(&driver, named), [&busy]);
+            driver.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: named }));
+        }
+        driver.pump();
+        for named in PROBES {
+            assert_eq!(parts_at(&driver, named), [&busy], "no new delivery while the pool remains full");
+        }
+        for event in held {
+            step_before_reclaim(&mut driver, event);
+            if fill_archive {
+                let at = driver.events.iter().position(is_load_terminal).expect("archive load issued");
+                let terminal = unload(&driver.events.remove(at).expect("archive load terminal"));
+                step_before_reclaim(&mut driver, terminal);
+            }
+        }
+        step_before_reclaim(&mut driver, engine::Event::Resume);
+        for named in PROBES {
+            assert_eq!(parts_at(&driver, named), [&busy], "retired slots are not room until reclaim");
+        }
+        driver.root.reclaim();
+        driver.pump();
+        for named in PROBES {
+            driver.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: named }));
+        }
+        driver.settle();
+        for named in PROBES {
+            assert!(
+                matches!(parts_at(&driver, named).as_slice(), [first, d::RowPart::Made(_)] if **first == busy),
+                "one retry after room is reclaimed: {:?}",
+                parts_at(&driver, named)
+            );
+        }
+    }
 }
 
 #[test]

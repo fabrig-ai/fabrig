@@ -7211,6 +7211,7 @@ dependencies = [
  "temper-client-tools",
  "temper-config-shell",
  "temper-engine-domain",
+ "temper-engine-domain-boundary",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
  "temper-engine-domain-forge-closer",

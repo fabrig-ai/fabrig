@@ -332,7 +332,7 @@ fn the_joint_world_delivers_the_components_owner_documents() {
         assert!(callbacks.iter().any(|(client, event)| {
             *client == CLIENT && matches!(event,
                 Event::Root(RootEvent::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched {
-                    watch, event: c::WatchEvent::Delivered(delivery)
+                    watch, event: c::WatchEvent::Document { value: delivery, .. }
                 } } }) if *watch == Token::new(number) && matches!((number, delivery),
                     (91, c::Delivery::Inbox(_)) | (92, c::Delivery::Deployment(_)) | (93, c::Delivery::Accounts(_)))
             )
