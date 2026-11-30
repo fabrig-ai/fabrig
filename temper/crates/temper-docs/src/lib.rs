@@ -419,7 +419,7 @@ pub static PAGES: [Page; 83] = [
         name: "ctl-chat",
         kind: Kind::Reference,
         title: "temper ctl chat",
-        summary: "Chats: start one, read its conversation, close it.",
+        summary: "Chats: start, read, attend or close one.",
         text: include_str!("../help/reference/ctl-chat.md"),
     },
     Page {

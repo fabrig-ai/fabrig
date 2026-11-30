@@ -114,9 +114,12 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
     let newest = previous.checked_add(1).expect("one release revision");
     let wire::Value::Charter(charter) = &mut expected.value else { panic!("charter default") };
     assert_eq!(charter.number, charter_number);
-    let instructions = include_bytes!("../../../../../crates/temper-engine-service-stock/charters/chat.md");
-    assert_ne!(charter.policy.instructions.as_ref(), instructions);
-    charter.policy.instructions = instructions.as_slice().into();
+    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
+    let stock = temper_engine_service::stock::defaults(&engine.llm, engine.limits.core.tasks.result_bytes);
+    let copy_chat = stock.charters.iter().find(|charter| charter.number == charter_number).expect("stock copy chat");
+    let instructions = &copy_chat.policy.instructions;
+    assert_ne!(&charter.policy.instructions, instructions);
+    charter.policy.instructions.clone_from(instructions);
     expected.revision = newest;
     let bytes = read(after, &default);
     assert!(
@@ -126,7 +129,6 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
 
     let kept = key(settings::Key::Charter { charter: charter_number, revision: previous });
     assert!(!before.store.contains_key(&kept), "the prior default was not archived yet");
-    let engine = temper_playground::documents::settings::configuration(&temper_playground::stories::A.configuration());
     let limits = crate::stories::playground::codec();
     let names = jig_protocol_store::codec::names(&engine.llm.models());
     let settings::Record::Default { default: old, .. } = jig_protocol_store::codec::settings::decode(
@@ -173,7 +175,7 @@ fn chat_release(before: &Maps, after: &Maps, upgrade_started: Wall) -> std::coll
     let [item] = recorded.items.as_ref() else { panic!("the stock chat is the only release item") };
     assert_eq!(item.setting, settings::Setting::Charter(charter_number));
     let mut new = old;
-    new.policy.instructions = instructions.as_slice().into();
+    new.policy.instructions.clone_from(instructions);
     assert!(item.edit == settings::Edit::Set(settings::Value::Charter(new)), "release records the new stock chat");
     assert_eq!(item.replaced, settings::Replaced::Default);
     assert!(recorded.applications.is_empty(), "no application overrides change");

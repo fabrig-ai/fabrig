@@ -60,19 +60,19 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## decided
 
-Act if decided; otherwise ask.
+May you decide for your person? Act only if decided; else see how to ask.
 
 A write.
 Offered where the run's charter names the control family and its authority holds it.
 
-- `question`: text; required. Up to 400 bytes.
-- `options`: array; required. Up to 120 bytes each.
-- `took`: integer [0, 5]; required. Index from 0.
-- `why`: text; required. Up to 400 bytes.
-- `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Kind of decision.
-- `paths`: array. 1-256 bytes each, relative to the repo.
-- `under`: integer [1, 20]. Path item wins; else work kind item (project if no way).
-- `answers`: integer >=1. Open question of work your copy chat started.
+- `question`: text; required. Max 400B.
+- `options`: array; required. Max 120B each.
+- `took`: integer [0, 5]; required. 0-based.
+- `why`: text; required. Max 400B.
+- `kind`: one of `wording|retry|implementation|tests|dependency|departure|money|irreversible|rules|other|findings`; required. Class.
+- `paths`: array. Repo-relative; 1-256B each.
+- `under`: integer [1, 20]. Project item for paths, work item for kind (project if no way); a matching path item wins.
+- `answers`: integer >=1. Your copy chat's open work question.
 
 ## goal
 
