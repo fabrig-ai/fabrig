@@ -31,10 +31,14 @@ fn codec_module(kit: &Path, name: &str) -> bool {
         return BufReader::new(file).lines().next().is_some_and(|line| line.is_ok_and(|line| line == header));
     }
     [
-        "crates/jig-protocol-store/schema",
-        "crates/jig-client-view/schema",
+        "crates/jig-protocol-store-core/schema",
+        "crates/jig-protocol-store-families/schema",
+        "crates/jig-protocol-store-people/schema",
+        "crates/jig-protocol-store-settings/schema",
+        "crates/jig-protocol-store-tasks/schema",
+        "crates/jig-client-view-codec/schema",
         "crates/jig-client-protocol-wire/schema",
-        "crates/jig-protocol-engine-clients/schema",
+        "crates/jig-protocol-engine-clients-codec/schema",
     ]
     .iter()
     .any(|directory| kit.join(directory).join(format!("{family}-v{version}.schema")).is_file())

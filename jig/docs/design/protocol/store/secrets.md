@@ -41,7 +41,7 @@
 ## 2. Row schemas
 
 - **Each row from a schema,** jig's family `secrets`
-  (`schema/secrets-v1.schema`),
+  (`jig/crates/jig-protocol-store-families/schema/secrets-v1.schema`),
   versioned records whose key says which:
   - `Digest { expiry: u64, digest: fixed 32 }`, a sign-in's (`[1, 0]`)
     and a service's (`[1, 1]`), an expiry of `u64::MAX` for a service's;

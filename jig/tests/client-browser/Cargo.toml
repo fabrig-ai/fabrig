@@ -23,6 +23,7 @@ jig-protocol-config.workspace = true
 jig-protocol-config-fixtures.workspace = true
 jig-domain-core.workspace = true
 jig-client-protocol-http.workspace = true
+jig-client-test-shell-web.workspace = true
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"

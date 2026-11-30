@@ -157,7 +157,7 @@ binary (`jig-test`).
 | engine alone | `temper-box serve` on a document with an engine and no worker, its workers' listener on loopback (`cluster.md`, 1) |
 | worker alone | `temper-box serve` on a document with one worker and no engine, dialling an engine alone on loopback (`cluster.md`, 1) |
 | the cluster | one engine alone and its workers alone on one machine, with the fakes as processes, as temper's process tier runs it (`cluster.md`) |
-| the cluster's description | `bin/temper-box/tests/fixtures/cluster/`: the cluster's processes and their documents, read by the process tier (`cluster.md`, 5) |
+| the cluster's description | `testing/temper-box-kit/fixtures/cluster/`: the cluster's processes and their documents, read by the process tier (`cluster.md`, 5) |
 | the engine's service, the worker's service | each `iterate` with its root and protocol layer, in `temper-engine-service` and `temper-worker-service`, composed by `temper-service` (`service-routing.md`, sections 1 to 2, and `service-process.md`, section 1; `services.md`) |
 | the routing | the protocol layer's code between io, components and the root (jig's `protocol/service.md`, section 2) |
 | the services' routing | the engine and worker services' composition (`service-routing.md`) |

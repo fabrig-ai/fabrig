@@ -5,6 +5,7 @@
     reason = "ordinary step tests generate documents and compare embedded instruction bytes"
 )]
 use super::fixtures;
+use crate::stock::{ASK_INSTRUCTIONS, CHAT_INSTRUCTIONS};
 use jig_protocol_config as config;
 use temper_client_protocol_wire::v1::Record;
 
@@ -26,6 +27,19 @@ fn single_engine() -> config::Engine {
 }
 fn without_projects() -> Box<[u8]> {
     generated()
+}
+
+#[test]
+fn stock_counts_match_defaults() {
+    let llm = config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
+    let defaults = crate::stock::defaults(&llm, 128);
+    assert_eq!(
+        crate::stock::counts(),
+        (
+            u64::try_from(defaults.charters.len()).expect("stock charter count"),
+            u64::try_from(defaults.rules.ceiling.delegation.kinds.len()).expect("stock executor count"),
+        ),
+    );
 }
 
 #[test]
@@ -431,7 +445,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     let mut expected = defaults.charters.iter().find(|charter| charter.number == 1).unwrap().clone();
     expected.number = 11;
     expected.name = Some(b"ask-temper".as_slice().into());
-    expected.policy.instructions = include_bytes!("../stock/ask.txt").as_slice().into();
+    expected.policy.instructions = ASK_INSTRUCTIONS.as_bytes().into();
     expected.policy.inspect = false;
     expected.policy.modify = false;
     expected.policy.agents = false;
@@ -811,7 +825,7 @@ fn each_charters_run_bytes_floor_names_that_charter() {
 }
 #[test]
 fn the_chats_opening_sends_plain_edits_directly_to_change() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     let opening = words.split("If your brief says you are an advisor").next().expect("opening");
     assert!(
         opening.contains(
@@ -824,7 +838,7 @@ fn the_chats_opening_sends_plain_edits_directly_to_change() {
 
 #[test]
 fn the_chats_words_send_plain_changes_to_change() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.starts_with("Help the person with their work.\n"));
     assert!(words.contains("then call change with their request and only what you read"));
     assert!(words.contains("Call goal only when they want to hear a plan or give a go-ahead before anything changes"));
@@ -876,7 +890,7 @@ fn person_requested_charters_name_their_person_when_speaking_of_them() {
 
 #[test]
 fn the_goals_charter_asks_for_one_report_revised_in_place() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     let goal = words
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("If your brief says you are a goal"))
@@ -899,7 +913,7 @@ fn the_goals_charter_asks_for_one_report_revised_in_place() {
 }
 
 fn chat_and_goal_use_asking() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     for prefix in ["If your brief says you are a goal", "If neither line"] {
         let paragraph = words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("role paragraph");
         assert!(paragraph.contains("Use Reports, Asking and Titles."));
@@ -909,7 +923,7 @@ fn chat_and_goal_use_asking() {
 #[test]
 fn goals_changes_and_roles_open_with_titles_for_a_person() {
     chat_and_goal_use_asking();
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     let titles = words
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("Titles, for a goal and the person's chat:"))
@@ -945,7 +959,7 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         let asking = shared.split("\n\n").find(|paragraph| paragraph.starts_with("Before asking your person")).unwrap();
         assert!(asking.contains(decision));
     }
-    for (words, prefixes) in [(include_str!("../stock/chat.txt"), &["Asking, for a goal and the person's chat:"][..])] {
+    for (words, prefixes) in [(CHAT_INSTRUCTIONS, &["Asking, for a goal and the person's chat:"][..])] {
         for prefix in prefixes {
             let paragraph =
                 words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("asking paragraph");
@@ -973,7 +987,7 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     }
 
     assert!(
-        include_str!("../stock/chat.txt")
+        CHAT_INSTRUCTIONS
             .contains("If they tell you a decision was overturned, ask it with message, as a question, and wait.")
     );
 }
@@ -1045,7 +1059,7 @@ fn the_triager_is_told_to_group_findings_and_ask_once_a_group() {
 #[test]
 fn asks_always_is_told_every_answer_is_ask() {
     chat_and_goal_use_asking();
-    for (words, prefixes) in [(include_str!("../stock/chat.txt"), &["Asking, for a goal and the person's chat:"][..])] {
+    for (words, prefixes) in [(CHAT_INSTRUCTIONS, &["Asking, for a goal and the person's chat:"][..])] {
         for prefix in prefixes {
             let paragraph =
                 words.split("\n\n").find(|paragraph| paragraph.starts_with(prefix)).expect("asking paragraph");
@@ -1065,14 +1079,14 @@ fn asks_always_is_told_every_answer_is_ask() {
 
 #[test]
 fn the_chats_words_tell_the_person_when_its_change_or_goal_holds() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     let chat = words.split("\n\n").find(|paragraph| paragraph.starts_with("If neither line")).expect("chat paragraph");
     assert!(chat.contains("When a change or goal you started holds, tell the person at once in words what it waits on and that it waits in their inbox for them to decide: release it to go on, or cancel it; then wait."));
 }
 
 #[test]
 fn the_chats_words_send_work_agreed_first_to_a_goal() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("If your brief says you are a goal"), "a goal is told apart by its root brief");
     assert!(
         words.contains("Only if your brief says the work is to be agreed: before anything is changed, send your requester your plan with message, as a question asking whether to go ahead, and call wait until it is answered: never call finish before that answer, nor before every agreed change has landed; if the answer declines, report that and change nothing."),
@@ -1095,7 +1109,7 @@ fn the_chats_words_send_work_agreed_first_to_a_goal() {
 
 #[test]
 fn the_chats_words_mark_an_advisors_read_only_report() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.split("\n\n").any(|paragraph| paragraph == "If your brief says you are an advisor, do only that: read what it asks with the forge's reads, change nothing, ask no one, and report what you found."), "the advisor has its own paragraph");
 }
 
@@ -1103,7 +1117,7 @@ fn the_chats_words_mark_an_advisors_read_only_report() {
 fn only_the_goals_paragraph_ends_with_the_questions_line_form() {
     // domain/agent/agents.md, 2: a goal writes its question in the client's line form.
     const SENTENCE: &str = " Write a question to your requester as one line asking it, a blank line, what they need to know, then a line starting Saw: with what you saw, and a line starting Choice: for each option, the one you recommend ending (recommended).";
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     for (role, expected) in [
         ("If your brief says you are a goal", true),
         ("If neither line is in your brief", false),
@@ -1117,7 +1131,7 @@ fn only_the_goals_paragraph_ends_with_the_questions_line_form() {
 
 #[test]
 fn the_goals_words_survey_before_planning_and_sequence_changes() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(
         words.contains("The work and its changes are yours, so call goal only with advisor set"),
         "the goal owns its work and changes and delegates only advisors with goal"
@@ -1134,14 +1148,14 @@ fn the_goals_words_survey_before_planning_and_sequence_changes() {
 
 #[test]
 fn the_chats_words_say_a_delegate_is_started_until_it_reports() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("After calling change, say only that work started until the delegate reports."));
     assert!(words.contains("For successful NoChange, tell the person nothing changed and why from the delegate's conclusion; claim no landing, implementation or tests."));
 }
 
 #[test]
 fn the_goal_and_chat_report_only_the_checks_named_in_the_result() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("Report the goal's landed pull requests and merge commits."));
     assert!(!words.contains("When the goal reports, tell them what landed."));
     assert!(!words.contains(
@@ -1653,20 +1667,20 @@ fn a_stock_landing_can_start_its_prepare_job() {
 
 #[test]
 fn the_chats_words_read_a_changes_code_before_briefing_it() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("For a repository change, first read touched code through forge reads (read_forge what=branch for its head, then read_forge what=file), then call change with their request and only what you read: never describe unread code."));
     assert!(words.contains("If a requested fix's fault is absent, change nothing: tell the person what the code has."));
 }
 
 #[test]
 fn the_chats_words_report_only_the_landed_results_or_pull_requests_change() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("When a change lands, tell them so with the pull request and merge commit its Landed line names, and what it changed only as its result or its pull request says, never by restating their request as done."));
 }
 
 #[test]
 fn the_chats_words_route_repository_edits_through_change_and_wait_for_landing() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(
         words.contains(
             "Repository changes must go through change; never implement them by writing your chat workspace."
@@ -2285,7 +2299,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
 
 #[test]
 fn chat_txt_tells_a_chat_to_keep_one_document() {
-    let words = include_str!("../stock/chat.txt");
+    let words = CHAT_INSTRUCTIONS;
     assert!(words.contains("the chat and document paragraphs are for chats alone"));
     assert!(words.contains("the following document rule is also yours"));
     let (chat, document) = words.split_once("\n\nWhen the person asks for a draft").expect("document follows chat");
@@ -2301,8 +2315,8 @@ fn chat_txt_tells_a_chat_to_keep_one_document() {
 #[test]
 fn stock_words_hold_no_placeholder_a_run_cannot_fill() {
     for words in [
-        include_str!("../stock/ask.txt"),
-        include_str!("../stock/chat.txt"),
+        ASK_INSTRUCTIONS,
+        CHAT_INSTRUCTIONS,
         include_str!("../../charters/common.md"),
         include_str!("../../charters/goal.md"),
         include_str!("../../charters/design.md"),
@@ -2566,7 +2580,7 @@ fn the_stock_has_no_foreman() {
             b"designs a goal's draft, cuts it into changes, and answers what they ask".as_slice().into()
         )
     );
-    assert!(!include_str!("../stock/ask.txt").contains("answer change questions"));
+    assert!(!ASK_INSTRUCTIONS.contains("answer change questions"));
 }
 
 #[test]

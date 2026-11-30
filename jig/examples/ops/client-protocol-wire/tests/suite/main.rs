@@ -6,6 +6,7 @@ use jig_ops_client_protocol_wire::{
 };
 use skein_lib::List;
 
+mod drift;
 mod fixtures;
 use fixtures::{PROJECT, REVISION, UNTIL, request};
 

@@ -1,6 +1,4 @@
 //! Pure configuration fixtures shared by unit and process tests.
-#[path = "../../stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 use std::path::Path;
@@ -73,7 +71,7 @@ pub fn documents(directory: &Path, program: &str) -> (Vec<u8>, Vec<u8>) {
 }
 #[must_use]
 pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_playground::documents::Configuration) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     let file = file();
     let mut value = temper_playground::documents::Configuration::from_jig(
         serde_json::from_slice(&jig_channel_kit::fixtures::engine_document()).expect("engine JSON"),
@@ -149,7 +147,7 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
 
 /// Keep a copied fixture's startup members and use temper's stock settings.
 pub fn use_stock(value: &mut temper_playground::documents::Configuration) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     for member in ["charters", "templates", "policies", "rules"] {
         value["engine"].as_object_mut().expect("engine object").remove(member);
     }
@@ -166,7 +164,7 @@ pub fn use_stock(value: &mut temper_playground::documents::Configuration) {
 /// The cluster's engine figures; workers receive them from their engine.
 #[expect(clippy::too_many_lines, reason = "the three subprocess worlds share one retained numeric fixture")]
 pub fn cluster_limits(value: &mut temper_playground::documents::Configuration, turn: bool, github: bool) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     for (name, figure) in [
         ("authority.executors", executors),
         ("authority.grants", 15),

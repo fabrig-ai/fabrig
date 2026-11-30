@@ -1,6 +1,4 @@
 //! Real-loop fixtures on kernel-assigned ports (temper/docs/design/protocol/forge/engine.md, 1).
-#[path = "../../../testing/stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 pub(crate) mod file;
@@ -399,7 +397,7 @@ pub(crate) fn take_settings() -> SettingsFiles {
 }
 
 fn stock_document(value: &mut temper_playground::documents::Configuration) {
-    let (charters, executors) = stock_counts::stock_counts();
+    let (charters, executors) = stock::counts();
     let value_own_policy = value["world_settings"]["own_policy"] == true;
     for member in ["charters", "templates", "policies", "rules"] {
         value["engine"].as_object_mut().expect("engine").remove(member);

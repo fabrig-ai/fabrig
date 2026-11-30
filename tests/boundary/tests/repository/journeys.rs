@@ -151,8 +151,8 @@ fn print_writes_every_page_and_the_bundle() {
 #[test]
 fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
     let root = workspace().join("temper");
-    let twin = fs::read(root.join("tests/real-loop/tests/fixtures/b1/llm.json")).expect("B1 twin");
-    let scripts = fs::read(root.join("docs/development/qa/setups/b1-plan/scripts.json")).expect("B1 QA scripts");
+    let twin = fs::read(root.join("testing/temper-recordings/b1/llm.json")).expect("B1 twin");
+    let scripts = fs::read(root.join("crates/temper-qa-tool/setups/b1-plan/scripts.json")).expect("B1 QA scripts");
     let fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     assert!(
@@ -165,8 +165,9 @@ fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
 #[test]
 fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form() {
     let root = workspace().join("temper");
-    let twin = fs::read(root.join("tests/real-loop/tests/fixtures/b0/llm.json")).expect("B0 twin");
-    let scripts = fs::read(root.join("docs/development/qa/setups/ctl-hello/scripts.json")).expect("ctl-hello scripts");
+    let twin = fs::read(root.join("testing/temper-recordings/b0/llm.json")).expect("B0 twin");
+    let scripts =
+        fs::read(root.join("crates/temper-qa-tool/setups/ctl-hello/scripts.json")).expect("ctl-hello scripts");
     let fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let mut review = fixture["cued"]
@@ -188,8 +189,8 @@ fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form(
 #[test]
 fn b0_plan_scripts_match_the_twin_without_the_chat_wakeup() {
     let root = workspace().join("temper");
-    let twin = fs::read(root.join("tests/real-loop/tests/fixtures/b0/llm.json")).expect("B0 twin");
-    let scripts = fs::read(root.join("docs/development/qa/setups/b0-plan/scripts.json")).expect("B0 QA scripts");
+    let twin = fs::read(root.join("testing/temper-recordings/b0/llm.json")).expect("B0 twin");
+    let scripts = fs::read(root.join("crates/temper-qa-tool/setups/b0-plan/scripts.json")).expect("B0 QA scripts");
     let mut fixture: Value = serde_json::from_slice(&twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let chat = fixture["cued"]

@@ -365,8 +365,8 @@ class Merge(unittest.TestCase):
     def test_recording_is_generated_on_the_merged_tree_and_only_known_paths_are_staged(self):
         self.recording_generator()
         unknown = ['temper/crates/temper-playground/stories/a/other.log',
-                   'temper/tests/real-loop/tests/fixtures/b0/llm.json',
-                   'temper/tests/real-loop/tests/fixtures/b1/llm.json']
+                   'temper/testing/temper-recordings/b0/llm.json',
+                   'temper/testing/temper-recordings/b1/llm.json']
         for path in unknown:
             self.write(path, 'common fixture\n')
         self.conflict(other=True, other_path=RECORDING, other_paths=unknown,

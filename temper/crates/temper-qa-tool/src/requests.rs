@@ -3,7 +3,7 @@ use crate::faces::{
     DirectoryMode, Environment, FilesFace, PathKind, ProcessCommand, Processes, RemoveMode, WriteOptions,
     remove_missing,
 };
-use crate::{Exit, Home, Ledger, Pass, PassState, Refusal, Request, refused};
+use crate::{Exit, Home, Ledger, Pass, PassState, Refusal, Request, SETUPS, refused};
 use std::{
     ffi::OsStr,
     fmt::Write,
@@ -164,7 +164,7 @@ fn prepare(
         }
         copy_recipe(
             &home.directory.join("passes").join(pass.number.to_string()).join("setups").join(recipe),
-            &tree.join(QA).join("setups").join(recipe),
+            &tree.join(SETUPS).join(recipe),
             files,
         )?;
     }
@@ -204,8 +204,7 @@ fn render(ledger: &Ledger, request: &Request, subject: &str) -> String {
             let landing = ledger.landings.iter().find(|landing| landing.number == *number).expect("finding landing");
             writeln!(document, "- goal {}: {}", landing.goal, landing.title).expect("string");
         }
-        let setup =
-            if finding.setup == "fresh" { "fresh".to_owned() } else { format!("{QA}/setups/{}/", finding.setup) };
+        let setup = if finding.setup == "fresh" { "fresh".to_owned() } else { format!("{SETUPS}/{}/", finding.setup) };
         writeln!(document, "\nSetup: {setup}\n\nReproduction:\n").expect("string");
         // A drive line may itself contain backticks; keep it inside the text fence.
         let fence = "`".repeat(
@@ -243,7 +242,7 @@ fn render(ledger: &Ledger, request: &Request, subject: &str) -> String {
     if !request.recipes.is_empty() {
         document.push_str("\n## Recipes\n\n");
         for recipe in &request.recipes {
-            writeln!(document, "- {QA}/setups/{recipe}/").expect("string");
+            writeln!(document, "- {SETUPS}/{recipe}/").expect("string");
         }
     }
     document

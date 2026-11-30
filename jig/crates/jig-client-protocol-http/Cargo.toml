@@ -12,6 +12,8 @@ skein-http.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-protocol-wire.workspace = true
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 skein-world.workspace = true
 [lints]
 workspace = true

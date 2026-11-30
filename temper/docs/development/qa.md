@@ -72,7 +72,8 @@ help (`../design/client/ctl/testing.md`, 5). What is still open is
   its recipe, with the pass's build installed in the place's `bin/`
   (`../design/testing/qa/places.md`); their hands are this document's,
   with the pages and the TUI driven a line at a time
-  (`../design/client/drive.md`).
+  (`../design/client/drive.md`). Recipes live in
+  `temper/crates/temper-qa-tool/setups/` (`../design/testing/qa/kinds.md`, 7).
 - **The rungs:**
 
   | Rung | Forges | Model | What it needs |

@@ -2,7 +2,7 @@
 //! (`temper/docs/design/cli/README.md`, 11).
 
 use skein_shell::{Set, TestTable, Variable, Way};
-use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+use std::{ffi::OsString, fs, os::unix::ffi::OsStringExt, path::Path};
 
 pub const BOX_PARENT_TEST: Variable = Variable {
     name: "TEMPER_TEST_BOX_PARENT_TEST",
@@ -409,6 +409,23 @@ fn rewrite_in(pairs: &[EnvironmentEntry]) -> bool {
 #[must_use]
 pub fn rewrite() -> bool {
     rewrite_in(&capture())
+}
+
+/// Check a committed generated file byte for byte, or rewrite it when asked.
+/// `again` is the command for the owner's drift test in write mode.
+pub fn check_generated(path: &Path, text: &str, again: &str) {
+    if rewrite() {
+        let parent = path.parent().expect("generated file has a parent directory");
+        fs::create_dir_all(parent).unwrap_or_else(|error| panic!("{}: {error}", parent.display()));
+        fs::write(path, text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    } else if let Err(failure) = generated_matches(path, text, again) {
+        panic!("{failure}");
+    }
+}
+
+fn generated_matches(path: &Path, text: &str, again: &str) -> Result<(), String> {
+    let committed = fs::read(path).map_err(|error| format!("{}: {error}; {again}", path.display()))?;
+    if committed == text.as_bytes() { Ok(()) } else { Err(format!("{} drifted; {again}", path.display())) }
 }
 
 #[cfg(test)]

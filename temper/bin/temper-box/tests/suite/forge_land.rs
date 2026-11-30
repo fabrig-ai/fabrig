@@ -3,7 +3,7 @@ use crate::support;
 fn launcher(directory: &std::path::Path, argument: &str, login: Option<&std::path::Path>) -> std::process::Command {
     let mut command = std::process::Command::new("/bin/sh");
     command
-        .arg(skein_scratch::paths::tree().join("scripts/proof-live.sh"))
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/proof-live.sh"))
         .arg(argument)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")

@@ -13,7 +13,6 @@ doctest = false
 
 [dependencies]
 skein-checks.workspace = true
-skein-scratch.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
 skein-world.workspace = true

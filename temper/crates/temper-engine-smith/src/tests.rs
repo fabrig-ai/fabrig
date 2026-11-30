@@ -1,5 +1,6 @@
 //! Typed boundary tests through the public conversions.
 #![expect(clippy::disallowed_macros, reason = "tests assemble JSON cases from shared fields")]
+mod drift;
 use jig_domain_brief as brief;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_tasks as tasks;

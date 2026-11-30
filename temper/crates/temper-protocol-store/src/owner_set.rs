@@ -12,10 +12,6 @@ pub fn introduced_branch_writes(store: &jig_protocol_store::Store) -> bool {
 }
 
 /// Application key ranges are relative to jig's application tag or secrets prefix.
-#[expect(
-    clippy::disallowed_macros,
-    reason = "value types name the binary's generated schema text (jig protocol/store/layouts.md, 2)"
-)]
 pub const OWNER_SET: OwnerSet = OwnerSet {
     jobs: &[
         Job {
@@ -76,7 +72,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
     families: &[
         KeptFamily {
             retired: &[],
-            current: include_str!("../schema/store-v25.schema"),
+            current: temper_protocol_store_codec::SCHEMA,
             types: &[
                 ValueType { number: 0, root: "Row", variant: Some("call"), keys: &[KeyRange { from: &[0], to: &[1] }] },
                 ValueType {

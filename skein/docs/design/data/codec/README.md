@@ -437,7 +437,8 @@ text uses, is `golden.md`, section 1's.
 
 - **Its file:** `src/generated/<stem>.rs`, in the crate that holds the
   family's records. `<stem>` is the family's current schema file's name
-  less its `-v<N>.schema`, each `-` an `_`: `tasks-v13.schema` makes
+  less its `-v<N>.schema`, each `-` an `_`:
+  `jig/crates/jig-protocol-store-tasks/schema/tasks-v13.schema` makes
   `tasks.rs`, `worker-wire-v17.schema` `worker_wire.rs`. A split schema
   (`client-v34.schema` with `client-v34-part1.schema`) makes one module,
   named for its first part. Two families of one crate never share a
