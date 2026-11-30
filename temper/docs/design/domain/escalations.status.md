@@ -1,0 +1,7 @@
+# escalations: status
+
+2026-11-30. Where temper's code lags or departs from [escalations.md](escalations.md).
+
+- **Not yet:** 2 to 6: no act `escalate`, no escalation's record, no holding, no answer kept.
+- **Not yet:** 3, *With `because` `class`*: no class judged, no asked row written.
+- **Not yet:** 6, *The client's wire*: no `escalate` on the client's wire or in `temper ctl`.

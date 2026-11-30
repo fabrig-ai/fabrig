@@ -434,6 +434,17 @@ task had made it.
   (temper's `domain/red-repairs.md`, 4.2).
 - **The rest** is a delegate's: its questions and result reach the
   task, its reservation is the task's, a restart restores it.
+- **A person task** may be made the same way, for an act whose question
+  the application words (temper's `domain/escalations.md`, section 3):
+  `RepairSeed::person(self, task: u64, context:
+  &tasks::DelegationContext, person: tasks::PersonAddress, spec:
+  tasks::Spec, contract: tasks::Contract) -> Result<tasks::Event,
+  tasks::Refusal>`, a person executor, no spend, no tools and no
+  delegation, its creator, requester and funder the task. It is refused
+  `Tree` as a goal is, and beyond authority where the task's delegation
+  does not reach that person's role, as the task's own delegate to them
+  would be (section 3); `Core::check_make` runs that check too, so the
+  application may try another person in the same decision.
 
 ## 9. Proposals
 
