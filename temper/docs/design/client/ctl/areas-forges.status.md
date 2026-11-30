@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [areas-forges.md](areas-forges.md).
 
-- **Not yet:** 1: `change show` prints no deferral on a question asked of the requester, in its text or its JSON [in flight: change 27061].
 
 - **Departs:** the whole document: the `ctl-words` request asks that the owned forge's
   protection warning either prove false and go, or temper do what it asks.

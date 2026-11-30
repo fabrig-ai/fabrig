@@ -4,7 +4,6 @@
 
 
 
-- **Not yet:** 1: `read_task` lists no questions its task holds [in flight: change 27060].
 
 - **Not yet:** 1: the tools `move`, `succeed`,
   `hold` and `lift`.

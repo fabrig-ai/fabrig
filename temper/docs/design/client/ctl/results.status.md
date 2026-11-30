@@ -2,8 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [results.md](results.md).
 
-- **Not yet:** 1 and 2: a wait's deferral in `waits:`, the `waiting on:` line, the `waits` read and their JSON [in flight: change 27061].
-- **Not yet:** 1 and 2: `task show`'s `received:` block, and a task document's `received` and `received_count` in its JSON [in flight: change 27065].
 
 - **Not yet:** 1: ctl's amount: text prints spend raw but in `task show`, and argv's AMOUNT takes spend units; 2: a `--call`'s AMOUNT and `help --json`'s type `amount` [in flight: change 7671].
 - **Not yet:** 1: a deletion's outcome prints `removed: project 3, fabrig`, not `deleted: project 3, fabrig`, and its kept form `kept: remove-project, removed: project 3` [in flight: change 634].
