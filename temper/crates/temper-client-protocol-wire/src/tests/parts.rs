@@ -7,6 +7,7 @@ use skein_lib::{List, Reader, Writer};
 const HEADLINE_BYTES: u32 = 512;
 const HOLD_CATEGORY_BYTES: u32 = 256;
 const PANEL_AUTHORITY_BYTES: u32 = 512;
+const PROVENANCE_TITLE_BYTES: u32 = 256; // ChangeFrom.title in client-wire-v1.schema.
 // The longest emitted cause is the released task-count authority hold. Its
 // fixed words (212 bytes) carry seven numbers of at most 20 digits each
 // (temper-engine-domain-forge-change's authority_words).
@@ -216,6 +217,18 @@ fn trial_row_keeps_run_wait_at_its_bound() {
         (v1::TrialRow { run_wait: Some(bytes(1025)), ..parts }).encode(&limits).expect_err("run wait past bound"),
         bound(v1::paths::TRIAL_ROW_RUN_WAIT)
     );
+}
+
+#[test]
+fn need_part_round_trips_three_titles_at_their_bound() {
+    const REQUESTER: u64 = 43;
+    const MILESTONE: u64 = 41;
+    const GOAL: u64 = 42;
+    let from = |task| Some(v1::ChangeFrom { task, title: bytes(PROVENANCE_TITLE_BYTES) });
+    let part = v1::NeedPart { requester: from(REQUESTER), milestone: from(MILESTONE), goal: from(GOAL) };
+    let encoded = part.encode(&v1::CEILINGS).expect("three titles at the schema bound");
+    assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));
+    assert_eq!(crate::decode_need_part(&encoded, &fixtures::limits()), Some(part));
 }
 
 #[test]

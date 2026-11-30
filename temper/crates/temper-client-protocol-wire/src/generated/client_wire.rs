@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6c, 0xc5, 0x36, 0x54, 0xc0, 0xce, 0x43, 0x68, 0xbc, 0xf5, 0xae, 0x5b, 0x27, 0xd7, 0x05, 0x5c, 0x6a, 0xd4, 0x27,
-    0xf2, 0x35, 0x33, 0x36, 0xec, 0x92, 0x44, 0xcb, 0x8d, 0x27, 0xc3, 0xf2, 0xe5,
+    0x24, 0x30, 0x4d, 0xbb, 0xc8, 0x0c, 0xa9, 0x8f, 0x45, 0x01, 0xab, 0x8a, 0xa2, 0xc1, 0x71, 0xef, 0xe5, 0x80, 0x45,
+    0x3b, 0xa4, 0x4a, 0x12, 0x44, 0x89, 0x69, 0xda, 0x37, 0x2a, 0x42, 0x7e, 0x42,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3610,6 +3610,11 @@ pub mod paths {
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
+    pub const NEED_PART_REQUESTER: Path = Path::new("NeedPart.requester");
+    pub const NEED_PART_MILESTONE: Path = Path::new("NeedPart.milestone");
+    pub const NEED_PART_GOAL: Path = Path::new("NeedPart.goal");
+    pub const NEED_PART_VERSION: Path = Path::new("NeedPart (version)");
+    pub const NEED_PART_TAIL: Path = Path::new("NeedPart (tail)");
     pub const GATE_KIND_TAG: Path = Path::new("GateKind (tag)");
     pub const VERDICT_TAG: Path = Path::new("Verdict (tag)");
     pub const GATE_NUMBER: Path = Path::new("Gate.number");
@@ -31051,6 +31056,69 @@ impl Record for ChangePart {
     }
 }
 
+// Type: NeedPart.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NeedPart {
+    pub requester: Option<ChangeFrom>,
+    pub milestone: Option<ChangeFrom>,
+    pub goal: Option<ChangeFrom>,
+}
+
+// Record: NeedPart.
+impl NeedPart {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 41;
+}
+
+impl Record for NeedPart {
+    type Limits = Limits;
+    const TAIL: Path = paths::NEED_PART_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedPart")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NeedPart")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::NEED_PART_VERSION)?;
+        field::write(field::Optional { item: field::Nested }, &self.requester, limits, out, paths::NEED_PART_REQUESTER)?;
+        field::write(field::Optional { item: field::Nested }, &self.milestone, limits, out, paths::NEED_PART_MILESTONE)?;
+        field::write(field::Optional { item: field::Nested }, &self.goal, limits, out, paths::NEED_PART_GOAL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::NEED_PART_VERSION)?;
+        Ok(Self {
+            requester: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_REQUESTER)?,
+            milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_MILESTONE)?,
+            goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NEED_PART_GOAL)?,
+        })
+    }
+}
+
 // Type: GateKind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum GateKind {
@@ -38684,6 +38752,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "NamedLater", nodes: NamedLater::SHAPE },
     skein_codec::bounds::Declaration { name: "NamedLlm", nodes: NamedLlm::SHAPE },
     skein_codec::bounds::Declaration { name: "NamedModel", nodes: NamedModel::SHAPE },
+    skein_codec::bounds::Declaration { name: "NeedPart", nodes: NeedPart::SHAPE },
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
     skein_codec::bounds::Declaration { name: "Offer", nodes: Offer::SHAPE },

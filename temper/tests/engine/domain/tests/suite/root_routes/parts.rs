@@ -10,6 +10,8 @@ use temper_engine_domain_world::forge_routes::{Gate, StoryLimits, Until, World};
 
 #[path = "parts/attention.rs"]
 mod attention;
+#[path = "parts/need.rs"]
+mod need;
 
 fn fixture() -> (Driver, engine::Assignment) {
     let mut configs = [note_config(), note_config()];

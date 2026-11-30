@@ -68,6 +68,7 @@ smith-domain-session.workspace = true
 smith-domain-tools.workspace = true
 
 [dev-dependencies]
+temper-client-domain-forge.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-protocol-ways.workspace = true

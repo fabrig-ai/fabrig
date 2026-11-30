@@ -14,6 +14,7 @@ use temper_engine_domain_store::{CoreRange, Range};
 mod attention;
 mod load;
 mod milestones;
+mod need;
 pub use attention::{change_erased, change_saved, restored};
 pub use load::{failed, joined, loaded};
 use milestones::milestone;
@@ -301,6 +302,10 @@ fn make(
         }
         wire::MILESTONE_PART => milestone(memory, core, forge, limits, party, row),
         wire::CHANGE_PART => encoded(encode::change(attention::change(core, forge, row, limits.tasks.depth))),
+        wire::NEED_PART => match need::of(core, limits, row) {
+            Some(part) => encoded(encode::need(&part)),
+            None => nothing(),
+        },
         _ => unreadable(),
     }
 }

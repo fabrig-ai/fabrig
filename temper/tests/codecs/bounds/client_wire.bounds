@@ -353,6 +353,7 @@ NamePast: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 NamedLater: ceilings encoded=271314 decoded=273472; at_most(3) encoded=96 decoded=180
 NamedLlm: ceilings encoded=542634 decoded=546944; at_most(3) encoded=198 decoded=360
 NamedModel: ceilings encoded=4174 decoded=4160; at_most(3) encoded=23 decoded=9
+NeedPart: ceilings encoded=809 decoded=768; at_most(3) encoded=50 decoded=9
 NewForge: ceilings encoded=8728 decoded=8702; at_most(3) encoded=41 decoded=15
 NotDrawn: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Offer: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

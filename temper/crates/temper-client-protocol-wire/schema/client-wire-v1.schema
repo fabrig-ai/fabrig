@@ -507,6 +507,7 @@ versioned record ChatPart { document: option bytes 512 }
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
 versioned record ChangePart { attention: option Attention }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom }
 
 enum GateKind { review, approval, check }
 enum Verdict { none, pending, approved, changes }
