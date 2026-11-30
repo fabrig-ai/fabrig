@@ -214,7 +214,7 @@ impl Domain {
                     self.engine.core().inspection_wall(),
                     Admit::All,
                 ) != Some(core::Timer::Activate)
-                    && !self.engine.core().finish_owed()))
+                    && engine::idle(&self.engine)))
     }
 
     /// Reclaim child-retired slots after an iteration.
@@ -376,7 +376,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         }
     }
     if domain.engine.core().stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
@@ -385,8 +385,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
         if engine::due(&domain.engine, env.now, env.wall, admit) == Some(core::Timer::Activate) {
             decide(domain, env, Work::Event(Event::Timer(core::Timer::Activate)));
-        } else if domain.engine.core().fleet.is_ready() || domain.engine.core().finish_owed() || timers_due(domain, env)
-        {
+        } else if !engine::idle(&domain.engine) || timers_due(domain, env) {
             decide(domain, env, Work::ResumeFleet);
         }
     }

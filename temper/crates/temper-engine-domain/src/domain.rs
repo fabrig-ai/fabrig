@@ -1339,7 +1339,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
     // work stays with the connector and no run is placed (jig's
     // `domain/engine/restart.md`, 5).
     if domain.engine.core().stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             domain.settled = None;
             let decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             finish_close(domain, env, decision, out, true);
@@ -1362,10 +1362,7 @@ pub(crate) fn resume_routed(domain: &mut Domain, env: &Env<Limits>, out: &mut Qu
             fire_activation(domain, env, out);
             return;
         }
-        if !(domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            || domain.engine.core().finish_owed()
-            || timer.is_some() && domain.start_runtime())
-        {
+        if engine::idle(&domain.engine) && !(timer.is_some() && domain.start_runtime()) {
             let Some(deadline) = domain.deadline(env, false) else { return };
             if deadline > env.now {
                 return;

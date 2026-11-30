@@ -414,6 +414,8 @@ pub struct StoryLimits {
 #[derive(Clone, Copy, Debug)]
 pub enum Until {
     Ready,
+    /// The root can park and the fake has no answer still scheduled.
+    ForgeReplies,
     SignedIn,
     Adopted,
     Assigned,
@@ -3759,7 +3761,15 @@ impl World {
         let checked = self.checked_quiet.is_some_and(|(last_revision, through, last_held)| {
             last_revision == revision && last_held == held && through.is_none_or(|bound| self.env.now <= bound)
         });
-        if (checked && self.bounds.is_none()) || !self.quiet() {
+        // A drained engine's waits belong to its next start. A running root
+        // can park before the fake's answers arrive; wait for the peer too,
+        // unless the checker is already tracking a bound it must observe.
+        let peer_busy = !self.pending.is_empty() || !self.held_write_answers.is_empty();
+        if (checked && self.bounds.is_none())
+            || self.drained.is_some()
+            || (peer_busy && self.checks.next_bound().is_none())
+            || !self.quiet()
+        {
             return;
         }
         if !checked {
@@ -4161,7 +4171,12 @@ impl World {
         for _ in 0..200 {
             self.tick();
             let done = match target {
-                Until::Ready => self.root.quiescent() && self.events.is_empty() && self.store.idle(),
+                Until::Ready | Until::ForgeReplies => {
+                    self.root.quiescent()
+                        && self.events.is_empty()
+                        && self.store.idle()
+                        && (!matches!(target, Until::ForgeReplies) || self.pending.is_empty())
+                }
                 Until::SignedIn => self.signed_in.is_some(),
                 Until::Adopted => !self.adopted.is_empty(),
                 Until::Assigned => !self.assigned.is_empty(),

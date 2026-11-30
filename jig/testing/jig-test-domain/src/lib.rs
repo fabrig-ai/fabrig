@@ -717,7 +717,7 @@ impl Domain {
                     self.engine.core().inspection_wall(),
                     Admit::All,
                 ) != Some(core::Timer::Activate)
-                    && !self.engine.core().finish_owed()))
+                    && engine::idle(&self.engine)))
     }
 }
 
@@ -1077,7 +1077,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
 
 fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
     if domain.stopping() {
-        if domain.engine.core().finish_owed() {
+        if !engine::idle(&domain.engine) {
             decide(domain, env, Work::Finish);
         }
         return;
@@ -1096,10 +1096,7 @@ fn continue_ready(domain: &mut Domain, env: &Env<Limits>) {
             decide(domain, env, Work::Timer(core::Timer::Activate));
             return;
         }
-        if domain.engine.core().fleet.ready_to_resume(!domain.engine.core().settling())
-            || domain.engine.core().finish_owed()
-            || timers_due(domain, env, admit, timer)
-        {
+        if !engine::idle(&domain.engine) || timers_due(domain, env, admit, timer) {
             decide(domain, env, Work::ResumeFleet);
         }
     }

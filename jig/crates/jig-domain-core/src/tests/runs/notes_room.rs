@@ -561,7 +561,10 @@ fn a_step_leaves_an_agent_due_until_the_activation_timer_fires() {
     }
     assert_eq!(engine.core().tasks.task(FIRST).unwrap().phase, tasks::Phase::Active(tasks::Active::Due));
     assert!(engine.core().contexts.is_empty(), "the waiting decision does not prepare again");
-    assert!(!engine::idle(&engine));
+    drop(finish_decision(engine.core_mut(), &env));
+    let _header = engine.core_mut().decision_header(false);
+    settle_fleet(&mut engine.core_mut().fleet, &env.with(env.limits.fleet));
+    assert!(engine::idle(&engine), "a due activation is reported by the timer query");
     assert_eq!(engine::due(&engine, env.now, env.wall, Admit::All), Some(Timer::Activate));
     assert_eq!(engine::next_deadline(&engine, env.now, env.wall, Admit::All), Some(env.now));
     assert_ne!(engine::due(&engine, env.now, env.wall, Admit::Finishing), Some(Timer::Activate));
