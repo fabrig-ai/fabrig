@@ -113,6 +113,7 @@ mod domain;
 pub use domain::make::{BOT_EMAIL, BOT_LOGIN};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::effect_words;
+pub use temper_engine_domain_forge_vocabulary::effect_words::error_words as forge_error_words;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::forge_user;
 mod forges;

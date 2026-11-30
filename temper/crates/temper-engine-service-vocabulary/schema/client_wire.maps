@@ -300,6 +300,11 @@ record StandingOffer = f::CopyOfferView
 record CopyChange = f::CopyChangeView
 record CopyAsk = f::CopyAsk
 record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice }
+record DocumentsSummary = d::DocumentsSummary
+record LinkedDocument = d::LinkedDocument
+record DocumentsVersion = d::DocumentsVersion { files slice }
+record DocumentsCommit = d::DocumentsCommit
+record DocumentsVersionsPage = d::DocumentsVersionsPage { commits slice }
 
 enum PlaygroundState by hand
 record PlaygroundAnswer by hand

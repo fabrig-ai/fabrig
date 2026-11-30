@@ -111,6 +111,7 @@ mod delegates;
 mod branch_reads;
 #[path = "forge_routes/change_tool.rs"]
 pub(super) mod change_tool;
+mod document_reads;
 mod read_contracts;
 
 #[path = "forge_routes/light_rules.rs"]

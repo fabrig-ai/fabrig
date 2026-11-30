@@ -7,6 +7,7 @@ pub(crate) mod calendar;
 pub(crate) mod checkpoints;
 mod copy_read;
 mod diagnostics;
+pub(crate) mod documents_read;
 pub(crate) mod forge_route;
 pub(crate) mod held;
 pub(crate) mod host_route;

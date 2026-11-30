@@ -4,7 +4,7 @@ use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
 use crate::{
     CopyChangeView, CopyDue, CopyLanding, CopyOffer, CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair,
-    CopySave, CopySaveOutcome, CopySaveView, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
+    CopySave, CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, Sender, What, Writer,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -44,7 +44,7 @@ impl Domain {
             head: row.copy_head,
             base: row.base,
             saved: match &row.saved {
-                Some(save) => Some(saved_view(save)),
+                Some(save) => Some(save.view()),
                 None => None,
             },
             conflicts: row.conflicts.clone(),
@@ -131,19 +131,6 @@ impl Domain {
     }
 }
 
-fn saved_view(save: &CopySave) -> CopySaveView {
-    let outcome = match save.outcome {
-        CopyLanding::Conflicted { .. } => CopySaveOutcome::Conflicted,
-        CopyLanding::Explained(_) => CopySaveOutcome::Explained,
-        CopyLanding::Landed { .. } => CopySaveOutcome::Landed,
-        CopyLanding::Moved => CopySaveOutcome::Moved,
-        CopyLanding::Failed => CopySaveOutcome::Failed,
-        CopyLanding::Refused => CopySaveOutcome::Refused,
-        CopyLanding::Unchanged => CopySaveOutcome::Unchanged,
-    };
-    CopySaveView { at: save.at, outcome }
-}
-
 fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     let title = bytes::utf8_replaced(&offer.title);
     let mut end = title.len();
@@ -162,6 +149,7 @@ fn offer_view(offer: &CopyOffer, saves_after: u32) -> CopyOfferView {
     CopyOfferView {
         number: offer.number,
         commit: offer.commit,
+        documents: offer.documents,
         title: bytes::copy_of(title.get(..end).expect("title's character boundary")),
         saves_after,
         prompt: if offer.prompt.is_empty() { None } else { Some(offer.prompt.clone()) },

@@ -157,6 +157,7 @@ pub struct World {
     /// Answers to milestone totals reads at the party boundary.
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
+    pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
     broken: bool,
     oracle_running: bool,
@@ -1933,6 +1934,7 @@ impl World {
             documents: Vec::new(),
             milestone_reads: Vec::new(),
             copy_reads: Vec::new(),
+            documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
             oracle_running: false,
@@ -3350,6 +3352,13 @@ impl World {
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
                         self.copy_reads.push((reply, copy));
                     }
+                    Delivery::ForgeRead {
+                        reply,
+                        answer:
+                            answer @ (engine::ForgeReadAnswer::TaskDetails(_)
+                            | engine::ForgeReadAnswer::DocumentsShow(_)
+                            | engine::ForgeReadAnswer::DocumentsVersions(_)),
+                    } => self.documents_reads.push((reply, answer)),
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Milestone(totals), .. } => {
                         self.milestone_reads.push(totals);
                     }

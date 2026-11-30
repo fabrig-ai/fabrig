@@ -121,6 +121,8 @@ pub struct Domain {
     pub(crate) history_reads: Map<u64, (ReplyTo, u64, forge::history::Query)>,
     pub(crate) next_history_read: u64,
     pub(crate) revision_reads: Map<Token, crate::ForgeRead>,
+    pub(crate) documents_admitting: Map<Token, crate::route::documents_read::Admission>,
+    pub(crate) documents_reading: Map<Token, crate::route::documents_read::Reading>,
     pub(crate) view_reads: Map<Token, crate::route::ways::view::Flight>,
     pub(crate) playground_replies: Map<Token, (Option<Token>, crate::route::playground::Reply)>,
     pub(crate) next_playground_reply: u64,
@@ -749,6 +751,8 @@ impl Domain {
             history_reads: Map::with_capacity(limits.fleet.calls),
             next_history_read: 0,
             revision_reads: Map::with_capacity(limits.loads.loads),
+            documents_admitting: Map::with_capacity(limits.loads.loads),
+            documents_reading: Map::with_capacity(limits.fleet.calls),
             view_reads: Map::with_capacity(limits.loads.loads),
             playground_replies: Map::with_capacity(limits.forge.applications),
             next_playground_reply: u64::MAX,
@@ -927,6 +931,8 @@ impl Domain {
             && self.answer_parts.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
+            && self.documents_admitting.is_empty()
+            && self.documents_reading.is_empty()
             && self.history_reads.is_empty()
             && self.view_reads.is_empty()
             && self.store_answers.is_empty()

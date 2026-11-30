@@ -227,7 +227,11 @@ pub(super) fn encode(
                 super::proposal::encode_history(value, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Ended(value))) => {
-                encode_ended(value, compound, limits, out, budget);
+                let details = match &reading.task_details {
+                    Some(page) => Some((vocabulary, page)),
+                    None => None,
+                };
+                encode_ended(value, compound, limits, details, out, budget);
             }
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(page))) => {
                 encode_tasks(reading, page, limits, out, budget);
@@ -339,11 +343,18 @@ fn encode_turn(reading: &Reading, turn: &c::ArchivedTurn, limits: &Limits, out: 
     budget.turn = None;
 }
 
-fn encode_ended(value: &c::Ended, compound: bool, limits: &Limits, out: &mut Encoder, budget: &mut Cut) {
+fn encode_ended(
+    value: &c::Ended,
+    compound: bool,
+    limits: &Limits,
+    details: Option<(&dyn crate::jig::render::Parts, &Readout)>,
+    out: &mut Encoder,
+    budget: &mut Cut,
+) {
     let (task, result) = super::super::ended_task(value).expect("validated ended task");
     if compound {
         out.key(b"task");
     }
     budget.digest = Some(crate::jig::digest::part(&super::super::Part::Task(task), limits));
-    super::tasks::encode_ended_task(task, result, out, budget);
+    super::tasks::encode_ended_task_with_details(task, result, out, budget, details);
 }
