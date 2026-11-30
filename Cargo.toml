@@ -656,6 +656,7 @@ serde = { version = "1", features = ["derive", "alloc"] }
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 time = { version = "0.3", features = ["formatting", "parsing"] }
 jig-client-shell-web = { path = "jig/crates/jig-client-shell-web" }
+jig-client-test-shell-web = { path = "jig/testing/jig-client-test-shell-web" }
 jig-client-domain = { path = "jig/crates/jig-client-domain" }
 jig-client = { path = "jig/crates/jig-client" }
 jig-client-protocol-link = { path = "jig/crates/jig-client-protocol-link" }

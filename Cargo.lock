@@ -890,6 +890,7 @@ dependencies = [
  "jig-client-protocol-http",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
+ "jig-client-test-shell-web",
  "jig-client-view-words",
  "jig-domain-core",
  "jig-protocol-config",
