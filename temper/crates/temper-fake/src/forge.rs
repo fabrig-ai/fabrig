@@ -647,7 +647,7 @@ pub fn limits() -> domain::Config {
             name_bytes: 256,
             title_bytes: 256,
             body_bytes: 4096,
-            content_bytes: 8192,
+            content_bytes: 32_768,
             page_size: 32,
             calls: 8,
             hooks: 32,
