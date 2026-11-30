@@ -25,7 +25,9 @@ note) are read (`reads.md`, section 1), and read again when a watch that names t
 says they moved. A turn is a read and not a subject: a committed turn
 does not change, so it is read once (`reads.md`, section 1).
 
-Account source/uses and fleet changes invalidate accounts watches; membership
+A change to a project's members or their roles marks `me` for every party
+with a role in the project before or after the change. Account source/uses
+and fleet changes invalidate accounts watches; membership
 changes invalidate them too, including another member joining a sole-holder
 project. The catalogue is immutable startup configuration and arrives on every
 new `me` watch, including after restart.

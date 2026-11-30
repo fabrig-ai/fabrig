@@ -64,6 +64,8 @@ pub struct MeProject {
     pub defaults: List<MeDefault>,
     /// Its public identifier while public, none while private.
     pub public: Option<u64>,
+    /// A mark of the project's members and their roles.
+    pub members: u64,
 }
 
 /// One actual procedure alternative supplied for the fixed goal form.

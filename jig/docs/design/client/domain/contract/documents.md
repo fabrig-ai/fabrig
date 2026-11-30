@@ -17,7 +17,8 @@
     project has and no other project of the deployment shares
     (`../../../domain/model.md`, 6.1), its public identifier while it is
     public, none while private (`../../../domain/people/public-reading.md`, 2 and
-    8), their role there and their pool;
+    8), their role there and their pool, and `members`, a mark of the
+    project's members and their roles that moves `me` when either changes;
     what waits for them, counted exactly (questions, proposals,
     escalations, person tasks), and their updates unread, counted up to
     a limit; their read position over results; each project's merged

@@ -358,6 +358,8 @@ pub struct FrameProjectRole {
     pub defaults: List<(u32, tasks::LlmChoice)>,
     /// Whether the project is public (jig/docs/design/domain/people/public-reading.md, 2).
     pub public: bool,
+    /// A mark of the project's members and their roles.
+    pub members: u64,
 }
 
 /// A named charter offered by the settings.

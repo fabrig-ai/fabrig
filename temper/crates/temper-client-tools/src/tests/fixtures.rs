@@ -499,6 +499,7 @@ pub(crate) fn me(party: u64) -> c::Me {
     projects
         .push(c::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: PROJECT,

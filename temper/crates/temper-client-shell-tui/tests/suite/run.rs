@@ -1070,6 +1070,7 @@ impl CommittedChat {
         let chat = piece(&template(jig_client::shapes::CHAT, ASK_LABEL, b"Chat"));
         piece(&w::MeProject {
             left_out: 0,
+            members: 0,
             defaults: skein_lib::List::with_capacity(0),
             public: None,
             templates: [ask.as_ref(), chat.as_ref()].concat().into_boxed_slice(),

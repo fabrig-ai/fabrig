@@ -358,11 +358,16 @@ impl Story {
 
     /// The fake application provider authenticates another person on the same client.
     pub fn sign_in_as(&mut self, identity: jig_domain_people::Identity) {
+        let credential = self.mint_credential(identity);
+        self.event(Event::SignIn { with: client::With::Held(credential) });
+        assert!(self.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
+    }
+
+    fn mint_credential(&mut self, identity: jig_domain_people::Identity) -> skein_lib::Secret {
         self.engine.mint(skein_lib::Token::new(1), identity);
         assert!(self.run_until(|s| !s.engine.minted.is_empty(), DEPLOYMENT_READY));
         let (_, credential) = self.engine.minted.pop().expect("application sign-in minted");
-        self.event(Event::SignIn { with: client::With::Held(credential) });
-        assert!(self.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
+        credential
     }
 
     #[must_use]
@@ -590,6 +595,16 @@ impl Story {
             second.event(self.now, Event::SignIn { with: client::With::Link { secret, held: None } });
         }
         assert!(self.run_until(|s| s.second().client.link().state == Link::Live, Duration::from_secs(1)));
+    }
+    /// Attach a second client as another party authenticated by the application provider.
+    pub fn add_second_client_as(&mut self, identity: jig_domain_people::Identity) {
+        assert!(self.second.is_none(), "one fresh client");
+        let credential = self.mint_credential(identity);
+        let mut second = Front::new(self.front.seed.checked_add(1).expect("second seed"));
+        second.event(self.now, Event::Start { kept: List::with_capacity(0) });
+        second.event(self.now, Event::SignIn { with: client::With::Held(credential) });
+        self.second = Some(second);
+        assert!(self.run_until(|s| s.second().client.link().state == Link::Live, DEPLOYMENT_READY));
     }
     #[must_use]
     pub fn second(&self) -> &Front {

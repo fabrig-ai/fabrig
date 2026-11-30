@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x6c, 0xa0, 0x09, 0x11, 0x31, 0xba, 0xff, 0x72, 0x9f, 0x77, 0x62, 0x5d, 0xc6, 0x9a, 0x90, 0xfb, 0xf6, 0x78, 0xd2,
-    0x08, 0xe8, 0xbf, 0x4a, 0xc9, 0x2c, 0x19, 0x21, 0x58, 0x38, 0x70, 0xad, 0x95,
+    0x43, 0x6a, 0xa0, 0xce, 0x5d, 0x7b, 0xe2, 0x88, 0x5a, 0x7d, 0xbe, 0xc4, 0x05, 0x52, 0xb1, 0x82, 0x6d, 0xb7, 0x6e,
+    0x68, 0xd2, 0xff, 0x67, 0x6e, 0x59, 0x38, 0x68, 0x77, 0xad, 0xbc, 0xe9, 0xf7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -6128,6 +6128,7 @@ pub mod paths {
     pub const ME_PROJECT_MODELS: Path = Path::new("MeProject.models");
     pub const ME_PROJECT_DEFAULTS: Path = Path::new("MeProject.defaults");
     pub const ME_PROJECT_PUBLIC: Path = Path::new("MeProject.public");
+    pub const ME_PROJECT_MEMBERS: Path = Path::new("MeProject.members");
     pub const ME_PROJECT_TAIL: Path = Path::new("MeProject (tail)");
     pub const ENTRANCE_REFUSAL_REFUSAL: Path = Path::new("EntranceRefusal.refusal");
     pub const ENTRANCE_REFUSAL_TAIL: Path = Path::new("EntranceRefusal (tail)");
@@ -73727,6 +73728,7 @@ pub struct MeProject {
     pub models: List<MeModel>,
     pub defaults: List<MeDefault>,
     pub public: Option<u64>,
+    pub members: u64,
 }
 
 // Record: MeProject.
@@ -73747,11 +73749,12 @@ impl MeProject {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, me_project_defaults), item: 11, size: size_of::<MeDefault>() },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 8, 10, 12, 14] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 8, 10, 12, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 286;
+    pub const ENCODED_AT_ZERO: u64 = 294;
 }
 
 impl Record for MeProject {
@@ -73786,6 +73789,7 @@ impl Record for MeProject {
         field::write(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, &self.models, limits, out, paths::ME_PROJECT_MODELS)?;
         field::write(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, &self.defaults, limits, out, paths::ME_PROJECT_DEFAULTS)?;
         field::write(field::Optional { item: field::U64 }, &self.public, limits, out, paths::ME_PROJECT_PUBLIC)?;
+        field::write(field::U64, &self.members, limits, out, paths::ME_PROJECT_MEMBERS)?;
         Ok(())
     }
 
@@ -73801,6 +73805,7 @@ impl Record for MeProject {
             models: field::read(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, limits, reader, paths::ME_PROJECT_MODELS)?,
             defaults: field::read(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, limits, reader, paths::ME_PROJECT_DEFAULTS)?,
             public: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ME_PROJECT_PUBLIC)?,
+            members: field::read(field::U64, limits, reader, paths::ME_PROJECT_MEMBERS)?,
         })
     }
 }

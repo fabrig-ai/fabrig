@@ -78,6 +78,7 @@ pub fn me() -> w::Me {
     ];
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         project: PROJECT,
         name: text("Shop"),
         role: w::HeldRole::Member,

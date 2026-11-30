@@ -29,6 +29,7 @@ fn me_with_offer(model: w::MeModel, defaults: skein_lib::List<w::MeDefault>) -> 
     let limits = fixtures::limits();
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         defaults,
         public: None,
         project: 3,

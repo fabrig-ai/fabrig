@@ -51,6 +51,7 @@ fn opened(owner: bool, step: Step) -> (Domain, Token, Token, Option<Token>) {
         .projects
         .push(c::MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: f::PROJECT,

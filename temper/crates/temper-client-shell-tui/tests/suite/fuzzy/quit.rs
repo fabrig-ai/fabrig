@@ -238,6 +238,7 @@ fn me() -> w::Me {
     };
     let project = w::MeProject {
         project: PROJECT,
+        members: 0,
         name: records::wire_text(b"Project"),
         role: w::HeldRole::Owner,
         templates: piece(&template),

@@ -1335,6 +1335,7 @@ pub(crate) fn launchpad_me(projects: bool) -> w::Me {
         for project in [3, 5] {
             let project = w::MeProject {
                 left_out: 0,
+                members: 0,
                 project,
                 name: records::wire_text(b"Project"),
                 role: w::HeldRole::Owner,

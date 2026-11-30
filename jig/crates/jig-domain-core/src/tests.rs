@@ -1019,6 +1019,7 @@ fn documents_frame_carries_roles_retention_and_configured_charters() {
         frame.projects.as_slice(),
         &[FrameProjectRole {
             left_out: 0,
+            members: 0x80ca_cac3_408f_88ca,
             public: false,
             project: 1,
             role: people::Role::Owner,

@@ -1071,6 +1071,7 @@ pub fn fixture_me(project_name: &[u8]) -> c::Me {
     projects
         .push(MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             project: PROJECT,

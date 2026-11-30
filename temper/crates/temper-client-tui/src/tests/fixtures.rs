@@ -170,6 +170,7 @@ pub fn me(names: &[&[u8]]) -> c::Me {
         projects
             .push(MeProject {
                 left_out: 0,
+                members: 0,
                 defaults: List::with_capacity(0),
                 public: None,
                 project: u32::try_from(index).unwrap().checked_add(1).unwrap(),

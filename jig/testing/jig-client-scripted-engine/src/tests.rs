@@ -40,6 +40,7 @@ fn frame(number: u64) -> Me {
         },
         projects: list(vec![MeProject {
             left_out: 0,
+            members: 0,
             defaults: List::with_capacity(0),
             public: None,
             models: skein_lib::List::with_capacity(0),

@@ -1082,6 +1082,7 @@ fn frame(projects: u32) -> c::Me {
     let projects = (1..=projects)
         .map(|project| c::MeProject {
             project,
+            members: 0,
             name: text(format!("Project {project}").as_bytes()),
             role: c::HeldRole::Owner,
             pool: None,

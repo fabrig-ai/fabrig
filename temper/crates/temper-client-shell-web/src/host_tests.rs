@@ -875,6 +875,7 @@ fn playground_me(client: &jig_client::DomainLimits) -> w::Me {
     }
     let project = w::MeProject {
         left_out: 0,
+        members: 0,
         project: PLAYGROUND_PROJECT,
         name: jig_client_test_records::wire_text(PLAYGROUND_NAME),
         role: w::HeldRole::Owner,

@@ -294,6 +294,7 @@ fn frame(me: u64) -> c::Me {
         party: c::MeParty { number: me, kind: c::PartyKind::Person, login: text(b"viewer"), name: text(b"Viewer") },
         projects: List::from_boxed(Box::new([c::MeProject {
             project: 1,
+            members: 0,
             name: text(b"Project"),
             role: c::HeldRole::Member,
             pool: None,
