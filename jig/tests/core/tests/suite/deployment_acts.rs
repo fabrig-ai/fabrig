@@ -221,10 +221,11 @@ fn a_connector_adopts_its_own_resource_into_a_project() {
     for next in out {
         if let core::Request::Ask(
             PORT,
-            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt { request, project: PROJECT, adoption: kept }),
+            jig::Ask::Lifecycle(jig::lifecycle::Ask::Adopt { request, application, project: PROJECT, adoption: kept }),
         ) = next
         {
             assert_eq!(kept, adoption);
+            assert_eq!(application, None);
             routed = Some(request);
         }
     }

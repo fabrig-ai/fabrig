@@ -88,7 +88,13 @@ pub enum Ask {
     /// Operation that ends later: catch up from opening, answered by `Up::Done` once per stage.
     CatchUp,
     /// Operation that ends later: adopt this resource into the project, answered by `Up::Decided`.
-    Adopt { request: Token, project: u32, adoption: Adoption },
+    Adopt {
+        request: Token,
+        /// Parent application request, if this adoption is one of its parts.
+        application: Option<Token>,
+        project: u32,
+        adoption: Adoption,
+    },
     /// Notification: the result of numbering and checking `Up::Adopt` in the same step.
     Adopted { request: Token, outcome: Result<Box<[Collaborator]>, Outcome> },
     /// Operation that ends later: release a deleted project's adoptions and settings,

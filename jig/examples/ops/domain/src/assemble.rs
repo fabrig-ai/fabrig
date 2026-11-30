@@ -11,7 +11,7 @@ use jig_protocol_charter as charter;
 use skein_lib::{Env, Queue, ReplyTo};
 
 pub(crate) fn assemble(claimed: core::Claimed) -> Assembled {
-    let core::Claimed { task, attempt, workspace, run } = claimed;
+    let core::Claimed { task, attempt, workspace, run, .. } = claimed;
     assert!(workspace.is_empty(), "ops has no workspace planner");
     match run {
         core::ClaimedRun::Agent { assignment, kinds, version, .. } => {

@@ -36,7 +36,7 @@ use core::mem;
 use skein_lib::{Env, Id, Map, Queue, Set, Slab, Token};
 
 use crate::attempt::{self, Attempt};
-use crate::boundary::{Hello, HostKind, Hosting, Kinds, Phase, Request};
+use crate::boundary::{Hello, HostKind, Hosting, Kinds, Phase, Request, WorkerAdmission};
 use crate::domain::Domain;
 use crate::facts::Fact;
 use crate::limits::Limits;
@@ -259,6 +259,7 @@ pub(crate) fn hello(
     let places = places.expect("admitted worker setting");
     let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage } = hello;
     let position = worker;
+    let reply_bound = bounds.reply_bytes;
     let cap = if engine { limits.engine_slots.min(limits.slots) } else { limits.slots };
     let sources = if engine {
         crate::sources::Sources::new(Box::new([]), 0, false)
@@ -304,7 +305,11 @@ pub(crate) fn hello(
         attempt::restarted(domain, position, out);
     }
     if !engine {
-        out.push(Request::Sources { channel, sources: domain.program_sources.clone() });
+        out.push(Request::Sources {
+            channel,
+            sources: domain.program_sources.clone(),
+            admission: Some(WorkerAdmission { worker: position, reply_bound }),
+        });
     }
     domain.facts.push(Fact::Hello { listed });
     domain.placing = true;

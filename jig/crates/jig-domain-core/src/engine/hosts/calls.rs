@@ -3,7 +3,7 @@
 use crate::engine::host::Assemble;
 use crate::engine::{
     Engine, Peer, Request, core_event,
-    host::{Call, Channel, Decoded, Down},
+    host::{Call, Channel, Decoded, Down, RelaySource},
 };
 use crate::reads::Reader;
 use crate::{CallKey, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
@@ -40,7 +40,8 @@ pub(in crate::engine) fn call(
                 }),
                 CallRefused::Busy => None,
             };
-            out.push(Request::Now(Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer })));
+            let source = relay_source(&engine.core, channel, run, attempt);
+            out.push(Request::Now(Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source })));
             match decoded {
                 Decoded::Staged { connector, owner, .. } => {
                     out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
@@ -129,7 +130,21 @@ pub(in crate::engine) fn rendered(
 
 pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<SettledCall>, out: &mut Queue<Request>) {
     if let Some(fleet::CallRoute { channel, run, attempt, name, writes }) = fleet::answer_call(&mut core.fleet, to) {
-        let peer = Peer::Host(Channel(channel), Down::Relayed { run, attempt, call: name, answer });
+        let channel = Channel(channel);
+        let source = relay_source(core, channel, run, attempt);
+        let peer = Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source });
         out.push(if writes { Request::Held(peer) } else { Request::Now(peer) });
     }
+}
+
+fn relay_source(core: &Core, channel: Channel, run: Token, attempt: Token) -> RelaySource {
+    if !core.fleet.owns_attempt(channel.0, run, attempt) {
+        return RelaySource::Unowned;
+    }
+    let revision = if jig_domain_views::retained_attempt(&core.views, run) == Some(attempt.raw()) {
+        jig_domain_views::revision(&core.views, run)
+    } else {
+        None
+    };
+    RelaySource::Owned { revision }
 }

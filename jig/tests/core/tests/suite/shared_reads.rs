@@ -28,8 +28,13 @@ fn step_with_answer_cap(world: &mut World, input: core::Event, cap: u32) -> Queu
 
 fn related_text(world: &mut World, input: core::Event, expected: core::CallKey) -> (ReplyTo, Answer) {
     let mut out = step(world, input);
-    let Some(core::Request::Now(Peer::Hosting(Assemble::Read { to, key, kind: RunReadKind::RelatedTaskText, answer }))) =
-        out.pop()
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key,
+        kind: RunReadKind::RelatedTaskText,
+        answer,
+        ..
+    }))) = out.pop()
     else {
         panic!("immediate related task answer: {out:?}");
     };

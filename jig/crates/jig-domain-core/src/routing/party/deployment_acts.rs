@@ -180,7 +180,12 @@ pub(crate) fn route(
             }
             out.push(Output::Port(Request::Ask(
                 contract::Connector(adoption.resource.connector),
-                contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt { request, project, adoption }),
+                contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt {
+                    request,
+                    application: core.application_part_request(request),
+                    project,
+                    adoption,
+                }),
             )));
         }
         Op::Create { .. }

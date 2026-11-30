@@ -170,11 +170,12 @@ fn text(domain: &mut Domain, turn: u32, offset: u32, text: &[u8]) -> Box<[Reques
         },
     )
 }
-fn stream(watcher: u64, turn: u32, from: u32, to: u32, text: &[u8], cut: bool) -> Request {
+fn stream(watcher: u64, (turn, revision): (u32, u64), from: u32, to: u32, text: &[u8], cut: bool) -> Request {
     Request::Stream {
         writing: None,
         watcher: Token::new(watcher),
         turn: TurnName { attempt: 1, turn, retry: 0 },
+        revision,
         from,
         to,
         text: Box::from(text),
@@ -190,28 +191,28 @@ fn each_watcher_reads_a_turn_from_its_own_offset() {
     follow(&mut domain, 2, 7, Some(turn), 3);
     assert_eq!(
         text(&mut domain, 1, 0, b"abcdef").as_ref(),
-        &[stream(1, 1, 0, 6, b"abcdef", false), stream(2, 1, 3, 6, b"def", false)]
+        &[stream(1, (1, 1), 0, 6, b"abcdef", false), stream(2, (1, 1), 3, 6, b"def", false)]
     );
     drive(&mut domain, Event::StreamDelivered { watcher: Token::new(2) });
-    assert_eq!(text(&mut domain, 1, 6, b"ghi").as_ref(), &[stream(2, 1, 6, 9, b"ghi", false)]);
+    assert_eq!(text(&mut domain, 1, 6, b"ghi").as_ref(), &[stream(2, (1, 2), 6, 9, b"ghi", false)]);
     assert_eq!(
         drive(&mut domain, Event::StreamDelivered { watcher: Token::new(1) }).as_ref(),
-        &[stream(1, 1, 6, 9, b"ghi", false)]
+        &[stream(1, (1, 2), 6, 9, b"ghi", false)]
     );
 }
 #[test]
 fn a_new_turn_starts_at_zero_without_changing_an_earlier_flight() {
     let mut domain = Domain::new(&LIMITS);
     follow(&mut domain, 1, 7, None, 0);
-    assert_eq!(text(&mut domain, 1, 0, b"earlier").as_ref(), &[stream(1, 1, 0, 7, b"earlier", false)]);
+    assert_eq!(text(&mut domain, 1, 0, b"earlier").as_ref(), &[stream(1, (1, 1), 0, 7, b"earlier", false)]);
     assert!(text(&mut domain, 2, 0, b"new").is_empty());
     assert_eq!(
         drive(&mut domain, Event::StreamDelivered { watcher: Token::new(1) }).as_ref(),
-        &[stream(1, 2, 0, 3, b"new", false)]
+        &[stream(1, (2, 2), 0, 3, b"new", false)]
     );
     assert!(text(&mut domain, 1, 7, b"stale").is_empty());
     drive(&mut domain, Event::StreamDelivered { watcher: Token::new(1) });
-    assert_eq!(text(&mut domain, 2, 3, b"er").as_ref(), &[stream(1, 2, 3, 5, b"er", false)]);
+    assert_eq!(text(&mut domain, 2, 3, b"er").as_ref(), &[stream(1, (2, 3), 3, 5, b"er", false)]);
 }
 #[test]
 fn a_slow_stream_gets_a_bounded_suffix_with_its_cut_stated() {
@@ -222,7 +223,7 @@ fn a_slow_stream_gets_a_bounded_suffix_with_its_cut_stated() {
     assert!(text(&mut domain, 1, 16, b"qrstuvwxyz").is_empty());
     assert_eq!(
         drive(&mut domain, Event::StreamDelivered { watcher: Token::new(1) }).as_ref(),
-        &[stream(1, 1, 10, 26, b"klmnopqrstuvwxyz", true)]
+        &[stream(1, (1, 3), 10, 26, b"klmnopqrstuvwxyz", true)]
     );
 }
 #[test]
@@ -272,7 +273,7 @@ fn retained_runs_past_the_limit_start_when_a_place_frees() {
         &[
             Request::Watching { watcher: Token::new(4) },
             Request::Make { watcher: Token::new(4), subject: Token::new(7), window: Window { rows: 10, after: None } },
-            stream(4, 1, 0, 3, b"one", false),
+            stream(4, (1, 1), 0, 3, b"one", false),
         ]
     );
 }
@@ -301,6 +302,7 @@ fn ending_a_run_discards_text_and_a_new_attempt_can_write() {
             watcher: Token::new(1),
             turn: TurnName { attempt: 2, turn: 1, retry: 0 },
             from: 0,
+            revision: 1,
             to: 3,
             text: Box::from(&b"new"[..]),
             cut: false,
@@ -335,6 +337,7 @@ fn current_calls_are_bounded_and_paced_with_the_stream() {
             writing: None,
             watcher: Token::new(1),
             turn: TurnName { attempt: 1, turn: 1, retry: 0 },
+            revision: 1,
             from: 0,
             to: 0,
             text: Box::new([]),

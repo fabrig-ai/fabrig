@@ -370,7 +370,7 @@ impl Referee {
                     Seen::Make { watcher: *watcher, subject: *subject, window: *window }
                 }
                 Request::Deliver { watcher } => Seen::Deliver { watcher: *watcher },
-                Request::Stream { watcher, turn, from, to, text, cut, call, writing: _ } => Seen::Stream {
+                Request::Stream { watcher, turn, from, to, text, cut, call, .. } => Seen::Stream {
                     watcher: *watcher,
                     turn: *turn,
                     from: *from,

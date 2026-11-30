@@ -1,6 +1,6 @@
 //! Dense revision reads (domain/engine/settings-store.md, 1; client/domain/contract/reads.md, section 1).
 
-use crate::engine::host::Assemble;
+use crate::engine::host::{Assemble, OfferedModel, SettingsFacts, SettingsInventory, SettingsMember};
 use crate::engine::store as engine_store;
 use crate::engine::{Peer, Request};
 use crate::{
@@ -168,20 +168,13 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
     }
-    let recipient = Recipient { destination: super::Destination::Settings { to, key }, sign_in: 0, party: 0 };
     match read {
-        Read::Settings => answer(
-            recipient.destination,
-            Answer::Document(Box::new(crate::documents::Document::Settings(Box::new(
-                crate::documents::settings_inventory(core),
-            )))),
-        ),
+        Read::Settings => inventory(core, to, key),
         Read::Setting { setting, revision, proposal: None, project: None } => {
-            let revision = if revision == 0 { core.current.newest() } else { revision };
-            answer(recipient.destination, setting_value(core, setting, revision))
+            setting_read(core, to, key, setting, revision)
         }
-        Read::Revision { number } => revision_read(core, env, recipient, number),
-        Read::Revisions { before } => revisions_read(core, env, recipient, before),
+        Read::Revision { number } => revision_read(core, env, run_recipient(to, key), number),
+        Read::Revisions { before } => revisions_read(core, env, run_recipient(to, key), before),
         Read::Setting { .. }
         | Read::RevisionMetadata { .. }
         | Read::ProjectProposal { .. }
@@ -211,6 +204,90 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         | Read::Spend { .. }
         | Read::Deployment => unreachable!("run settings read"),
     }
+}
+
+fn run_recipient(to: ReplyTo, key: crate::CallKey) -> Recipient {
+    Recipient { destination: super::Destination::Settings { to, key }, sign_in: 0, party: 0 }
+}
+
+fn setting_read(
+    core: &Core,
+    to: ReplyTo,
+    key: crate::CallKey,
+    setting: settings::Setting,
+    revision: u32,
+) -> Queue<Output> {
+    let head = core.current.newest();
+    let revision = if revision == 0 { head } else { revision };
+    let project = core.tasks.task(key.task).expect("authorized settings reader").project;
+    let scope_exists = if let settings::Setting::Application { scope, .. } = setting {
+        core.people.project_members(scope).is_some()
+    } else {
+        false
+    };
+    let facts = SettingsFacts::Setting { project, head, scope_exists };
+    render(to, key, setting_value(core, setting, revision), facts)
+}
+
+fn inventory(core: &Core, to: ReplyTo, key: crate::CallKey) -> Queue<Output> {
+    let document = crate::documents::settings_inventory(core);
+    let context = core.tasks.task(key.task).expect("authorized settings reader");
+    let payer = core.tasks.payer(key.task);
+    let models = match payer {
+        Some(payer) => offered_models(core, payer, context.project, context.authority.models),
+        None => Box::new([]),
+    };
+    let inventory =
+        SettingsInventory { project: context.project, members: members(core, context.project), payer, models };
+    let answer = Answer::Document(Box::new(crate::documents::Document::Settings(Box::new(document))));
+    render(to, key, answer, SettingsFacts::Inventory(inventory))
+}
+
+fn render(to: ReplyTo, key: crate::CallKey, answer: Answer, facts: SettingsFacts) -> Queue<Output> {
+    let mut out = Queue::uncapped();
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key,
+        kind: RunReadKind::Settings,
+        answer: Box::new(answer),
+        settings: Some(Box::new(facts)),
+    }))));
+    out
+}
+
+fn members(core: &Core, project: u32) -> Box<[SettingsMember]> {
+    let Some(holdings) = core.people.project_members(project) else { return Box::new([]) };
+    let mut members = List::with_capacity(u32::try_from(holdings.len()).expect("bounded project members"));
+    for holding in holdings {
+        let Some(kind) = core.people.kind(holding.person) else { continue };
+        let identity = core.people.identity(holding.person).expect("known member kind");
+        members
+            .push(SettingsMember { person: holding.person, role: holding.role, kind, identity: identity.clone() })
+            .expect("one row per holding");
+    }
+    members.into_boxed()
+}
+
+fn offered_models(core: &Core, payer: tasks::Payer, project: u32, models: tasks::Models) -> Box<[OfferedModel]> {
+    let offered = core.offer(payer, project, models);
+    let mut result = List::with_capacity(offered.len());
+    for row in &offered {
+        let model = core.settings.models.get(usize::from(row.model)).expect("offered configured model");
+        let provider = core.settings.llm_providers.get(model.provider).expect("offered model provider");
+        let effort = match model.default_effort() {
+            Some(effort) => Some(skein_lib::bytes::copy_of(effort)),
+            None => None,
+        };
+        result
+            .push(OfferedModel {
+                name: model.name.clone(),
+                provider: provider.name.clone(),
+                efforts: model.efforts.clone(),
+                effort,
+            })
+            .expect("one row per offered model");
+    }
+    result.into_boxed()
 }
 
 fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Output> {

@@ -3473,6 +3473,32 @@ fn assert_stream(request: &Output, watcher: u64, turn: views::TurnName, from: u3
 }
 
 #[test]
+fn a_live_text_output_names_its_attempt_and_retained_revision() {
+    let (mut core, limits) = watch_core();
+    open_run_watch(&mut core, &limits, 30);
+    for (offset, words, revision) in [(0, b"abc", 1), (3, b"def", 2)] {
+        let out = run_text_outputs(&mut core, &limits, 7, 1, offset, words);
+        let [
+            Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
+                turn,
+                revision: retained,
+                text,
+                ..
+            }))),
+        ] = out.as_ref()
+        else {
+            panic!("one live text output: {out:?}")
+        };
+        assert_eq!((turn.attempt, *retained, text.as_ref()), (7, revision, words.as_slice()));
+        watch_outputs(
+            &mut core,
+            &limits,
+            CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+        );
+    }
+}
+
+#[test]
 fn two_watchers_of_one_run_advance_independent_turn_offsets() {
     let (mut core, limits) = watch_core();
     for watcher in [30, 31] {

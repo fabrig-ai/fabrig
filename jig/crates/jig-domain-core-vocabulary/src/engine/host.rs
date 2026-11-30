@@ -218,6 +218,7 @@ pub enum Assemble {
         key: CallKey,
         kind: crate::reads::RunReadKind,
         answer: Box<crate::reads::Answer>,
+        settings: Option<Box<SettingsFacts>>,
     },
     /// An effect wait or capacity refusal changed no durable state.
     Effect {
@@ -243,6 +244,45 @@ pub enum Assemble {
     },
 }
 
+/// Facts a root needs when rendering settings or selecting an application-owned value.
+#[derive(Hash, Debug)]
+pub enum SettingsFacts {
+    Inventory(SettingsInventory),
+    Setting {
+        project: u32,
+        head: u32,
+        /// Whether the application's addressed scope is a known project.
+        scope_exists: bool,
+    },
+}
+
+/// The caller's facts beside an authorized settings inventory. Its head is
+/// `documents::Settings::newest` in the accompanying answer.
+#[derive(Hash, Debug)]
+pub struct SettingsInventory {
+    pub project: u32,
+    pub members: Box<[SettingsMember]>,
+    pub payer: Option<tasks::Payer>,
+    pub models: Box<[OfferedModel]>,
+}
+
+#[derive(Hash, Debug)]
+pub struct SettingsMember {
+    pub person: u64,
+    pub role: jig_domain_people::Role,
+    pub kind: jig_domain_people::Kind,
+    pub identity: jig_domain_people::Identity,
+}
+
+/// Model names and effort choices in the caller's offer, in catalogue order.
+#[derive(Hash, Debug)]
+pub struct OfferedModel {
+    pub name: Box<[u8]>,
+    pub provider: Box<[u8]>,
+    pub efforts: Box<[Box<[u8]>]>,
+    pub effort: Option<Box<[u8]>>,
+}
+
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Assembled {
     Run { assignment: Box<Assignment>, workstream: u64, kinds: fleet::Kinds, version: fleet::Version },
@@ -265,12 +305,43 @@ pub struct Job {
 
 #[derive(Hash, Debug)]
 pub enum Down {
-    Link(link::LinkDown),
+    /// The initial sources record carries the worker's admission; later messages do not.
+    Link(link::LinkDown, Option<fleet::WorkerAdmission>),
     Assign(Box<Assignment>),
     AssignJob(Box<Job>),
-    Message { run: Token, attempt: Token, word: tasks::Word },
-    Relayed { run: Token, attempt: Token, call: Box<[u8]>, answer: Option<SettledCall> },
-    TurnBusy { run: Token, attempt: Token, turn: u32 },
-    PartBusy { run: Token, attempt: Token, part: u32 },
-    Refuse { hello: Option<fleet::HelloRefused> },
+    Message {
+        run: Token,
+        attempt: Token,
+        word: tasks::Word,
+    },
+    Relayed {
+        run: Token,
+        attempt: Token,
+        call: Box<[u8]>,
+        answer: Option<SettledCall>,
+        source: RelaySource,
+    },
+    TurnBusy {
+        run: Token,
+        attempt: Token,
+        turn: u32,
+    },
+    PartBusy {
+        run: Token,
+        attempt: Token,
+        part: u32,
+    },
+    Refuse {
+        hello: Option<fleet::HelloRefused>,
+    },
+}
+
+/// Ownership of the relay's attempt on its channel when the engine gave it back.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RelaySource {
+    /// The retained live revision, where this attempt has provisional content.
+    Owned {
+        revision: Option<u64>,
+    },
+    Unowned,
 }

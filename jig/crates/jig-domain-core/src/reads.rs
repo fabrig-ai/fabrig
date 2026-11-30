@@ -444,7 +444,13 @@ fn recall(
 
 fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key,
+        kind,
+        answer: Box::new(answer),
+        settings: None,
+    }))));
     out
 }
 

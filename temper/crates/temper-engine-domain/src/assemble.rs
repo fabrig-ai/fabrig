@@ -15,7 +15,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
-    let core::Claimed { task, attempt, workspace, run } = claimed;
+    let core::Claimed { task, attempt, workspace, run, .. } = claimed;
     let (workspace, workstream) = take_workspace(domain, task, &workspace);
     match run {
         core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version } => {

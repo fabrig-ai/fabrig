@@ -163,7 +163,7 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
         party::Out::WatchRefused { watcher, why } => {
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::WatchRefused { watcher, why }));
         }
-        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
             let request =
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);

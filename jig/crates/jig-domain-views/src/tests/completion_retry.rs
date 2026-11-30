@@ -9,11 +9,12 @@ fn report(domain: &mut Domain, retry: u32, offset: u32, text: &[u8]) -> Box<[Req
 fn take(domain: &mut Domain, watcher: u64) -> Box<[Request]> {
     drive(domain, Event::StreamDelivered { watcher: Token::new(watcher) })
 }
-fn expected(watcher: u64, retry: u32, from: u32, text: &[u8], cut: bool) -> Request {
+fn expected(watcher: u64, (retry, revision): (u32, u64), from: u32, text: &[u8], cut: bool) -> Request {
     Request::Stream {
         writing: None,
         watcher: Token::new(watcher),
         turn: name(retry),
+        revision,
         from,
         to: from.checked_add(u32::try_from(text.len()).unwrap()).unwrap(),
         text: Box::from(text),
@@ -26,15 +27,15 @@ fn expected(watcher: u64, retry: u32, from: u32, text: &[u8], cut: bool) -> Requ
 fn empty_retry_replaces_the_prefix_after_the_old_flight_is_taken() {
     let mut domain = Domain::new(&LIMITS);
     follow(&mut domain, 1, 7, None, 0);
-    assert_eq!(report(&mut domain, 0, 0, b"earlier").as_ref(), &[expected(1, 0, 0, b"earlier", false)]);
+    assert_eq!(report(&mut domain, 0, 0, b"earlier").as_ref(), &[expected(1, (0, 1), 0, b"earlier", false)]);
     assert!(report(&mut domain, 1, 0, b"").is_empty());
     let writing = writing(&domain, Token::new(7), 16).unwrap();
     assert_eq!(writing.turn, name(1));
     assert_eq!(writing.text.as_ref(), b"");
-    assert_eq!(take(&mut domain, 1).as_ref(), &[expected(1, 1, 0, b"", false)]);
+    assert_eq!(take(&mut domain, 1).as_ref(), &[expected(1, (1, 2), 0, b"", false)]);
     assert!(report(&mut domain, 0, 7, b"stale").is_empty());
     take(&mut domain, 1);
-    assert_eq!(report(&mut domain, 1, 0, b"different").as_ref(), &[expected(1, 1, 0, b"different", false)]);
+    assert_eq!(report(&mut domain, 1, 0, b"different").as_ref(), &[expected(1, (1, 3), 0, b"different", false)]);
 }
 
 #[test]
@@ -52,7 +53,7 @@ fn sole_follower_detaches_and_reopens_the_retained_retry() {
     assert!(!domain.follows(Token::new(7)));
     assert_eq!(domain.runs(), 1);
     let opened = follow(&mut domain, 2, 7, None, 0);
-    assert_eq!(opened.last(), Some(&expected(2, 1, 0, b"retained", false)));
+    assert_eq!(opened.last(), Some(&expected(2, (1, 1), 0, b"retained", false)));
     drive(&mut domain, Event::RunEnded { run: Token::new(7) });
     assert_eq!(domain.runs(), 0);
     assert!(writing(&domain, Token::new(7), 16).is_none());
@@ -64,11 +65,11 @@ fn unwatched_retry_is_kept_and_opened_with_its_actual_name() {
     assert!(report(&mut domain, 0, 0, b"old").is_empty());
     assert!(report(&mut domain, u32::MAX, 0, b"").is_empty());
     let opened = follow(&mut domain, 1, 7, None, 0);
-    assert_eq!(opened.last(), Some(&expected(1, u32::MAX, 0, b"", false)));
+    assert_eq!(opened.last(), Some(&expected(1, (u32::MAX, 2), 0, b"", false)));
     take(&mut domain, 1);
     assert_eq!(
         report(&mut domain, u32::MAX, 0, b"replacement").as_ref(),
-        &[expected(1, u32::MAX, 0, b"replacement", false)]
+        &[expected(1, (u32::MAX, 3), 0, b"replacement", false)]
     );
 }
 
@@ -76,9 +77,9 @@ fn unwatched_retry_is_kept_and_opened_with_its_actual_name() {
 fn openings_resume_only_a_matching_name_and_retained_offset() {
     let mut domain = Domain::new(&LIMITS);
     report(&mut domain, 1, 0, b"abcdef");
-    assert_eq!(follow(&mut domain, 1, 7, Some(name(1)), 3).last(), Some(&expected(1, 1, 3, b"def", false)));
-    assert_eq!(follow(&mut domain, 2, 7, Some(name(0)), 3).last(), Some(&expected(2, 1, 0, b"abcdef", false)));
-    assert_eq!(follow(&mut domain, 3, 7, Some(name(1)), 99).last(), Some(&expected(3, 1, 0, b"abcdef", false)));
+    assert_eq!(follow(&mut domain, 1, 7, Some(name(1)), 3).last(), Some(&expected(1, (1, 1), 3, b"def", false)));
+    assert_eq!(follow(&mut domain, 2, 7, Some(name(0)), 3).last(), Some(&expected(2, (1, 1), 0, b"abcdef", false)));
+    assert_eq!(follow(&mut domain, 3, 7, Some(name(1)), 99).last(), Some(&expected(3, (1, 1), 0, b"abcdef", false)));
 }
 
 #[test]
@@ -89,7 +90,7 @@ fn a_late_first_report_after_restart_states_its_retained_start() {
     assert!(writing(&after, Token::new(7), 16).is_none());
     report(&mut after, 1, 8, b"suffix");
     let opened = follow(&mut after, 1, 7, Some(name(1)), 3);
-    assert_eq!(opened.last(), Some(&expected(1, 1, 8, b"suffix", true)));
+    assert_eq!(opened.last(), Some(&expected(1, (1, 1), 8, b"suffix", true)));
     let writing = writing(&after, Token::new(7), 16).unwrap();
     assert_eq!((writing.from, writing.to, writing.cut), (8, 14, true));
 }
@@ -101,7 +102,10 @@ fn an_unwatched_suffix_keeps_the_original_byte_bound_and_overlap_fence() {
     report(&mut domain, 1, 16, b"qrst");
     assert!(report(&mut domain, 1, 18, b"XX").is_empty());
     assert!(report(&mut domain, 1, 0, b"report beyond sixteen bytes").is_empty());
-    assert_eq!(follow(&mut domain, 1, 7, Some(name(1)), 2).last(), Some(&expected(1, 1, 4, b"efghijklmnopqrst", true)));
+    assert_eq!(
+        follow(&mut domain, 1, 7, Some(name(1)), 2).last(),
+        Some(&expected(1, (1, 2), 4, b"efghijklmnopqrst", true))
+    );
     assert_eq!(writing(&domain, Token::new(7), 8).unwrap().text.as_ref(), b"mnopqrst");
 }
 
@@ -115,9 +119,9 @@ fn cut_domain() -> Domain {
 #[test]
 fn text_past_a_gap_restarts_there_and_marks_the_turn_cut() {
     let mut domain = cut_domain();
-    assert_eq!(follow(&mut domain, 1, 7, None, 0).last(), Some(&expected(1, 1, 9, b"gap", true)));
+    assert_eq!(follow(&mut domain, 1, 7, None, 0).last(), Some(&expected(1, (1, 2), 9, b"gap", true)));
     take(&mut domain, 1);
-    assert_eq!(report(&mut domain, 1, 12, b"more").as_ref(), &[expected(1, 1, 12, b"more", true)]);
+    assert_eq!(report(&mut domain, 1, 12, b"more").as_ref(), &[expected(1, (1, 3), 12, b"more", true)]);
     let writing = writing(&domain, Token::new(7), 16).unwrap();
     assert_eq!((writing.from, writing.to, writing.cut), (9, 16, true));
     assert_eq!(writing.text.as_ref(), b"gapmore");
@@ -150,7 +154,7 @@ fn an_unwatched_call_is_retained_and_an_empty_retry_clears_it() {
     assert_eq!(writing(&domain, Token::new(7), 16).unwrap().call, Some(call));
     report(&mut domain, 1, 0, b"");
     assert!(writing(&domain, Token::new(7), 16).unwrap().call.is_none());
-    assert_eq!(follow(&mut domain, 1, 7, None, 0).last(), Some(&expected(1, 1, 0, b"", false)));
+    assert_eq!(follow(&mut domain, 1, 7, None, 0).last(), Some(&expected(1, (1, 2), 0, b"", false)));
 }
 
 fn call(domain: &mut Domain, owner: u64, sequence: u32, retry: u32, id: &[u8], wall: Wall) {

@@ -1076,7 +1076,7 @@ impl World {
             panic!("seed {}: {finding}", self.settings.seed);
         });
         match request {
-            Request::Sources { channel, sources } => {
+            Request::Sources { channel, sources, .. } => {
                 assert!(sources.is_empty(), "worker fixture has no program sources");
                 if self.settings.restart_words == 0 {
                     self.enqueue(Event::Logins { channel, logins: Box::new([]) });

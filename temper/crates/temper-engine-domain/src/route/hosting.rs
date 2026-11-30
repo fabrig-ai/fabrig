@@ -39,7 +39,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                 domain.release_bytes(parts.transcript_bytes, "dropped assignment transcript was held");
             }
         }
-        Assemble::Read { to, key, kind, answer } => {
+        Assemble::Read { to, key, kind, answer, .. } => {
             let to = super::host_route::bind_jig(domain, to, key);
             match kind {
                 core::reads::RunReadKind::RelatedTaskText => {

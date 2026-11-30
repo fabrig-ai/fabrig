@@ -136,7 +136,7 @@ fn translate(core: &mut Core, work: HostWork, pending: &mut Queue<CoreEvent>, ou
         }
         HostWork::Send { channel, down } => {
             if link.connected(channel) {
-                out.push(Request::Now(Peer::Host(Channel(channel), Down::Link(down))));
+                out.push(Request::Now(Peer::Host(Channel(channel), Down::Link(down, None))));
             }
             return;
         }

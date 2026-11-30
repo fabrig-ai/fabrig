@@ -296,12 +296,14 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                     attempt: named,
                     run: ClaimedRun::Job { kind, spec, deadline, result, grants },
                     workspace,
+                    requester,
                 } = *claimed
                 else {
                     panic!("unexpected job handoff: {claimed:?}");
                 };
                 assert!(saved, "proof saved before connector handoff");
                 assert_eq!(named, attempt);
+                assert_eq!(requester, tasks::Party::Task(2));
                 assert_eq!(kind, JobKind(7));
                 assert_eq!(spec.as_ref(), [0; 64]);
                 assert_eq!(deadline, Duration::from_secs(1));

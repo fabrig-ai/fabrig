@@ -679,7 +679,7 @@ impl World {
                             crate::protocol::TakeUp::Dropped => {}
                         }
                     }
-                    root::Request::Assemble(Assemble::Read { to, key, kind, answer }) => {
+                    root::Request::Assemble(Assemble::Read { to, key, kind, answer, .. }) => {
                         let token = to.into_token();
                         let protocol = self.peers.as_mut().map_or(&mut self.protocol, |peers| &mut peers.protocol);
                         match kind {

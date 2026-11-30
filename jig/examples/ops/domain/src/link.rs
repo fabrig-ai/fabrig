@@ -11,7 +11,7 @@ use skein_lib::{Env, Token};
 
 pub(crate) fn delivery(domain: &Domain, env: &Env<Limits>, channel: Channel, down: Down) -> Output {
     let output = match down {
-        Down::Link(down) => HostOutput::Link(down),
+        Down::Link(down, _) => HostOutput::Link(down),
         Down::Assign(assignment) => match crate::assemble::encode_assignment(domain, env, &assignment) {
             Some(assignment) => HostOutput::Link(link::LinkDown::Assign { assignment }),
             None => {
@@ -37,7 +37,7 @@ pub(crate) fn delivery(domain: &Domain, env: &Env<Limits>, channel: Channel, dow
             })
         }
         Down::Message { run, attempt, word } => HostOutput::Link(jig_protocol_charter::message(run, attempt, &word)),
-        Down::Relayed { run, attempt, call, answer } => {
+        Down::Relayed { run, attempt, call, answer, .. } => {
             let answer = match answer {
                 Some(call) => match call.answer {
                     SettledAnswer::Host { error, body } => link::Relayed::Answer { error, text: body },
