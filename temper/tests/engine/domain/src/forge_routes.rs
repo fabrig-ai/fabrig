@@ -4815,11 +4815,15 @@ impl World {
         // Start the cold open before draining its terminals and the queued reconnects.
         self.send(engine::Event::Restart { pending: self.store.pending_generation });
         self.oracle_settle();
-        snapshot.compare_rows_after_restart(&self.store.rows).unwrap_or_else(|finding| panic!("{finding}"));
+        let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+        snapshot.compare_rows_after_restart(&self.store.rows, delegation).unwrap_or_else(|finding| panic!("{finding}"));
         crate::oracle::compare_forges(forges, self.root.forges()).unwrap_or_else(|finding| panic!("{finding}"));
         for (index, (sign_in, read)) in snapshot.queries.iter().enumerate() {
             let answer = self.oracle_read(*sign_in, read.clone());
-            snapshot.compare_answer(index, answer).unwrap_or_else(|finding| panic!("{finding}"));
+            let delegation = crate::oracle::RestartDelegation::from_config(&self.restart_config, &self.env.limits);
+            snapshot
+                .compare_answer_after_restart(index, answer, delegation)
+                .unwrap_or_else(|finding| panic!("{finding}"));
         }
         for ((sign_in, project, subject), before) in subjects.iter().zip(documents) {
             let after = self.oracle_document(*sign_in, *project, *subject);
