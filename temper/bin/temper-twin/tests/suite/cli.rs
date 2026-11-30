@@ -1,7 +1,8 @@
 //! The binary writes only validated twins (temper/docs/design/testing/fakes.md, 1).
 use serde_json::json;
 use skein_scratch::Scratch;
-use std::{path::Path, process::Command};
+use std::process::Command;
+use temper_twin_tool::testing::REVIEWER_TASK;
 
 fn base(scratch: &Scratch) -> std::path::PathBuf {
     let file = scratch.path().join("base.json");
@@ -23,11 +24,7 @@ fn the_cli_reports_tasks_and_replacement_counts() {
     let base = base(&scratch);
     let directory = scratch.path().join("transcripts/0000000000000000");
     std::fs::create_dir_all(&directory).expect("task directory");
-    std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/temper-twin-tool/tests/fixtures/0000000000000005"),
-        directory.join("0000000000000005"),
-    )
-    .expect("reviewer frames");
+    std::fs::write(directory.join("0000000000000005"), REVIEWER_TASK).expect("reviewer frames");
     let out = scratch.path().join("out.json");
     let result = Command::new(skein_scratch::paths::binary("temper-twin"))
         .arg("--data")

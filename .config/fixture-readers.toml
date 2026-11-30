@@ -1036,17 +1036,13 @@ package = "fabrig-boundary"
 filter = "binary(=repository) & test(=journeys::b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks)"
 
 # suite/frames.rs: fixture(tasks) copies TASKS as hexadecimal filenames; frames/round_trip.rs
-# calls fixture; suite/cli.rs copies task 5.
+# calls fixture.
 [[fixture]]
 paths = ["temper/crates/temper-twin-tool/tests/fixtures/*"]
 [[fixture.reader]]
 pair = "default"
 package = "temper-twin-tool"
 filter = "binary(=suite)"
-[[fixture.reader]]
-pair = "default"
-package = "temper-twin"
-filter = "binary(=suite) & test(/^cli::/)"
 
 # test_cpu.py builds cpu-settlement.c into its private offline supervisor fixture.
 [[fixture]]
