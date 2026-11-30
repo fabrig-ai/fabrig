@@ -63,6 +63,9 @@ fn route_engine_outputs(
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
                 application::Out::FundingPolicy { .. } => {}
+                application::Out::Facts { .. } | application::Out::TaskWatch(_) => {
+                    unreachable!("no in-process consumer")
+                }
                 application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
@@ -180,6 +183,8 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         application::Out::ProjectMade { .. }
         | application::Out::Acted { .. }
         | application::Out::Read { .. }
+        | application::Out::Facts { .. }
+        | application::Out::TaskWatch(_)
         | application::Out::Drained
         | application::Out::Restarting { .. } => {
             unreachable!("application output is held")

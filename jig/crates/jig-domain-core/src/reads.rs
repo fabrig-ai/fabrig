@@ -22,6 +22,8 @@ pub use jig_domain_core_vocabulary::reads::*;
 pub(crate) mod activity;
 mod answers;
 mod app_facts;
+pub(crate) mod application;
+pub(crate) mod application_watch;
 pub mod ended;
 pub mod forget;
 pub(crate) mod indexes;

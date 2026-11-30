@@ -71,6 +71,7 @@ impl Core {
     /// Host or account changes can replace a due task's next-run wait.
     pub(crate) fn touch_run_waits(&mut self) {
         self.wait_alarms.changed_run_waits();
+        self.application_watches.touch_run_waits(&self.tasks);
         for (name, watched) in &self.view_names {
             if watched.watchers == 0 {
                 continue;
@@ -170,6 +171,11 @@ impl Core {
 }
 
 pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
+    core.application_watches.touch(row.number);
+    touch_task_views(core, limits, row);
+}
+
+fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
     if core.view_names.is_empty() {
         return;
     }
@@ -234,6 +240,7 @@ pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskReco
 }
 
 pub(crate) fn touch_number(core: &mut Core, limits: &Limits, task: u64) {
+    core.application_watches.touch(task);
     if core.view_names.is_empty() {
         return;
     }
@@ -242,7 +249,7 @@ pub(crate) fn touch_number(core: &mut Core, limits: &Limits, task: u64) {
         Some(row) => row.clone(),
         None => return,
     };
-    touch_task(core, limits, &row);
+    touch_task_views(core, limits, &row);
 }
 
 pub(crate) fn touch_people_row(core: &mut Core, row: &people::Stored) {
@@ -410,11 +417,11 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
 
 pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let reconcile_runs = retention_owed(core);
+    let mut out = end_invalid(core, env);
+    crate::reads::application_watch::finish(core, env, &mut out);
     if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
-        return end_invalid(core, env);
+        return out;
     }
-    let mut out = Queue::uncapped();
-    append(end_invalid(core, env), &mut out);
     // Retained runs are live independently of watches.
     // A committed turn stops being provisional; only an ended attempt frees
     // its retained-run admission. Both are fenced by the core's durable proof.

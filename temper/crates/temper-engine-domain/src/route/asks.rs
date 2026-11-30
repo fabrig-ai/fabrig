@@ -488,6 +488,9 @@ pub(super) fn connector_ask(
             | settings::Ask::Revision { .. }),
         ) => {
             if connector == domain.config.forge_connector {
+                if let settings::Ask::Revision { facts } = &ask {
+                    super::playground::revision(domain, facts);
+                }
                 super::kinds::ask(domain, env, decision, ask);
             }
         }

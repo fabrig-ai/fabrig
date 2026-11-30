@@ -573,7 +573,6 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
         if refuse_forge_fit(domain) {
             return;
         }
-        trials::observe(domain, env);
         let Some(work) = domain.work.pop() else {
             if domain.ready() && forge_route::form_landings(domain, env) {
                 continue;

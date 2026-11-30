@@ -236,6 +236,9 @@ impl Room {
             | party::In::Whose { .. }
             | party::In::SignOut { .. }
             | party::In::Read { .. }
+            | party::In::ReadFacts { .. }
+            | party::In::WatchTaskForApplication { .. }
+            | party::In::UnwatchTaskForApplication { .. }
             | party::In::Watch { .. }
             | party::In::WatchRun { .. }
             | party::In::Unwatch { .. }

@@ -77,6 +77,8 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
         }),
     );
     crate::route::route_into(&mut domain, &env, &mut decision);
+    // Routing alone does not refresh the root's deployment snapshot.
+    domain.refresh_status(&env);
     let before = domain.deployment().messages;
     let [dropped, kept] = [b"dropped".as_slice(), b"forge news"];
     let mut out = Queue::uncapped();
@@ -90,8 +92,10 @@ fn forge_news_is_numbered_by_the_engine_and_kept_in_the_task_inbox() {
         });
     }
     super::outputs(&mut domain, &env, &mut decision, &mut out);
+    domain.refresh_status(&env);
     assert_eq!(domain.deployment().messages, before, "the root has not numbered the news");
     crate::route::route_into(&mut domain, &env, &mut decision);
+    domain.refresh_status(&env);
     let row = domain.tasks().task(task).expect("subscriber");
     let [word] = row.inbox.as_ref() else { panic!("only the kept notice reaches the inbox: {:?}", row.inbox) };
     assert_eq!(word.number, before + 1);

@@ -41,7 +41,7 @@ pub(super) fn trial(
         unreachable!("the person seed request answers on the procedures port")
     };
     assert!(answered == request, "the reply names this person seed request");
-    trials::seeded(domain, env, account, llm, seed, out);
+    trials::seeded(domain, env, account, person, llm, seed, out);
 }
 
 pub(crate) fn forge_reply(

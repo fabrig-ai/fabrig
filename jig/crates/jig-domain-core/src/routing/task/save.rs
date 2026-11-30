@@ -58,7 +58,17 @@ pub(crate) fn save(
     touch_record(core, env, &record);
     let waiting = waiting(core, env, &record);
     history(core, env, &record, out);
+    let refused = if let tasks::Stored::Activity(row) = &record
+        && let tasks::Line::RunEnded { end: tasks::EndKind::Refused, .. } = row.line
+    {
+        crate::reads::application_watch::refused(core, row.task)
+    } else {
+        None
+    };
     out.push(Output::Port(Request::Write(Write::Save(Record::Tasks(record)))));
+    if let Some(refused) = refused {
+        out.push(Output::Port(refused));
+    }
     if let Some((source, entries)) = waiting {
         append_people(core, env, people::Event::Waiting { source, entries }, out);
     }
