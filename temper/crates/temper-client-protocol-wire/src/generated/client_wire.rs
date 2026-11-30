@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xbe, 0xb9, 0x4f, 0x72, 0x54, 0xaf, 0xb1, 0x56, 0x26, 0x0e, 0x5f, 0x1a, 0x2f, 0x8c, 0x25, 0x56, 0x29, 0x3b, 0xea,
-    0xdc, 0xc5, 0xad, 0xe0, 0x4f, 0x84, 0x8c, 0x7d, 0x02, 0xed, 0x19, 0x13, 0xb4,
+    0x17, 0x3f, 0x4b, 0xbc, 0x11, 0x33, 0x3d, 0x6a, 0xbf, 0xeb, 0x76, 0xbe, 0xf4, 0x4e, 0x33, 0x83, 0xe4, 0xeb, 0x64,
+    0x12, 0x93, 0xe7, 0x36, 0xf5, 0x08, 0x06, 0x28, 0x82, 0xa7, 0x5b, 0x7c, 0x0a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -47,7 +47,10 @@ pub struct Limits {
     pub approval_row_sets: u32,
     pub approval_row_signed: u32,
     pub approval_row_can_sign: u32,
+    pub follow_need_title: u32,
+    pub follow_need_words: u32,
     pub approvals_rows: u32,
+    pub approvals_follows: u32,
     pub dismissals_dismissed: u32,
     pub aways_rows: u32,
     pub change_from_title: u32,
@@ -450,7 +453,10 @@ pub const CEILINGS: Limits = Limits {
     approval_row_sets: 6,
     approval_row_signed: 8,
     approval_row_can_sign: 8,
+    follow_need_title: 256,
+    follow_need_words: 512,
     approvals_rows: 32,
+    approvals_follows: 8,
     dismissals_dismissed: 8_192,
     aways_rows: 1_024,
     change_from_title: 256,
@@ -853,7 +859,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approval_row_sets",
     "approval_row_signed",
     "approval_row_can_sign",
+    "follow_need_title",
+    "follow_need_words",
     "approvals_rows",
+    "approvals_follows",
     "dismissals_dismissed",
     "aways_rows",
     "change_from_title",
@@ -1260,7 +1269,10 @@ impl Limits {
             self.approval_row_sets,
             self.approval_row_signed,
             self.approval_row_can_sign,
+            self.follow_need_title,
+            self.follow_need_words,
             self.approvals_rows,
+            self.approvals_follows,
             self.dismissals_dismissed,
             self.aways_rows,
             self.change_from_title,
@@ -1668,7 +1680,10 @@ impl Limits {
             approval_row_sets: self.approval_row_sets.min(most),
             approval_row_signed: self.approval_row_signed.min(most),
             approval_row_can_sign: self.approval_row_can_sign.min(most),
+            follow_need_title: self.follow_need_title.min(most),
+            follow_need_words: self.follow_need_words.min(most),
             approvals_rows: self.approvals_rows.min(most),
+            approvals_follows: self.approvals_follows.min(most),
             dismissals_dismissed: self.dismissals_dismissed.min(most),
             aways_rows: self.aways_rows.min(most),
             change_from_title: self.change_from_title.min(most),
@@ -2073,7 +2088,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVAL_ROW_SETS,
     paths::APPROVAL_ROW_SIGNED,
     paths::APPROVAL_ROW_CAN_SIGN,
+    paths::FOLLOW_NEED_TITLE,
+    paths::FOLLOW_NEED_WORDS,
     paths::APPROVALS_ROWS,
+    paths::APPROVALS_FOLLOWS,
     paths::DISMISSALS_DISMISSED,
     paths::AWAYS_ROWS,
     paths::CHANGE_FROM_TITLE,
@@ -2584,8 +2602,20 @@ pub mod paths {
     pub const APPROVAL_ROW_SIZE: Path = Path::new("ApprovalRow.size");
     pub const APPROVAL_ROW_BOUND: Path = Path::new("ApprovalRow.bound");
     pub const APPROVAL_ROW_TAIL: Path = Path::new("ApprovalRow (tail)");
+    pub const FOLLOW_NEED_PROJECT: Path = Path::new("FollowNeed.project");
+    pub const FOLLOW_NEED_FOLLOW: Path = Path::new("FollowNeed.follow");
+    pub const FOLLOW_NEED_TASK: Path = Path::new("FollowNeed.task");
+    pub const FOLLOW_NEED_TITLE: Path = Path::new("FollowNeed.title");
+    pub const FOLLOW_NEED_AFTER: Path = Path::new("FollowNeed.after");
+    pub const FOLLOW_NEED_CHANGE: Path = Path::new("FollowNeed.change");
+    pub const FOLLOW_NEED_WORDS: Path = Path::new("FollowNeed.words");
+    pub const FOLLOW_NEED_OTHERS: Path = Path::new("FollowNeed.others");
+    pub const FOLLOW_NEED_SINCE: Path = Path::new("FollowNeed.since");
+    pub const FOLLOW_NEED_BOUND: Path = Path::new("FollowNeed.bound");
+    pub const FOLLOW_NEED_TAIL: Path = Path::new("FollowNeed (tail)");
     pub const APPROVALS_ROWS: Path = Path::new("Approvals.rows");
     pub const APPROVALS_MORE: Path = Path::new("Approvals.more");
+    pub const APPROVALS_FOLLOWS: Path = Path::new("Approvals.follows");
     pub const APPROVALS_VERSION: Path = Path::new("Approvals (version)");
     pub const APPROVALS_TAIL: Path = Path::new("Approvals (tail)");
     pub const LOOKED_PROJECT: Path = Path::new("Looked.project");
@@ -6727,11 +6757,100 @@ impl Record for ApprovalRow {
     }
 }
 
+// Type: FollowNeed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FollowNeed {
+    pub project: u32,
+    pub follow: u32,
+    pub task: Option<u64>,
+    pub title: Box<[u8]>,
+    pub after: [u8; 32],
+    pub change: Option<u64>,
+    pub words: Box<[u8]>,
+    pub others: u32,
+    pub since: u64,
+    pub bound: u64,
+}
+
+// Record: FollowNeed.
+impl FollowNeed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_need_title) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_need_words) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 5, 7, 8, 9, 10, 11] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 86;
+}
+
+impl Record for FollowNeed {
+    type Limits = Limits;
+    const TAIL: Path = paths::FOLLOW_NEED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FollowNeed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FollowNeed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::FOLLOW_NEED_PROJECT)?;
+        field::write(field::U32, &self.follow, limits, out, paths::FOLLOW_NEED_FOLLOW)?;
+        field::write(field::Optional { item: field::U64 }, &self.task, limits, out, paths::FOLLOW_NEED_TASK)?;
+        field::write(field::Bytes { limit: limits.follow_need_title.min(CEILINGS.follow_need_title) }, &self.title, limits, out, paths::FOLLOW_NEED_TITLE)?;
+        field::write(field::Fixed::<32>, &self.after, limits, out, paths::FOLLOW_NEED_AFTER)?;
+        field::write(field::Optional { item: field::U64 }, &self.change, limits, out, paths::FOLLOW_NEED_CHANGE)?;
+        field::write(field::Bytes { limit: limits.follow_need_words.min(CEILINGS.follow_need_words) }, &self.words, limits, out, paths::FOLLOW_NEED_WORDS)?;
+        field::write(field::U32, &self.others, limits, out, paths::FOLLOW_NEED_OTHERS)?;
+        field::write(field::U64, &self.since, limits, out, paths::FOLLOW_NEED_SINCE)?;
+        field::write(field::U64, &self.bound, limits, out, paths::FOLLOW_NEED_BOUND)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::FOLLOW_NEED_PROJECT)?,
+            follow: field::read(field::U32, limits, reader, paths::FOLLOW_NEED_FOLLOW)?,
+            task: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FOLLOW_NEED_TASK)?,
+            title: field::read(field::Bytes { limit: limits.follow_need_title.min(CEILINGS.follow_need_title) }, limits, reader, paths::FOLLOW_NEED_TITLE)?,
+            after: field::read(field::Fixed::<32>, limits, reader, paths::FOLLOW_NEED_AFTER)?,
+            change: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FOLLOW_NEED_CHANGE)?,
+            words: field::read(field::Bytes { limit: limits.follow_need_words.min(CEILINGS.follow_need_words) }, limits, reader, paths::FOLLOW_NEED_WORDS)?,
+            others: field::read(field::U32, limits, reader, paths::FOLLOW_NEED_OTHERS)?,
+            since: field::read(field::U64, limits, reader, paths::FOLLOW_NEED_SINCE)?,
+            bound: field::read(field::U64, limits, reader, paths::FOLLOW_NEED_BOUND)?,
+        })
+    }
+}
+
 // Type: Approvals.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Approvals {
     pub rows: List<ApprovalRow>,
     pub more: u32,
+    pub follows: List<FollowNeed>,
 }
 
 // Record: Approvals.
@@ -6740,11 +6859,13 @@ impl Approvals {
         skein_codec::bounds::Node::Named("ApprovalRow"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_rows), item: 0, size: size_of::<ApprovalRow>() },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2] },
+        skein_codec::bounds::Node::Named("FollowNeed"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, approvals_follows), item: 3, size: size_of::<FollowNeed>() },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for Approvals {
@@ -6772,6 +6893,7 @@ impl Record for Approvals {
         field::put(out, &VERSION.to_be_bytes(), paths::APPROVALS_VERSION)?;
         field::write(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, &self.rows, limits, out, paths::APPROVALS_ROWS)?;
         field::write(field::U32, &self.more, limits, out, paths::APPROVALS_MORE)?;
+        field::write(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, &self.follows, limits, out, paths::APPROVALS_FOLLOWS)?;
         Ok(())
     }
 
@@ -6780,6 +6902,7 @@ impl Record for Approvals {
         Ok(Self {
             rows: field::read(field::Sequence { limit: limits.approvals_rows.min(CEILINGS.approvals_rows), minimum: 88, item: field::Nested }, limits, reader, paths::APPROVALS_ROWS)?,
             more: field::read(field::U32, limits, reader, paths::APPROVALS_MORE)?,
+            follows: field::read(field::Sequence { limit: limits.approvals_follows.min(CEILINGS.approvals_follows), minimum: 70, item: field::Nested }, limits, reader, paths::APPROVALS_FOLLOWS)?,
         })
     }
 }
@@ -40886,6 +41009,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FollowFailing", nodes: FollowFailing::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowFormat", nodes: FollowFormat::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowMergeAct", nodes: FollowMergeAct::SHAPE },
+    skein_codec::bounds::Declaration { name: "FollowNeed", nodes: FollowNeed::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowOutcome", nodes: FollowOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowOwner", nodes: FollowOwner::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowOwnerTask", nodes: FollowOwnerTask::SHAPE },
@@ -41326,7 +41450,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approval_row_sets,
     CEILINGS.approval_row_signed,
     CEILINGS.approval_row_can_sign,
+    CEILINGS.follow_need_title,
+    CEILINGS.follow_need_words,
     CEILINGS.approvals_rows,
+    CEILINGS.approvals_follows,
     CEILINGS.dismissals_dismissed,
     CEILINGS.aways_rows,
     CEILINGS.change_from_title,

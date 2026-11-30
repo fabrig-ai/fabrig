@@ -243,7 +243,7 @@ fn approvals(name: &str) -> Box<[u8]> {
             .expect("two approvals");
         }
     }
-    wire::approvals(&w::Approvals { rows, more: 0 })
+    wire::approvals(&w::Approvals { rows, more: 0, follows: List::with_capacity(0) })
 }
 
 /// The mockup's decisions name tasks, not standing-role records the client cannot read.

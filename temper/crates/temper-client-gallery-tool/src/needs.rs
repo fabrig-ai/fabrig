@@ -607,7 +607,7 @@ fn approval(name: &str, me: u64) -> temper_client_protocol_wire::v1::Approvals {
         },
         bound: None,
     };
-    w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0 }
+    w::Approvals { rows: List::from_boxed(Box::new([row])), more: 0, follows: List::with_capacity(0) }
 }
 
 fn classes(root: &mut Domain, read: skein_lib::Token, name: &str, out: &mut Queue<Request>) {

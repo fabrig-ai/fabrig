@@ -127,7 +127,7 @@ pub(crate) fn asked(
     let refusal = match result {
         Ok(()) => {
             let row = d.follow_row(project, follow).expect("accepted act");
-            super::save(row, out);
+            super::save(row, false, out);
             None
         }
         Err(why) => {

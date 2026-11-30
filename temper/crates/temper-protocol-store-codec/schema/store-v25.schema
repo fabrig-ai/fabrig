@@ -562,7 +562,7 @@ record FollowCommit { id: fixed 32 message: bytes 8192 }
 record FollowReason { reason: bytes 8192 }
 enum FollowState { not_made, waits_word, held_by_owner: FollowReason, waits_for: Number, producing, held: FollowReason, ended: FollowReason }
 record FollowFiles { files: bytes 2097152 pieces AnswerName }
-record FollowEntry { before: fixed 32 after: fixed 32 pull: option u64 commits: list 64 FollowCommit more_commits: u32 files: option FollowFiles more_files: u32 change: option u64 state: FollowState word: bool remake: bool }
+record FollowEntry { before: fixed 32 after: fixed 32 pull: option u64 commits: list 64 FollowCommit more_commits: u32 files: option FollowFiles more_files: u32 change: option u64 state: FollowState word: bool remake: bool notice_owed: bool = false }
 record FollowSkip { after: fixed 32 reason: bytes 8192 }
 record FollowFailing { count: u32 }
 enum FollowVerdict { passed, failing: FollowFailing, many }

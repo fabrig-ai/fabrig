@@ -16,7 +16,7 @@ pub(crate) fn trial_rows(limits: &crate::Limits) -> u32 {
 }
 
 /// Approvals fit the wire and one whole delivery at the largest row (domain/forge/change/questions.md, 2).
-pub(crate) fn approval_rows(limits: &crate::Limits) -> u32 {
+pub(crate) fn approval_rows(limits: &crate::Limits, follows: usize) -> u32 {
     let row = u32::try_from(size_of::<crate::ApprovalRow>())
         .expect("approval row size fits u32")
         .saturating_add(limits.forge.name_bytes.saturating_mul(2))
@@ -37,6 +37,7 @@ pub(crate) fn approval_rows(limits: &crate::Limits) -> u32 {
         .journal
         .result_bytes
         .max(limits.journal.transcript_bytes)
+        .saturating_sub(u32::try_from(follows).unwrap_or(u32::MAX))
         .checked_div(row)
         .expect("an approval row has fields")
         .min(32)

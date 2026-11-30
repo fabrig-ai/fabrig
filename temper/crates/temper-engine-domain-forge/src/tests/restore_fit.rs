@@ -363,6 +363,7 @@ fn follows_restore_with_per_project_and_queue_bounds() {
         state: FollowState::NotMade,
         word: false,
         remake: false,
+        notice_owed: false,
     };
     full.queue = vec![entry.clone(); usize::try_from(LIMITS.follow_queue).expect("queue bound")].into_boxed_slice();
     restore(&mut d, Stored::Follow(full.clone()));

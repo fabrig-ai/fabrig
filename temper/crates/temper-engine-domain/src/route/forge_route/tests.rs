@@ -14,7 +14,7 @@ mod call_room;
 mod close_delegate;
 mod due_ready;
 mod flake;
-mod follows_waits;
+pub(in crate::route) mod follows_waits;
 mod landing_end;
 mod limit_holds;
 mod prepared;
@@ -5137,6 +5137,7 @@ fn follow_fixture(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits
                 state: forge::FollowState::NotMade,
                 word: true,
                 remake: false,
+                notice_owed: false,
             })
             .unwrap();
     }

@@ -501,7 +501,11 @@ impl World {
     }
 
     fn approval_rows(&mut self) {
-        let document = w::Approvals { rows: List::from_boxed(self.approvals.clone().into_boxed_slice()), more: 0 };
+        let document = w::Approvals {
+            rows: List::from_boxed(self.approvals.clone().into_boxed_slice()),
+            more: 0,
+            follows: List::with_capacity(0),
+        };
         self.family(forge::approvals::watch(&self.env.limits.forge), wire::approvals(&document));
     }
 

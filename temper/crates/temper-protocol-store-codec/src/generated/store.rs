@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x5d, 0xa5, 0x7f, 0x07, 0x2d, 0x8a, 0x99, 0xab, 0xf1, 0xd8, 0x80, 0x52, 0x50, 0xcf, 0xbb, 0xd0, 0x7b, 0x81, 0x20,
-    0x69, 0xf1, 0x71, 0x51, 0x9e, 0x17, 0xe1, 0x0a, 0xc3, 0xcd, 0x5a, 0xe7, 0x9e,
+    0x90, 0x86, 0x9c, 0x93, 0x03, 0x50, 0x26, 0x38, 0x72, 0x87, 0x43, 0x84, 0x45, 0x41, 0xe1, 0x38, 0x13, 0x45, 0x48,
+    0x5f, 0x45, 0xc5, 0xaf, 0x0a, 0xa5, 0xe7, 0x2d, 0xf7, 0xc8, 0xef, 0xf6, 0x34,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4562,6 +4562,7 @@ pub mod paths {
     pub const FOLLOW_ENTRY_STATE: Path = Path::new("FollowEntry.state");
     pub const FOLLOW_ENTRY_WORD: Path = Path::new("FollowEntry.word");
     pub const FOLLOW_ENTRY_REMAKE: Path = Path::new("FollowEntry.remake");
+    pub const FOLLOW_ENTRY_NOTICE_OWED: Path = Path::new("FollowEntry.notice_owed");
     pub const FOLLOW_ENTRY_TAIL: Path = Path::new("FollowEntry (tail)");
     pub const FOLLOW_SKIP_AFTER: Path = Path::new("FollowSkip.after");
     pub const FOLLOW_SKIP_REASON: Path = Path::new("FollowSkip.reason");
@@ -36370,6 +36371,7 @@ pub struct FollowEntry {
     pub state: FollowState,
     pub word: bool,
     pub remake: bool,
+    pub notice_owed: bool,
 }
 
 // Record: FollowEntry.
@@ -36390,11 +36392,12 @@ impl FollowEntry {
         skein_codec::bounds::Node::Named("FollowState"),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 14] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 8, 9, 11, 12, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 110;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for FollowEntry {
@@ -36430,6 +36433,7 @@ impl Record for FollowEntry {
         field::write(field::Nested, &self.state, limits, out, paths::FOLLOW_ENTRY_STATE)?;
         field::write(field::Boolean, &self.word, limits, out, paths::FOLLOW_ENTRY_WORD)?;
         field::write(field::Boolean, &self.remake, limits, out, paths::FOLLOW_ENTRY_REMAKE)?;
+        field::write(field::Boolean, &self.notice_owed, limits, out, paths::FOLLOW_ENTRY_NOTICE_OWED)?;
         Ok(())
     }
 
@@ -36446,6 +36450,7 @@ impl Record for FollowEntry {
             state: field::read(field::Nested, limits, reader, paths::FOLLOW_ENTRY_STATE)?,
             word: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_WORD)?,
             remake: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_REMAKE)?,
+            notice_owed: field::read(field::Boolean, limits, reader, paths::FOLLOW_ENTRY_NOTICE_OWED)?,
         })
     }
 }
@@ -36826,7 +36831,7 @@ impl Record for FollowRow {
         field::write(field::Optional { item: field::Fixed::<32> }, &self.heard, limits, out, paths::FOLLOW_ROW_HEARD)?;
         field::write(field::Optional { item: field::U64 }, &self.task, limits, out, paths::FOLLOW_ROW_TASK)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.follow_row_stopped_some.min(CEILINGS.follow_row_stopped_some) } }, &self.stopped, limits, out, paths::FOLLOW_ROW_STOPPED)?;
-        field::write(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 82, item: field::Nested }, &self.queue, limits, out, paths::FOLLOW_ROW_QUEUE)?;
+        field::write(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 83, item: field::Nested }, &self.queue, limits, out, paths::FOLLOW_ROW_QUEUE)?;
         field::write(field::Sequence { limit: limits.follow_row_skips.min(CEILINGS.follow_row_skips), minimum: 36, item: field::Nested }, &self.skips, limits, out, paths::FOLLOW_ROW_SKIPS)?;
         field::write(field::Optional { item: field::Nested }, &self.parity, limits, out, paths::FOLLOW_ROW_PARITY)?;
         field::write(field::Sequence { limit: limits.follow_row_questions.min(CEILINGS.follow_row_questions), minimum: 23, item: field::Nested }, &self.questions, limits, out, paths::FOLLOW_ROW_QUESTIONS)?;
@@ -36843,7 +36848,7 @@ impl Record for FollowRow {
             heard: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::FOLLOW_ROW_HEARD)?,
             task: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FOLLOW_ROW_TASK)?,
             stopped: field::read(field::Optional { item: field::Bytes { limit: limits.follow_row_stopped_some.min(CEILINGS.follow_row_stopped_some) } }, limits, reader, paths::FOLLOW_ROW_STOPPED)?,
-            queue: field::read(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 82, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUEUE)?,
+            queue: field::read(field::Sequence { limit: limits.follow_row_queue.min(CEILINGS.follow_row_queue), minimum: 83, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUEUE)?,
             skips: field::read(field::Sequence { limit: limits.follow_row_skips.min(CEILINGS.follow_row_skips), minimum: 36, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_SKIPS)?,
             parity: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FOLLOW_ROW_PARITY)?,
             questions: field::read(field::Sequence { limit: limits.follow_row_questions.min(CEILINGS.follow_row_questions), minimum: 23, item: field::Nested }, limits, reader, paths::FOLLOW_ROW_QUESTIONS)?,

@@ -2972,6 +2972,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             settle_outbox(d, env, out);
             d.room.ready = true;
             crate::landing::restore_waits(d, env);
+            crate::follows::wake_owed_notices(d, out);
             crate::waits::begin_catch_up(d, d.restore_started.unwrap_or(env.wall));
         }
     }

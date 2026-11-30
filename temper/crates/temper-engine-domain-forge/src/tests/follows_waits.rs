@@ -52,6 +52,7 @@ fn entry(after: api::Commit, state: FollowState) -> FollowEntry {
         state,
         word: true,
         remake: false,
+        notice_owed: false,
     }
 }
 

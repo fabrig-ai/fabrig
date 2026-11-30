@@ -119,7 +119,7 @@ mod way_change;
 pub(super) mod work_change;
 
 #[cfg(test)]
-mod tests;
+pub(in crate::route) mod tests;
 
 /// A closing task's saved-work branches, from its record's saved set.
 pub(crate) fn saved_branches(domain: &Domain, env: &Env<Limits>, task: u64, root: u64) -> Box<[forge::Name]> {

@@ -5,6 +5,7 @@ mod drafts;
 mod drift;
 mod findings;
 mod fixtures;
+mod follow_needs;
 mod landing_waits;
 mod opened;
 mod parts;
@@ -2162,7 +2163,7 @@ fn approvals_round_trip_each_review_of_yours_and_their_watch() {
     ] {
         rows.push(approval_row(yours, goal, size)).expect("four rows fit");
     }
-    let document = v1::Approvals { rows, more: 7 };
+    let document = v1::Approvals { rows, more: 7, follows: List::with_capacity(0) };
     let bytes = crate::approvals(&document);
     assert_eq!(crate::decode_approvals(&bytes, &limits), Some(document));
     assert_eq!(crate::decode_approvals(&fixtures::trailing(&bytes), &limits), None, "trailing byte refused");
@@ -2212,7 +2213,11 @@ fn approval_row(yours: v1::ApprovalYours, goal: Option<u64>, size: Option<v1::Ap
 fn bounded_approvals() -> v1::Approvals {
     let with_bound = v1::ApprovalRow { bound: Some(u64::MAX), ..approval_row(v1::ApprovalYours::Counts, None, None) };
     let without_bound = approval_row(v1::ApprovalYours::NoAccount, None, None);
-    v1::Approvals { rows: List::from_boxed(Box::new([with_bound, without_bound])), more: 0 }
+    v1::Approvals {
+        rows: List::from_boxed(Box::new([with_bound, without_bound])),
+        more: 0,
+        follows: List::with_capacity(0),
+    }
 }
 
 #[test]

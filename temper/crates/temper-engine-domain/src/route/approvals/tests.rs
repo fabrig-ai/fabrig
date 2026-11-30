@@ -243,7 +243,7 @@ fn approval_sets_take_the_projects_names_in_number_order() {
             assert_eq!((set.number, set.name.as_ref()), (*number, name.as_bytes()));
             bytes += size_of::<ApprovalSet>() + name.len();
         }
-        let document = Approvals { rows: Box::new([row]), more: 0 };
+        let document = Approvals { rows: Box::new([row]), more: 0, follows: Box::new([]) };
         assert_eq!(document.owned_bytes(), bytes);
     }
 }
@@ -262,14 +262,14 @@ fn approvals_fit_one_delivery_and_count_the_rows_past_it() {
     env.limits.journal.result_bytes = 0;
     for (bytes, bound) in [(size - 1, 0), (size, 1), (size * 2 - 1, 1), (size * 2, 2), (size * 40, 32)] {
         env.limits.journal.transcript_bytes = bytes;
-        assert_eq!(crate::room::approval_rows(&env.limits), bound);
+        assert_eq!(crate::room::approval_rows(&env.limits, 0), bound);
         let mut rows = List::with_capacity(35);
         for task in 0..35 {
             let mut row = row(&domain, &wait(Box::new([approval(1, 1, false)])), 1).unwrap();
             row.task = task;
             row.signed = (1..=8).map(|person| ApprovalPerson { person, name: Box::new([b's'; 64]) }).collect();
             row.can_sign = (9..=16).map(|person| ApprovalPerson { person, name: Box::new([b'c'; 64]) }).collect();
-            let bytes = Approvals { rows: Box::new([row.clone()]), more: 0 }.owned_bytes();
+            let bytes = Approvals { rows: Box::new([row.clone()]), more: 0, follows: Box::new([]) }.owned_bytes();
             assert_eq!(bytes, size_of::<ApprovalRow>() + 13 + 16 * (size_of::<ApprovalPerson>() + 64));
             rows.push(row).unwrap();
         }
@@ -430,4 +430,161 @@ fn approval_rows_narrow_each_size_count_and_mark_any_cut() {
         wait.size = size;
         assert_eq!(row(&domain, &wait, 1).unwrap().size, expected, "{size:?}");
     }
+}
+
+const FOLLOW_PROJECT: u32 = 1;
+const FOLLOW_NUMBER: u32 = 1;
+const FOLLOW_OWNER: u64 = 1;
+const OTHER_MEMBER: u64 = 2;
+const ROLE_OWNER: u64 = 21;
+const CANCELLER: u64 = 22;
+const FOLLOW_CHANGE: u64 = 23;
+const SECOND_CHANGE: u64 = 24;
+const AFTER: [u8; 32] = [3; 32];
+const SECOND_AFTER: [u8; 32] = [4; 32];
+const CANCELLED: &[u8] = b"needs another port";
+const FIRST_END: Wall = Wall::from_nanos(10);
+const SECOND_END: Wall = Wall::from_nanos(20);
+
+fn queued(after: [u8; 32], change: u64) -> forge::FollowEntry {
+    forge::FollowEntry {
+        before: [0; 32],
+        after,
+        pull: None,
+        commits: Box::new([]),
+        more_commits: 0,
+        files: None,
+        more_files: 0,
+        change: Some(change),
+        state: forge::FollowState::Producing,
+        word: true,
+        remake: false,
+        notice_owed: false,
+    }
+}
+
+fn keep_follow(domain: &mut Domain, env: &Env<Limits>, row: forge::FollowRow) -> Queue<forge::Request> {
+    let mut out = Queue::uncapped();
+    forge::step(&mut domain.forge, &crate::translate::environment_forge(env), forge::Event::Follow { row }, &mut out);
+    out
+}
+
+fn end_follow_change(domain: &mut Domain, env: &Env<Limits>, task: u64, change: u64) -> Queue<forge::Request> {
+    use crate::route::forge_route::follow_route;
+    use jig_domain_tasks as tasks;
+    let mut saved = domain.engine.core().tasks.task(task).expect("test task").clone();
+    saved.number = change;
+    saved.requester = tasks::Party::Task(task);
+    saved.ended_at = Some(env.wall);
+    saved.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
+        by: tasks::Party::Task(CANCELLER),
+        at: env.wall,
+        reason: bytes::concat(&[CANCELLED, b"\na second line"]),
+        result: None,
+    });
+    follow_route::saved(domain, &jig_domain_core::Record::Tasks(tasks::Stored::Ended(Box::new(saved))));
+    let Some(crate::Work::Forge(forge::Event::Follow { row })) = domain.work.pop() else {
+        panic!("the change's cancellation keeps the new follow state");
+    };
+    keep_follow(domain, env, row)
+}
+
+fn ended_follow(owner: settings::FollowOwner, two: bool) -> (Domain, Env<Limits>, u64, Queue<forge::Request>) {
+    use crate::route::forge_route::tests::follows_waits::follow_fixture;
+    let (mut domain, mut env, task) = follow_fixture(owner);
+    restore_watcher(&mut domain, &env, Some(Role::Owner), true);
+    let mut row = domain.forge.follow_row(FOLLOW_PROJECT, FOLLOW_NUMBER).expect("configured follow").clone();
+    row.task = Some(task);
+    let mut queue = List::with_capacity(2);
+    queue.push(queued(AFTER, FOLLOW_CHANGE)).unwrap();
+    if two {
+        queue.push(queued(SECOND_AFTER, SECOND_CHANGE)).unwrap();
+    }
+    row.queue = queue.into_boxed();
+    drop(keep_follow(&mut domain, &env, row));
+    env.wall = FIRST_END;
+    let requests = end_follow_change(&mut domain, &env, task, FOLLOW_CHANGE);
+    (domain, env, task, requests)
+}
+
+#[test]
+fn a_follow_need_names_the_cancelled_change_and_owner_wait() {
+    use jig_domain_core::{ReportedBound, WaitObject};
+    use temper_client_protocol_wire::waits::FOLLOW_OWNER as OWNER_STEP;
+    let (domain, env, task, requests) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    let reported = requests
+        .iter()
+        .find_map(|request| {
+            let forge::Request::Waits { task: reported, waits } = request else { return None };
+            (*reported == task).then_some(waits).and_then(|waits| {
+                waits.iter().find(|wait| {
+                    let WaitObject::Procedure { step, .. } = wait.object else { return false };
+                    step == OWNER_STEP
+                })
+            })
+        })
+        .expect("step 403 owner wait");
+    let bound = Wall::from_nanos(FIRST_END.as_nanos() + SIGN_OFF_NS);
+    assert_eq!(reported.bound, ReportedBound::At { at: bound, then: AtBound::Overdue });
+    assert_eq!(
+        document(&domain, &env, FOLLOW_OWNER).follows.as_ref(),
+        &[FollowNeed {
+            project: FOLLOW_PROJECT,
+            follow: FOLLOW_NUMBER,
+            task: Some(task),
+            title: "follow 1: org/repo main → org/repo release".as_bytes().into(),
+            after: AFTER,
+            change: Some(FOLLOW_CHANGE),
+            words: CANCELLED.into(),
+            others: 0,
+            since: reported.since,
+            bound,
+        }]
+    );
+}
+
+#[test]
+fn a_second_end_updates_only_the_follow_needs_count() {
+    let (mut domain, mut env, task, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), true);
+    let mut first = document(&domain, &env, FOLLOW_OWNER).follows;
+    first.first_mut().expect("first owner ask").others = 1;
+    env.wall = SECOND_END;
+    drop(end_follow_change(&mut domain, &env, task, SECOND_CHANGE));
+    assert_eq!(document(&domain, &env, FOLLOW_OWNER).follows, first);
+}
+
+#[test]
+fn a_follow_need_belongs_only_to_its_person_owner() {
+    let (domain, env, _, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    assert!(document(&domain, &env, OTHER_MEMBER).follows.is_empty());
+}
+
+#[test]
+fn a_kept_skip_hides_the_need_before_the_step_applies_it() {
+    let (mut domain, env, _, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    let act = forge::FollowAct::Skip { after: AFTER, reason: b"not required".as_slice().into() };
+    domain.forge.follow_act(FOLLOW_PROJECT, FOLLOW_NUMBER, act).expect("skip can be kept");
+    assert!(document(&domain, &env, FOLLOW_OWNER).follows.is_empty());
+}
+
+#[test]
+fn stopped_and_role_owned_follows_do_not_ask_people() {
+    for (owner, stop) in
+        [(settings::FollowOwner::Task(ROLE_OWNER), false), (settings::FollowOwner::Person(FOLLOW_OWNER), true)]
+    {
+        let (mut domain, env, task, _) = ended_follow(owner, false);
+        if stop {
+            let mut row = domain.forge.follow_task(task).expect("follow to stop").clone();
+            row.stopped = Some(b"no longer watching".as_slice().into());
+            drop(keep_follow(&mut domain, &env, row));
+        }
+        assert!(document(&domain, &env, FOLLOW_OWNER).follows.is_empty());
+    }
+}
+
+#[test]
+fn a_person_owned_follow_does_not_owe_a_role_notice() {
+    let (domain, _, task, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    let entry = domain.forge.follow_task(task).unwrap().queue.first().unwrap();
+    assert!(!entry.notice_owed);
 }

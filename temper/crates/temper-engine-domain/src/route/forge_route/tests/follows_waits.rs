@@ -11,7 +11,7 @@ const OPERATOR: u64 = 1;
 const WORDS: &[u8] = b"no progress at reading its source for 30 minutes: waiting for the tip of org/repo main";
 const SKIP: &[u8] = b"not needed on this branch";
 
-fn follow() -> (Domain, Env<Limits>, u64) {
+pub(in crate::route) fn follow_fixture(owner: forge::settings::FollowOwner) -> (Domain, Env<Limits>, u64) {
     use forge::settings as s;
     let (mut domain, env, task) =
         crate::tests::live_task(None, tasks::Executor::Procedure { connector: 0, code: FOLLOW_CODE });
@@ -24,7 +24,7 @@ fn follow() -> (Domain, Env<Limits>, u64) {
     let setting = s::Follow {
         source: s::FollowSource { repository: source, branch: b"main".as_slice().into(), paths: Box::new([]) },
         target: s::FollowTarget { repository: source, branch: b"release".as_slice().into() },
-        owner: s::FollowOwner::Person(OPERATOR),
+        owner,
         start: s::FollowStart::Owner,
         producer: None,
         check: s::FollowCheck {
@@ -47,6 +47,11 @@ fn follow() -> (Domain, Env<Limits>, u64) {
         }],
         &mut out,
     );
+    (domain, env, task)
+}
+
+fn follow() -> (Domain, Env<Limits>, u64) {
+    let (mut domain, env, task) = follow_fixture(forge::settings::FollowOwner::Person(OPERATOR));
     let mut row = domain.forge.follow_row(PROJECT, FOLLOW).expect("accepted follow").clone();
     row.task = Some(task);
     row.queue = Box::new([forge::FollowEntry {
@@ -61,8 +66,14 @@ fn follow() -> (Domain, Env<Limits>, u64) {
         state: forge::FollowState::Ended(b"did not land".as_slice().into()),
         word: true,
         remake: false,
+        notice_owed: false,
     }]);
-    forge::step(&mut domain.forge, &e, forge::Event::Follow { row }, &mut out);
+    forge::step(
+        &mut domain.forge,
+        &crate::translate::environment_forge(&env),
+        forge::Event::Follow { row },
+        &mut Queue::uncapped(),
+    );
     (domain, env, task)
 }
 

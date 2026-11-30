@@ -2373,6 +2373,7 @@ fn walk_review(root: &mut Domain) {
         Event::Forge(d::forge::Event::Approvals {
             event: d::forge::approvals::Event::Rows {
                 more: 0,
+                follows: Box::new([]),
                 rows: Box::new([d::forge::approvals::Row {
                     task: 81,
                     project: 1,

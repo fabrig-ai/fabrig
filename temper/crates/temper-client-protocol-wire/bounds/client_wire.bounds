@@ -21,7 +21,7 @@ ApprovalRow: ceilings encoded=5955 decoded=6144; at_most(3) encoded=243 decoded=
 ApprovalSet: ceilings encoded=45 decoded=40; at_most(3) encoded=8 decoded=3
 ApprovalSize: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 ApprovalYours: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Approvals: ceilings encoded=190570 decoded=205312; at_most(3) encoded=739 decoded=1581
+Approvals: ceilings encoded=197406 decoded=212480; at_most(3) encoded=1019 decoded=1983
 Area: ceilings encoded=557 decoded=544; at_most(3) encoded=23 decoded=9
 AreaCharter: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AreaCharterNamed: ceilings encoded=36 decoded=32; at_most(3) encoded=7 decoded=3
@@ -182,6 +182,7 @@ FollowEntry: ceilings encoded=8238 decoded=8192; at_most(3) encoded=50 decoded=3
 FollowFailing: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 FollowFormat: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FollowMergeAct: ceilings encoded=1028 decoded=1024; at_most(3) encoded=100 decoded=96
+FollowNeed: ceilings encoded=854 decoded=768; at_most(3) encoded=92 decoded=6
 FollowOutcome: ceilings encoded=8197 decoded=8192; at_most(3) encoded=8 decoded=3
 FollowOwner: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FollowOwnerTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0

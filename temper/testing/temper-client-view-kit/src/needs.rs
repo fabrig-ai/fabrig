@@ -760,7 +760,7 @@ pub fn approvals(root: &mut d::Domain, rows: &[d::forge::approvals::Row], more: 
     f::root_event(
         root,
         Event::Forge(d::forge::Event::Approvals {
-            event: d::forge::approvals::Event::Rows { rows: rows.into(), more },
+            event: d::forge::approvals::Event::Rows { rows: rows.into(), more, follows: Box::new([]) },
         }),
     );
 }

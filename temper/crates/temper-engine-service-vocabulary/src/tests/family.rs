@@ -4412,7 +4412,7 @@ fn approvals_encode_each_row_with_its_kind_and_files_address() {
         .unwrap();
     }
     let rows = rows.into_boxed();
-    let document = root::Approvals { rows, more: 6 };
+    let document = root::Approvals { rows, more: 6, follows: Box::new([]) };
     let bytes = family::approvals(document.clone(), &forges, &w::CEILINGS).unwrap();
     let decoded = wire::decode_approvals(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(decoded.more, 6);

@@ -1,7 +1,7 @@
 //! The follow's own waits (temper/docs/design/domain/forge/waits.md, 12).
 use crate::domain::outage;
 use crate::follows::{self, ReadWait};
-use crate::{Domain, FollowRow, FollowState, Limits, Request, settings::FollowOwner};
+use crate::{Domain, FollowEntry, FollowRow, FollowState, Limits, Request, settings::FollowOwner};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_forge::api::{Commit, Error};
@@ -65,6 +65,38 @@ impl Progress {
 }
 
 impl Domain {
+    /// Oldest unanswered owner wait, its clock and remaining entries (waits.md, 12).
+    /// The clock is kept even while the follow task is held.
+    #[must_use]
+    pub fn follow_owner_wait<'a>(&self, row: &'a FollowRow) -> Option<(&'a FollowEntry, Wall, u32)> {
+        let progress = self.wait_reports.follows.get(&row.task?);
+        let mut oldest = None;
+        let mut others = 0_u32;
+        for entry in &row.queue {
+            let FollowState::Ended(_) = entry.state else { continue };
+            if let Some(act) = &row.pending
+                && act.afters().contains(&entry.after)
+            {
+                continue;
+            }
+            if oldest.is_none() {
+                oldest = Some(entry);
+            } else {
+                others = others.saturating_add(1);
+            }
+        }
+        let entry = oldest?;
+        if let Some(progress) = progress {
+            for (after, since) in &progress.ended {
+                if *after == entry.after {
+                    return Some((entry, *since, others));
+                }
+            }
+        }
+        // A restored entry starts its clock at engine start, before its first report.
+        Some((entry, self.restore_started?, others))
+    }
+
     /// A hold parks the follow, not the shared watch of its source branch.
     pub fn hold_follow_wait(&mut self, task: u64) {
         let Some(row) = self.follow_task(task) else { return };

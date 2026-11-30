@@ -789,7 +789,14 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
             crate::tests::approvals::row(crate::tests::approvals::CHANGE, SECOND, None),
             crate::tests::approvals::row(crate::tests::approvals::OTHER_CHANGE, THIRD, None),
         ];
-        fixture.family(approvals, wire::approvals(&w::Approvals { rows: List::from_boxed(Box::new(rows)), more }));
+        fixture.family(
+            approvals,
+            wire::approvals(&w::Approvals {
+                rows: List::from_boxed(Box::new(rows)),
+                more,
+                follows: List::with_capacity(0),
+            }),
+        );
         assert_eq!(
             all_home::facts(&fixture.root, Wall::EPOCH).needs,
             Needs::Count { count: THREE, cut: inbox_cut || more > 0, findings: Counted::default() },

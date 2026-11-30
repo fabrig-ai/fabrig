@@ -94,6 +94,11 @@ impl Domain {
     pub fn follow_row(&self, project: u32, follow: u32) -> Option<&FollowRow> {
         self.follow_rows.get(&(project, follow))
     }
+    /// Follow records in (project, follow number) order.
+    pub fn follow_rows(&self) -> impl Iterator<Item = (&(u32, u32), &FollowRow)> {
+        self.follow_rows.iter()
+    }
+
     #[must_use]
     pub fn follow_lag(&self, project: u32, follow: u32) -> FollowLag {
         let entries = match self.follow_row(project, follow) {
@@ -109,6 +114,7 @@ pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: FollowRow, out: &
     if prior == &row {
         return;
     }
+    let had_end = has_ended(prior);
     if let Some(old) = prior.task
         && (row.task != Some(old) || row.stopped.is_some())
     {
@@ -124,19 +130,35 @@ pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, row: FollowRow, out: &
             out.push(Request::WakeProcedure { task: change });
         }
     }
-    save(&row, out);
+    save(&row, had_end, out);
     d.follow_rows.insert(key, row).expect("existing follow");
 }
-fn save(row: &FollowRow, out: &mut Queue<Request>) {
+fn has_ended(row: &FollowRow) -> bool {
+    for entry in &row.queue {
+        if let FollowState::Ended(_) = entry.state {
+            return true;
+        }
+    }
+    false
+}
+
+fn mark(project: u32, approvals: bool, out: &mut Queue<Request>) {
+    let follow = crate::follows_subject(project);
+    let tasks: Box<[u64]> = if approvals { Box::new([follow, crate::APPROVALS_SUBJECT]) } else { Box::new([follow]) };
+    out.push(Request::Marked { tasks });
+}
+
+fn save(row: &FollowRow, had_end: bool, out: &mut Queue<Request>) {
     if let Some(task) = row.task {
         out.push(Request::WakeProcedure { task });
     }
     out.push(Request::Save { read_afresh: None, release: None, record: Stored::Follow(row.clone()) });
-    out.push(Request::Marked { tasks: Box::new([crate::follows_subject(row.project)]) });
+    mark(row.project, had_end || has_ended(row), out);
 }
 /// Remove followed entries; resume admits the next range once there is room.
 pub fn followed(d: &mut Domain, project: u32, follow: u32, afters: &[Commit], out: &mut Queue<Request>) {
     let Some(row) = d.follow_rows.get_mut(&(project, follow)) else { return };
+    let had_end = has_ended(row);
     let mut queue = List::with_capacity(u32::try_from(row.queue.len()).expect("bounded queue"));
     for entry in &row.queue {
         if !afters.contains(&entry.after) {
@@ -149,7 +171,7 @@ pub fn followed(d: &mut Domain, project: u32, follow: u32, afters: &[Commit], ou
     {
         d.wait_reports.changed(task);
     }
-    save(row, out);
+    save(row, had_end, out);
 }
 pub(crate) fn keep(
     d: &mut Domain,
@@ -181,7 +203,7 @@ pub(crate) fn keep(
             if let Some(task) = row.task {
                 d.wait_reports.changed(task);
             }
-            save(row, out);
+            save(row, false, out);
         } else {
             let row = FollowRow {
                 project,
@@ -200,7 +222,7 @@ pub(crate) fn keep(
                 questions: Box::new([]),
                 pending: None,
             };
-            save(&row, out);
+            save(&row, false, out);
             d.follow_rows.insert(key, row).expect("accepted follow bound");
         }
         if let Some(task) = retired {
@@ -213,7 +235,7 @@ pub(crate) fn keep(
         }
         forget_reads(d, key);
         out.push(Request::Erase { key: Key::Follow { project, follow } });
-        out.push(Request::Marked { tasks: Box::new([crate::follows_subject(project)]) });
+        mark(project, has_ended(&row), out);
     }
     if let Some(row) = d.follow_rows.get(&key)
         && row.task.is_none()
@@ -224,6 +246,21 @@ pub(crate) fn keep(
     }
     d.tier_ops.dirty = true;
 }
+pub(crate) fn wake_owed_notices(d: &Domain, out: &mut Queue<Request>) {
+    for (_, row) in &d.follow_rows {
+        if let Some(task) = row.task
+            && row.stopped.is_none()
+        {
+            for entry in &row.queue {
+                if entry.notice_owed {
+                    out.push(Request::WakeProcedure { task });
+                    break;
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn forget_reads(d: &mut Domain, key: (u32, u32)) {
     d.follow_retry.remove(&key);
     // At most one read of a follow is in flight.
@@ -297,7 +334,7 @@ pub(crate) fn observed(d: &mut Domain, repository: Repository, branch: &[u8], af
         }
         if row.heard.is_none() && !held {
             row.heard = Some(after);
-            save(row, out);
+            save(row, false, out);
         }
     }
     if source {
@@ -628,12 +665,13 @@ fn finish_range(d: &mut Domain, env: &Env<Limits>, pending: Range, out: &mut Que
                 state: FollowState::NotMade,
                 word: false,
                 remake: false,
+                notice_owed: false,
             })
             .expect("queue room reserved before read");
         row.queue = queue.into_boxed();
     }
     row.heard = Some(pending.after);
-    save(row, out);
+    save(row, false, out);
 }
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
     let mut keys = List::with_capacity(d.follow_rows.capacity());

@@ -239,6 +239,35 @@ pub fn approval_row_to_domain(record: temper_client_protocol_wire::v1::ApprovalR
 }
 
 #[must_use]
+pub fn follow_need_to_domain(record: temper_client_protocol_wire::v1::FollowNeed) -> crate::forge::approvals::FollowNeed {
+    let temper_client_protocol_wire::v1::FollowNeed { project: field_000000, follow: field_000001, task: field_000002, title: field_000003, after: field_000004, change: field_000005, words: field_000006, others: field_000007, since: field_000008, bound: field_000009 } = record;
+    crate::forge::approvals::FollowNeed {
+        project: field_000000,
+        follow: field_000001,
+        task: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        title: field_000003,
+        after: field_000004,
+        change: match field_000005 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        words: field_000006,
+        others: field_000007,
+        since: skein_codec::convert::wall_to_domain(field_000008),
+        bound: skein_codec::convert::wall_to_domain(field_000009)
+    }
+}
+
+#[must_use]
 pub fn person_fact_to_record(value: &crate::forge::dismissed::PersonFact) -> temper_client_protocol_wire::v1::PersonFact {
     match value {
         crate::forge::dismissed::PersonFact::ToBegin { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::ToBegin(temper_client_protocol_wire::v1::ToBegin {

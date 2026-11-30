@@ -124,7 +124,11 @@ fn check_context(row: &crate::ApprovalRow, me: u64, words: &Words) {
         &mut root,
         &env,
         Event::Forge(client::forge::Event::Approvals {
-            event: client::forge::approvals::Event::Rows { rows: Box::new([row.clone()]), more: 0 },
+            event: client::forge::approvals::Event::Rows {
+                rows: Box::new([row.clone()]),
+                more: 0,
+                follows: Box::new([]),
+            },
         }),
         &mut Queue::uncapped(),
     );
