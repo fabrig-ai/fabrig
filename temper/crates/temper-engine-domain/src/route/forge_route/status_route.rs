@@ -40,17 +40,33 @@ pub(crate) fn admission(domain: &Domain, project: u32, party: u64, task: u64) ->
     }
 }
 
-fn start_task(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64, words: &[u8]) {
-    let Some(seed) = domain.engine.core_mut().pool_seed(project, party) else {
+fn start_task(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64, words: skein_lib::List<u8>) {
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::Pool { project, person: party },
+        super::SeedDraft::Status { project, party, words },
+    );
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    party: u64,
+    words: &[u8],
+    seed: Option<Box<procedures::RepairSeed>>,
+) -> bool {
+    let Some(seed) = seed else {
         domain.work.push(Work::Forge(forge::Event::StatusRefused { project, party }));
-        return;
+        return false;
     };
     let task = seed.number();
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.spec_bytes), b"...");
     crate::route::forge_procedure(
         domain,
         procedures::Up::Repair(Box::new(procedures::Repair {
-            seed,
+            seed: *seed,
             executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: STATUS_CODE },
             spec: tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) },
             contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
@@ -58,6 +74,7 @@ fn start_task(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64, 
         })),
     );
     domain.work.push(Work::Forge(forge::Event::StatusTask { project, party, task }));
+    true
 }
 
 pub(crate) fn start_status_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {

@@ -3,7 +3,7 @@ use crate::first_support::{effect_kind, open_first, with_effects};
 use core::effects::connector;
 use jig_core_world::fixtures::{CONNECTOR, PROJECT};
 use jig_core_world::{
-    test_support::{answer_connector, request_effect_owner},
+    test_support::{answer_connector, request_effect_owner, request_seed},
     world::fixture,
 };
 use jig_domain_authority as authority;
@@ -104,7 +104,8 @@ fn admit(
 }
 
 fn procedure(domain: &mut core::engine::Engine, env: &Env<core::Limits>) -> u64 {
-    let seed = domain.core_mut().procedure_seed(PROJECT).expect("policy and task number exist");
+    let seed = request_seed(domain, env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT })
+        .expect("policy and task number exist");
     admit(domain, env, seed, EXECUTOR)
 }
 
@@ -155,14 +156,15 @@ fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
 
 #[test]
 fn a_repair_that_runs_an_agent_still_waits_for_unreserved_spend() {
-    let (mut domain, _) = reserved_period(PERIOD_BUDGET);
-    assert!(domain.core_mut().repair_seed(PROJECT).is_none());
+    let (mut domain, env) = reserved_period(PERIOD_BUDGET);
+    assert!(request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Repair { project: PROJECT }).is_none());
 }
 
 #[test]
 fn a_repair_with_unreserved_spend_keeps_its_funded_budget() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET - EFFECT_PRICE);
-    let seed = domain.core_mut().repair_seed(PROJECT).expect("unreserved spend funds a repair");
+    let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Repair { project: PROJECT })
+        .expect("unreserved spend funds a repair");
     let task = admit(&mut domain, &env, seed, EXECUTOR);
     let row = domain.core().tasks.task(task).expect("funded repair admitted");
     assert_eq!(row.numbers.budget, EFFECT_PRICE);
@@ -252,7 +254,8 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
 #[test]
 fn a_procedure_seed_cannot_admit_an_agent_executor() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
-    let seed = domain.core_mut().procedure_seed(PROJECT).expect("procedure seed");
+    let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT })
+        .expect("procedure seed");
     let task = admit(&mut domain, &env, seed, tasks::Executor::Agent { charter: CHARTER });
     assert!(domain.core().tasks.task(task).is_none());
 }
@@ -375,17 +378,20 @@ fn a_procedure_opens_its_period_without_reserving_any_spend() {
 #[test]
 fn a_procedure_seed_needs_a_project_policy() {
     const UNKNOWN_PROJECT: u32 = 2; // Only project 1 is configured.
-    let (mut domain, _) = seeded_core();
-    assert!(domain.core_mut().procedure_seed(UNKNOWN_PROJECT).is_none());
+    let (mut domain, env) = seeded_core();
+    assert!(
+        request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: UNKNOWN_PROJECT })
+            .is_none()
+    );
 }
 
 #[test]
 fn a_procedure_seed_needs_an_unused_task_number() {
-    let (mut domain, _) = seeded_core();
+    let (mut domain, env) = seeded_core();
     let mut deployment = domain.core().counters.deployment();
     deployment.tasks = u64::MAX;
     domain.core_mut().counters = core::Counters::new(deployment);
-    assert!(domain.core_mut().procedure_seed(PROJECT).is_none());
+    assert!(request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT }).is_none());
 }
 
 #[test]
@@ -414,7 +420,8 @@ fn a_zero_budget_agent_or_person_seed_cannot_make_a_task_or_open_a_period() {
         [tasks::Executor::Agent { charter: CHARTER }, tasks::Executor::Person(tasks::PersonAddress::Person(PERSON))]
     {
         let (mut domain, env) = seeded_core();
-        let seed = domain.core_mut().procedure_seed(PROJECT).expect("procedure seed");
+        let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT })
+            .expect("procedure seed");
         let task = admit(&mut domain, &env, seed, executor);
         assert!(domain.core().tasks.task(task).is_none());
         assert!(domain.core().tasks.funding(tasks::Funder::Period { project: PROJECT, period: 0 }).is_none());

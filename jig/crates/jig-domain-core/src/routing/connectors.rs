@@ -164,6 +164,9 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
             }
         },
         Up::Procedures(up) => match up {
+            procedures::Up::Seed { .. } | procedures::Up::SeedPerson { .. } => {
+                unreachable!("seed requests answer at the engine entrance")
+            }
             procedures::Up::Step { task, step, code, decision } => {
                 if core.stopping || core.settling {
                     return stopping::empty();
@@ -183,18 +186,24 @@ pub(super) fn step(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, s
                 let Some(event) = control_event(core, reply, by, control) else { return stopping::empty() };
                 task_operation(core, env, work, event)
             }
-            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => task_operation(
-                core,
-                env,
-                work,
-                tasks::Event::Make { reply_to: reply, reads_project, maker, places, creator, batch },
-            ),
-            procedures::Up::MakeApplicationDelegate { reply, task, batch } => task_operation(
-                core,
-                env,
-                work,
-                tasks::Event::MakeApplicationDelegate { reply_to: reply, reads_project: false, task, batch },
-            ),
+            procedures::Up::Make { reply, reads_project, maker, places, creator, batch } => {
+                let reply_to = core.bind_seeded_goal(reply);
+                task_operation(
+                    core,
+                    env,
+                    work,
+                    tasks::Event::Make { reply_to, reads_project, maker, places, creator, batch },
+                )
+            }
+            procedures::Up::MakeApplicationDelegate { reply, task, batch } => {
+                let reply_to = core.bind_seeded_goal(reply);
+                task_operation(
+                    core,
+                    env,
+                    work,
+                    tasks::Event::MakeApplicationDelegate { reply_to, reads_project: false, task, batch },
+                )
+            }
             // Repair is finishing work, also while stopping. Each queued child event
             // takes the task entrance, including its gate and deletion advance.
             procedures::Up::Repair(repair) => task::route_connector_repair(core, work, *repair),

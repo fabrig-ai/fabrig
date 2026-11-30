@@ -217,3 +217,26 @@ fn a_pool_the_period_cannot_carve_refuses_the_repair_make() {
     assert!(core.tasks.funding(POOL).is_none());
     assert_eq!(core.tasks.funding(PERIOD), Some(&period_before));
 }
+
+#[test]
+fn a_pool_seed_exchange_returns_the_same_pool_seed_or_refusal_in_this_step() {
+    let (mut expected, _) = fixture(6000, 7000, 2000);
+    let (core, env) = fixture(6000, 7000, 2000);
+    let mut engine = Engine::from_core(core);
+    for person in [SERVICE, ALICE, ALICE] {
+        let request = Token::new(42 + person);
+        let ask = procedures::SeedAsk::Pool { project: POOL_PROJECT, person };
+        let input = In::Connector(REPAIR_CONNECTOR, contract::Up::Procedures(procedures::Up::Seed { request, ask }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        let mut out = Queue::uncapped();
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Out::Ask(connector, contract::Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) =
+            out.pop()
+        else {
+            panic!("same-step pool seed notification")
+        };
+        let want = expected.pool_seed(POOL_PROJECT, person);
+        assert_eq!((connector, answered, seed.as_deref()), (REPAIR_CONNECTOR, request, want.as_ref()));
+        assert!(out.is_empty(), "a seed opens no ledger itself");
+    }
+}

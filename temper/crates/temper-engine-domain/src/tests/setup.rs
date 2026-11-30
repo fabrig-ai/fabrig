@@ -134,7 +134,12 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
     assert_eq!(domain.engine.core().period(2), 1, "the new project's first period is open");
     assert!(domain.engine.core().connector_repair_authority(2).is_some(), "the first period grants repair authority");
     assert!(
-        domain.engine.core_mut().repair_seed(2).is_some(),
+        crate::route::ask_seed_for_test(
+            &mut domain,
+            &env,
+            jig_domain_contract::procedures::SeedAsk::Repair { project: 2 },
+        )
+        .is_some(),
         "the new project's first period can fund deployment work"
     );
 }

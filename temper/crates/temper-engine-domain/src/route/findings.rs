@@ -8,6 +8,7 @@ use forge::{Filer, FindingRefusal, Holder, settings::AreaOwner};
 use jig_domain_contract::{Connector, Up, procedures, topics};
 use skein_lib::{List, Map, Queue};
 mod repairing;
+pub(super) use repairing::{GoalDraft, seeded as repair_seeded};
 
 pub(crate) fn goal_ended(
     domain: &mut Domain,

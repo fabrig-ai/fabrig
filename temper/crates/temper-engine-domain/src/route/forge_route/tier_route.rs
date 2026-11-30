@@ -4,60 +4,89 @@ use super::{
     authority, effect_access, forge, resource_name, tasks,
 };
 use jig_domain_contract::procedures;
+use skein_forge::api::{Commit, Repository};
 
 pub(super) fn start_tier_run(
     domain: &mut Domain,
     env: &Env<Limits>,
-    repository: skein_forge::api::Repository,
+    repository: Repository,
     tier: Box<[u8]>,
     number: u64,
-    tip: skein_forge::api::Commit,
+    tip: Commit,
 ) {
-    if !make_tier_run(domain, env, repository, &tier, number, tip) {
-        domain.work.push(Work::Forge(forge::Event::TierRefused { repository, tier, number }));
-    }
+    let Some(adopted) = domain.forge.repository(repository) else {
+        refuse(domain, repository, tier, number);
+        return;
+    };
+    let project = adopted.project;
+    let Some(words) = domain.forge.tier_specification(repository, &tier, number, tip) else {
+        refuse(domain, repository, tier, number);
+        return;
+    };
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::Procedure { project },
+        super::SeedDraft::Tier(Draft { repository, tier, number, tip, words }),
+    );
 }
 
-fn make_tier_run(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    repository: skein_forge::api::Repository,
-    tier: &[u8],
+fn refuse(domain: &mut Domain, repository: Repository, tier: Box<[u8]>, number: u64) {
+    domain.work.push(Work::Forge(forge::Event::TierRefused { repository, tier, number }));
+}
+
+pub(in crate::route) struct Draft {
+    repository: Repository,
+    tier: Box<[u8]>,
     number: u64,
-    tip: skein_forge::api::Commit,
-) -> bool {
-    let Some(adopted) = domain.forge.repository(repository) else { return false };
-    let project = adopted.project;
-    let Some(words) = domain.forge.tier_specification(repository, tier, number, tip) else { return false };
-    let Some(seed) = domain.engine.core_mut().procedure_seed(project) else { return false };
-    let task = seed.number();
-    crate::route::forge_procedure(
-        domain,
-        procedures::Up::Repair(Box::new(procedures::Repair {
-            seed,
-            executor: tasks::Executor::Procedure { connector: domain.config.forge_connector, code: AFTER_LANDING_CODE },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words,
-                parameters: Box::new([
-                    tasks::Parameter::Resource {
-                        name: 1,
-                        connector: domain.config.forge_connector,
-                        resource: forge::tag(repository.forge, repository.repository),
-                    },
-                    tasks::Parameter::Bytes { name: 8, value: super::commit_text(&tip) },
-                    tasks::Parameter::Bytes { name: 10, value: Box::from(tier) },
-                    tasks::Parameter::Number { name: 11, value: number },
-                ]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-            holdings: Box::new([]),
-        })),
-    );
-    domain.work.push(Work::Forge(forge::Event::TierTask { repository, tier: Box::from(tier), number, task }));
-    true
+    tip: Commit,
+    words: Box<[u8]>,
+}
+
+impl Draft {
+    pub(super) fn seeded(
+        self,
+        domain: &mut Domain,
+        env: &Env<Limits>,
+        seed: Option<Box<procedures::RepairSeed>>,
+    ) -> bool {
+        let Self { repository, tier, number, tip, words } = self;
+        let Some(seed) = seed else {
+            refuse(domain, repository, tier, number);
+            return false;
+        };
+        let task = seed.number();
+        crate::route::forge_procedure(
+            domain,
+            procedures::Up::Repair(Box::new(procedures::Repair {
+                seed: *seed,
+                executor: tasks::Executor::Procedure {
+                    connector: domain.config.forge_connector,
+                    code: AFTER_LANDING_CODE,
+                },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words,
+                    parameters: Box::new([
+                        tasks::Parameter::Resource {
+                            name: 1,
+                            connector: domain.config.forge_connector,
+                            resource: forge::tag(repository.forge, repository.repository),
+                        },
+                        tasks::Parameter::Bytes { name: 8, value: super::commit_text(&tip) },
+                        tasks::Parameter::Bytes { name: 10, value: tier.clone() },
+                        tasks::Parameter::Number { name: 11, value: number },
+                    ]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
+                holdings: Box::new([]),
+            })),
+        );
+        domain.work.push(Work::Forge(forge::Event::TierTask { repository, tier, number, task }));
+        true
+    }
 }
 
 pub(crate) fn start_tier_step(domain: &mut Domain, env: &Env<Limits>, context: &tasks::RunContext) {

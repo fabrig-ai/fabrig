@@ -8,7 +8,7 @@ pub mod run_helpers;
 pub mod store_peer;
 pub mod switch_step;
 
-use jig_domain_contract::{Ask, Connector, Up, effects};
+use jig_domain_contract::{Ask, Connector, Up, effects, procedures};
 use jig_domain_core::{
     self as core,
     engine::{Engine, In, Out, Peer},
@@ -20,6 +20,26 @@ pub fn answer_connector(engine: &mut Engine, env: &Env<core::Limits>, connector:
     let mut outputs = Queue::uncapped();
     core::engine::step(engine, env, In::Connector(Connector(connector), up), &mut outputs);
     core_requests(outputs)
+}
+
+/// Ask for a seed without advancing the fixture world or its store.
+pub fn request_seed(
+    engine: &mut Engine,
+    env: &Env<core::Limits>,
+    connector: u16,
+    ask: procedures::SeedAsk,
+) -> Option<procedures::RepairSeed> {
+    let connector = Connector(connector);
+    let request = Token::new(1);
+    let input = In::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask }));
+    let mut out = Queue::uncapped();
+    core::engine::step(engine, env, input, &mut out);
+    let Some(Out::Ask(source, Ask::Procedures(procedures::Ask::Seeded { request: answered, seed }))) = out.pop() else {
+        panic!("same-step seed reply")
+    };
+    assert_eq!((source, answered), (connector, request));
+    assert!(out.is_empty());
+    seed.map(|seed| *seed)
 }
 
 /// Set up an effect as a connector, with only one owner request outstanding at a time.

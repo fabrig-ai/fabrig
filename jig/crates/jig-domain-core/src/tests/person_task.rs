@@ -655,3 +655,28 @@ fn run_progress_uses_the_current_chip_observation_and_ends_with_the_run() {
     assert!(!core.run_past_starting(task), "old host observation cannot outlive the run");
     assert!(task_document(&core, &env, task).chip.details.observation.is_none());
 }
+
+#[test]
+fn a_person_seed_exchange_returns_the_same_deployment_pool_seed_or_refusal_in_this_step() {
+    use crate::engine::{self, Class, Engine, In, Out};
+    use contract::{Ask, Connector, Up, procedures};
+
+    let (mut expected, _) = fixture();
+    let (core, env) = fixture();
+    let mut engine = Engine::from_core(core);
+    let connector = Connector(1);
+    for person in [u64::MAX, PERSON, PERSON] {
+        let request = Token::new(person);
+        let input = In::Connector(connector, Up::Procedures(procedures::Up::SeedPerson { request, person }));
+        assert_eq!(engine::class(&input), Class::Taken);
+        let mut out = Queue::uncapped();
+        engine::step(&mut engine, &env, input, &mut out);
+        let Some(Out::Ask(source, Ask::Procedures(procedures::Ask::PersonSeeded { request: answered, seed }))) =
+            out.pop()
+        else {
+            panic!("same-step person seed notification")
+        };
+        assert_eq!((source, answered, seed.as_deref()), (connector, request, expected.person_seed(person).as_ref()));
+        assert!(out.is_empty(), "a seed opens no ledger itself");
+    }
+}

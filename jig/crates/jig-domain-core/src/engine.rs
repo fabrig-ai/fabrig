@@ -6,7 +6,10 @@ pub use jig_domain_core_vocabulary::engine::*;
 use crate::{Ask, Config, Core, Event, Held, Limits, Now, Request, Timer, host_work::HostWork, start::port};
 
 pub(crate) mod hosts;
-use jig_domain_contract::{self as contract, Connector, Declaration, StartProblem, Up, lifecycle, requests};
+use alloc::boxed::Box;
+use jig_domain_contract::{
+    self as contract, Connector, Declaration, StartProblem, Up, lifecycle, procedures, requests,
+};
 use jig_domain_fleet as fleet;
 
 use skein_lib::{Env, Queue, Time, Wall};
@@ -163,6 +166,38 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<
     let mut batch = Queue::uncapped();
     match input {
         In::Store(event) => port::store(&mut engine.core, env, event, &mut batch),
+        // Taking a seed only allocates its number and the reply rights of any
+        // funding opens. It must not advance other work before the connector uses it.
+        In::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask })) => {
+            use procedures::SeedAsk;
+            let core = &mut engine.core;
+            let seed = match ask {
+                SeedAsk::Repair { project } => core.repair_seed(project),
+                SeedAsk::Procedure { project } => core.procedure_seed(project),
+                SeedAsk::RepairOrProcedure { project } => match core.repair_seed(project) {
+                    Some(seed) => Some(seed),
+                    None => core.procedure_seed(project),
+                },
+                SeedAsk::Pool { project, person } => core.pool_seed(project, person),
+            };
+            let seed = match seed {
+                Some(seed) => Some(Box::new(seed)),
+                None => None,
+            };
+            let ask = procedures::Ask::Seeded { request, seed };
+            out.push(Out::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
+            return;
+        }
+        In::Connector(connector, Up::Procedures(procedures::Up::SeedPerson { request, person })) => {
+            let seed = engine.core.person_seed(person);
+            let seed = match seed {
+                Some(seed) => Some(Box::new(seed)),
+                None => None,
+            };
+            let ask = procedures::Ask::PersonSeeded { request, seed };
+            out.push(Out::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
+            return;
+        }
         In::Connector(connector, up) => port::connector(&mut engine.core, env, connector, up, &mut batch),
         In::Resume(resume) => port::resume(&mut engine.core, env, resume, &mut batch),
         In::Party(_) | In::Application(_) | In::Account(_) | In::Host(..) | In::Hosting(_) => {

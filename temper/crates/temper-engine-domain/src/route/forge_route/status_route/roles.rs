@@ -34,11 +34,11 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, party:
         roles.push(number).expect("at most eight roles");
     }
     if roles.is_empty() {
-        super::start_task(domain, env, project, party, words.as_slice());
+        super::start_task(domain, env, project, party, words);
         return;
     }
     let Some(serial) = domain.next_status_owner.checked_add(1) else {
-        super::start_task(domain, env, project, party, words.as_slice());
+        super::start_task(domain, env, project, party, words);
         return;
     };
     domain.next_status_owner = serial;
@@ -51,7 +51,7 @@ pub(super) fn start(domain: &mut Domain, env: &Env<Limits>, project: u32, party:
 fn next(domain: &mut Domain, env: &Env<Limits>, owner: Token, mut read: Reading) {
     read.name = None;
     let Some(role) = read.roles.get(read.at).copied() else {
-        super::start_task(domain, env, read.project, read.party, read.words.as_slice());
+        super::start_task(domain, env, read.project, read.party, read.words);
         return;
     };
     let mut scopes = List::with_capacity(1);

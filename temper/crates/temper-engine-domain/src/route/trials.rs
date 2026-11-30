@@ -68,35 +68,7 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
                         continue;
                     }
                 };
-                let Some(seed) = domain.engine.core_mut().person_seed(person) else {
-                    trials::step(
-                        &mut domain.trials,
-                        &env.with(crate::limits::trial_limits(&env.limits)),
-                        trials::Event::Refused { account },
-                        &mut out,
-                    );
-                    continue;
-                };
-                let task = seed.number();
-                domain.work.push(Work::Engine(EngineIn::Application(application::In::PersonTask {
-                    seed: Box::new(seed),
-                    executor: tasks::Executor::Agent { charter: TRIAL_CHARTER },
-                    llm,
-                    spec: tasks::Spec {
-                        job: None,
-                        asks: false,
-                        words: Box::from(b"Say one word.".as_slice()),
-                        parameters: Box::new([]),
-                        inputs: Box::new([]),
-                    },
-                    contract: tasks::Contract::Report { words: 64 },
-                })));
-                trials::step(
-                    &mut domain.trials,
-                    &env.with(crate::limits::trial_limits(&env.limits)),
-                    trials::Event::Made { account, task },
-                    &mut out,
-                );
+                super::seeds::trial(domain, env, account, person, llm, &mut out);
             }
             trials::Request::Cancel { task } => cancel(domain, task),
             trials::Request::Changed { person: _ } => {
@@ -106,6 +78,37 @@ pub(crate) fn route(domain: &mut Domain, env: &Env<Limits>, event: trials::Event
             }
         }
     }
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    account: u32,
+    llm: Option<tasks::LlmChoice>,
+    seed: Option<Box<procedures::PersonSeed>>,
+    out: &mut Queue<trials::Request>,
+) {
+    let event = match seed {
+        Some(seed) => {
+            let task = seed.number();
+            domain.work.push(Work::Engine(EngineIn::Application(application::In::PersonTask {
+                seed,
+                executor: tasks::Executor::Agent { charter: TRIAL_CHARTER },
+                llm,
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: Box::from(b"Say one word.".as_slice()),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 64 },
+            })));
+            trials::Event::Made { account, task }
+        }
+        None => trials::Event::Refused { account },
+    };
+    trials::step(&mut domain.trials, &env.with(crate::limits::trial_limits(&env.limits)), event, out);
 }
 
 pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, record: &core::Record) {

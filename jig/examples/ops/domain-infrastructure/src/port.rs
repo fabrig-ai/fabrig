@@ -364,6 +364,9 @@ fn procedure(
             say_system(domain, core::mem::replace(system, Queue::uncapped()), out);
             out.push(Out::AfterCommit(Box::new(Event::Procedure { task, signal: ProcedureSignal::Step })));
         }
+        procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+            unreachable!("this connector does not ask for seeds")
+        }
         procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
         | procedures::Ask::WaitsRefused { .. } => {}

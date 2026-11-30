@@ -156,6 +156,7 @@ pub struct Domain {
     pub(crate) forming_judged: Option<Wall>,
     pub(crate) loads: loads::Loads,
     next_part: u64,
+    next_seed_request: u64,
     pub(crate) assignment_parts: Map<u64, crate::boundary::AssignmentParts>,
     pub(crate) answer_parts: Map<Token, crate::link::AnswerPart>,
     /// Loads of durable rows outside the working set: a run's preparation
@@ -253,6 +254,12 @@ impl Domain {
         let token = Token::new(self.next_part);
         self.next_part = self.next_part.checked_add(1).expect("root part token room");
         token
+    }
+
+    pub(crate) fn fresh_seed_request(&mut self) -> Token {
+        let request = Token::new(self.next_seed_request);
+        self.next_seed_request = self.next_seed_request.checked_add(1).expect("root seed request token room");
+        request
     }
 
     pub(crate) fn hold_bytes(&mut self, bytes: u64) {
@@ -803,6 +810,7 @@ impl Domain {
             closer_steps: Map::with_capacity(limits.tasks.tasks),
             loads: loads::Loads::new(&limits.loads),
             next_part: 1,
+            next_seed_request: 1,
             assignment_parts: Map::with_capacity(limits.tasks.tasks),
             answer_parts: Map::uncapped(),
             archive_reads: Slab::with_capacity(limits.loads.loads),

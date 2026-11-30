@@ -47,6 +47,9 @@ pub(super) fn ask(d: &mut Domain, env: &Env<Limits>, ask: Ask, out: &mut Queue<R
         ) => {
             unreachable!("the root assembles the answer and owns its delivery")
         }
+        Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
+            unreachable!("seed replies go to the forge's requesting route")
+        }
         Ask::Procedures(procedures::Ask::WaitsRefused { .. }) => {
             unreachable!("wait refusal is routed before the drain")
         }

@@ -302,7 +302,7 @@ fn form_train(
 fn create_landing(
     domain: &mut Domain,
     env: &Env<Limits>,
-    mut members: List<landing::Member>,
+    members: List<landing::Member>,
     project: u32,
     branch: &[u8],
 ) -> bool {
@@ -314,7 +314,24 @@ fn create_landing(
     let room = skein_lib::usize_of(words.capacity().saturating_sub(words.len()));
     let title = temper_engine_domain_forge_issues::text::fit(&change.title, room, "…".as_bytes());
     append(&mut words, &title);
-    let Some(seed) = domain.engine.core_mut().procedure_seed(project) else { return false };
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::Procedure { project },
+        super::SeedDraft::Landing { task, members, words, branch: Box::from(branch) },
+    )
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    mut members: List<landing::Member>,
+    words: List<u8>,
+    branch: Box<[u8]>,
+    seed: procedures::RepairSeed,
+) -> bool {
+    let project = seed.project;
     let number = seed.number();
     let provider = domain.forge.change(task).expect("member").repository;
     let Some(repository) = domain.forge.repository(provider) else { return false };
@@ -364,7 +381,7 @@ fn create_landing(
             preparation: 0,
             stale_proofs: 0,
             last_prepare: None,
-            branch: Box::from(branch),
+            branch,
             members: members.into_boxed(),
         },
         previous_asks: Box::new([]),

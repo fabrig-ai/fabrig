@@ -277,6 +277,9 @@ fn procedure(
             let messages = crate::watch_messages(watch_inputs(context.inbox), &env.limits);
             step_system(domain, env, Event::WatchStep { task, step, batch: context.last_message, messages }, system);
         }
+        procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+            unreachable!("this connector does not ask for seeds")
+        }
         procedures::Ask::StepMade { task, step, first: Some(child), .. } => {
             step_system(domain, env, Event::ProcedureDelegateOutcome { task, step, child: Some(child) }, system);
         }

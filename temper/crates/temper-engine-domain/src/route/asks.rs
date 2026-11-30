@@ -76,6 +76,9 @@ pub(super) fn connector_ask(
                 Delivery::Read { reply, answer: core::reads::Answer::None(core::reads::Why::Unknown) },
             );
         }
+        Ask::Procedures(procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. }) => {
+            unreachable!("seed replies return inline to their requesting route")
+        }
         Ask::Procedures(procedures::Ask::StepMade { task, step, first, .. }) => {
             step_made(domain, env, decision, task, step, first);
         }

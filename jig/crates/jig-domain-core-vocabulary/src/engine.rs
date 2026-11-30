@@ -111,7 +111,9 @@ fn connector_class(up: &Up) -> Class {
             | parts::Up::Failed { .. },
         )
         | Up::Procedures(
-            procedures::Up::Step { .. }
+            procedures::Up::Seed { .. }
+            | procedures::Up::SeedPerson { .. }
+            | procedures::Up::Step { .. }
             | procedures::Up::Waits { .. }
             | procedures::Up::Wake { .. }
             | procedures::Up::Repair(_),

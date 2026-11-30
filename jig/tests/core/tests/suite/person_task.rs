@@ -1,14 +1,15 @@
 //! A person's projectless task reaches a worker and restores (authority.md, 6.1).
-use jig_core_world::watches;
 use jig_core_world::world::{Setup, World};
+use jig_core_world::{fixtures::CONNECTOR, watches};
+use jig_domain_contract::{Ask, Connector, Up, procedures};
 use jig_domain_core as core;
-use jig_domain_core::engine::application;
+use jig_domain_core::engine::{self, In, Out, application};
 use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
-use skein_lib::{Duration, ReplyTo, Token};
+use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 const SEED: u64 = 14_001;
 const PERSON: u64 = 1;
@@ -49,10 +50,24 @@ fn world() -> World {
 }
 
 fn make(world: &mut World) -> u64 {
-    let seed = world.domain.core_mut().person_seed(PERSON).expect("signed in person's pool");
+    let request = Token::new(1);
+    let input =
+        In::Connector(Connector(CONNECTOR), Up::Procedures(procedures::Up::SeedPerson { request, person: PERSON }));
+    let env = world.env();
+    let mut out = Queue::uncapped();
+    engine::step(world.domain.engine_mut(), &env.with(env.limits.core), input, &mut out);
+    let Some(Out::Ask(
+        Connector(CONNECTOR),
+        Ask::Procedures(procedures::Ask::PersonSeeded { request: answered, seed: Some(seed) }),
+    )) = out.pop()
+    else {
+        panic!("signed in person's pool")
+    };
+    assert_eq!(answered, request);
+    assert!(out.is_empty());
     let task = seed.number();
     world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::PersonTask {
-        seed: Box::new(seed),
+        seed,
         executor: tasks::Executor::Agent { charter: 1 },
         llm: None,
         spec: tasks::Spec {

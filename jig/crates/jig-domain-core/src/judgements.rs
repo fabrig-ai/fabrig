@@ -142,7 +142,9 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | topics::Ask::Ended { .. },
         )
         | contract::Ask::Procedures(
-            procedures::Ask::Start { .. }
+            procedures::Ask::Seeded { .. }
+            | procedures::Ask::PersonSeeded { .. }
+            | procedures::Ask::Start { .. }
             | procedures::Ask::StepMade { .. }
             | procedures::Ask::StepRefused { .. }
             | procedures::Ask::WaitsRefused { .. },

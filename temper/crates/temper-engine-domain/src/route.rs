@@ -36,7 +36,10 @@ pub(crate) mod public;
 mod red_tool;
 pub(crate) mod remember;
 pub(crate) mod see;
+mod seeds;
 pub(crate) mod settings_parts;
+#[cfg(test)]
+pub(crate) use seeds::forge_reply as ask_seed_for_test;
 mod tools;
 pub(crate) mod trials;
 pub(crate) mod ways;

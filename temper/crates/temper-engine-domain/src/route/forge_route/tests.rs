@@ -2339,7 +2339,10 @@ fn a_tier_task_starts_while_the_period_is_reserved_whole() {
     let funder = tasks::Funder::Period { project: 1, period: domain.engine.core().period(1) };
     reserve_period(&mut domain, &env);
     let ledger = *domain.engine.core().tasks.funding(funder).expect("reserved period");
-    assert!(domain.engine.core_mut().repair_seed(1).is_none(), "agent repair still needs unreserved spend");
+    assert!(
+        crate::route::ask_seed_for_test(&mut domain, &env, procedures::SeedAsk::Repair { project: 1 }).is_none(),
+        "agent repair still needs unreserved spend"
+    );
     make_tier(&mut domain, &env);
     assert_eq!(domain.engine.core().tasks.funding(funder).unwrap().numbers.reserved, ledger.numbers.budget);
 }
@@ -2458,7 +2461,8 @@ fn a_landing_merge_waiting_on_authority_is_deferred_not_vetoed() {
 fn reserve_period(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>) -> u64 {
     use super::{Connector, Up, procedures, tasks};
     use jig_domain_core::engine::In;
-    let seed = domain.engine.core_mut().repair_seed(1).expect("unreserved period can fund an agent");
+    let seed = *crate::route::ask_seed_for_test(domain, env, procedures::SeedAsk::Repair { project: 1 })
+        .expect("unreserved period can fund an agent");
     let task = seed.number();
     let repair = procedures::Repair {
         seed,

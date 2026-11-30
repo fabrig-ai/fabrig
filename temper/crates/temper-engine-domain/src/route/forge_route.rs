@@ -102,9 +102,11 @@ mod holds;
 pub(super) use holds::hold_changed_charter;
 pub(crate) mod limit_holds;
 mod relay;
+mod seeding;
 pub(crate) use holds::{hold as hold_reason, refused_step, start_refused};
 pub(super) use relay::live_producer;
 pub(crate) use relay::{ChangeStep, own_agents_words, refused as relay_refused, refused_answer};
+pub(super) use seeding::{Draft as SeedDraft, seeded};
 
 mod close;
 pub(crate) mod delegate_record;
@@ -4167,8 +4169,13 @@ fn start_queue_repair(domain: &mut Domain, env: &Env<Limits>, task: u64) -> bool
         return false;
     }
     let Some(repository) = domain.forge.repository(row.repository) else { return false };
-    let project = repository.project;
-    let Some(seed) = domain.engine.core_mut().repair_seed(project) else { return false };
+    let ask = procedures::SeedAsk::Repair { project: repository.project };
+    super::seeds::forge(domain, env, ask, SeedDraft::QueueRepair { owner: task })
+}
+
+fn queue_repair_seeded(domain: &mut Domain, env: &Env<Limits>, task: u64, seed: procedures::RepairSeed) -> bool {
+    let row = domain.forge.change(task).expect("queue repair's owner");
+    let project = seed.project;
     let repair = seed.number();
     let provider = row.repository;
     let base = row.base.clone();
@@ -6170,9 +6177,7 @@ pub(super) fn prepare_effect_start(
         env,
         In::Connector(connector, Up::Effects(effects::Up::Owner { request })),
     );
-    let Some(Out::Ask(number, jig_domain_contract::Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) =
-        out.pop()
-    else {
+    let Some(Out::Ask(number, Ask::Effects(effects::Ask::Owner { request: echoed, owner }))) = out.pop() else {
         unreachable!("the engine gives the effect owner within the step");
     };
     assert!(number == connector && echoed == request && out.is_empty(), "one matching owner notification");

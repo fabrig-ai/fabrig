@@ -1568,7 +1568,24 @@ fn a_stock_landing_can_start_its_prepare_job() {
         &mut out,
     );
     drop(out);
-    let seed = jig.core_mut().procedure_seed(1).expect("landing seed");
+    let seed = {
+        use jig_domain_contract::{Ask, Connector, Up, procedures};
+        let mut reply = Queue::uncapped();
+        let request = skein_lib::Token::new(1);
+        let ask = procedures::SeedAsk::Procedure { project: 1 };
+        let input = In::Connector(Connector(1), Up::Procedures(procedures::Up::Seed { request, ask }));
+        step(&mut jig, &env, input, &mut reply);
+        let Some(Out::Ask(
+            Connector(1),
+            Ask::Procedures(procedures::Ask::Seeded { request: answered, seed: Some(seed) }),
+        )) = reply.pop()
+        else {
+            panic!("landing seed")
+        };
+        assert_eq!(answered, request);
+        assert!(reply.is_empty());
+        *seed
+    };
     let task = seed.number();
     let mut out = Queue::uncapped();
     let repair = jig_domain_contract::procedures::Repair {

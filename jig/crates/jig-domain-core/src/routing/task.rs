@@ -265,7 +265,12 @@ pub(crate) fn route_person_task(
     contract: tasks::Contract,
 ) -> Queue<Request> {
     let (period, pool) = seed.opens;
-    for event in [period, pool].into_iter().flatten() {
+    if let Some(open) = period {
+        let event = crate::funding::pools::open_period(open);
+        work.push(Work::Event(Event::Tasks(event)));
+    }
+    if let Some(open) = pool {
+        let event = crate::funding::pools::carve_pool(open);
         work.push(Work::Event(Event::Tasks(event)));
     }
     work.push(Work::Event(Event::Tasks(tasks::Event::Make {

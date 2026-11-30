@@ -405,6 +405,9 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
             return;
         }
         jig::Ask::Procedures(ask) => match ask {
+            procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
+                unreachable!("the fixture's caller takes seed replies inline")
+            }
             procedures::Ask::Start { context, step, chat: _ } => {
                 start_procedure(domain, context, step, out);
                 return;
