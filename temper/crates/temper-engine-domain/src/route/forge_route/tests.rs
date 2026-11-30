@@ -647,6 +647,7 @@ fn a_change_merge_into_a_held_branch_reserves_its_writer_before_authority_and_re
             answer: super::authority::Answer::Wait,
             findings: Box::new([]),
             why: connector::EffectRefusal::Authority,
+            roster: None,
         },
     );
     let Some(Work::Connector(connector, up @ Up::Resources(resource_port::Up::WriterFreed { .. }))) = domain.work.pop()

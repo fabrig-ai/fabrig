@@ -93,6 +93,8 @@ pub enum Ask {
         /// Parent application request, if this adoption is one of its parts.
         application: Option<Token>,
         project: u32,
+        /// The project's permission mappings for the asked connector.
+        permission_roles: Box<[crate::ops::party::PermissionRole]>,
         adoption: Adoption,
     },
     /// Notification: the result of numbering and checking `Up::Adopt` in the same step.

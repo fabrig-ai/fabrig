@@ -155,16 +155,7 @@ pub(crate) fn admitted(
         return;
     };
     let token = Token::new(number);
-    let identity = core.people.identity(person).expect("admitted party has an identity");
-    let kind = match core.people.kind(person).expect("admitted party has a kind") {
-        people::Kind::Person => PartyKind::Person,
-        people::Kind::Service => PartyKind::Service,
-    };
-    let facts = PartyFacts {
-        login: identity.login.clone(),
-        kind,
-        deployment_role: core.people.role(person, people::DEPLOYMENT),
-    };
+    let facts = party_facts(core, person, scope, env.limits.tasks.tree_tasks);
     let named_tasks = crate::request_context::read(core, &named_tasks);
     let request = core
         .fly(super::flight::Flight::Application { request, route: Flight { connector, token, part: false, carried } });
@@ -182,6 +173,29 @@ pub(crate) fn admitted(
             retention: env.limits.people.request_retention,
         }),
     )));
+}
+
+pub(crate) fn party_facts(core: &Core, person: u64, scope: people::ApplicationScope, tree_tasks: u32) -> PartyFacts {
+    let identity = core.people.identity(person).expect("admitted party has an identity");
+    let kind = match core.people.kind(person).expect("admitted party has a kind") {
+        people::Kind::Person => PartyKind::Person,
+        people::Kind::Service => PartyKind::Service,
+    };
+    let (creating_offer, roster) = match scope {
+        contract::requests::ApplicationScope::Project(project) => (
+            Some(Box::new(core.creating_offer(project, person, tree_tasks))),
+            Some(crate::settings::facts::roster(core, project)),
+        ),
+        contract::requests::ApplicationScope::Own | contract::requests::ApplicationScope::Deployment => (None, None),
+    };
+    PartyFacts {
+        project_roles: core.people.project_roles(person).expect("known party").into_boxed(),
+        creating_offer,
+        roster,
+        login: identity.login.clone(),
+        kind,
+        deployment_role: core.people.role(person, people::DEPLOYMENT),
+    }
 }
 
 pub(crate) fn part(

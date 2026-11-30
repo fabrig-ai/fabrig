@@ -116,6 +116,7 @@ pub fn start_engine(
 /// Restore a bare engine with its connectors' scripted reports.
 /// Return the journal numbering reported from the restored header, if any.
 /// Hand the unanswered restoration notices to the connector's driver in emission order.
+#[expect(clippy::too_many_lines, reason = "the start script handles the whole engine port in order")]
 pub fn start_engine_with_reports(
     engine: &mut jig_domain_core::engine::Engine,
     env: &skein_lib::Env<jig_domain_core::Limits>,
@@ -213,6 +214,7 @@ pub fn start_engine_with_reports(
                     | application::Out::Providers(_)
                     | application::Out::Catalogue { .. }
                     | application::Out::FundingPolicy { .. }
+                    | application::Out::SoleOwner { .. }
                     | application::Out::FundingPeriod { .. }
                     | application::Out::SettingsRestored { .. },
                 )

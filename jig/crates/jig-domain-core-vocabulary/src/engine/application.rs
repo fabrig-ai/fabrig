@@ -176,6 +176,10 @@ pub enum Out {
     CaughtUp {
         connector: u16,
     },
+    /// The deployment's sole owner at startup and whenever that answer changes.
+    SoleOwner {
+        person: Option<u64>,
+    },
     /// A project's spend per period; `None` removes it. Held with `ProjectMade`, now otherwise.
     FundingPolicy {
         project: u32,

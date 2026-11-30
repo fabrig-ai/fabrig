@@ -155,6 +155,8 @@ pub struct Project {
     pub staged_template_overrides: Option<Box<[crate::ops::party::TemplateOverride]>>,
     /// The newest kept set. Settings edits leave these independently kept sets unchanged.
     pub charter_set: Option<Box<ProjectCharters>>,
+    /// Older sets still held by live work, in revision order.
+    pub older_charter_sets: Box<[ProjectCharters]>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

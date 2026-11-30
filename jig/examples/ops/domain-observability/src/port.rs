@@ -188,7 +188,7 @@ fn effect(
             say_effect(out, effects::Up::Refused { owner });
             return;
         }
-        effects::Ask::Judge { owner, judge, state, resources } => {
+        effects::Ask::Judge { owner, judge, state, resources, .. } => {
             // The judgement is synchronous. Its original correlation never leaves the connector.
             let (verdict, at) = if let (Some(service), Some(requirement)) =
                 (service(&resources), requirement(judge.requirement, &domain.port.requirements))
@@ -235,7 +235,10 @@ fn effect(
             }
             return;
         }
-        effects::Ask::Owner { .. } | effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
+        effects::Ask::ProjectRoster { .. }
+        | effects::Ask::Owner { .. }
+        | effects::Ask::KeepProposal { .. }
+        | effects::Ask::DropProposal { .. } => return,
     };
     step_system(domain, env, event, system);
 }

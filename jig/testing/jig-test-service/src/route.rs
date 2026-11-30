@@ -64,6 +64,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::SettingsHead { .. }
             | ApplicationOut::CaughtUp { .. }
             | ApplicationOut::FundingPolicy { .. }
+            | ApplicationOut::SoleOwner { .. }
             | ApplicationOut::FundingPeriod { .. }
             | ApplicationOut::Status { .. }
             | ApplicationOut::Catalogue { .. }
@@ -249,7 +250,8 @@ pub(super) fn system(engine: &mut Engine, number: u16) -> &mut crate::system::Sy
 fn application_held(engine: &mut Engine, out: ApplicationOut) {
     match out {
         ApplicationOut::Drained => stop::drained(engine),
-        ApplicationOut::FundingPolicy { .. } | ApplicationOut::Restarting { .. } => {}
+        ApplicationOut::FundingPolicy { .. } | ApplicationOut::SoleOwner { .. } | ApplicationOut::Restarting { .. } => {
+        }
         acted @ (ApplicationOut::Acted { .. } | ApplicationOut::Read { .. }) => {
             engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
         }

@@ -550,6 +550,13 @@ fn an_admitted_application_can_take_its_part_while_stopping() {
 #[test]
 fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let (mut core, limits) = core();
+    let wanted = [
+        people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 1, role: 3 },
+        people::PermissionRole { connector: APPLICATION_CONNECTOR.0, permission: 3, role: 1 },
+    ];
+    core.permission_roles
+        .insert(1, Box::new([wanted[0], people::PermissionRole { connector: 2, permission: 2, role: 2 }, wanted[1]]))
+        .unwrap();
     let waiting = pending(&mut core, &limits);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let scope = requests::ApplicationScope::Project(1);
@@ -580,7 +587,13 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let first = out.pop();
     let Some(Request::Ask(
         APPLICATION_CONNECTOR,
-        contract::Ask::Lifecycle(lifecycle::Ask::Adopt { request, application: parent, project: 1, .. }),
+        contract::Ask::Lifecycle(lifecycle::Ask::Adopt {
+            request,
+            application: parent,
+            project: 1,
+            permission_roles,
+            ..
+        }),
     )) = first
     else {
         panic!("adoption part: {first:?}; {out:?}")
@@ -588,6 +601,7 @@ fn an_adoption_part_names_its_parent_until_its_own_answer_arrives() {
     let core = &mut engine.core;
     assert_ne!(request, application);
     assert_eq!(parent, Some(application));
+    assert_eq!(permission_roles.as_ref(), wanted);
     assert_eq!(core.application_part_request(request), Some(application));
     assert_eq!(core.application_part_request(application), None);
     assert_eq!(core.application_part_request(waiting), None);

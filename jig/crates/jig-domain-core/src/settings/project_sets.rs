@@ -3,6 +3,7 @@
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{Core, CoreKey, CoreRecord, Key, Limits, Output, ProjectCharters, ProjectChartersFault, Record, Write};
+use alloc::boxed::Box;
 use skein_lib::{List, Queue};
 
 type SetKey = (u32, u64);
@@ -21,6 +22,17 @@ impl Core {
     #[must_use]
     pub fn project_charter_set(&self, project: u32, revision: u64) -> Option<&ProjectCharters> {
         self.project_charter_sets.get(&(project, revision))
+    }
+
+    pub(crate) fn older_project_charter_sets(&self, project: u32) -> Box<[ProjectCharters]> {
+        let newest = self.project_charters(project);
+        let mut sets = List::uncapped();
+        for (&(_, revision), set) in self.project_charter_sets.range((project, 0)..(project, newest)) {
+            if self.tasks.holds_project_charters(project, revision) {
+                sets.push(set.clone()).expect("uncapped live charter sets");
+            }
+        }
+        sets.into_boxed()
     }
 
     pub(crate) fn take_project_charters(&mut self, limits: &Limits, set: ProjectCharters) -> Queue<Output> {

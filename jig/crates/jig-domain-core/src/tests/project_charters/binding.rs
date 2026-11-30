@@ -826,6 +826,55 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     assert_eq!((metadata.name, metadata.source, metadata.revision), (recipes.name, recipes.source, recipes.revision));
 }
 
+fn project_facts(facts: &contract::settings::Facts) -> &contract::settings::Project {
+    for row in &facts.projects {
+        if row.number == PROJECT {
+            return row;
+        }
+    }
+    panic!("project facts");
+}
+
+#[test]
+fn settings_facts_carry_a_recipe_bound_set_until_the_task_ends() {
+    const BOUND: u64 = 1;
+    const NEWEST: u64 = 2;
+    let (mut core, env) = fixture(&[]);
+    named_sets(&mut core, &env, BOUND, NAME, PROJECT_WORDS);
+    let mut root = maker(&core, Executor::Agent { charter: 1 });
+    let mut start = recipe(b"start", 1, root.contract.clone());
+    start.template.executor = tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Project(PROJECT_ONLY.into()));
+    let child = recipe(b"child", 2, delegate(&core).contract);
+    root.recipe = Some(b"start".as_slice().into());
+    root.recipes = Some(Box::new(work_recipes(start, child)));
+    parent(&mut core, &env, root);
+    let task = core.tasks.task(PARENT).expect("live recipe task");
+    assert_eq!(task.charters, BOUND);
+
+    named_sets(&mut core, &env, NEWEST, NAME, b"New words.");
+    let facts = s::facts::settings(&core, &[], &env.limits);
+    let project = project_facts(&facts);
+    assert_eq!(project.charter_set.as_deref(), core.project_charter_set(PROJECT, NEWEST));
+    assert_eq!(&*project.older_charter_sets, &[core.project_charter_set(PROJECT, BOUND).unwrap().clone()]);
+
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(PARENT)),
+            by: tasks::Party::Person(1),
+            operation: tasks::Cancel { task: PARENT, reason: Box::new([]), grace: None, message: None },
+        }),
+    ));
+    drop(step(&mut core, &env, CoreEvent::Tasks(tasks::Event::EffectsSettled { task: PARENT })));
+    drop(step(&mut core, &env, CoreEvent::Tasks(tasks::Event::Settled { task: PARENT })));
+    assert!(core.tasks.task(PARENT).is_none(), "the recipe task has ended");
+    let facts = s::facts::settings(&core, &[], &env.limits);
+    let project = project_facts(&facts);
+    assert_eq!(project.charter_set.as_deref(), core.project_charter_set(PROJECT, NEWEST));
+    assert!(project.older_charter_sets.is_empty());
+}
+
 #[test]
 fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let (mut core, mut env) = fixture_with_room(&[], &[0, 1, PROJECT], 4);

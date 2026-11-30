@@ -126,12 +126,24 @@ pub enum PartyKind {
     Service,
 }
 
+/// One party's membership in an ordinary project.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ProjectRole {
+    pub project: u32,
+    pub role: Role,
+}
+
 /// Authenticated facts not included in the scope's admitted role.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct PartyFacts {
     pub login: Box<[u8]>,
     pub kind: PartyKind,
     pub deployment_role: Option<Role>,
+    pub project_roles: Box<[ProjectRole]>,
+    /// The creating offer, or its refusal, for a request naming a project.
+    pub creating_offer: Option<Box<Result<crate::settings::rules::Authority, crate::ops::party::Refusal>>>,
+    /// The named project's roster, if the request names a project.
+    pub roster: Option<crate::settings::Roster>,
 }
 
 /// What the engine asks of an application request connector.

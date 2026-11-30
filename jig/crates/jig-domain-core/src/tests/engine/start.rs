@@ -109,7 +109,8 @@ impl World {
             application::Out::Workers(_)
             | application::Out::Providers(_)
             | application::Out::Catalogue { .. }
-            | application::Out::SettingsRestored { .. },
+            | application::Out::SettingsRestored { .. }
+            | application::Out::SoleOwner { .. },
         )) = output
         {
             return true;

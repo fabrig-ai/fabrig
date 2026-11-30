@@ -6378,7 +6378,7 @@ pub(crate) fn effect_ask(
             };
             super::forge_up(domain, Up::Effects(up));
         }
-        effects::Ask::DescribeProposal { owner, proposal } => {
+        effects::Ask::DescribeProposal { owner, proposal, .. } => {
             let flight = if let Some(row) = domain.forge.proposed_effect(proposal).cloned()
                 && let Some(pending) = domain.engine.core().tasks.proposal(row.entry.task, proposal)
                 && let tasks::ProposalAction::Effect { attempt, completion, position, .. } = pending.action
@@ -6525,7 +6525,7 @@ pub(crate) fn effect_ask(
                 }
             }
         },
-        effects::Ask::Drop { owner, answer, findings, why } => {
+        effects::Ask::Drop { owner, answer, findings, why, .. } => {
             match domain.forge_effects.remove(&owner) {
                 Some(EffectFlight::Procedure { entry, task, evidence, description, writer }) => {
                     if let Some(resource) = writer {
@@ -6619,13 +6619,14 @@ pub(crate) fn effect_ask(
                 None => {}
             }
         }
-        effects::Ask::Judge { owner, judge, state, resources: _ } => {
+        effects::Ask::Judge { owner, judge, state, .. } => {
             let (verdict, guarded) = judge_effect(domain, env, owner, number, judge, state);
             domain.work.push(Work::Connector(
                 Connector(number),
                 Up::Effects(effects::Up::Verdict { owner, judge, verdict, at: env.wall, guarded, state }),
             ));
         }
+        effects::Ask::ProjectRoster { .. } => {}
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("entry numbering answers inline")
         }

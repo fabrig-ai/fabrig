@@ -184,6 +184,7 @@ pub(crate) fn route(
                     request,
                     application: core.application_part_request(request),
                     project,
+                    permission_roles: core.connector_permission_roles(project, adoption.resource.connector),
                     adoption,
                 }),
             )));

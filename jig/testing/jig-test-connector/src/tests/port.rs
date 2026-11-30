@@ -137,7 +137,7 @@ fn released_make_makes_only_the_named_entry() {
     };
     let kept = step(
         &mut domain,
-        Event::Ask(jig::Ask::Effects(effects::Ask::Keep { owner, entry, task, key, project: Some(1) })),
+        Event::Ask(jig::Ask::Effects(effects::Ask::Keep { owner, entry, task, key, project: Some(1), roster: None })),
     );
     let [Out::Save(Record::Outbox(row))] = kept.as_slice() else { panic!("no apply before release") };
     assert_eq!(row.number, entry);

@@ -2,6 +2,7 @@
 
 mod account_holds;
 mod entry_numbers;
+mod party_facts;
 mod task_operations;
 
 use super::*;
@@ -362,7 +363,7 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
 fn a_kept_effect_names_its_tasks_project() {
     const OTHER_PROJECT: u32 = 3;
     const TRACKED: u32 = 1;
-    let (mut engine, env) = engine_with_effect_grant(OTHER_PROJECT);
+    let (mut engine, env) = engine_with_effect_grant(OTHER_PROJECT, &[]);
     let core = &mut engine.core;
     let funder = open_period(core, &env, OTHER_PROJECT);
     let mut goal = crate::tests::new_row(core, TASK, funder, Some(TRACKED));
@@ -394,9 +395,10 @@ fn a_kept_effect_names_its_tasks_project() {
     drop(crate::finish_decision(&mut engine.core, &env));
 }
 
-fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
+fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement]) -> (Engine, Env<Limits>) {
     const PROJECTS_WITH_EFFECT: u32 = 2; // The default project and the effect's project.
     let mut env = environment();
+    env.limits.people.people = 3; // The deployment owner and two project members.
     let mut config = config(SEED);
     let grant = authority::Grant {
         connector: DECLARER.0,
@@ -408,6 +410,7 @@ fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
     seed.policy.policy.ceiling.grants = Box::new([grant.clone()]);
     seed.policy.policy.roles[0].authority.grants = Box::new([grant.clone()]);
     seed.policy.policy.projections = Box::new([grant]);
+    seed.policy.policy.requirements = requirements.into();
     if project != PROJECT {
         env.limits.authority.projects = PROJECTS_WITH_EFFECT;
         env.limits.people.projects = PROJECTS_WITH_EFFECT + 1; // A separate roster for the deployment.
@@ -708,7 +711,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
 }
 
 fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
-    let (mut engine, env) = engine_with_effect_grant(PROJECT);
+    let (mut engine, env) = engine_with_effect_grant(PROJECT, &[]);
     let core = &mut engine.core;
     crate::tests::make_task(core, &env.limits, TASK);
     let proof = crate::RunProof::claimed(TASK, CALL.attempt, TASK, None, jig_domain_fleet::HostKind::Worker);

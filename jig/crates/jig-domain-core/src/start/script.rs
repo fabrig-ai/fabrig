@@ -64,6 +64,7 @@ impl Core {
             }
             Phase::LoadInbox => {
                 self.start_inbox_done();
+                self.tell_sole_owner(true, out);
                 match self.connectors.first() {
                     Some(&connector) => Phase::RestoreConnector { connector },
                     None => Phase::Link,
