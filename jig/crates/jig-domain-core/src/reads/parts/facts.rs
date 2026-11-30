@@ -1,0 +1,309 @@
+//! Joined task facts for connector rows and in-process pages (jig/docs/design/domain/engine/peers.md, 5.2).
+
+use crate::{Core, Limits, documents, reads::Row};
+use alloc::boxed::Box;
+use core::cmp::Reverse;
+use jig_domain_contract::parts::{Descendant, EndedCounts, RelatedTask, TaskFacts, TaskHold};
+use jig_domain_tasks as tasks;
+use skein_lib::{List, Map, Queue};
+
+fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
+    match &row.phase {
+        tasks::Phase::Held { why, .. } => {
+            Some(TaskHold { why: *why, since: row.held_since.unwrap_or(row.phase_since) })
+        }
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
+    }
+}
+
+fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
+    RelatedTask {
+        number: row.number,
+        title: documents::chip_title(row, limits.documents.text_bytes.min(256)),
+        executor: row.executor,
+        tracked: row.tracked,
+        hold: hold(row),
+        ended_at: row.ended_at,
+        status: match &row.phase {
+            tasks::Phase::Ended(tasks::Ending::Done(_)) => Some(tasks::Status::Done),
+            tasks::Phase::Ended(tasks::Ending::Failed { .. }) => Some(tasks::Status::Failed),
+            tasks::Phase::Ended(tasks::Ending::Cancelled { .. }) => Some(tasks::Status::Cancelled),
+            tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {
+                None
+            }
+        },
+    }
+}
+
+fn lineage(core: &Core, limits: &Limits, project: u32, mut requester: tasks::Party) -> List<RelatedTask> {
+    let mut ancestors = List::with_capacity(limits.tasks.depth);
+    for _ in 0..limits.tasks.depth {
+        let tasks::Party::Task(parent) = requester else { break };
+        let Some(parent) = core.tasks.task(parent) else { break };
+        if parent.project != project {
+            break;
+        }
+        ancestors.push(related(limits, parent)).expect("bounded task depth");
+        requester = parent.requester;
+    }
+    ancestors
+}
+
+fn chain_numbers(chain: &List<RelatedTask>) -> Box<[u64]> {
+    let mut numbers = List::with_capacity(chain.len());
+    for parent in chain {
+        numbers.push(parent.number).expect("one number per ancestor");
+    }
+    numbers.into_boxed()
+}
+
+fn place(
+    task: u64,
+    tracked: Option<u32>,
+    executor: tasks::Executor,
+    chain: &List<RelatedTask>,
+) -> (Option<u64>, Option<u64>) {
+    let gathering = tasks::gathering::executor(executor);
+    let mut goal = if tracked.is_some() && !gathering { Some(task) } else { None };
+    let mut milestone = if gathering { Some(task) } else { None };
+    for ancestor in chain {
+        if tasks::gathering::executor(ancestor.executor) {
+            milestone = Some(ancestor.number);
+        } else if goal.is_none() && ancestor.tracked.is_some() {
+            goal = Some(ancestor.number);
+        }
+    }
+    (goal, milestone)
+}
+
+#[expect(clippy::manual_map, reason = "step code does not use Option::map")]
+fn name(core: &Core, project: u32, requester: tasks::Party) -> Option<Box<[u8]>> {
+    let tasks::Party::Person(person) = requester else { return None };
+    match core.people.member_name(project, person) {
+        Some(name) => Some(Box::from(name)),
+        None => None,
+    }
+}
+
+fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits) -> List<Descendant> {
+    let mut facts = List::uncapped();
+    let mut pending = Queue::uncapped();
+    for &child in &row.delegates {
+        pending.push(child);
+    }
+    for _ in 0..limits.tasks.tree_tasks {
+        let Some(task) = pending.pop() else { break };
+        let Some(child) = core.tasks.task(task) else { continue };
+        if child.project != row.project {
+            continue;
+        }
+        facts.push(Descendant { task, hold: hold(child) }).expect("bounded tree");
+        for &child in &child.delegates {
+            pending.push(child);
+        }
+    }
+    facts
+}
+
+fn expense(numbers: tasks::Numbers) -> u64 {
+    numbers.spent.checked_add(numbers.spent_below).expect("task accounting fits")
+}
+
+/// The caller has checked visibility of the selected owner. Relations stay in its project.
+pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskRecord) -> TaskFacts {
+    let mut spent = expense(row.numbers);
+    let mut ordered = Map::with_capacity(limits.tasks.delegates);
+    for &child in &row.delegates {
+        let Some(child) = core.tasks.task(child) else { continue };
+        if child.project != row.project {
+            continue;
+        }
+        spent = spent.checked_add(expense(child.numbers)).expect("task accounting fits");
+        ordered
+            .insert((child.tracked.is_none(), child.tracked.unwrap_or(0), child.number), related(limits, child))
+            .expect("bounded live delegates");
+    }
+    // A tree's lifetime capacity bounds both the live and ended delegate identities.
+    let mut delegates = List::uncapped();
+    for (_, child) in &ordered {
+        delegates.push(child.clone()).expect("bounded tree");
+    }
+    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
+    let ended = row.ended_delegates;
+    TaskFacts {
+        task: row.number,
+        root: Some(row.root),
+        executor: row.executor,
+        hold: hold(row),
+        requester_name: name(core, row.project, row.requester),
+        requester_numbers: chain_numbers(&requester_chain),
+        requester_chain,
+        goal,
+        milestone,
+        concluded_at: match row.concluded {
+            Some(value) => Some(value.at),
+            None => None,
+        },
+        delegates,
+        delegates_cut: ended.done != 0 || ended.failed != 0 || ended.cancelled != 0,
+        live_delegates: core.tasks.live_delegate_count(row),
+        ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: Some(ended.cancelled) },
+        spent,
+        descendants: descendants(core, row, limits),
+    }
+}
+
+fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts {
+    let requester_chain = lineage(core, limits, row.project, row.requester);
+    let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
+    let ended = &row.ended_delegates;
+    TaskFacts {
+        task: row.number,
+        root: Some(row.root),
+        executor: row.executor,
+        hold: None,
+        requester_name: name(core, row.project, row.requester),
+        requester_numbers: chain_numbers(&requester_chain),
+        requester_chain,
+        goal,
+        milestone,
+        concluded_at: None,
+        delegates: List::uncapped(),
+        delegates_cut: true,
+        live_delegates: 0,
+        ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: None },
+        spent: expense(row.numbers),
+        descendants: List::with_capacity(0),
+    }
+}
+
+pub(in crate::reads) fn retained(core: &Core, limits: &Limits, party: u64, raw: &[Row]) -> Map<u64, TaskFacts> {
+    let mut found = Map::uncapped();
+    for row in raw {
+        let (mut facts, project, tracked) = if let Some(owner) = crate::reads::vocabulary::row_owner(row) {
+            if core.people.role(party, owner.project).is_none() || owner.ended_at.is_none() {
+                continue;
+            }
+            (task(core, limits, owner), owner.project, owner.tracked)
+        } else if let Some(owner) = &row.summary {
+            if core.people.role(party, owner.project).is_none() {
+                continue;
+            }
+            (summary(core, limits, owner), owner.project, owner.tracked)
+        } else {
+            continue;
+        };
+        if !row.ancestors.is_empty() {
+            facts.requester_numbers.clone_from(&row.ancestors);
+        }
+        for &parent in &facts.requester_numbers {
+            if facts.requester_chain.len() >= limits.tasks.depth {
+                break;
+            }
+            let mut present = false;
+            for named in &facts.requester_chain {
+                present |= named.number == parent;
+            }
+            if present {
+                continue;
+            }
+            for held in &row.linked {
+                if held.number == parent && held.project == project {
+                    facts.requester_chain.push(related(limits, held)).expect("bounded task depth");
+                    break;
+                }
+            }
+        }
+        (facts.goal, facts.milestone) = place(facts.task, tracked, facts.executor, &facts.requester_chain);
+        found.insert(facts.task, facts).expect("bounded owner range");
+    }
+    found
+}
+
+fn kept_delegate(limits: &Limits, project: u32, task: u64, row: &Row) -> Option<RelatedTask> {
+    if let Some(owner) = crate::reads::vocabulary::row_owner(row) {
+        if owner.project != project || owner.requester != tasks::Party::Task(task) || owner.ended_at.is_none() {
+            return None;
+        }
+        return Some(related(limits, owner));
+    }
+    let owner = row.summary.as_ref()?;
+    if owner.project != project || owner.requester != tasks::Party::Task(task) {
+        return None;
+    }
+    Some(RelatedTask {
+        number: owner.number,
+        title: documents::chip_from_summary(limits, owner).title,
+        executor: owner.executor,
+        tracked: owner.tracked,
+        hold: None,
+        ended_at: Some(owner.ended_at),
+        status: Some(match owner.ending {
+            tasks::SummaryEnding::Done => tasks::Status::Done,
+            tasks::SummaryEnding::Failed => tasks::Status::Failed,
+            tasks::SummaryEnding::Cancelled { .. } => tasks::Status::Cancelled,
+        }),
+    })
+}
+
+/// A live row left the arena while its history page was in flight. Preserve
+/// the supplied line, but do not invent any of the missing owner facts.
+pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine) -> TaskFacts {
+    let requester_chain = lineage(core, limits, line.project, line.requester);
+    let executor = line.chip.details.executor;
+    let (goal, milestone) = place(line.chip.number, line.tracked, executor, &requester_chain);
+    TaskFacts {
+        task: line.chip.number,
+        root: None,
+        executor,
+        hold: match &line.chip.details.hold {
+            Some(held) => Some(TaskHold { why: held.reason, since: line.chip.details.phase_since }),
+            None => None,
+        },
+        requester_name: name(core, line.project, line.requester),
+        requester_numbers: chain_numbers(&requester_chain),
+        requester_chain,
+        goal,
+        milestone,
+        concluded_at: None,
+        delegates: List::uncapped(),
+        delegates_cut: true,
+        live_delegates: line.chip.details.live_delegates,
+        ended: EndedCounts {
+            done: line.delegates_done,
+            failed: line
+                .delegates_total
+                .saturating_sub(line.delegates_done)
+                .saturating_sub(line.chip.details.live_delegates),
+            cancelled: None,
+        },
+        spent: expense(line.budget.numbers),
+        descendants: List::with_capacity(0),
+    }
+}
+
+/// Append only matching rows. The transport is owner-keyed, not presentation ordered.
+pub(super) fn ended_delegates(limits: &Limits, project: u32, facts: &mut TaskFacts, raw: &[Row]) -> bool {
+    for row in raw {
+        let Some(child) = kept_delegate(limits, project, facts.task, row) else { continue };
+        if facts.delegates.len() >= limits.tasks.tree_tasks {
+            return false;
+        }
+        facts.delegates.push(child).expect("bounded tree");
+    }
+    true
+}
+
+pub(super) fn order_delegates(delegates: &mut List<RelatedTask>) {
+    let mut ordered = Map::with_capacity(delegates.len());
+    for child in core::mem::replace(delegates, List::uncapped()).into_boxed() {
+        let (untracked, tracked) =
+            if child.ended_at.is_some() { (false, 0) } else { (child.tracked.is_none(), child.tracked.unwrap_or(0)) };
+        let key = (child.ended_at.is_some(), Reverse(child.ended_at), untracked, tracked, child.number);
+        ordered.insert(key, child).expect("bounded tree");
+    }
+    for (_, child) in &ordered {
+        delegates.push(child.clone()).expect("bounded tree");
+    }
+}

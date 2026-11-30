@@ -66,7 +66,8 @@ fn route_engine_outputs(
                 application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
-                | application::Out::Acted { .. }) => hold(decision, Delivery::EngineApplication(other)),
+                | application::Out::Acted { .. }
+                | application::Out::Read { .. }) => hold(decision, Delivery::EngineApplication(other)),
                 application::Out::Numbered { .. }
                 | application::Out::Start { .. }
                 | application::Out::Refused { .. }
@@ -178,6 +179,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::ChartersRefused { .. }) => domain.now.push(crate::Request::ApplicationNow(other)),
         application::Out::ProjectMade { .. }
         | application::Out::Acted { .. }
+        | application::Out::Read { .. }
         | application::Out::Drained
         | application::Out::Restarting { .. } => {
             unreachable!("application output is held")

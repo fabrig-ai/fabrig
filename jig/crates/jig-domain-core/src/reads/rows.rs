@@ -496,7 +496,7 @@ fn person_row_project(row: &Row, project: u32) -> bool {
     }
 }
 
-fn validate_rows(limits: &Limits, range: &Range, raw: &[Row], next: Option<&Position>) -> Result<(), Why> {
+pub(super) fn validate_rows(limits: &Limits, range: &Range, raw: &[Row], next: Option<&Position>) -> Result<(), Why> {
     if raw.len() > skein_lib::length::usize_of(range.rows) {
         return Err(Why::Busy);
     }

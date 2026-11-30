@@ -813,7 +813,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             drop(domain.port.plans.remove(&task));
             return;
         }
-        parts::Ask::Claim { task, attempt, part } => {
+        parts::Ask::Claim { task, attempt, part, .. } => {
             let retained =
                 if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
             let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);

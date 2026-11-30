@@ -137,6 +137,70 @@ pub enum MadePart {
     Nothing,
 }
 
+/// A current hold, with its own wall rather than the task's last change.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TaskHold {
+    pub why: ops::Hold,
+    pub since: Wall,
+}
+
+/// A task in a requester chain or among direct delegates.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RelatedTask {
+    pub number: u64,
+    pub title: Text,
+    pub executor: ops::Executor,
+    pub tracked: Option<u32>,
+    pub hold: Option<TaskHold>,
+    pub ended_at: Option<Wall>,
+    pub status: Option<ops::Status>,
+}
+
+/// Counts kept independently of the retained delegate records.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct EndedCounts {
+    pub done: u32,
+    pub failed: u32,
+    /// Absent once the owner has shrunk to a summary.
+    pub cancelled: Option<u32>,
+}
+
+/// The in-process facts alongside a task line. They are not in the client line
+/// (jig/docs/design/domain/engine/peers.md, 5.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskFacts {
+    pub task: u64,
+    /// Absent if the owner left memory while its live line was waiting on history.
+    pub root: Option<u64>,
+    pub executor: ops::Executor,
+    pub hold: Option<TaskHold>,
+    pub requester_name: Option<Box<[u8]>>,
+    /// Nearest requester first, within the visible project.
+    pub requester_chain: List<RelatedTask>,
+    /// Kept ancestry, even where retention left no words for an ancestor.
+    pub requester_numbers: Box<[u64]>,
+    pub goal: Option<u64>,
+    pub milestone: Option<u64>,
+    pub concluded_at: Option<Wall>,
+    /// Live delegates in tracked order (number breaks ties), then retained
+    /// ended delegates in decreasing end wall (number breaks ties).
+    pub delegates: List<RelatedTask>,
+    /// The retained ended delegate load was incomplete or not asked for.
+    pub delegates_cut: bool,
+    pub live_delegates: u32,
+    pub ended: EndedCounts,
+    /// Owner expense including posted descendant spend and live direct delegates.
+    pub spent: u64,
+    /// Current descendants and their holds, in requester order, for subtree attention.
+    pub descendants: List<Descendant>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Descendant {
+    pub task: u64,
+    pub hold: Option<TaskHold>,
+}
+
 /// Row-major request; each row's kinds retain the query's order.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PartsAsk {
@@ -144,6 +208,17 @@ pub struct PartsAsk {
     pub party: u64,
     pub kinds: List<PartAsk>,
     pub rows: List<TaskLine>,
+    /// One entry per row, in the same order.
+    pub facts: List<TaskFacts>,
+}
+
+/// The charter's workspace permissions. An application job has no charter.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct WorkspacePolicy {
+    pub tools: ops::Tools,
+    pub inspect: bool,
+    pub modify: bool,
+    pub shell: bool,
 }
 
 /// The context of a run's brief and workspace (jig/docs/design/domain/engine/preparation.md, 3).
@@ -156,6 +231,9 @@ pub struct Preparation {
     pub root: u64,
     pub attempt: u64,
     pub executor: ops::Executor,
+    pub workspace_policy: Option<WorkspacePolicy>,
+    /// Run-wide preflight; it does not admit any particular write.
+    pub write_verdict: effects::Answer,
     pub spec: ops::Spec,
     pub saved: Box<[resources::SavedResource]>,
     /// The charter's documents with slots, in charter order.
@@ -286,7 +364,16 @@ pub enum Ask {
     /// Judgement: make application parts for task lines, answered by `Up::Lines`.
     Lines(PartsAsk),
     /// Judgement: make a public document, answered by `Up::Public`.
-    Public { reply: ReplyTo, kind: u16, version: u16, project: u32, task: Option<u64>, public: Box<[u64]> },
+    Public {
+        reply: ReplyTo,
+        kind: u16,
+        version: u16,
+        project: u32,
+        task: Option<u64>,
+        public: Box<[u64]>,
+        /// The admitted goal for each task in `public`, in the same order.
+        goals: Box<[u64]>,
+    },
     /// Plan this connector's sections and workspace, answered by `Up::Planned`.
     Plan(Box<Preparation>),
     /// Forget a plan still being made; no answer.
@@ -296,9 +383,9 @@ pub enum Ask {
     /// Cut a held section, answered by `Up::Sized` or `Up::Failed`.
     Cut { task: u64, section: Token, size: u32 },
     /// Judgement: take what the workspace holds, answered by `Up::Claim`.
-    Claim { task: u64, attempt: u64, part: Token },
+    Claim { task: u64, attempt: u64, part: Token, requester: ops::Party, executor: ops::Executor },
     /// Notification: record the claimed attempt as writer of the workspace.
-    Claimed { task: u64, attempt: u64, part: Token },
+    Claimed { task: u64, attempt: u64, part: Token, requester: ops::Party, executor: ops::Executor },
     /// Release a section or workspace, planned or held; no answer.
     Drop { task: u64, part: Token },
 }

@@ -51,6 +51,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::Drained
             | ApplicationOut::Restarting { .. }
             | ApplicationOut::Acted { .. }
+            | ApplicationOut::Read { .. }
             | ApplicationOut::Numbered { .. }
             | ApplicationOut::Start { .. }
             | ApplicationOut::Refused { .. }
@@ -247,7 +248,7 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
     match out {
         ApplicationOut::Drained => stop::drained(engine),
         ApplicationOut::FundingPolicy { .. } | ApplicationOut::Restarting { .. } => {}
-        acted @ ApplicationOut::Acted { .. } => {
+        acted @ (ApplicationOut::Acted { .. } | ApplicationOut::Read { .. }) => {
             engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
         }
         ApplicationOut::ProjectMade { .. }

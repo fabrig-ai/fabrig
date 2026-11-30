@@ -174,6 +174,12 @@ pub enum Out {
         to: ReplyTo,
         outcome: people::Outcome,
     },
+    /// A read for a numbered party, released like the party's own read (peers.md, 1).
+    Read {
+        reply: ReplyTo,
+        answer: Box<crate::reads::Answer>,
+        facts: Option<Box<crate::reads::ApplicationFacts>>,
+    },
     /// Every earlier commit is durable when the journal releases this terminal.
     Drained,
     /// A settled stop has durably kept its restart word (domain/engine/restart.md, 5).

@@ -2275,7 +2275,7 @@ fn claim_rechecks_an_alternatives_changed_binding_without_rewriting_the_choice()
     for request in &out {
         if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
-            contract::Ask::Parts(parts::Ask::Claim { task: OPEN_TASK, attempt: named, part: asked_part }),
+            contract::Ask::Parts(parts::Ask::Claim { task: OPEN_TASK, attempt: named, part: asked_part, .. }),
         )) = request
         {
             assert_eq!((*named, *asked_part), (attempt, part));

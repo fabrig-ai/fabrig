@@ -254,6 +254,7 @@ pub(crate) fn engine_out(
                 | application::Out::ChartersRefused { .. }) => now(domain, Output::EngineApplication(other)),
                 application::Out::ProjectMade { .. }
                 | application::Out::Acted { .. }
+                | application::Out::Read { .. }
                 | application::Out::Drained
                 | application::Out::Restarting { .. } => {
                     unreachable!("application output is held")
@@ -340,7 +341,10 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
     match value {
         application::Out::FundingPolicy { .. } => {}
         application::Out::ProjectMade { project, .. } => held(decision, Output::ProjectMade { project }),
-        other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
+        other @ (application::Out::Drained
+        | application::Out::Restarting { .. }
+        | application::Out::Acted { .. }
+        | application::Out::Read { .. }) => {
             held(decision, Output::EngineApplication(other));
         }
         application::Out::Numbered { .. }

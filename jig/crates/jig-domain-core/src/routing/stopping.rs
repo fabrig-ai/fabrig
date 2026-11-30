@@ -159,10 +159,15 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
         }
         CoreEvent::Fleet(event) => Ok(CoreEvent::Fleet(event)),
         event @ (CoreEvent::Act { .. }
-        | CoreEvent::Read { reader: crate::reads::Reader::Party { .. }, .. }
+        | CoreEvent::Read {
+            reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. },
+            ..
+        }
         | CoreEvent::Party(
             PartyIn::Act { .. }
-            | PartyIn::Read { reader: crate::reads::Reader::Party { .. }, .. }
+            | PartyIn::Read {
+                reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. }, ..
+            }
             | PartyIn::PublicRead { .. }
             | PartyIn::Unwatch { .. }
             | PartyIn::Delivered { .. }

@@ -108,7 +108,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | settings::Ask::ForgetReplaced { .. }
             | settings::Ask::SaveDefaults { .. } => None,
         },
-        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part }) => {
+        contract::Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }) => {
             Some(Subject::Claim { task: *task, attempt: *attempt, part: *part })
         }
         contract::Ask::Parts(

@@ -93,7 +93,7 @@ pub enum Out {
     Result { person: u64, task: u64, words: Box<[u8]> },
     /// A task-derived need reached this party, released after its decision is durable
     /// (domain/people/README.md, section 8). The application's use is its own.
-    NeedArrived { party: u64, project: u32, task: u64, needs: u32 },
+    NeedArrived { party: u64, project: u32, project_name: Option<Box<str>>, task: u64, needs: u32 },
     /// A request's carried value went unused (refused, sent again, joined
     /// or stopped): the clients' component erases it, if its own decode
     /// kept it, before the request's answer (`protocol/store/secrets.md`).

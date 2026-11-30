@@ -259,10 +259,18 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
     for request in &out {
         if let Output::Port(Request::Ask(
             jig_domain_contract::Connector(1),
-            contract::Ask::Parts(parts::Ask::Claim { task: 1, attempt: named, part: JOB_WORKSPACE }),
+            contract::Ask::Parts(parts::Ask::Claim {
+                task: 1,
+                attempt: named,
+                part: JOB_WORKSPACE,
+                requester,
+                executor,
+            }),
         )) = request
         {
             assert_eq!(*named, attempt);
+            assert_eq!(*requester, tasks::Party::Task(2));
+            assert_eq!(*executor, tasks::Executor::Job { kind: 7 });
             asked = true;
         }
     }
@@ -287,8 +295,18 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
         match request {
             Output::Port(Request::Ask(
                 jig_domain_contract::Connector(1),
-                contract::Ask::Parts(parts::Ask::Claimed { task: 1, attempt: named, part: JOB_WORKSPACE }),
-            )) => assert_eq!(named, attempt),
+                contract::Ask::Parts(parts::Ask::Claimed {
+                    task: 1,
+                    attempt: named,
+                    part: JOB_WORKSPACE,
+                    requester,
+                    executor,
+                }),
+            )) => {
+                assert_eq!(named, attempt);
+                assert_eq!(requester, tasks::Party::Task(2));
+                assert_eq!(executor, tasks::Executor::Job { kind: 7 });
+            }
             Output::Port(Request::Held(held)) => {
                 let Peer::Hosting(Assemble::Claimed(claimed)) = held else { panic!("claimed job") };
                 let Claimed {

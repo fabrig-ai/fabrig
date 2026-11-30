@@ -310,6 +310,7 @@ fn a_lines_operation_can_end_in_a_later_decision() {
             party: PERSON,
             kinds: List::with_capacity(0),
             rows: List::with_capacity(0),
+            facts: List::with_capacity(0),
         })),
     )));
     core.judgements.issued(&asks);
@@ -554,6 +555,8 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
             requester: tasks::Party::Person(PERSON),
             attempt: 1,
             executor: tasks::Executor::Agent { charter: 1 },
+            workspace_policy: None,
+            write_verdict: effects::Answer::Wait,
             spec: tasks::Spec {
                 job: None,
                 words: Box::new([]),

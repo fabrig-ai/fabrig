@@ -220,7 +220,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
         for request in &planned {
             if let Output::Port(Request::Ask(
                 jig_domain_contract::Connector(source),
-                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item }),
+                contract::Ask::Parts(parts::Ask::Claim { task: owner, attempt: issued, part: item, .. }),
             )) = request
             {
                 assert_eq!((*source, *owner, *issued, *item), (connector, task, attempt, part));

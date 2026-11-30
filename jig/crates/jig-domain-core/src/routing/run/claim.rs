@@ -56,11 +56,18 @@ pub(super) fn begin(
     let mut out = Queue::uncapped();
     let workspace = &core.brief_workspaces.get(&task).expect("checked workspace").parts;
     claim.remaining = List::with_capacity(u32::try_from(workspace.len()).expect("bounded workspace connectors"));
+    let row = core.tasks.task(task).expect("claiming task");
     for &part in workspace {
         claim.remaining.push(part).expect("counted workspace");
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
-            contract::Ask::Parts(parts::Ask::Claim { task, attempt: claim.attempt, part: part.part }),
+            contract::Ask::Parts(parts::Ask::Claim {
+                task,
+                attempt: claim.attempt,
+                part: part.part,
+                requester: row.requester,
+                executor: row.executor,
+            }),
         )));
     }
     let ready = claim.remaining.is_empty();
@@ -247,13 +254,20 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         assignment.answered = core.settled_calls(task, attempt);
         *unrendered = core.unrendered_calls(task, attempt);
     }
+    let row = core.tasks.task(task).expect("claimed task");
     for part in &workspace {
         out.push(Output::Port(Request::Ask(
             contract::Connector(part.connector),
-            contract::Ask::Parts(parts::Ask::Claimed { task, attempt, part: part.part }),
+            contract::Ask::Parts(parts::Ask::Claimed {
+                task,
+                attempt,
+                part: part.part,
+                requester: row.requester,
+                executor: row.executor,
+            }),
         )));
     }
-    let requester = core.tasks.task(task).expect("claimed task").requester;
+    let requester = row.requester;
     out.push(Output::Port(Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(Claimed {
         task,
         attempt,

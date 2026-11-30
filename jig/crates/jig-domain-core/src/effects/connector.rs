@@ -416,8 +416,18 @@ impl Core {
         now: Wall,
         findings: &mut Queue<authority::Finding>,
     ) -> authority::Answer {
-        let Some(current) = self.tasks.run_context(context.task) else { return authority::Answer::Wait };
-        let Ok(choice) = self.run_choice(context.task) else { return authority::Answer::Wait };
+        self.run_write_preflight(context.task, Some(effect), now, findings)
+    }
+
+    pub(crate) fn run_write_preflight(
+        &self,
+        task: u64,
+        effect: Option<authority::Effect>,
+        now: Wall,
+        findings: &mut Queue<authority::Finding>,
+    ) -> authority::Answer {
+        let Some(current) = self.tasks.run_context(task) else { return authority::Answer::Wait };
+        let Ok(choice) = self.run_choice(task) else { return authority::Answer::Wait };
         self.run_write_with_bindings(&current, effect, now, &choice.accounts, findings)
     }
 
@@ -434,13 +444,13 @@ impl Core {
         if proof.attempt != key.attempt {
             return authority::Answer::Wait;
         }
-        self.run_write_with_bindings(context, effect, now, &proof.accounts, findings)
+        self.run_write_with_bindings(context, Some(effect), now, &proof.accounts, findings)
     }
 
     fn run_write_with_bindings(
         &self,
         current: &tasks::RunContext,
-        effect: authority::Effect,
+        effect: Option<authority::Effect>,
         now: Wall,
         bindings: &[authority::AccountBinding],
         findings: &mut Queue<authority::Finding>,
@@ -470,10 +480,13 @@ impl Core {
                 },
                 accounts: accounts.into_boxed(),
                 credentials: self.run_credentials_check(current.task, self.run_now),
-                writes: Box::new([authority::Write {
-                    effect: super::resources::effect(self, current.project, effect),
-                    held: authority::Writer::Task,
-                }]),
+                writes: match effect {
+                    Some(effect) => Box::new([authority::Write {
+                        effect: super::resources::effect(self, current.project, effect),
+                        held: authority::Writer::Task,
+                    }]),
+                    None => Box::new([]),
+                },
             },
             findings,
         )

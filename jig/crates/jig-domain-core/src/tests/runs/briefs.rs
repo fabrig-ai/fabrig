@@ -251,8 +251,26 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     assert_eq!(
         parts_asks(&out).as_slice(),
         [
-            (1, &parts::Ask::Claim { task: TASK, attempt, part: FIRST_WORKSPACE }),
-            (2, &parts::Ask::Claim { task: TASK, attempt, part: SECOND_WORKSPACE }),
+            (
+                1,
+                &parts::Ask::Claim {
+                    task: TASK,
+                    attempt,
+                    part: FIRST_WORKSPACE,
+                    requester: tasks::Party::Task(1),
+                    executor: tasks::Executor::Agent { charter: 1 }
+                }
+            ),
+            (
+                2,
+                &parts::Ask::Claim {
+                    task: TASK,
+                    attempt,
+                    part: SECOND_WORKSPACE,
+                    requester: tasks::Party::Task(1),
+                    executor: tasks::Executor::Agent { charter: 1 }
+                }
+            ),
         ]
     );
     assert!(claimed(&out).is_empty());
@@ -270,8 +288,26 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
     assert_eq!(
         parts_asks(&out).as_slice(),
         [
-            (1, &parts::Ask::Claimed { task: TASK, attempt, part: FIRST_WORKSPACE }),
-            (2, &parts::Ask::Claimed { task: TASK, attempt, part: SECOND_WORKSPACE }),
+            (
+                1,
+                &parts::Ask::Claimed {
+                    task: TASK,
+                    attempt,
+                    part: FIRST_WORKSPACE,
+                    requester: tasks::Party::Task(1),
+                    executor: tasks::Executor::Agent { charter: 1 }
+                }
+            ),
+            (
+                2,
+                &parts::Ask::Claimed {
+                    task: TASK,
+                    attempt,
+                    part: SECOND_WORKSPACE,
+                    requester: tasks::Party::Task(1),
+                    executor: tasks::Executor::Agent { charter: 1 }
+                }
+            ),
         ]
     );
     let runs = claimed(&out);
@@ -330,7 +366,16 @@ fn awaiting_claim() -> (Engine, Env<Limits>, u64) {
     let out = sized(&mut engine, &env, TASK, PULL, 9);
     assert_eq!(
         parts_asks(&out).as_slice(),
-        [(SERVING, &parts::Ask::Claim { task: TASK, attempt, part: FIRST_WORKSPACE })]
+        [(
+            SERVING,
+            &parts::Ask::Claim {
+                task: TASK,
+                attempt,
+                part: FIRST_WORKSPACE,
+                requester: tasks::Party::Task(1),
+                executor: tasks::Executor::Agent { charter: 1 }
+            }
+        )]
     );
     (engine, env, attempt)
 }

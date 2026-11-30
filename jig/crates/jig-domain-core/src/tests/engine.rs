@@ -809,3 +809,65 @@ fn declarations_are_checked_in_construction_order() {
     let engine = Engine::new(config, &declarations, &limits).expect("kind namespaces are separate and fit exactly");
     assert_eq!(engine.core().declarations.as_ref(), declarations.as_slice(), "kept in declaration order");
 }
+
+#[test]
+fn an_application_reads_a_task_with_its_partys_visibility() {
+    use crate::reads::{Answer, ApplicationFacts, Read, Reader, Why};
+    use engine::party;
+    use jig_domain_people as people;
+    const OUTSIDER: u64 = 2;
+    const OUTSIDER_SIGN_IN: u64 = 12;
+    let (mut engine, env) = retained_fixture();
+    let identity = engine.core().people.identity(1).unwrap().clone();
+    engine.core.people = people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
+    engine.core.people.start_restore(Wall::EPOCH);
+    let people_env = env.with(env.limits.people);
+    let expires = Wall::from_nanos(100);
+    for record in [
+        people::Stored::Person { number: 1, identity },
+        people::Stored::Person { number: OUTSIDER, identity: fixtures::newcomer() },
+        people::Stored::SignIn { number: 10, person: 1, expires },
+        people::Stored::SignIn { number: OUTSIDER_SIGN_IN, person: OUTSIDER, expires },
+        people::Stored::Roles {
+            project: 1,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        },
+    ] {
+        people::step(&mut engine.core.people, &people_env, people::Event::Restore { record }, &mut Queue::uncapped());
+    }
+    crate::tests::finish_people(&mut engine.core.people, &people_env);
+    for ((person, sign_in), see) in [((1, 10), true), ((OUTSIDER, OUTSIDER_SIGN_IN), false)] {
+        let read = Read::Task { task: 1 };
+        let mut own = Queue::uncapped();
+        let mut app = Queue::uncapped();
+        engine::step(
+            &mut engine,
+            &env,
+            Event::Party(party::In::Read { reader: Reader::Party { reply: READ_REPLY, sign_in }, read: read.clone() }),
+            &mut own,
+        );
+        engine::step(
+            &mut engine,
+            &env,
+            Event::Party(party::In::Read { reader: Reader::Application { reply: READ_REPLY, party: person }, read }),
+            &mut app,
+        );
+        let expected = read_answer(&mut own);
+        let Some(Request::Held(Peer::Application(application::Out::Read { reply, answer, facts }))) = app.pop() else {
+            panic!("one held application answer: {app:?}");
+        };
+        assert_eq!(reply, READ_REPLY);
+        assert_eq!(*answer, expected);
+        if see {
+            let Answer::Document(document) = *answer else { panic!("visible task") };
+            let crate::documents::Document::Task(task) = *document else { panic!("visible task document") };
+            assert_eq!(task.chip.number, 1);
+            let Some(ApplicationFacts::Task(facts)) = facts.as_deref() else { panic!("task facts") };
+            assert_eq!(facts.requester_name.as_deref(), Some(b"A Person".as_slice()));
+        } else {
+            assert_eq!(*answer, Answer::None(Why::Unknown));
+            assert!(facts.is_none());
+        }
+        assert!(app.is_empty());
+    }
+}

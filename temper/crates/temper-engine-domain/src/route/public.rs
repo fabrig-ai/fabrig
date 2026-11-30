@@ -25,7 +25,7 @@ pub(crate) fn start(
 }
 
 pub(crate) fn ask(domain: &mut Domain, env: &Env<Limits>, connector: u16, ask: jig_domain_contract::parts::Ask) {
-    let jig_domain_contract::parts::Ask::Public { reply, kind, version, project, task, public } = ask else {
+    let jig_domain_contract::parts::Ask::Public { reply, kind, version, project, task, public, .. } = ask else {
         unreachable!("public ask")
     };
     let answer = if connector == domain.config.forge_connector {

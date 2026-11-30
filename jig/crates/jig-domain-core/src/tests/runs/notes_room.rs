@@ -283,7 +283,11 @@ fn prepare_workspace(core: &mut Core, limits: &Limits, out: &[Output], task: u64
             assert!(claim.replace(ask).is_none(), "one workspace request");
         }
     }
-    assert_eq!(claim, Some(&contract::parts::Ask::Claim { task, attempt, part }));
+    let row = core.tasks.task(task).unwrap();
+    assert_eq!(
+        claim,
+        Some(&contract::parts::Ask::Claim { task, attempt, part, requester: row.requester, executor: row.executor })
+    );
 }
 
 #[test]

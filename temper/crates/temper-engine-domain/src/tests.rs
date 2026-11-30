@@ -414,6 +414,8 @@ pub(crate) fn brief_plan(
         root,
         attempt: 1,
         executor: jig_domain_contract::ops::Executor::Agent { charter: 1 },
+        workspace_policy: None,
+        write_verdict: jig_domain_contract::effects::Answer::Wait,
         spec: jig_domain_contract::ops::Spec {
             job: None,
             words: Box::new([]),

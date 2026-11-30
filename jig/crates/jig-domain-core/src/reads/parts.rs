@@ -2,12 +2,14 @@
 //! A read's Pending owns its page; a watch also waits there, keeping the views child Making.
 
 use super::{Answer, Destination, EndedGroup, Pending, Range, Scope, TaskPage, Why};
-use crate::engine::Request;
+use crate::engine::{Request, store};
 use crate::{Core, Limits, MadePart, Output, PartAsk, PartFailure, PartsAsk, RowPart, documents};
 use alloc::{boxed::Box, vec::IntoIter};
-use jig_domain_contract as contract;
+use jig_domain_contract::{self as contract, parts::TaskFacts};
 use skein_lib::{Env, List, Map, Queue, Token};
 
+pub(super) mod facts;
+mod history;
 pub(crate) mod retry;
 
 pub(crate) fn assert_kinds(kinds: &[documents::parts::PartKind], connectors: &[u16]) {
@@ -34,6 +36,8 @@ pub(super) struct Making {
     waiting: Map<u16, List<Slot>>,
     next: Option<documents::Cursor>,
     inbox: Option<InboxMaking>,
+    facts: List<TaskFacts>,
+    history: history::Pending,
 }
 
 #[derive(Hash, Debug)]
@@ -52,7 +56,7 @@ fn prepare(core: &Core, asks: &List<PartAsk>, page: &mut TaskPage) -> Making {
         EndedGroup::None => false,
     };
     let waiting = plan(core, asks, has_ended || !page.live.is_empty());
-    Making { waiting, next: None, inbox: None }
+    Making { waiting, next: None, inbox: None, facts: List::with_capacity(0), history: history::Pending::new() }
 }
 
 fn plan(core: &Core, asks: &List<PartAsk>, has_rows: bool) -> Map<u16, List<Slot>> {
@@ -128,22 +132,69 @@ fn emit(core: &Core, name: Token) -> Queue<Output> {
                 party: pending.party,
                 kinds,
                 rows,
+                facts: making.facts.clone(),
             })),
         )));
     }
     out
 }
 
-pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, mut page: Box<TaskPage>) -> Queue<Output> {
-    let Scope::Tasks { query } = &core.loads.read(name).expect("task read").range.scope else {
-        unreachable!("task query")
-    };
+pub(super) fn loaded(
+    core: &mut Core,
+    env: &Env<Limits>,
+    name: Token,
+    mut page: Box<TaskPage>,
+    retained: Map<u64, TaskFacts>,
+) -> Queue<Output> {
+    let pending = core.loads.read(name).expect("task read");
+    let Scope::Tasks { query } = &pending.range.scope else { unreachable!("task query") };
     let making = prepare(core, &query.parts, &mut page);
-    let ready = making.waiting.is_empty();
     let pending = core.loads.read_mut(name).expect("task read");
     pending.tasks = Some(page);
     pending.parts = Some(making);
-    if ready { finish(core, env, name) } else { emit(core, name) }
+    start(core, env, name, retained)
+}
+
+fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64, TaskFacts>) -> Queue<Output> {
+    let pending = core.loads.read(name).expect("part read");
+    let making = pending.parts.as_ref().expect("making parts");
+    if making.waiting.is_empty() && !pending.application_read() {
+        return finish(core, env, name);
+    }
+    let page = pending.tasks.as_ref().expect("part rows");
+    let mut rows = List::uncapped();
+    for line in &page.live {
+        let task = core.tasks.task(line.chip.number);
+        // A loaded page's live group was made in an earlier decision. If that
+        // row ended while loading, keep its line rather than looking through it.
+        let facts = match task {
+            Some(task) if task.project == line.project => facts::task(core, &env.limits, task),
+            Some(_) | None => facts::from_line(core, &env.limits, line),
+        };
+        rows.push(facts).expect("bounded live rows");
+    }
+    if let EndedGroup::Rows { rows: lines, .. } = &page.ended {
+        for line in lines {
+            let facts = match retained.remove(&line.chip.number) {
+                Some(facts) => facts,
+                None => facts::from_line(core, &env.limits, line),
+            };
+            rows.push(facts).expect("bounded ended rows");
+        }
+    }
+    let making = core.loads.read_mut(name).expect("part read").parts.as_mut().expect("making parts");
+    making.facts = rows;
+    history::advance(core, env, name, None)
+}
+
+impl Making {
+    pub(super) fn awaiting_store(&self) -> bool {
+        self.history.range.is_some()
+    }
+}
+
+pub(super) fn history_loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: store::Answer) -> Queue<Output> {
+    history::loaded(core, env, name, result)
 }
 
 #[expect(clippy::too_many_arguments, reason = "the read continuation lends its retired admission slot")]
@@ -158,7 +209,7 @@ pub(super) fn read(
     continuing: bool,
 ) -> Queue<Output> {
     let making = prepare(core, &query.parts, &mut page);
-    if making.waiting.is_empty() {
+    if making.waiting.is_empty() && !destination.application_read() {
         return super::answer(destination, Answer::Tasks(page));
     }
     let occupied =
@@ -175,7 +226,7 @@ pub(super) fn read(
         parts: Some(making),
     };
     let name = core.loads.insert_read(pending).expect("admitted part load slot");
-    emit(core, name)
+    start(core, env, name, Map::uncapped())
 }
 
 fn range(env: &Env<Limits>, party: u64, query: documents::TaskQuery) -> Range {
@@ -266,6 +317,8 @@ pub(crate) fn inbox(
         waiting: plan(core, parts, !live.is_empty()),
         next: None,
         inbox: Some(InboxMaking { document: Box::new(document), live_slots }),
+        facts: List::with_capacity(0),
+        history: history::Pending::new(),
     };
     core.watch_binding_mut(watcher).expect("making inbox watch").inbox_needs = need_tasks;
     let page = Box::new(TaskPage { live, live_next: None, ended: EndedGroup::None, ended_mark: 0 });
@@ -316,7 +369,7 @@ fn watch_page(
             parts: Some(making),
         })
         .expect("admitted watch part load slot");
-    emit(core, name)
+    start(core, env, name, Map::uncapped())
 }
 
 fn watch_document(scope: Scope, page: Box<TaskPage>, making: Making) -> documents::Document {
@@ -344,6 +397,9 @@ pub(crate) fn answered(
 ) -> Queue<Output> {
     let Some(pending) = core.loads.read_mut(name) else { return Queue::uncapped() };
     let Some(making) = &mut pending.parts else { return Queue::uncapped() };
+    if making.awaiting_store() {
+        return Queue::uncapped();
+    }
     let Some(slots) = making.waiting.remove(&connector) else { return Queue::uncapped() };
     let page = pending.tasks.as_mut().expect("making page");
     let rows = page
@@ -445,12 +501,21 @@ fn finish(core: &mut Core, env: &Env<Limits>, name: Token) -> Queue<Output> {
     } else {
         false
     };
-    let answer = if sign_in != 0 && core.people.person(sign_in, env.now, env.wall) != Some(party) {
-        Answer::None(Why::SignedOut)
+    let answer = if let Destination::Read(ref reply) = destination
+        && let Some(why) = reply.refusal(core, env, sign_in, party)
+    {
+        Answer::None(why)
     } else if !allowed || invalid_person {
         Answer::None(Why::Unknown)
     } else {
         Answer::Tasks(page)
     };
-    super::answer(destination, answer)
+    let facts = if destination.application_read()
+        && let Answer::Tasks(_) = answer
+    {
+        Some(super::ApplicationFacts::Tasks(making.facts))
+    } else {
+        None
+    };
+    super::answer_with(destination, answer, facts)
 }

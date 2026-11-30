@@ -86,6 +86,18 @@ pub(super) fn plan(
             brief::Planned::Connector { .. } => unreachable!("the engine plans its own text first"),
         }
     }
+    let workspace_policy = if job {
+        None
+    } else {
+        let policy = &core.charter_of(task).policy;
+        Some(parts::WorkspacePolicy {
+            tools: policy.tools,
+            inspect: policy.inspect,
+            modify: policy.modify,
+            shell: policy.shell,
+        })
+    };
+    let write_verdict = write_verdict(core, env, run, workspace_policy);
     let context = parts::Preparation {
         task,
         project: row.project,
@@ -93,6 +105,8 @@ pub(super) fn plan(
         root: row.root,
         attempt,
         executor: run.executor,
+        workspace_policy,
+        write_verdict,
         spec: run.spec.clone(),
         saved: run.saved.clone(),
         documents: documents.into_boxed(),
@@ -120,6 +134,24 @@ pub(super) fn plan(
         "one brief per preparation"
     );
     out
+}
+
+fn write_verdict(
+    core: &Core,
+    env: &Env<Limits>,
+    run: &ops::RunContext,
+    policy: Option<parts::WorkspacePolicy>,
+) -> effects::Answer {
+    match policy {
+        Some(policy) if !policy.modify => effects::Answer::Refuse,
+        Some(_) => core.run_write_preflight(run.task, None, env.wall, &mut Queue::uncapped()),
+        None => match super::jobs::admission_at(core, run, (env.now, env.wall), Box::new([])) {
+            Ok(()) => effects::Answer::Allow,
+            Err(crate::RunAdmission::Wait(_)) => effects::Answer::Wait,
+            Err(crate::RunAdmission::Hold(_)) => effects::Answer::Refuse,
+            Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
+        },
+    }
 }
 
 pub(crate) fn planned(

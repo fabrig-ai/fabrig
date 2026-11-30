@@ -149,10 +149,11 @@ pub enum Standing {
     Requester,
 }
 
-/// A party's sign-in or an admitted run call supplies the reader.
+/// A sign-in, the application acting for a numbered party, or an admitted run call.
 #[derive(Hash, Debug, PartialEq, Eq)]
 pub enum Reader {
     Party { reply: ReplyTo, sign_in: u64 },
+    Application { reply: ReplyTo, party: u64 },
     Run { to: ReplyTo, key: crate::CallKey, standing: Standing },
 }
 
@@ -572,6 +573,60 @@ pub enum Answer {
     /// No value is available.
     None(Why),
 }
+/// Facts present only on an application's held read reply. The client still
+/// receives `Answer` alone (jig/docs/design/domain/engine/peers.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ApplicationFacts {
+    Task(Box<jig_domain_contract::parts::TaskFacts>),
+    /// One entry per task in the two answer groups, live before ended.
+    Tasks(List<jig_domain_contract::parts::TaskFacts>),
+    Project(Box<ProjectFacts>),
+    Settings(SettingsWindow),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProjectFacts {
+    pub role: jig_domain_people::Role,
+    /// The current roster, without the client document's line cut.
+    pub members: List<documents::Member>,
+    pub policy: jig_domain_authority::Policy,
+    pub templates: Box<[crate::Template]>,
+    pub charters: List<CharterFacts>,
+    pub models: List<ModelFacts>,
+    pub offer: List<documents::Offered>,
+    pub settings: SettingsWindow,
+    /// Current revision marks of connector settings scoped to this project.
+    pub application_settings: List<(crate::settings::Setting, Option<u32>)>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CharterFacts {
+    pub number: u32,
+    pub name: Option<Box<[u8]>>,
+    pub workspace: jig_domain_contract::parts::WorkspacePolicy,
+    pub agents: bool,
+    /// Policy's leading sentence, in the document text bound.
+    pub instructions: documents::Text,
+    pub model: crate::Model,
+    pub alternatives: Box<[crate::Model]>,
+    pub rest: bool,
+    pub wake: tasks::WakePolicy,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ModelFacts {
+    /// Zero-based configured index, also the offer's model identity.
+    pub index: u8,
+    pub model: crate::Model,
+    pub shown: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct SettingsWindow {
+    pub newest: u32,
+    pub oldest: u32,
+}
+
 /// Refusal facts which reveal no invisible object identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Why {

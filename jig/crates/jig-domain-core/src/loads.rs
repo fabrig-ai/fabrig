@@ -100,6 +100,12 @@ impl Loads {
         self.read_flights.get_mut(&load)
     }
 
+    /// A continued relation load borrows the read's slot, but needs a fresh reply name.
+    pub(crate) fn continue_read(&mut self, load: Token) -> Token {
+        let pending = self.read_flights.remove(&load).expect("continuing read");
+        self.insert_read(pending).expect("continuation owns its slot")
+    }
+
     pub(crate) fn retire(&mut self, load: Token) {
         drop(self.read_flights.remove(&load).expect("one terminal per read load"));
         self.retired_reads = self.retired_reads.checked_add(1).expect("bounded read flights");

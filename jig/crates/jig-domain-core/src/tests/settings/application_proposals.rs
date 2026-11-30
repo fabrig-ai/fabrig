@@ -294,7 +294,7 @@ fn a_partys_settings_proposal_neither_tells_nor_counts_in_task_arrivals() {
         }),
     );
     let [Output::Port(Request::Held(held))] = output.as_ref() else { panic!("one held arrival: {output:?}") };
-    let Peer::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs }) = held else {
+    let Peer::Party(crate::engine::party::Out::NeedArrived { party, project, task, needs, .. }) = held else {
         panic!("arrival: {held:?}")
     };
     assert_eq!((*party, *project, *task, *needs), (1, 1, 7, 1));

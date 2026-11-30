@@ -144,6 +144,7 @@ fn read(core: &Core, limits: &Limits, forge: &forge::Domain, row: TaskLine) -> w
             version: wire::CLIENT_VERSION,
         }])),
         rows: List::from_boxed(Box::new([row])),
+        facts: List::with_capacity(0),
     };
     let super::super::Next::Lines { parts, .. } = super::super::ask(
         &mut memory,

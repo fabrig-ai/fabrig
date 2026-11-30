@@ -124,6 +124,14 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
     let request = match &pending.state {
         State::Asking { public } => {
             let connector = read.owner.checked_sub(1).expect("application owner");
+            let number = project_number(&read).expect("admitted project");
+            let Some(Entry::Ready(project)) = core.public_index.project(number) else {
+                unreachable!("one decision admits the public tasks and their goals")
+            };
+            let mut goals = List::with_capacity(u32::try_from(public.len()).expect("bounded public tasks"));
+            for &task in public {
+                goals.push(project.goal_of(task).expect("admitted task has a goal")).expect("one goal per task");
+            }
             core.judgements.asked(connector, crate::judgements::Subject::Public(id.token()));
             Output::Port(Request::Ask(
                 contract::Connector(connector),
@@ -131,9 +139,10 @@ fn keep(core: &mut Core, reply: ReplyTo, read: PublicRead, mut state: State) -> 
                     reply: ReplyTo::new(id.token()),
                     kind: read.kind,
                     version: read.version,
-                    project: project_number(&read).expect("admitted project"),
+                    project: number,
                     task: read.task,
                     public: public.clone(),
+                    goals: goals.into_boxed(),
                 }),
             ))
         }

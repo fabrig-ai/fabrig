@@ -135,6 +135,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::NotesRefused { owner, why: _ } => {
             forge_route::status_route::notes_refused(domain, env, owner);
         }
+        Out::Read { .. } => unreachable!("application read answers are held"),
         Out::ProjectMade { .. } | Out::Drained | Out::Restarting { .. } | Out::Acted { .. } => {
             unreachable!("application output is held")
         }
@@ -148,6 +149,8 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             keep_period(domain, project, period);
             emit(decision, &env.limits, Delivery::ProjectMade { project });
         }
+        // Pages will consume this in-process terminal (jig/docs/design/domain/engine/peers.md, 1).
+        read @ Out::Read { .. } => drop(read),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {

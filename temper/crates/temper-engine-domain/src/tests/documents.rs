@@ -536,7 +536,8 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
             ),
         );
     }
-    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part }))) = ready.pop() else {
+    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }))) = ready.pop()
+    else {
         panic!("the completed brief asks for the workspace judgement");
     };
     let mut ready = step(

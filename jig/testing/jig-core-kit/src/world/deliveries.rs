@@ -160,6 +160,7 @@ impl World {
             }) => {
                 self.stop_deliveries.push(notice);
             }
+            root::Delivery::EngineApplication(application::Out::Read { .. }) => {}
             root::Delivery::EngineApplication(_) => unreachable!("only held application reports are released"),
             root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => {
                 self.protocol.forget_relay(channel, task, attempt, &name);

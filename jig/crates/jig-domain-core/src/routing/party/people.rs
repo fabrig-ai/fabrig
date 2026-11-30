@@ -174,6 +174,10 @@ pub(crate) fn tag_people_part(
                 Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::NeedArrived {
                     party,
                     project,
+                    project_name: match core.project_name(project) {
+                        Some(name) => Some(Box::from(name)),
+                        None => None,
+                    },
                     task,
                     needs,
                 })))

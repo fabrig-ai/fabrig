@@ -202,7 +202,13 @@ impl Harness {
             core::Request::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
-            core::Request::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
+            core::Request::Held(Peer::Party(core::engine::party::Out::NeedArrived {
+                party,
+                project,
+                task,
+                needs,
+                ..
+            })) => {
                 assert!(self.wires, "a recovery decision follows durable Wires");
                 self.arrivals.push((party, project, task, needs));
             }

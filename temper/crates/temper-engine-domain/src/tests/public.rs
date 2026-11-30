@@ -51,6 +51,7 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
                 project: 1,
                 task: None,
                 public: Box::new([task]),
+                goals: Box::new([task]),
             }),
         ));
         crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);

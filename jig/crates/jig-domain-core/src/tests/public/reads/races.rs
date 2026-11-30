@@ -75,7 +75,7 @@ fn race(revocation: Change) {
             }
             let out = start(&mut core, &limits, 94, read);
             let token = match stage {
-                While::Asking | While::Durable => asking(out, read, &[1, 2]),
+                While::Asking | While::Durable => asking(out, read, &[1, 2], &[1, 1]),
                 While::Board | While::Card => wait(out),
             };
             let answer = PublicApplication { tasks: Box::new([2]), record: Box::new([5]) };
@@ -179,8 +179,8 @@ fn the_pending_table_is_separate_from_authenticated_loads_and_reclaims() {
     let (mut core, limits) = fixture();
     visibility(&mut core, &limits, true);
     let read = PublicRead { owner: 2, ..read(2, None) };
-    let first = asking(start(&mut core, &limits, 98, read), read, &[]);
-    let second = asking(start(&mut core, &limits, 99, read), read, &[]);
+    let first = asking(start(&mut core, &limits, 98, read), read, &[], &[]);
+    let second = asking(start(&mut core, &limits, 99, read), read, &[], &[]);
     assert_eq!(core.public_reads.len(), limits.load_slots);
     assert_eq!(core.loads.reads(), 0);
     outputs(start(&mut core, &limits, 100, read), &[terminal(100, PublicAnswer::Busy)]);
@@ -189,7 +189,7 @@ fn the_pending_table_is_separate_from_authenticated_loads_and_reclaims() {
     for (token, reply) in [(first, 98), (second, 99)] {
         finish(&mut core, &limits, token, reply, PublicAnswer::Unknown, Time::ZERO);
     }
-    let token = asking(start(&mut core, &limits, 101, read), read, &[]);
+    let token = asking(start(&mut core, &limits, 101, read), read, &[], &[]);
     assert_ne!(token, first, "stale connector replies cannot name the new read");
     outputs(
         crate::tests::connector_step(
