@@ -849,6 +849,48 @@ impl World {
         Ok(())
     }
 
+    /// The same time limit as the landing stories' `STEPS` one-millisecond turns.
+    fn landing_patience(&self) -> Time {
+        self.env.now.saturating_add(Duration::from_nanos(TICK.as_nanos().saturating_mul(STEPS)))
+    }
+
+    /// Wait for a landing story on the same grid, without driving a frozen world
+    /// once per millisecond. `try_move_to` still visits retained check bounds.
+    fn landing_tick(&mut self, until: Time) -> bool {
+        let now = self.env.now;
+        if now >= until {
+            return false;
+        }
+        let mut next = now.saturating_add(TICK).min(until);
+        if self.opened
+            && self.funded
+            && !self.absence.enabled
+            && self.account_case.is_none()
+            && self.workload.is_none()
+            && self.workload_faults.is_none()
+            && self.party.quiescent()
+            && self.lanes.iter().all(|lane| {
+                lane.worker_events.is_empty()
+                    && lane.worker_out.is_empty()
+                    && !lane.worker.is_ready()
+                    && lane.process.idle_for_landing_wait()
+            })
+            && self.engine_quiet()
+        {
+            let wake = self
+                .lanes
+                .iter()
+                .filter_map(|lane| lane.worker.next_deadline())
+                .chain(self.root.next_deadline(&self.env))
+                .min()
+                .unwrap_or(until);
+            let ticks = wake.saturating_since(now).as_nanos().div_ceil(TICK.as_nanos()).max(1);
+            next = now.saturating_add(Duration::from_nanos(ticks.saturating_mul(TICK.as_nanos()))).min(until);
+        }
+        self.try_move_to(next).and_then(|()| self.tick_at_now()).unwrap_or_else(|finding| panic!("{finding}"));
+        true
+    }
+
     /// Jump controlled time through the engine's retained bounds.
     pub fn jump(&mut self, duration: Duration) {
         self.try_move_to(self.env.now.saturating_add(duration)).unwrap_or_else(|finding| panic!("{finding}"));
@@ -2260,12 +2302,8 @@ impl World {
         self.assert_producer_history(second, goal, third);
         self.assert_producer_file(third, b"third.txt", b"third delivery\n");
         let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(4)));
-        for _ in 0..10000 {
-            if self.store.rows.contains_key(&key) {
-                break;
-            }
-            self.tick();
-        }
+        let until = self.landing_patience();
+        while !self.store.rows.contains_key(&key) && self.landing_tick(until) {}
         let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
             self.store.rows.get(&key)
         else {
@@ -2286,8 +2324,8 @@ impl World {
     }
 
     fn until_producer_answer(&mut self, after: u64) {
-        for _ in 0..10000 {
-            self.tick();
+        let until = self.landing_patience();
+        while self.landing_tick(until) {
             if self.lanes[0]
                 .assignment
                 .as_ref()
