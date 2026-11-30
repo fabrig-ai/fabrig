@@ -2,7 +2,6 @@
 
 2026-11-30. Where the tree's code lags or departs from [forgejo.md](forgejo.md).
 
-- **Not yet:** 1: `commit-tree` requires `"parent"`, so no root commit crosses the git route (`skein-fake-forge-http/src/git/read.rs`) [in flight: change 26772].
 - **Not yet:** 1: the Forgejo layer closes or reopens a merged pull
   request as its domain does, `201`, where Forgejo answers `412`
   (`skein-fake-forge-forgejo/src/server.rs`, `decoded`) [in flight:
