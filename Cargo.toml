@@ -200,6 +200,7 @@ members = [
     "jig/crates/jig-client-shell-web",
     "jig/tests/client-protocol",
     "jig/testing/jig-client-test-records",
+    "jig/testing/jig-client-test-values",
     "jig/crates/jig-protocol-engine-clients",
     "jig/crates/jig-protocol-engine-clients-codec",
     "jig/crates/jig-protocol-engine-clients-http",
@@ -781,6 +782,7 @@ temper-client-shell-cli = { path = "temper/crates/temper-client-shell-cli" }
 temper-client-redaction = { path = "temper/crates/temper-client-redaction" }
 temper-client-shell-web = { path = "temper/crates/temper-client-shell-web" }
 jig-client-test-records = { path = "jig/testing/jig-client-test-records" }
+jig-client-test-values = { path = "jig/testing/jig-client-test-values" }
 jig-client-shell-native = { path = "jig/crates/jig-client-shell-native" }
 temper-client-view = { path = "temper/crates/temper-client-view" }
 temper-client-view-words = { path = "temper/crates/temper-client-view-words" }

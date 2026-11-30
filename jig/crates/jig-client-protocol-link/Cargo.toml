@@ -20,4 +20,5 @@ skein-codegen.workspace = true
 skein-rows.workspace = true
 skein-ui-web.workspace = true
 jig-client-test-records = {path = "../../testing/jig-client-test-records"}
+jig-client-test-values.workspace = true
 smith-transcript.workspace = true

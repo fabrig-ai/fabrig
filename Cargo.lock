@@ -1027,6 +1027,7 @@ dependencies = [
  "jig-client-domain",
  "jig-client-protocol-wire",
  "jig-client-test-records",
+ "jig-client-test-values",
  "jig-protocol-transcript",
  "skein-codec",
  "skein-codegen",
@@ -1207,6 +1208,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jig-client-test-values"
+version = "0.0.0"
+dependencies = [
+ "jig-client-protocol-wire",
+ "skein-codegen",
+]
+
+[[package]]
 name = "jig-client-test-view"
 version = "0.0.0"
 dependencies = [
@@ -1268,6 +1277,7 @@ dependencies = [
  "jig-client-test-domain",
  "jig-client-test-protocol-wire",
  "jig-client-test-records",
+ "jig-client-test-values",
  "jig-client-view-codec",
  "jig-ops-client-protocol-wire",
  "jig-protocol-accounts",
@@ -1348,6 +1358,7 @@ dependencies = [
  "jig-client-scripted-engine",
  "jig-client-test-domain",
  "jig-client-test-records",
+ "jig-client-test-values",
  "jig-conformance",
  "jig-core-kit",
  "jig-domain-accounts",
@@ -1372,7 +1383,6 @@ dependencies = [
  "jig-test-store-files",
  "jig-test-system",
  "sha2",
- "skein-codegen",
  "skein-fork",
  "skein-lib",
  "skein-world",

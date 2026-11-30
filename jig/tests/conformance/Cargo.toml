@@ -57,7 +57,6 @@ disallowed_macros = "deny"
 disallowed_methods = "deny"
 
 [dev-dependencies]
-skein-codegen.workspace = true
 tempfile.workspace = true
 jig-client-scripted-engine.workspace = true
 jig-client.workspace = true
@@ -69,4 +68,5 @@ jig-client-domain.workspace = true
 jig-client-protocol-wire.workspace = true
 jig-client-protocol-link.workspace = true
 jig-client-test-records = { path = "../../testing/jig-client-test-records" }
+jig-client-test-values.workspace = true
 jig-client-kit.workspace = true

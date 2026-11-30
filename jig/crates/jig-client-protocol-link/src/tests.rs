@@ -4,6 +4,7 @@ use jig_client_domain::contract as c;
 use jig_client_domain::{Answered, Ask, Family, Readable, Readout, Watchable};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
+use jig_client_test_values as client_values;
 use skein_lib::{Queue, Reader, RequestEnvelope, Time, Token};
 mod asked_link;
 mod attempts;
@@ -118,8 +119,4 @@ mod encoders;
 
 mod approval;
 
-#[path = "../../../tests/client-values.rs"]
-#[expect(clippy::disallowed_types, reason = "fixed-rule test values use ordinary Rust under jig/tests/clippy.toml")]
-#[expect(clippy::disallowed_methods, reason = "fixed-rule test values use ordinary Rust under jig/tests/clippy.toml")]
-mod client_values;
 mod provider_settings;
