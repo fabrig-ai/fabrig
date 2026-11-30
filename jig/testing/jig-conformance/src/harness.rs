@@ -32,50 +32,13 @@ pub trait Durable: Sized {
     fn holding(&self) -> bool;
 
     /// Whether a generation is pending as the store opens.
-    fn pending(&self) -> bool {
-        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
-    }
+    fn pending(&self) -> bool;
     /// Carry a released engine load or switch to the store.
-    fn ask(&mut self, _: store::Out) {
-        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
-    }
+    fn ask(&mut self, out: store::Out);
     /// The store's ready engine answers, in order.
-    fn answers(&mut self) -> Vec<store::In> {
-        panic!("{} does not play the conformance store port", std::any::type_name::<Self>())
-    }
+    fn answers(&mut self) -> Vec<store::In>;
     /// The store's core rows, pending writes and connector evidence.
-    fn view(&self, _rows: bool) -> core::Store<'_> {
-        panic!("{} does not project conformance store evidence", std::any::type_name::<Self>())
-    }
-}
-
-impl<K: Ord + Clone + Debug, R: Clone + Debug> Durable for jig_fake_store::Store<K, R> {
-    type Write = jig_fake_store::Write<K, R>;
-    fn submit(&mut self, number: u64, writes: Box<[Self::Write]>, delay: u32) {
-        Self::submit(self, number, writes, delay);
-    }
-    fn tick(&mut self, hold: bool) -> Result<Option<u64>, u64> {
-        Self::tick(self, hold)
-    }
-    fn release_held(&mut self) -> Option<u64> {
-        Self::release_held(self)
-    }
-    fn crash(&mut self, _: u64) -> Result<(), String> {
-        Self::crash(self);
-        Ok(())
-    }
-    fn fork(&self) -> Result<Self, String> {
-        Ok(self.clone())
-    }
-    fn applied(&self) -> u64 {
-        self.applied
-    }
-    fn idle(&self) -> bool {
-        self.pending.is_empty() && !self.loading()
-    }
-    fn holding(&self) -> bool {
-        !self.held.is_empty()
-    }
+    fn view(&self, rows: bool) -> core::Store<'_>;
 }
 
 /// Simulated time supplied to every application and fake.

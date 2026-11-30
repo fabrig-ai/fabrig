@@ -2,7 +2,6 @@
 //! (`domain/testing.md`, 5–6, and `domain/testing-fakes.md`, 1).
 #![forbid(unsafe_code)]
 pub mod harness;
-pub mod legacy;
 pub mod peers;
 pub mod referee;
 pub mod store_check;

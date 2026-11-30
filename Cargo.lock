@@ -1357,7 +1357,6 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-fake-parties",
- "jig-fake-store",
  "jig-fake-workers",
  "jig-protocol-tools",
  "skein-checks",

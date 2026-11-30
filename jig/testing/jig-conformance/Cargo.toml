@@ -19,7 +19,6 @@ jig-domain-tasks.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-link.workspace = true
 jig-domain-notes.workspace = true
-jig-fake-store.workspace = true
 jig-fake-workers.workspace = true
 jig-fake-parties.workspace = true
 jig-protocol-tools.workspace = true
