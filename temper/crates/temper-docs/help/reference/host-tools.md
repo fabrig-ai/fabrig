@@ -12,12 +12,12 @@ File, pull-file and compare replies fit min(core.call_answer_bytes minus tool na
 
 ## finding
 
-File, hand, route, backlog or drop a finding; repair: numbers words; blame: number [commit] why; list: [state] [mine]; show: number.
+File, triage, repair or read findings. More: escalate and repair's answered; read_docs search "finding" on host-tools.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `file|hand|route|backlog|drop|repair|blame|list|show`; required. The act.
+- `act`: one of `file|hand|route|backlog|drop|repair|blame|escalate|list|show`; required. The act.
 - `kind`: one of `qa|flake|red|review|feedback`. Finding kind.
 - `severity`: one of `low|medium|high`. Severity.
 - `area`: text. Area name.
@@ -25,8 +25,16 @@ Offered where the run's charter names the delegate family and its authority hold
 - `body`: text. Finding body.
 - `number`: integer. Finding number.
 - `why`: text. Why hand it or move blame: one line of 1 to 200 UTF-8 bytes.
-- `numbers`: array. Repair's 1 to 16 distinct finding numbers, oldest first as given.
+- `numbers`: array. For repair and escalate: 1 to 16 distinct finding numbers, oldest first.
 - `words`: text. Repair's words: 1 to 4,096 UTF-8 bytes.
+- `answered`: integer >=1. Optional for repair: the answered escalation number.
+- `question`: text. Required for escalate: one line of 1 to 400 UTF-8 bytes.
+- `choices`: array. Required for escalate: 2 to 6 choices, each one line of 1 to 120 UTF-8 bytes. Put the recommended choice first.
+- `context`: text. Optional for escalate: 1 to 4,096 UTF-8 bytes; no line starts with Saw:, Choice:, Findings: or Group: plus a space.
+- `noun`: text. Required for escalate: the group noun, one line of 1 to 64 UTF-8 bytes.
+- `phrase`: text. Optional for escalate: the group phrase, one line of 1 to 180 UTF-8 bytes.
+- `repair`: integer [0, 5]. Optional for escalate: zero-based index of the choice that starts a repair.
+- `because`: one of `class|decision`. Required for escalate: class if repair was refused by project classes; decision if asking for a person's judgment.
 - `commit`: text. Blame's landing: 40 or 64 lowercase hex digits; omit for none.
 - `goal`: integer. Goal task.
 - `reason`: text. Why drop it.

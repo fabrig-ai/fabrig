@@ -159,6 +159,22 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
                 act: f::Triage::Blame(f::BlameAct { landing: None, why: b"no landing".as_slice().into() }),
             },
         ),
+        (
+            r#"{"act":"escalate","numbers":[3],"question":"Fix it?","choices":["Fix","Wait"],"noun":"flake","because":"decision"}"#,
+            Call::Triage {
+                number: 3,
+                act: f::Triage::Escalate(f::EscalateAct {
+                    more: Box::default(),
+                    question: b"Fix it?".as_slice().into(),
+                    choices: Box::new([b"Fix".as_slice().into(), b"Wait".as_slice().into()]),
+                    context: Box::default(),
+                    noun: b"flake".as_slice().into(),
+                    phrase: Box::default(),
+                    repair: None,
+                    because: f::Because::Decision,
+                }),
+            },
+        ),
         (r#"{"act":"list"}"#, Call::List { state: None, mine: false }),
         (r#"{"act":"show","number":12}"#, Call::Show { number: 12 }),
         (r#"{"act":"list","state":"new","mine":true}"#, Call::List { state: Some(f::FindingState::New), mine: true }),
@@ -172,6 +188,10 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         (r#"{"act":"route","number":12}"#, Problem::Missing(b"goal")),
         (r#"{"act":"backlog","number":0}"#, Problem::Range(b"number")),
         (r#"{"act":"drop","number":12,"reason":false}"#, Problem::Type(b"reason")),
+        (
+            r#"{"act":"escalate","numbers":[3],"question":"Fix it?","choices":false,"noun":"flake","because":"decision"}"#,
+            Problem::Type(b"choices"),
+        ),
         (r#"{"act":"list","mine":1}"#, Problem::Type(b"mine")),
         (r#"{"act":"show","number":4294967296}"#, Problem::Range(b"number")),
         (r#"{"act":"show","number":12,"project":3}"#, Problem::Range(b"finding: member does not belong to this act")),
@@ -196,9 +216,13 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             );
         }
     }
+    finding_forms();
+}
+
+fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 9);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 10);
     for field in [
         b"kind".as_slice(),
         b"severity",
@@ -216,6 +240,14 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         b"commit",
     ] {
         assert!(properties.field(field).unwrap().is_some());
+    }
+    let whole = crate::json::parse(crate::finding::SPEC.whole()).unwrap();
+    let whole_properties = whole.required(b"properties").unwrap();
+    for field in
+        [b"answered".as_slice(), b"question", b"choices", b"context", b"noun", b"phrase", b"repair", b"because"]
+    {
+        assert!(properties.field(field).unwrap().is_none());
+        assert!(whole_properties.field(field).unwrap().is_some());
     }
 }
 fn write(result: Result<f::FindingDone, f::FindingRefusal>) -> engine::CallAnswer {
