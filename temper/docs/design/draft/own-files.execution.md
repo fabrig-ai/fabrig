@@ -13,7 +13,7 @@ The goals that carry [own-files.md](own-files.md) into the design and the code, 
 | O3, temper's files with their owners: help pages and the reference example into temper-docs; story A's recording into temper-playground; the exports of 3.3; the journeys tests run the binary, the wrappers go; temper-box-machine reads its own manifest | 3.2, 3.3, 3.6, 3.7 | none | done |
 | O4, hearth's goldens: render-world's goldens and the shared test repository into `hearth-test-render`, or exported, the builder world depending on them | 3.2 | none | done |
 | O5, the CLI references beside their tables, in every tree, temper-qa-tool's among them, and `cli.md`, section 8, with them; `common-env.md` as the draft's open question settles ([own-files.md](own-files.md), section 10) | 3.5 | none | done |
-| O6, the lists: `always.txt` deleted; the entries of `read-by-tests.txt` and `fixture-readers.toml` its lines needed go; `.config/gate/README.md` and `tools/pre-pr/design.md`, 3, with them | 6 | O1 to O5 | not started |
+| O6, the lists: `always.txt` deleted; the entries of `read-by-tests.txt` and `fixture-readers.toml` its lines needed go; `.config/gate/README.md` and `tools/pre-pr/design.md`, 3, with them | 6 | O1 to O5 | done |
 
 ### 1.2 The second milestone: every other read
 

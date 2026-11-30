@@ -8,6 +8,8 @@ use jig_protocol_config as config;
 const CHARTER: u32 = 11;
 const SHORT: u64 = 2_047;
 const ENOUGH: u64 = 2_048;
+#[path = "fabrig_overlay.rs"]
+mod fabrig_overlay;
 #[path = "wake_pins.rs"]
 mod wake_pins;
 
