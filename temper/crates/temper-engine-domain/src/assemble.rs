@@ -18,7 +18,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
     let core::Claimed { task, attempt, workspace, run, .. } = claimed;
     let (workspace, workstream) = take_workspace(domain, task, &workspace);
     match run {
-        core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version } => {
+        core::ClaimedRun::Agent { mut assignment, saved, unrendered, kinds, version, .. } => {
             let transcript_bytes = crate::budget::transcript_bytes(&assignment.transcript, &assignment.parts);
             domain.hold_bytes(transcript_bytes);
             let answered = call_records(domain, &assignment.answered, unrendered);

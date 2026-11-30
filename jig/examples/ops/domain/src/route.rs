@@ -281,7 +281,8 @@ pub(crate) fn engine_out(
                 unreachable!("engine port output mark")
             }
             core::Request::Held(Peer::Resume(resume)) => child(decision, Released::Resume(resume)),
-            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline, .. })) => {
+            core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Call { owner, to, key, deadline, .. }))
+            | core::Request::AskDecided(_, jig::requests::Ask::Call { owner, to, key, deadline, .. }, _) => {
                 let (tool, body) = domain.staged_calls.remove(&owner).expect("the engine takes up one staged call");
                 if domain.stopping || domain.settling {
                     work.push(Work::Engine(core::Event::Hosting(Hosting::Answered { to, answer: None })));
@@ -296,6 +297,7 @@ pub(crate) fn engine_out(
                     }
                 }
             }
+            core::Request::AskDecided(..) => unreachable!("typed parts accompany call asks"),
             core::Request::Ask(_, jig::Ask::Requests(jig::requests::Ask::Drop { owner }))
                 if domain.staged_calls.remove(&owner).is_some() => {}
             core::Request::Ask(number, ask) => match jig_ops_domain_connectors::connector(number.0) {
@@ -322,6 +324,7 @@ fn hosting_held(decision: &mut Decision<Write, Output>, value: Assemble) {
         | Assemble::Effect { .. }
         | Assemble::CharterRoom { .. }
         | Assemble::Refused { .. }
+        | Assemble::LoadedNote { .. }
         | Assemble::NoteBusy { .. } => unreachable!("host output is now"),
     }
 }
@@ -336,6 +339,7 @@ fn hosting_now(domain: &mut Domain, value: Assemble) {
         | Assemble::CharterRoom { .. } => {
             now(domain, Output::Assemble(value));
         }
+        Assemble::LoadedNote { .. } => unreachable!("this root does not check loaded notes"),
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("host output is held"),
     }
 }

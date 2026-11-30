@@ -241,7 +241,9 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
                 assert!(feed.closing);
                 feeds += 1;
             }
-            other @ (Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            other @ (Output::Port(
+                Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+            )
             | Output::Host(_)) => {
                 panic!("feed decision: {other:?}")
             }
@@ -263,7 +265,9 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
                 contract::Connector(1),
                 contract::Ask::Projections(contract::projections::Ask::Forget { goal: 1 }),
             )) => {}
-            other @ (Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            other @ (Output::Port(
+                Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+            )
             | Output::Host(_)) => {
                 panic!("last settlement: {other:?}")
             }

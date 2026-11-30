@@ -48,6 +48,7 @@ fn sign_in(core: &mut Core, limits: &Limits, party: u8) -> (u64, Box<[Record]>) 
                     | Write::DropTranscript { .. },
                 )
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Now(_),
             )
             | Output::Host(_) => {}
@@ -408,7 +409,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Output::Port(Request::Write(_)) => panic!("Whose writes nothing"),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert_eq!(replies, 1);
@@ -429,7 +430,7 @@ fn whose_routes_a_read_and_its_whole_reply_and_refuses_it_while_stopping() {
                 }
             }
             Output::Port(Request::Write(_)) => panic!("Whose writes nothing while stopping"),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(answered);

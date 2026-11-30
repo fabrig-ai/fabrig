@@ -89,7 +89,8 @@ fn goal_rows(mut part: Part) -> Part {
             }
         }
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Waits(_)
@@ -229,7 +230,8 @@ fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
     let page = match part? {
         Part::Jig(Answer::Page(page)) => page,
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -283,6 +285,7 @@ fn refused(part: &Part) -> Option<SeeNotRead> {
         Part::Jig(Answer::None(Why::Busy)) => Some(SeeNotRead::Busy),
         Part::Jig(
             Answer::None(Why::Gone | Why::TooLarge { .. } | Why::TooLinked { .. } | Why::Malformed | Why::SignedOut)
+            | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
@@ -334,7 +337,8 @@ fn tracked(part: &Part) -> bool {
             | core::reads::EndedValue::WithheldTurn(_) => false,
         },
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -406,7 +410,8 @@ fn forge(part: Option<Part>) -> Option<Box<forge::Document>> {
         Part::Forge(document) => document,
         Part::Jig(Answer::None(_)) => None,
         Part::Jig(
-            Answer::RelatedTaskText(_)
+            Answer::RunText(_)
+            | Answer::RelatedTaskText(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)

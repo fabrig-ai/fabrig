@@ -148,7 +148,11 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
             core::Request::Held(Peer::Host(..)) | core::Request::Now(Peer::Host(..)) => {
                 panic!("host reply before durability: {output:?}")
             }
-            core::Request::Write(_) | core::Request::Ask(..) | core::Request::Held(_) | core::Request::Now(_) => {}
+            core::Request::Write(_)
+            | core::Request::Ask(..)
+            | core::Request::AskDecided(..)
+            | core::Request::Held(_)
+            | core::Request::Now(_) => {}
         }
     }
     resume.expect("the host acknowledgement is held")

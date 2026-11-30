@@ -259,7 +259,14 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         jig_domain_fleet::HostKind::Engine => jig_domain_fleet::Kinds::Engine,
         jig_domain_fleet::HostKind::Worker => jig_domain_fleet::Kinds::Workers,
     };
-    let run = ClaimedRun::Agent { assignment, saved: context.saved, unrendered: Box::new([]), kinds, version };
+    let run = ClaimedRun::Agent {
+        assignment,
+        saved: context.saved,
+        settled_parts: Box::new([]),
+        unrendered: Box::new([]),
+        kinds,
+        version,
+    };
     let pending = super::claim::Pending::new(attempt, offered, session_end, fresh, run).with_sources(claim_sources);
     super::claim::begin(core, env, work, task, pending)
 }

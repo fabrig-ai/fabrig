@@ -76,7 +76,7 @@ fn person_refusal(mut out: Queue<Output>, which: people::LimitKind) {
                     assert!(reply.replace(value).is_none(), "one terminal answer");
                 }
             }
-            Output::Port(Request::Ask(..)) => panic!("a refusal asks no connector"),
+            Output::Port(Request::Ask(..) | Request::AskDecided(..)) => panic!("a refusal asks no connector"),
             Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(_))))) => {
                 panic!("a refusal makes no task")
             }
@@ -287,7 +287,8 @@ fn a_project_deleted_while_its_connectors_answer_refuses_the_batch() {
                 Output::Port(Request::Write(Write::Save(Record::Tasks(
                     tasks::Stored::Live(_) | tasks::Stored::Ledger(_) | tasks::Stored::PersonProposal(_),
                 )))) => panic!("a refused creation makes no task, funding or proposal"),
-                Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {}
+                Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..) | Request::AskDecided(..))
+                | Output::Host(_) => {}
             }
         }
         assert_eq!(reply, Some(people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))));

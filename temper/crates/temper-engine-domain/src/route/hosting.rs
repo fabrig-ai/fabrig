@@ -25,6 +25,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Assemble::Read { .. }
         | Assemble::Effect { .. }
         | Assemble::CharterRoom { .. }
+        | Assemble::LoadedNote { .. }
         | Assemble::NoteBusy { .. } => unreachable!("immediate host assembly"),
     }
 }
@@ -80,6 +81,7 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             super::settings_parts::restored(domain, task, attempt, tools);
         }
         Assemble::ProofDropped { task, attempt } => super::settings_parts::dropped(domain, task, attempt),
+        Assemble::LoadedNote { .. } => unreachable!("no loaded note check was requested"),
         Assemble::Claimed(_) | Assemble::Answer { .. } => unreachable!("held host assembly"),
     }
 }

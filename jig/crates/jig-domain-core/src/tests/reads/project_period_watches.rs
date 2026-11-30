@@ -81,7 +81,8 @@ fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
             Output::Port(Request::Write(_)) => return true,
-            Output::Port(Request::Held(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {}
+            Output::Port(Request::Held(_) | Request::Now(_) | Request::Ask(..) | Request::AskDecided(..))
+            | Output::Host(_) => {}
         }
     }
     false
@@ -151,7 +152,8 @@ fn held_project_read(core: &mut Core, limits: &Limits) -> (Project, Peer) {
                 assert!(answer.is_none(), "one held answer per read");
                 answer = Some((project.as_ref().clone(), held));
             }
-            Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {
+            Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..) | Request::AskDecided(..))
+            | Output::Host(_) => {
                 panic!("read decides nothing")
             }
         }
@@ -239,7 +241,7 @@ fn a_cross_project_period_holds_the_frame_signal_and_project_reread_until_durabi
             }
             Output::Port(Request::Held(held)) => decision.push_held(held),
             Output::Port(Request::Now(_)) => {}
-            Output::Port(Request::Ask(..)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::AskDecided(..)) | Output::Host(_) => {
                 panic!("no connector or recurring work in this fixture")
             }
         }

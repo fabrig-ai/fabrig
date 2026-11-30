@@ -124,7 +124,8 @@ pub fn document(
             | reads::EndedValue::PersonTask { .. }
             | reads::EndedValue::Reply(_) => w::ReadValue::Ended(Box::new(ended(value, models, limits)?)),
         },
-        reads::Answer::RelatedTaskText(_)
+        reads::Answer::RunText(_)
+        | reads::Answer::RelatedTaskText(_)
         | reads::Answer::Recalled { .. }
         | reads::Answer::Setting(_)
         | reads::Answer::Revision(_)

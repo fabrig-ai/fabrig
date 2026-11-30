@@ -109,7 +109,8 @@ fn from_store(
             };
             Ok(Document::Task(document))
         }
-        Answer::RelatedTaskText(_)
+        Answer::RunText(_)
+        | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Setting(_)
         | Answer::Revision(_)

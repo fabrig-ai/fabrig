@@ -505,7 +505,7 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
         match output {
             Request::Write(write) => decision.push_write(write),
             Request::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
-            Request::Ask(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}
+            Request::Ask(..) | Request::AskDecided(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}
             Request::Now(_)
             | Request::Held(
                 Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..) | Peer::Hosting(_),

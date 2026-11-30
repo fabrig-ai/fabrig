@@ -124,3 +124,64 @@ fn run_position_admission_keeps_signin_visibility_and_watch_bounds() {
     let full = resumed(&mut core, &limits, 31, None, 0);
     assert_watch_refusal(&full[0], WatchRefusal::Busy);
 }
+
+fn read_run_text(engine: &mut Engine, limits: &Limits) -> crate::reads::Answer {
+    use crate::engine::{Event, application, party};
+    use crate::reads::{Read, Reader};
+    const REPLY: Token = Token::new(60);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
+    let mut out = Queue::uncapped();
+    crate::engine::step(
+        engine,
+        &env,
+        Event::Party(party::In::Read {
+            reader: Reader::Application { reply: ReplyTo::new(REPLY), party: 1 },
+            read: Read::RunText { task: 1 },
+        }),
+        &mut out,
+    );
+    let Some(Request::Held(Peer::Application(application::Out::Read { reply, answer, facts: None }))) = out.pop()
+    else {
+        panic!("one held read, without a watch or a store load: {out:?}");
+    };
+    assert_eq!(reply.into_token(), REPLY);
+    assert!(out.is_empty());
+    *answer
+}
+
+#[test]
+fn a_partys_run_text_read_names_retained_changes_without_a_watcher() {
+    use crate::reads::Answer;
+    let (core, limits) = watch_core();
+    let mut engine = Engine::from_core(core);
+    assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(None));
+
+    run_text_outputs(&mut engine.core, &limits, 7, 1, 0, b"first");
+    assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(Some((7, 1))));
+
+    engine.core.proofs.get_mut(&1).expect("claimed test run").attempt = 8;
+    run_text_outputs(&mut engine.core, &limits, 8, 1, 0, b"next");
+    assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(Some((8, 2))));
+
+    run_text_outputs(&mut engine.core, &limits, 8, 1, 4, b" piece");
+    assert_eq!(read_run_text(&mut engine, &limits), Answer::RunText(Some((8, 3))));
+}
+
+#[test]
+fn a_partys_run_text_read_refuses_a_task_outside_its_visibility() {
+    use crate::reads::{Answer, Why};
+    let (mut core, limits) = watch_core();
+    let text = Token::new(1);
+    run_text_outputs(&mut core, &limits, 7, 1, 0, b"live");
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.people };
+    people::step(
+        &mut core.people,
+        &env,
+        people::Event::Roles { project: 1, holdings: Box::new([]) },
+        &mut Queue::uncapped(),
+    );
+    assert_eq!(views::retained_attempt(&core.views, text), Some(7), "text is still retained");
+    assert!(core.people.identity(1).is_some(), "the reader is a known party");
+    let mut engine = Engine::from_core(core);
+    assert_eq!(read_run_text(&mut engine, &limits), Answer::None(Why::Unknown));
+}

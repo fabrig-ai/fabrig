@@ -179,7 +179,8 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
                 let Peer::Account(_) = now else { panic!("account startup output") };
             }
 
-            Output::Port(Request::Ask(..) | Request::Held(_) | Request::Write(_)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Write(_))
+            | Output::Host(_) => {
                 panic!("only the held connector ask and account startup leave")
             }
         }

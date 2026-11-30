@@ -126,7 +126,7 @@ fn raw_writers_refuse_unknown_people_before_any_child_changes() {
                         }
                     }
                     Output::Port(Request::Write(write)) => writes.push(write),
-                    Output::Port(Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {}
+                    Output::Port(Request::Held(_) | Request::Ask(..) | Request::AskDecided(..)) | Output::Host(_) => {}
                 }
             }
             if named == PERSON {

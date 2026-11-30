@@ -101,9 +101,10 @@ fn public_write(row: &Output, public: bool) -> bool {
         Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Public(project))))) => {
             !public && *project == 1
         }
-        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
-            false
-        }
+        Output::Port(
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+        )
+        | Output::Host(_) => false,
     }
 }
 

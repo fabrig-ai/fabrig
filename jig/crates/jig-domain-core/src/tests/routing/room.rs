@@ -61,7 +61,9 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
                 assert_eq!(tasks::freeing_count(&problem), Some(tasks::LiveRoom::Deployment));
                 refused = refused.checked_add(1).unwrap();
             }
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            Output::Port(
+                Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+            )
             | Output::Host(_) => {}
         }
     }

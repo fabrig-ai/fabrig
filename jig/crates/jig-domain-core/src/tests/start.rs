@@ -665,7 +665,10 @@ pub(super) fn worker_table(request: &Output) {
     match request {
         Output::Port(Request::Now(now))
             if let Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)) = *now => {}
-        Output::Port(Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {
+        Output::Port(
+            Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..) | Request::AskDecided(..),
+        )
+        | Output::Host(_) => {
             panic!("only startup settings tables precede the startup commit: {request:?}")
         }
     }
@@ -684,7 +687,8 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<O
                             | application::Out::Providers(_),
                         )),
                     ) => {}
-                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::Held(_)) | Output::Host(_) => {
+                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_))
+                    | Output::Host(_) => {
                         panic!("seed commit contains only writes and startup snapshots")
                     }
                 }

@@ -5,13 +5,14 @@ mod admission;
 use crate::engine::host::Assemble;
 use crate::engine::{
     Engine, Peer, Request, core_event,
-    host::{Call, Channel, Decoded, Down, RelaySource},
+    host::{Call, Channel, Decoded, Down, LoadedNote, RelaySource},
 };
 use crate::reads::Reader;
 use crate::{CallKey, CallPart, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
+use jig_domain_notes as notes;
 use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
 
 #[expect(clippy::too_many_lines, reason = "each decoded route shares one fleet, proof and record fence")]
@@ -109,7 +110,8 @@ pub(in crate::engine) fn call(
                 answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             };
-            let disposition = disposition(core, key, recorded);
+            let part = if recorded { core.call_parts.get(&key) } else { None };
+            let disposition = disposition(part);
             if disposition == requests::Disposition::Fresh {
                 if core.settling && !recorded {
                     drop_owner(connector, owner, out);
@@ -130,10 +132,16 @@ pub(in crate::engine) fn call(
             }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
             let named_tasks = crate::request_context::read(core, &named_tasks);
-            out.push(Request::Ask(
-                connector,
-                Ask::Requests(requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks }),
-            ));
+            let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks };
+            out.push(match disposition {
+                requests::Disposition::Decided => {
+                    let part = core.call_parts.get(&key).expect("decided call has a retained part");
+                    Request::AskDecided(connector, ask, Box::new(part.clone()))
+                }
+                requests::Disposition::Fresh | requests::Disposition::Effect { .. } => {
+                    Request::Ask(connector, Ask::Requests(ask))
+                }
+            });
         }
         Decoded::Answered(_) => unreachable!("an answer given at decode returned at the fleet fence"),
     }
@@ -159,23 +167,17 @@ fn drop_owner(connector: Connector, owner: Token, out: &mut Queue<Request>) {
     out.push(Request::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
 }
 
-fn disposition(core: &Core, key: CallKey, recorded: bool) -> requests::Disposition {
-    if !recorded {
-        return requests::Disposition::Fresh;
+fn disposition(part: Option<&CallPart>) -> requests::Disposition {
+    let Some(part) = part else { return requests::Disposition::Fresh };
+    if let CallPart::Effect { connector, entry, deadline, outcome } = part {
+        return requests::Disposition::Effect {
+            connector: *connector,
+            entry: *entry,
+            deadline: *deadline,
+            outcome: *outcome,
+        };
     }
-    if let Some(part) = core.call_parts.get(&key) {
-        if let CallPart::Effect { connector, entry, deadline, outcome } = part {
-            return requests::Disposition::Effect {
-                connector: *connector,
-                entry: *entry,
-                deadline: *deadline,
-                outcome: *outcome,
-            };
-        }
-        requests::Disposition::Decided
-    } else {
-        requests::Disposition::Fresh
-    }
+    requests::Disposition::Decided
 }
 
 fn recorded_read(read: &crate::reads::Read) -> bool {
@@ -234,6 +236,27 @@ pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<S
         let peer = Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source });
         out.push(if writes { Request::Held(peer) } else { Request::Now(peer) });
     }
+}
+
+pub(in crate::engine) fn recall_loaded_note(
+    core: &Core,
+    limits: &Limits,
+    (task, attempt): (u64, u64),
+    name: u64,
+    revision: u32,
+    entry: Option<Box<notes::Entry>>,
+) -> LoadedNote {
+    if !core.current_proof(task, attempt) {
+        return LoadedNote::Inaccessible;
+    }
+    let Some(entry) = entry else { return LoadedNote::Missing };
+    if entry.name != name || !notes::valid_entry(&entry, &limits.notes) || !core.note_readable(task, &entry.scope) {
+        return LoadedNote::Inaccessible;
+    }
+    if entry.revision != revision {
+        return LoadedNote::Moved { revision: entry.revision };
+    }
+    LoadedNote::Entry(entry)
 }
 
 fn relay_source(core: &Core, channel: Channel, run: Token, attempt: Token) -> RelaySource {

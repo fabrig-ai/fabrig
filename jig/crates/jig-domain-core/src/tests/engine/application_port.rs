@@ -117,7 +117,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
             Request::Held(Peer::Application(_)) | Request::Now(Peer::Application(_)) => {
                 panic!("period changes funding, not projects: {output:?}");
             }
-            Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     assert!(renewed, "the new period and its next boundary are written: {out:?}");

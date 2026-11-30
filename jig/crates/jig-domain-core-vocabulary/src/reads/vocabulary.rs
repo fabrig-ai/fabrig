@@ -173,6 +173,10 @@ pub enum RunReadKind {
     reason = "the read carries two independent inline owner cursors, priced in the read bounds"
 )]
 pub enum Read {
+    /// Retained live text's position, read only by an application for a party.
+    RunText {
+        task: u64,
+    },
     /// A run's related task, with the room its application gives the answer.
     RelatedTaskText {
         task: u64,
@@ -549,6 +553,8 @@ pub enum EndedGroup {
 /// Exactly one terminal, held until its preceding decisions are durable.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
+    /// Retained live text's (attempt, revision), absent if no text is retained.
+    RunText(Option<(u64, u64)>),
     /// A run's source text with lifecycle and relationship facts.
     RelatedTaskText(Box<Result<super::run_task::TaskRead, tasks::Refusal>>),
     /// A run's bounded page of recalled entries, kept in its call record.

@@ -281,6 +281,7 @@ fn the_planned_attempt_and_ordered_workspace_reach_the_agent_claim() {
         tool: b"read".as_slice().into(),
         answer: SettledAnswer::Host { error: false, body: b"earlier answer".as_slice().into() },
     };
+    engine.core.call_parts.insert(key, CallPart::Unavailable).unwrap();
     engine.core.call_settled.insert(key, call.clone()).unwrap();
     assert!(judged(&mut engine, &env, 2, attempt, SECOND_WORKSPACE, true).is_empty(), "all claims must answer");
     let out = judged(&mut engine, &env, 1, attempt, FIRST_WORKSPACE, true);
@@ -562,6 +563,36 @@ fn a_replacement_claim_keeps_a_call_decision_without_a_rendered_answer() {
     let ClaimedRun::Agent { assignment, unrendered, .. } = &run.run else { panic!("agent") };
     assert!(assignment.answered.is_empty(), "no host-rendered answer is durable yet");
     assert_eq!(unrendered.as_ref(), [(key, part)], "the original call can be answered without making it again");
+}
+
+#[test]
+fn a_replacement_claim_pairs_settled_answers_with_their_typed_parts() {
+    let (mut engine, env) = agent(&[], 6);
+    let core = &mut engine.core;
+    let previous = fresh(&mut core.counters, Family::Run).unwrap();
+    let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
+    let unsettled = CallKey { position: 2, ..key };
+    let part = CallPart::Sent { message: 19, deferred: false };
+    let pending = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
+    core.call_parts.insert(key, part.clone()).unwrap();
+    core.call_parts.insert(unsettled, pending.clone()).unwrap();
+    let call = SettledCall {
+        serial: 0,
+        tool: b"message".as_slice().into(),
+        answer: SettledAnswer::Host { error: false, body: b"sent".as_slice().into() },
+    };
+    let (call, record) = crate::runs::conversation::settle(core, &env.limits, key, call).unwrap();
+    let record = record.expect("first rendering is kept");
+    assert_eq!(record.part, part);
+
+    let out = finish_index(&mut engine, &env, TASK);
+    let runs = claimed(&out);
+    let [run] = runs.as_slice() else { panic!("one held claim: {out:?}") };
+    assert!(run.attempt > previous);
+    let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &run.run else { panic!("agent") };
+    assert_eq!(assignment.answered.as_ref(), [Settled { key, call }]);
+    assert_eq!(settled_parts.as_ref(), [(key, record.part)]);
+    assert_eq!(unrendered.as_ref(), [(unsettled, pending)]);
 }
 
 #[test]

@@ -164,6 +164,7 @@ impl World {
                 }
                 other @ (Request::Now(_)
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Held(
                     Peer::Account(_)
                     | Peer::Application(_)
@@ -275,7 +276,9 @@ impl World {
                 Request::Now(Peer::Application(application::Out::FundingPeriod { project, period })) => {
                     funding.periods.push((*project, *period)).expect("one period per project");
                 }
-                Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_) => break,
+                Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_) => {
+                    break;
+                }
             }
             drop(self.out.pop());
         }

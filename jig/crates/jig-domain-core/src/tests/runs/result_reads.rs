@@ -182,7 +182,10 @@ fn two_preparations_share_one_load_slot_without_failing() {
                 assert!(!dropped, "the replaced proof is dropped once");
                 dropped = true;
             }
-            Request::Write(_) | Request::Ask(..) | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
+            Request::Write(_)
+            | Request::Ask(..)
+            | Request::AskDecided(..)
+            | Request::Held(Peer::Connector(..) | Peer::Hosting(_)) => {}
             unexpected @ (Request::Now(
                 Peer::Account(_)
                 | Peer::Connector(..)

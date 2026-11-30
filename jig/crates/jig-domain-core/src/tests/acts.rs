@@ -379,7 +379,8 @@ fn an_observers_core_role_refusals_match_their_offers() {
                         saved += 1;
                     }
                     Output::Port(Request::Write(Write::Save(Record::Tasks(_)))) => panic!("refused act wrote a task"),
-                    Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+                    Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+                    | Output::Host(_) => {}
                 }
             }
             assert!(replied, "index {index}, replay {replay}: {out:?}");
@@ -1604,7 +1605,7 @@ fn assert_point_reply(out: &mut Queue<crate::engine::Request>, expected: people:
         match output {
             Request::Held(Peer::Party(party::Out::Reply { reply, .. })) => replies.push(reply).unwrap(),
             Request::Held(_) => panic!("answer {expected:?} must not issue another load"),
-            Request::Write(_) | Request::Ask(..) => {}
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) => {}
             Request::Now(_) => panic!("only port writes and no start are driven"),
         }
     }

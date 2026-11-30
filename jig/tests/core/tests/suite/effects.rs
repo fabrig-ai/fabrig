@@ -330,7 +330,10 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
                     }
                 }
 
-                core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Now(_) => {
+                core::Request::Write(_)
+                | core::Request::Ask(_, _)
+                | core::Request::AskDecided(..)
+                | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }

@@ -1,6 +1,7 @@
 //! The engine's in-process vocabulary
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2 and 2.6).
 
+use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Released, Up};
 use skein_lib::Token;
 
@@ -143,6 +144,8 @@ pub enum Request {
     /// A write for the decision's commit.
     Write(store::Write),
     Ask(Connector, Ask),
+    /// A `requests::Ask::Call` with `Disposition::Decided` and the core's retained typed part.
+    AskDecided(Connector, jig_domain_contract::requests::Ask, Box<crate::CallPart>),
     Held(Peer),
     /// An output given once the decision is accepted, not held for its commit.
     Now(Peer),

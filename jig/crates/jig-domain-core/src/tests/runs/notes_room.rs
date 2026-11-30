@@ -644,7 +644,7 @@ fn a_transcript_continuation_keeps_its_slot_while_every_other_slot_is_taken() {
             })) => {
                 assert!(load_token.replace(load).is_none(), "one held request for the entire window");
             }
-            other @ (Request::Held(_) | Request::Ask(..) | Request::Now(_)) => {
+            other @ (Request::Held(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) => {
                 panic!("unexpected preparation output: {other:?}")
             }
         }

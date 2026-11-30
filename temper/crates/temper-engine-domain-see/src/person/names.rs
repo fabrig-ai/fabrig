@@ -29,7 +29,8 @@ pub(super) fn make(core: &jig_domain_core::Core, project: u32, gathered: &Gather
         },
         Some(
             Part::Jig(
-                Answer::RelatedTaskText(_)
+                Answer::RunText(_)
+                | Answer::RelatedTaskText(_)
                 | Answer::Recalled { .. }
                 | Answer::TaskText(_)
                 | Answer::Setting(_)

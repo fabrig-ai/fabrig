@@ -41,6 +41,7 @@ pub(super) fn route_engine(
     route_engine_outputs(domain, decision, out, work, None);
 }
 
+#[expect(clippy::too_many_lines, reason = "keep the engine's exhaustive output and durability routing together")]
 fn route_engine_outputs(
     domain: &mut Domain,
     decision: &mut Decision<Write, Delivery>,
@@ -108,6 +109,9 @@ fn route_engine_outputs(
                 | Assemble::Refused { .. }
                 | Assemble::CharterRoom { .. }),
             )) => domain.now.push(crate::Request::Assemble(value)),
+            core::Request::Now(Peer::Hosting(Assemble::LoadedNote { .. })) => {
+                unreachable!("this root does not check loaded notes")
+            }
             core::Request::Now(Peer::Hosting(Assemble::Claimed(_) | Assemble::Answer { .. }))
             | core::Request::Held(Peer::Hosting(
                 Assemble::Dropped { .. }
@@ -117,6 +121,7 @@ fn route_engine_outputs(
                 | Assemble::Effect { .. }
                 | Assemble::CharterRoom { .. }
                 | Assemble::Refused { .. }
+                | Assemble::LoadedNote { .. }
                 | Assemble::NoteBusy { .. },
             )) => unreachable!("host assembly marks"),
             core::Request::Now(Peer::Account(request)) => domain.now.push(crate::Request::Account(request)),
@@ -134,9 +139,11 @@ fn route_engine_outputs(
             core::Request::Ask(
                 jig::Connector(0),
                 jig::Ask::Requests(ask @ (jig::requests::Ask::Call { .. } | jig::requests::Ask::Drop { .. })),
-            ) => {
+            )
+            | core::Request::AskDecided(jig::Connector(0), ask @ jig::requests::Ask::Call { .. }, _) => {
                 domain.now.push(crate::Request::Staged(ask));
             }
+            core::Request::AskDecided(..) => unreachable!("typed call parts go to the local connector"),
             core::Request::Ask(connector, ask) => match connector.0 {
                 1 => work.push(Work::Connector { number: 1, event: connector::Event::Ask(ask) }),
                 2 => work.push(Work::Connector { number: 2, event: connector::Event::Ask(ask) }),

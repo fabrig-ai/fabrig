@@ -212,7 +212,8 @@ fn a_connector_delivery_waits_for_the_last_commit_the_root_made() {
                 assert!(delivery.is_none());
                 delivery = Some(held);
             }
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {}
         }
     }
     let delivery = delivery.unwrap();

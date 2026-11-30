@@ -167,6 +167,7 @@ fn an_assignment_for_a_channel_leaves_as_the_hub_s_record() {
     let run = core::ClaimedRun::Agent {
         assignment: Box::new(fixture),
         saved: Box::new([]),
+        settled_parts: Box::new([]),
         unrendered: Box::new([]),
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },
@@ -435,6 +436,7 @@ fn an_assignment_carries_its_brief_s_sections_in_order() {
     let run = core::ClaimedRun::Agent {
         assignment: Box::new(fixture),
         saved: Box::new([]),
+        settled_parts: Box::new([]),
         unrendered: Box::new([]),
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },

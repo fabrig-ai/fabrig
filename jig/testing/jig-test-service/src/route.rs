@@ -312,6 +312,7 @@ fn assemble(engine: &mut Engine, value: Assemble) {
             }
         }
         Assemble::NoteBusy { key, .. } | Assemble::Refused { key, .. } => engine.tools.forget(key),
+        Assemble::LoadedNote { .. } => unreachable!("this root does not check loaded notes"),
         Assemble::CharterRoom { .. } => unreachable!("this root supplies no measured host-part costs"),
         Assemble::Claimed(_) | Assemble::Dropped { .. } => unreachable!("the root owns assignment assembly"),
         Assemble::ProofRestored { .. } | Assemble::ProofDropped { .. } => {

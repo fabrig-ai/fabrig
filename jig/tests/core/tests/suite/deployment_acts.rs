@@ -388,7 +388,9 @@ fn a_deployment_adoption_of_an_unknown_project_is_refused() {
     let mut answered = false;
     while let Some(next) = out.pop() {
         match next {
-            core::Request::Ask(_, _) => panic!("an unknown project never reaches the connector"),
+            core::Request::Ask(_, _) | core::Request::AskDecided(..) => {
+                panic!("an unknown project never reaches the connector")
+            }
             core::Request::Held(Peer::Application(application::Out::Acted {
                 outcome:
                     people::Outcome::Refused(people::Refused {

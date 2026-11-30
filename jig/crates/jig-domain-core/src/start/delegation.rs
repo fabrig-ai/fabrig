@@ -128,6 +128,7 @@ fn save(mut saves: Map<Key, people::Stored>, before_link: u32, out: &mut Queue<O
                     | Write::Wires,
                 )
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Held(_)
                 | Request::Now(_),
             )

@@ -241,7 +241,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
     out.push(Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(proof.clone()))))));
     let _attempt = core.preparation_attempts.remove(&task);
     let workspace = core.brief_workspaces.remove(&task).expect("claimed workspace").parts;
-    if let ClaimedRun::Agent { assignment, unrendered, .. } = &mut run {
+    if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {
                 if !tasks::own_timer(task, word) {
@@ -252,6 +252,7 @@ pub(crate) fn done(core: &mut Core, task: u64, out: &mut Queue<Output>) {
         }
         assignment.brief = super::briefs::take_complete(core, task);
         assignment.answered = core.settled_calls(task, attempt);
+        *settled_parts = core.settled_parts(&assignment.answered);
         *unrendered = core.unrendered_calls(task, attempt);
     }
     let row = core.tasks.task(task).expect("claimed task");

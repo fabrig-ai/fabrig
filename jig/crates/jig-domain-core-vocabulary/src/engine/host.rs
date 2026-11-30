@@ -8,6 +8,7 @@ use jig_domain_authority as authority;
 use jig_domain_contract::{Connector, ops};
 use jig_domain_fleet as fleet;
 use jig_domain_link as link;
+use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, ReplyTo, Token};
 
@@ -206,6 +207,15 @@ pub enum Hosting {
         key: CallKey,
         part: CallPart,
     },
+    /// Check a bounded entry already loaded for a call, after take-up.
+    RecallLoadedNote {
+        to: ReplyTo,
+        task: u64,
+        attempt: u64,
+        name: u64,
+        revision: u32,
+        entry: Option<Box<notes::Entry>>,
+    },
     /// Subscribe to an offered connector topic after checking every read resource.
     Subscribe {
         to: ReplyTo,
@@ -233,6 +243,7 @@ impl Hosting {
             | Self::Answered { .. }
             | Self::Rendered { .. }
             | Self::Asked { .. }
+            | Self::RecallLoadedNote { .. }
             | Self::Decided { .. }
             | Self::ConnectorDecided { .. } => Class::Taken,
         }
@@ -289,6 +300,11 @@ pub enum Assemble {
         /// Absent for a failure to keep a rendered answer.
         admission: Option<Box<AdmissionRefusal>>,
     },
+    /// The checked result of `Hosting::RecallLoadedNote`, in the same step.
+    LoadedNote {
+        to: ReplyTo,
+        recall: LoadedNote,
+    },
     /// The notes child could not serve this named call yet; the host retries its name.
     NoteBusy {
         to: ReplyTo,
@@ -298,6 +314,15 @@ pub enum Assemble {
     Dropped {
         task: u64,
     },
+}
+
+/// The result of checking a note for its calling run.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum LoadedNote {
+    Missing,
+    Inaccessible,
+    Moved { revision: u32 },
+    Entry(Box<notes::Entry>),
 }
 
 /// Facts a root needs when rendering settings or selecting an application-owned value.

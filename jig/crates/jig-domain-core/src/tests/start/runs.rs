@@ -229,6 +229,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             crate::ClaimedRun::Agent {
                 assignment,
                 saved: context.saved,
+                settled_parts: Box::new([]),
                 unrendered: Box::new([]),
                 version,
                 kinds: fleet::Kinds::Workers,

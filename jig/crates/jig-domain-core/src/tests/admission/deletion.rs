@@ -58,9 +58,10 @@ fn collect(mut out: Queue<Output>) -> Box<[Output]> {
 fn removed_policy(request: &Output) -> bool {
     match request {
         Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
-        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
-            false
-        }
+        Output::Port(
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+        )
+        | Output::Host(_) => false,
     }
 }
 

@@ -187,6 +187,11 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             }
         }
         // These exchanges answer before the caller continues; they advance no other work.
+        Event::Hosting(host::Hosting::RecallLoadedNote { to, task, attempt, name, revision, entry }) => {
+            let recall =
+                hosts::calls::recall_loaded_note(&engine.core, &env.limits, (task, attempt), name, revision, entry);
+            out.push(Request::Now(Peer::Hosting(host::Assemble::LoadedNote { to, recall })));
+        }
         Event::Connector(connector, Up::Requests(requests::Up::Reserve { request, key })) => {
             let reserved = engine.core.reserve_connector_call(key);
             out.push(Request::Ask(connector, contract::Ask::Requests(requests::Ask::Reserved { request, reserved })));

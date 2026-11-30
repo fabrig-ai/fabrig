@@ -552,6 +552,9 @@ fn engine_output(
             }
         }
         core::Request::Ask(connector, ask) => asks::connector_ask(domain, env, decision, connector, ask),
+        core::Request::AskDecided(connector, ask, _) => {
+            asks::connector_ask(domain, env, decision, connector, jig_domain_contract::Ask::Requests(ask));
+        }
         core::Request::Held(Peer::Connector(connector, released)) => {
             asks::connector_released(domain, env, decision, connector, released);
         }

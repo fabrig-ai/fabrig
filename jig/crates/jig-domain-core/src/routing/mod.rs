@@ -594,7 +594,8 @@ pub(crate) fn want_accounts(core: &mut Core, env: &Env<Limits>) -> Queue<Output>
             let request = out.pop().expect("bounded restored accounts output");
             match request {
                 Output::Port(Request::Write(_)) => writes.push(request),
-                Output::Port(Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
+                Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_))
+                | Output::Host(_) => {
                     core.start.held.push(request);
                 }
             }
@@ -824,6 +825,7 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
             | Hosting::Asked { .. }
+            | Hosting::RecallLoadedNote { .. }
             | Hosting::ConnectorDecided { .. },
         ) => {
             unreachable!("host continuations enter through the engine")

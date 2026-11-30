@@ -103,6 +103,7 @@ fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Out
         | Answer::Revision(_)
         | Answer::Revisions(_)
         | Answer::TaskText(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
@@ -178,6 +179,7 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         Read::Setting { .. }
         | Read::RevisionMetadata { .. }
         | Read::ProjectProposal { .. }
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Tasks { .. }
@@ -329,6 +331,7 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
         Answer::None(Why::Busy) => return refused(to, key, crate::CallPart::Unavailable),
         Answer::None(_) => Answer::None(Why::Unknown),
         Answer::TaskText(_)
+        | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
@@ -1452,6 +1455,7 @@ mod tests {
                 other @ (Answer::Setting(_)
                 | Answer::Revision(_)
                 | Answer::Revisions(_)
+                | Answer::RunText(_)
                 | Answer::RelatedTaskText(_)
                 | Answer::Recalled { .. }
                 | Answer::TaskText(_)

@@ -187,7 +187,7 @@ fn a_goal_writes_only_its_own() {
                 }
                 Output::Port(Request::Write(write)) => panic!("store changed by refused deletion: {write:?}"),
                 Output::Port(Request::Now(now)) => panic!("unexpected immediate answer: {now:?}"),
-                other @ (Output::Port(Request::Ask(..)) | Output::Host(_)) => {
+                other @ (Output::Port(Request::Ask(..) | Request::AskDecided(..)) | Output::Host(_)) => {
                     panic!("unexpected deletion request: {other:?}");
                 }
             }

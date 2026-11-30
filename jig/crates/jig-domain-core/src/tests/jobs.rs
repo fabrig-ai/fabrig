@@ -219,7 +219,8 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
                 attempt = Some(plan.attempt);
             }
             Output::Port(Request::Write(_)) => {}
-            other @ (Output::Port(Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_)) => {
+            other @ (Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_))
+            | Output::Host(_)) => {
                 panic!("unexpected job activation: {other:?}");
             }
         }
@@ -332,7 +333,7 @@ fn a_due_job_claims_without_an_agent_or_transcript_and_hands_its_start_to_connec
             }
             Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::RunProof(_))))) => saved = true,
             Output::Port(Request::Write(_)) => {}
-            other @ (Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_)) => {
+            other @ (Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_)) => {
                 panic!("unexpected job claim: {other:?}");
             }
         }

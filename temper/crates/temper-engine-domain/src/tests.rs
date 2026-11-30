@@ -482,6 +482,7 @@ fn agent_claim(
             version: jig_domain_fleet::Version { charter: assignment.charter, revision: assignment.run.revision },
             assignment: Box::new(assignment),
             saved: Box::new([]),
+            settled_parts: Box::new([]),
             unrendered,
             kinds: jig_domain_fleet::Kinds::Workers,
         },

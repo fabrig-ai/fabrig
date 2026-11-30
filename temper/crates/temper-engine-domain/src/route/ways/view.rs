@@ -165,6 +165,7 @@ pub(crate) fn answered(
         | reads::Answer::TaskText(_)
         | reads::Answer::Tasks(_)
         | reads::Answer::Waits(_)
+        | reads::Answer::RunText(_)
         | reads::Answer::RelatedTaskText(_)
         | reads::Answer::Recalled { .. }
         | reads::Answer::Page(_) => unreachable!("project proposal answer"),

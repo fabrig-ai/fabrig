@@ -248,7 +248,7 @@ fn prepare_for(core: &mut Core, limits: &Limits, task: u64, guide_limit: u32) ->
                 }
             }
             write @ Output::Port(Request::Write(_)) => writes.push(write).unwrap(),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {}
         }
     }
     assert!(core.claim_bindings_usable(task, attempt));

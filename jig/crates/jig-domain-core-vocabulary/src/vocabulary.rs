@@ -59,6 +59,8 @@ pub enum ClaimedRun {
     Agent {
         assignment: Box<Assignment>,
         saved: Box<[tasks::SavedResource]>,
+        /// The typed parts of `assignment.answered`, in the same order.
+        settled_parts: Box<[(CallKey, CallPart)]>,
         /// Prior call decisions whose host answers have not been rendered and kept.
         unrendered: Box<[(CallKey, CallPart)]>,
         kinds: fleet::Kinds,

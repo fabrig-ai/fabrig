@@ -92,7 +92,7 @@ fn stepped(
                 assert!(answered.replace(outcome).is_none(), "one outcome: {answered:?}");
             }
             Output::Port(Request::Write(_)) => {}
-            Output::Port(Request::Ask(..)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::AskDecided(..)) | Output::Host(_) => {
                 panic!("only the accounts' component is asked: {request:?}")
             }
         }

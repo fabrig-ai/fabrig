@@ -804,6 +804,9 @@ impl Application for Ops {
             | root::Output::EngineApplication(_)
             | root::Output::ProjectMade { .. }
             | root::Output::Assemble(Assemble::Read { .. }) => Vec::new(),
+            root::Output::Assemble(Assemble::LoadedNote { .. }) => {
+                unreachable!("this root does not check loaded notes")
+            }
             root::Output::Assemble(Assemble::CharterRoom { .. }) => {
                 unreachable!("this root supplies no measured host-part costs")
             }

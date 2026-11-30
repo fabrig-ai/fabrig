@@ -71,6 +71,7 @@ fn records(mut out: Queue<Output>) -> Vec<Record> {
                 )
                 | Request::Now(_)
                 | Request::Ask(..)
+                | Request::AskDecided(..)
                 | Request::Held(_),
             )
             | Output::Host(_) => {}

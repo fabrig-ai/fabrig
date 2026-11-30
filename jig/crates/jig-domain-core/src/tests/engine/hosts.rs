@@ -1,6 +1,7 @@
 //! Hosts send records and receive held decisions through the engine's port.
 
 mod admission;
+mod loaded_notes;
 mod request_context;
 use super::{environment, fixtures};
 use crate::engine::application;
@@ -207,7 +208,7 @@ fn claim(mut core: crate::Core, limits: &Limits, guide_limit: u32) -> (Engine, E
             Request::Held(Peer::Hosting(Assemble::Claimed(claimed))) => {
                 decision.push_held(claimed);
             }
-            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
+            Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     journal.accept(decision);
@@ -426,7 +427,7 @@ fn a_turn_writes_its_body_before_its_held_acknowledgement() {
             | Request::Now(Peer::Host(_, Down::Link(link::LinkDown::TurnKept { .. }, _))) => {
                 panic!("the turn acknowledgement follows durability");
             }
-            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
+            Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     assert!(saw_turn, "the live turn and its body reach the write in the input decision");
@@ -827,7 +828,7 @@ fn a_decoded_action_is_decided_and_relayed_once() {
             Request::Now(Peer::Host(_, Down::Relayed { .. })) | Request::Held(Peer::Host(_, Down::Relayed { .. })) => {
                 panic!("no relay before the decision commits")
             }
-            Request::Ask(..) | Request::Held(_) | Request::Now(_) => {}
+            Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_) => {}
         }
     }
     assert_eq!(writes, 1);
@@ -932,6 +933,42 @@ fn a_root_decides_a_named_call_and_gets_its_held_render_request() {
     };
     assert_eq!((to.into_token(), answered, answer), (reply, key, part));
     assert!(out.is_empty());
+}
+
+#[test]
+fn a_call_asked_again_before_rendering_carries_the_decided_part() {
+    use jig_domain_contract::requests;
+    let (mut engine, env, attempt) = assigned();
+    let (to, key) = admit_staged(&mut engine, &env, attempt, b"first ask");
+    let part = crate::CallPart::Sent { message: 19, deferred: false };
+    let mut out = step(&mut engine, &env, Event::Hosting(Hosting::Decided { to, key, part: part.clone() }));
+    let Some(Request::Write(_)) = out.pop() else { panic!("the decision is written") };
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, .. }))) = out.pop() else {
+        panic!("the decided call has a held render request");
+    };
+    assert!(out.is_empty());
+    // The first delivery finishes without keeping rendered bytes; its fleet slot can be used again.
+    let out = step(&mut engine, &env, Event::Hosting(Hosting::Answered { to, answer: None })).into_boxed();
+    let [Request::Now(Peer::Host(FIRST, Down::Relayed { answer: None, .. }))] = out.as_ref() else {
+        panic!("the original call finishes without a rendered answer: {out:?}");
+    };
+    engine::reclaim(&mut engine);
+    let record = engine.core().call_record(key).expect("named call decision");
+    assert_eq!(record.part, part);
+    assert_eq!(record.settled, None);
+
+    let out = host(&mut engine, &env, FIRST, staged(attempt, b"another ask")).into_boxed();
+    let [
+        Request::AskDecided(
+            CONNECTOR,
+            requests::Ask::Call { owner: OWNER, key: claimed, disposition: requests::Disposition::Decided, .. },
+            carried,
+        ),
+    ] = out.as_ref()
+    else {
+        panic!("one decided ask before rendering: {out:?}");
+    };
+    assert_eq!((*claimed, carried.as_ref()), (key, &record.part));
 }
 
 #[test]

@@ -42,6 +42,16 @@ impl Core {
         rows.into_boxed()
     }
 
+    pub(crate) fn settled_parts(&self, settled: &[Settled]) -> Box<[(CallKey, CallPart)]> {
+        let mut parts =
+            skein_lib::List::with_capacity(u32::try_from(settled.len()).expect("settled calls fit the retained bound"));
+        for Settled { key, .. } in settled {
+            let part = self.call_parts.get(key).expect("settled call has a decision");
+            parts.push((*key, part.clone())).expect("one part per settled call");
+        }
+        parts.into_boxed()
+    }
+
     /// Decisions kept before the host's rendering of their answer reached the engine.
     pub(crate) fn unrendered_calls(&self, task: u64, attempt: u64) -> Box<[(CallKey, CallPart)]> {
         let mut rows = skein_lib::List::with_capacity(self.call_parts.len());

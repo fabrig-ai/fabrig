@@ -61,7 +61,7 @@ fn accept(journal: &mut Journal<Write, Peer>, requests: Queue<Output>) -> u32 {
                 writes = writes.checked_add(1).unwrap();
             }
             Output::Port(Request::Held(held)) => decision.push_held(held),
-            Output::Port(Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Now(_)) | Output::Host(_) => {
                 panic!("timer/reply must not escape the journal")
             }
         }

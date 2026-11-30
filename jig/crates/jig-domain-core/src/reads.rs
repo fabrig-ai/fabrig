@@ -200,7 +200,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
             Some(Scope::ScopedNotes { scope: scope.clone(), description: description.clone() })
         }
         Read::Spend { project, .. } => Some(Scope::Spend { project: *project }),
-        Read::RelatedTaskText { .. }
+        Read::RunText { .. }
+        | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
@@ -229,6 +230,7 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         Read::ActivityBeside { .. }
         | Read::Waits { .. }
         | Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -266,7 +268,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Deployment => Some(Subject::Deployment),
         Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
-        Read::RelatedTaskText { .. }
+        Read::RunText { .. }
+        | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Waits { .. }
@@ -335,6 +338,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
             out
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -485,6 +489,7 @@ fn start_run(
             | Read::Waits { .. }
             | Read::Application { .. }
             | Read::Frame
+            | Read::RunText { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }
             | Read::Escalation { .. }
@@ -561,6 +566,15 @@ fn start_for_party(
             ReadTo::Party(_) => application(core, Destination::Read(reply), party, &read),
             ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
         },
+        Read::RunText { task } => match reply {
+            ReadTo::Application(_) if documents::small::visible(core, party, task).is_ok() => {
+                let run = Token::new(task);
+                let position = jig_domain_views::retained_attempt(&core.views, run)
+                    .zip(jig_domain_views::revision(&core.views, run));
+                terminal(reply, Answer::RunText(position))
+            }
+            ReadTo::Party(_) | ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
+        },
         Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
         Read::RevisionMetadata { project, number } => match reply {
             ReadTo::Party(_) => terminal(reply, Answer::None(Why::Unknown)),
@@ -629,6 +643,7 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
                 }
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -684,6 +699,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
             })))
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -856,6 +872,7 @@ fn start_jig(
         backwards: match &read {
             Read::ActivityBeside { side, .. } => *side == Side::Earlier,
             Read::Frame
+            | Read::RunText { .. }
             | Read::RelatedTaskText { .. }
             | Read::Recall { .. }
             | Read::TaskText { .. }

@@ -186,6 +186,7 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
             | Hosting::Asked { .. }
+            | Hosting::RecallLoadedNote { .. }
             | Hosting::ConnectorDecided { .. },
         )
         | CoreEvent::RunCall { .. }

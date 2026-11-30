@@ -3194,7 +3194,7 @@ fn finish_watch_outputs(core: &mut Core, limits: &Limits) -> Box<[Output]> {
         let mut handoff = false;
         while let Some(request) = out.pop() {
             match request {
-                Output::Port(Request::Write(_) | Request::Ask(..)) => handoff = true,
+                Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..)) => handoff = true,
                 request @ (Output::Port(Request::Held(_) | Request::Now(_)) | Output::Host(_)) => {
                     requests.push(request).unwrap();
                 }
@@ -3667,7 +3667,8 @@ fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads
                 held = Some(answer);
             }
 
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {
                 panic!("read changes nothing")
             }
         }
@@ -3692,7 +3693,8 @@ fn loaded_answer(
                 answer = Some(value);
             }
 
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {
                 panic!("read decides nothing")
             }
         }

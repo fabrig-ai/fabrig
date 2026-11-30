@@ -33,7 +33,8 @@ fn has_write(out: &[Output]) -> bool {
     for request in out {
         match request {
             Output::Port(Request::Write(..)) => return true,
-            Output::Port(Request::Ask(..) | Request::Held(..) | Request::Now(..)) | Output::Host(_) => {}
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(..) | Request::Now(..))
+            | Output::Host(_) => {}
         }
     }
     false
@@ -170,7 +171,8 @@ fn delivered_run(out: &[Output]) -> Option<&Run> {
                     return Some(run);
                 }
             }
-            Output::Port(Request::Write(..) | Request::Ask(..) | Request::Now(..)) | Output::Host(_) => {}
+            Output::Port(Request::Write(..) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(..))
+            | Output::Host(_) => {}
         }
     }
     None
