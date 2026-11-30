@@ -11,6 +11,7 @@ use temper_client_protocol_wire::waits as code;
 mod change;
 mod closer;
 pub(crate) mod landing;
+pub(crate) mod relay_answer;
 
 #[derive(Debug, Hash)]
 pub(crate) struct State {
@@ -18,6 +19,7 @@ pub(crate) struct State {
     last: Map<u64, List<Reported>>,
     dirty: Set<u64>,
     changes: Map<u64, change::Observed>,
+    relay_answers: Set<u64>,
     holders: Option<room::Holders>,
     forming_room: Option<FormingRoom>,
     forming_waiters: Set<u64>,
@@ -39,6 +41,7 @@ impl State {
             last: Map::uncapped(),
             dirty: Set::with_capacity(u32::MAX),
             changes: Map::uncapped(),
+            relay_answers: Set::with_capacity(u32::MAX),
             holders: None,
             forming_room: None,
             forming_waiters: Set::with_capacity(u32::MAX),
@@ -393,20 +396,15 @@ fn waits_for_landings(waits: &List<Reported>) -> bool {
     }
 }
 
-fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, since: Wall) -> Reported {
+fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, since: Wall, room_at: Wall) -> Reported {
     let mut things = List::with_capacity(2);
     things.push(change::thing(code::THING_HELD_ANSWER, question)).expect("held answer first");
-    let (blocker, reason) = match dependency {
-        Some(task) => (change::thing(code::THING_TASK, task), Unbounded::Behind(task)),
-        None => (change::thing(code::THING_MESSAGE_ROOM, task), Unbounded::NoDeadline),
+    let (blocker, bound) = match dependency {
+        Some(task) => (change::thing(code::THING_TASK, task), ReportedBound::None(Unbounded::Behind(task))),
+        None => (change::thing(code::THING_MESSAGE_ROOM, task), ReportedBound::At { at: room_at, then: AtBound::Hold }),
     };
     things.push(blocker).expect("held answer's blocker second");
-    Reported {
-        kind: WaitKind::Step,
-        object: WaitObject::Procedure { step, things },
-        since,
-        bound: ReportedBound::None(reason),
-    }
+    Reported { kind: WaitKind::Step, object: WaitObject::Procedure { step, things }, since, bound }
 }
 
 /// Compute the task's replacement report, suppressing an unchanged list.

@@ -3971,7 +3971,10 @@ fn outputs_judging(
     mut claim: Option<&mut ClaimJudgement>,
 ) {
     while let Some(request) = out.pop() {
-        if let forge::Request::ChangeDecision { task, .. } | forge::Request::ReplayJudgement { task, .. } = &request {
+        if let forge::Request::ChangeDecision { task, .. }
+        | forge::Request::ReplayJudgement { task, .. }
+        | forge::Request::ChangeRelayStalled { task } = &request
+        {
             domain.forge.set_settling(*task, false, out);
         }
         match request {
@@ -4844,6 +4847,11 @@ fn outputs_judging(
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
             forge::Request::RelayRefusal { .. } => {}
+            forge::Request::ChangeRelayStalled { task } => {
+                // This is a timer hold, not another chance to relay or take inbox words.
+                let end = hold_change_decision(domain, env, task, forge_change::Cause::Stalled, None).end;
+                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+            }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
                     forge_change::Decision::Effect(effect) => {

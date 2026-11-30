@@ -1511,6 +1511,7 @@ impl Domain {
         let mut next = read_session::deadline(self);
         for at in &[
             fresh_change::deadline(self),
+            crate::waits::relay_answer::deadline(self),
             crate::waits::forming_deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
@@ -3114,6 +3115,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             d.projection_waits.insert(*goal).expect("one wait per issue");
         }
     }
+    crate::waits::relay_answer::fire(d, env, out);
     fresh_change::fire(d, env, out);
     crate::waits::fire_forming(d, env, out);
     let mut changes = List::with_capacity(env.limits.changes);
@@ -6830,7 +6832,7 @@ fn resume_change_after_outage(
     let prior = row.change.since;
     let prior_behind = row.behind_wait;
     let elapsed = outage::gap(prior, start, env.wall);
-    if timed.is_some() && elapsed > Duration::ZERO {
+    if timed.is_some() && elapsed > Duration::ZERO && crate::waits::relay_answer::oldest(row).is_none() {
         let moved = crate::waits::step_bound(prior, elapsed);
         let mut clock = row.change.clock;
         if let Some(clock) = &mut clock
@@ -7075,14 +7077,52 @@ pub(super) fn hold_room_change(
     out: &mut Queue<Request>,
 ) {
     let mut row = d.changes.get(&task).expect("change waiting for room").clone();
+    row.effect_account = Some(account);
+    let hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    save_stalled_change(d, env, row, hold, out);
+    emit(
+        out,
+        Request::ChangeDecision {
+            task,
+            decision: change::Decision::Hold(change::Cause::Stalled),
+            entry: None,
+            evidence: None,
+            close_at: None,
+            close_refusal: None,
+        },
+    );
+}
+
+pub(crate) fn hold_relay_change(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    words: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let mut row = d.changes.get(&task).expect("change with a stalled answer").clone();
+    row.change.released = None;
+    if let Some(owner) = step_owner(d, task) {
+        outage::forget_read(d, owner);
+    }
+    let mut hold = change::Hold::new(change::Cause::Stalled, env.wall);
+    hold.words = words;
+    save_stalled_change(d, env, row, hold, out);
+    emit(out, Request::ChangeRelayStalled { task });
+}
+
+fn save_stalled_change(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    mut row: ChangeRow,
+    hold: change::Hold,
+    out: &mut Queue<Request>,
+) {
+    let task = row.task;
     let before = crate::panel::ready(&row);
     let owned = row.change.owns_turn;
     row.change.owns_turn = false;
-    row.change.state = change::State::Held {
-        was: Box::new(row.change.state),
-        hold: change::Hold::new(change::Cause::Stalled, env.wall),
-    };
-    row.effect_account = Some(account);
+    row.change.state = change::State::Held { was: Box::new(row.change.state), hold };
     if let Some(owner) = step_owner(d, task) {
         d.steps.remove(&owner);
     }
@@ -7096,17 +7136,6 @@ pub(super) fn hold_room_change(
     crate::room::pass(d, task);
     wake_after_turn(d, &row, owned);
     save_queue_change(d, env, before, row, out);
-    emit(
-        out,
-        Request::ChangeDecision {
-            task,
-            decision: change::Decision::Hold(change::Cause::Stalled),
-            entry: None,
-            evidence: None,
-            close_at: None,
-            close_refusal: None,
-        },
-    );
 }
 
 fn titled_change(
@@ -12402,6 +12431,7 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
 
 impl Domain {
     pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
+        crate::waits::relay_answer::remember_change(self, row);
         let step = crate::parts::change_step(&row.change);
         if self.change_steps.get(&row.task).copied() == step {
             return false;

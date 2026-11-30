@@ -47,12 +47,12 @@ pub(super) fn observe_policy(row: &ChangeRow, decision: change::Decision, execut
 
 pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> {
     let Some(row) = d.changes.get(&task) else { return List::with_capacity(0) };
-    let Some(phase) = step(&row.change.state) else { return List::with_capacity(0) };
+    let Some(phase) = answer_step(row) else { return List::with_capacity(0) };
     // Release cleanup keeps its bound in the top; it is not a change wait.
-    if row.ending.is_some() || d.releases.contains_key(&task) {
+    if d.releases.contains_key(&task) {
         return List::with_capacity(0);
     }
-    let mut waits = held_answers(row, phase);
+    let mut waits = held_answers(d, env, row, phase);
     if waits.is_empty()
         && let Some(wait) = waited(d, env, row)
     {
@@ -61,7 +61,11 @@ pub(super) fn waits(d: &Domain, env: &Env<Limits>, task: u64) -> List<Reported> 
     waits
 }
 
-fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
+pub(super) fn answer_step(row: &ChangeRow) -> Option<u32> {
+    if row.ending.is_some() { None } else { step(&row.change.state) }
+}
+
+fn held_answers(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32) -> List<Reported> {
     const REPORTS: u32 = 4;
     let mut ordered = Map::with_capacity(u32::try_from(row.questions.open.len()).expect("bounded open questions"));
     for open in &row.questions.open {
@@ -76,8 +80,9 @@ fn held_answers(row: &ChangeRow, phase: u32) -> List<Reported> {
     }
     let mut waits = List::with_capacity(REPORTS);
     for ((since, question, _), dependency) in &ordered {
+        let at = super::relay_answer::bound(d, *since, row.change.since, env.limits.waits.step);
         waits
-            .push(super::held_answer(phase, row.task, *question, *dependency, *since))
+            .push(super::held_answer(phase, row.task, *question, *dependency, *since, at))
             .expect("at most four held answers");
         if waits.room() == 0 {
             break;

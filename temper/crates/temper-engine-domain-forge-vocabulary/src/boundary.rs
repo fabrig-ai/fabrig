@@ -3822,6 +3822,10 @@ pub enum Request {
     RelayRefusal {
         task: u64,
     },
+    /// A relay's message-room figure ran out. Hold without admitting another relay step.
+    ChangeRelayStalled {
+        task: u64,
+    },
     /// Task-specific news with a connector classification.
     News {
         task: u64,

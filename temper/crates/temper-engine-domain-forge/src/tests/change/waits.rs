@@ -423,19 +423,25 @@ fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
     let mut d = live_producer();
     let clock = env();
     let later = advanced_wall(clock.wall, EARLIER);
-    for (since, dependency, blocker, reason) in [
-        (earlier(), Some(DEPENDENCY), wait_thing(code::THING_TASK, DEPENDENCY), Unbounded::Behind(DEPENDENCY)),
+    for (since, dependency, blocker, bound) in [
+        (
+            earlier(),
+            Some(DEPENDENCY),
+            wait_thing(code::THING_TASK, DEPENDENCY),
+            ReportedBound::None(Unbounded::Behind(DEPENDENCY)),
+        ),
         (
             clock.wall,
             Some(NEXT_DEPENDENCY),
             wait_thing(code::THING_TASK, NEXT_DEPENDENCY),
-            Unbounded::Behind(NEXT_DEPENDENCY),
+            ReportedBound::None(Unbounded::Behind(NEXT_DEPENDENCY)),
         ),
-        (later, None, wait_thing(14, CHANGE), Unbounded::NoDeadline),
+        (later, None, wait_thing(code::THING_MESSAGE_ROOM, CHANGE), at(later, clock.limits.waits.step, AtBound::Hold)),
     ] {
         // These are the committed relay records from successive steps. The asker's
         // number (1) and the change's step origin are not the wait's question or since.
         let questions = change::Questions {
+            route: change::Route::Up,
             open: Box::new([held_answer(1, RELAY_QUESTION, Some(change::Blocked { dependency, since }))]),
             ..change::Questions::default()
         };
@@ -447,19 +453,44 @@ fn a_held_answer_reports_its_current_blocker_beside_the_live_producer() {
                 [step_wait(
                     code::CHANGE_PRODUCING,
                     since,
-                    ReportedBound::None(reason),
-                    &[wait_thing(13, RELAY_QUESTION), blocker],
+                    bound,
+                    &[wait_thing(code::THING_HELD_ANSWER, RELAY_QUESTION), blocker],
                 )]
                 .as_slice()
             )
         );
     }
-    let delivered = outputs_at(
-        &mut d,
-        &at_wall(&clock, later),
-        Event::Relayed { task: CHANGE, questions: change::Questions::default() },
+    let deadline = advanced_wall(later, clock.limits.waits.step);
+    let before = Wall::from_nanos(deadline.as_nanos() - 1);
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    assert!(!fire_at(&mut d, &clock, before).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    let relay = change::relay(
+        &d.change(CHANGE).expect("live change").questions,
+        &change::RelayHeard {
+            revision: 0,
+            amended: &[],
+            message_bytes: 4096,
+            asked: &[],
+            answer: None,
+            ended: &[],
+            released: false,
+            dependency: None,
+            now: before,
+        },
+        &clock.limits.change_policy,
+        2,
     );
+    assert_eq!(
+        relay.acts.as_ref(),
+        [
+            change::RelayAct::Answer { asker: CHILD, number: 1, words: b"Use main".as_slice().into() },
+            change::RelayAct::Delivered { question: RELAY_QUESTION, since: later, asker: CHILD },
+        ]
+    );
+    let delivered =
+        outputs_at(&mut d, &at_wall(&clock, before), Event::Relayed { task: CHANGE, questions: relay.questions });
     assert_eq!(wait_report(&delivered, CHANGE), Some([].as_slice()));
+    assert!(!fire_at(&mut d, &clock, deadline).contains(&Request::ChangeRelayStalled { task: CHANGE }));
 }
 
 #[test]
@@ -473,17 +504,92 @@ fn only_the_four_oldest_blocked_answers_are_reported_and_a_held_change_reports_n
         .map(|(question, since)| held_answer(question, question, Some(change::Blocked { dependency: None, since })));
     let questions = change::Questions { open: Box::new(open), ..change::Questions::default() };
     let report = outputs(&mut d, Event::Relayed { task: CHANGE, questions: questions.clone() });
+    let clock = env();
+    let origin = d.change(CHANGE).expect("live change").change.since;
     let expected = [(7, earlier()), (2, since), (3, since), (4, since)].map(|(question, since)| {
         step_wait(
             code::CHANGE_PRODUCING,
             since,
-            ReportedBound::None(Unbounded::NoDeadline),
-            &[wait_thing(13, question), wait_thing(14, CHANGE)],
+            at(since.max(origin), clock.limits.waits.step, AtBound::Hold),
+            &[wait_thing(code::THING_HELD_ANSWER, question), wait_thing(code::THING_MESSAGE_ROOM, CHANGE)],
         )
     });
     assert_eq!(wait_report(&report, CHANGE), Some(expected.as_slice()));
-    let held = outputs(&mut d, Event::RelayRefused { task: CHANGE, questions, words: b"Refused".as_slice().into() });
+    let deadline = advanced_wall(earlier().max(origin), clock.limits.waits.step);
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    let held = fire_at(&mut d, &clock, deadline);
+    assert!(held.contains(&Request::ChangeRelayStalled { task: CHANGE }));
     assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+    let saved = d.change(CHANGE).expect("held change");
+    let State::Held { hold, .. } = &saved.change.state else { panic!("the live producer's change is held") };
+    assert_eq!(hold.cause, Cause::Stalled);
+    assert_eq!(hold.since, deadline);
+    assert_eq!(
+        hold.words.as_ref(),
+        b"no progress at producing for 30 minutes: waiting for message room to relay the answer to question 7"
+    );
+    assert_eq!(saved.questions, questions);
+    assert_eq!(saved.delegate, Some((CHILD, Delegate::Produce)));
+}
+
+#[test]
+fn a_room_held_change_counts_from_start_and_release_without_moving_for_outages() {
+    let start = env();
+    let since = earlier();
+    let figure = start.limits.waits.step;
+    let questions = change::Questions {
+        open: Box::new([held_answer(1, RELAY_QUESTION, Some(change::Blocked { dependency: None, since }))]),
+        ..change::Questions::default()
+    };
+    let mut row = row(State::Producing { requested: true });
+    row.change.since = since;
+    row.delegate = Some((CHILD, Delegate::Produce));
+    row.questions = questions.clone();
+    let (cold, hot) = row.split();
+    let mut d = fixtures::connected_domain();
+    d.restore_begin(start.wall);
+    for record in [Stored::Repository(adopted()), Stored::ChangeCold(Box::new(cold)), Stored::ChangeHot(Box::new(hot))]
+    {
+        outputs(&mut d, Event::Restore { record });
+    }
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let report = outputs(&mut d, Event::CatchUp);
+    let answer_wait = |origin| {
+        step_wait(
+            code::CHANGE_PRODUCING,
+            since,
+            at(origin, figure, AtBound::Hold),
+            &[wait_thing(code::THING_HELD_ANSWER, RELAY_QUESTION), wait_thing(code::THING_MESSAGE_ROOM, CHANGE)],
+        )
+    };
+    assert_eq!(wait_report(&report, CHANGE), Some([answer_wait(start.wall)].as_slice()));
+    fire_at(&mut d, &start, start.wall); // Consume the restored procedure's immediate wake.
+    let deadline = advanced_wall(start.wall, figure);
+    let forge = REPO.forge;
+    let lost = advanced_wall(start.wall, EARLIER);
+    outputs_at(&mut d, &at_wall(&start, lost), Event::Connection { forge, state: Connection::NotConnected });
+    assert_eq!(d.next_wall_deadline(), Some(deadline));
+    let almost = Wall::from_nanos(deadline.as_nanos() - 1);
+    assert!(!fire_at(&mut d, &start, almost).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    assert!(fire_at(&mut d, &start, deadline).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+
+    let released = advanced_wall(deadline, EARLIER);
+    let release = outputs_at(&mut d, &at_wall(&start, released), Event::ReleaseChange { task: CHANGE, release: None });
+    let saved = d.change(CHANGE).expect("released change");
+    assert_eq!(saved.change.since, released);
+    assert_eq!(saved.questions, questions);
+    assert_eq!(wait_report(&release, CHANGE), Some([answer_wait(released)].as_slice()));
+    let recovered = advanced_wall(released, EARLIER);
+    let found = outputs_at(
+        &mut d,
+        &at_wall(&start, recovered),
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    assert_eq!(wait_report(&found, CHANGE), None, "recovery did not move the wait");
+    let next = advanced_wall(released, figure);
+    let almost = Wall::from_nanos(next.as_nanos() - 1);
+    assert!(!fire_at(&mut d, &start, almost).contains(&Request::ChangeRelayStalled { task: CHANGE }));
+    assert!(fire_at(&mut d, &start, next).contains(&Request::ChangeRelayStalled { task: CHANGE }));
 }
 
 #[test]
