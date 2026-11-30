@@ -969,8 +969,10 @@ version = "0.0.0"
 dependencies = [
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
+ "skein-codegen",
  "skein-http",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
 ]
 
@@ -1034,6 +1036,7 @@ dependencies = [
  "skein-codegen",
  "skein-lib",
  "skein-rows",
+ "skein-scratch",
  "skein-ui-web",
  "smith-transcript",
 ]

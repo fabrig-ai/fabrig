@@ -11,6 +11,7 @@ mod attempts;
 mod batch;
 mod carried;
 mod documents;
+mod drift;
 mod fixtures;
 mod llm_accounts;
 mod owner_accounts;
