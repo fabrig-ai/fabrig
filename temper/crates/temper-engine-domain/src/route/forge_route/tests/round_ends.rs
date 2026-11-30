@@ -7,7 +7,7 @@ use crate::{Domain, Limits, Work, route::forge_route as route};
 use jig_domain_authority as authority;
 use jig_domain_contract::{Ask, Up, effects, ops, procedures, requests};
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, Out};
+use jig_domain_core::engine::{In, Out, Peer, party};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
@@ -485,11 +485,8 @@ impl Round {
         }
         panic!("round decision");
     }
-    fn core_requests(&mut self, event: core::Event) -> Queue<core::Request> {
-        core::step(self.domain.engine.core_mut(), &crate::limits::environment_core(&self.env), event)
-    }
-    fn step_core(&mut self, event: core::Event) {
-        drop(self.core_requests(event));
+    fn engine_requests(&mut self, input: In) -> Queue<Out> {
+        crate::engine::step(&mut self.domain.engine, &self.env, input)
     }
     fn take_step(&mut self) {
         let (_, _, step) = self.domain.engine.core().tasks.procedure_due(self.task).expect("due landing");
@@ -765,7 +762,7 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         llm: None,
         reason: b"Land after the other task finishes".as_slice().into(),
     };
-    let result = r.core_requests(core::Event::Act {
+    let result = r.engine_requests(In::Party(party::In::Act {
         act: Box::new(ops::Act::one(
             ops::Actor::Party { reply: ReplyTo::new(AMEND), sign_in: OWNER_SIGN_IN, key: [1; 16] },
             requests::ApplicationScope::Project(PROJECT),
@@ -777,13 +774,12 @@ fn put_landing_after(r: &mut Round, dependency: u64) {
         )),
         carrying: None,
         models: Box::new([]),
-    });
+    }));
     for request in &result {
-        if let core::Request::Held(held) = request
-            && let core::Held::Party(core::engine::party::Out::Reply {
-                reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
-                ..
-            }) = held.as_ref()
+        if let Out::Held(Peer::Party(party::Out::Reply {
+            reply: people::Reply::Outcome(people::Outcome::Amended { task, released: false }),
+            ..
+        })) = request
             && *task == r.task
         {
             return;
@@ -1049,11 +1045,15 @@ fn a_refused_deletion_holds_once_and_one_release_retries_it() {
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("cleanup hold account") };
     assert!(words.starts_with(b"cleanup: delete branch"));
-    r.step_core(jig_domain_core::Event::Tasks(tasks::Event::Release {
-        reply_to: ReplyTo::new(Token::new(998)),
-        by: tasks::Party::Person(1),
-        operation: tasks::Release { task: r.task, again: None, message: None },
-    }));
+    drop(crate::tests::drive_task(
+        &mut r.domain,
+        &r.env,
+        tasks::Event::Release {
+            reply_to: ReplyTo::new(Token::new(998)),
+            by: tasks::Party::Person(1),
+            operation: tasks::Release { task: r.task, again: None, message: None },
+        },
+    ));
     r.refuse_deletion = false;
     r.forward(D::None);
     r.forward(D::Delete { member: 0 });

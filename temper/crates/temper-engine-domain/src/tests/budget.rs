@@ -7,9 +7,9 @@ use jig_domain_core::engine::host::Assemble;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Token};
 
-fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: core::Now) {
+fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: core::engine::Peer) {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Now(Box::new(output)));
+    requests.push(core::engine::Out::Now(output));
     crate::tests::route_requests_for_test(domain, env, decision, requests);
 }
 
@@ -52,10 +52,10 @@ fn pending_turn(domain: &mut Domain, env: &Env<Limits>, read: Option<Token>) {
 fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::engine::Out> {
     let run = Token::new(1);
     let core_env = crate::limits::environment_core(env);
-    super::step_core_for_test(
-        &mut domain.engine,
-        &core_env,
-        core::Event::Fleet(jig_domain_fleet::Event::Adopt {
+    let _adoption = super::drive_fleet(
+        domain,
+        env,
+        jig_domain_fleet::Event::Adopt {
             reply_to: ReplyTo::new(run),
             run,
             attempt: Token::new(1),
@@ -66,13 +66,84 @@ fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::
             worked: false,
             holds: Box::new([]),
             grants: Box::new([]),
-        }),
-        &mut Queue::uncapped(),
+        },
     );
-    let requests = core::resume_fleet(domain.engine.core_mut(), &core_env);
     let mut out = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &core_env, requests, &mut out);
+    core::engine::advance(&mut domain.engine, &core_env, &mut out);
     out
+}
+
+/// Obtain the engine's continuations without taking room in the root journal under test.
+pub(super) fn host_callbacks(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    callbacks: super::HostCallbacks,
+) -> Queue<core::engine::Resume> {
+    use super::HostCallbacks::{Terminal, Turn, TurnAndTerminal};
+    use core::engine::{In, Out, host as port};
+    use jig_domain_link as link;
+    let mut resumes = Queue::with_capacity(2);
+    let turns = match callbacks {
+        Turn | TurnAndTerminal => {
+            pending_turn(domain, env, None);
+            resumes.push(host_resume(adopt_turn(domain, env, 0)));
+            1
+        }
+        Terminal => {
+            list_turn_worker(domain, env);
+            let out = adopt_turn(domain, env, 0);
+            assert!(out.is_empty(), "no turn was offered");
+            0
+        }
+    };
+    if let Terminal | TurnAndTerminal = callbacks {
+        let out = crate::engine::step(
+            &mut domain.engine,
+            env,
+            In::Host(
+                port::Channel(Token::new(7)),
+                port::In::Ended(Box::new(port::Ended {
+                    run: Token::new(1),
+                    attempt: Token::new(1),
+                    answer: port::Answer::Run(Box::new(link::RunAnswer {
+                        read: None,
+                        refused: Box::new([]),
+                        turns,
+                        spent: u64::from(turns),
+                        ending: link::Ending::Parked { work: link::Work { left: None, saved: None } },
+                    })),
+                    end: Some(tasks::End::Parked),
+                    saved: None,
+                    invalid_saved: false,
+                    invalid: false,
+                    part: None,
+                })),
+            ),
+        );
+        let mut kept = false;
+        for output in &out {
+            if let Out::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Terminal(row)))) = output {
+                assert_eq!((row.task, row.attempt), (1, 1));
+                kept = true;
+            }
+        }
+        assert!(kept, "the terminal is recorded: {out:?}");
+        resumes.push(host_resume(out));
+    }
+    resumes
+}
+
+fn host_resume(out: Queue<core::engine::Out>) -> core::engine::Resume {
+    use core::engine::{Out, Peer};
+    let mut resume = None;
+    for output in out.into_boxed() {
+        match output {
+            Out::Held(Peer::Resume(value)) => assert!(resume.replace(value).is_none(), "one host continuation"),
+            Out::Held(Peer::Host(..)) | Out::Now(Peer::Host(..)) => panic!("host reply before durability: {output:?}"),
+            Out::Write(_) | Out::Ask(..) | Out::Held(_) | Out::Now(_) => {}
+        }
+    }
+    resume.expect("the host acknowledgement is held")
 }
 
 fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
@@ -98,14 +169,11 @@ fn dropped_and_refused_turn_payloads_release_their_bodies() {
         let out = if read.is_some() {
             adopt_turn(&mut domain, &env, 0)
         } else {
-            let mut out = Queue::uncapped();
-            super::step_core_for_test(
-                &mut domain.engine,
-                &crate::limits::environment_core(&env),
-                core::Event::Fleet(jig_domain_fleet::Event::Interrupt { run: Token::new(1), attempt: Token::new(1) }),
-                &mut out,
-            );
-            out
+            super::drive_fleet(
+                &mut domain,
+                &env,
+                jig_domain_fleet::Event::Interrupt { run: Token::new(1), attempt: Token::new(1) },
+            )
         };
         crate::route::route_engine_requests(&mut domain, &env, &mut decision, out);
         assert_eq!(domain.held_bytes(), 0);
@@ -129,7 +197,7 @@ fn prepared_sections_are_counted_until_the_assignment_is_dropped() {
     let claim = agent_claim(assignment, Box::new([workspace]), Box::new([]));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, claim_requests(claim));
     assert_eq!(domain.held_bytes(), 17);
-    now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task }));
+    now(&mut domain, &env, &mut decision, core::engine::Peer::Hosting(Assemble::Dropped { task }));
     assert_eq!(domain.held_bytes(), 0);
 }
 
@@ -155,7 +223,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
         match path {
             0 => {
                 keep_assignment(&mut domain, assignment);
-                now(&mut domain, &env, &mut decision, core::Now::Hosting(Assemble::Dropped { task: 1 }));
+                now(&mut domain, &env, &mut decision, core::engine::Peer::Hosting(Assemble::Dropped { task: 1 }));
                 assert_eq!(domain.held_bytes(), 0);
             }
             1 => {
@@ -194,7 +262,7 @@ fn replacing_a_turn_write_releases_only_the_old_body_and_issue_releases_the_new_
     for length in [5, 7] {
         let write = turn(1, length);
         let Write::Save(crate::Record::Core(row)) = write else { unreachable!() };
-        requests.push(core::Request::Write(core::Write::Save(row)));
+        requests.push(core::engine::Out::Write(core::Write::Save(row)));
     }
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     assert_eq!(domain.held_bytes(), 7);

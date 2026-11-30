@@ -345,12 +345,12 @@ fn person_now(
     answer: Answer,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::Hosting(Assemble::Read {
+    out.push(jig_domain_core::engine::Out::Now(jig_domain_core::engine::Peer::Hosting(Assemble::Read {
         kind: jig_domain_core::reads::RunReadKind::Requester,
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
         answer: Box::new(answer),
-    }))));
+    })));
     crate::tests::route_requests_for_test(domain, env, decision, out);
 }
 
@@ -499,18 +499,16 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             let Read::Application { scope, connector, read, window } = read else { panic!("application read") };
             let expected_document = domain.forge.document(read.raw(), scope, 1, env.wall, &env.limits.forge);
             let mut requests = Queue::uncapped();
-            requests.push(jig_domain_core::Request::Ask {
-                connector,
-                ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Parts(
-                    jig_domain_contract::parts::Ask::Read {
-                        reply: ReplyTo::new(Token::new(90)),
-                        scope,
-                        read,
-                        party: 1,
-                        window,
-                    },
-                )),
-            });
+            requests.push(jig_domain_core::engine::Out::Ask(
+                jig_domain_contract::Connector(connector),
+                jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Read {
+                    reply: ReplyTo::new(Token::new(90)),
+                    scope,
+                    read,
+                    party: 1,
+                    window,
+                }),
+            ));
             crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
             if line == "change 99" {
                 assert!(expected_document.is_none());

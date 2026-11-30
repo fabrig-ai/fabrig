@@ -42,18 +42,7 @@ fn runtime_project_root() -> (Domain, Env<Limits>) {
     limits.authority.projects = 2;
     limits.people.projects = 3;
     limits.journal.writes = COMMIT_WRITES;
-    let (mut domain, env) = signed_in_root(
-        super::resume_fixture::root_with_config_and_limits(configured, &limits),
-        Some(people::Role::Owner),
-    );
-    // The restart fixture checks restored children; complete the tasks child's switch
-    // before testing runtime project creation and its first period.
-    let _requests = jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(jig_domain_tasks::Event::Restored),
-    );
-    (domain, env)
+    signed_in_root(super::resume_fixture::root_with_config_and_limits(configured, &limits), Some(people::Role::Owner))
 }
 
 fn make_project(name: &str) -> Event {

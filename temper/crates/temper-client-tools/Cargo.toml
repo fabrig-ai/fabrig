@@ -26,6 +26,7 @@ skein-json.workspace = true
 skein-ui.workspace = true
 
 [dev-dependencies]
+temper-engine-step-kit.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true
 serde_json.workspace = true

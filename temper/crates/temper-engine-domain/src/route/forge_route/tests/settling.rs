@@ -76,19 +76,17 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
             })
             .unwrap();
     }
-    let mut made = Queue::uncapped();
-    crate::tests::step_core_for_test(
-        &mut domain.engine,
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(tasks::Event::Make {
+    let made = crate::tests::drive_task(
+        &mut domain,
+        &env,
+        tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
             reply_to: super::super::super::internal(u64::MAX),
             creator: tasks::Party::Deployment { project: 1 },
             batch: batch.into_boxed(),
-        }),
-        &mut made,
+        },
     );
     assert!(domain.engine.core().tasks.task(LATCH).is_some(), "{made:?}");
     for task in changes {

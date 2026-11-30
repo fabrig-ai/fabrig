@@ -156,7 +156,7 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
     let mut limits = resume_fixture::limits();
     limits.watermark = limits.journal.commits + 2;
     assert_ne!(limits.watermark, crate::default_watermark(&limits.journal));
-    let (mut domain, env) = resume_fixture::root_with_config_and_limits(resume_fixture::config(1), &limits);
+    let (mut domain, env) = budget::turn_root(&limits);
     // Header-only commits give an exact backlog without held-output entries.
     for _ in 0..u64::from(env.limits.watermark) - 1 {
         crate::fresh(&mut domain.engine.core_mut().counters, Family::Message).unwrap();
@@ -185,11 +185,7 @@ fn new_work_waits_at_the_watermark_and_admitted_work_is_always_taken() {
             jig_domain_contract::ops::Op::SetRoles { holdings: Box::new([]) }
         )
     );
-    let mut callbacks = released_fleet_callbacks(
-        &mut domain,
-        &env,
-        Box::new([core::Held::TaskTurnKept { task: 1, attempt: 1, turn: 1 }]),
-    );
+    let mut callbacks = released_fleet_callbacks(&mut domain, &env, HostCallbacks::Turn);
     let released = callbacks.pop().expect("durable turn acknowledgement");
     crate::try_step(&mut domain, &env, released).expect("released work advances at the mark");
     let mut last = 0;
@@ -482,11 +478,11 @@ fn agent_claim(
     }
 }
 
-fn claim_requests(claim: core::Claimed) -> Queue<core::Request> {
+fn claim_requests(claim: core::Claimed) -> Queue<core::engine::Out> {
     let mut requests = Queue::with_capacity(1);
-    requests.push(core::Request::Held(Box::new(core::Held::Hosting(core::engine::host::Assemble::Claimed(Box::new(
-        claim,
-    ))))));
+    requests.push(core::engine::Out::Held(core::engine::Peer::Hosting(core::engine::host::Assemble::Claimed(
+        Box::new(claim),
+    ))));
     requests
 }
 
@@ -559,12 +555,12 @@ fn a_refused_settlement_returns_a_busy_error_to_its_host() {
     let to = Token::new(11);
     let address = b"returned opaque address".as_slice();
     let mut requests = Queue::uncapped();
-    requests.push(core::Request::Now(Box::new(core::Now::Hosting(core::engine::host::Assemble::Refused {
+    requests.push(core::engine::Out::Now(core::engine::Peer::Hosting(core::engine::host::Assemble::Refused {
         to: ReplyTo::new(to),
         key: core::CallKey { task: 3, attempt: 9, completion: 1, position: 0 },
         name: address.into(),
         tool: b"read".as_slice().into(),
-    }))));
+    })));
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_step(&mut domain, &env, decision);
     let mut out = Queue::uncapped();
@@ -614,10 +610,10 @@ fn bulk_task_drops_cross_the_journal_without_replacing_record_erases() {
         }),
     ];
     let mut requests = Queue::uncapped();
-    requests.push(core::Request::Write(core::Write::DropTranscript { task: 7 }));
-    requests.push(core::Request::Write(core::Write::DropHistory { task: 7 }));
+    requests.push(core::engine::Out::Write(core::Write::DropTranscript { task: 7 }));
+    requests.push(core::engine::Out::Write(core::Write::DropHistory { task: 7 }));
     for key in &erased {
-        requests.push(core::Request::Write(core::Write::Erase(key.clone())));
+        requests.push(core::engine::Out::Write(core::Write::Erase(key.clone())));
     }
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     accept_test_decision(&mut domain, &env.limits.journal, decision, true);
@@ -683,15 +679,71 @@ fn prepared_assignment(domain: &mut Domain, limits: &crate::JournalLimits) -> Bo
     }
 }
 
-/// Drive a core-owned input without making it a root port.
-pub(crate) fn step_core_for_test(
-    engine: &mut core::engine::Engine,
-    env: &Env<core::Limits>,
-    event: core::Event,
-    out: &mut Queue<core::engine::Out>,
-) {
-    let requests = jig_domain_core::step(engine.core_mut(), env, event);
-    core::engine::append(engine, env, requests, out);
+mod internal_drive {
+    use jig_domain_core::{
+        self as core, Event, Limits,
+        engine::{self, Engine, Out},
+    };
+    use skein_lib::{Env, Queue};
+
+    // One test seam for drives with no equivalent port input.
+    fn step_core_for_test(engine: &mut Engine, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
+        let requests = core::step(engine.core_mut(), env, event);
+        engine::append(engine, env, requests, out);
+    }
+
+    pub(super) fn task(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_tasks::Event) -> Queue<Out> {
+        let mut out = Queue::uncapped();
+        step_core_for_test(engine, env, Event::Tasks(event), &mut out);
+        out
+    }
+
+    pub(super) fn fleet(engine: &mut Engine, env: &Env<Limits>, event: jig_domain_fleet::Event) -> Queue<Out> {
+        let mut out = Queue::uncapped();
+        step_core_for_test(engine, env, Event::Fleet(event), &mut out);
+        out
+    }
+}
+
+/// Adapt a synthetic task operation to the connector port when it carries that operation.
+#[expect(clippy::wildcard_enum_match_arm, reason = "only fixture inputs with a named drive are accepted")]
+pub(crate) fn drive_task(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    event: jig_domain_tasks::Event,
+) -> Queue<core::engine::Out> {
+    use jig_domain_contract::{Connector, Up, procedures, resources};
+    use jig_domain_tasks::Event;
+    let up = match event {
+        Event::Hold { task, why } => Up::Resources(resources::Up::Hold { task, why, source: None }),
+        Event::HoldFrom { task, why, source } => Up::Resources(resources::Up::Hold { task, why, source: Some(source) }),
+        Event::Release { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
+            reply: reply_to,
+            by,
+            control: procedures::Control::Release(operation),
+        }),
+        Event::Cancel { reply_to, by, operation } => Up::Procedures(procedures::Up::Control {
+            reply: reply_to,
+            by,
+            control: procedures::Control::Cancel(operation),
+        }),
+        Event::Make { reads_project, maker, places, reply_to, creator, batch } => {
+            Up::Procedures(procedures::Up::Make { reply: reply_to, reads_project, maker, places, creator, batch })
+        }
+        internal @ (Event::PreparationWaiting { .. }
+        | Event::EffectsSettled { .. }
+        | Event::Settled { .. }
+        | Event::Procedure { .. }
+        | Event::Amend { .. }) => {
+            return internal_drive::task(&mut domain.engine, &crate::limits::environment_core(env), internal);
+        }
+        unsupported => panic!("no test drive for {unsupported:?}"),
+    };
+    crate::engine::step(
+        &mut domain.engine,
+        env,
+        core::engine::In::Connector(Connector(domain.config.forge_connector), up),
+    )
 }
 
 pub(crate) fn step_tasks_for_test(
@@ -700,36 +752,41 @@ pub(crate) fn step_tasks_for_test(
     event: jig_domain_tasks::Event,
 ) -> Queue<core::engine::Out> {
     let makings = crate::route::forge_route::waiting_makings(domain, env);
-    let mut out = Queue::uncapped();
-    step_core_for_test(&mut domain.engine, &crate::limits::environment_core(env), core::Event::Tasks(event), &mut out);
+    let out = drive_task(domain, env, event);
     crate::route::forge_route::retry_makings(domain, makings);
     out
 }
 
-/// Release exactly the host continuations after their fixture decision is durable.
+fn drive_fleet(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    event: jig_domain_fleet::Event,
+) -> Queue<core::engine::Out> {
+    internal_drive::fleet(&mut domain.engine, &crate::limits::environment_core(env), event)
+}
+
+enum HostCallbacks {
+    Turn,
+    Terminal,
+    TurnAndTerminal,
+}
+
+/// Release the host port's continuations after their fixture decision is durable.
 /// Use a separate journal so a callback can already be in the door while the
 /// root's admission checks run against their own backlog.
 fn released_fleet_callbacks(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
-    callbacks: Box<[core::Held]>,
+    callbacks: HostCallbacks,
 ) -> Queue<crate::Event> {
-    use core::engine::{Out, Peer};
-    let mut requests = Queue::uncapped();
-    for callback in callbacks {
-        requests.push(core::Request::Held(Box::new(callback)));
-    }
-    let mut outputs = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &crate::limits::environment_core(env), requests, &mut outputs);
-
+    let outputs = budget::host_callbacks(domain, env, callbacks);
     let mut journal = skein_lib::Journal::uncapped(1, 0);
     let mut decision = journal.decide();
     decision.push_write(turn(1, 1));
     let count = outputs.len();
     let mut expected = Queue::with_capacity(count);
-    for output in outputs.into_boxed() {
-        let Out::Held(Peer::Resume(resume)) = output else { panic!("a held fleet callback: {output:?}") };
-        expected.push(resume.0);
+    for resume in outputs.into_boxed() {
+        expected.push(resume);
         decision.push_held(Delivery::Resume(crate::StartResume::Core(resume)));
     }
     journal.accept(decision);
@@ -743,20 +800,11 @@ fn released_fleet_callbacks(
         assert_eq!(journal.release(&mut durable), skein_lib::Released::Some);
         let delivery = durable.pop().expect("one durable fleet callback");
         let Delivery::Resume(crate::StartResume::Core(resume)) = delivery else { panic!("a core continuation") };
-        assert_eq!(resume.0, expected, "the callback keeps its place");
+        assert_eq!(resume, expected, "the callback keeps its place");
         events.push(crate::Event::Released(released(Delivery::Resume(crate::StartResume::Core(resume)))));
     }
     assert_eq!(journal.release(&mut durable), skein_lib::Released::None, "callbacks release once");
     events
 }
 
-pub(crate) fn route_requests_for_test(
-    domain: &mut Domain,
-    env: &Env<crate::Limits>,
-    decision: &mut Decision,
-    requests: Queue<core::Request>,
-) {
-    let mut outputs = Queue::uncapped();
-    core::engine::append(&mut domain.engine, &crate::limits::environment_core(env), requests, &mut outputs);
-    crate::route::route_engine_requests(domain, env, decision, outputs);
-}
+pub(crate) use crate::route::route_engine_requests as route_requests_for_test;

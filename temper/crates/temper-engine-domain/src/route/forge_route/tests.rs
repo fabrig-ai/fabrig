@@ -2251,17 +2251,16 @@ fn procedure_root_with_grants(
     limits.tasks.parameters = 4;
     limits.tasks.spec_bytes = 256;
     let (mut domain, env) = crate::tests::resume_fixture::root_with_records(config, limits, records);
-    for event in [
-        jig_domain_core::Event::Tasks(super::tasks::Event::Restored),
-        jig_domain_core::Event::Application(application::In::Period {
+    drop(super::step_engine(
+        &mut domain,
+        &env,
+        jig_domain_core::engine::In::Application(application::In::Period {
             project: 1,
             period: 1,
             budget: 1000,
             next: None,
         }),
-    ] {
-        drop(jig_domain_core::step(domain.engine.core_mut(), &crate::limits::environment_core(&env), event));
-    }
+    ));
     domain.forge.restore_begin(env.wall);
     let mut repository = adopted(1);
     repository.project = 1;
@@ -2722,14 +2721,14 @@ fn an_uncleared_cancelled_change_names_cancellation() {
     row.change.state = forge_change::State::Uncleared { merge: SHA1 };
     domain.forge.restore_begin(env.wall);
     restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    drop(jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(&env),
-        jig_domain_core::Event::Tasks(tasks::Event::Cancel {
+    drop(crate::tests::drive_task(
+        &mut domain,
+        &env,
+        tasks::Event::Cancel {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(123)),
             by: tasks::Party::Deployment { project: 1 },
             operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
-        }),
+        },
     ));
     assert_eq!(
         super::change_verification_words(&domain, task, &SHA1, 128).as_ref(),
@@ -3252,14 +3251,14 @@ fn a_hold_past_questions_names_its_bound() {
 
 fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
     use super::{Work, forge, tasks};
-    let release = jig_domain_core::step(
-        domain.engine.core_mut(),
-        &crate::limits::environment_core(env),
-        jig_domain_core::Event::Tasks(tasks::Event::Release {
+    let release = crate::tests::drive_task(
+        domain,
+        env,
+        tasks::Event::Release {
             reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(123)),
             by: tasks::Party::Person(1),
             operation: tasks::Release { task, again: None, message: None },
-        }),
+        },
     );
     assert_eq!(domain.engine.core().tasks.task(task).unwrap().due_reason, tasks::Why::Released, "{release:?}");
     offer_tier(domain, env, task);
@@ -5048,11 +5047,7 @@ fn apply_change_task_work(domain: &mut super::Domain, env: &skein_lib::Env<super
             continue;
         }
         let Work::Tasks(event) = work else { panic!("only the change's task decision is queued") };
-        drop(jig_domain_core::step(
-            domain.engine.core_mut(),
-            &crate::limits::environment_core(env),
-            jig_domain_core::Event::Tasks(event),
-        ));
+        drop(crate::tests::drive_task(domain, env, event));
     }
 }
 

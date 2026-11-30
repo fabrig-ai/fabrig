@@ -239,12 +239,14 @@ fn abandonment_drops_every_document_row_and_its_titles() {
     let (section_plans, answer) = forge_plan(&mut domain, &env, plan);
     let gathered = step(&mut domain, &env, answer);
     assert_eq!(gathered.len(), 2);
-    let mut abandoned = Queue::uncapped();
-    super::step_core_for_test(
-        &mut domain.engine,
-        &crate::limits::environment_core(&env),
-        core::Event::Tasks(tasks::Event::Hold { task, why: tasks::Hold::Effects }),
-        &mut abandoned,
+    let connector = Connector(domain.config.forge_connector);
+    let abandoned = step(
+        &mut domain,
+        &env,
+        In::Connector(
+            connector,
+            Up::Resources(jig_domain_contract::resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+        ),
     );
     route(&mut domain, &env, abandoned);
     assert_drops(&mut domain, &env, &section_plans);
@@ -431,12 +433,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
         tasks::Event::Prepare { task, reply_to: skein_lib::ReplyTo::new(Token::new(task)) },
         &mut Queue::uncapped(),
     );
-    super::step_core_for_test(
-        &mut domain.engine,
-        &crate::limits::environment_core(env),
-        core::Event::Tasks(tasks::Event::PreparationWaiting { task }),
-        &mut Queue::uncapped(),
-    );
+    drop(super::drive_task(domain, env, tasks::Event::PreparationWaiting { task }));
     let mut out = crate::engine::fire(&mut domain.engine, env, core::Timer::Activate);
     for _ in 0..=env.limits.notes.scopes {
         let mut next = None;

@@ -70,10 +70,10 @@ fn values(value: settings::SizedValue) -> Box<[KindValue]> {
 
 fn ask(domain: &mut Domain, env: &Env<RootLimits>, decision: &mut Decision, ask: jig_domain_contract::settings::Ask) {
     let mut requests = Queue::uncapped();
-    requests.push(jig_domain_core::Request::Ask {
-        connector: domain.config.forge_connector,
-        ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Settings(ask)),
-    });
+    requests.push(jig_domain_core::engine::Out::Ask(
+        jig_domain_contract::Connector(domain.config.forge_connector),
+        jig_domain_contract::Ask::Settings(ask),
+    ));
     route_requests_for_test(domain, env, decision, requests);
 }
 
@@ -1631,20 +1631,18 @@ fn a_task_owned_follows_hold_is_admitted_only_for_a_project_owner() {
         let act = forge::FollowAct::Hold { after: [0xaa; 32], reason: b"wait for source fix".as_slice().into() };
         domain.application = Some((OWNER, crate::Application::Follow { project: 2, follow: 1, act: act.clone() }));
         let mut requests = Queue::uncapped();
-        requests.push(jig_domain_core::Request::Ask {
-            connector: domain.config.forge_connector,
-            ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Requests(
-                jig_domain_contract::requests::Ask::Decide {
-                    request: Token::new(21),
-                    token: Token::new(22),
-                    owner: OWNER,
-                    person: 1,
-                    scope: ApplicationScope::Project(2),
-                    role: Some(role),
-                    retention: skein_lib::Duration::from_secs(60),
-                },
-            )),
-        });
+        requests.push(jig_domain_core::engine::Out::Ask(
+            jig_domain_contract::Connector(domain.config.forge_connector),
+            jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                request: Token::new(21),
+                token: Token::new(22),
+                owner: OWNER,
+                person: 1,
+                scope: ApplicationScope::Project(2),
+                role: Some(role),
+                retention: skein_lib::Duration::from_secs(60),
+            }),
+        ));
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let Some(Work::Forge(forge::Event::FollowAct { authorized: admitted, act: received, .. })) = domain.work.pop()
@@ -1998,20 +1996,18 @@ fn a_tier_act_admits_only_project_or_deployment_owners_and_carries_the_party() {
         };
         domain.application = Some((OWNER, crate::Application::Tier(call.clone())));
         let mut requests = Queue::uncapped();
-        requests.push(jig_domain_core::Request::Ask {
-            connector: domain.config.forge_connector,
-            ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Requests(
-                jig_domain_contract::requests::Ask::Decide {
-                    request: Token::new(21),
-                    token: Token::new(22),
-                    owner: OWNER,
-                    person: 1,
-                    scope: ApplicationScope::Own,
-                    role: Some(role),
-                    retention: skein_lib::Duration::from_secs(60),
-                },
-            )),
-        });
+        requests.push(jig_domain_core::engine::Out::Ask(
+            jig_domain_contract::Connector(domain.config.forge_connector),
+            jig_domain_contract::Ask::Requests(jig_domain_contract::requests::Ask::Decide {
+                request: Token::new(21),
+                token: Token::new(22),
+                owner: OWNER,
+                person: 1,
+                scope: ApplicationScope::Own,
+                role: Some(role),
+                retention: skein_lib::Duration::from_secs(60),
+            }),
+        ));
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
         route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let mut received = None;

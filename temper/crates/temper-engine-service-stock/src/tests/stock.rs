@@ -1543,18 +1543,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
             .expect("connector declaration");
     }
     let mut jig = Engine::new(config, declarations.as_slice(), &env.limits).expect("stock core");
-    let mut action = jig.core_mut().start_begin(false, env.wall);
-    loop {
-        use jig_domain_core::start::{Action, Phase, SweepInput};
-        let mut out = Queue::uncapped();
-        action = match action {
-            Action::Step(Phase::Sweep) => jig.core_mut().start_sweep(&env, SweepInput::Finished, &mut out),
-            Action::Step(phase) => jig.core_mut().start_done(&env, phase, &mut out),
-            Action::Commit(continuation) => jig.core_mut().start_resume(&env, continuation, &mut out),
-            Action::Idle => break,
-            Action::Refused(why) => panic!("stock start: {why:?}"),
-        };
-    }
+    temper_engine_step_kit::start::start_engine(&mut jig, &env, [], false);
     let mut out = Queue::uncapped();
     step(
         &mut jig,

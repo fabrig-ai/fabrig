@@ -40,17 +40,17 @@ fn a_forge_kind_is_asked_of_the_forge_with_its_public_tasks() {
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     for (connector, answers) in [(domain.config.forge_connector, true), (u16::MAX, false)] {
         let mut requests = Queue::uncapped();
-        requests.push(core::Request::Ask {
-            connector,
-            ask: core::Ask::Connector(jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Public {
+        requests.push(core::engine::Out::Ask(
+            jig_domain_contract::Connector(connector),
+            jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Public {
                 reply: REPLY,
                 kind: w::PUBLIC_LANDINGS,
                 version: w::PUBLIC_VERSION,
                 project: 1,
                 task: None,
                 public: Box::new([task]),
-            })),
-        });
+            }),
+        ));
         crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
         let Some(crate::boundary::Work::Connector(
             _,

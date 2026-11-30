@@ -10,10 +10,10 @@ fn release_answers_project_released_after_its_commit() {
     let connector = domain.config.forge_connector;
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let mut requests = Queue::uncapped();
-    requests.push(jig_domain_core::Request::Ask {
-        connector,
-        ask: jig_domain_core::Ask::Connector(Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 })),
-    });
+    requests.push(jig_domain_core::engine::Out::Ask(
+        Connector(connector),
+        Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 }),
+    ));
     route_requests_for_test(&mut domain, &env, &mut decision, requests);
     let Some(crate::Work::Forge(forge::Event::Ask(Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project: 1 })))) =
         domain.work.pop()
