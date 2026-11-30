@@ -29,6 +29,7 @@ pub mod schema_texts;
 pub mod shared_test_code;
 pub mod sizes;
 pub mod skein_worlds;
+pub mod smith;
 
 /// The destination commit supplied by the landing gate. Local runs choose their own Git base.
 #[must_use]
