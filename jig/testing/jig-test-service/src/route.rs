@@ -59,6 +59,11 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::RestoreRefused
             | ApplicationOut::Workers(_)
             | ApplicationOut::Providers(_)
+            | ApplicationOut::SettingsRestored { .. }
+            | ApplicationOut::SettingsHead { .. }
+            | ApplicationOut::CaughtUp { .. }
+            | ApplicationOut::FundingPeriod { .. }
+            | ApplicationOut::Status { .. }
             | ApplicationOut::Catalogue { .. } => {
                 unreachable!("the test root routes these outputs itself")
             }
@@ -253,6 +258,11 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
         | ApplicationOut::RestoreRefused
         | ApplicationOut::Workers(_)
         | ApplicationOut::Providers(_)
+        | ApplicationOut::SettingsRestored { .. }
+        | ApplicationOut::SettingsHead { .. }
+        | ApplicationOut::CaughtUp { .. }
+        | ApplicationOut::FundingPeriod { .. }
+        | ApplicationOut::Status { .. }
         | ApplicationOut::Catalogue { .. }
         | ApplicationOut::Indexed { .. }
         | ApplicationOut::Recalled { .. }

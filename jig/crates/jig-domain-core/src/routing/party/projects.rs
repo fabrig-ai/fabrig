@@ -102,7 +102,10 @@ pub(crate) fn make_project_request(
                 next: None,
             })));
             core.touch_party(maker);
-            routed.out.push(Output::Port(Request::Held(Peer::Application(application::Out::ProjectMade { project }))));
+            routed.out.push(Output::Port(Request::Held(Peer::Application(application::Out::ProjectMade {
+                project,
+                period: application::FundingPeriod { number: 1, began: env.wall, next: None, period_spend: budget },
+            }))));
             decided(&mut routed.work, request, people::Outcome::ProjectMade { project });
         }
         Err(why) => decided(&mut routed.work, request, people::Outcome::refused(why)),

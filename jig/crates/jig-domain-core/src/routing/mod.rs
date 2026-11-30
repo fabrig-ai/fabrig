@@ -356,6 +356,15 @@ impl Core {
 
 /// Route one child event and each sibling continuation within one core decision.
 pub(crate) fn step(core: &mut Core, env: &Env<Limits>, event: CoreEvent) -> Queue<Output> {
+    if let CoreEvent::Application(application::In::Status { request }) = event {
+        let mut out = Queue::with_capacity(1);
+        out.push(Output::Port(Request::Now(Peer::Application(application::Out::Status {
+            request,
+            deployment: Box::new(core.counters.deployment()),
+            transcript_bytes: core.transcript_bytes(),
+        }))));
+        return out;
+    }
     core.start_input();
     let phase = core.start_phase();
     #[expect(clippy::wildcard_enum_match_arm, reason = "only restore entrances and kind installation need validation")]
@@ -434,13 +443,20 @@ pub(crate) fn step_connector(
             crate::effects::up(core, env, &mut Queue::uncapped(), connector, request)
         }
         Up::Lifecycle(lifecycle::Up::Done { stage }) => {
+            let mut out = Queue::uncapped();
             match stage {
                 lifecycle::RestartStage::Restored => {}
                 lifecycle::RestartStage::ReadAfresh | lifecycle::RestartStage::Settled => {
+                    let was_caught_up = core.caught_up(connector);
                     core.catch_up_done(connector, stage);
+                    if !was_caught_up && core.caught_up(connector) {
+                        out.push(Output::Port(Request::Now(Peer::Application(application::Out::CaughtUp {
+                            connector,
+                        }))));
+                    }
                 }
             }
-            Queue::uncapped()
+            out
         }
         Up::Topics(up) => {
             if !take_connector_input(core) {
@@ -803,6 +819,7 @@ fn route_application(
 ) -> Queue<Output> {
     use application::In;
     match input {
+        In::Status { .. } => unreachable!("status does not advance decision work"),
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);

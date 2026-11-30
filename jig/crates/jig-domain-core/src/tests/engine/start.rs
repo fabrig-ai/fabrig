@@ -94,7 +94,10 @@ impl World {
 
     fn startup_settings(output: &Request) -> bool {
         if let Request::Now(Peer::Application(
-            application::Out::Workers(_) | application::Out::Providers(_) | application::Out::Catalogue { .. },
+            application::Out::Workers(_)
+            | application::Out::Providers(_)
+            | application::Out::Catalogue { .. }
+            | application::Out::SettingsRestored { .. },
         )) = output
         {
             return true;
@@ -181,6 +184,21 @@ impl World {
         self.restore(FIRST);
     }
 
+    fn reach_loaded_restore(&mut self) {
+        self.open();
+        self.phase(Phase::LoadCore);
+        self.page();
+        let Some(Request::Now(Peer::Application(application::Out::Numbered { .. }))) = self.out.pop() else {
+            panic!("restoring the deployment reports its numbering");
+        };
+        while let Some(Request::Held(Peer::Store(store::Out::Load { .. }))) = self.out.iter().next() {
+            self.page();
+        }
+        self.phase(Phase::LoadInbox);
+        self.page();
+        self.restore(FIRST);
+    }
+
     fn reach_sweep(&mut self) {
         self.step(restored(FIRST));
         self.restore(SECOND);
@@ -210,12 +228,19 @@ impl World {
         assert!(!self.engine.core().start_opened());
     }
 
-    fn opened(&mut self) {
+    fn opened(&mut self) -> Box<[(u32, application::FundingPeriod)]> {
         self.phase(Phase::AdoptRuns);
         while let Some(Request::Write(_) | Request::Now(Peer::Account(_))) = self.out.iter().next() {
             drop(self.out.pop());
         }
         self.phase(Phase::Open);
+        let mut periods = List::with_capacity(self.env.limits.authority.projects);
+        while let Some(Request::Now(Peer::Application(application::Out::FundingPeriod { project, period }))) =
+            self.out.iter().next()
+        {
+            periods.push((*project, *period)).expect("one period per project");
+            drop(self.out.pop());
+        }
         for expected in [FIRST, SECOND] {
             let Some(Request::Ask(number, Ask::Lifecycle(lifecycle::Ask::CatchUp))) = self.out.pop() else {
                 panic!("unexpected start output")
@@ -226,6 +251,7 @@ impl World {
             panic!("unexpected start output")
         };
         assert!(self.out.is_empty() && self.engine.core().start_opened());
+        periods.into_boxed()
     }
 }
 
@@ -292,6 +318,121 @@ fn empty_store_opens_through_every_phase() {
     world.opened();
     world.step(Event::Resume(resume));
     assert!(world.out.is_empty(), "a released continuation is not taken twice");
+}
+
+#[test]
+fn connector_catches_up_once_both_halves_have_reported() {
+    use lifecycle::RestartStage::{ReadAfresh, Settled};
+
+    let mut world = World::new(Box::new([]), 2);
+    world.reach_restore();
+    world.reach_sweep();
+    world.page();
+    world.switch();
+    world.release();
+    world.opened();
+
+    let done = |connector, stage| Event::Connector(connector, Up::Lifecycle(lifecycle::Up::Done { stage }));
+    for (connector, stage) in [(FIRST, ReadAfresh), (SECOND, Settled), (FIRST, ReadAfresh)] {
+        world.step(done(connector, stage));
+        assert!(world.out.is_empty(), "one half per connector does not suffice");
+    }
+    for (connector, stage) in [(SECOND, ReadAfresh), (FIRST, Settled)] {
+        world.step(done(connector, stage));
+        let Some(Request::Now(Peer::Application(application::Out::CaughtUp { connector: found }))) = world.out.pop()
+        else {
+            panic!("the second report completes catch-up");
+        };
+        assert_eq!(found, connector.0);
+        assert!(world.out.is_empty());
+        world.step(done(connector, stage));
+        assert!(world.out.is_empty(), "a duplicate report does not catch up a second time");
+    }
+}
+
+#[test]
+fn missing_charter_refuses_on_the_application_port_at_link() {
+    const MISSING: u32 = 2;
+    let mut rows = live_rows();
+    for row in &mut rows {
+        if let Record::Tasks(tasks::Stored::Live(task)) = row {
+            task.executor = tasks::Executor::Agent { charter: MISSING };
+        }
+    }
+    let mut world = World::new(rows, 2);
+    world.reach_loaded_restore();
+    world.step(restored(FIRST));
+    world.restore(SECOND);
+    world.step(restored(SECOND));
+    world.phase(Phase::Link);
+    let Some(Request::Now(Peer::Application(application::Out::Refused { phase: Phase::Link, failure }))) =
+        world.out.pop()
+    else {
+        panic!("the missing charter refuses the start at Link");
+    };
+    assert_eq!(
+        failure,
+        Failure::Link {
+            record: Key::Tasks(tasks::Key::Live(1)),
+            linked: Linked::Charter { charter: MISSING, revision: 1 },
+        }
+    );
+    assert!(world.out.is_empty(), "the refused start asks for no next phase");
+}
+
+#[test]
+fn opening_reports_each_restored_project_period() {
+    use application::FundingPeriod;
+    const PROJECTS: [(u32, FundingPeriod); 2] = [
+        (
+            1,
+            FundingPeriod {
+                number: 4,
+                began: Wall::from_nanos(2),
+                next: Some(Wall::from_nanos(17)),
+                period_spend: 800,
+            },
+        ),
+        (2, FundingPeriod { number: 7, began: Wall::from_nanos(5), next: None, period_spend: 900 }),
+    ];
+    let Record::Core(CoreRecord::Deployment(mut deployment)) = header() else { panic!("deployment fixture") };
+    deployment.projects = 2;
+    let mut rows = List::with_capacity(5);
+    rows.push(Record::Core(CoreRecord::Deployment(deployment))).expect("header");
+    let configured = config(SEED);
+    for ((project, period), name) in PROJECTS.into_iter().zip(["First", "Second"]) {
+        let mut given = configured.seed_projects.first().expect("seed project").policy.clone();
+        given.policy.period_spend = period.period_spend;
+        let value = crate::admission::policy::snapshot(&given.policy, &given.permissions, &given.templates)
+            .expect("recorded project policy");
+        rows.push(Record::People(people::Stored::Policy { project, name: name.into(), value }))
+            .expect("project policy");
+        rows.push(Record::Tasks(tasks::Stored::Ledger(tasks::FundingRecord {
+            funder: tasks::Funder::Period { project, period: period.number },
+            parent: None,
+            period: Some(tasks::PeriodTimes { began: period.began, next: period.next }),
+            numbers: tasks::Numbers { budget: 600, spent: 0, spent_below: 0, reserved: 0 },
+            made: 0,
+            closed: false,
+        })))
+        .expect("project period");
+    }
+    let mut env = environment();
+    env.wall = STARTED_AT;
+    env.limits.authority.projects = 2;
+    env.limits.people.projects = 3;
+    let mut world = World {
+        engine: fresh_engine(&env.limits),
+        env,
+        out: Queue::uncapped(),
+        store: Store::new(rows.into_boxed(), 2),
+    };
+    world.reach_loaded_restore();
+    world.reach_sweep();
+    world.page();
+    world.switch();
+    world.release();
+    assert_eq!(world.opened().as_ref(), &PROJECTS);
 }
 
 #[test]

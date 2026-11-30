@@ -28,6 +28,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     const REPLY: Token = Token::new(31);
     const BUDGET: u64 = 50;
     let mut env = environment();
+    env.wall = Wall::from_nanos(10);
     env.limits.authority.projects = 2;
     env.limits.people.projects = 3;
     let mut cfg = config(SEED);
@@ -35,6 +36,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     cfg.defaults.policies = skein_lib::Map::with_capacity(1);
     let mut policy = cfg.seed_projects.first().expect("seed project").policy.clone();
     policy.permissions = Box::new([]);
+    let period_spend = policy.policy.period_spend;
     cfg.defaults.policies.insert(POLICY, policy).expect("one configured policy");
     let owner = fixtures::newcomer();
     cfg.owners = Box::new([people::InitialOwner { project: people::DEPLOYMENT, identity: owner.key.clone() }]);
@@ -54,7 +56,8 @@ fn project_creation_and_period_keep_distinct_decisions() {
     let mut projects = 0_u32;
     let mut acted = 0_u32;
     for output in &made {
-        if let Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })) = output {
+        if let Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT, period })) = output {
+            assert_eq!(*period, application::FundingPeriod { number: 1, began: env.wall, next: None, period_spend },);
             projects = projects.checked_add(1).expect("one project");
         }
         if let Request::Held(Peer::Application(application::Out::Acted {
@@ -98,6 +101,29 @@ fn project_creation_and_period_keep_distinct_decisions() {
     }
     assert!(renewed, "the new period and its next boundary are written: {out:?}");
     assert!(retired, "renewing retires the previous period: {out:?}");
+}
+
+#[test]
+fn status_answers_with_allocated_numbers_and_held_transcript_bytes() {
+    const REQUEST: Token = Token::new(78);
+    let env = environment();
+    let mut engine = fresh_engine(&env.limits);
+    fixtures::open_core(&mut engine.core, &env);
+    let commits = engine.core.counters.deployment().commits + 1;
+    engine::seal(&mut engine, true, &mut Queue::uncapped());
+    let messages = crate::fresh(&mut engine.core.counters, crate::Family::Message).expect("allocate a message");
+    engine.core.begin_transcript(1, 1, None);
+    let allowance = u64::from(engine.core.settings.resume_bytes) + u64::from(engine.core.settings.tail_bytes);
+
+    let mut out = enter(&mut engine, &env, application::In::Status { request: REQUEST });
+    let Some(Request::Now(Peer::Application(application::Out::Status { request, deployment, transcript_bytes }))) =
+        out.pop()
+    else {
+        panic!("status answers now");
+    };
+    assert_eq!(request, REQUEST);
+    assert_eq!((deployment.messages, deployment.commits, transcript_bytes), (messages, commits, allowance));
+    assert!(out.is_empty(), "the snapshot advances no work");
 }
 
 #[test]

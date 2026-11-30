@@ -236,6 +236,11 @@ pub(crate) fn engine_out(
                 application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsHead { .. }
+                | application::Out::CaughtUp { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::Status { .. }
                 | application::Out::Catalogue { .. }
                 | application::Out::RequestRefused { .. } => {}
                 other @ (application::Out::Indexed { .. }
@@ -322,7 +327,7 @@ fn hosting_now(domain: &mut Domain, value: Assemble) {
 
 fn application_held(decision: &mut Decision<Write, Output>, value: application::Out) {
     match value {
-        application::Out::ProjectMade { project } => held(decision, Output::ProjectMade { project }),
+        application::Out::ProjectMade { project, .. } => held(decision, Output::ProjectMade { project }),
         other @ (application::Out::Drained | application::Out::Restarting { .. } | application::Out::Acted { .. }) => {
             held(decision, Output::EngineApplication(other));
         }
@@ -334,6 +339,11 @@ fn application_held(decision: &mut Decision<Write, Output>, value: application::
         | application::Out::BriefFailed { .. }
         | application::Out::Workers(_)
         | application::Out::Providers(_)
+        | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsHead { .. }
+        | application::Out::CaughtUp { .. }
+        | application::Out::FundingPeriod { .. }
+        | application::Out::Status { .. }
         | application::Out::Catalogue { .. }
         | application::Out::Indexed { .. }
         | application::Out::Recalled { .. }

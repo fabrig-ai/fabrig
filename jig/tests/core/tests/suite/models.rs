@@ -534,6 +534,7 @@ fn past_its_bound_a_charter_leaves_models_out() {
 #[test]
 fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     let (mut world, signed) = setup(1);
+    let stock = entry(&world, 1);
     let value = added(&world, 33);
     let env = world.env().with(world.env().limits.engine);
     let mut out = Queue::uncapped();
@@ -564,13 +565,18 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
         &mut out,
     );
     let mut told = 0;
+    let mut head = None;
     let mut committed = false;
     while let Some(next) = out.pop() {
         match next {
             core::Request::Now(Peer::Application(application::Out::Catalogue { models })) => {
                 assert!(!committed, "catalogue precedes the revision's commit writes");
-                assert!(models.contains(&value));
+                assert_eq!(models.as_ref(), &[stock.clone(), value.clone()]);
                 told += 1;
+            }
+            core::Request::Now(Peer::Application(application::Out::SettingsHead { revision })) => {
+                assert!(!committed, "the accepted head is reported by the save decision");
+                assert!(head.replace(revision).is_none());
             }
             core::Request::Write(core::Write::Save(core::Record::Core(core::CoreRecord::Settings(
                 s::Record::Revision { .. },
@@ -579,6 +585,7 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
         }
     }
     assert_eq!(told, 1);
+    assert_eq!(head, Some(2));
     assert!(committed);
     world.broken(); // Inspecting the core's output bypasses the root's journal in this story.
 }

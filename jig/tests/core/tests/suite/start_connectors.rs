@@ -178,7 +178,12 @@ impl Harness {
         match output {
             core::Request::Write(_)
             | core::Request::Now(Peer::Application(
-                application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
+                application::Out::Catalogue { .. }
+                | application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::CaughtUp { .. },
             )) => {}
             core::Request::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");

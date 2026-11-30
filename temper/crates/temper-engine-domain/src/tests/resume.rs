@@ -102,9 +102,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut requests = Queue::uncapped();
     requests
         .push(jig_domain_core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 2,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     api::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut requests);
-    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(jig_domain_core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 3,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
 

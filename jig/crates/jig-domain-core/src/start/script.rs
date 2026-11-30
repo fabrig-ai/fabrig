@@ -1,9 +1,10 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
-use crate::engine::Request;
+use crate::engine::{Peer, Request, application};
 use crate::{
     Core, Key, Limits, Output, Queue, Write,
     start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
 };
+use alloc::boxed::Box;
 use jig_domain_contract as contract;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -93,6 +94,11 @@ impl Core {
                 self.restoring_proofs = skein_lib::Map::with_capacity(self.restoring_proofs.capacity());
                 let added = out.len().checked_sub(before).expect("link only appends requests");
                 let catalogue = u32::from(!catalogue_before && self.catalogue_told());
+                out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
+                    revision: self.current.newest(),
+                    kept: self.settings_kept(),
+                    unnamed: Box::from(self.settings_unnamed()),
+                }))));
                 if added != catalogue {
                     return self.start_commit(Phase::Sweep);
                 }
@@ -137,6 +143,12 @@ impl Core {
                 crate::runs::waits::alarm::restore(self);
                 for project in self.projects.to_boxed() {
                     crate::public::publish(self, env.limits.public, project);
+                    if let Some(period) = self.funding_period(project) {
+                        out.push(Output::Port(Request::Now(Peer::Application(application::Out::FundingPeriod {
+                            project,
+                            period,
+                        }))));
+                    }
                 }
                 self.start.phase = None;
                 for &connector in &self.connectors {

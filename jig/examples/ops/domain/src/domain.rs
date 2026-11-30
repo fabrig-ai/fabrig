@@ -251,7 +251,8 @@ impl Domain {
                 | application::In::PersonTask { .. }
                 | application::In::Period { .. }
                 | application::In::Index { .. }
-                | application::In::Recall { .. },
+                | application::In::Recall { .. }
+                | application::In::Status { .. },
             )
             | core::Event::Account(_)
             | core::Event::Connector(..)

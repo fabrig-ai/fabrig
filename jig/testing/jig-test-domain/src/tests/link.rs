@@ -202,9 +202,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 2,
+        period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut requests);
-    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 3,
+        period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     crate::routes::route_engine(&mut domain, &mut decision, requests, &mut fixtures::work());
     let mut sealed = Queue::uncapped();
     engine::seal(&mut domain.engine, domain.decision_wrote, &mut sealed);

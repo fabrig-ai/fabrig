@@ -33,7 +33,11 @@ fn link(h: &mut Start) {
         let output = h.out.pop().expect("start output");
         if !matches!(
             output,
-            core::Request::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)))
+            core::Request::Now(Peer::Application(
+                application::Out::Workers(_)
+                    | application::Out::Providers(_)
+                    | application::Out::SettingsRestored { .. },
+            ))
         ) {
             h.out.push(output);
         }

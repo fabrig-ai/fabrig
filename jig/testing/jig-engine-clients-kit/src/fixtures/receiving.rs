@@ -191,7 +191,9 @@ pub fn signed_small_engine() -> (Engine, Env<core::Limits>, u64) {
                     application::Out::Start { phase: Some(_) }
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
-                    | application::Out::Catalogue { .. },
+                    | application::Out::Catalogue { .. }
+                    | application::Out::FundingPeriod { .. }
+                    | application::Out::SettingsRestored { .. },
                 )
                 | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
             ) => {

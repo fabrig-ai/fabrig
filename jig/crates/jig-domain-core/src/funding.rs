@@ -3,7 +3,7 @@
 
 pub(crate) mod pools;
 
-use crate::{Core, Limits};
+use crate::{Core, Limits, engine::application::FundingPeriod};
 use jig_domain_authority as authority;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -111,6 +111,13 @@ impl Core {
         }
         current
     }
+    pub(crate) fn funding_period(&self, project: u32) -> Option<FundingPeriod> {
+        let number = self.period(project);
+        let times = self.tasks.funding(tasks::Funder::Period { project, period: number })?.period?;
+        let period_spend = self.authority.policy(project)?.period_spend;
+        Some(FundingPeriod { number, began: times.began, next: times.next, period_spend })
+    }
+
     pub(crate) fn period_budget(&self, project: u32) -> u64 {
         match self.tasks.funding(tasks::Funder::Period { project, period: self.period(project) }) {
             Some(row) => row.numbers.budget,

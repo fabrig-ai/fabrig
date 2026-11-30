@@ -3,7 +3,8 @@
 use super::Class;
 use crate::{
     Carrying,
-    settings::{CatalogueModel, ProviderSetting, WorkerSetting},
+    numbers::Deployment,
+    settings::{CatalogueModel, ProviderSetting, Setting, WorkerSetting},
     start::{Failure, Phase},
 };
 use alloc::boxed::Box;
@@ -17,6 +18,10 @@ use skein_lib::{Duration, List, ReplyTo, Token, Wall};
 /// An input from the application.
 #[derive(Hash, Debug)]
 pub enum In {
+    /// Read the allocated numbers and held transcript bytes without advancing work.
+    Status {
+        request: Token,
+    },
     /// Install the application's new project charter set.
     Charters(crate::ProjectCharters),
     MoveRecipes {
@@ -79,13 +84,23 @@ impl In {
             | Self::StartRecurring { .. }
             | Self::Index { .. }
             | Self::Recall { .. } => Class::New,
-            Self::Charters(_)
+            Self::Status { .. }
+            | Self::Charters(_)
             | Self::MoveRecipes { .. }
             | Self::PersonTask { .. }
             | Self::Stopping
             | Self::Settling => Class::Taken,
         }
     }
+}
+
+/// The latest funding period's boundaries and the policy's spend for a period.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct FundingPeriod {
+    pub number: u64,
+    pub began: Wall,
+    pub next: Option<Wall>,
+    pub period_spend: u64,
 }
 
 /// An output to the application, under the mark the engine gives it.
@@ -104,6 +119,27 @@ pub enum Out {
         phase: Phase,
         failure: Failure,
     },
+    /// The settings ready to use after the start's Link pass.
+    SettingsRestored {
+        revision: u32,
+        kept: Box<[Setting]>,
+        unnamed: Box<[Setting]>,
+    },
+    /// Both halves of the connector's catch-up have reported.
+    CaughtUp {
+        connector: u16,
+    },
+    /// A project's latest timed period at the opening.
+    FundingPeriod {
+        project: u32,
+        period: FundingPeriod,
+    },
+    /// A read-only snapshot; allocated numbers can be ahead of durable ones.
+    Status {
+        request: Token,
+        deployment: Box<Deployment>,
+        transcript_bytes: u64,
+    },
     /// A task request was refused and has no retained host payload.
     RequestRefused {
         request: Token,
@@ -112,11 +148,17 @@ pub enum Out {
     /// A new project; the root holds this notification until the decision commits.
     ProjectMade {
         project: u32,
+        period: FundingPeriod,
     },
     /// Replace the admission table whole (domain/engine/workers.md, 4).
     Workers(Box<[WorkerSetting]>),
     /// Keep current providers for the next start (domain/engine/llm-providers.md, 5).
     Providers(Box<[ProviderSetting]>),
+    /// The accepted head of a live settings decision, including non-model edits.
+    SettingsHead {
+        revision: u32,
+    },
+    /// Whole current catalogue, in ascending model-number order.
     Catalogue {
         models: Box<[CatalogueModel]>,
     },

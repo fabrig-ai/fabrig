@@ -132,7 +132,9 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
             let write = match h.out.pop().expect("release output") {
                 core::Request::Write(write) => write,
                 core::Request::Now(Peer::Application(
-                    application::Out::Catalogue { .. } | application::Out::Workers(_),
+                    application::Out::Catalogue { .. }
+                    | application::Out::Workers(_)
+                    | application::Out::SettingsRestored { .. },
                 )) => {
                     continue;
                 }
@@ -206,6 +208,10 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
     linked(&mut h);
     h.assert_phase(Phase::Sweep);
     assert!(matches!(h.out.pop(), Some(core::Request::Now(Peer::Application(application::Out::Catalogue { .. })))));
+    assert!(matches!(
+        h.out.pop(),
+        Some(core::Request::Now(Peer::Application(application::Out::SettingsRestored { revision: 1, .. },)))
+    ));
     assert!(h.out.is_empty());
     assert_eq!(h.engine.core().current.newest(), 1);
     h.advance();

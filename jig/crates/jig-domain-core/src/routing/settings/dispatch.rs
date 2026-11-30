@@ -1,7 +1,7 @@
 //! Owner settings decisions, atomic with their keyed answer (domain/engine/settings.md, 2).
 mod project_policy;
 
-use crate::engine::Request;
+use crate::engine::{Peer, Request, application};
 use crate::{
     Core, CoreEvent, Limits, Output,
     routing::{
@@ -417,6 +417,7 @@ fn decide_with(
     }
     core.current.head =
         s::Head { number, against: previous, at: env.wall, by, proposal, moved: change.running == s::Running::Moves };
+    routed.out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead { revision: number }))));
     let application_writes = u32::try_from(kept.len()).expect("bounded application writes");
     let proposal_number = match proposal {
         Some(key) => core.settings_proposals.get(&key).expect("accepted proposal set").key,

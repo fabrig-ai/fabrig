@@ -242,9 +242,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut out = Queue::uncapped();
     out.push(core::Request::Write(store::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 2,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut out);
-    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    out.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 3,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     crate::route::engine_out(&mut domain, &env, &mut decision, out, &mut Queue::uncapped());
     domain.journal.accept(decision);
 

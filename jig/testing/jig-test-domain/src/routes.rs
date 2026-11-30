@@ -62,7 +62,7 @@ fn route_engine_outputs(
             core::Request::Write(write) => store_write(domain, decision, write),
             core::Request::Now(Peer::Application(report)) => application_now(domain, report),
             core::Request::Held(Peer::Application(value)) => match value {
-                application::Out::ProjectMade { project } => hold(decision, Delivery::ProjectMade { project }),
+                application::Out::ProjectMade { project, .. } => hold(decision, Delivery::ProjectMade { project }),
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
                 | application::Out::Acted { .. }) => hold(decision, Delivery::EngineApplication(other)),
@@ -74,6 +74,11 @@ fn route_engine_outputs(
                 | application::Out::BriefFailed { .. }
                 | application::Out::Workers(_)
                 | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsHead { .. }
+                | application::Out::CaughtUp { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::Status { .. }
                 | application::Out::Catalogue { .. }
                 | application::Out::Indexed { .. }
                 | application::Out::Recalled { .. }
@@ -141,8 +146,14 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         application::Out::Numbered { commits } => domain.decision_numbering = Some(commits),
         application::Out::Refused { phase, failure } => domain.start_failure = Some((phase, failure)),
         application::Out::Workers(workers) => domain.now.push(crate::Request::Workers(workers)),
-        application::Out::Providers(_) | application::Out::RestoreRefused | application::Out::RequestRefused { .. } => {
-        }
+        application::Out::Providers(_)
+        | application::Out::RestoreRefused
+        | application::Out::RequestRefused { .. }
+        | application::Out::SettingsRestored { .. }
+        | application::Out::SettingsHead { .. }
+        | application::Out::CaughtUp { .. }
+        | application::Out::FundingPeriod { .. }
+        | application::Out::Status { .. } => {}
         application::Out::Catalogue { models } => {
             domain.catalogue_pending = true;
             let names = core::settings::model_names(&core::settings::catalogue::rows(&models));

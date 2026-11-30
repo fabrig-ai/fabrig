@@ -19,7 +19,8 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             None
         }
         In::Period { project, .. } => Some(*project),
-        In::MoveRecipes { .. }
+        In::Status { .. }
+        | In::MoveRecipes { .. }
         | In::Charters(_)
         | In::Act { .. }
         | In::StartRecurring { .. }
@@ -43,6 +44,11 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
+        Out::SettingsRestored { .. }
+        | Out::SettingsHead { .. }
+        | Out::CaughtUp { .. }
+        | Out::FundingPeriod { .. }
+        | Out::Status { .. } => {}
         Out::Start { phase } => {
             domain.start_phase = phase;
             domain.start_report = if phase.is_some() { Some(super::forge::Report::new(env.now)) } else { None };
@@ -122,7 +128,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
 
 pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
-        Out::ProjectMade { project } => emit(decision, &env.limits, Delivery::ProjectMade { project }),
+        Out::ProjectMade { project, .. } => emit(decision, &env.limits, Delivery::ProjectMade { project }),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {
@@ -143,6 +149,11 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | Out::RestoreRefused
         | Out::Workers(_)
         | Out::Providers(_)
+        | Out::SettingsRestored { .. }
+        | Out::SettingsHead { .. }
+        | Out::CaughtUp { .. }
+        | Out::FundingPeriod { .. }
+        | Out::Status { .. }
         | Out::Catalogue { .. }
         | Out::RecipesMoved { .. }
         | Out::ChartersRefused { .. }

@@ -115,7 +115,11 @@ fn cleanup_acknowledgement_resumes_sweep_and_held_account_outputs_are_metered() 
             core::Request::Write(core::Write::Save(core::Record::Accounts(accounts::Stored::Next { number }))) => {
                 number
             }
-            core::Request::Now(Peer::Application(application::Out::Workers(_) | application::Out::Providers(_))) => {
+            core::Request::Now(Peer::Application(
+                application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. },
+            )) => {
                 continue;
             }
             other => panic!("only cleanup writes before durable Wires: {other:?}"),

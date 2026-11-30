@@ -193,7 +193,9 @@ pub fn start_engine_with_reports(
                     application::Out::Start { phase: Some(_) }
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
-                    | application::Out::Catalogue { .. },
+                    | application::Out::Catalogue { .. }
+                    | application::Out::FundingPeriod { .. }
+                    | application::Out::SettingsRestored { .. },
                 )
                 | Peer::Account(_),
             )

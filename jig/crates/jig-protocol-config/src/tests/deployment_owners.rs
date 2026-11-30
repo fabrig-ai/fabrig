@@ -84,7 +84,9 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                     | application::Out::Numbered { .. }
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
-                    | application::Out::Catalogue { .. },
+                    | application::Out::Catalogue { .. }
+                    | application::Out::FundingPeriod { .. }
+                    | application::Out::SettingsRestored { .. },
                 )
                 | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
             )

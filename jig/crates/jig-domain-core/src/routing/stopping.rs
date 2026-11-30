@@ -194,6 +194,7 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
 fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> {
     use application::In;
     match input {
+        In::Status { .. } => unreachable!("status does not advance decision work"),
         In::MoveRecipes { root, .. } => {
             Err(answer(Some(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved {
                 root,

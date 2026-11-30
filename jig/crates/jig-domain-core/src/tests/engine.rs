@@ -102,9 +102,12 @@ fn step_keeps_the_existing_output_at_the_front() {
     let mut engine = fresh_engine(&env.limits);
     fixtures::open_core(&mut engine.core, &env);
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: PROJECT })));
+    out.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: PROJECT,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     engine::step(&mut engine, &env, Event::Party(unwatch()), &mut out);
-    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project }))) = out.pop() else {
+    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project, .. }))) = out.pop() else {
         panic!("existing output first")
     };
     assert_eq!(project, PROJECT);
@@ -115,7 +118,10 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
     use engine::{Peer, store};
 
     let mut requests = Queue::uncapped();
-    requests.push(Output::Port(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))));
+    requests.push(Output::Port(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 1,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    }))));
     requests.push(Output::Port(Request::Held(Peer::Store(store::Out::Load {
         load: Token::new(17),
         range: store::Range::Window { task: 2, from: (3, 4) },
@@ -123,14 +129,17 @@ fn append_converts_a_load_at_its_place_in_the_batch() {
     requests.push(Output::Port(Request::Held(Peer::Application(application::Out::Drained))));
 
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: 9 })));
+    out.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 9,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     let env = environment();
     let mut engine = fresh_engine(&env.limits);
     engine::hosts::emit(&mut engine.core, &env, requests, &mut out);
-    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 9 }))) = out.pop() else {
+    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 9, .. }))) = out.pop() else {
         panic!("existing output first")
     };
-    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1, .. }))) = out.pop() else {
         panic!("held notification next")
     };
     let Some(Request::Held(Peer::Store(load))) = out.pop() else { panic!("load crosses the store port at its place") };
@@ -221,11 +230,14 @@ fn sealing_adds_only_the_last_write_of_a_writing_decision() {
     engine::seal(&mut engine, false, &mut out);
     assert!(out.pop().is_some());
 
-    out.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    out.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 1,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     engine::seal(&mut engine, false, &mut out);
     assert_eq!(out.len(), 1, "a clean, nonwriting decision adds no header");
     engine::seal(&mut engine, true, &mut out);
-    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1, .. }))) = out.pop() else {
         panic!("the existing output stays first");
     };
     let Some(Request::Write(Write::Save(row @ Record::Core(CoreRecord::Deployment(_))))) = out.pop() else {
@@ -300,8 +312,14 @@ fn idle_counts_a_queued_placement_until_stopping() {
     let mut expected = Queue::uncapped();
     let (mut direct, _) = engine_with_placement_ready();
     engine::step(&mut direct, &env, Event::Application(application::In::Stopping), &mut expected);
-    out.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
-    expected.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    out.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 1,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
+    expected.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 1,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     let requests = super::finish_decision(&mut direct.core, &env);
     assert!(!requests.is_empty(), "the reference pass owes its drain terminal");
     engine::hosts::emit(&mut direct.core, &env, requests, &mut expected);
@@ -412,9 +430,12 @@ fn the_store_port_round_trips_a_retained_task_read() {
     let (mut engine, env) = retained_fixture();
     let _header = engine.core.decision_header(false);
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 })));
+    out.push(Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 1,
+        period: application::FundingPeriod { number: 1, began: Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     engine::step(&mut engine, &env, read_input(), &mut out);
-    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1 }))) = out.pop() else {
+    let Some(Request::Held(Peer::Application(application::Out::ProjectMade { project: 1, .. }))) = out.pop() else {
         panic!("previous output stays first")
     };
     let load = read_load(&mut out);
