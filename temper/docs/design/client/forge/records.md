@@ -481,9 +481,26 @@
     256 bytes, `review`, `sign_off` and `lands` at most 64 each, an empty
     `review` or `sign_off` for none; and `note`, at most 160, empty for
     none; no rows where the project holds no rule by path; `may_change`,
-    whether the reader may change the project's settings, an owner of it.
+    whether the reader may change the project's settings, an owner of it;
+  - `files`, at most 16, `[]` when absent, each a `RepositoryFile`, a
+    writable repository whose gates and tiers a file holds, takes or last
+    refused (`../../domain/landing-settings.md`, 1.4), in adoption order:
+    `forge` and `repository`; `name`, as the inventory names it, at most
+    256 bytes; `stored`, a `FileState`, its own revision as last saved,
+    `unread`, `absent` or `held`, the last two with a `FileRevision {
+    number, commit }`, `number` a u64 and `commit` its hex, at most 64
+    bytes; `taken`, option, the `FileRevision` whose file its gates and
+    tiers in force came from at this start, none where kind 5's; and
+    `refused`, option, a `FileRefusal { commit, words }`, its last
+    refusal, `commit` an option as `FileRevision`'s and `words` at most
+    1,024 bytes. A repository `unread` or `absent`, running by kind 5,
+    with no refusal, gives no row. `stored` other than `taken`, a file
+    held, changed or removed since the start, waits for the next start.
+    `SettingAnswer` carries the same rows, as `files`, `[]` when absent,
+    for a read of kind 4 or 5 of a project, and none for any other.
 
-  Marked at each committed change of settings, at each adoption into the
+  Marked at each committed change of settings, at each decision that saves
+  a repository's own revision, at each adoption into the
   project or removal from it, and at a change of any person's role in the
   project, since how many hold a role words its sign-offs. A
   path's bounds are set so that the worst document the root makes, the
