@@ -38,6 +38,11 @@ fn head_jobs_refuse_malformed_requests_before_checkout() {
 }
 
 #[test]
+fn head_jobs_name_the_invalid_workspace_condition() {
+    head::invalid_items().expect("worker answer and operator evidence name the condition");
+}
+
+#[test]
 fn a_head_request_accepts_64_digit_object_names() {
     head::accepts_sha256().expect("valid SHA-256 syntax");
 }
