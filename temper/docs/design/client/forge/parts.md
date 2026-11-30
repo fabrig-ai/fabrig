@@ -19,9 +19,11 @@ section 6.
   newest report's headline, the milestone that gathers it and whether it
   holds a goal branch; a chat's,
   its document's description; a milestone's, whole or so far, its
-  totals and its goals as its card draws them; a change's. A goal's, a
+  totals and its goals as its card draws them; a change's, of any row,
+  a change's or a chat's. A goal's, a
   milestone's and a change's say what needs attention in their piece of
-  work (4, *What needs attention*), the client wording it (5); and a
+  work (4, *What needs attention*), the client joining the reader's
+  waits on you and wording it (5); and a
   need's, of an inbox's need row, what its card's from line names: its
   task's requester, and the milestone and the goal it comes from.
 - **Their records** (3) are the forge family's, from its version 29.
@@ -124,7 +126,8 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     `headline`, the goal part's `report.headline` of that goal;
   - `more`, the goals it doesn't list: its totals' `done`, `failed`,
     `closed` and `live` together, less those it lists.
-- **`ChangePart`,** of a change task's row, and `attention`, appended to
+- **`ChangePart`,** of any row, a change task's and a chat's being the
+  rows that ask it (5), and `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its
@@ -199,9 +202,12 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   - *a goal's* piece is the goal, every live task below it, and the
     forge's change of each; *a milestone's*, the milestone, its goals,
     live and ended, every live task below them, and the forge's change
-    of each; *a change's*, the change task, every live task below it, and
-    the forge's change of it. A row whose task the forge holds no change
-    of has a change part with none;
+    of each; *a change part's*, of any row, the row's task, every live
+    task below it, and the forge's change of each: a change task's, the
+    change and its tasks; a chat's, the chat, its changes and their tasks
+    (`../../draft/home-at-a-glance.md`, 6, a chat holding changes). A row
+    whose piece holds no task held and no change held or repairing has a
+    change part with none;
   - *the facts,* the first that holds in this order: `held`, a task of
     the piece held, or `forge_held`, a change the forge holds, its cause
     standing for its task's own hold; `failed`, the goal ended failed, or
@@ -232,9 +238,10 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   after (`../../domain/red-findings.md`, section 10). What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
-  marks; the root sends `parts::Up::Marked` naming a change, its goal and
-  that goal's milestone wherever the forge saves the change into or out
-  of its held or repairing step, and a goal too wherever a finding's
+  marks; the root sends `parts::Up::Marked` naming a change, its goal,
+  that goal's milestone and its chat, as the changes' rows name them
+  (`records.md`, *A project's changes*), wherever the forge saves the
+  change into or out of its held or repairing step, and a goal too wherever a finding's
   blame names it, as it names M. A need's part by its task's line: an
   ancestor's words amended show at the row's next mark, as a member
   renamed shows in the changes' rows (`records.md`, *A project's
@@ -249,26 +256,54 @@ each kind's `PartAsk`, and `goal`, `chat`, `milestone` and `change`, each the
 row's part of its kind decoded from its `TaskLine`: `Some` for a value
 under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
 
+- **What needs attention, joined** (`../../draft/home-at-a-glance.md`,
+  7): one pure function of the client domain's,
+  `temper_client_domain::pages::attention`, gives each In flight card of
+  Work's placing (`../pages/work.md`, 1, *What goes where*) what needs
+  attention in its piece of work as the reader sees it, the first that
+  holds in 4's order with *waits on you* between `repairing` and `reds`:
+  - *from its part:* a milestone's card its milestone part's `attention`,
+    a goal's its goal part's, a chat's its change part's, the chats' query
+    naming `CHANGE_PART` beside `CHAT_PART` (below); its goal lines and
+    change rows add nothing, their piece being the card's. A change's card
+    of no goal or chat has none from a part: no list holds its task's row;
+  - *waits on you,* the reader's own, from the needs the client holds,
+    the needs Needs you merges (`../pages/needs-you.md`, 1): an inbox row
+    of the project's needs watch names the card's piece where its
+    selection's `goals`, its task's requester ancestry (jig's
+    `protocol/store/loads.md`, 3), hold the card's task, a goal line's
+    task on it or a change row's; an approval names it where its change
+    or its goal is one of those; a finding of the person's names none.
+    Each need once; its count, whether every one is a question, and the
+    oldest one's `at`;
+  - *a part not made:* the card's part last decoded (*A part not made*).
+
+  Work's In flight and Home's Where things stand order by it
+  (`../pages/work.md`, 1, *What goes where*).
 - **What needs attention, in words:** one function,
   `temper_client_view_parts::shared::attention::reason`, Home's and
-  Work's, the browser's and the terminal's, gives a part's `attention`
-  its one line, fixed per fact and filled with code's facts: "Held 3 h:
+  Work's, the browser's and the terminal's, gives a card's joined
+  attention its one line, fixed per fact and filled with code's facts: "Held 3 h:
   an effect failed for good.", the hold's span by `../view.md`, 6's
   short span and its category's or cause's words as a held card and a
   change's panel say them; "A goal failed at 14:20.", by `../view.md`,
   6's *clock*, "A goal failed." with no `at`; "Repairing: CI failed at
   its updated head.", the reason in its panel's words; "Two reds after
   landing owed.", "One red after landing owed.", the number in words
-  from two to nine, digits from ten. The reader's *waits on you* joins
-  the same function where a page draws it.
+  from two to nine, digits from ten; "Waits on you: one question.",
+  "Waits on you: two questions." where every need it counts is a
+  question, else "Waits on you: one need.", "Waits on you: three
+  needs.", the number in words from one to nine, digits from ten.
 
 - **The goals' query** (`../pages/work.md`, 1, *Goals*) names `GOAL_PART`,
   its live watch and its ended reads alike. A row's headline and its
   byline take its part's report, a goal's milestone (`Milestones::of`,
   `../pages/milestone.md`, 1) its part's `milestone`. The report reads,
   one per row, go, and so do the reads of a goal's requester to learn
-  whether it is a milestone. Home's rows are the same rows.
-- **The chats' query** (`../pages/chats.md`, 1) names `CHAT_PART`; a row's
+  whether it is a milestone. Home's Where things stand reads the same rows.
+- **The chats' query** (`../pages/chats.md`, 1) names `CHAT_PART` and
+  `CHANGE_PART`, its change part saying what needs attention in a chat
+  holding changes (*What needs attention, joined*); a row's
   document is its part's. The project's notes by page go.
 - **The milestones' query** (`../pages/milestone.md`, 1) names
   `MILESTONE_PART`: a drawn milestone's whole, totals, goals and `more`

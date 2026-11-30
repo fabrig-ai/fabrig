@@ -394,7 +394,7 @@ its own:
   "Open" and quiet "Later"; as one of the others, its line, SHORT and at the
   right its kind and age (`../pages/README.md`, *Home*). Home's cards
   draw its size under its question, as `pair/home.html` does, and on a
-  phone as `pair/phone-home.html` does (`../pages/home.md`, 1, *The cards*).
+  phone as `pair/phone-home.html` does (`../pages/home.md`, 1, *The first need*).
 - **On a goal's page,** a band for a change under that goal (`../pages/goal.md`,
   2).
 - **In the terminal,** none: its inbox's list stays as it is
