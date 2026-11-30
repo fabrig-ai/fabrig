@@ -519,6 +519,7 @@ struct Fixture {
     chats: Token,
     changes: Token,
     drafts: Token,
+    needs: Token,
 }
 impl Fixture {
     fn new() -> Self {
@@ -540,6 +541,7 @@ impl Fixture {
         let mut chats = None;
         let mut changes = None;
         let mut drafts = None;
+        let mut needs = None;
         for request in &out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -560,6 +562,9 @@ impl Fixture {
                             drafts = Some(*watch);
                         }
                     }
+                    Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => {
+                        assert!(needs.replace(*watch).is_none(), "one project needs watch");
+                    }
                     Watchable::Jig(_) => {}
                 }
             }
@@ -574,6 +579,7 @@ impl Fixture {
             chats: chats.unwrap(),
             changes: changes.unwrap(),
             drafts: drafts.unwrap(),
+            needs: needs.unwrap(),
         }
     }
     fn up(&mut self, up: Up) {
@@ -633,11 +639,12 @@ impl Fixture {
                         ended: c::EndedGroup::Rows { rows, after: None, cut: false },
                     })),
                 );
-            } else if needs && let c::Read::Inbox { .. } = what {
-                self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
-            } else if let c::Read::Notes { .. } = what {
-                panic!("Work rows read no notes");
+            } else if let c::Read::Notes { .. } | c::Read::Inbox { .. } = what {
+                panic!("Work rows read no notes or inbox pages");
             }
+        }
+        if needs {
+            self.up(Up::WatchEnded { watch: self.needs, end: c::WatchEnd::NotAllowed });
         }
     }
     fn drafts(&mut self, rows: &[w::LandedDraft]) {
@@ -939,7 +946,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
             if let Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. } | c::Read::Inbox { .. }) },
+                        down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. }) },
                     },
             } = request
             {
@@ -949,7 +956,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
         for read in reads.into_boxed() {
             fixture.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)) });
         }
-        for watch in [fixture.goals, fixture.chats, fixture.changes, fixture.drafts] {
+        for watch in [fixture.goals, fixture.needs, fixture.chats, fixture.changes, fixture.drafts] {
             fixture.up(Up::WatchEnded { watch, end: reason });
         }
         let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
@@ -1225,38 +1232,20 @@ fn signer(party: u64, name: Option<&[u8]>) -> w::ChangesSigned {
 }
 
 #[test]
-fn in_flight_waits_for_needs_and_accepts_their_refusal_or_failure() {
-    for result in [
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Malformed)),
-        Readout::Limit,
-    ] {
-        let mut fixture = Fixture::new();
-        fixture.lists_answering_needs(false);
-        fixture.panel();
-        let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
-        assert!(!facts.known.needs);
-        assert!(work::place(&facts, wall(NOW)).in_flight.is_empty());
-        let mut read = None;
-        for request in &fixture.out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down {
-                        down: Down::Read { read: token, what: Readable::Jig(c::Read::Inbox { .. }) },
-                    },
-            } = request
-            {
-                read = Some(*token);
-            }
-        }
-        fixture.up(Up::ReadDone { read: read.unwrap(), result });
-        let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
-        assert!(facts.known.needs);
-        let work = work::place(&facts, wall(NOW));
-        assert!(work.in_flight.as_slice().contains(&card(Item::Goal(1), &[11, 15])));
-        assert!(!work.known);
-        assert!(work.drafts.is_empty());
-    }
+fn in_flight_waits_for_the_project_needs_watch_and_accepts_refusal() {
+    let mut fixture = Fixture::new();
+    fixture.lists_answering_needs(false);
+    fixture.panel();
+    let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
+    assert!(!facts.known.needs);
+    assert!(work::place(&facts, wall(NOW)).in_flight.is_empty());
+    fixture.up(Up::WatchEnded { watch: fixture.needs, end: c::WatchEnd::NotAllowed });
+    let facts = work::facts(&fixture.root, f::PROJECT).unwrap();
+    assert!(facts.known.needs);
+    let work = work::place(&facts, wall(NOW));
+    assert!(work.in_flight.as_slice().contains(&card(Item::Goal(1), &[11, 15])));
+    assert!(!work.known);
+    assert!(work.drafts.is_empty());
 }
 
 #[test]

@@ -58,6 +58,7 @@ struct Harness {
     out: Queue<crate::Request>,
     watch: Token,
     me: Token,
+    needs: Token,
 }
 impl Harness {
     fn new() -> Self {
@@ -113,6 +114,7 @@ impl Harness {
             &mut out,
         );
         let mut watch = None;
+        let mut needs = None;
         let mut held = Queue::uncapped();
         while let Some(request) = out.pop() {
             if let crate::Request::Unlinked {
@@ -124,12 +126,49 @@ impl Harness {
             {
                 watch = Some(*token);
             }
+            if let crate::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = &request
+                && let Some(token) = project_needs_watch(core::slice::from_ref(down), fixtures::PROJECT)
+            {
+                assert!(needs.replace(token).is_none(), "one project needs watch");
+            }
             held.push(request);
         }
-        Self { root, out: held, watch: watch.expect("goals watch"), me: me_watch }
+        Self {
+            root,
+            out: held,
+            watch: watch.expect("goals watch"),
+            me: me_watch,
+            needs: needs.expect("project needs watch"),
+        }
     }
     fn event(&mut self, event: crate::Event) {
         crate::step(&mut self.root, &fixtures::env(&fixtures::limits()), event, &mut self.out);
+    }
+    fn deliver_needs(&mut self, goals: &[u64]) {
+        let mut document = empty_inbox();
+        if !goals.is_empty() {
+            let row = temper_fixtures::client_documents::entry(
+                c::ObjectKey::PersonTask(GOAL),
+                fixtures::PROJECT,
+                1,
+                Wall::EPOCH,
+                None,
+            );
+            document.selection = Some(List::from_boxed(Box::new([c::InboxSelection {
+                cursor: row.cursor,
+                goals: List::from_boxed(goals.into()),
+            }])));
+            document.needs = List::from_boxed(Box::new([row]));
+            document.cached_needs = 1;
+        }
+        self.event(crate::Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::Watched {
+                    watch: self.needs,
+                    event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))),
+                },
+            },
+        });
     }
     fn goals(&self) -> &Goals {
         self.root.pages().goals().unwrap()
@@ -194,13 +233,12 @@ fn reports(reads: &[(Token, c::Read)]) -> Box<[(Token, u64)]> {
     }
     reports.into_boxed()
 }
-fn needs_read(reads: &[(Token, c::Read)]) -> Token {
-    for (token, read) in reads {
+fn no_needs_reads(reads: &[(Token, c::Read)]) {
+    for (_, read) in reads {
         if let c::Read::Inbox { .. } = read {
-            return *token;
+            panic!("no inbox reads: {reads:?}");
         }
     }
-    panic!("needs read")
 }
 pub(super) fn report_part(headline: Option<&[u8]>) -> c::RowPart {
     let report = match headline {
@@ -221,7 +259,7 @@ fn goals_read_its_query_and_release_it() {
     let root = crate::unlinked(&limits, fixtures::SEED);
     let mut goals = Goals::new(FIRST);
     let mut out = Queue::uncapped();
-    goals.configure(Some(&me()), fixtures::PROJECT, root.client(), &limits, 0, &mut out);
+    goals.configure(Some(&me()), fixtures::PROJECT, root.client(), &limits, &mut out);
     let query = c::TaskQuery {
         parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
             temper_client_protocol_wire::GOAL_PART,
@@ -254,25 +292,13 @@ fn goals_read_its_query_and_release_it() {
             })
         }))
     );
-    assert_eq!(
-        out.pop(),
-        Some(Request::Client(jig_client::Event::Read {
-            handle: goals.needs,
-            read: Readable::Jig(c::Read::Inbox {
-                group: c::InboxReadGroup::Needs,
-                project: Some(fixtures::PROJECT),
-                kind: None,
-                goal: None,
-                after: None
-            })
-        }))
-    );
-    goals.configure(Some(&me()), fixtures::PROJECT, root.client(), &limits, 0, &mut out);
+    assert!(out.is_empty(), "Goals starts only its task lists");
+    goals.configure(Some(&me()), fixtures::PROJECT, root.client(), &limits, &mut out);
     assert!(out.is_empty(), "the same query keeps its reads");
     let mut changed = me();
     changed.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().label = LABEL + 1;
-    goals.configure(Some(&changed), fixtures::PROJECT, root.client(), &limits, 0, &mut out);
-    for handle in [goals.live, goals.ended, goals.needs] {
+    goals.configure(Some(&changed), fixtures::PROJECT, root.client(), &limits, &mut out);
+    for handle in [goals.live, goals.ended] {
         assert_eq!(out.pop(), Some(Request::Client(jig_client::Event::Unwatch { handle })));
     }
     assert_eq!(
@@ -287,10 +313,10 @@ fn goals_read_its_query_and_release_it() {
     );
     while out.pop().is_some() {}
     let next = goals.leave(&mut out);
-    for handle in [goals.live, goals.ended, goals.needs] {
+    for handle in [goals.live, goals.ended] {
         assert_eq!(out.pop(), Some(Request::Client(jig_client::Event::Unwatch { handle })));
     }
-    assert!(Goals::new(next).live.number > goals.needs.number);
+    assert!(Goals::new(next).live.number > goals.ended.number);
     assert!(goals::query(&fixtures::chats::me(), fixtures::PROJECT).is_none());
     assert!(goals::query(&me(), OTHER.try_into().unwrap()).is_none());
     assert!(out.is_empty());
@@ -464,62 +490,31 @@ fn goal_parts_require_the_forge_version_and_a_complete_record() {
 }
 
 #[test]
-fn needs_come_from_the_selection_and_read_again_as_needs_total_moves() {
+fn needs_come_from_the_project_watch_selection() {
     let mut h = Harness::new();
-    let read = needs_read(&h.reads());
-    let selection = List::from_boxed(Box::new([c::InboxSelection {
-        cursor: c::InboxCursor::Number { number: 1 },
-        goals: List::from_boxed(Box::new([GOAL, OTHER])),
-    }]));
-    h.answer(
-        read,
-        c::ReadValue::Inbox(Box::new(c::InboxPage {
-            selection: Some(selection),
-            rows: List::with_capacity(0),
-            before: None,
-            after: None,
-            cut: false,
-        })),
-    );
+    no_needs_reads(&h.reads());
+    assert!(!h.goals().needs_known());
+    h.deliver_needs(&[GOAL, OTHER]);
+    assert!(h.goals().needs_known());
     assert!(h.goals().needs_person(GOAL));
     assert!(h.goals().needs_person(OTHER));
     assert!(h.goals().needs_own(GOAL));
     assert!(!h.goals().needs_own(OTHER));
+
     let mut changed = me();
-    changed.needs_total = 1;
-    h.event(crate::Event::Client {
-        event: jig_client::Event::Up {
-            up: Up::Watched {
-                watch: h.me,
-                event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(changed.clone()))),
-            },
-        },
-    });
-    let read = needs_read(&h.reads());
-    h.answer(
-        read,
-        c::ReadValue::Inbox(Box::new(c::InboxPage {
-            selection: None,
-            rows: List::with_capacity(0),
-            before: None,
-            after: None,
-            cut: false,
-        })),
-    );
-    assert!(!h.goals().needs_person(GOAL));
-    assert!(!h.goals().needs_own(GOAL));
+    changed.needs_total = 2;
     h.event(crate::Event::Client {
         event: jig_client::Event::Up {
             up: Up::Watched { watch: h.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(changed))) },
         },
     });
-    assert!(h.reads().is_empty(), "unchanged total keeps the read");
     h.live(&[], false);
-    for (_, read) in h.reads() {
-        if let c::Read::Inbox { .. } = read {
-            panic!("a goal delivery is no inbox mark");
-        }
-    }
+    no_needs_reads(&h.reads());
+    assert!(h.goals().needs_person(GOAL));
+    h.deliver_needs(&[]);
+    assert!(!h.goals().needs_person(GOAL));
+    assert!(!h.goals().needs_own(GOAL));
+    no_needs_reads(&h.reads());
 }
 
 #[test]
@@ -643,7 +638,7 @@ fn a_filter_is_a_move_that_keeps_the_reads() {
         assert!(out.is_empty());
     }
     pages::step(&mut pages, &fixtures::env(&limits), root.client(), Event::Left, &mut out);
-    let handles = [handle.number - 1, handle.number, handle.number + 1];
+    let handles = [handle.number - 1, handle.number];
     for number in handles {
         let unwatch =
             Request::Client(jig_client::Event::Unwatch { handle: jig_client::Handle { asker: handle.asker, number } });
@@ -664,7 +659,7 @@ fn a_filter_is_a_move_that_keeps_the_reads() {
     );
     assert!(pages.goals().unwrap().live.number > *handles.last().unwrap());
     let old = pages.goals().unwrap();
-    let previous = [old.live, old.ended, old.needs];
+    let previous = [old.live, old.ended];
     out.clear();
     pages::step(
         &mut pages,
@@ -681,7 +676,7 @@ fn a_filter_is_a_move_that_keeps_the_reads() {
         }
         assert!(released, "goal read released");
     }
-    assert!(pages.goals().unwrap().live.number > previous[2].number, "another project gets new handles");
+    assert!(pages.goals().unwrap().live.number > previous[1].number, "another project gets new handles");
     assert_eq!((pages.goals().unwrap().ended()).len(), 0);
 }
 
@@ -849,65 +844,110 @@ fn pages_with_goals_ask_the_list_before_the_fact() {
     }
 }
 
-fn inbox_watch(down: &[Down]) -> Token {
+fn project_needs_watch(down: &[Down], project: u32) -> Option<Token> {
+    let mut found = None;
     for request in down {
-        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } = request {
-            return *watch;
-        }
-    }
-    panic!("standing inbox watch");
-}
-fn needs_reads(down: &[Down]) -> usize {
-    let mut count = 0_usize;
-    for request in down {
-        if let Down::Read {
-            what:
-                Readable::Jig(c::Read::Inbox { group: c::InboxReadGroup::Needs, project: Some(fixtures::PROJECT), .. }),
+        if let Down::Open {
+            watch,
+            subject: Watchable::Jig(c::Subject::Inbox { project: Some(number), window, parts }),
             ..
         } = request
+            && *number == project
         {
-            count = count.checked_add(1).unwrap();
+            assert_eq!(*window, fixtures::limits().client.domain.rows);
+            assert_eq!(
+                parts.as_slice(),
+                &[temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]
+            );
+            assert!(found.replace(*watch).is_none(), "one project needs watch");
         }
     }
-    count
+    found
+}
+fn empty_inbox() -> c::Inbox {
+    temper_fixtures::client_documents::inbox(List::uncapped(), 0, c::Count { value: 0, limited: false }, 0, false)
 }
 
 #[test]
-fn needs_read_again_on_inbox_moves_including_the_first_after_reopening() {
-    let address = Address::Work { project: fixtures::PROJECT, filter: crate::WorkFilter::All };
-    let mut h = FactHarness::at(me(), address.clone());
+fn home_and_work_keep_one_project_needs_watch_until_leaving() {
+    let project = fixtures::PROJECT;
+    let home = Address::Home { project };
+    let other = project.checked_add(1).unwrap();
+    let mut frame = me();
+    let member = frame.projects.get(0).unwrap().clone();
+    frame.projects = List::from_boxed(Box::new([member.clone(), c::MeProject { project: other, ..member }]));
+    let mut h = FactHarness::at(frame, home.clone());
     let opened = h.take();
-    assert_eq!(needs_reads(&opened), 1, "once on opening");
-    let inbox = inbox_watch(&opened);
-    let deliver = |h: &mut FactHarness, watch| {
-        h.up(Up::Watched {
-            watch,
-            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-                List::uncapped(),
-                0,
-                c::Count { value: 0, limited: false },
-                0,
-                false,
-            )))),
-        });
+    let watch = project_needs_watch(&opened, project).expect("Home's project needs watch");
+    let mut rail = None;
+    for down in &opened {
+        if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { project: None, parts, .. }), .. } = down
+        {
+            assert!(parts.is_empty());
+            assert!(rail.replace(*watch).is_none(), "one party-wide rail watch");
+        }
+    }
+    let rail = rail.expect("party-wide rail watch");
+    let settle_opens_and_closes = |h: &mut FactHarness, requests: &[Down]| {
+        for request in requests {
+            if let Down::Open { watch, .. } = request {
+                h.up(Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
+            }
+            if let Down::Close { watch } = request {
+                h.up(Up::WatchEnded { watch: *watch, end: c::WatchEnd::Closed });
+            }
+        }
     };
-    deliver(&mut h, inbox);
-    assert_eq!(needs_reads(&h.take()), 0, "the first delivery is no move");
-    deliver(&mut h, inbox);
-    assert_eq!(needs_reads(&h.take()), 1, "a later delivery is a move, even with the same rows");
-    deliver(&mut h, inbox);
-    assert_eq!(needs_reads(&h.take()), 1, "each later delivery moves the mark");
-    let goals_watch = list_requests(&opened).0;
-    h.live(goals_watch, &[]);
-    assert_eq!(needs_reads(&h.take()), 0, "goals do not mark the inbox");
+    settle_opens_and_closes(&mut h, &opened);
+    let deliver = |h: &mut FactHarness, watch| {
+        h.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(empty_inbox()))) });
+    };
+    let no_inbox_traffic = |requests: &[Down]| {
+        for request in requests {
+            if let Down::Open { subject: Watchable::Jig(c::Subject::Inbox { .. }), .. }
+            | Down::Read { what: Readable::Jig(c::Read::Inbox { .. }), .. } = request
+            {
+                panic!("no new inbox watch or read: {requests:?}");
+            }
+        }
+        assert!(!requests.contains(&Down::Close { watch }), "project watch kept");
+        assert!(!requests.contains(&Down::Close { watch: rail }), "rail watch kept");
+    };
+    deliver(&mut h, watch);
+    deliver(&mut h, rail);
+    no_inbox_traffic(&h.take());
+    for address in [
+        Address::Work { project, filter: crate::WorkFilter::All },
+        Address::Goals { project, filter: GoalsFilter::Needs },
+        Address::Changes { project },
+        home.clone(),
+    ] {
+        h.go(address);
+        let traffic = h.take();
+        no_inbox_traffic(&traffic);
+        settle_opens_and_closes(&mut h, &traffic);
+        for moved in [rail, watch] {
+            deliver(&mut h, moved);
+            no_inbox_traffic(&h.take());
+        }
+    }
+    h.go(Address::Home { project: other });
+    let opened = h.take();
+    assert!(opened.contains(&Down::Close { watch }), "old project watch closes");
+    let Some(new) = project_needs_watch(&opened, other) else { panic!("new project's watch: {opened:?}") };
+    settle_opens_and_closes(&mut h, &opened);
+    deliver(&mut h, new);
+    h.take();
+    h.go(Address::Settings { project: other });
+    let leaving = h.take();
+    assert!(leaving.contains(&Down::Close { watch: new }), "non-needs page releases the watch");
+    settle_opens_and_closes(&mut h, &leaving);
+    h.go(home);
+    let reopened = project_needs_watch(&h.take(), project).expect("Home gets a fresh watch on return");
+    deliver(&mut h, reopened);
+    h.take();
     h.go(Address::Welcome { step: crate::Step::Ready });
-    assert!(h.take().contains(&Down::Close { watch: inbox }));
-    h.go(address);
-    let reopened = h.take();
-    assert_eq!(needs_reads(&reopened), 1, "the new list reads once");
-    let inbox = inbox_watch(&reopened);
-    deliver(&mut h, inbox);
-    assert_eq!(needs_reads(&h.take()), 1, "the first delivery after reopening is a move");
+    assert!(h.take().contains(&Down::Close { watch: reopened }), "unscoped page releases the watch");
 }
 
 fn reserved_handle(offset: u64) -> jig_client::Handle {
@@ -930,10 +970,10 @@ fn goals_opens_on_home_once_the_project_has_one() {
         }
         let goals = h.root.pages().goals().expect("Home opens Goals");
         assert_eq!(goals.filter, GoalsFilter::All);
-        let handles = [goals.live, goals.ended, goals.needs];
+        let handles = [goals.live, goals.ended];
         let inbox = h.root.pages().inbox().unwrap();
         assert!(handles[0].number > inbox.entries.number);
-        assert!(inbox.next > handles[2].number, "later inbox cards cannot reuse goal handles");
+        assert!(inbox.next > handles[1].number, "later inbox cards cannot reuse goal handles");
         let requests = h.take();
         if ended {
             // An opening watch's close waits for its first delivery.
@@ -954,7 +994,7 @@ fn goals_opens_on_home_once_the_project_has_one() {
         }
         assert!(watching, "Home opens the Goals live window");
         assert!(h.root.client().document(handles[0]).is_some(), "Goals watch admitted");
-        assert_eq!(reads, 2, "Goals reads its ended page and needs");
+        assert_eq!(reads, 1, "Goals reads its ended page only");
         h.deliver_me(me());
         assert_eq!(h.root.pages().goals().unwrap().live, handles[0], "one Goals per Home visit");
         assert!(h.take().is_empty(), "unchanged facts keep the Goals reads");
@@ -1239,39 +1279,17 @@ fn live_goal_parts_leave_with_the_row_and_the_shared_list() {
 }
 
 #[test]
-fn unanswered_needs_reads_keep_the_selection() {
-    for result in [
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)),
-        Readout::Limit,
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-    ] {
-        let mut h = Harness::new();
-        let needs = needs_read(&h.reads());
-        h.answer(
-            needs,
-            c::ReadValue::Inbox(Box::new(c::InboxPage {
-                selection: Some(List::from_boxed(Box::new([c::InboxSelection {
-                    cursor: c::InboxCursor::Number { number: 1 },
-                    goals: List::from_boxed(Box::new([GOAL, OTHER])),
-                }]))),
-                rows: List::uncapped(),
-                before: None,
-                after: None,
-                cut: false,
-            })),
-        );
-        let mut changed = me();
-        changed.needs_total = 1;
-        h.event(crate::Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::Watched { watch: h.me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(changed))) },
-            },
-        });
-        let needs = needs_read(&h.reads());
-        h.result(needs, result);
-        assert!(h.goals().needs_own(GOAL));
-        assert!(h.goals().needs_person(GOAL));
-        assert!(h.goals().needs_person(OTHER));
-        assert!(!h.goals().needs_own(OTHER));
-    }
+fn an_ended_project_needs_watch_keeps_the_selection() {
+    let mut h = Harness::new();
+    no_needs_reads(&h.reads());
+    h.deliver_needs(&[GOAL, OTHER]);
+    h.event(crate::Event::Client {
+        event: jig_client::Event::Up { up: Up::WatchEnded { watch: h.needs, end: c::WatchEnd::NotAllowed } },
+    });
+    assert!(h.goals().needs_known());
+    assert!(h.goals().needs_own(GOAL));
+    assert!(h.goals().needs_person(GOAL));
+    assert!(h.goals().needs_person(OTHER));
+    assert!(!h.goals().needs_own(OTHER));
+    no_needs_reads(&h.reads());
 }

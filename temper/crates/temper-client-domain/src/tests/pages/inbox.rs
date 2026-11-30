@@ -213,58 +213,6 @@ fn the_inbox_watches_inbox_and_reads_each_entrys_object() {
     }
 }
 #[test]
-fn a_cards_task_is_read_once_while_it_shows_and_held_tasks_need_no_read() {
-    let (mut root, watch) = fixtures::inbox_home(Filter::ALL);
-    let entries = rows(ObjectKey::Question { task: TASK, message: MESSAGE }, InboxGroup::Questions, PROJECT);
-    fixtures::inbox_entries(&mut root, watch, entries.clone());
-    let handle = root.pages().inbox().unwrap().cards.get(0).unwrap().handle;
-    let mut out = Queue::uncapped();
-    crate::route::told(
-        &mut root,
-        &fixtures::env(&fixtures::limits()),
-        jig_client::Told::Page {
-            handle,
-            page: jig_client::Readout::Jig(contract::ReadResult::Value(fixtures::acts::question())),
-        },
-        &mut out,
-    );
-    assert_eq!(reads(&mut out).as_ref(), [Read::Task { task: TASK }]);
-    let task_handle = root.pages().inbox().unwrap().cards.get(0).unwrap().task.as_ref().unwrap().handle;
-    for read in reads(&mut fixtures::inbox_entries(&mut root, watch, entries)) {
-        assert_ne!(read, Read::Task { task: TASK }, "a refresh keeps the in-flight task read");
-    }
-    let mut task = fixtures::chat::task();
-    task.chip.task = TASK;
-    crate::route::told(
-        &mut root,
-        &fixtures::env(&fixtures::limits()),
-        jig_client::Told::Page {
-            handle: task_handle,
-            page: jig_client::Readout::Jig(contract::ReadResult::Value(contract::ReadValue::Task(Box::new(
-                task.clone(),
-            )))),
-        },
-        &mut out,
-    );
-    assert_eq!(root.pages().inbox().unwrap().cards.get(0).unwrap().document().unwrap(), &task);
-    fixtures::inbox_entries(&mut root, watch, rows(ObjectKey::Escalation(TASK), InboxGroup::Escalations, PROJECT));
-    let handle = root.pages().inbox().unwrap().cards.get(0).unwrap().handle;
-    out.clear();
-    crate::route::told(
-        &mut root,
-        &fixtures::env(&fixtures::limits()),
-        jig_client::Told::Page {
-            handle,
-            page: jig_client::Readout::Jig(contract::ReadResult::Value(contract::ReadValue::Escalation(Box::new(
-                contract::Escalation { task: Box::new(task), acts: List::uncapped() },
-            )))),
-        },
-        &mut out,
-    );
-    assert!(reads(&mut out).is_empty(), "the held task is already its document");
-}
-
-#[test]
 fn a_cut_person_question_reads_its_words() {
     for (cut, in_words) in [(true, true), (false, true), (true, false)] {
         let (mut root, watch) = fixtures::inbox_home(Filter::ALL);

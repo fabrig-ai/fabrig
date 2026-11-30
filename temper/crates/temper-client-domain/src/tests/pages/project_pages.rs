@@ -350,7 +350,7 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
     let goals = f.pages.goals().expect("goals on Work");
     let chats = f.pages.chats().expect("chats on Work");
     assert_eq!(f.pages.changes().expect("changes on Work").project, project);
-    let goal_handles = [goals.live, goals.ended, goals.needs];
+
     let chat_handles = [chats.live, chats.closed, chats.goals];
     let goal_query = c::TaskQuery {
         parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
@@ -396,24 +396,37 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
             }))
             .expect("ended read");
     }
-    expected
-        .push(Request::Client(jig_client::Event::Read {
-            handle: goals.needs,
-            read: Readable::Jig(c::Read::Inbox {
-                group: c::InboxReadGroup::Needs,
-                project: Some(project),
-                kind: None,
-                goal: None,
-                after: None,
-            }),
-        }))
-        .expect("goal needs");
+    let goal_lists = [goals.live, goals.ended];
     let opened = requests(f);
+    let mut needs = None;
     for request in &opened {
-        if let Request::Client(jig_client::Event::Read { read: Readable::Jig(c::Read::Notes { .. }), .. }) = request {
-            panic!("list rows read no notes");
+        match request {
+            Request::Client(jig_client::Event::Read {
+                read: Readable::Jig(c::Read::Notes { .. } | c::Read::Inbox { .. }),
+                ..
+            }) => panic!("list rows read no notes or inbox page"),
+            Request::Client(jig_client::Event::Watch {
+                handle,
+                subject: Watchable::Jig(c::Subject::Inbox { project: Some(number), parts, window }),
+                ..
+            }) => {
+                assert_eq!((*number, *window), (project, fixtures::limits().client.domain.rows));
+                assert_eq!(
+                    parts.as_slice(),
+                    &[temper_client_domain_forge::parts::asks(temper_client_protocol_wire::NEED_PART)]
+                );
+                assert!(needs.replace(*handle).is_none(), "one project's needs watch");
+            }
+            Request::Push(_)
+            | Request::Screen { .. }
+            | Request::KeepLook { .. }
+            | Request::OpenTab { .. }
+            | Request::Client(_)
+            | Request::Show { .. }
+            | Request::Replace { .. } => {}
         }
     }
+    let goal_handles = [goal_lists[0], goal_lists[1], needs.expect("project watch")];
     for request in &expected {
         assert!(opened.as_slice().contains(request), "{address:?}: missing {request:?}, got {opened:?}");
     }

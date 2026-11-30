@@ -22,11 +22,15 @@ pub fn pieces(records: impl IntoIterator<Item = Box<[u8]>>) -> Box<[u8]> {
     }
     result.into_boxed_slice()
 }
-fn need() -> Box<[u8]> {
+fn need(project: Option<u32>) -> Box<[u8]> {
     let cursor = w::InboxCursor::Number(w::InboxCursorNumber { number: 1 });
     let task = w::TaskLink::Stored(w::TaskLinkStored { number: 100, status: None });
     let entry = w::InboxEntry {
-        parts: List::with_capacity(0),
+        parts: if project.is_some() {
+            List::from_boxed(Box::new([w::RowPart::Nothing]))
+        } else {
+            List::with_capacity(0)
+        },
         card: None,
         reply: None,
         task,
@@ -359,17 +363,36 @@ impl Project {
                     w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject");
                 let value = match subject {
                     w::Subject::Accounts => w::DeliveryValue::Accounts(records::accounts_record(None)),
-                    w::Subject::Inbox(_) => w::DeliveryValue::Inbox(w::Inbox {
-                        party: PARTY,
-                        needs: need(),
-                        updates: Box::new([]),
-                        next: None,
-                        cached_needs: 1,
-                        cached_updates: w::Count { value: 0, limited: false },
-                        results_seen: 0,
-                        updates_time_complete: true,
-                        selection: None,
-                    }),
+                    w::Subject::Inbox(inbox) => {
+                        let selection = if let Some(project) = inbox.project {
+                            assert_eq!(project, PROJECT);
+                            assert_eq!(inbox.window, limits().client.domain.rows);
+                            assert_eq!(inbox.parts.len(), 1);
+                            let part = inbox.parts.get(0).unwrap();
+                            assert_eq!(part.owner.number, wire::FORGE);
+                            assert_eq!(part.kind, wire::NEED_PART);
+                            assert_eq!(part.version, wire::CLIENT_VERSION);
+                            let selection = w::InboxSelection {
+                                cursor: w::InboxCursor::Number(w::InboxCursorNumber { number: 1 }),
+                                goals: List::from_boxed(Box::new([100])),
+                            };
+                            Some(pieces([selection.encode(&jig_client_protocol_wire::CEILINGS).expect("selection")]))
+                        } else {
+                            assert!(inbox.parts.is_empty(), "rail needs no parts");
+                            None
+                        };
+                        w::DeliveryValue::Inbox(w::Inbox {
+                            party: PARTY,
+                            needs: need(inbox.project),
+                            updates: Box::new([]),
+                            next: None,
+                            cached_needs: 1,
+                            cached_updates: w::Count { value: 0, limited: false },
+                            results_seen: 0,
+                            updates_time_complete: true,
+                            selection,
+                        })
+                    }
                     w::Subject::Settings => w::DeliveryValue::Settings(w::SettingsDocument {
                         newest: 0,
                         settings: List::with_capacity(0),
@@ -410,22 +433,6 @@ impl Project {
                             cut: false,
                         });
                         w::ReadValue::Tasks(w::TaskPage { live: Box::new([]), live_after: None, ended, ended_mark: 0 })
-                    }
-                    w::Read::Inbox(read) => {
-                        assert_eq!((&read.project), &Some(PROJECT), "the project's needs");
-                        let selection = w::InboxSelection {
-                            cursor: w::InboxCursor::Number(w::InboxCursorNumber { number: 1 }),
-                            goals: List::from_boxed(Box::new([100])),
-                        };
-                        w::ReadValue::Inbox(w::InboxPage {
-                            selection: Some(pieces([selection
-                                .encode(&jig_client_protocol_wire::CEILINGS)
-                                .expect("bounded fixture encoding")])),
-                            cut: false,
-                            rows: Box::new([]),
-                            before: None,
-                            after: None,
-                        })
                     }
                     other => panic!("unexpected jig read: {other:?}"),
                 };

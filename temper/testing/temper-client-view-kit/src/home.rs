@@ -34,8 +34,7 @@ pub fn deliver(root: &mut d::Domain, watch: Token, value: c::Delivery) {
 
 pub struct NeedsFixture<'a> {
     pub objects: &'a [c::ObjectKey],
-    pub cut: bool,
-    pub read: bool,
+    pub delivered: bool,
     pub decided: bool,
 }
 
@@ -76,7 +75,7 @@ pub fn home_status_entry() -> (d::Domain, Token, Token) {
         forge_rows(true),
         true,
         true,
-        Some(NeedsFixture { objects: &[], cut: false, read: true, decided: true }),
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
         None,
         Some(&[]),
         true,
@@ -348,6 +347,22 @@ pub fn home_need_page(object: c::ObjectKey) -> c::ReadValue {
     }
 }
 
+/// A watch row with the same card document its object's read would return.
+#[must_use]
+pub fn need_row(object: c::ObjectKey, value: c::ReadValue) -> c::InboxEntry {
+    let mut row = temper_fixtures::client_documents::entry(object, f::PROJECT, 1, f::NOW, None);
+    row.parts = List::from_boxed(Box::new([c::RowPart::Nothing]));
+    row.card = Some(match value {
+        c::ReadValue::Question(card) => c::Card::Question(card),
+        c::ReadValue::Proposal(card) => c::Card::Proposal(card),
+        c::ReadValue::Escalation(card) => c::Card::Escalation(card),
+        c::ReadValue::PersonTask(card) => c::Card::PersonTask(card),
+        c::ReadValue::Result(card) => c::Card::Result(card),
+        other => panic!("not an inbox card: {other:?}"),
+    });
+    row
+}
+
 pub fn settle_home(
     root: &mut d::Domain,
     out: &mut Queue<d::Request>,
@@ -546,16 +561,33 @@ fn settle_home_traffic(
                 )
             }
 
-            jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. }
-                if needs.is_some() =>
-            {
-                let value = temper_fixtures::client_documents::inbox(
-                    List::with_capacity(0),
-                    0,
+            jig_client::Down::Open {
+                watch,
+                subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), window, .. }),
+                ..
+            } if needs.is_some_and(|needs| needs.delivered) => {
+                let needs = needs.unwrap();
+                let mut rows = List::with_capacity(window);
+                for object in needs.objects.iter().take(usize::try_from(window).unwrap()) {
+                    rows.push(need_row(*object, home_need_page(*object))).unwrap();
+                }
+                let total = u32::try_from(needs.objects.len()).unwrap();
+                let more = total > rows.len();
+                let mut value = temper_fixtures::client_documents::inbox(
+                    rows,
+                    total,
                     c::Count { value: 0, limited: false },
                     0,
-                    false,
+                    more,
                 );
+                if let Some(row) = value.needs.get(0)
+                    && status.is_some_and(|fixture| fixture.goals)
+                {
+                    value.selection = Some(List::from_boxed(Box::new([c::InboxSelection {
+                        cursor: row.cursor,
+                        goals: List::from_boxed(Box::new([9])),
+                    }])));
+                }
                 drive(
                     root,
                     d::Event::Client {
@@ -569,6 +601,9 @@ fn settle_home_traffic(
                 )
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { group, .. }) } => {
+                if let Address::Home { .. } = root.pages().address() {
+                    panic!("project Home reads no inbox page");
+                }
                 let Some(needs) = needs else { continue };
                 let mut rows = List::with_capacity(u32::try_from(needs.objects.len()).unwrap());
                 if group == c::InboxReadGroup::Needs {
@@ -582,35 +617,17 @@ fn settle_home_traffic(
                     read,
                     c::ReadValue::Inbox(Box::new(c::InboxPage {
                         rows,
-                        cut: group == c::InboxReadGroup::Needs && needs.cut,
+                        cut: false,
                         before: None,
                         after: None,
-                        selection: status.filter(|fixture| fixture.goals).map(|_| {
-                            List::from_boxed(Box::new([c::InboxSelection {
-                                cursor: c::InboxCursor::Number { number: 1 },
-                                goals: List::from_boxed(Box::new([9])),
-                            }]))
-                        }),
+                        selection: None,
                     })),
                 )
             }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
+            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task, message }) }
+                if needs.is_some_and(|needs| needs.delivered) =>
+            {
                 read_done(root, read, home_need_page(c::ObjectKey::Question { task, message }))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { proposal }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::Proposal(proposal)))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Escalation { task }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::Escalation(task)))
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Task { task }) }
                 if status.and_then(|s| s.away.as_ref()).is_some() =>
@@ -641,12 +658,6 @@ fn settle_home_traffic(
                     }
                 }
                 read_done(root, read, c::ReadValue::Task(Box::new(document)))
-            }
-            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::PersonTask { task }) } => {
-                if !needs.is_some_and(|needs| needs.read) {
-                    continue;
-                }
-                read_done(root, read, home_need_page(c::ObjectKey::PersonTask(task)))
             }
             jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
                 if query.tracked == Some(true) && status.and_then(|fixture| fixture.goal_rows.as_ref()).is_some() =>
@@ -805,7 +816,7 @@ pub fn away_fixture(count: u32) -> AwayFixture {
 
 #[must_use]
 pub fn away_home(away: AwayFixture, beginning: bool, objects: &[c::ObjectKey], parts: w::ProjectStatus) -> d::Domain {
-    away_home_with_needs(away, beginning, NeedsFixture { objects, cut: false, read: true, decided: true }, parts)
+    away_home_with_needs(away, beginning, NeedsFixture { objects, delivered: true, decided: true }, parts)
 }
 
 #[must_use]

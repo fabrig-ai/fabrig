@@ -56,17 +56,19 @@ mod tests {
             };
             match &subject.owner {
                 w::Owner::Jig if watch => {
-                    if let w::Subject::Tasks(tasks) =
-                        w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject")
-                        && tasks.query.label != Some(3)
+                    match w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("subject")
                     {
-                        order.push(format!("watch {}", tasks.query.label.expect("page label")));
+                        w::Subject::Tasks(tasks) if tasks.query.label != Some(3) => {
+                            order.push(format!("watch {}", tasks.query.label.expect("page label")));
+                        }
+                        w::Subject::Inbox(inbox) if inbox.project == Some(PROJECT) => order.push("needs".into()),
+                        _ => {}
                     }
                 }
                 w::Owner::Jig => {
                     match w::Read::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref())).expect("read") {
                         w::Read::Tasks(tasks) => order.push(format!("read {}", tasks.query.label.expect("page label"))),
-                        w::Read::Inbox(_) => order.push("needs".into()),
+                        w::Read::Inbox(_) => panic!("Work reads no inbox page"),
                         _ => {}
                     }
                 }

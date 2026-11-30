@@ -72,6 +72,40 @@ pub fn standing_person(words: &str, rows: &[w::FindingRow]) -> d::Domain {
     at_with(&[words], rows, &[], false, Address::Inbox { filter: d::address::Filter::ALL }, true)
 }
 
+fn question(words: &[&str], message: u64) -> c::ReadValue {
+    let text = words[usize::try_from(message - 1).unwrap()];
+    let mut task = f::task::document().chip;
+    task.task = f::INBOX_TASK;
+    task.title = f::task::document_words(b"Triager");
+    c::ReadValue::Question(Box::new(c::Question {
+        task,
+        from: None,
+        message,
+        words: c::DocumentText::complete(c::Text::new(text.as_bytes().into(), 4096).unwrap()),
+        since: Wall::EPOCH,
+        acts: List::from_boxed(Box::new([c::Offered {
+            act: c::ActKind::Answer,
+            admission: c::Admission::Allowed,
+            effect: None,
+        }])),
+        ending: None,
+    }))
+}
+fn person_card(words: &[&str], task: u64) -> c::ReadValue {
+    assert_eq!(task, f::INBOX_TASK);
+    let mut asked = f::needs::person();
+    asked.task.task = task;
+    asked.task.executor = c::ChipExecutor::Party { party: 73 };
+    asked.requester = c::Requester::Task(55);
+    asked.address = c::PersonAddress::Party(73);
+    asked.task.details.details.executor = c::Executor::Person(asked.address);
+    asked.contract = c::TaskContractDocument::Report { words: 4096 };
+    asked.spec.specification.words = c::DocumentText::complete(c::Text::new(words[0].as_bytes().into(), 4096).unwrap());
+    asked.since = Some(Wall::EPOCH);
+    asked.acts = f::needs::offers(&[c::ActKind::Answer]);
+    c::ReadValue::PersonTask(Box::new(asked))
+}
+
 #[expect(clippy::too_many_lines, reason = "the fixture answers its independent question and finding watches together")]
 fn at_with(
     words: &[&str],
@@ -107,6 +141,7 @@ fn at_with(
         },
         &mut out,
     );
+    let project_home = matches!(address, Address::Home { .. });
     event(&mut root, Event::Went { place: d::Place::Address(address) }, &mut out);
     let entries: Vec<_> = words
         .iter()
@@ -150,40 +185,8 @@ fn at_with(
                         after: None,
                         cut,
                     })),
-                    c::Read::Question { message, .. } => {
-                        let text = words[usize::try_from(message - 1).unwrap()];
-                        let mut task = f::task::document().chip;
-                        task.task = f::INBOX_TASK;
-                        task.title = f::task::document_words(b"Triager");
-                        c::ReadValue::Question(Box::new(c::Question {
-                            task,
-                            from: None,
-                            message,
-                            words: c::DocumentText::complete(c::Text::new(text.as_bytes().into(), 4096).unwrap()),
-                            since: Wall::EPOCH,
-                            acts: List::from_boxed(Box::new([c::Offered {
-                                act: c::ActKind::Answer,
-                                admission: c::Admission::Allowed,
-                                effect: None,
-                            }])),
-                            ending: None,
-                        }))
-                    }
-                    c::Read::PersonTask { task } if person => {
-                        assert_eq!(task, f::INBOX_TASK);
-                        let mut asked = f::needs::person();
-                        asked.task.task = task;
-                        asked.task.executor = c::ChipExecutor::Party { party: 73 };
-                        asked.requester = c::Requester::Task(55);
-                        asked.address = c::PersonAddress::Party(73);
-                        asked.task.details.details.executor = c::Executor::Person(asked.address);
-                        asked.contract = c::TaskContractDocument::Report { words: 4096 };
-                        asked.spec.specification.words =
-                            c::DocumentText::complete(c::Text::new(words[0].as_bytes().into(), 4096).unwrap());
-                        asked.since = Some(Wall::EPOCH);
-                        asked.acts = f::needs::offers(&[c::ActKind::Answer]);
-                        c::ReadValue::PersonTask(Box::new(asked))
-                    }
+                    c::Read::Question { message, .. } => question(words, message),
+                    c::Read::PersonTask { task } if person => person_card(words, task),
                     c::Read::Task { task } if person => {
                         assert_eq!(task, 55);
                         let mut standing = f::task::document();
@@ -215,6 +218,49 @@ fn at_with(
             d::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
+                        down:
+                            Down::Open {
+                                watch,
+                                subject: Watchable::Jig(c::Subject::Inbox { project: Some(PROJECT), window, .. }),
+                                ..
+                            },
+                    },
+            } => {
+                let mut needs = List::with_capacity(window);
+                for (index, entry) in entries.iter().take(usize::try_from(window).unwrap()).enumerate() {
+                    let value = if person {
+                        person_card(words, f::INBOX_TASK)
+                    } else {
+                        question(words, u64::try_from(index).unwrap() + 1)
+                    };
+                    let mut row = f::home::need_row(entry.card_key(), value);
+                    row.project = Some(PROJECT);
+                    needs.push(row).unwrap();
+                }
+                let total = entries.len();
+                let more = total > needs.len();
+                event(
+                    &mut root,
+                    Event::Client {
+                        event: jig_client::Event::Up {
+                            up: Up::Watched {
+                                watch,
+                                event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(documents::inbox(
+                                    needs,
+                                    total,
+                                    c::Count { value: 0, limited: false },
+                                    0,
+                                    more,
+                                )))),
+                            },
+                        },
+                    },
+                    &mut out,
+                );
+            }
+            d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
                         down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
                     },
             } => {
@@ -237,7 +283,7 @@ fn at_with(
                             areas: List::with_capacity(0),
                             triager: None,
                             holder,
-                            cut: false,
+                            cut: cut && subject.project == PROJECT && project_home,
                         })
                     }
                     w::Watch::Decided(subject) => wire::decisions(&w::Decisions {

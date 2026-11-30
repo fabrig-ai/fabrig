@@ -952,6 +952,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             pages.rail_handles = RailHandles::None;
             pages.start = None;
             pages.switcher.close();
+            leave_project_needs(pages, out);
             if let Some(inbox) = pages.inbox.take() {
                 pages.next = pages.next.max(inbox.leave(out));
             }
@@ -1554,14 +1555,8 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
         && pages.has_goals(client, project)
         && pages.goals.is_none()
     {
-        // Inbox cards allocate handles as their reads arrive; reserve the goal handles
-        // past them and move its next allocation past this page's four handles.
-        if let Some(inbox) = &mut pages.inbox {
-            pages.next = pages.next.max(inbox.next);
-            pages.goals = Some(goals::Goals::new(pages.next));
-            pages.next = pages.next.checked_add(3).expect("page handles fit");
-            inbox.next = pages.next;
-        }
+        pages.goals = Some(goals::Goals::new(pages.next));
+        pages.next = pages.next.checked_add(2).expect("page handles fit");
     }
     let project = conversation_project(pages);
     let chats_offered = !rail_chats(&pages.address)
@@ -1575,8 +1570,10 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     | Address::Home { project } = pages.address
         && let Some(goals) = &mut pages.goals
     {
-        goals.configure(me, project, client, &env.limits, pages.needs.inbox_moves, out);
+        goals.configure(me, project, client, &env.limits, out);
     }
+    let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
+    configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }
     | Address::Goals { project, .. }
     | Address::Changes { project }
@@ -1631,6 +1628,82 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     redirect_chat(pages, client, out);
     pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
 }
+fn leave_project_needs(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(project) = pages.needs.project.take() {
+        project.leave(out);
+    }
+}
+
+fn configure_project_needs(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    signed_in: bool,
+    out: &mut Queue<Request>,
+) {
+    let next = if pages.home.is_some() || pages.goals.is_some() { milestones_project(&pages.address) } else { None };
+    if let Some(project) = &pages.needs.project
+        && next != Some(project.number)
+    {
+        leave_project_needs(pages, out);
+    }
+    if signed_in
+        && pages.needs.project.is_none()
+        && let Some(number) = next
+    {
+        pages.needs.project = Some(needs::Project::open(number, &env.limits, &mut pages.next, out));
+    }
+    if let Some(project) = &pages.needs.project {
+        let latest = project.latest(client);
+        if let Some(goals) = &mut pages.goals {
+            let selection = match latest {
+                Some(inbox) => inbox.selection.as_ref(),
+                None => None,
+            };
+            goals.project_needs(project.ended || latest.is_some(), selection);
+        }
+        if !pages.launchpad && pages.home.is_some() && pages.inbox.is_none() {
+            let mut inbox = inbox::Inbox::for_project(project, pages.next, &env.limits);
+            if let Some(latest) = latest {
+                inbox.show_project(project, latest, out);
+            }
+            pages.next = inbox.next;
+            pages.inbox = Some(inbox);
+        }
+    } else if let Some(goals) = &mut pages.goals {
+        goals.project_needs(false, None);
+    }
+}
+
+fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
+    let Some(project) = &mut pages.needs.project else { return false };
+    if let Told::Changed { handle } = told
+        && *handle == project.handle
+    {
+        if let Some(jig_client::Document { state: jig_client::State::Live, .. }) = client.document(*handle)
+            && let Some(latest) = project.latest(client)
+        {
+            project.receive(latest);
+            if let Some(inbox) = &mut pages.inbox
+                && inbox.entries == *handle
+            {
+                inbox.next = inbox.next.max(pages.next);
+                inbox.show_project(project, latest, out);
+                pages.next = inbox.next;
+            }
+        }
+        return true;
+    }
+    if let Told::Ended { handle, .. } = told
+        && *handle == project.handle
+    {
+        // A local admission refusal may have no client document.
+        project.ended = true;
+        return true;
+    }
+    false
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "routes project deletion and launchpad replies beside their page watches without changing their order"
@@ -1766,7 +1839,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
-    if pages.needs.told(&told) {
+    if project_needs_told(pages, client, &told, out) || pages.needs.told(&told) {
         return true;
     }
     if pages.builders.told(client, &told, &mut pages.serial, out)
@@ -1914,7 +1987,7 @@ fn prepare_rail_chats(pages: &mut Pages, client: &Client) {
         first = first.max(inbox.next);
     }
     if let Some(goals) = &pages.goals {
-        first = first.max(goals.needs.number.checked_add(1).expect("goal handles fit"));
+        first = first.max(goals.ended.number.checked_add(1).expect("goal handles fit"));
     }
     let next = first.checked_add(3).expect("rail chat handles fit");
     if let Some(chat) = &mut pages.chat {
@@ -2252,7 +2325,7 @@ fn went(
                 page.filter = filter;
             }
             pages.goals = Some(page);
-            pages.next = pages.next.checked_add(3).expect("goal handles fit");
+            pages.next = pages.next.checked_add(2).expect("goal handles fit");
             pages.chats = Some(chats::Chats::new(pages.next));
             pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
             pages.changes = Some(changes::Changes::new(project));
@@ -2283,14 +2356,11 @@ fn went(
             pages.next = pages.next.checked_add(2).expect("page handles fit");
             pages.chats = Some(chats::Chats::new(pages.next));
             pages.next = pages.next.checked_add(3).expect("page handles fit");
-            let filter = if pages.launchpad {
+            if pages.launchpad {
                 pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
                 pages.left_off = Some(launchpad::LeftOff::new(project, &mut pages.next));
-                crate::address::Filter::ALL
-            } else {
-                crate::address::Filter { project: Some(project), kind: None, goal: None }
-            };
-            pages.inbox = Some(inbox::Inbox::new(filter, pages.next, &env.limits, out));
+                pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
+            }
         }
         if let Address::Settings { .. } | Address::Ask { .. } | Address::Tell { .. } | Address::NewChat { .. } = address
         {
@@ -3062,6 +3132,13 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
                 page.leave();
             }
             pages.accounts = accounts::Accounts::default();
+            leave_project_needs(pages, out);
+            if let Address::Home { .. } = pages.address
+                && !pages.launchpad
+                && let Some(inbox) = pages.inbox.take()
+            {
+                pages.next = pages.next.max(inbox.leave(out));
+            }
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;
