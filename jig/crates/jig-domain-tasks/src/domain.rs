@@ -2121,6 +2121,9 @@ pub(crate) fn make_admitted(
             activate(domain, number, out);
         }
     }
+    for &task in &numbers {
+        crate::holds::claim(domain, task, out);
+    }
     numbers.into_boxed()
 }
 

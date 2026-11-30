@@ -309,17 +309,18 @@ impl Harness {
     }
 
     fn check_restored_connector(&self) {
+        let [jig::resources::Ask::HoldTaken { task, resource, context }, writer] = self.restored_resources.as_slice()
+        else {
+            panic!("expected one standing hold and one writer: {:?}", self.restored_resources);
+        };
+        assert_eq!((*task, resource, context.task), (self.task, &self.resource, self.task));
         assert_eq!(
-            self.restored_resources,
-            [
-                jig::resources::Ask::HoldTaken { task: self.task, resource: self.resource.clone() },
-                jig::resources::Ask::WriterTaken {
-                    task: None,
-                    resource: self.resource.clone(),
-                    writer: jig::resources::Writer::Effect { entry: ENTRY },
-                },
-            ],
-            "the standing hold and effect writer are each told once before advancing restoration"
+            writer,
+            &jig::resources::Ask::WriterTaken {
+                task: None,
+                resource: self.resource.clone(),
+                writer: jig::resources::Writer::Effect { entry: ENTRY },
+            },
         );
         assert_eq!(self.system.calls(), 1, "restoration made no system call");
         assert_eq!(self.engine.core().tasks.holder(&self.resource), Some(self.task));

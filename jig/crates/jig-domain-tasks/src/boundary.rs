@@ -1320,8 +1320,8 @@ pub enum Request {
         connector: u16,
         ask: jig_domain_contract::procedures::Ask,
     },
-    /// A connector's account hold began, moved, or ended.
-    TaskHoldNotice {
+    /// A notification to a resource connector, with facts from this decision.
+    ResourceNotice {
         connector: u16,
         ask: jig_domain_contract::resources::Ask,
     },

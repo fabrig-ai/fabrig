@@ -24,19 +24,6 @@ impl Domain {
         read(self, live_task(self, number)?, None)
     }
 
-    /// Facts of a live task with a standing or pending holding or a writer slot on this connector's resources.
-    #[must_use]
-    pub fn resource_context(&self, connector: u16, number: u64) -> Option<Box<RunContext>> {
-        let task = live_task(self, number)?;
-        if crate::holds::names_connector(self, task, connector)
-            || crate::writers::held_by_connector(self, number, connector)
-        {
-            read(self, task, None)
-        } else {
-            None
-        }
-    }
-
     /// The next priority after this project's live tracked tasks, saturating at the ceiling.
     #[must_use]
     pub fn tail_priority(&self, project: u32) -> u32 {
@@ -272,8 +259,13 @@ fn ancestors(domain: &Domain, task: &TaskRecord) -> (Box<[AncestorContext]>, Opt
         };
         // Link will refuse incomplete restorations.
         let Some(row) = record(domain, number) else { break };
-        let work = match domain.work(number) {
-            Some(recipes) => Some(WorkBinding { name: recipes.name.clone(), revision: recipes.revision }),
+        let work = match domain.work_record(number) {
+            Some(work) => Some(WorkBinding {
+                name: work.recipes.name.clone(),
+                revision: work.recipes.revision,
+                recipe: row.recipe.clone(),
+                charters: work.charters,
+            }),
             None => None,
         };
         lineage

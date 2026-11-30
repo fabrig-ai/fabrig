@@ -107,6 +107,12 @@ impl Domain {
         row.recipes = recipes;
         row.charters = after;
         out.push(Request::Save { record: crate::Stored::Work(Box::new(row.clone())) });
+        for (&number, _) in &self.names {
+            let task = record(self, number).expect("live name indexes its task");
+            if task.work == root {
+                crate::holds::recipes_moved(self, task, out);
+            }
+        }
         Ok(revision)
     }
 }

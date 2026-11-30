@@ -172,7 +172,10 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
 fn standing_resources(core: &Core, connector: Connector, out: &mut Queue<Output>) {
     use crate::routing::task::terminals::resource_notice;
     for (task, resource) in core.tasks.standing_holds(connector.0) {
-        resource_notice(out, connector.0, resources::Ask::HoldTaken { task, resource });
+        // Link will refuse incomplete restorations.
+        if let Some(context) = core.tasks.task_context(task) {
+            resource_notice(out, connector.0, resources::Ask::HoldTaken { task, resource, context });
+        }
     }
     for slot in core.tasks.standing_writers(connector.0) {
         let task = match slot.writer {

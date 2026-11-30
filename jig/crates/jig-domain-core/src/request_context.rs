@@ -11,24 +11,20 @@ pub(crate) fn fits(limits: &Limits, named: &[u64]) -> bool {
 
 /// Only for admitted requests. No party visibility check applies to connector facts.
 pub(crate) fn read(core: &Core, named: &[u64]) -> Box<[NamedTask]> {
-    read_scoped(core, named, None)
+    read_scoped(core, named, true)
 }
 
 pub(crate) fn for_connector(core: &Core, limits: &Limits, connector: Connector, named: &[u64]) -> Box<[NamedTask]> {
     if !fits(limits, named) {
         return Box::new([]);
     }
-    let scope = if crate::start::port::restoring(core, connector) { None } else { Some(connector) };
-    read_scoped(core, named, scope)
+    read_scoped(core, named, crate::start::port::restoring(core, connector))
 }
 
-fn read_scoped(core: &Core, named: &[u64], scope: Option<Connector>) -> Box<[NamedTask]> {
+fn read_scoped(core: &Core, named: &[u64], include_context: bool) -> Box<[NamedTask]> {
     let mut tasks = List::with_capacity(u32::try_from(named.len()).expect("bounded named tasks"));
     for &task in named {
-        let context = match scope {
-            Some(connector) => core.tasks.resource_context(connector.0, task),
-            None => core.tasks.task_context(task),
-        };
+        let context = if include_context { core.tasks.task_context(task) } else { None };
         tasks.push(NamedTask { task, context }).expect("one entry per named task number");
     }
     tasks.into_boxed()

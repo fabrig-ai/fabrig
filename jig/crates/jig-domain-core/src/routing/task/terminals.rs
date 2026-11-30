@@ -102,11 +102,7 @@ pub(crate) fn taken(
                                 resource
                             }
                         };
-                        resource_notice(
-                            out,
-                            resource.connector,
-                            contract::resources::Ask::HoldTaken { task, resource },
-                        );
+                        hold_taken(core, task, resource, out);
                     }
                     let mut follow = Queue::uncapped();
                     crate::routing::step::step_tasks(
@@ -138,10 +134,15 @@ pub(crate) fn taken(
                 );
             }
             tasks::Holding::Slot { pool: resource, .. } => {
-                resource_notice(out, resource.connector, contract::resources::Ask::HoldTaken { task, resource });
+                hold_taken(core, task, resource, out);
             }
         }
     }
+}
+
+fn hold_taken(core: &Core, task: u64, resource: contract::resources::Name, out: &mut Queue<Output>) {
+    let context = core.tasks.task_context(task).expect("taking a hold has a live task");
+    resource_notice(out, resource.connector, contract::resources::Ask::HoldTaken { task, resource, context });
 }
 
 pub(crate) fn resource_notice(out: &mut Queue<Output>, connector: u16, ask: contract::resources::Ask) {

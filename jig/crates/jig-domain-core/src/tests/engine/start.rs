@@ -834,9 +834,16 @@ fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore()
         assert!(world.out.is_empty());
     }
     world.step(restored(FIRST));
+    for name in [&run_resource, &effect_resource] {
+        let Some(Request::Ask(FIRST, Ask::Resources(resources::Ask::HoldTaken { task: 1, resource, context }))) =
+            world.out.pop()
+        else {
+            panic!("expected the standing hold for {name:?}");
+        };
+        assert_eq!(&resource, name);
+        assert_eq!((context.task, context.executor), (1, tasks::Executor::Agent { charter: 1 }));
+    }
     for expected in [
-        resources::Ask::HoldTaken { task: 1, resource: run_resource.clone() },
-        resources::Ask::HoldTaken { task: 1, resource: effect_resource.clone() },
         resources::Ask::WriterTaken { task: Some(1), resource: run_resource, writer: run },
         resources::Ask::WriterTaken { task: None, resource: effect_resource, writer: effect },
     ] {
@@ -848,6 +855,75 @@ fn a_connector_learns_its_standing_holds_and_writers_immediately_after_restore()
     world.restore(SECOND);
     world.step(restored(SECOND));
     world.phase(Phase::Link); // No standing resources were told to the second connector.
+}
+
+#[test]
+fn a_restored_gathering_hold_tells_its_recipe_and_executor() {
+    const TASK: u64 = 1;
+    const RECIPE: &[u8] = b"gather";
+    const ROWS: u32 = 6; // The five live fixture rows plus the gathering's work.
+    use crate::{GATHERING, RECURRING};
+    let executor = tasks::Executor::Procedure { connector: RECURRING, code: GATHERING };
+    let flags = tasks::Flags { ended_by: tasks::EndedBy::Requester, ..tasks::Flags::PLAIN };
+    let resource = resources::Name { connector: FIRST.0, path: Box::new([b"owned".as_slice().into()]) };
+    let mut recipe = crate::tests::request_context::recipe(
+        RECIPE,
+        tasks::RecipeExecutor::Procedure { connector: RECURRING, code: GATHERING },
+        Box::new([]),
+    );
+    recipe.template.flags = flags;
+    recipe.parameters = Box::new([jig_domain_contract::ops::Parameter::Number { name: 1, value: 42 }]);
+    let recipes = tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: Box::new([]),
+        revision: 2,
+        parameters: Box::new([]),
+        recipes: Box::new([recipe]),
+    };
+    let mut rows = List::with_capacity(ROWS);
+    for mut row in live_rows() {
+        if let Record::Tasks(tasks::Stored::Live(task)) = &mut row {
+            task.executor = executor;
+            task.flags = flags;
+            task.work = TASK;
+            task.recipe = Some(RECIPE.into());
+            task.holds_taken = true;
+            task.holdings =
+                Box::new([resources::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
+        }
+        rows.push(row).unwrap();
+    }
+    rows.push(Record::Tasks(tasks::Stored::Work(Box::new(tasks::WorkRecord {
+        root: TASK,
+        project: 1,
+        charters: 0,
+        start: RECIPE.into(),
+        recipes: Box::new(recipes.clone()),
+    }))))
+    .unwrap();
+    let mut world = World::new(rows.into_boxed(), ROWS);
+    world.reach_loaded_restore();
+    world.step(Event::Connector(
+        FIRST,
+        Up::Resources(resources::Up::Resource {
+            project: 1,
+            name: resource.clone(),
+            role: resources::ResourceRole::Owned,
+            hold: resources::HoldKind::Exclusive { wait: true },
+        }),
+    ));
+    world.step(restored(FIRST));
+    let Some(Request::Ask(FIRST, Ask::Resources(resources::Ask::HoldTaken { task: TASK, resource: held, context }))) =
+        world.out.pop()
+    else {
+        panic!("expected the restored gathering's hold: {:?}", world.out);
+    };
+    assert_eq!(held, resource);
+    assert_eq!(
+        (context.task, context.executor, context.recipe.as_deref(), context.recipes.as_deref()),
+        (TASK, executor, Some(RECIPE), Some(&recipes))
+    );
+    world.restore(SECOND);
 }
 
 #[test]

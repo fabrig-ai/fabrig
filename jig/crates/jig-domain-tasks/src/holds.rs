@@ -11,6 +11,7 @@ use crate::{
     Stored, Taken, TaskRecord, Was,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::resources::Ask;
 use skein_lib::{Env, List, Queue, Set, Token};
 
 /// Key for one connector-defined resource kind.
@@ -709,8 +710,8 @@ pub(crate) fn expire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
 /// Forget a settled task's whole hold set before the next readiness pass.
 pub(crate) fn release(domain: &mut Domain, row: &TaskRecord, out: &mut Queue<Request>) {
     domain.hold_alarms.cancel(row.number);
-    if row.holds_taken {
-        for holding in &row.holdings {
+    for holding in &row.holdings {
+        if row.holds_taken || claimed(domain, holding) {
             released(domain, row.number, holding, out);
         }
     }
@@ -722,17 +723,41 @@ pub(crate) fn released(domain: &Domain, task: u64, holding: &Holding, out: &mut 
     }
 }
 
-fn held_here(domain: &Domain, connector: u16, holding: &Holding) -> bool {
-    name(holding).connector == connector && rule(domain, holding) != Some(HoldKind::Shared)
+fn claimed(domain: &Domain, holding: &Holding) -> bool {
+    if let Holding::Write { .. } = holding { rule(domain, holding) != Some(HoldKind::Shared) } else { false }
 }
 
-pub(crate) fn names_connector(domain: &Domain, row: &TaskRecord, connector: u16) -> bool {
+fn told(domain: &Domain, row: &TaskRecord, holding: &Holding) -> bool {
+    if row.holds_taken { rule(domain, holding) != Some(HoldKind::Shared) } else { claimed(domain, holding) }
+}
+
+pub(crate) fn claim(domain: &Domain, task: u64, out: &mut Queue<Request>) {
+    let row = record(domain, task).expect("made task live");
+    if row.holds_taken {
+        return;
+    }
     for holding in &row.holdings {
-        if name(holding).connector == connector && (!row.holds_taken || held_here(domain, connector, holding)) {
-            return true;
+        if claimed(domain, holding) {
+            let resource = name(holding).clone();
+            let context = domain.task_context(task).expect("claim has its admitted task facts");
+            out.push(Request::ResourceNotice {
+                connector: resource.connector,
+                ask: Ask::HoldClaimed { task, resource, context },
+            });
         }
     }
-    false
+}
+
+pub(crate) fn recipes_moved(domain: &Domain, row: &TaskRecord, out: &mut Queue<Request>) {
+    let mut told_here = Set::with_capacity(u32::try_from(row.holdings.len()).expect("bounded holds"));
+    let task = row.number;
+    for holding in &row.holdings {
+        let connector = name(holding).connector;
+        if told(domain, row, holding) && told_here.insert(connector).expect("at most one connector per holding") {
+            let context = domain.task_context(task).expect("recipe move has its live member's facts");
+            out.push(Request::ResourceNotice { connector, ask: Ask::HoldRecipesMoved { task, context } });
+        }
+    }
 }
 
 pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
@@ -741,7 +766,7 @@ pub(crate) fn standing(domain: &Domain, connector: u16) -> Box<[(u64, Name)]> {
         let row = record(domain, *number).expect("live task");
         if row.holds_taken {
             for holding in &row.holdings {
-                if held_here(domain, connector, holding) {
+                if name(holding).connector == connector && rule(domain, holding) != Some(HoldKind::Shared) {
                     holds.push((*number, name(holding).clone())).expect("subset of bounded live holds");
                 }
             }

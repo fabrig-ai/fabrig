@@ -66,11 +66,11 @@ pub(crate) fn changed(task: &Task, out: &mut Queue<Request>) {
                 return;
             }
         } else {
-            out.push(Request::TaskHoldNotice { connector, ask: notice(previous, None) });
+            out.push(Request::ResourceNotice { connector, ask: notice(previous, None) });
         }
     }
     if let Some((connector, entry, why, words)) = after {
         let held = TaskHold { why, entry, words: words.into() };
-        out.push(Request::TaskHoldNotice { connector, ask: notice(row, Some(held)) });
+        out.push(Request::ResourceNotice { connector, ask: notice(row, Some(held)) });
     }
 }

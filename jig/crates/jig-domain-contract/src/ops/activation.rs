@@ -296,11 +296,14 @@ pub struct AncestorContext {
     pub work: Option<WorkBinding>,
 }
 
-/// The name and current recipe revision of an ancestor's work.
+/// The ancestor's recipe binding in its work.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WorkBinding {
     pub name: Name,
     pub revision: u64,
+    pub recipe: Option<Name>,
+    /// The work's charter set revision for future creations; zero if the work has no set.
+    pub charters: u64,
 }
 
 /// The person conversation served by the task's requester tree.

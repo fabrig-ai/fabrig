@@ -261,58 +261,41 @@ fn interests_and_notice() {
     assert!(port.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
 }
 
-fn assert_hold_notices(out: &Queue<Request>, expected: &[(Connector, resources::Ask)]) {
-    let mut expected = expected.iter();
+fn hold_notices(out: &Queue<Request>) -> impl Iterator<Item = (Connector, &resources::Ask)> {
+    let mut notices = List::with_capacity(out.len());
     for request in out {
         if let Request::Ask(
             connector,
             contract::Ask::Resources(
                 ask @ (resources::Ask::Hold { .. }
                 | resources::Ask::HoldTaken { .. }
+                | resources::Ask::HoldClaimed { .. }
+                | resources::Ask::HoldRecipesMoved { .. }
                 | resources::Ask::HoldReleased { .. }
                 | resources::Ask::WriterTaken { .. }
                 | resources::Ask::WriterFreed { .. }),
             ),
         ) = request
         {
-            assert_eq!(expected.next(), Some(&(*connector, ask.clone())), "unexpected notice");
+            notices.push((*connector, ask)).expect("subset of the decision's outputs");
         }
     }
-    assert_eq!(expected.next(), None, "missing resource notice");
+    notices.into_boxed().into_iter()
 }
 
-fn take_recipe_hold() -> (Engine, Env<Limits>, resources::Name, tasks::Recipes, Queue<Request>) {
-    let (mut core, limits) = tree_core_with_write_hold();
-    let resource = resources::Name { connector: DECLARER.0, path: Box::new([Box::from(b"held".as_slice())]) };
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::Resource {
-            name: resource.clone(),
-            hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits },
-        },
-    );
-    let mut member = new_row(&core, ROOT, tasks::Funder::Period { project: PROJECT, period: 1 }, None);
-    member.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
-    let recipes = tasks::Recipes {
-        name: b"sample".as_slice().into(),
-        source: b"example work".as_slice().into(),
-        revision: 1,
-        parameters: Box::new([]),
-        recipes: Box::new([crate::tests::request_context::recipe(
-            START_RECIPE,
-            tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
-            Box::new([]),
-        )]),
-    };
-    member.recipe = Some(START_RECIPE.into());
-    member.recipes = Some(Box::new(recipes.clone()));
-    let mut engine = Engine::from_core(core);
-    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+fn assert_hold_notices(out: &Queue<Request>, expected: &[(Connector, resources::Ask)]) {
+    let mut notices = hold_notices(out);
+    for (connector, ask) in expected {
+        assert_eq!(notices.next(), Some((*connector, ask)), "expected resource notices {expected:?}");
+    }
+    assert!(notices.next().is_none(), "unexpected resource notice: {out:?}");
+}
+
+fn make_task(engine: &mut Engine, env: &Env<Limits>, member: tasks::New) -> Queue<Request> {
     let mut out = Queue::uncapped();
     crate::tests::step_core_for_test(
-        &mut engine,
-        &env,
+        engine,
+        env,
         CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
@@ -323,24 +306,91 @@ fn take_recipe_hold() -> (Engine, Env<Limits>, resources::Name, tasks::Recipes, 
         }),
         &mut out,
     );
-    (engine, env, resource, recipes, out)
+    out
+}
+
+const PERIOD: tasks::Funder = tasks::Funder::Period { project: PROJECT, period: 1 };
+const DECLARED: &[u8] = b"held";
+const SECOND_HOLD: &[u8] = b"second";
+
+fn resource(path: &[u8]) -> resources::Name {
+    resources::Name { connector: DECLARER.0, path: Box::new([path.into()]) }
+}
+
+fn report_write(engine: &mut Engine, env: &Env<Limits>, path: &[u8]) -> resources::Name {
+    let name = resource(path);
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::Resource { name: name.clone(), hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits } },
+    );
+    name
+}
+
+fn write(resource: resources::Name) -> tasks::Holding {
+    tasks::Holding::Write { resource, kind: 1, idle_bound: None }
+}
+
+fn work_recipes() -> tasks::Recipes {
+    let mut start = crate::tests::request_context::recipe(
+        START_RECIPE,
+        tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
+        Box::new([]),
+    );
+    start.parameters = Box::new([ops::Parameter::Number { name: 1, value: 42 }]);
+    tasks::Recipes {
+        name: b"sample".as_slice().into(),
+        source: b"example work".as_slice().into(),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes: Box::new([start]),
+    }
+}
+
+fn task_with_work(core: &Core, number: u64) -> tasks::New {
+    let mut member = new_row(core, number, PERIOD, None);
+    member.recipe = Some(START_RECIPE.into());
+    member.recipes = Some(Box::new(work_recipes()));
+    member
+}
+
+fn hold_world() -> (Engine, Env<Limits>) {
+    let (core, limits) = tree_core_with_write_hold();
+    (Engine::from_core(core), Env { limits, now: Time::ZERO, wall: Wall::EPOCH })
+}
+
+fn take_recipe_hold() -> (Engine, Env<Limits>, resources::Name, Queue<Request>) {
+    let (mut engine, env) = hold_world();
+    let resource = report_write(&mut engine, &env, DECLARED);
+    let mut member = task_with_work(engine.core(), ROOT);
+    member.holdings = Box::new([write(resource.clone())]);
+    let out = make_task(&mut engine, &env, member);
+    (engine, env, resource, out)
+}
+
+fn assert_recipe_facts(context: &ops::RunContext, task: u64, recipes: &tasks::Recipes) {
+    assert_eq!(
+        (context.task, context.executor, context.recipe.as_deref(), context.recipes.as_deref()),
+        (task, tasks::Executor::Agent { charter: 1 }, Some(START_RECIPE), Some(recipes)),
+    );
 }
 
 #[test]
 fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
-    let (mut engine, env, resource, recipes, out) = take_recipe_hold();
-    let mut context = engine.core().tasks.task_context(ROOT).expect("the holder is live");
-    context.task = ROOT;
-    context.executor = tasks::Executor::Agent { charter: 1 };
-    context.recipe = Some(START_RECIPE.into());
-    context.recipes = Some(Box::new(recipes));
-    assert_hold_notices(
-        &out,
-        &[(
-            DECLARER,
-            resources::Ask::Hold { task: ROOT, resource: resource.clone(), entry: FIRST_HOLD_ENTRY, context },
-        )],
-    );
+    let (mut engine, env, resource, out) = take_recipe_hold();
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::HoldClaimed { task: ROOT, resource: claimed, .. })) = notices.next() else {
+        panic!("expected a declared hold: {out:?}");
+    };
+    assert_eq!(claimed, &resource);
+    let Some((DECLARER, resources::Ask::Hold { task: ROOT, resource: taken, entry: FIRST_HOLD_ENTRY, context })) =
+        notices.next()
+    else {
+        panic!("expected a taken hold: {out:?}");
+    };
+    assert_eq!(taken, &resource);
+    assert_recipe_facts(context, ROOT, &work_recipes());
+    assert!(notices.next().is_none());
     let reply = || ReplyTo::new(OWNER);
     let writer = resources::Writer::Effect { entry: ENTRY };
     for (up, notice) in [
@@ -357,12 +407,12 @@ fn only_the_resource_connector_learns_each_live_hold_and_writer_change() {
         engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Resources(up)), &mut out);
         assert_hold_notices(&out, &[(DECLARER, notice)]);
     }
-    let out = cancel_holder(&mut engine, &env);
+    let out = cancel_task(&mut engine, &env, ROOT);
     assert_hold_notices(&out, &[(DECLARER, resources::Ask::HoldReleased { task: ROOT, resource })]);
     assert!(engine.core().tasks.task(ROOT).is_none());
 }
 
-fn cancel_holder(engine: &mut Engine, env: &Env<Limits>) -> Queue<Request> {
+fn cancel_task(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Queue<Request> {
     let mut out = Queue::uncapped();
     crate::tests::step_core_for_test(
         engine,
@@ -370,7 +420,7 @@ fn cancel_holder(engine: &mut Engine, env: &Env<Limits>) -> Queue<Request> {
         CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(OWNER),
             by: tasks::Party::Person(PERSON),
-            operation: tasks::Cancel { task: ROOT, reason: Box::new([]), grace: None, message: None },
+            operation: tasks::Cancel { task, reason: Box::new([]), grace: None, message: None },
         }),
         &mut out,
     );
@@ -406,30 +456,49 @@ fn ask_holder(engine: &mut Engine, env: &Env<Limits>, connector: Connector, task
 }
 
 #[test]
-fn holder_context_answers_only_for_the_connectors_current_holder() {
-    let (mut engine, env, _, recipes, _) = take_recipe_hold();
+fn a_holder_has_no_context_outside_restoration() {
+    let (mut engine, env, _, _) = take_recipe_hold();
     let answers = ask_contexts(&mut engine, &env, DECLARER, Box::new([CHILD, ROOT]));
-    let [
-        requests::NamedTask { task: CHILD, context: None },
-        requests::NamedTask { task: ROOT, context: Some(context) },
-    ] = answers.as_ref()
-    else {
-        panic!("expected no context for an unknown task, then the current holder's context: {answers:?}");
-    };
     assert_eq!(
-        (context.task, context.recipe.as_deref(), context.recipes.as_deref()),
-        (ROOT, Some(START_RECIPE), Some(&recipes))
+        answers.as_ref(),
+        &[requests::NamedTask { task: CHILD, context: None }, requests::NamedTask { task: ROOT, context: None },]
     );
-    assert_eq!(ask_holder(&mut engine, &env, EMPTY, ROOT), None, "not the holder's connector");
-    drop(cancel_holder(&mut engine, &env));
-    assert_eq!(ask_holder(&mut engine, &env, DECLARER, ROOT), None, "released hold");
 }
 
 #[test]
-fn holder_context_reads_recipes_after_a_work_moves() {
+fn an_entryless_hold_tells_its_holders_recipe_and_executor() {
+    const SLOT_KIND: u16 = 2;
+    let (mut engine, env) = hold_world();
+    let pool = resource(DECLARED);
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::Resource { name: pool.clone(), hold: tasks::HoldKind::Pooled { taken: tasks::Taken::Waits } },
+    );
+    send_task(&mut engine.core, &env.limits, tasks::Event::Slots { pool: pool.clone(), slots: 1 });
+    let mut member = task_with_work(engine.core(), ROOT);
+    member.holdings = Box::new([tasks::Holding::Slot { pool: pool.clone(), kind: SLOT_KIND }]);
+    let out = make_task(&mut engine, &env, member);
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::HoldTaken { task: ROOT, resource, context })) = notices.next() else {
+        panic!("expected an entryless hold: {out:?}");
+    };
+    assert_eq!(resource, &pool);
+    assert_recipe_facts(context, ROOT, &work_recipes());
+    assert!(notices.next().is_none());
+}
+
+#[test]
+fn a_recipe_move_tells_the_holder_connector_once() {
     const MOVED_REVISION: u64 = 2;
-    let (mut engine, env, _, mut recipes, _) = take_recipe_hold();
-    drop(ask_holder(&mut engine, &env, DECLARER, ROOT));
+    let (mut engine, env) = hold_world();
+    let mut member = task_with_work(engine.core(), ROOT);
+    member.holdings = Box::new([
+        write(report_write(&mut engine, &env, DECLARED)),
+        write(report_write(&mut engine, &env, SECOND_HOLD)),
+    ]);
+    drop(make_task(&mut engine, &env, member));
+    let mut recipes = work_recipes();
     recipes.revision = MOVED_REVISION;
     let mut out = Queue::uncapped();
     engine::step(
@@ -438,45 +507,126 @@ fn holder_context_reads_recipes_after_a_work_moves() {
         Event::Application(application::In::MoveRecipes { root: ROOT, recipes: Box::new(recipes.clone()) }),
         &mut out,
     );
-    let context = ask_holder(&mut engine, &env, DECLARER, ROOT).expect("holder after recipes move");
-    assert_eq!(context.recipes.as_deref(), Some(&recipes));
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::HoldRecipesMoved { task: ROOT, context })) = notices.next() else {
+        panic!("expected the moved holder facts: {out:?}");
+    };
+    assert_recipe_facts(context, ROOT, &recipes);
+    assert!(notices.next().is_none(), "one notice to the holding connector, none to any other");
 }
 
 #[test]
-fn holder_context_includes_a_delegate_with_only_a_writer_slot() {
-    let (mut engine, env, resource, _, _) = take_recipe_hold();
+fn a_writer_without_a_hold_has_no_context_outside_restoration() {
+    let (mut engine, env, resource, _) = take_recipe_hold();
     let mut child = new_row(engine.core(), CHILD, tasks::Funder::Task(ROOT), None);
     child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Task(ROOT), Box::new([child]));
-    assert_eq!(ask_holder(&mut engine, &env, DECLARER, CHILD), None, "a live task with no hold or slot");
     let mut out = Queue::uncapped();
     engine::step(
         &mut engine,
         &env,
         Event::Connector(
             DECLARER,
-            Up::Resources(resources::Up::Writer { reply: ReplyTo::new(OWNER), task: CHILD, resource, entry: ENTRY }),
+            Up::Resources(resources::Up::Writer {
+                reply: ReplyTo::new(OWNER),
+                task: CHILD,
+                resource: resource.clone(),
+                entry: ENTRY,
+            }),
         ),
         &mut out,
     );
-    let context = ask_holder(&mut engine, &env, DECLARER, CHILD).expect("writer of the holder's delegate");
-    assert_eq!(context.task, CHILD);
+    assert_hold_notices(
+        &out,
+        &[(
+            DECLARER,
+            resources::Ask::WriterTaken {
+                task: Some(CHILD),
+                resource,
+                writer: resources::Writer::Effect { entry: ENTRY },
+            },
+        )],
+    );
+    assert_eq!(ask_holder(&mut engine, &env, DECLARER, CHILD), None);
+}
+
+fn waiting_claim() -> (Engine, Env<Limits>, resources::Name, Queue<Request>) {
+    let (mut engine, env) = hold_world();
+    let resource = report_write(&mut engine, &env, DECLARED);
+    let prerequisite = new_row(engine.core(), ROOT, PERIOD, None);
+    drop(make_task(&mut engine, &env, prerequisite));
+    let mut waiting = task_with_work(engine.core(), CHILD);
+    waiting.dependencies = Box::new([ROOT]);
+    waiting.holdings = Box::new([write(resource.clone())]);
+    let out = make_task(&mut engine, &env, waiting);
+    (engine, env, resource, out)
 }
 
 #[test]
-fn task_context_includes_a_member_waiting_to_take_its_holding() {
-    let (mut engine, env, resource, _, _) = take_recipe_hold();
-    let mut waiting = new_row(engine.core(), CHILD, tasks::Funder::Period { project: PROJECT, period: 1 }, None);
-    waiting.dependencies = Box::new([ROOT]);
-    waiting.holdings = Box::new([resources::Holding::Write { resource, kind: 1, idle_bound: None }]);
-    fixtures::make_batch(&mut engine.core, &env.limits, tasks::Party::Person(PERSON), Box::new([waiting]));
-    let context = ask_holder(&mut engine, &env, DECLARER, CHILD).expect("waiting member's declared holding");
-    assert_eq!((context.task, context.phase, context.pending.as_ref()), (CHILD, tasks::Phase::Waiting, &[ROOT][..]));
+fn a_claimant_has_no_context_outside_restoration() {
+    let (mut engine, env, _, _) = waiting_claim();
+    assert_eq!(ask_holder(&mut engine, &env, DECLARER, CHILD), None);
+}
+
+#[test]
+fn making_a_waiting_member_tells_its_write_claim() {
+    let (_, _, resource, out) = waiting_claim();
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::HoldClaimed { task: CHILD, resource: claimed, context })) = notices.next()
+    else {
+        panic!("expected a pending hold claim: {out:?}");
+    };
+    assert_eq!(claimed, &resource);
+    assert_eq!((&context.phase, context.pending.as_ref()), (&tasks::Phase::Waiting, &[ROOT][..]));
+    assert_recipe_facts(context, CHILD, &work_recipes());
+    assert!(notices.next().is_none(), "the claim is not taken yet");
+}
+
+#[test]
+fn activating_a_claimant_still_tells_its_taken_hold() {
+    const ATTEMPT: u64 = 1;
+    let (mut engine, env, resource, _) = waiting_claim();
+    crate::tests::request_context::claim(&mut engine.core, &env.limits, ATTEMPT);
+    send_task(&mut engine.core, &env.limits, tasks::Event::Started { task: ROOT, attempt: ATTEMPT });
+    let mut out = Queue::uncapped();
+    crate::tests::step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Activation {
+            reads_project: false,
+            reply_to: ReplyTo::new(OWNER),
+            task: ROOT,
+            attempt: ATTEMPT,
+            end: tasks::End::Finished {
+                result: tasks::TaskResult::Report { words: b"Ready.".as_slice().into() },
+                cancel_delegates: false,
+            },
+            saved: None,
+            cause: tasks::Cause::Priced { cumulative: 0 },
+        }),
+        &mut out,
+    );
+    let mut notices = hold_notices(&out);
+    let Some((DECLARER, resources::Ask::Hold { task: CHILD, resource: taken, entry: FIRST_HOLD_ENTRY, context })) =
+        notices.next()
+    else {
+        panic!("expected a taken hold: {out:?}");
+    };
+    assert_eq!(taken, &resource);
+    assert_recipe_facts(context, CHILD, &work_recipes());
+    assert!(notices.next().is_none());
+}
+
+#[test]
+fn cancelling_a_waiting_member_releases_its_untaken_claim() {
+    let (mut engine, env, resource, _) = waiting_claim();
+    let out = cancel_task(&mut engine, &env, CHILD);
+    assert_hold_notices(&out, &[(DECLARER, resources::Ask::HoldReleased { task: CHILD, resource })]);
 }
 
 #[test]
 fn task_context_batches_use_the_staged_request_bound() {
-    let (mut engine, mut env, _, _, _) = take_recipe_hold();
+    let (mut engine, mut env, _, _) = take_recipe_hold();
     env.limits.tasks.references = 1;
     let answers = ask_contexts(&mut engine, &env, DECLARER, Box::new([ROOT, CHILD]));
     assert!(answers.is_empty(), "an oversized batch admits no work");

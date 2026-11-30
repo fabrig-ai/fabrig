@@ -157,8 +157,12 @@ pub enum Ask {
     /// Notification: a task took a write hold under this outbox entry; no answer.
     Hold { task: u64, resource: Name, entry: u64, context: Box<RunContext> },
     /// Notification: a task took a hold without an outbox entry; no answer.
-    HoldTaken { task: u64, resource: Name },
-    /// Notification: a task released a hold; no answer.
+    HoldTaken { task: u64, resource: Name, context: Box<RunContext> },
+    /// Notification: a task declared a write holding it has not yet taken; no answer.
+    HoldClaimed { task: u64, resource: Name, context: Box<RunContext> },
+    /// Notification: the recipes of a holder or claimant moved, once per task and connector; no answer.
+    HoldRecipesMoved { task: u64, context: Box<RunContext> },
+    /// Notification: a task released a taken hold or an untaken claim; no answer.
     HoldReleased { task: u64, resource: Name },
     /// Same-step answer to `Up::TaskContexts`, in the batch's order. An oversized batch yields no rows.
     TaskContexts { request: Token, tasks: Box<[NamedTask]> },
@@ -215,8 +219,8 @@ pub enum Up {
         holdings: Option<Box<[Box<[Holding]>]>>,
         refused: Option<HoldingsRefusal>,
     },
-    /// Consult live tasks with a standing or pending holding or a writer slot on this connector's
-    /// resources, or any live task during its restoration. Answered by `Ask::TaskContexts`.
+    /// Consult live tasks during this connector's restoration. Outside restoration each row
+    /// has no context. Answered by `Ask::TaskContexts`.
     TaskContexts { request: Token, tasks: Box<[u64]> },
     /// Unasked: a resource's role and hold kind.
     Resource { project: u32, name: Name, role: ResourceRole, hold: HoldKind },

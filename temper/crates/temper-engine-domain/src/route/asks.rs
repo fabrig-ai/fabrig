@@ -510,6 +510,8 @@ pub(super) fn connector_ask(
         | Ask::Effects(effects::Ask::ProjectRoster { .. } | effects::Ask::StandingTask { .. })
         | Ask::Resources(
             resources::Ask::TaskContexts { .. }
+            | resources::Ask::HoldClaimed { .. }
+            | resources::Ask::HoldRecipesMoved { .. }
             | resources::Ask::TaskHold { .. }
             | resources::Ask::TaskHoldRefused { .. },
         ) => {}
@@ -526,7 +528,7 @@ pub(super) fn connector_ask(
                 }
             }
         }
-        Ask::Resources(resources::Ask::HoldTaken { task, resource }) => {
+        Ask::Resources(resources::Ask::HoldTaken { task, resource, .. }) => {
             if connector == domain.config.forge_connector {
                 domain.forge.resource_taken(resource, task);
             }

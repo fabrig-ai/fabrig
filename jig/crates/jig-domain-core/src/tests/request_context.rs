@@ -85,7 +85,12 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
     make_member(&mut core, &limits, tasks::Party::Task(CHILD), grandchild);
 
     let context = core.tasks.run_context(GRANDCHILD).expect("grandchild");
-    let work = Some(ops::WorkBinding { name: b"sample".as_slice().into(), revision: 8 });
+    let work = ops::WorkBinding {
+        name: b"sample".as_slice().into(),
+        revision: 8,
+        recipe: Some(b"root".as_slice().into()),
+        charters: 0,
+    };
     assert_eq!(
         context.lineage.as_ref(),
         &[
@@ -94,14 +99,14 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
                 executor: PROCEDURE,
                 contract: tasks::Contract::Report { words: 64 },
                 requester: tasks::Party::Task(ROOT),
-                work: work.clone()
+                work: Some(ops::WorkBinding { recipe: Some(b"middle".as_slice().into()), ..work.clone() })
             },
             ops::AncestorContext {
                 task: ROOT,
                 executor: tasks::Executor::Agent { charter: 1 },
                 contract: tasks::Contract::Report { words: 64 },
                 requester: PERSON,
-                work
+                work: Some(work)
             },
         ]
     );
@@ -209,7 +214,7 @@ fn the_tracked_task_context_reflects_its_question_to_its_requester() {
     assert_eq!((context.tracked, context.asked_requester), (Some(3), true));
 }
 
-fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
+pub(super) fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
     let reasons = core.tasks.run_context(ROOT).expect("goal about to be claimed").reasons;
     send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(TO), task: ROOT });
     send_task(
@@ -318,6 +323,43 @@ fn the_closer_sees_the_goals_claim_then_its_parked_report() {
     assert_eq!(
         (goal.task, goal.phase, goal.parked_result),
         (ROOT, tasks::Phase::Active(tasks::Active::Idle), Some(result))
+    );
+}
+
+#[test]
+fn a_closer_sees_the_goals_recipe_and_bound_charters() {
+    const BOUND: u64 = 2;
+    const RECIPE: &[u8] = b"start";
+    const WAY: &[u8] = b"sample";
+    const RECIPES: u64 = 8;
+    const ATTEMPT: u64 = 1;
+    let (mut core, limits) = tree_core();
+    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+    let set = project_charters::set(BOUND);
+    drop(step(&mut core, &env, CoreEvent::Application(application::In::Charters(set))));
+    let mut goal = closable_goal(&mut core);
+    goal.recipe = Some(RECIPE.into());
+    let mut start = recipe(RECIPE, tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)), Box::new([]));
+    start.template.flags = goal.flags;
+    start.template.tracked = goal.tracked;
+    goal.recipes = Some(Box::new(tasks::Recipes {
+        name: WAY.into(),
+        source: b"closable work".as_slice().into(),
+        revision: RECIPES,
+        parameters: Box::new([]),
+        recipes: Box::new([start]),
+    }));
+    make_member(&mut core, &limits, PERSON, goal);
+    claim(&mut core, &limits, ATTEMPT);
+    end(&mut core, &limits, ATTEMPT, tasks::End::Parked);
+    send_task(&mut core, &limits, tasks::Event::CloserBatch { task: ROOT, number: CHILD });
+
+    let context = core.tasks.run_context(CHILD).expect("live closer");
+    let [ancestor] = context.lineage.as_ref() else { panic!("expected one ancestor: {:?}", context.lineage) };
+    assert_eq!(ancestor.task, ROOT);
+    assert_eq!(
+        ancestor.work,
+        Some(ops::WorkBinding { name: WAY.into(), revision: RECIPES, recipe: Some(RECIPE.into()), charters: BOUND })
     );
 }
 

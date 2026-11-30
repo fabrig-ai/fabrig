@@ -20,15 +20,6 @@ impl LiveWriter {
     }
 }
 
-pub(crate) fn held_by_connector(domain: &Domain, task: u64, connector: u16) -> bool {
-    for (resource, slot) in &domain.writers {
-        if resource.connector == connector && slot.task() == Some(task) {
-            return true;
-        }
-    }
-    false
-}
-
 fn covers(domain: &Domain, task: u64, resource: &Name, limit: u32) -> bool {
     let Some(holder) = crate::holds::writer_holder(domain, resource) else { return false };
     below(domain, task, holder, limit)
