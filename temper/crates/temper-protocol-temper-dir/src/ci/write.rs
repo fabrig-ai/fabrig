@@ -128,7 +128,7 @@ fn quoted(out: &mut Writer, text: &[u8]) -> Result<(), Overflow> {
             b'\r' => out.put(b"\\r")?,
             b'\t' => out.put(b"\\t")?,
             0..=31 | 127 => {
-                out.put(&[b'\\', b'u', b'0', b'0', bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 15)])?
+                out.put(&[b'\\', b'u', b'0', b'0', bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 15)])?;
             }
             _ => out.put(&[byte])?,
         }
