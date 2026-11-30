@@ -1114,8 +1114,13 @@ pub enum Word {
     HomeProposal,
     HomeHeld,
     HomePersonTask,
-    HomeAllGoals,
-    HomeAllGoalsCut,
+    HomeStand,
+    HomeStandFlight,
+    HomeStandMore,
+    HomeStandOneMore,
+    HomeStandLanded,
+    HomeStandLandedCut,
+    HomeStandEnded,
     HomeAllChats,
     HomeAllChatsCut,
     HomeAllChatsName,
@@ -2410,7 +2415,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Landing waits add 17 literal phrases (client/web/public.md, 3).
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 2984;
+const PHRASES: u32 = 2989;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2440,10 +2445,10 @@ const PHRASES: u32 = 2984;
 // Landing waits add 17 literal segments (client/web/public.md, 3).
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
-const SEGMENTS: u32 = 5567;
+const SEGMENTS: u32 = 5578;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 69232;
-const ALL: [Word; 2230] = [
+const ENGLISH_BYTES: u32 = 69321;
+const ALL: [Word; 2235] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3493,8 +3498,13 @@ const ALL: [Word; 2230] = [
     Word::HomeProposal,
     Word::HomeHeld,
     Word::HomePersonTask,
-    Word::HomeAllGoals,
-    Word::HomeAllGoalsCut,
+    Word::HomeStand,
+    Word::HomeStandFlight,
+    Word::HomeStandMore,
+    Word::HomeStandOneMore,
+    Word::HomeStandLanded,
+    Word::HomeStandLandedCut,
+    Word::HomeStandEnded,
     Word::HomeAllChats,
     Word::HomeAllChatsCut,
     Word::HomeAllChatsName,
@@ -5768,8 +5778,13 @@ impl Word {
             Self::HomeProposal => 3153,
             Self::HomeHeld => 3154,
             Self::HomePersonTask => 3155,
-            Self::HomeAllGoals => 9752,
-            Self::HomeAllGoalsCut => 9753,
+            Self::HomeStand => 9975,
+            Self::HomeStandFlight => 9976,
+            Self::HomeStandMore => 9977,
+            Self::HomeStandOneMore => 9978,
+            Self::HomeStandLanded => 9979,
+            Self::HomeStandLandedCut => 9980,
+            Self::HomeStandEnded => 9981,
             Self::HomeAllChats => 3156,
             Self::HomeAllChatsCut => 3157,
             Self::HomeAllChatsName => 3158,
@@ -7963,7 +7978,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
         Word::WorkDraftsSection => (&[b"Drafts \xc2\xb7 ", b""], &[Number]),
         Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
-        Word::WorkNewest => (&[b"newest activity first"], &[]),
+        Word::WorkNewest => (&[b"what needs attention first, then newest activity"], &[]),
         Word::WorkStartsEach => (&[b"a goal starts from each"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
@@ -8381,8 +8396,13 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProposal => (&[b"a proposal"], &[]),
         Word::HomeHeld => (&[b"held"], &[]),
         Word::HomePersonTask => (&[b"a person task"], &[]),
-        Word::HomeAllGoals => (&[b"All ", b" goals"], &[Number]),
-        Word::HomeAllGoalsCut => (&[b"All ", b"+ goals"], &[Number]),
+        Word::HomeStand => (&[b"Where things stand"], &[]),
+        Word::HomeStandFlight => (&[b"Where things stand \xc2\xb7 ", b" in flight"], &[Number]),
+        Word::HomeStandMore => (&[b"", b" more in Work"], &[Name]),
+        Word::HomeStandOneMore => (&[b"One more in Work"], &[]),
+        Word::HomeStandLanded => (&[b"+", b""], &[Number]),
+        Word::HomeStandLandedCut => (&[b"9+"], &[]),
+        Word::HomeStandEnded => (&[b"", b" ", b""], &[Name, Name]),
         Word::HomeAllChats => (&[b"All ", b""], &[Number]),
         Word::HomeAllChatsCut => (&[b"All ", b"+"], &[Number]),
         Word::HomeAllChatsName => (&[b"", b" chats"], &[Name]),

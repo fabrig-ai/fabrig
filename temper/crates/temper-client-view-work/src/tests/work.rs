@@ -896,6 +896,51 @@ fn ended_page(rows: &[c::TaskLine]) -> c::ReadValue {
 fn milestone_totals(done: u32, failed: u32, live: u32) -> w::MilestoneTotals {
     w::MilestoneTotals { task: M, done, failed, live, closed: 0, spent: 212, ended: None, last_landing: None, reds: 0 }
 }
+#[test]
+#[expect(clippy::disallowed_methods, reason = "inspect node order and the terminal's rendered lines")]
+fn attention_is_under_the_milestone_link_without_repeating_its_reds() {
+    let mut page = Fixture::new(None, false);
+    page.populate(false);
+    let watch = page.open_milestones();
+    let mut own = milestone_line();
+    page.serve_milestone(&own, &[], &[], false, None);
+    let child = milestone_goal(201, b"S3 tests");
+    let mut totals = milestone_totals(4, 0, 1);
+    totals.reds = 2;
+    own.parts = list(&[temper_fixtures::milestones::part_with_attention(
+        None,
+        totals,
+        &[(child, Some(b"Known headline."))],
+        0,
+        Some(w::Attention::Reds(w::AttentionReds { owed: 2 })),
+    )]);
+    page.live(watch, core::slice::from_ref(&own));
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = page.tree(&words);
+        let cards = styled(&tree, look::WORK_ATTENTION);
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].styles.as_slice().contains(&look::WORK_CARD));
+        let from = styled(&tree, look::WORK_FROM)[0];
+        let why = styled(&tree, look::WORK_ATTENTION_LINE)[0];
+        let quote = styled(&tree, look::WORK_QUOTE)[0];
+        let index = |at| tree.nodes().iter().position(|node| core::ptr::eq(node, at)).unwrap();
+        assert!(index(from) < index(why) && index(why) < index(quote));
+        assert_eq!(subtree_text(&tree, why).as_ref(), b"! Two reds after landing owed.");
+        let quote = subtree_text(&tree, quote);
+        assert!(skein_lib::bytes::find(&quote, b"Known headline.").is_some());
+        assert!(skein_lib::bytes::find(&quote, b"reds after landing owed").is_none());
+        assert!(has(&tree, "what needs attention first, then newest activity"));
+        if words.shell == crate::words::Shell::Terminal {
+            let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+            skein_ui_text::render(&tree, b"temper", None, &mut print);
+            let mut lines = core::str::from_utf8(print.text.as_slice()).unwrap().lines();
+            let from = lines.find(|line| line.contains("milestone · Store shape")).expect("milestone from line");
+            assert!(from.contains('['), "the from line is numbered");
+            assert_eq!(lines.next().map(str::trim), Some("! Two reds after landing owed."));
+        }
+    }
+}
+
 fn milestone_goal(task: u64, title: &[u8]) -> c::TaskLine {
     let mut line = line(task, title);
     line.requester = c::Requester::Task(M);
@@ -1337,6 +1382,12 @@ fn a_milestones_quote_only_says_what_the_count_does_not() {
         (None, milestone_totals(0, 0, 0), &[][..], Some("No goals yet.")),
         (None, milestone_totals(1, 0, 0), &[][..], Some("More may join.")),
         (None, milestone_totals(0, 0, 1), &waiting[..], None),
+        (
+            None,
+            w::MilestoneTotals { reds: 2, ..milestone_totals(0, 0, 1) },
+            &waiting[..],
+            Some("Two reds after landing owed."),
+        ),
         (Some(ended.clone()), milestone_totals(6, 1, 0), &failed[..], Some("S3 failed.")),
         (Some(ended), milestone_totals(6, 2, 0), &failed[..], Some("2 failed.")),
         (Some(closed), milestone_totals(6, 0, 0), &[][..], Some("Closed by you.")),

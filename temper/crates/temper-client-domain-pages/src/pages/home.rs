@@ -477,6 +477,7 @@ impl Facts {
     pub fn parts_facts(&self) -> super::parts::HomeFacts {
         super::parts::HomeFacts {
             across: false,
+            standing: 0,
             follows: 0,
             projects: 0,
             brief: self.brief().is_some(),

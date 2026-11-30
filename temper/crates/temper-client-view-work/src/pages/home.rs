@@ -1,6 +1,8 @@
 //! A project's first page (temper/docs/design/client/pages/README.md).
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
 pub(crate) use crate::common::home::{intro_words, kicker, need_words, needs_count, needs_sentence, number_word};
+mod stand;
+
 use crate::{
     bindings::Bindings,
     look,
@@ -10,7 +12,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
-    Address, ChatsFilter, Domain, GoalsFilter, WorkFilter,
+    Address, ChatsFilter, Domain, WorkFilter,
     forge::{
         self,
         forges::{Connection, Kind, Mode, Start},
@@ -48,7 +50,13 @@ pub fn main(
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
     let facts = temper_client_domain::pages::home::facts(root, project, times.now);
-    let parts = parts::home(&facts.parts_facts());
+    let mut part_facts = facts.parts_facts();
+    let has_goals = !part_facts.to_begin && root.has_goals(project);
+    let standing = if has_goals { stand::read(root, project, times.now) } else { None };
+    if let Some(standing) = &standing {
+        part_facts.standing = standing.count();
+    }
+    let parts = parts::home(&part_facts);
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::HOME);
@@ -67,12 +75,12 @@ pub fn main(
     {
         super::decided::home(b, root, w, bindings, project, shown, times);
     }
-    if !facts.to_begin() {
-        if root.has_goals(project) {
-            goals(b, root, w, bindings, project, times);
-        } else {
-            chats(b, root, w, bindings, project, times);
-        }
+    if parts.stand
+        && let Some(standing) = &standing
+    {
+        stand::draw(b, root, w, bindings, project, times, standing);
+    } else if !part_facts.to_begin && !has_goals {
+        chats(b, root, w, bindings, project, times);
     }
     foot(b, w, bindings, project, &facts, times);
     if parts.ask {
@@ -334,46 +342,6 @@ fn row_words(b: &mut Builder, w: &Words, title: &[u8], when: &[u8]) {
     b.run(Run::Plain, when);
     b.close();
 }
-fn goals(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
-    use temper_client_domain::pages::goals::{GroupRow, goal, home_rows};
-    let Some(goals) = root.pages().goals() else { return };
-    b.open(Role::Region);
-    b.style(look::GOALS_SECTION);
-    b.name(&w.say(Word::Goals, &[]));
-    open_section_head(b, &w.say(Word::Goals, &[]), false);
-    let word = if goals.unread(root.client()) { Word::HomeAllGoalsCut } else { Word::HomeAllGoals };
-    let label = w.say(word, &[Hole::Number(u64::from(goals.count(root.client())))]);
-    go(b, bindings, &label, Address::Goals { project, filter: GoalsFilter::All }, None);
-    b.close();
-    let live = match goals.live(root.client()) {
-        Some(live) => live.rows.as_slice(),
-        None => &[],
-    };
-    b.open(Role::Slot);
-    b.style(look::GOALS_ROWS);
-    let names = super::goals::Names::of(root);
-    let milestones = root.pages().milestones();
-    for row in &home_rows(live, goals.ended(), milestones, goals, times.now) {
-        match *row {
-            GroupRow::Goal(task) => {
-                if let Some(line) = goal(live, goals.ended(), task) {
-                    super::goals::held_row(b, w, bindings, times, goals, line, &names);
-                }
-            }
-            GroupRow::Milestone(task) => {
-                if let Some(milestones) = milestones
-                    && let Some(line) = goal(milestones.lines(), &[], task)
-                    && let Some(milestone) = milestones.milestone(task)
-                {
-                    super::milestones::row(b, w, bindings, line, milestone, goals, &names);
-                }
-            }
-        }
-    }
-    b.close();
-    b.close();
-}
-
 fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     use jig_client::contract::EndedGroup;
     let chats = root.pages().chats();

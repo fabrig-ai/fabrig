@@ -1800,7 +1800,15 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
 const CHAT_SENTENCE: &str = "A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing.";
 
 fn status_home(parts: w::ProjectStatus, answered: bool, beginning: bool, goals: bool) -> d::Domain {
-    let fixture = StatusFixture { document: parts, answered, goals, shown: goals, goal_rows: None, away: None };
+    let fixture = StatusFixture {
+        document: Some(parts),
+        changes: None,
+        answered,
+        goals,
+        shown: goals,
+        goal_rows: None,
+        away: None,
+    };
     home_documents_with_status(
         forge_rows(true),
         !beginning,
@@ -2357,45 +2365,34 @@ fn home_funds_and_proposal_keep_decisions_confirmation_and_short_lines() {
     }
 }
 
-fn home_goals(live: usize, ended: usize, beginning: bool) -> d::Domain {
-    let mut goals = chat_fixture(live, ended, false, false);
-    for row in goals.live.rows.iter_mut() {
-        row.tracked = Some(1);
-        if row.chip.task == 9 {
-            row.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(
-                Some((b"A goal report.", f::NOW)),
-                None,
-            )]));
-            row.delegates_done = 5;
-            row.delegates_total = 6;
-        }
-    }
-    if let c::EndedGroup::Rows { rows, .. } = &mut goals.ended.ended {
-        for row in rows.iter_mut() {
-            row.tracked = Some(1);
-            row.chip.details.phase = c::ChipPhase::Ended;
-            row.chip.details.details.ending =
-                Some(c::ChipEnding::Done(c::ResultValue::Report(f::task::document_words(b"Landed."))));
-        }
-    }
+const STAND: &[u8] = b"Where things stand";
+const AFTERNOON: u64 = STATUS_NOW + (15 * 60 + 3) * STATUS_MINUTE;
+
+fn stand_home(goals: ChatFixture, changes: w::ChangesPanel, status: Option<w::ProjectStatus>) -> d::Domain {
     let fixture = StatusFixture {
-        document: status_parts(),
+        document: status,
+        changes: Some(changes),
         answered: true,
         goals: true,
-        shown: !beginning,
+        shown: true,
         goal_rows: Some(goals),
         away: None,
     };
+    let mut chats = chat_fixture(1, 0, false, false);
+    let chat = chats.live.rows.get_mut(0).unwrap();
+    chat.chip.task = 70;
+    chat.chip.title = f::task::document_words(b"The comment is stale");
+    chat.last_activity = skein_lib::Wall::from_nanos(AFTERNOON);
     home_documents_with_status(
         forge_rows(true),
-        !beginning,
-        !beginning,
+        true,
+        true,
         Some(NeedsFixture {
-            objects: &[c::ObjectKey::Question { task: 9, message: 1 }],
+            objects: &[c::ObjectKey::Question { task: 9, message: 1 }, c::ObjectKey::Question { task: 9, message: 2 }],
             delivered: true,
             decided: true,
         }),
-        Some(chat_fixture(1, 0, false, false)),
+        Some(chats),
         Some(&[]),
         true,
         Some(&fixture),
@@ -2403,216 +2400,248 @@ fn home_goals(live: usize, ended: usize, beginning: bool) -> d::Domain {
     .0
 }
 
+fn stand_view(root: &d::Domain, browser: bool) -> crate::View {
+    home_view_at(root, browser, skein_lib::Wall::from_nanos(AFTERNOON + STATUS_MINUTE))
+}
+
+fn repair() -> w::Attention {
+    w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })
+}
+
+fn goal_line(task: u64, title: &[u8]) -> c::TaskLine {
+    let mut goal = f::goals::line();
+    goal.chip.task = task;
+    goal.chip.title = f::goal::text(title);
+    goal.tracked = Some(1);
+    goal
+}
+
+fn stand_link(view: &mut crate::View, name: &[u8], address: Address) {
+    let region = main_find(view.tree(), Role::Region, STAND);
+    for node in subtree(view.tree(), region) {
+        if node.role == Role::Link && node.name.as_deref() == Some(name) {
+            let id = node.id;
+            assert_eq!(crate::act(view, id, Act::Press), Some(d::Action::Pages(d::pages::Act::Go { address })));
+            return;
+        }
+    }
+    panic!("standing region has no link named {name:?}");
+}
+
 #[test]
-fn goals_takes_chats_place() {
-    let root = home_goals(2, 3, false);
-    assert!(root.pages().goals().unwrap().report(9).is_some(), "Home takes the report from its goal part");
-    assert!(root.pages().goals().unwrap().needs_person(9), "Home reads the goal needs");
-    for (mut view, browser) in [(f::page_view(&root), false), (f::browser_page_view(&root), true)] {
-        let region = main_find(view.tree(), Role::Region, b"Goals");
-        main_find(view.tree(), Role::Heading { level: 2 }, b"Goals");
-        for node in main_nodes(view.tree()) {
-            assert!(node.role != Role::Region || node.name.as_deref() != Some(b"Chats"));
-        }
-        absent(&f::main_text(view.tree()), CHAT_SENTENCE);
-        let text = f::nodes_text(subtree(view.tree(), region));
-        contains(&text, "A goal report.");
-        contains(&text, "needs you");
-        contains(&text, "planning");
-        contains(&text, "5 / 6");
-        if browser {
-            let bar = main_find(view.tree(), Role::Figure, b"5 done of 6");
-            assert_eq!(subtree(view.tree(), bar)[0].styles.as_slice(), [crate::look::GOAL_BAR]);
-        } else {
-            for node in main_nodes(view.tree()) {
-                assert!(!node.styles.as_slice().contains(&crate::look::GOAL_BAR));
+#[expect(clippy::disallowed_methods, reason = "inspect the order and semantics of Home's linked rows")]
+fn where_things_stand_replaces_chats_and_links_attention_first() {
+    let mut goals = chat_fixture(7, 0, false, false);
+    for row in goals.live.rows.iter_mut() {
+        row.tracked = Some(1);
+        match row.chip.task {
+            9 => {
+                row.delegates_done = 5;
+                row.delegates_total = 6;
+                row.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(
+                    Some((b"A goal report.", f::NOW)),
+                    None,
+                )]));
             }
+            10 => {
+                row.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_attention(
+                    None,
+                    None,
+                    false,
+                    Some(repair()),
+                )]));
+            }
+            11 => {
+                row.chip.phase = c::Phase::Waiting;
+                row.chip.details.phase =
+                    c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
+            }
+            12.. => row.last_activity = skein_lib::Wall::from_nanos(AFTERNOON),
+            0..=8 => unreachable!("fixture starts at task 9"),
         }
-        contains(&text, "landed");
-        main_find(view.tree(), Role::Button, b"Tell it something else");
-        let row = main_find(view.tree(), Role::Link, b"README \xc2\xb7 5 / 6 \xc2\xb7 needs you");
-        assert_eq!(
-            crate::act(&mut view, row, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Task { task: 9 } }))
-        );
-        let goals = f::find(view.tree(), Role::Link, b"Work").unwrap();
-        assert!(!subtree(view.tree(), goals)[0].states.as_slice().contains(&skein_ui::State::Current));
-        contains(&printed(&view), "A goal report.");
+    }
+    let root = stand_home(goals, f::home::empty_changes(), Some(status_parts()));
+    for browser in [false, true] {
+        let mut view = stand_view(&root, browser);
+        let region = main_find(view.tree(), Role::Region, STAND);
+        let nodes = subtree(view.tree(), region);
+        let head = &nodes[1];
+        assert!(head.styles.as_slice().contains(&crate::look::HOME_HEAD));
+        main_find(view.tree(), Role::Heading { level: 2 }, "Where things stand · 7 in flight".as_bytes());
+        for name in [b"Goals".as_slice(), b"Chats"] {
+            assert!(f::find(view.tree(), Role::Region, name).is_none());
+        }
+        let text = f::nodes_text(nodes);
+        absent(&text, "A goal report.");
+        let repair = skein_lib::bytes::find(&text, b"Repairing: CI failed at its updated head.").unwrap();
+        let waits = skein_lib::bytes::find(&text, b"Waits on you: two questions.").unwrap();
+        let ordinary = skein_lib::bytes::find(&text, b"Tests").unwrap();
+        assert!(repair < waits && waits < ordinary);
+        let names: Box<[_]> =
+            nodes.iter().filter(|n| n.role == Role::Link).map(|n| n.name.as_deref().unwrap()).collect();
+        assert_eq!(names.len(), 8, "one link a line plus Work");
+        assert_eq!(names[0], b"Work");
+        assert!(names[1].starts_with(b"! Rust"));
+        assert_eq!(names[2], "! README · 5 / 6 · needs you".as_bytes());
+        assert!(names[7].starts_with("· Repository".as_bytes()));
+        assert_eq!(f::find(view.tree(), Role::Figure, b"5 done of 6").is_some(), browser);
+        stand_link(&mut view, "! README · 5 / 6 · needs you".as_bytes(), Address::Task { task: 9 });
+        stand_link(&mut view, b"Work", Address::Work { project: f::PROJECT, filter: d::WorkFilter::All });
+    }
+}
+
+fn queued_panel(changes: List<w::ChangesQueued>) -> w::ChangesPanel {
+    w::ChangesPanel {
+        queues: List::from_boxed(Box::new([w::ChangesQueue {
+            way: w::Way::Queue,
+            repository: b"owner/repo".as_slice().into(),
+            branch: b"main".as_slice().into(),
+            in_flight: None,
+            red: false,
+            changes,
+        }])),
+        ..f::home::empty_changes()
     }
 }
 
 #[test]
-fn goals_rows_are_live_first_and_at_least_five() {
-    for (live, ended, shown) in [(2, 5, 5), (6, 1, 6), (0, 3, 3), (1, 1, 2)] {
-        let root = home_goals(live, ended, false);
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let region = main_find(view.tree(), Role::Region, b"Goals");
-            let mut rows = List::uncapped();
-            for node in subtree(view.tree(), region) {
-                if node.styles.as_slice().contains(&crate::look::GOALS_ROW) {
-                    rows.push(node).unwrap();
-                }
-            }
-            assert_eq!(usize::try_from(rows.len()).unwrap(), shown, "max(five, live), limited by available rows");
-            for (row, title) in rows.iter().zip(CHAT_TITLES) {
-                assert!(row.name.as_deref().unwrap().starts_with(title), "live then ended in page order");
-            }
-        }
+#[expect(clippy::disallowed_methods, reason = "set and count a window of 20 linked pieces")]
+fn where_things_stand_caps_the_lines_and_links_to_work() {
+    // Home's kit holds eight live goals; twelve queued changes bring it to twenty cards.
+    let mut goals = chat_fixture(0, 0, false, false);
+    goals.live.rows = List::with_capacity(8);
+    for task in 100..108 {
+        goals.live.rows.push(goal_line(task, b"A goal")).unwrap();
+    }
+    let mut changes = List::with_capacity(12);
+    for task in 200..212 {
+        let title = if task == 201 {
+            "Queued work with a title that goes past the length that one task title on a line can occupy"
+        } else {
+            "In the queue"
+        };
+        changes
+            .push(w::ChangesQueued {
+                task,
+                title: title.as_bytes().into(),
+                ready_since: AFTERNOON,
+                goal: None,
+                milestone: None,
+                checks_since: None,
+                chat: (task == 200)
+                    .then(|| w::ChangeFrom { task: 70, title: b"The comment is stale".as_slice().into() }),
+            })
+            .unwrap();
+    }
+    let root = stand_home(goals, queued_panel(changes), Some(status_parts()));
+    for browser in [false, true] {
+        let mut view = stand_view(&root, browser);
+        main_find(view.tree(), Role::Heading { level: 2 }, "Where things stand · 20 in flight".as_bytes());
+        let list = styled(view.tree(), crate::look::HOME_STAND);
+        let links: Box<[_]> = subtree(view.tree(), list.id).iter().filter(|n| n.role == Role::Link).collect();
+        assert_eq!(links.len(), 16);
+        let chat = "▸ The comment is stale · checking".as_bytes();
+        let change = links
+            .iter()
+            .find(|n| n.name.as_deref().unwrap().starts_with("· Queued work".as_bytes()))
+            .unwrap()
+            .name
+            .clone()
+            .unwrap();
+        assert!(skein_lib::bytes::find(&change, "… · queued 2nd".as_bytes()).is_some());
+        stand_link(&mut view, chat, Address::Chat { task: 70 });
+        stand_link(&mut view, &change, Address::Task { task: 201 });
+        stand_link(&mut view, b"Four more in Work", Address::Work { project: f::PROJECT, filter: d::WorkFilter::All });
     }
 }
 
+fn landed_change(task: u64, title: &[u8], at: u64) -> w::ChangesLanded {
+    w::ChangesLanded {
+        task,
+        title: title.into(),
+        at,
+        commit: [0; 32],
+        default_branch: true,
+        goal: None,
+        chat: None,
+        milestone: None,
+        signed: List::with_capacity(0),
+    }
+}
+
+fn ended_line(mut line: c::TaskLine, at: u64, ending: c::ChipEnding) -> c::TaskLine {
+    line.chip.phase = c::Phase::Ended;
+    line.chip.details.phase = c::ChipPhase::Ended;
+    line.chip.details.details.ending = Some(ending);
+    line.ended_at = Some(skein_lib::Wall::from_nanos(at));
+    line
+}
+
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    clippy::too_many_lines,
-    reason = "the test inspects Home's grouped milestone part and its dependency names in both shells"
-)]
-fn home_groups_milestones_counts_goals_and_names_their_dependencies() {
-    let mut limits = home_limits();
-    limits.client.domain.handles = 96;
-    limits.client.domain.watches = 96;
-    limits.client.domain.reads = 64;
-    let (mut root, me_watch, ..) = f::home_root(&limits, forge_rows(true), Some(&[f::PROJECT]), true);
-    let mut me = root.pages().me(root.client()).unwrap().clone();
-    let member = me.projects.get_mut(0).unwrap();
-    let mut templates = List::uncapped();
-    for template in &member.templates {
-        templates.push(template.clone()).unwrap();
-    }
-    templates.push(f::goals::template(jig_client::shapes::GOAL, b"goal", true)).unwrap();
-    member.templates = templates;
-    f::deliver_me(&mut root, me_watch, me);
-    let out = f::milestones::offer(&mut root, me_watch, &limits);
-    let fact = f::milestones::watch(&out, Some(f::milestones::LABEL), None, 1);
-    let mut milestone = f::goals::line();
-    milestone.chip.task = f::milestones::TASK;
-    milestone.chip.title = f::goal::text(b"Store shape");
-    f::milestones::live(&mut root, &limits, fact, core::slice::from_ref(&milestone), false);
-    let out = f::milestones::event(
-        &mut root,
-        &limits,
-        d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) },
-    );
-    let listed = f::milestones::watch(&out, Some(f::milestones::LABEL), None, limits.client.domain.rows);
-    let goal_label = root
-        .pages()
-        .me(root.client())
-        .unwrap()
-        .projects
-        .get(0)
-        .unwrap()
-        .templates
-        .iter()
-        .find(|t| t.number == jig_client::shapes::GOAL)
-        .unwrap()
-        .label;
-    let goals = f::milestones::watch(&out, Some(goal_label), None, limits.client.domain.rows);
-    f::milestones::live(&mut root, &limits, listed, core::slice::from_ref(&milestone), false);
-    assert!(root.has_goals(f::PROJECT), "a milestone alone replaces Chats");
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        main_find(view.tree(), Role::Region, b"Goals");
-        assert!(main_nodes(view.tree()).iter().all(|n| n.role != Role::Region || n.name.as_deref() != Some(b"Chats")));
-    }
-    let mut child = f::goals::line();
-    child.chip.task = 3;
-    child.chip.title = f::goal::text(b"S3 logs");
-    child.requester = c::Requester::Task(f::milestones::TASK);
-    child.last_activity = skein_lib::Wall::from_nanos(11);
-    let mut waiting = f::goals::line();
-    waiting.chip.task = 1;
-    waiting.chip.title = f::goal::text(b"A plain goal");
-    waiting.chip.phase = c::Phase::Waiting;
-    waiting.chip.details.phase =
-        c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([3])), more: false, holds: false };
-    child = f::milestones::in_milestone(child, f::milestones::TASK);
-    let totals = w::MilestoneTotals {
-        task: f::milestones::TASK,
-        done: 2,
-        failed: 0,
-        closed: 0,
-        live: 4,
-        ended: None,
-        last_landing: None,
-        spent: 0,
-        reds: 0,
-    };
-    milestone.parts =
-        List::from_boxed(Box::new([f::milestones::part(None, totals.clone(), &[(child.clone(), None)], 0)]));
-    f::milestones::live(&mut root, &limits, listed, core::slice::from_ref(&milestone), false);
-    // The dependency is held only by the milestone, not the shared goals list.
-    for more in [true, false] {
-        f::milestones::live(&mut root, &limits, goals, core::slice::from_ref(&waiting), more);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let name = if more { b"All 1+ goals".as_slice() } else { b"All 1 goals".as_slice() };
-            let head = main_find(view.tree(), Role::Link, name);
-            assert_eq!(crate::href(&mut view, head).as_deref(), Some(b"/projects/1/goals".as_slice()));
-            let region = main_find(view.tree(), Role::Region, b"Goals");
-            let rows: Vec<_> = subtree(view.tree(), region)
-                .iter()
-                .filter(|n| n.styles.as_slice().contains(&crate::look::GOALS_ROW))
-                .collect();
-            assert_eq!(rows.len(), 2);
-            assert!(rows[0].styles.as_slice().contains(&crate::look::MS_ROW));
-            assert!(rows[1].name.as_deref().unwrap().starts_with(b"A plain goal"));
-            contains(&f::nodes_text(subtree(view.tree(), region)), "waits on S3");
+#[expect(clippy::disallowed_methods, reason = "compare the ended list's ordered links across status deliveries")]
+fn where_things_stand_only_draws_ended_since_the_previous_look() {
+    for status in [None, Some(status_parts())] {
+        let delivered = status.is_some();
+        let mut goals = chat_fixture(0, 0, false, false);
+        let at = skein_lib::Wall::from_nanos(AFTERNOON);
+        goals.ended.ended = c::EndedGroup::Rows {
+            after: None,
+            cut: false,
+            rows: List::from_boxed(Box::new([
+                ended_line(
+                    goal_line(100, b"One failed goal"),
+                    AFTERNOON,
+                    c::ChipEnding::Failed(f::task::document_words(b"Failed.")),
+                ),
+                ended_line(
+                    goal_line(101, b"One closed goal"),
+                    AFTERNOON,
+                    c::ChipEnding::Cancelled {
+                        by: c::Requester::Person(73),
+                        at,
+                        reason: f::task::document_words(b"Closed."),
+                        result: None,
+                    },
+                ),
+                ended_line(
+                    goal_line(102, b"Yesterday's goal"),
+                    STATUS_NOW - 10 * 60 * STATUS_MINUTE,
+                    c::ChipEnding::Done(c::ResultValue::Report(f::task::document_words(b"Landed."))),
+                ),
+            ])),
+        };
+        let changes = w::ChangesPanel {
+            landed_default: List::from_boxed(Box::new([landed_change(103, b"Independent change", AFTERNOON)])),
+            ..f::home::empty_changes()
+        };
+        let root = stand_home(goals, changes, status);
+        assert!(root.has_goals(f::PROJECT));
+        for browser in [false, true] {
+            let mut view = stand_view(&root, browser);
+            if delivered {
+                main_find(view.tree(), Role::Heading { level: 2 }, STAND);
+                let ended = styled(view.tree(), crate::look::HOME_ENDED);
+                let links: Box<[_]> = subtree(view.tree(), ended.id)
+                    .iter()
+                    .filter(|n| n.role == Role::Link)
+                    .map(|n| n.name.as_deref().unwrap())
+                    .collect();
+                assert_eq!(
+                    links.as_ref(),
+                    &[
+                        "× One failed goal · failed 15:03".as_bytes(),
+                        "– One closed goal · closed 15:03".as_bytes(),
+                        "✓ Independent change · landed 15:03".as_bytes()
+                    ]
+                );
+                stand_link(&mut view, "✓ Independent change · landed 15:03".as_bytes(), Address::Task { task: 103 });
+            } else {
+                assert!(
+                    f::find(view.tree(), Role::Region, STAND).is_none(),
+                    "ended work alone doesn't draw without status"
+                );
+            }
         }
-    }
-    waiting.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(
-        Some((b"K3 lands the codec's shape", f::NOW)),
-        None,
-    )]));
-    f::milestones::live(&mut root, &limits, goals, &[waiting.clone(), child.clone()], false);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        main_find(view.tree(), Role::Link, b"All 2 goals");
-        let region = main_find(view.tree(), Role::Region, b"Goals");
-        assert_eq!(
-            subtree(view.tree(), region)
-                .iter()
-                .filter(|n| n.styles.as_slice().contains(&crate::look::GOALS_ROW))
-                .count(),
-            2
-        );
-    }
-    let before = f::main_text(f::page_view(&root).tree());
-    let browser_before = f::main_text(f::browser_page_view(&root).tree());
-    contains(&before, "2 / 6 done");
-    contains(&before, "running");
-    contains(&before, "K3 lands the codec's shape");
-    let busy = List::from_boxed(Box::new([c::RowPart::Failed(c::PartFailure::Busy)]));
-    milestone.parts = busy.clone();
-    child.parts = busy.clone();
-    waiting.parts = busy;
-    f::milestones::live(&mut root, &limits, listed, &[milestone.clone()], false);
-    f::milestones::live(&mut root, &limits, goals, &[waiting, child], false);
-    for (view, expected, browser) in
-        [(f::page_view(&root), before, false), (f::browser_page_view(&root), browser_before, true)]
-    {
-        let text = f::main_text(view.tree());
-        assert_eq!(text, expected, "a busy delivery changes no row or headline");
-        if browser {
-            let strip = main_nodes(view.tree())
-                .iter()
-                .filter(|node| node.styles.as_slice().contains(&crate::look::MS_STRIP))
-                .count();
-            assert_eq!(strip, 1);
-        } else {
-            contains(&text, "2 done of 6");
-        }
-    }
-    let mut totals = totals;
-    totals.done = 6;
-    totals.live = 0;
-    totals.reds = 2;
-    milestone.chip.phase = c::Phase::Ended;
-    milestone.chip.details.phase = c::ChipPhase::Ended;
-    milestone.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Report(f::goal::text(b"Done."))));
-    milestone.parts = List::from_boxed(Box::new([f::milestones::part(Some(f::NOW), totals, &[], 0)]));
-    f::milestones::live(&mut root, &limits, listed, &[milestone], false);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let text = f::main_text(view.tree());
-        contains(&text, "All 6 goals done; 2 reds after landing owed.");
-        contains(&text, "complete");
     }
 }
 
@@ -2662,14 +2691,22 @@ fn busy_home_parts(lines: &[c::TaskLine]) -> Box<[c::TaskLine]> {
     lines
 }
 
-#[test]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "ordinary test assembles rows and inspects semantic cards and grouped rows"
-)]
-#[expect(clippy::too_many_lines, reason = "one Home drawing is compared after each interleaved delivery and answer")]
-fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
+struct MilestoneHome {
+    root: d::Domain,
+    limits: d::Limits,
+    listed: Token,
+    goals_watch: Token,
+    inbox_watch: Token,
+    inbox: c::Delivery,
+}
+
+fn milestone_home(
+    milestone: &c::TaskLine,
+    goals: &[c::TaskLine],
+    needs: &NeedsFixture<'_>,
+    status: &StatusFixture,
+    ended: Option<&c::TaskLine>,
+) -> MilestoneHome {
     let mut limits = home_limits();
     limits.client.domain.handles = 96;
     limits.client.domain.watches = 96;
@@ -2689,6 +2726,115 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
     let out = f::milestones::offer(&mut root, me_watch, &limits);
     let fact = f::milestones::watch(&out, Some(f::milestones::LABEL), None, 1);
 
+    f::milestones::live(&mut root, &limits, fact, core::slice::from_ref(milestone), false);
+    let mut out = f::milestones::event(
+        &mut root,
+        &limits,
+        d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) },
+    );
+    let listed = f::milestones::watch(&out, Some(f::milestones::LABEL), None, limits.client.domain.rows);
+    let goals_watch = f::milestones::watch(&out, Some(f::goals::LABEL), None, limits.client.domain.rows);
+    let mut rest = Queue::uncapped();
+    let mut ended_read = None;
+    while let Some(request) = out.pop() {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, .. } },
+        } = &request
+            && (*watch == goals_watch || *watch == listed)
+        {
+            continue; // These two lists are delivered explicitly, not by settle_home's default goals.
+        }
+        if ended.is_some()
+            && let d::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) },
+                    },
+            } = &request
+            && query.label == Some(f::milestones::LABEL)
+        {
+            ended_read = Some(*read);
+            continue;
+        }
+        rest.push(request);
+    }
+    let mut delivered = home_delivery(
+        &mut root,
+        &limits,
+        settings,
+        c::Delivery::Settings(Box::new(c::SettingsDocument {
+            newest: 0,
+            settings: List::with_capacity(0),
+            held: List::with_capacity(0),
+            pending: List::with_capacity(0),
+        })),
+    );
+    while let Some(request) = delivered.pop() {
+        rest.push(request);
+    }
+    let inbox = c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+        List::with_capacity(0),
+        0,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    )));
+    let mut delivered = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
+    while let Some(request) = delivered.pop() {
+        rest.push(request);
+    }
+    settle_home(&mut root, &mut rest, Some(needs), Some(&chat_fixture(0, 0, false, false)), Some(status));
+    for (watch, rows) in [(goals_watch, goals), (listed, core::slice::from_ref(milestone))] {
+        let mut out = f::milestones::live(&mut root, &limits, watch, rows, false);
+        settle_home(&mut root, &mut out, Some(needs), None, Some(status));
+    }
+
+    if let Some(row) = ended {
+        deliver_ended_milestone(&mut root, limits, ended_read.expect("Home reads the ended milestone group"), row);
+    }
+    MilestoneHome { root, limits, listed, goals_watch, inbox_watch, inbox }
+}
+
+fn deliver_ended_milestone(root: &mut d::Domain, limits: d::Limits, read: Token, row: &c::TaskLine) {
+    d::step(
+        root,
+        &skein_lib::Env {
+            now: skein_lib::Time::ZERO,
+            wall: skein_lib::Wall::from_nanos(AFTERNOON + STATUS_MINUTE),
+            limits,
+        },
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(
+                        c::TaskPage {
+                            ended_mark: 0,
+                            live: List::with_capacity(0),
+                            live_after: None,
+                            ended: c::EndedGroup::Rows {
+                                rows: List::from_boxed(core::slice::from_ref(row).into()),
+                                after: None,
+                                cut: false,
+                            },
+                        },
+                    )))),
+                },
+            },
+        },
+        &mut Queue::uncapped(),
+    );
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "ordinary test assembles rows and inspects semantic cards and grouped rows"
+)]
+#[expect(clippy::too_many_lines, reason = "one Home drawing is compared after each interleaved delivery and answer")]
+fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
     let mut goals = Vec::new();
     let mut embedded = Vec::new();
     for (task, title, headline) in [
@@ -2737,62 +2883,22 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
         &embedded,
         0,
     )]));
-    f::milestones::live(&mut root, &limits, fact, core::slice::from_ref(&milestone), false);
-    let mut out = f::milestones::event(
-        &mut root,
-        &limits,
-        d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) },
-    );
-    let listed = f::milestones::watch(&out, Some(f::milestones::LABEL), None, limits.client.domain.rows);
-    let goals_watch = f::milestones::watch(&out, Some(f::goals::LABEL), None, limits.client.domain.rows);
-    let mut rest = Queue::uncapped();
-    while let Some(request) = out.pop() {
-        if let d::Request::Unlinked {
-            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, .. } },
-        } = &request
-            && (*watch == goals_watch || *watch == listed)
-        {
-            continue; // These two lists are delivered explicitly, not by settle_home's default goals.
-        }
-        rest.push(request);
-    }
-    let mut delivered = home_delivery(
-        &mut root,
-        &limits,
-        settings,
-        c::Delivery::Settings(Box::new(c::SettingsDocument {
-            newest: 0,
-            settings: List::with_capacity(0),
-            held: List::with_capacity(0),
-            pending: List::with_capacity(0),
-        })),
-    );
-    while let Some(request) = delivered.pop() {
-        rest.push(request);
-    }
-    let inbox = c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
-        List::with_capacity(0),
-        0,
-        c::Count { value: 0, limited: false },
-        0,
-        false,
-    )));
-    let mut delivered = home_delivery(&mut root, &limits, inbox_watch, inbox.clone());
-    while let Some(request) = delivered.pop() {
-        rest.push(request);
-    }
     let objects: Box<[_]> = (1..=4).map(|message| c::ObjectKey::Question { task: f::INBOX_TASK, message }).collect();
     let needs = NeedsFixture { objects: &objects, delivered: true, decided: true };
     let mut parts = status_parts();
     parts.main = parts.seen_main.saturating_add(15);
     parts.landed = parts.main;
-    let status =
-        StatusFixture { document: parts, answered: true, goals: true, shown: true, goal_rows: None, away: None };
-    settle_home(&mut root, &mut rest, Some(&needs), Some(&chat_fixture(0, 0, false, false)), Some(&status));
-    for (watch, rows) in [(goals_watch, goals.as_slice()), (listed, core::slice::from_ref(&milestone))] {
-        let mut out = f::milestones::live(&mut root, &limits, watch, rows, false);
-        settle_home(&mut root, &mut out, Some(&needs), None, Some(&status));
-    }
+    let status = StatusFixture {
+        document: Some(parts),
+        changes: None,
+        answered: true,
+        goals: true,
+        shown: true,
+        goal_rows: None,
+        away: None,
+    };
+    let MilestoneHome { mut root, limits, listed, goals_watch, inbox_watch, inbox } =
+        milestone_home(&milestone, &goals, &needs, &status, None);
 
     let first = home_drawings(&root);
     for browser in [false, true] {
@@ -2801,21 +2907,21 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
         contains(&text, "15 pieces of work landed since you last looked. Four things need you.");
         contains(&text, "Needs you · 4");
         contains(&text, "Codec shape");
-        contains(&text, "2 / 6 done");
+        contains(&text, "2 / 6");
         contains(&text, "running");
         for headline in
             ["K3 lands the codec's shape", "The plain goal keeps its report", "The other goal keeps its report"]
         {
-            contains(&text, headline);
+            absent(&text, headline);
         }
         absent(&text, "waits on Codec shape K5");
-        let region = main_find(view.tree(), Role::Region, b"Goals");
-        let rows: Vec<_> = subtree(view.tree(), region)
-            .iter()
-            .filter(|node| node.styles.as_slice().contains(&crate::look::GOALS_ROW))
-            .collect();
-        assert_eq!(rows.len(), 3, "one milestone and two plain goals, no standalone K3–K6 rows");
-        assert_eq!(rows.iter().filter(|node| node.styles.as_slice().contains(&crate::look::MS_ROW)).count(), 1);
+        main_find(view.tree(), Role::Heading { level: 2 }, "Where things stand · 3 in flight".as_bytes());
+        let rows = styled(view.tree(), crate::look::HOME_STAND);
+        assert_eq!(
+            subtree(view.tree(), rows.id).iter().filter(|node| node.role == Role::Link).count(),
+            3,
+            "one milestone and two plain goals, no standalone K3–K6 rows"
+        );
         for (style, count) in [(crate::look::NEED_CARD, 1), (crate::look::HOME_LINE, 3)] {
             assert_eq!(
                 main_nodes(view.tree()).iter().filter(|node| node.styles.as_slice().contains(&style)).count(),
@@ -2861,19 +2967,119 @@ fn home_draws_the_same_when_unchanged_reads_answer_in_turns() {
 }
 
 #[test]
-fn all_n_links_to_goals() {
-    let root = home_goals(2, 5, false);
-    assert_eq!(root.pages().goals().unwrap().count(root.client()), 7);
-    for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let link = main_find(view.tree(), Role::Link, b"All 7 goals");
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/projects/1/goals".as_slice()));
-        assert_eq!(
-            crate::act(&mut view, link, Act::Press),
-            Some(d::Action::Pages(d::pages::Act::Go {
-                address: Address::Goals { project: f::PROJECT, filter: d::GoalsFilter::All },
-            }))
-        );
+#[expect(clippy::disallowed_methods, reason = "inspect numbered terminal link runs at a fixed clock")]
+fn where_things_stand_terminal_numbers_each_milestone_once() {
+    const M: u64 = f::milestones::TASK;
+    const TITLE: &[u8] = b"jig's public API for its applications";
+    let done = c::ChipEnding::Done(c::ResultValue::Report(f::task::document_words(b"Done.")));
+    let mut live = goal_line(M, TITLE);
+    let mut embedded = List::with_capacity(8);
+    for task in 100..108 {
+        let mut row = goal_line(task, b"API goal");
+        row.requester = c::Requester::Task(M);
+        if task < 104 {
+            row = ended_line(row, AFTERNOON, done.clone());
+        } else if task > 104 {
+            row.chip.phase = c::Phase::Waiting;
+            row.chip.details.phase =
+                c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false };
+        }
+        embedded.push((row, Some(b"Agent-only headline".as_slice()))).unwrap();
     }
+    let mut totals = w::MilestoneTotals {
+        task: M,
+        done: 4,
+        failed: 0,
+        closed: 0,
+        live: 19,
+        ended: None,
+        last_landing: None,
+        spent: 0,
+        reds: 0,
+    };
+    live.parts = List::from_boxed(Box::new([temper_fixtures::milestones::part_with_attention(
+        None,
+        totals.clone(),
+        embedded.as_slice(),
+        15,
+        Some(repair()),
+    )]));
+    let mut ended = ended_line(goal_line(M + 1, b"Look requests of 2026-11-29"), AFTERNOON, done);
+    totals.task = M + 1;
+    totals.live = 0;
+    totals.ended = Some(AFTERNOON);
+    ended.parts = List::from_boxed(Box::new([f::milestones::part(None, totals, &[], 0)]));
+    let needs = NeedsFixture { objects: &[], delivered: true, decided: true };
+    let expected = "! jig's public API for its applications +1 · ■■■■▒□□□ · 4 / 23 · running";
+    let mut decisions = away_fixture(1);
+    decisions.spell = None;
+    decisions.rows.get_mut(0).unwrap().at = AFTERNOON - STATUS_MINUTE;
+    let mut status = StatusFixture {
+        document: Some(status_parts()),
+        changes: None,
+        answered: false,
+        goals: true,
+        shown: true,
+        goal_rows: None,
+        away: Some(decisions),
+    };
+    for (landed, suffix) in [(1, "+1"), (10, "9+")] {
+        let mut landings = List::with_capacity(landed);
+        for task in 1..=u64::from(landed) {
+            let mut landing = landed_change(task + M, b"Landed task", AFTERNOON);
+            landing.goal = Some(w::ChangeFrom { task, title: b"API goal".as_slice().into() });
+            landing.milestone = Some(w::ChangeFrom { task: M, title: TITLE.into() });
+            landings.push(landing).unwrap();
+        }
+        status.changes = Some(w::ChangesPanel { landed_default: landings, ..f::home::empty_changes() });
+        let page = milestone_home(&live, &[], &needs, &status, Some(&ended));
+        let mut view = stand_view(&page.root, false);
+        let name = expected.replace("+1", suffix);
+        let text = printed(&view);
+        assert!(
+            skein_lib::bytes::find(&text, b"Decided for you").unwrap() < skein_lib::bytes::find(&text, STAND).unwrap()
+        );
+        let mut lines = core::str::from_utf8(&text).unwrap().lines();
+        let row = lines.find(|line| line.ends_with(&name)).expect("one milestone link with its strip");
+        let number = row.trim_start().strip_prefix('[').expect("one link number, without a list mark");
+        let (digits, _) = number.split_once(']').expect("link number closes");
+        assert!(digits.parse::<u32>().unwrap() > 0);
+        assert_eq!(lines.next().map(str::trim), Some("Repairing: CI failed at its updated head."));
+        assert!(lines.any(|line| line.ends_with("✓ Look requests of 2026-11-29 · complete 15:03")));
+        absent(&text, "Agent-only headline");
+        stand_link(&mut view, name.as_bytes(), Address::Task { task: M });
+        let browser = stand_view(&page.root, true);
+        let badge = styled(browser.tree(), crate::look::HOME_STAND_LANDED);
+        assert_eq!(f::nodes_text(subtree(browser.tree(), badge.id)).as_ref(), suffix.as_bytes());
+        assert!(f::find(browser.tree(), Role::Figure, b"4 done of 23").is_some());
+    }
+}
+
+fn beginning_with_goals() -> d::Domain {
+    let fixture = StatusFixture {
+        document: Some(status_parts()),
+        changes: None,
+        answered: true,
+        goals: true,
+        shown: false,
+        goal_rows: None,
+        away: None,
+    };
+    home_documents_with_status(
+        forge_rows(true),
+        false,
+        false,
+        Some(NeedsFixture {
+            objects: &[c::ObjectKey::Question { task: 9, message: 1 }],
+            delivered: true,
+            decided: true,
+        }),
+        Some(chat_fixture(1, 0, false, false)),
+        Some(&[]),
+        true,
+        Some(&fixture),
+    )
+    .0
 }
 
 #[test]
@@ -2891,7 +3097,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
         (Address::Chats { filter: ChatsFilter::All }, false, false),
         (Address::Chat { task: 9 }, false, false),
     ] {
-        let mut root = home_goals(1, 1, true);
+        let mut root = beginning_with_goals();
         if skipped {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::SkipToBegin) });
         }
@@ -2900,9 +3106,10 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             if address == (Address::Home { project: f::PROJECT }) && !skipped {
                 let styles = section_styles(view.tree());
-                for style in [crate::look::HOME_NEEDS, crate::look::HOME_CHATS, crate::look::GOALS_SECTION] {
+                for style in [crate::look::HOME_NEEDS, crate::look::HOME_CHATS] {
                     assert!(!styles.contains(&style));
                 }
+                assert!(f::find(view.tree(), Role::Region, STAND).is_none());
             }
             let nav = styled(view.tree(), crate::look::RAIL_NAV);
             let rows = children(subtree(view.tree(), nav.id));
@@ -3007,7 +3214,8 @@ fn a_brief_above_seen_says_its_words_before_the_look_answers() {
     let mut drawings = None;
     for look in [false, true] {
         let fixture = StatusFixture {
-            document: parts.clone(),
+            document: Some(parts.clone()),
+            changes: None,
             answered: look,
             goals: false,
             shown: false,

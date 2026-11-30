@@ -21,6 +21,19 @@ pub const MS_MARK: Style = Style { owner: owner(), token: 809 };
 /// A Work card's quiet from-line facts (client/pages/work.md, 1).
 pub const WORK_FROM_QUIET: Style = Style { owner: owner(), token: 811 };
 
+/// Where things stand and Work's attention (client/pages/contracts.md, 5).
+pub const HOME_STAND: Style = Style { owner: owner(), token: 821 };
+pub const HOME_ENDED: Style = Style { owner: owner(), token: 822 };
+pub const HOME_STAND_MARK: Style = Style { owner: owner(), token: 823 };
+pub const HOME_STAND_NAME: Style = Style { owner: owner(), token: 824 };
+pub const HOME_STAND_LANDED: Style = Style { owner: owner(), token: 825 };
+pub const HOME_STAND_COUNT: Style = Style { owner: owner(), token: 826 };
+pub const HOME_STAND_STATE: Style = Style { owner: owner(), token: 827 };
+pub const HOME_STAND_REASON: Style = Style { owner: owner(), token: 828 };
+pub const WORK_ATTENTION: Style = Style { owner: owner(), token: 838 };
+pub const WORK_ATTENTION_LINE: Style = Style { owner: owner(), token: 839 };
+pub const HOME_STAND_MORE: Style = Style { owner: owner(), token: 829 };
+
 /// Milestone parts (client/pages/milestone.md, 2).
 pub const MS_STRIP: Style = Style { owner: owner(), token: 794 };
 /// Milestone parts (client/pages/milestone.md, 2).
@@ -1621,15 +1634,15 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-decided-line",
         b"temper-home-decided-work",
         b"temper-home-compact",
-        b"temper-reserved-821",
-        b"temper-reserved-822",
-        b"temper-reserved-823",
-        b"temper-reserved-824",
-        b"temper-reserved-825",
-        b"temper-reserved-826",
-        b"temper-reserved-827",
-        b"temper-reserved-828",
-        b"temper-reserved-829",
+        b"temper-home-stand",
+        b"temper-home-ended",
+        b"temper-home-stand-mark",
+        b"temper-home-stand-name",
+        b"temper-home-stand-landed",
+        b"temper-home-stand-count",
+        b"temper-home-stand-state",
+        b"temper-home-stand-reason",
+        b"temper-home-stand-more",
         b"temper-ms-from",
         b"temper-account-check",
         b"temper-account-pays",
@@ -1638,8 +1651,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-account-move",
         b"temper-account-up",
         b"temper-account-down",
-        b"temper-reserved-838",
-        b"temper-reserved-839",
+        b"temper-work-attention",
+        b"temper-work-attention-line",
         b"temper-reserved-840",
         b"temper-reserved-841",
         b"temper-reserved-842",

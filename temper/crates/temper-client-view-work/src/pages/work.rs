@@ -284,12 +284,20 @@ pub(crate) fn card_view(
 ) {
     b.open(Role::Slot);
     b.style(look::WORK_CARD);
+    let reason = match &card.attention {
+        Some(attention) => {
+            b.style(look::WORK_ATTENTION);
+            crate::shared::attention::reason(attention, words, times)
+        }
+        None => None,
+    };
+    let why = reason.as_deref();
     match card.item {
-        Item::Milestone(task) => milestone::card(b, root, words, bindings, times, task, card),
-        Item::Goal(task) => goal(b, root, words, bindings, project, task),
-        Item::Change(task) => change(b, root, words, bindings, task),
-        Item::Chat(task) => chat(b, root, words, bindings, times, task, false),
-        Item::Draft(task) => chat(b, root, words, bindings, times, task, true),
+        Item::Milestone(_) => milestone::card(b, root, words, bindings, times, card, why),
+        Item::Goal(task) => goal(b, root, words, bindings, project, task, why),
+        Item::Change(task) => change(b, root, words, bindings, task, why),
+        Item::Chat(task) => live_chat(b, root, words, bindings, task, why),
+        Item::Draft(task) => draft(b, root, words, bindings, times, task),
         Item::Landed(index) => landed_draft(b, root, words, bindings, times, project, index),
     }
     if !card.changes.is_empty() {
@@ -315,7 +323,21 @@ pub(crate) fn card_view(
     b.close();
 }
 
-fn goal(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, task: u64) {
+fn attention_line(b: &mut Builder, why: Option<&[u8]>) {
+    if let Some(why) = why {
+        text(b, Role::Paragraph, look::WORK_ATTENTION_LINE, &skein_lib::bytes::concat(&[b"! ", why]));
+    }
+}
+
+fn goal(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    project: u32,
+    task: u64,
+    why: Option<&[u8]>,
+) {
     let Some(page) = root.pages().goals() else { return };
     let Some(live) = page.live(root.client()) else { return };
     for line in live.rows.iter().chain(page.ended()) {
@@ -344,6 +366,7 @@ fn goal(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
             Address::Task { task },
             parts.as_slice(),
         );
+        attention_line(b, why);
         let report = page.report(task);
         let state = temper_client_domain::pages::goals::state(
             &line.chip,
@@ -376,82 +399,80 @@ fn goal(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
         return;
     }
 }
-fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, task: u64) {
-    let Some(panel) = panel(root) else { return };
-    for queue in &panel.queues {
+/// The title and Changes' state of a change on its way, shared by Work and Home.
+pub(super) struct OnItsWay<'a> {
+    pub title: &'a [u8],
+    pub state: Box<[u8]>,
+    pub waits: bool,
+}
+
+pub(super) fn on_its_way<'a>(root: &'a Domain, words: &Words, task: u64) -> Option<OnItsWay<'a>> {
+    for queue in &panel(root)?.queues {
         if let Some(flight) = &queue.in_flight
             && flight.member == task
         {
-            let status = super::change::say(words, super::changes::step_word(&flight.step), &[]);
-            linked_from(
-                b,
-                words,
-                bindings,
-                Word::WorkChangeTag,
-                look::WORK_CODE,
-                &flight.title,
-                Address::Task { task },
-                &[FromPart::Plain(status)],
-            );
-            return;
+            let state = super::change::say(words, super::changes::step_word(&flight.step), &[]);
+            return Some(OnItsWay { title: &flight.title, state, waits: false });
         }
         for (index, row) in queue.changes.iter().enumerate() {
             if row.task == task {
-                linked_from(
-                    b,
-                    words,
-                    bindings,
-                    Word::WorkChangeTag,
-                    look::WORK_CODE,
-                    &row.title,
-                    Address::Task { task },
-                    &[FromPart::Plain(queue_label(queue, index, words))],
-                );
-                return;
+                let waits = index > 0 || queue.in_flight.is_some();
+                return Some(OnItsWay { title: &row.title, state: queue_label(queue, index, words), waits });
             }
         }
     }
+    None
 }
-fn chat(
-    b: &mut Builder,
-    root: &Domain,
-    words: &Words,
-    bindings: &mut Bindings,
-    times: &mut Times,
-    task: u64,
-    draft: bool,
-) {
+
+fn change(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, task: u64, why: Option<&[u8]>) {
+    let Some(change) = on_its_way(root, words, task) else { return };
+    linked_from(
+        b,
+        words,
+        bindings,
+        Word::WorkChangeTag,
+        look::WORK_CODE,
+        change.title,
+        Address::Task { task },
+        &[FromPart::Plain(change.state)],
+    );
+    attention_line(b, why);
+}
+
+fn live_chat(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, task: u64, why: Option<&[u8]>) {
+    let Some(line) = chat_line(root, task) else { return };
+    // The chat list carries no creation time; activity and phase times do not name its start.
+    linked_from(
+        b,
+        words,
+        bindings,
+        Word::WorkChatTag,
+        look::WORK_PERSON,
+        line.chip.title.bytes(),
+        Address::Chat { task },
+        &[],
+    );
+    attention_line(b, why);
+}
+
+fn draft(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, times: &mut Times, task: u64) {
     let Some(page) = root.pages().chats() else { return };
     let Some(line) = chat_line(root, task) else { return };
-    if draft {
-        let title = crate::common::chat::row_title(line.chip.title.bytes());
-        from(b, words, Word::WorkDraftTag, look::WORK_PERSON);
-        if let Some(document) = page.documents.get(&task) {
-            let name = words.say(
-                Word::WorkDraftName,
-                &[Hole::Name(temper_client_domain::pages::chat::document::slug(document.bytes()))],
-            );
-            b.text(Run::Plain, &name);
-        }
-        separated(b, words, &words.say(Word::WorkAChatWithYou, &[]));
-        separated(b, words, &times.say(words, TimeForm::Clock, line.last_activity));
-        b.close();
-        text(b, Role::Paragraph, look::WORK_QUOTE, &title);
-        link(b, words, bindings, &words.say(Word::WorkOpenDraft, &[]), Address::Chat { task });
-        b.close();
-    } else {
-        // The chat list carries no creation time; activity and phase times do not name its start.
-        linked_from(
-            b,
-            words,
-            bindings,
-            Word::WorkChatTag,
-            look::WORK_PERSON,
-            line.chip.title.bytes(),
-            Address::Chat { task },
-            &[],
+    let title = crate::common::chat::row_title(line.chip.title.bytes());
+    from(b, words, Word::WorkDraftTag, look::WORK_PERSON);
+    if let Some(document) = page.documents.get(&task) {
+        let name = words.say(
+            Word::WorkDraftName,
+            &[Hole::Name(temper_client_domain::pages::chat::document::slug(document.bytes()))],
         );
+        b.text(Run::Plain, &name);
     }
+    separated(b, words, &words.say(Word::WorkAChatWithYou, &[]));
+    separated(b, words, &times.say(words, TimeForm::Clock, line.last_activity));
+    b.close();
+    text(b, Role::Paragraph, look::WORK_QUOTE, &title);
+    link(b, words, bindings, &words.say(Word::WorkOpenDraft, &[]), Address::Chat { task });
+    b.close();
 }
 fn landed_draft(
     b: &mut Builder,
@@ -539,11 +560,13 @@ fn draft_choice(
     }
     b.close();
 }
-fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
+pub(super) fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     let chats = root.pages().chats()?;
-    for line in &chats.live(root.client())?.rows {
-        if line.chip.task == task {
-            return Some(line);
+    if let Some(live) = chats.live(root.client()) {
+        for line in &live.rows {
+            if line.chip.task == task {
+                return Some(line);
+            }
         }
     }
     if let Some(page) = &chats.page {
@@ -565,7 +588,7 @@ fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     }
     None
 }
-fn panel(root: &Domain) -> Option<&w::ChangesPanel> {
+pub(super) fn panel(root: &Domain) -> Option<&w::ChangesPanel> {
     match root.pages().changes()?.state() {
         State::Shown(panel) => Some(panel),
         State::Loading | State::Ended => None,
@@ -594,32 +617,11 @@ fn change_row(
     style: Style,
 ) {
     let task = row.task;
-    let Some(panel) = panel(root) else { return };
-    for queue in &panel.queues {
-        if let Some(flight) = &queue.in_flight
-            && flight.member == task
-        {
-            let status = super::change::say(words, super::changes::step_word(&flight.step), &[]);
-            work_row(b, words, bindings, task, b"\xc2\xb7", &flight.title, &status, None, style);
-            return;
-        }
-        for (index, row) in queue.changes.iter().enumerate() {
-            if row.task == task {
-                work_row(
-                    b,
-                    words,
-                    bindings,
-                    task,
-                    b"\xc2\xb7",
-                    &row.title,
-                    &queue_label(queue, index, words),
-                    None,
-                    style,
-                );
-                return;
-            }
-        }
+    if let Some(change) = on_its_way(root, words, task) {
+        work_row(b, words, bindings, task, b"\xc2\xb7", change.title, &change.state, None, style);
+        return;
     }
+    let Some(panel) = panel(root) else { return };
     for change in &panel.landed {
         if change.task == task {
             let when = words

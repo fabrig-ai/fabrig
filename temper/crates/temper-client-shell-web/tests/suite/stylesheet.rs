@@ -42,6 +42,15 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
+fn a_phone_puts_the_stand_strip_then_the_reason_under_the_name() {
+    let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
+    let reason = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }";
+    assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
+        block.split_once("\n}").is_some_and(|(rules, _)| rules.contains(strip) && rules.contains(reason))
+    }));
+}
+
+#[test]
 fn each_phone_target_stands_44_pixels() {
     let mut source = CSS;
     let mut rules = Vec::new();
@@ -97,6 +106,7 @@ fn each_phone_target_stands_44_pixels() {
         "#app > .temper-home .temper-home-head > :is(a, button)::after",
         "#app > .temper-home > .temper-home-phone > a",
         "#app > .temper-home .temper-home-rows > li > a",
+        "#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a",
         "#app > .temper-needs .temper-ask-choices button",
         "#app > .temper-needs .temper-ask-choices a.temper-recommended",
         "#app > .temper-needs .temper-ask-choices > details > summary",

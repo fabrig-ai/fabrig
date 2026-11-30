@@ -118,6 +118,7 @@ impl Facts {
     pub fn parts_facts(&self) -> parts::HomeFacts {
         parts::HomeFacts {
             across: true,
+            standing: 0,
             projects: u32::try_from(self.projects.len()).expect("project rows fit"),
             brief: brief(self).is_some(),
             open: match self.needs {

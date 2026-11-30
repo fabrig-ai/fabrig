@@ -1,11 +1,12 @@
 //! A milestone's Work card (client/pages/work.md, 1).
 use super::{
     Address, Bindings, Box, Builder, Domain, FromPart, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word,
-    Words, c, change_row, linked_from, look, text, work, work_row,
+    Words, attention_line, c, change_row, linked_from, look, text, work, work_row,
 };
 use core::cmp::Reverse;
 use skein_lib::{Map, Wall};
-use temper_client_domain::pages::{goals, milestones};
+use temper_client_domain::pages::{attention::Attention, goals, milestones};
+use temper_client_protocol_wire::v1 as w;
 
 pub(super) fn byline(words: &Words, row: &Landed) -> Option<Box<[u8]>> {
     let Some(milestone) = &row.milestone else { return row.signed.clone() };
@@ -25,9 +26,10 @@ pub(super) fn card(
     words: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
-    task: u64,
     card: &work::Card,
+    why: Option<&[u8]>,
 ) {
+    let work::Item::Milestone(task) = card.item else { unreachable!("milestone card") };
     let Some(reads) = root.pages().milestones() else { return };
     let Some(milestone) = reads.milestone(task) else { return };
     let mut own = None;
@@ -41,22 +43,18 @@ pub(super) fn card(
     b.style(look::MS_CARD);
     let count = milestones::count(milestone.goals.as_slice(), milestone.totals.as_ref());
     from_line(b, words, bindings, line, milestone, count);
-    let mut needing = List::uncapped();
+    attention_line(b, why);
     let goals_read = root.pages().goals();
-    for goal in &milestone.goals {
-        if let Some(goals) = goals_read
-            && goals.needs_person(goal.chip.task)
-        {
-            needing.push(goal.chip.task).expect("one need per goal");
-        }
-    }
     let names = super::super::goals::Names::of(root);
     let needs = match goals_read {
         Some(read) => read.needs_person(task),
         None => false,
     };
     if milestone.totals.is_some() {
-        let headline = milestones::headline(line, milestone.goals.as_slice(), milestone.totals.as_ref(), needs);
+        let mut headline = milestones::headline(line, milestone.goals.as_slice(), milestone.totals.as_ref(), needs);
+        if let Some(Attention::Part(w::Attention::Reds(_))) = &card.attention {
+            headline.reds = 0;
+        }
         let report = match headline.case {
             milestones::HeadlineCase::Running { goal, .. } => milestone.headline(goal),
             milestones::HeadlineCase::Count(_)
@@ -70,6 +68,10 @@ pub(super) fn card(
         if !quote.is_empty() {
             text(b, Role::Paragraph, look::WORK_QUOTE, &quote);
         }
+        let needing = match goals_read {
+            Some(goals) => super::super::milestones::needing(milestone, goals),
+            None => List::with_capacity(0),
+        };
         super::super::milestones::strip(b, words, milestone.goals.as_slice(), needing.as_slice(), count);
     }
     let mut waiting = List::uncapped();

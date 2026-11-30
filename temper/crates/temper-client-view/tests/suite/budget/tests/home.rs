@@ -178,23 +178,32 @@ fn drawn(tree: &skein_ui::Tree, project: &Project) {
         assert!(!has(&main, "Need question 1?"));
         return;
     }
-    let cards = tree
+    let cards: Vec<_> = tree
         .nodes()
         .iter()
         .enumerate()
-        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::NEED_CARD));
-    let count = cards.clone().count();
-    assert_eq!(count, project.needs.len().min(3));
-    for ((index, _), &(number, _)) in cards.zip(&project.needs) {
-        let card = kit::node_text(tree, index);
+        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::NEED_CARD))
+        .collect();
+    assert_eq!(cards.len(), usize::from(!project.needs.is_empty()));
+    if let Some(((index, _), (number, _))) = cards.first().zip(project.needs.first()) {
+        let card = kit::node_text(tree, *index);
         contains(&card, format!("Need question {number}?"));
         contains(&card, format!("Need origin {number} › Need source {number}"));
+    }
+    let lines = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_LINE));
+    assert_eq!(lines.clone().count(), project.needs.len().saturating_sub(1).min(5));
+    for ((index, _), (number, _)) in lines.zip(project.needs.iter().skip(1)) {
+        contains(&kit::node_text(tree, index), format!("Need question {number}?"));
     }
     let total = project.need_total();
     if total > 0 {
         let name = if project.away { "Still needs you" } else { "Needs you" };
         contains(&main, format!("{name} · {total}"));
-        if total > 3 {
+        if total > 6 {
             let (index, _) = tree
                 .nodes()
                 .iter()
@@ -210,18 +219,32 @@ fn drawn(tree: &skein_ui::Tree, project: &Project) {
     }
     if project.decisions > 0 {
         contains(&main, "Decided for you");
-        for number in 1..=project.decisions {
-            contains(&main, format!("Decision milestone › Decided task {number}"));
-            contains(&main, format!("Decision question {number}?"));
+        let lines = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::HOME_DECIDED_LINE));
+        assert_eq!(lines.clone().count(), usize::try_from(project.decisions.min(3)).unwrap());
+        for ((index, _), number) in lines.zip(project.decisions.saturating_sub(3).saturating_add(1)..=project.decisions)
+        {
+            let line = kit::node_text(tree, index);
+            contains(&line, "Keep it · Decision milestone");
+            contains(&line, format!("Decision question {number}?"));
+            contains(&line, "Its work landed");
         }
     }
     if project.goals.is_empty() && project.milestones.is_empty() {
         contains(&main, "Draft chat 0");
         contains(&main, "A chat suits one change.");
     } else {
-        contains(&main, "Live milestone 0");
+        contains(&main, "Where things stand");
         contains(&main, "Live goal 0");
-        contains(&main, "Headline live 0");
+        if project.goals.len() < 16 {
+            contains(&main, "Live milestone 0");
+        } else {
+            contains(&main, "more in Work");
+        }
+        assert!(!has(&main, "Headline live 0"), "headlines stay on Work");
     }
 }
 
