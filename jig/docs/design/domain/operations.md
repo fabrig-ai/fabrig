@@ -17,7 +17,7 @@
 - **Where each comes from:**
   - a party's from the clients' component, which decodes a client's request into its act and what it carries;
   - a run's from its call: decoded at the edge into its operation, which the engine makes the run's act once the fleet admits the call (`engine/decoding.md`, 2 and 3); or, for a call its application translates with its own state, made by the application's root for the run;
-  - a procedure's from its step, said up by its connector (`connectors.md`, 2): the engine makes the procedure's act from the step's operations, the rest of the envelope staying the step's (`connectors-procedures.md`, 1.3);
+  - a procedure's from its step, said up by its connector (`connectors.md`, 2): the engine makes the procedure's act from the step's operations, the rest of the envelope staying the step's (`connectors-procedures.md`, 1.3). It enters no other way: an act naming a procedure as its actor that reaches the engine as an act of its own, from a connector or the deployment's port, is refused *not offered* (3);
   - the deployment's from a connector, said up (`connectors.md`, 2), or from the application itself (`people/acts.md`, 3).
 
   But for a connector's, a procedure's step and a decoded call's, an act enters the engine as one input: the act, with what it carries.
