@@ -209,7 +209,7 @@ trips".
   is that place's data, every process of it stopped, ready to start
   again. The recipe is the record, kept in the repository; the copy is a
   cache, kept beside the places.
-- **A recipe** is a directory, `temper/docs/development/qa/setups/NAME/`,
+- **A recipe** is a directory, `temper/crates/temper-qa-tool/setups/NAME/`,
   under `docs/` as the journeys' are, so that a recipe lands as
   documentation:
   - `recipe`: text, one record per line, in the journeys' syntax

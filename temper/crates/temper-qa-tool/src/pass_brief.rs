@@ -110,9 +110,10 @@ fn write_setups(git: &mut impl GitFace, text: &mut String, home: &Home, pass: &P
     if pass.kind.offers_fresh() {
         text.push_str("- fresh: an empty box\n");
     }
-    for (name, kind) in crate::brief::setup_names(git, &pass.build, &home.configuration.surfaces)? {
+    let directory = crate::catalogue::at_commit(git, &pass.build)?;
+    for (name, kind) in crate::brief::setup_names(git, &pass.build, directory, &home.configuration.surfaces)? {
         if name != "fresh" && kind == pass.kind {
-            let path = format!("{}/{name}/README.md", pass_files::SETUPS);
+            let path = format!("{directory}/{name}/README.md");
             let bytes = git.file(&pass.build, &path)?.unwrap_or_default();
             writeln!(text, "- {name}: {}", first_sentence(&String::from_utf8_lossy(&bytes))).expect("string");
         }

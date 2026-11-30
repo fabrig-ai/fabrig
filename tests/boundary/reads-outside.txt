@@ -48,9 +48,7 @@ temper-engine-service-stock 15
 temper-engine-service-vocabulary 3
 temper-engine-smith 1
 temper-fetch 1
-temper-one-process-world 1
 temper-protocol-store 2
 temper-protocol-temper-dir 4
 temper-service 3
 temper-service-shell 1
-temper-twin-tool 3

@@ -23,7 +23,7 @@ python3 -I -B - <<'PY'
 import json
 from pathlib import Path
 fixture = Path('temper/testing/temper-recordings/b0/llm.json')
-setup = Path('temper/docs/development/qa/setups/b0-plan/scripts.json')
+setup = Path('temper/crates/temper-qa-tool/setups/b0-plan/scripts.json')
 document = json.loads(fixture.read_text())
 setup.write_text(json.dumps({name: document[name] for name in ('cued', 'asked')},
                             ensure_ascii=False, separators=(',', ':')) + '\n')

@@ -1,13 +1,11 @@
 //! One source for the twins and their QA scripts (testing/qa/setups.md, 2, 4–5).
 use serde_json::{Value, json};
-use std::path::Path;
 use temper_recordings::{b0, b1};
 
 #[test]
 fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let twin = b1::LLM;
-    let scripts = std::fs::read(root.join("docs/development/qa/setups/b1-plan/scripts.json")).expect("B1 QA scripts");
+    let scripts = std::fs::read(temper_qa_tool::setup("b1-plan").join("scripts.json")).expect("B1 QA scripts");
     let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     assert!(
@@ -19,10 +17,8 @@ fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
 
 #[test]
 fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let twin = b0::LLM;
-    let scripts =
-        std::fs::read(root.join("docs/development/qa/setups/ctl-hello/scripts.json")).expect("ctl-hello scripts");
+    let scripts = std::fs::read(temper_qa_tool::setup("ctl-hello").join("scripts.json")).expect("ctl-hello scripts");
     let fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let mut review = fixture["cued"]
@@ -43,9 +39,8 @@ fn ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form(
 
 #[test]
 fn b0_plan_scripts_match_the_twin_without_the_chat_wakeup() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let twin = b0::LLM;
-    let scripts = std::fs::read(root.join("docs/development/qa/setups/b0-plan/scripts.json")).expect("B0 QA scripts");
+    let scripts = std::fs::read(temper_qa_tool::setup("b0-plan").join("scripts.json")).expect("B0 QA scripts");
     let mut fixture: Value = serde_json::from_slice(twin).expect("fixture JSON");
     let setup: Value = serde_json::from_slice(&scripts).expect("setup JSON");
     let chat = fixture["cued"]

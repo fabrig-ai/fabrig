@@ -12,7 +12,7 @@ pub(crate) use command::{Mode, run};
 use reader::{Reader, RecipeFiles};
 pub use walk::{Action, Event, Walk};
 
-pub const SETUPS: &str = "temper/docs/development/qa/setups";
+pub use temper_qa_tool::SETUPS;
 
 /// A refusal locates a recipe's record, or a file when no record applies.
 #[derive(Debug, Clone, PartialEq, Eq)]

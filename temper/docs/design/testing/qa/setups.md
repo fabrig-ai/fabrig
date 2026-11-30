@@ -2,7 +2,7 @@
 
 Provisional, 2026-11-12, revised 2026-11-18, from `../../draft/archive/landed-qa.md`, sections 5,
 6 and 13, milestones Q3 to Q8 of `../../draft/archive/landed-qa.execution.md`.
-The recipes kept in `temper/docs/development/qa/setups/`, what each
+The recipes kept in `temper/crates/temper-qa-tool/setups/`, what each
 reaches, on which forge, and where its scripts come from. Their format
 and walk are `../../client/recipe.md`; how a pass restores, makes again
 and adds to them is `places.md`.

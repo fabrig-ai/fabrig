@@ -151,10 +151,12 @@ class Citations(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{DESIGN}/c.md:5: path gone.md", result.stdout)
 
-    def test_temper_docs_is_read_but_other_crate_markdown_is_not(self):
-        page = "temper/crates/temper-docs/help/a.md"
+    def test_package_document_roots_are_read_but_other_crate_markdown_is_not(self):
+        pages = ["temper/crates/temper-docs/help/a.md", "temper/crates/temper-qa-tool/setups/a/README.md"]
         text = "# a\n\nSee `gone.md`.\n"
-        self.write(page, text)
+        for page in pages:
+            self.write(page, text)
+        self.write("temper/crates/temper-qa-tool/README.md", text)
         self.write("temper/crates/temper-x/README.md", text)
         self.commit("add crate Markdown")
 
@@ -163,7 +165,7 @@ class Citations(unittest.TestCase):
                 result = self.run_check(*args)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertEqual(result.stdout.splitlines(), [
-                    f"{page}:3: path gone.md (rel-dead): See `gone.md`."
+                    f"{page}:3: path gone.md (rel-dead): See `gone.md`." for page in pages
                 ])
 
     def test_temper_docs_resolves_by_root_and_tree_relative_paths(self):

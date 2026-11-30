@@ -5881,6 +5881,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-playground",
+ "temper-qa-tool",
  "temper-real-loop-world",
  "temper-recordings",
  "temper-service",
@@ -5963,6 +5964,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-playground",
  "temper-process-guard",
+ "temper-qa-tool",
  "temper-real-loop-world",
  "temper-recordings",
  "temper-service",
@@ -6304,6 +6306,7 @@ dependencies = [
  "temper-config-shell",
  "temper-engine-service-startup",
  "temper-fake",
+ "temper-qa-tool",
  "temper-shell",
  "temper-worker-service",
 ]
@@ -8179,6 +8182,7 @@ dependencies = [
  "temper-protocol-records-forge",
  "temper-protocol-store",
  "temper-protocol-worker-wire",
+ "temper-qa-tool",
  "temper-service",
  "temper-service-shell",
  "temper-shell",
@@ -8926,6 +8930,7 @@ dependencies = [
  "skein-shell",
  "smith-transcript",
  "temper-fake",
+ "temper-qa-tool",
  "temper-recordings",
 ]
 

@@ -256,7 +256,6 @@ fn turn_bounds() {
     use configuration::turn_bounds::turn_body;
     use support::{cluster, configuration, live_github, turn_landing_fixture};
 
-    let tree = skein_scratch::paths::tree();
     let root = Path::new("/fixture");
     for provider_key in [false, true] {
         let agent = temper_agent_fixtures::stock(provider_key);
@@ -293,16 +292,15 @@ fn turn_bounds() {
         ("proc.forge.ready.address", inert),
         ("proc.engine.ready.workers", inert),
     ]);
-    let qa = tree.join("docs/development/qa/setups");
     for (source, document) in [
         (format!("cluster-turn/engine/{}", temper_config_shell::FILE).as_str(), cluster_turn),
         (
             "turn-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&qa.join("turn-landing"), root, inert),
+            turn_landing_fixture::engine_template(&temper_qa_tool::setup("turn-landing"), root, inert),
         ),
         (
             "stock-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&qa.join("stock-landing"), root, inert),
+            turn_landing_fixture::engine_template(&temper_qa_tool::setup("stock-landing"), root, inert),
         ),
     ] {
         let mut engine = document.clone();

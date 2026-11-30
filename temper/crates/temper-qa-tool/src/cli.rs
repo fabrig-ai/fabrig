@@ -614,9 +614,10 @@ fn execute(
         })?;
         let input = RecipeInput::decode(&bytes)?;
         faces.git.set_directory(&home.configuration.git.directory);
+        let directory = crate::catalogue::at_commit(&mut faces.git, &place.pass.build)?;
         let names = faces
             .git
-            .entries(&place.pass.build, crate::pass_files::SETUPS)?
+            .entries(&place.pass.build, directory)?
             .into_iter()
             .filter(|entry| entry.directory)
             .map(|entry| entry.name)
