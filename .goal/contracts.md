@@ -79,6 +79,14 @@ pub enum Played<A: Application + ?Sized> {
   and `Resume`, and observes `Peer::Hosting`, then gives it to
   `Systems::hosting`. `Peer::Connector` is the root's own: an adapter gives
   it back as `Back`; the kit panics on one, naming the adapter's mistake.
+- A root that keeps the engine's resumption inside its own continuation
+  (temper's start resume) gives it as `Back`, its own event; the kit then
+  never gives it `Event::Resume`. `Application::event` may panic, naming
+  the variant, on an engine input the kit never gives that world
+  (`Resume`, `Hosting` and `Connector` there); a story needing one sends
+  the root's own event.
+- A root that answers the engine's switch itself where no generation is
+  pending releases nothing then; one it releases is `Peer(Store(Switch))`.
 - An application whose world plays a party another way (`ops`'s joint
   world, a client over its bytes) gives that party's outputs as `Own`.
 
@@ -144,6 +152,10 @@ pub struct Opaque {
 }
 ```
 
+As the first change built it, `call` takes the scripted call's `number`,
+`poll` a `ports` vector the kit takes in through its intake, and `observed`
+the kit's `Peers`. Section 8 adds `ended`.
+
 ## 5. The scenario's data: `Fixture`
 
 ```rust
@@ -197,3 +209,50 @@ impl<A: Application> Harness<A> {
 `jig_conformance::legacy` holds today's `Application` and `Harness`,
 unchanged, and what only they use, for an adopter not yet moved; the
 shared adversarial scenarios run on both. The last change deletes it.
+
+## 8. Scripted workers an application's runs need
+
+Added 2026-11-30, for `ops`'s and temper's adoptions: their runs pick
+their part from the assignment, resume across a cold start, wait for a
+delegated task's result, and end with results only the application's
+protocol reads (a verdict, a change, temper's pushed heads and copies).
+The kit's scripted workers grow, in `jig_fake_workers`' own terms (it
+names no task type), and the kit translates:
+
+- **A script picks its assignments:** a script may name the assignments it
+  takes by bytes the assignment's brief holds (its charter or spec words,
+  as the engine's `host::Down::Assign` carries them); such a script is
+  taken by every assignment that matches, a resumed one among them. One
+  naming none is taken once, in order, as before.
+- **A resumed run continues:** an assignment carrying a transcript resumes
+  its script past the steps the transcript already holds, not from its
+  start.
+- **A wait for a result:** a step that waits for a message that is a
+  delegated task's result (the word's kind), not any message; on a
+  resumed run, a result among the messages its start carries releases it.
+- **An outcome the application reads:** a step ending the run with
+  opaque bytes. The kit makes the typed `host::Ended` with those bytes as
+  the run answer's outcome and `end: None`, and gives it to the
+  application's stand:
+
+```rust
+// In Systems<A>:
+/// A scripted run's outcome, which the application's protocol reads.
+/// Its event carries the ending into the root; `end` is the protocol's
+/// reading of it, for the kit's evidence.
+fn ended(&mut self, domain: &A::Domain, store: &A::Store, clock: Clock,
+    channel: host::Channel, ended: Box<host::Ended>)
+    -> Result<Reading<A>, Violation>;
+
+pub struct Reading<A: Application + ?Sized> {
+    pub event: A::Event,
+    pub end: Option<tasks::End>,
+    pub invalid: bool,
+}
+```
+
+  The kit records the ending's evidence (its completion, its terminal
+  intents, from `end`) before the root steps `event`. `domain` is read
+  only: temper's protocol reads its root's state as its service does.
+  A world whose scripts give no outcome leaves `ended` to a default
+  answering a violation that names the application.

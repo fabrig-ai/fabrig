@@ -316,7 +316,14 @@ no application writes an arm for one:
   reports, its turns, answers and losses, and its calls. A call that is one
   of jig's operations or reads the kit makes itself, decoded; any other is
   opaque, and the application's protocol's stand decodes it, so the kit
-  links no codec of the application's and no smith (`jig/AGENTS.md`).
+  links no codec of the application's and no smith (`jig/AGENTS.md`). A
+  script takes the assignments whose brief it names, or the next one in
+  order; a resumed run continues past what its transcript holds; a run
+  may wait for any message or for a delegated task's result. It ends with
+  the kit's own report, a failure or a park, or with an outcome only the
+  application's protocol reads (a verdict, a change, the application's
+  parts), which the stand reads into the root's ending, the kit recording
+  the ending's evidence from that reading first.
 - **What the engine asks its application to put together or render** for
   a host (`Peer::Hosting`) the kit observes, then gives to the
   application's protocol's stand, whose answer comes back as the root's
@@ -339,7 +346,9 @@ no application writes an arm for one:
   already holds. `Drained` is evidence at the store's applied commit, and
   an act's answer and a project made are evidence of what was released.
 - **Continuations:** `Peer::Resume` goes back to the engine as
-  `Event::Resume`, at the place the journal released it.
+  `Event::Resume`, at the place the journal released it; a root that
+  keeps the resumption inside its own continuation gives it back as its
+  own, as it does a connector's.
 - **Time:** whenever the kit has no input to give, it asks the root what
   it owes now, a timer of jig's or of a connector's come due, or its own
   work held back, and steps it; a root that owes nothing is quiet. So
@@ -391,7 +400,8 @@ fakes; the kit answers jig's peers itself:
   configuration and the seed for every run and every rehearsal, never
   copied, since a fake's pending calls hold reply capabilities no copy
   may duplicate: they take the application's own outputs, decode a
-  scripted worker's opaque call, render what the engine asks of its
+  scripted worker's opaque call and read its run's opaque outcome, with
+  the root's state read as its service reads it, render what the engine asks of its
   protocol, say what their systems say unasked, report what they saw,
   and keep it across a cold start.
 - **Its scenario's data:** its store's starting rows, its policy, its
