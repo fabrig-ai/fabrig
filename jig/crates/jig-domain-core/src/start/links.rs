@@ -349,7 +349,9 @@ impl Core {
                 | people::Outcome::Amended { task, .. }
                 | people::Outcome::EscalationDecided { task, .. }
                 | people::Outcome::ProposalDecided { proposer: people::Proposer::Task(task), .. }
-                | people::Outcome::MarkedSeen { seen: people::Seen::Conversation { task, .. } } => {
+                | people::Outcome::MarkedSeen {
+                    seen: people::Seen::Conversation { task, .. } | people::Seen::Words { task, .. },
+                } => {
                     self.link_allocated_task(&source, *task)?;
                 }
                 people::Outcome::Created { first, last, given } => {

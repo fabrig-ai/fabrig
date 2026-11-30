@@ -20,6 +20,7 @@ pub fn key(object: ObjectKey) -> CardKey {
             Proposer::Party(party) => (29, party, p.number),
         },
         ObjectKey::Escalation(task) => (2, task, 0),
+        ObjectKey::Words { task, message } => (7, task, message),
         ObjectKey::Question { task, message } => (3, task, message),
         ObjectKey::PersonTask(task) => (4, task, 0),
         ObjectKey::Result(task) => (5, task, 0),
@@ -172,6 +173,7 @@ fn read_cards(v: &ReadValue) -> Vec<Receipt> {
         | ReadValue::Waits(_)
         | ReadValue::EndedPage(_)
         | ReadValue::Proposal(_)
+        | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::Result(_)
         | ReadValue::History(_)

@@ -40,6 +40,7 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::History { task, .. }
         | Read::Result { task }
         | Read::Reply { task, .. }
+        | Read::Words { task, .. }
         | Read::Question { task, .. }
         | Read::Escalation { task }
         | Read::PersonTask { task }

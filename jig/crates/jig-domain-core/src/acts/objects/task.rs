@@ -148,8 +148,7 @@ fn writable_in(
     }
     match row.executor {
         tasks::Executor::Agent { .. } => {}
-        tasks::Executor::Procedure { connector, code }
-            if question && core.person_answers && connector == crate::RECURRING && code == crate::GATHERING => {}
+        tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } if question => {}
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
             return Err(people::Refusal::NotOffered);
         }
@@ -294,15 +293,21 @@ pub(crate) fn question(
         return Err(people::Refusal::Unknown);
     }
     if let Some(ticket) = ticket {
-        if ticket.asked != number
-            || (core.person_answers
-                && ticket.first != tasks::QuestionAnswerer::Person(party)
-                && core.question_requester(row) != Some(party))
-        {
+        if ticket.asked != number {
             return Err(people::Refusal::Unknown);
         }
         if let Some(by) = ticket.by {
             return Err(crate::routing::refusals::answered(message, by));
+        }
+        if core.question_requester(row, message) != Some(party) {
+            return Err(people::Refusal::Unknown);
+        }
+    } else {
+        match row.executor {
+            tasks::Executor::Agent { .. } => {}
+            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
+                return Err(people::Refusal::NotOffered);
+            }
         }
     }
     writable_in(core, limits, party, number, &tasks::CompoundAdmission::new(&core.tasks, 0), true)?;

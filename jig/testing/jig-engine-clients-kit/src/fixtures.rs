@@ -114,7 +114,7 @@ pub fn me_document(needs: u32) -> jig_domain_core::documents::Document {
         deployment_role: None,
         projects: List::with_capacity(0),
         needs,
-        need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7 },
+        need_counts: jig_domain_people::Needs { questions: 7, proposals: 7, escalations: 7, person_tasks: 7, words: 0 },
         updates: d::Count::Known(7),
         results_seen: 7,
         retention: Duration::from_nanos(19),

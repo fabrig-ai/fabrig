@@ -158,7 +158,7 @@ fn me(
             d::InboxObject::Proposal { .. } => 1,
             d::InboxObject::Escalation { .. } => 2,
             d::InboxObject::PersonTask => 3,
-            d::InboxObject::Reply { .. } | d::InboxObject::Result { .. } => continue,
+            d::InboxObject::Words { .. } | d::InboxObject::Reply { .. } | d::InboxObject::Result { .. } => continue,
         };
         let value = counts.get_mut(index).expect("four kinds");
         *value = value.checked_add(1).expect("bounded page");
@@ -477,6 +477,7 @@ fn inbox_rows(page: &jig_domain_core::reads::Page, words: &[SeeWords], lines: &m
     for row in &page.rows {
         let PageRow::Inbox(entry) = row else { continue };
         let kind = match entry.object {
+            d::InboxObject::Words { .. } => b"words".as_slice(),
             d::InboxObject::Question { .. } => b"question".as_slice(),
             d::InboxObject::Proposal { .. } => b"proposal",
             d::InboxObject::Escalation { .. } => b"escalation",
@@ -499,7 +500,8 @@ fn inbox_rows(page: &jig_domain_core::reads::Page, words: &[SeeWords], lines: &m
 fn inbox_words(entry: &d::InboxEntry, words: &[SeeWords]) -> Option<Box<[u8]>> {
     let message = match entry.object {
         d::InboxObject::Question { message } => message,
-        d::InboxObject::Proposal { .. }
+        d::InboxObject::Words { .. }
+        | d::InboxObject::Proposal { .. }
         | d::InboxObject::Escalation { .. }
         | d::InboxObject::PersonTask
         | d::InboxObject::Reply { .. }
@@ -516,7 +518,8 @@ fn inbox_words(entry: &d::InboxEntry, words: &[SeeWords]) -> Option<Box<[u8]>> {
         return match &read.words {
             Answer::Document(document) => match document.as_ref() {
                 d::Document::Question(question) => Some(words::short(&question.words.bytes, question.words.cut)),
-                d::Document::Frame(_)
+                d::Document::Words(_)
+                | d::Document::Frame(_)
                 | d::Document::Chips(_)
                 | d::Document::Run(_)
                 | d::Document::Tree(_)
@@ -590,6 +593,7 @@ fn task_document(answer: &Answer) -> Option<&d::Task> {
             | d::Document::Lines(_)
             | d::Document::Proposal(_)
             | d::Document::Escalation(_)
+            | d::Document::Words(_)
             | d::Document::Question(_)
             | d::Document::PersonTask(_)
             | d::Document::Result(_)

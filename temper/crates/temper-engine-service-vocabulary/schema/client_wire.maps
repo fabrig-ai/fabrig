@@ -236,7 +236,7 @@ record HistoryGateRefused
 record HistoryGateFailed
 record HistoryLeftChange
 record HistoryBlamed
-enum HistoryLeave = f::LandingLeave { head_moved { commit = head } }
+enum HistoryLeave by hand
 record HistoryTask stands for task
 enum HistoryOf = history::Of to domain { change tuple, landing tuple }
 record HistoryRead = history::Query to domain { since via s::wall, until via s::wall, after via h::history_cursor }
@@ -245,7 +245,7 @@ enum HistoryUnready = history::Unready
 enum HistoryLine = history::Line
 record HistoryJoined { priority via h::priority }
 record HistoryLandingDeparture stands for cause
-enum HistoryDeparture = history::Departure { landing tuple }
+enum HistoryDeparture by hand
 record HistoryDeparted
 record HistoryUpdate
 enum HistoryUpdateOutcome = history::UpdateOutcome

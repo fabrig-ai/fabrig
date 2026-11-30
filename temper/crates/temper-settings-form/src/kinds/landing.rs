@@ -148,7 +148,7 @@ pub(super) fn landing(d: &Decoder<'_>, at: u32) -> Result<w::ProjectLanding, Err
             check_timeout_ms,
             copy_idle_ask_seconds: copy_idle_ask_seconds(d, &f)?,
             live_copies_per_person: live_copies_per_person(d, &f)?,
-            temper_dir_sign_off: boolean(d, &f, b"temper_dir_sign_off", false)?,
+            temper_dir_sign_off: boolean(d, &f, b"temper_dir_sign_off", true)?,
             hook_timeout_max_seconds: u32::try_from(number(
                 d,
                 &f,
@@ -380,9 +380,9 @@ pub(super) fn render_landing(v: &w::ProjectLanding, out: &mut Encoder) {
     if v.hook_timeout_max_seconds != HOOK_TIMEOUT_MAX_DEFAULT {
         uint(out, b"hook_timeout_max_seconds", u64::from(v.hook_timeout_max_seconds));
     }
-    if v.temper_dir_sign_off {
+    if !v.temper_dir_sign_off {
         out.key(b"temper_dir_sign_off");
-        out.boolean(true);
+        out.boolean(false);
     }
     match &v.flakes {
         None => {}

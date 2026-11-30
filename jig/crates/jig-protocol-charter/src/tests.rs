@@ -965,6 +965,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
                 at: Wall::from_nanos(0),
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
             tasks::Word {
                 number: 12,
@@ -974,6 +975,7 @@ fn hosted_fixture() -> jig_domain_core_vocabulary::Assignment {
                 at: Wall::from_nanos(0),
                 hits: 1,
                 eligible: true,
+                passed: None,
             },
         ]),
         transcript: Box::new([b"committed turn".as_slice().into()]),

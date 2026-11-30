@@ -115,6 +115,7 @@ fn the_deployments_compound_refuses_any_other_operation_or_project_whole() {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: false,
+        passed: None,
     };
     let rows = [
         (

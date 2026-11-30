@@ -201,6 +201,7 @@ pub fn send_card(
                     ObjectKey::Task(task) => Some(task),
                     ObjectKey::Proposal(_)
                     | ObjectKey::Escalation(_)
+                    | ObjectKey::Words { .. }
                     | ObjectKey::Question { .. }
                     | ObjectKey::PersonTask(_)
                     | ObjectKey::Result(_)
@@ -299,6 +300,7 @@ pub(crate) fn answered(
                     ),
                     ObjectKey::Proposal(_)
                     | ObjectKey::Escalation(_)
+                    | ObjectKey::Words { .. }
                     | ObjectKey::Question { .. }
                     | ObjectKey::PersonTask(_)
                     | ObjectKey::Result(_)

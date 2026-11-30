@@ -79,6 +79,7 @@ record PolicyChangeTemplates
 enum PolicyChange by hand
 record SeenResults
 record SeenConversation
+record SeenWords
 enum Seen = p::Seen
 record NoteScopeTask { task = goal }
 record NoteScopeResources

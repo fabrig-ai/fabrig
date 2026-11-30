@@ -79,6 +79,7 @@ mod fuzzy {
     mod rules_by_path;
     mod simulation;
     mod stale;
+    mod temper_dir;
     mod write_records;
 }
 

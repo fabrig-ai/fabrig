@@ -87,6 +87,16 @@ proposed, what an action needs, and what an acceptance funds.
   the parties the policy names stays with them, across a restart too,
   even where a holder before them would cover it now: only a new hold,
   a new proposal or a new pass-up takes the route afresh.
+- **A message's chain is this one, its test another.** Words or a
+  question for a task that can never read them pass up the same chain,
+  from the task they were addressed to, past the tasks that read none
+  of their kind (`messages.md`, 5). Deciding is not reading: a
+  conversation or a kept task reads what it can't decide, and a task
+  whose authority doesn't cover a decision still reads, so an entry and
+  a message stop at different tasks of one chain. Nor do they end
+  alike: an entry is someone's to decide, so past the requesting person
+  it waits for the project's role, while a message no one above reads
+  is refused at its sender's entrance.
 - **A proposal nobody may accept is refused.** A proposal is never
   committed to wait for nobody. When the first holder it would wait for
   is the parties the project's policy names (a party's own proposal; a

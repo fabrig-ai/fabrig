@@ -11,6 +11,7 @@ pub fn task_word(number: u64) -> jig_domain_tasks::Word {
         at: skein_lib::Wall::from_nanos(59),
         hits: 3,
         eligible: true,
+        passed: None,
     }
 }
 #[expect(clippy::too_many_lines, reason = "complete durable task fixture includes the optional room condition")]
@@ -181,5 +182,5 @@ fn task_question_lines() -> Box<[jig_domain_tasks::QuestionLine]> {
 
 fn task_credit() -> jig_domain_tasks::QuestionCredit {
     use jig_domain_tasks::{Party, QuestionCredit};
-    QuestionCredit { number: 5, answerer: Party::Task(19), asked: Party::Task(19), line: 7, offer: None }
+    QuestionCredit { number: 5, answerer: Party::Task(19), asked: Party::Task(19), line: 7, offer: None, passed: None }
 }

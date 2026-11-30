@@ -207,6 +207,7 @@ pub struct World {
     pub initial_ask: jig_domain_people::PartyIntent,
     pub(crate) creating: jig_test_profile::fixtures::Creating,
     pub people_answers: Vec<people::Reply>,
+    pub need_arrivals: Vec<(u64, u32, u64, u32)>,
     /// Correlated replies for independently interleaved workload requests.
     pub people_replies: Vec<(Token, people::Reply)>,
     /// Project notification and the durable store mark at its release.

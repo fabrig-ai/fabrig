@@ -14,6 +14,7 @@ use temper_client_protocol_wire::v1 as w;
 use temper_client_protocol_wire::v1::Record;
 use temper_engine_domain_forge_landing::{Combine, Gate};
 
+pub const SIGN_OFF_DEFAULT: bool = true;
 pub const COPY_IDLE_ASK_SECONDS_DEFAULT: u32 = 259_200;
 pub const LIVE_COPIES_PER_PERSON_DEFAULT: u16 = 16;
 
@@ -63,7 +64,7 @@ impl Default for ProjectLanding {
             landing_attempts: 3,
             check_timeout_ms: None,
             hook_timeout_max_seconds: 3_600,
-            temper_dir_sign_off: false,
+            temper_dir_sign_off: SIGN_OFF_DEFAULT,
             flakes: None,
             gate_retries: 2,
             gate_timeout_ms: 3_600_000,

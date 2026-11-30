@@ -1,5 +1,6 @@
 //! Deployment settings, defaults and revisions (domain/engine/settings.md).
 
+pub use crate::routing::settings::dispatch::model_item;
 pub use jig_domain_core_vocabulary::settings::*;
 
 pub mod application;

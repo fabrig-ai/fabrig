@@ -629,7 +629,7 @@ fn a_candidate_fault_closes_the_round_and_only_the_survivor_restacks() {
         fresh.gates = Box::new([]);
         fresh.failed = Box::new([]);
     }
-    let faulted = crate::candidate_fault(landing, &f, &[true, false]);
+    let faulted = crate::candidate_fault(landing, &f, &[true, false], crate::Leave::Held);
     assert_eq!(faulted.decision, Decision::Leave { member: 0, why: crate::Leave::Held });
     assert_eq!(faulted.landing.round.ending, Some(crate::RoundEnd::Leave));
     assert_eq!(decide(&faulted.landing, &f).decision, Decision::Close);

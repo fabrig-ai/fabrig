@@ -721,6 +721,17 @@ pub(super) fn encode_seen_through(
             out.object_end();
             out.object_end();
         }
+        jig_client::contract::SeenThrough::Words { task, through } => {
+            out.object_start();
+            out.key(b"words");
+            out.object_start();
+            out.key(b"task");
+            out.unsigned(*(task));
+            out.key(b"through");
+            out.unsigned(*(through));
+            out.object_end();
+            out.object_end();
+        }
         jig_client::contract::SeenThrough::Conversation { task, through } => {
             out.object_start();
             out.key(b"conversation");

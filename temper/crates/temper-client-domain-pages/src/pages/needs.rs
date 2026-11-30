@@ -139,7 +139,8 @@ pub fn why(root: &dyn Root, need: Need<'_>) -> Option<Why> {
             }
             Some(Why::Held)
         }
-        contract::InboxGroup::Questions
+        contract::InboxGroup::Words
+        | contract::InboxGroup::Questions
         | contract::InboxGroup::PersonTasks
         | contract::InboxGroup::Results
         | contract::InboxGroup::Replies => None,
@@ -758,6 +759,7 @@ fn words_title(page: &ReadValue) -> Option<&contract::DocumentText> {
         | ReadValue::Inbox(_)
         | ReadValue::Spend(_)
         | ReadValue::Notes(_)
+        | ReadValue::Words(_)
         | ReadValue::Deployment(_) => None,
     }
 }
@@ -771,6 +773,7 @@ fn question_on(object: ObjectKey, words: Text, revision: Option<contract::Revisi
         | ObjectKey::Proposal(_)
         | ObjectKey::Escalation(_)
         | ObjectKey::Result(_)
+        | ObjectKey::Words { .. }
         | ObjectKey::Note { .. } => None,
     }
 }
@@ -780,7 +783,7 @@ fn answerable(pages: &Pages, object: ObjectKey) -> Option<&Card> {
             let page = card.page.as_ref()?;
             words_title(page)?;
             match object {
-                ObjectKey::Question { .. } | ObjectKey::PersonTask(_) => {}
+                ObjectKey::Words { .. } | ObjectKey::Question { .. } | ObjectKey::PersonTask(_) => {}
                 ObjectKey::Task(_)
                 | ObjectKey::Proposal(_)
                 | ObjectKey::Escalation(_)

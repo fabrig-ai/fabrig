@@ -3,4 +3,5 @@ pub mod assignment;
 pub mod change_row;
 pub mod journal;
 pub mod project_charters;
+pub mod room;
 pub mod start;

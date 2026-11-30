@@ -73,6 +73,7 @@ temper-worker-domain.workspace = true
 [dev-dependencies]
 jig-domain-contract.workspace = true
 temper-config-shell.workspace = true
+temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 temper-service-link-fixtures.workspace = true
 temper-agent-fixtures.workspace = true
 temper-limits-fixtures.workspace = true

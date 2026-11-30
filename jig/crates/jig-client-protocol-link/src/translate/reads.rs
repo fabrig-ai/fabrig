@@ -77,6 +77,10 @@ pub fn value(bytes: &[u8], limits: &Limits) -> Result<c::ReadValue, Undecodable>
         w::ReadValue::Task(record) => c::ReadValue::Task(Box::new(documents::task(record, limits)?)),
         w::ReadValue::Proposal(record) => c::ReadValue::Proposal(Box::new(objects::proposal(record, limits)?)),
         w::ReadValue::Escalation(record) => c::ReadValue::Escalation(Box::new(objects::escalation(record, limits)?)),
+        w::ReadValue::Words(record) => match super::client::words_to_domain(record, limits) {
+            Ok(value) => c::ReadValue::Words(Box::new(value)),
+            Err(problem) => return Err(super::classify(problem)),
+        },
         w::ReadValue::Question(record) => c::ReadValue::Question(Box::new(objects::question(record, limits)?)),
         w::ReadValue::PersonTask(record) => c::ReadValue::PersonTask(Box::new(objects::person_task(record, limits)?)),
         w::ReadValue::Result(record) => c::ReadValue::Result(Box::new(objects::result(record, limits)?)),

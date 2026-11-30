@@ -40,7 +40,7 @@ pub(crate) fn offers(object: &Object) -> Option<&List<Offered>> {
         Some(Body::PersonTask(document)) => &document.acts,
         Some(Body::Result(document)) => &document.acts,
         Some(Body::Note { document, .. }) => &document.acts,
-        Some(Body::Ended(_) | Body::Chip(_)) | None => return None,
+        Some(Body::Ended(_) | Body::Words(_) | Body::Chip(_)) | None => return None,
     };
     Some(rows)
 }
@@ -65,6 +65,7 @@ pub fn revision(object: &Object, act: ActKind) -> Option<Revision> {
                 Body::Ended(_)
                 | Body::Chip(_)
                 | Body::Proposal(_)
+                | Body::Words(_)
                 | Body::Question(_)
                 | Body::PersonTask(_)
                 | Body::Result(_)
@@ -80,6 +81,7 @@ pub fn revision(object: &Object, act: ActKind) -> Option<Revision> {
                 Body::Ended(_)
                 | Body::Chip(_)
                 | Body::Proposal(_)
+                | Body::Words(_)
                 | Body::Question(_)
                 | Body::PersonTask(_)
                 | Body::Result(_)
@@ -95,6 +97,7 @@ pub fn revision(object: &Object, act: ActKind) -> Option<Revision> {
                 | Body::Task(_)
                 | Body::Proposal(_)
                 | Body::Escalation(_)
+                | Body::Words(_)
                 | Body::Question(_)
                 | Body::Result(_)
                 | Body::Note { .. },
@@ -109,6 +112,7 @@ pub fn revision(object: &Object, act: ActKind) -> Option<Revision> {
                 | Body::Task(_)
                 | Body::Proposal(_)
                 | Body::Escalation(_)
+                | Body::Words(_)
                 | Body::Question(_)
                 | Body::PersonTask(_)
                 | Body::Result(_),
@@ -153,6 +157,7 @@ pub fn hold_revision(object: &Object) -> Option<Revision> {
             Body::Ended(_)
             | Body::Chip(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -173,6 +178,7 @@ pub(crate) fn request_project(object: &Object) -> Option<u32> {
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::Result(_)
             | Body::Note { .. },
@@ -189,6 +195,7 @@ pub fn ask(object: &Object, confirmation: &Confirmation, fields: &Fields) -> Opt
         | ObjectKey::Escalation(task)
         | ObjectKey::PersonTask(task)
         | ObjectKey::Result(task)
+        | ObjectKey::Words { task, .. }
         | ObjectKey::Question { task, .. } => task,
         ObjectKey::Proposal(_) => return decide(object, confirmation, fields, project),
         ObjectKey::Note { note, .. } => note,
@@ -242,6 +249,7 @@ pub fn ask(object: &Object, confirmation: &Confirmation, fields: &Fields) -> Opt
                 ObjectKey::Task(_)
                 | ObjectKey::Proposal(_)
                 | ObjectKey::Escalation(_)
+                | ObjectKey::Words { .. }
                 | ObjectKey::Question { .. }
                 | ObjectKey::PersonTask(_)
                 | ObjectKey::Result(_) => return None,
@@ -324,6 +332,7 @@ fn decide(object: &Object, confirmation: &Confirmation, fields: &Fields, project
             })
         }
         ObjectKey::Task(_)
+        | ObjectKey::Words { .. }
         | ObjectKey::Question { .. }
         | ObjectKey::PersonTask(_)
         | ObjectKey::Result(_)
@@ -349,6 +358,7 @@ fn answer(object: &Object, confirmation: &Confirmation, fields: &Fields, project
 
         Some(
             Body::Ended(_)
+            | Body::Words(_)
             | Body::Chip(_)
             | Body::Task(_)
             | Body::Proposal(_)

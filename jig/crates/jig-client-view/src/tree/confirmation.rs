@@ -127,6 +127,7 @@ fn context(b: &mut Builder, client: &Borrowed<'_>, object: &Object, words: &Word
 
         Some(Body::Proposal(doc)) => words.proposer(b, doc.key.proposer),
         Some(Body::Note { document, .. }) => b.text(Run::Plain, document.description.bytes()),
+        Some(Body::Words(document)) => words.text(b, JigPhrase::TaskPage, &[Hole::Number(document.task)]),
         None => words.status(b, JigPhrase::LoadingObject, &[]),
     }
 }
@@ -163,6 +164,7 @@ fn action(
                     | Body::Ended(_)
                     | Body::Chip(_)
                     | Body::Escalation(_)
+                    | Body::Words(_)
                     | Body::Question(_)
                     | Body::PersonTask(_)
                     | Body::Result(_)
@@ -202,6 +204,7 @@ fn action(
                 Some(
                     Body::Task(_)
                     | Body::Ended(_)
+                    | Body::Words(_)
                     | Body::Chip(_)
                     | Body::Proposal(_)
                     | Body::Escalation(_)
@@ -241,6 +244,7 @@ fn action(
                 ObjectKey::Proposal(_)
                 | ObjectKey::Escalation(_)
                 | ObjectKey::PersonTask(_)
+                | ObjectKey::Words { .. }
                 | ObjectKey::Question { .. }
                 | ObjectKey::Result(_)
                 | ObjectKey::Note { .. } => {}
@@ -329,6 +333,7 @@ fn held(object: &Object) -> bool {
             Body::Ended(_)
             | Body::Chip(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -363,6 +368,7 @@ fn release_object(b: &mut Builder, object: &Object, words: &Words, bindings: &mu
             Body::Ended(_)
             | Body::Chip(_)
             | Body::Proposal(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)
@@ -441,6 +447,7 @@ fn delegates(
             | Body::Chip(_)
             | Body::Proposal(_)
             | Body::Escalation(_)
+            | Body::Words(_)
             | Body::Question(_)
             | Body::PersonTask(_)
             | Body::Result(_)

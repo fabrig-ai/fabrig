@@ -64,6 +64,7 @@ pub fn facts(b: &mut Builder, kind: &Kind, words: &Words, text_limit: u32) {
                     SeenThrough::Results { through } => {
                         words.text(b, JigPhrase::ResultsThrough, &[Hole::Number(*through)]);
                     }
+                    SeenThrough::Words { .. } => words.text(b, JigPhrase::InboxWords, &[]),
                     SeenThrough::Conversation { task: chat, through } => {
                         words.text(b, JigPhrase::RepliesThrough, &[Hole::Number(*chat), Hole::Number(*through)]);
                     }
@@ -87,6 +88,7 @@ fn object_words(b: &mut Builder, object: ObjectKey, words: &Words) {
         ObjectKey::Task(task) | ObjectKey::Escalation(task) | ObjectKey::PersonTask(task) | ObjectKey::Result(task) => {
             words.text(b, JigPhrase::TaskPage, &[Hole::Number(task)]);
         }
+        ObjectKey::Words { task, .. } => words.text(b, JigPhrase::TaskPage, &[Hole::Number(task)]),
         ObjectKey::Question { task, message } => {
             words.text(b, JigPhrase::RepliesThrough, &[Hole::Number(task), Hole::Number(message)]);
         }

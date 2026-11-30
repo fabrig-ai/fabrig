@@ -213,6 +213,7 @@ pub fn message(number: u64) -> jig_domain_fleet::Message {
         at: skein_lib::Wall::EPOCH,
         hits: 1,
         eligible: true,
+        passed: None,
     }
 }
 
