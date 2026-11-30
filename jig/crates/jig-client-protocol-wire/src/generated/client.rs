@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xd9, 0xbb, 0xa5, 0x5f, 0x3f, 0x71, 0x5b, 0xd0, 0x23, 0x8e, 0x00, 0x3d, 0xab, 0x35, 0x46, 0xdd, 0xb4, 0x6f, 0xcc,
-    0xff, 0xb4, 0x3f, 0xe3, 0x76, 0x18, 0xd6, 0xcc, 0x19, 0x49, 0xfd, 0xdf, 0xfd,
+    0xdb, 0xa2, 0xaf, 0x53, 0x4c, 0xd4, 0x76, 0xbb, 0x69, 0x65, 0xdc, 0xc6, 0x91, 0xc9, 0x79, 0x6f, 0x58, 0x02, 0xa8,
+    0x5d, 0x89, 0xde, 0xb1, 0x83, 0xf2, 0x8a, 0x78, 0x32, 0x4f, 0x03, 0xbf, 0x8c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -232,6 +232,7 @@ pub struct Limits {
     pub task_dependency_facts: u32,
     pub task_unread: u32,
     pub task_recipe_some: u32,
+    pub task_received: u32,
     pub tasks_rows: u32,
     pub ended_rows_rows: u32,
     pub task_page_live: u32,
@@ -658,6 +659,7 @@ pub const CEILINGS: Limits = Limits {
     task_dependency_facts: 32,
     task_unread: 128,
     task_recipe_some: 32,
+    task_received: 32,
     tasks_rows: 16_777_216,
     ended_rows_rows: 16_777_216,
     task_page_live: 16_777_216,
@@ -1084,6 +1086,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_dependency_facts",
     "task_unread",
     "task_recipe_some",
+    "task_received",
     "tasks_rows",
     "ended_rows_rows",
     "task_page_live",
@@ -1514,6 +1517,7 @@ impl Limits {
             self.task_dependency_facts,
             self.task_unread,
             self.task_recipe_some,
+            self.task_received,
             self.tasks_rows,
             self.ended_rows_rows,
             self.task_page_live,
@@ -1945,6 +1949,7 @@ impl Limits {
             task_dependency_facts: self.task_dependency_facts.min(most),
             task_unread: self.task_unread.min(most),
             task_recipe_some: self.task_recipe_some.min(most),
+            task_received: self.task_received.min(most),
             tasks_rows: self.tasks_rows.min(most),
             ended_rows_rows: self.ended_rows_rows.min(most),
             task_page_live: self.task_page_live.min(most),
@@ -2373,6 +2378,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_DEPENDENCY_FACTS,
     paths::TASK_UNREAD,
     paths::TASK_RECIPE,
+    paths::TASK_RECEIVED,
     paths::TASKS_ROWS,
     paths::ENDED_ROWS_ROWS,
     paths::TASK_PAGE_LIVE,
@@ -4791,6 +4797,8 @@ pub mod paths {
     pub const TASK_WORK: Path = Path::new("Task.work");
     pub const TASK_RECIPE: Path = Path::new("Task.recipe");
     pub const TASK_RECIPES: Path = Path::new("Task.recipes");
+    pub const TASK_RECEIVED: Path = Path::new("Task.received");
+    pub const TASK_RECEIVED_COUNT: Path = Path::new("Task.received_count");
     pub const TASK_TAIL: Path = Path::new("Task (tail)");
     pub const READ_POSITION_TASK: Path = Path::new("ReadPosition.task");
     pub const READ_POSITION_THROUGH: Path = Path::new("ReadPosition.through");
@@ -50108,6 +50116,8 @@ pub struct Task {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<WorkRecipes>,
+    pub received: List<Wait>,
+    pub received_count: u32,
 }
 
 // Record: Task.
@@ -50189,11 +50199,14 @@ impl Task {
         skein_codec::bounds::Node::Option { item: 72 },
         skein_codec::bounds::Node::Named("WorkRecipes"),
         skein_codec::bounds::Node::Option { item: 74 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75] },
+        skein_codec::bounds::Node::Named("Wait"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_received), item: 76, size: size_of::<Wait>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75, 77, 78] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1143;
+    pub const ENCODED_AT_ZERO: u64 = 1151;
 }
 
 impl Record for Task {
@@ -50270,6 +50283,8 @@ impl Record for Task {
         field::write(field::U64, &self.work, limits, out, paths::TASK_WORK)?;
         field::write(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, &self.recipe, limits, out, paths::TASK_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::TASK_RECIPES)?;
+        field::write(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, &self.received, limits, out, paths::TASK_RECEIVED)?;
+        field::write(field::U32, &self.received_count, limits, out, paths::TASK_RECEIVED_COUNT)?;
         Ok(())
     }
 
@@ -50327,6 +50342,8 @@ impl Record for Task {
             work: field::read(field::U64, limits, reader, paths::TASK_WORK)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.task_recipe_some.min(CEILINGS.task_recipe_some) } }, limits, reader, paths::TASK_RECIPE)?,
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECIPES)?,
+            received: field::read(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, limits, reader, paths::TASK_RECEIVED)?,
+            received_count: field::read(field::U32, limits, reader, paths::TASK_RECEIVED_COUNT)?,
         })
     }
 }
@@ -52110,7 +52127,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1147;
+    pub const ENCODED_AT_ZERO: u64 = 1155;
 }
 
 impl Record for Escalation {
@@ -52584,7 +52601,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1148;
+    pub const ENCODED_AT_ZERO: u64 = 1156;
 }
 
 impl Record for Card {
@@ -52678,7 +52695,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1596;
+    pub const ENCODED_AT_ZERO: u64 = 1604;
 }
 
 impl Record for InboxEntry {
@@ -53489,7 +53506,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1243;
+    pub const ENCODED_AT_ZERO: u64 = 1251;
 }
 
 impl Record for EndedValueTask {
@@ -54529,7 +54546,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1255;
+    pub const ENCODED_AT_ZERO: u64 = 1263;
 }
 
 impl Record for EndedValueEscalation {
@@ -54707,7 +54724,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1256;
+    pub const ENCODED_AT_ZERO: u64 = 1264;
 }
 
 impl Record for EndedValue {
@@ -54778,7 +54795,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1293;
+    pub const ENCODED_AT_ZERO: u64 = 1301;
 }
 
 impl Record for Ended {
@@ -74689,7 +74706,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1294;
+    pub const ENCODED_AT_ZERO: u64 = 1302;
 }
 
 impl Record for ReadValue {
@@ -74813,7 +74830,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1144;
+    pub const ENCODED_AT_ZERO: u64 = 1152;
 }
 
 impl Record for DeliveryValue {
@@ -76530,6 +76547,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_dependency_facts,
     CEILINGS.task_unread,
     CEILINGS.task_recipe_some,
+    CEILINGS.task_received,
     CEILINGS.tasks_rows,
     CEILINGS.ended_rows_rows,
     CEILINGS.task_page_live,

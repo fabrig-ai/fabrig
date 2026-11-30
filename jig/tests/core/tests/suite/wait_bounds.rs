@@ -679,7 +679,15 @@ struct QuestionTree {
 }
 
 fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
-    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    question_tree_with_inbox_room(seed, cap, None)
+}
+
+fn question_tree_with_inbox_room(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>) -> QuestionTree {
+    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    if let Some((messages, bytes)) = inbox {
+        limits.core.tasks.inbox_messages = messages;
+        limits.core.tasks.inbox_bytes = bytes;
+    }
     let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(
         &creating,
@@ -1035,6 +1043,116 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
         wait.object,
         core::WaitObject::Question { .. } | core::WaitObject::Entry { kind: people::EntryKind::Question { .. }, .. }
     )));
+}
+
+pub(super) fn question_document(world: &World, task: u64, lines: u32) -> core::documents::Task {
+    let mut limits = world.env().limits.core;
+    limits.documents.lines = lines;
+    core::documents::task_from_row(
+        world.domain.core(),
+        &limits,
+        QUESTION_PERSON,
+        live_row(world, task),
+        world.wall_time(),
+    )
+    .expect("visible task document")
+}
+
+pub(super) struct ReceivedQuestions {
+    pub(super) world: World,
+    pub(super) holder: (u64, u64),
+    asker: u64,
+    question: u64,
+    passed_asker: u64,
+    former: u64,
+    before: core::documents::Task,
+}
+
+pub(super) fn received_questions_world() -> ReceivedQuestions {
+    // A second child reserves room for its result and its question, in addition to the relay.
+    let mut passed = question_tree_with_inbox_room(17246, None, Some((10, 2048)));
+    let holder = passed.covering;
+    let former = passed.first.0;
+    let run = run_for(&passed.world, passed.asker);
+    jig_core_world::stories::per_wake::park_on_wakes(&mut passed.world, run, None);
+    let mut child = member(&passed.world, tasks::Executor::Agent { charter: 1 }, b"Ask the holder directly");
+    child.authority.delegation.tasks = 0;
+    child.authority.delegation.depth = 0;
+    let asker = delegate(&mut passed.world, holder, 2, child);
+    let run = run_for(&passed.world, asker);
+    let at = plus(T, 60);
+    fire_at(&mut passed.world, at);
+    question_call(&mut passed.world, holder, asker, tasks::MessageKind::Question, QUESTION_TEXT, 3);
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = passed.world.answers.last() else {
+        panic!("holder's question to its delegate refused: {:?}", passed.world.answers.last());
+    };
+    let until = tasks::DeferUntil::Answer { question: *message };
+    let lines = passed.world.env().limits.core.documents.lines;
+    let before = question_document(&passed.world, holder.0, lines);
+    assert_eq!(before.received_count, 0);
+    assert_eq!(question_document(&passed.world, former, lines).received.as_slice(), &[question_wait(&passed)]);
+
+    question_call(&mut passed.world, run, holder.0, tasks::MessageKind::Question, QUESTION_TEXT, 1);
+    let Some((_, _, core::CallPart::Sent { message, deferred: false })) = passed.world.answers.last() else {
+        panic!("delegate's question to its requester refused: {:?}", passed.world.answers.last());
+    };
+    let question = *message;
+    let passed_asker = passed.asker;
+    let passed_question = passed.question;
+    let mut direct = QuestionTree { world: passed.world, covering: holder, first: holder, asker, question };
+    assert_eq!(defer_call(&mut direct, holder, until, 4), core::CallPart::Sent { message: question, deferred: true });
+    assert_eq!(
+        question_wait(&direct).deferral,
+        Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at })
+    );
+    fire_at(&mut direct.world, plus(T, QUESTION_SPAN));
+    let offer = live_row(&direct.world, passed_asker).questions[0].offer.as_ref().expect("passed at its bound");
+    assert_eq!(offer.holder, tasks::EscalationHolder::Task(holder.0));
+    assert!(offer.holding.is_none(), "the new holder had not seen or deferred it");
+    assert!(passed_question < question, "arrival order differs from question number order");
+    ReceivedQuestions { world: direct.world, holder, asker, question, passed_asker, former, before }
+}
+
+#[test]
+fn a_task_lists_only_current_received_waits_apart_from_its_own() {
+    let ReceivedQuestions { mut world, holder, asker, question, passed_asker, former, before } =
+        received_questions_world();
+    let lines = world.env().limits.core.documents.lines;
+    let document = question_document(&world, holder.0, lines);
+    let direct = question_document(&world, asker, lines);
+    let passed = question_document(&world, passed_asker, lines);
+    assert_eq!(document.received_count, 2);
+    assert_eq!(
+        document.received.as_slice(),
+        &[direct.waits.get(0).unwrap().clone(), passed.waits.get(0).unwrap().clone()]
+    );
+    assert!(document.received.get(0).unwrap().hears.is_some(), "the asker's route is part of its wait");
+    assert!(document.received.get(0).unwrap().deferral.is_some());
+    assert_eq!(document.received.get(1).unwrap().deferral, None);
+    assert_eq!(document.waits, before.waits);
+    assert_eq!(document.wait_count, before.wait_count);
+    assert_eq!(document.wait, before.wait);
+    assert_eq!(document.nearest, before.nearest);
+    assert_eq!(document.waits_on, before.waits_on);
+    assert_eq!(question_document(&world, former, lines).received_count, 0, "the former holder lost the question");
+    assert_eq!(direct.received_count, 0, "a question from a requester is no wait of its own");
+    assert!(direct.received.is_empty());
+
+    question_call(&mut world, holder, asker, tasks::MessageKind::Answer { question }, ANSWER_TEXT, 5);
+    let after = question_document(&world, holder.0, lines);
+    assert_eq!(after.received_count, 1);
+    assert_eq!(after.received.as_slice(), &[passed.waits.get(0).unwrap().clone()]);
+    world.broken();
+}
+
+#[test]
+fn a_task_lists_only_the_oldest_received_waits_that_fit_its_lines() {
+    let ReceivedQuestions { mut world, holder, asker, .. } = received_questions_world();
+    let document = question_document(&world, holder.0, 1);
+    let oldest = question_document(&world, asker, 1);
+    assert_eq!(document.received_count, 2);
+    assert_eq!(document.received.as_slice(), oldest.waits.as_slice());
+    world.broken();
 }
 
 #[test]

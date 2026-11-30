@@ -380,6 +380,7 @@ fn task_with_lineage(
     let acts = super::offers::task(core, limits, party, row, decision)?;
     let authority = authority(limits, &crate::translate::tasks_authority(&row.authority))?;
     let projection = crate::runs::waits::read(core, limits, row);
+    let (received, received_count) = crate::runs::waits::received(core, limits, number);
     Ok(Task {
         work: row.work,
         recipe: row.recipe.clone(),
@@ -414,6 +415,8 @@ fn task_with_lineage(
         nearest: projection.waits.nearest,
         waits: projection.waits.own,
         wait_count: projection.waits.count,
+        received,
+        received_count,
         label: row.label,
         flags: row.flags,
         last_activity: row.last_activity,

@@ -1282,6 +1282,8 @@ fn task_document(task: u64, project: u32) -> c::Task {
         nearest: None,
         waits: List::with_capacity(0),
         wait_count: 0,
+        received: List::with_capacity(0),
+        received_count: 0,
         chip: chip(task, project),
         goal: None,
         priority: None,

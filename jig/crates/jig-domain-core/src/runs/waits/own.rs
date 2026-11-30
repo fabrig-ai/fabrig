@@ -377,6 +377,33 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
     })
 }
 
+/// The holder's received questions, as the askers' own waits (jig/docs/design/domain/engine/waits.md, 4).
+pub(crate) fn received(core: &Core, limits: &Limits, holder: u64) -> (List<Wait>, u32) {
+    let mut records = Records::new();
+    for question in &core.tasks.held_questions(holder) {
+        let row = core.tasks.task(question.asker).expect("held question retains its asker");
+        if !crate::inbox::questions_live(&row.phase) {
+            continue;
+        }
+        for credit in &row.questions {
+            if credit.number == question.number {
+                if let Some(wait) = task_question(core, limits, row, credit) {
+                    records.insert(wait);
+                }
+                break;
+            }
+        }
+    }
+    let count = u32::try_from(records.len()).expect("bounded received questions");
+    let mut lines = List::with_capacity(limits.documents.lines);
+    for mut wait in records.into_values().take(skein_lib::usize_of(limits.documents.lines)) {
+        let row = core.tasks.task(wait.task).expect("wait retains its asker");
+        wait.hears = wait_holder(core, limits, row, None);
+        lines.push(wait).expect("document received lines");
+    }
+    (lines, count)
+}
+
 /// The same clock used by the asker's wait records and alarms.
 pub(super) fn task_question(
     core: &Core,
