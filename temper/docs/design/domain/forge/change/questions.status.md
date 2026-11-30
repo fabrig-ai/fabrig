@@ -13,6 +13,9 @@
   answers its requester's words with the fallback feedback whatever its
   producer, and keeps no words to pass on its record [in flight: change
   3544].
+- **Not yet:** 1, *Passed up*: the stock goal's words don't ask it to
+  defer a change's question it can't answer yet [in flight: change
+  27865].
 - **Not yet:** 1, *Its answers, kept for later work*, *Its amendments,
   kept for later work* and *What every delegate is told*: answers keep
   no spec revision and no amendment's reason is kept; a review, repair
