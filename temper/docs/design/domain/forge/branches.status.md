@@ -102,7 +102,4 @@ a change's merge job from the engine through its worker to the fake forge
   again. The design has its runs push Markdown straight to g as its design
   writers, recorded as g's own, and drops the `"run"` change.
 
-- **Not yet:** 1, *Held by its goal for its whole life*: a way's branch into its parent's made at that branch's tip [in flight: change 24748]
-- **Not yet:** 1, *Named by the goal's template*: a milestone's own branch [in flight: change 24760]
-- **Not yet:** 1, *Landed whole*: temper's catch-ups after each landing for a branch whose way asks them [in flight: change 24758]
 
