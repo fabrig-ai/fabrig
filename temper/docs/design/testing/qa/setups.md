@@ -22,6 +22,9 @@ and adds to them is `places.md`.
   account, its scripts a review's approving verdict, so that a ctl
   case's change lands by the project's stock rule; it walks in a ctl
   session.
+- **A chat's offer landed** (section 2): `chat-landed`, by ctl alone on
+  the box's generated scripts, a chat in its own copy writing a file and
+  delivering it, and its person's accept landing it.
 - **The TUI's** (section 3): the TUI's journeys start from
   `project-landing`, which serves their starting screens; `tui-chat`
   adds a chat asked and answered from the TUI's launchpad.
@@ -122,6 +125,42 @@ and adds to them is `places.md`.
   review approving: a branch a case's `forge push` makes and
   `ctl change open` opens (`../../draft/archive/mechanical-changes.md`), and any
   change the person funds whose only model turns are its review's.
+- **`chat-landed`, a chat's offer landed** (QA gaps 65 and 71, the
+  request of 2026-11-30): from `hello-made`'s Hello on a fresh box, by
+  ctl alone, its chain holding no `scripts.json`, so that the box's
+  generated scripts answer, strict, their copy chat among them
+  (`../../protocol/setup/box-backends.md`, 1). Its `recipe`, whole:
+
+  ```text
+  recipe 1
+  after "hello-made"
+  ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello
+  ctl forge list --until made:1
+  ctl account add-key 1 {model.key} --key qa-model
+  ctl account list --until usable
+  ctl way list --project Hello
+  ctl chat start --project Hello --as-allowed --key qa-copy-chat "Add a copy note to hello."
+  ctl task show 1 --until replied --timeout 300
+  ctl task accept 1 1 --as-allowed --key qa-copy-accept
+  check
+  ctl change show 2 --until landed --timeout 900
+  ctl landing history --project Hello --change 2
+  ctl task show 1
+  ```
+
+  Task 1 is the chat, started with no `--template`, so it holds a copy
+  of `work/hello` (`../../domain/copies/README.md`, 2). Its first turn
+  writes `notes/copy.txt` and delivers it, offer 1, for the stock `land`;
+  `task accept` opens change 2, the person's, from that offer's commit,
+  and it lands into `main` after CI, with no review
+  (`../../domain/copies/offers.md`, 3). Its check waits for that
+  landing, reads it, and reads the chat's copy, its offer landed. Its
+  README says the state and the ctl groups it serves: `chat`, `task`,
+  `change` and `landing`.
+- **A pair is this chat:** "Pair" names no way
+  (`../../draft/one-door.md`, 7), and a chat in its own copy is what a
+  pair was, so `chat-landed` walks both gaps' path, a pair's and a
+  chat's.
 
 ## 3. The TUI's
 
@@ -401,7 +440,12 @@ walk from a fresh box is a ctl session given its steps and then its
 check, with no `web reload "/"` and no `tui stop`, its `{model.key}`
 resolved from the box's line and kept as written; its `scripts.json`
 reads in the box's `--scripts` form and its one script is B0's twin's
-review but for the verdict's text. `turn-landing`'s
+review but for the verdict's text. `chat-landed` reads and hashes as a
+box's chain after `hello-made`, holding no `web` and no `tui` line and
+no `scripts.json`, its `recipe` the one section 2 gives, byte for byte,
+and its walk a ctl session of its steps and then its check; the copy
+chat it starts is its scripts' (`../../protocol/setup/box-backends.md`,
+1), which the one-process world plays to the landing. `turn-landing`'s
 `config/` holds its five documents, each rendered with a place's names
 (`deployment.md`, 2), `{place.bundle}` among them, refusing none and
 parsing as its JSON shape, its engine's `application.clients.bundle`
@@ -440,6 +484,7 @@ box generates for its fake model, or a B0 or B1 rung walked on a box (`../../../
 | `project-landing` | the first-run root checked by its `welcome` parent; its model is a fake key added through ctl | the box's |
 | `chat-draft` | the box's generated scripts, which answer its chat and write its draft, after `project-landing` | the box's |
 | `tui-chat` | the box's generated scripts, which answer its chat, after `project-landing` | the box's |
+| `chat-landed` | the box's generated scripts, whose copy chat writes and delivers, after `hello-made` | the box's |
 | `widget` | `project-landing`'s chain | the box's |
 | `b0-plan`, `b0-landed` | B0's rung on a box, after `widget` | the box's |
 | `b1-plan`, `b1-landed` | B1's rung on a box, after `widget` | the box's |
