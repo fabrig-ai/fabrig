@@ -486,6 +486,7 @@ record ProjectGates by hand
 record ProjectWays = d::settings::ProjectWays
 record ReachKindOf stands for kind
 enum ClassSubject = temper_protocol_reaches::Subject { kind tuple, set tuple }
+enum ClassAct = temper_protocol_reaches::Act
 record ClassItem = temper_protocol_reaches::Item
 record PathSet = temper_protocol_reaches::PathSet { patterns slice }
 record ProjectClasses by hand
@@ -697,6 +698,7 @@ record FindingSignature by hand
 record VerdictFiling = d::VerdictFiling
 record TierRow by hand
 record Finding by hand
+record Escalation = d::Escalation { findings slice }
 record Device by hand
 record WrittenPush
 record WrittenCreate

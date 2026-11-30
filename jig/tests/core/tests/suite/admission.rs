@@ -106,7 +106,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
     driver.manual = true;
     driver.commits.clear();
     driver.released.clear();
-    driver.offer(root::Event::CoreForTest(core::Event::run_act(
+    driver.offer(root::Event::Engine(jig_core_kit::fixtures::run_act(
         core::CallKey { task: source, attempt, completion: 1, position: 0 },
         skein_lib::ReplyTo::new(Token::new(990)),
         1,
@@ -258,7 +258,7 @@ fn watched_owner(seed: u64) -> World {
         window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
     });
     driver.drain();
-    driver.offer(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
+    driver.offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
     driver.drain();
     driver
 }
@@ -269,11 +269,11 @@ fn check_settlement_and_drift(driver: &mut World, rest: root::Event) {
     assert_eq!(facts(driver), [OLD_STATE], "refreshed document waits for preceding durability");
     driver.drain();
     assert_eq!(facts(driver), [OLD_STATE, CHANGED_STATE], "the admitted fact refreshes its watched subject");
-    assert!(driver.domain.escalation(1, task).is_none(), "drift waits with the new work");
+    assert!(super::visible_escalation(&driver.domain, 1, task).is_none(), "drift waits with the new work");
     driver.offer(rest);
     driver.drain();
     assert_eq!(
-        driver.domain.escalation(1, task).expect("the changed resource holds its owner").why,
+        super::visible_escalation(&driver.domain, 1, task).expect("the changed resource holds its owner").why,
         tasks::Hold::Drift
     );
     assert_eq!(

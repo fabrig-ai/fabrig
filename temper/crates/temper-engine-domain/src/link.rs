@@ -6,7 +6,7 @@ use crate::route::forge_route::job_history;
 use alloc::boxed::Box;
 use jig_domain_contract::Connector;
 use jig_domain_core as core;
-use jig_domain_core::engine::{In, host as port};
+use jig_domain_core::engine::host as port;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
@@ -73,7 +73,7 @@ pub(crate) fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, 
     Some(u64::from(name.repository))
 }
 
-pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
+pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::Event {
     let up = match link {
         Link::Mismatch => port::In::Mismatch,
         Link::Hello { worker, hello } => port::In::Hello { worker, hello },
@@ -94,10 +94,10 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> In {
             port::In::Ended(ended)
         }
     };
-    In::Host(port::Channel(channel), up)
+    core::Event::Host(port::Channel(channel), up)
 }
 
-pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down) {
+pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, channel: port::Channel, down: port::Down) {
     match down {
         // A call waiting at the watermark may reach the engine only after
         // its run's terminal. The worker no longer expects a reply then.
@@ -110,7 +110,7 @@ pub(crate) fn now(domain: &mut Domain, channel: port::Channel, down: port::Down)
         | port::Down::TurnBusy { .. }
         | port::Down::PartBusy { .. }
         | port::Down::Refuse { .. }) => {
-            let delivery = delivery(domain, channel, down);
+            let delivery = delivery(domain, env, channel, down);
             assert!(
                 crate::domain::now(domain, crate::boundary::delivery_output(delivery)),
                 "host delivery door reserved"
@@ -227,13 +227,14 @@ fn review_failure(failure: &host::RunFailure) -> Option<&'static [u8]> {
 /// Translate the engine's deliveries through temper's workspace and tool rendering.
 pub(crate) fn delivery(
     domain: &mut Domain,
+    env: &skein_lib::Env<crate::Limits>,
     port::Channel(channel): port::Channel,
     down: port::Down,
 ) -> crate::Delivery {
     match down {
         port::Down::Assign(value) => {
             let assignment = assignment(domain, *value);
-            crate::route::forge_route::subscribe_documents(domain, &assignment);
+            crate::route::forge_route::subscribe_documents(domain, env, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,
                 assignment.task,

@@ -96,8 +96,10 @@ done or failed, which its requester's cancel alone ends
 
 **Nothing left to await.** After the ordinary unread-message wake rules,
 a result-ended agent task that parks still idle is due again if it is not
-kept, owes no requester question, has no open question, live delegate or
-pending proposal, and has no executor-taken timer or task watch. Topic
+kept, owes no requester question, holds no live question (asked of it
+and open, passed up to it, or deferred: `deferrals.md`, 4), has no live
+delegate or pending proposal, and has no executor-taken timer or task
+watch. Topic
 subscriptions do not count: news is a hint (`messages.md`, 2). The tasks child asks the
 core to number a `NothingAwaited` notice whose words are: "Nothing more
 will come: your delegates have ended and no question waits. Finish with
@@ -113,11 +115,11 @@ failed: whoever its hold reaches decides what follows (`stuck.md`, 5). A task en
 not due by this rule: where it would be, jig makes its closer instead,
 and numbers no notice (11).
 
-**A question left open wakes it again.** After the ordinary
+**A seen question left open is reminded once.** After the ordinary
 unread-message wake rules, an agent task whose run parks idle while a
-question asked of it is still open (`messages.md`, 2) is due again at
-once, `question` among its reasons (`messages.md`, 6), when all of
-these hold:
+question it holds is open, seen and not deferred (`deferrals.md`, 2) is
+judged by the stuck check (`stuck.md`, 4), `question` among the reasons
+of a run it brings (`messages.md`, 6), when all of these hold:
 
 - its wake policy lets a question wake it (`messages.md`, 3);
 - its runs start from a brief, never resuming (../engine/executors-transcripts.md,
@@ -128,31 +130,27 @@ these hold:
 - it is not kept (8).
 
 A question is read in a run, never settled by it: its delivery leaves
-the inbox with the run's committed read (`messages.md`, 2), and this
-rule is what brings it back until it is answered or ends. Its next
-run's brief shows each open question (../engine/briefs.md, 1.2). No
-notice is numbered: the open question is the reason. Whether it wakes
-the task is whether the task is stuck (`stuck.md`, 4), judged in the
-decision that parks it:
+the inbox with the run's committed read (`messages.md`, 2), which makes
+it seen in its holding. Its next run's brief shows each open question
+(../engine/briefs.md, 1.2). Whether it wakes the task is whether the
+task is stuck (`stuck.md`, 4), judged in the decision that parks it:
 
 - **A stuck task,** every wake of which is dead or which has none, is
-  woken at each such park. Each consumes a run try, retained across
-  these wakes as Nothing left to await's are. Past its run tries the
-  task is held, as a task past its tries is (6), for `Failures` of the
-  run's class, its hold's words naming the oldest open question and the
-  chain that leaves it stuck, by task and question, cut to the 128
-  bytes a hold's reason keeps (`REASON_BYTES`; `stuck.md`, 5), so that
-  whoever the hold reaches sees what waits. A task held so is not
-  failed: its delegates go on, and a release counts its tries again from
-  it.
+  woken once in each holding of each such question, with its reminder
+  (`stuck.md`, 5; `deferrals.md`, 5): no try spent, and after the once
+  nothing more of that question's until its bound passes it up
+  (`messages.md`, 2) or something else wakes the task.
 - **A task with a live wake,** a timer, an entry waiting at a party, or
   a task that can still move without its answer (`stuck.md`, 2 and 3),
   stays idle, spending no try, until that wake comes. It is judged again
   when a task its walk visited changes (`stuck.md`, 6), so a watch that
-  turns dead wakes it then. A goal that means to answer once a change
-  lands costs no run until then: a watch that can still bring the answer
-  leaves the task alone (`temper/docs/design/draft/bounded-waits.md`,
-  5.2).
+  turns dead brings the reminder then. A goal that means to answer once
+  a change lands costs no run until then: a watch that can still bring
+  the answer leaves the task alone, and a deferral until the change's
+  end names it (`deferrals.md`, 3).
+- **A deferred question** wakes nothing until its deferral is met or
+  dies (`deferrals.md`, 4). An unseen one keeps the unread-message rules
+  above.
 
 **Words left unrecorded wake it once.** After the ordinary
 unread-message wake rules and the question rule above, a task that keeps

@@ -1,9 +1,17 @@
 //! Settings fits and the release revision belong to the start (jig/docs/design/domain/engine/restart.md, jig/docs/design/domain/engine/settings-store.md, 1).
-use crate::{Core, Limits, Request, settings, start::Failure};
+use crate::{Core, Limits, Output, settings, start::Failure};
 use skein_lib::{Env, Queue};
 
 impl Core {
-    pub(super) fn start_application_seed(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
+    pub(super) fn start_charter_room(&self) -> Option<Failure> {
+        let room = self.charter_room.as_ref()?;
+        match room.current(&self.current) {
+            Ok(()) => None,
+            Err(failure) => Some(failure.restore_failure()),
+        }
+    }
+
+    pub(super) fn start_application_seed(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Option<Failure> {
         if self.application_first_start() {
             super::first::start_seed(self, env, out);
             self.start_collect_failure();
@@ -11,7 +19,7 @@ impl Core {
         self.start_failure()
     }
 
-    pub(crate) fn start_settings_finish(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
+    pub(crate) fn start_settings_finish(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> Option<Failure> {
         let _finished = self.finish_restored_settings(env, out);
         self.start_collect_failure();
         self.start_failure()
@@ -21,7 +29,7 @@ impl Core {
         &mut self,
         env: &Env<Limits>,
         before_link: u32,
-        out: &mut Queue<Request>,
+        out: &mut Queue<Output>,
     ) -> Option<Failure> {
         // Leave the deployment header and one brought policy per project out of history's pruning room.
         let room = settings::writes_bound(&env.limits)

@@ -488,9 +488,32 @@ impl Story {
         self.engine.offered.values().sum()
     }
     pub fn set_roles(&mut self, project: u32, holdings: Box<[jig_domain_people::Holding]>) {
-        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
-            jig_domain_people::Event::Roles { project, holdings },
-        )));
+        use jig_domain_contract::{ops, requests::ApplicationScope};
+        use jig_domain_core as core;
+        use jig_domain_people as people;
+        let world = &mut self.engine.driver.world;
+        let (now, wall) = world.clocks();
+        let sign_in = world
+            .store
+            .rows
+            .values()
+            .find_map(|record| match record {
+                jig_test_domain::Record::Core(core::Record::People(people::Stored::SignIn {
+                    number, person, ..
+                })) if *person == fixtures::FIRST_OWNER
+                    && world.domain.engine().core().people.person(*number, now, wall) == Some(*person) =>
+                {
+                    Some(*number)
+                }
+                _ => None,
+            })
+            .expect("the project owner is signed in");
+        jig_core_kit::fixtures::ask_as(
+            world,
+            sign_in,
+            241,
+            people::PartyIntent::one(ApplicationScope::Project(project), ops::Op::SetRoles { holdings }),
+        );
     }
     pub fn refuse_next_save(&mut self) {
         self.front.refuse_save = true;
@@ -537,16 +560,16 @@ impl Story {
         story.grant_deployment_role();
         story
     }
+
     fn grant_deployment_role(&mut self) {
-        self.engine.driver.world.send(jig_test_domain::Event::CoreForTest(jig_domain_core::Event::People(
-            jig_domain_people::Event::Roles {
-                project: DEPLOYMENT,
-                holdings: Box::new([jig_domain_people::Holding {
-                    person: fixtures::FIRST_OWNER,
-                    role: jig_domain_people::Role::Owner,
-                }]),
-            },
-        )));
+        use jig_domain_people as people;
+        use jig_test_domain::test_support;
+        // No owner can authorize the first deployment roster. Drive its
+        // durable write and invalidation through the test root's journal.
+        self.engine.driver.world.send(test_support::drive(test_support::people_input(people::Event::Roles {
+            project: DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: fixtures::FIRST_OWNER, role: people::Role::Owner }]),
+        })));
     }
     pub fn restart_serving(&mut self, served: List<jig_protocol_engine_clients::Served>) {
         self.restart_engine(Duration::ZERO);

@@ -88,6 +88,9 @@ impl World {
     fn observe_durable(&mut self, before: u64) -> Result<(), String> {
         self.observer.durable(self.wall, &self.store)?;
         if self.store.applied != before {
+            if let Some(wakes) = &mut self.holding_wakes {
+                wakes.committed(&self.store);
+            }
             self.check_durable()?;
         }
         Ok(())
@@ -145,7 +148,7 @@ impl World {
     }
 }
 fn sign_in(reply: Token) -> root::Event {
-    root::Event::Engine(core::engine::In::Party(core::engine::party::In::SignIn {
+    root::Event::Engine(core::Event::Party(core::engine::party::In::SignIn {
         until: None,
         held: None,
         reply_to: ReplyTo::new(reply),

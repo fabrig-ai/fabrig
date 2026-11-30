@@ -184,6 +184,13 @@ fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     if !detail.body.ends_with(b"\n") {
         out.put(b"\n");
     }
+    if !detail.outlook.is_empty() {
+        out.put(b"\n");
+        out.put(&detail.outlook);
+        if !detail.outlook.ends_with(b"\n") {
+            out.put(b"\n");
+        }
+    }
 }
 fn strength(value: &w::BlameStrength) -> &'static [u8] {
     match value {
@@ -311,14 +318,19 @@ fn act_word(act: &Act) -> &'static [u8] {
         Act::Backlog => b"backlog",
         Act::Drop => b"dropped",
         Act::Repair(_) => b"repaired",
+        Act::Escalate(_) => b"escalated",
         Act::Blame(_) => b"blamed",
         Act::List | Act::Show => unreachable!("act result"),
     }
 }
-fn acted_text(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, out: &mut Text) {
-    if let Act::Repair(more) = &pending.act {
-        out.put(b"repair goal ");
-        out.number(goal.expect("repair answer has its goal"));
+fn acted_text(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, out: &mut Text) {
+    if let Act::Repair(more) | Act::Escalate(more) = &pending.act {
+        if let Act::Escalate(_) = &pending.act {
+            out.put(b"escalation ");
+        } else {
+            out.put(b"repair goal ");
+        }
+        out.number(task.expect("checked triage answer has its task"));
         out.put(b" made for ");
         reference(pending.project, pending.number, out);
         for number in more {
@@ -348,11 +360,14 @@ fn acted_text(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, ou
     }
     out.put(b"\n");
 }
-pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, limits: &Limits) -> jig::Printed {
-    if let Act::Repair(_) = &pending.act
-        && goal.is_none()
-    {
-        return jig::render::failure(b"repair answer has no goal", pending.json, 1);
+pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, limits: &Limits) -> jig::Printed {
+    if task.is_none() {
+        if let Act::Repair(_) = &pending.act {
+            return jig::render::failure(b"repair answer has no goal", pending.json, 1);
+        }
+        if let Act::Escalate(_) = &pending.act {
+            return jig::render::failure(b"escalation answer has no task", pending.json, 1);
+        }
     }
     if pending.json {
         let bounds = skein_json::writer::Limits {
@@ -360,16 +375,16 @@ pub(super) fn acted(pending: &Pending, held: Option<&w::Holder>, goal: Option<u6
             length: u32::try_from(limits.tools.result_bytes).expect("output bound"),
         };
         let mut measure = Encoder::measure(&bounds);
-        acted_json(pending, held, goal, &mut measure);
+        acted_json(pending, held, task, &mut measure);
         let Ok(size) = measure.measured() else { return jig::render::failure(b"result limit", true, 1) };
         let mut out = Encoder::write(size, &bounds);
-        acted_json(pending, held, goal, &mut out);
+        acted_json(pending, held, task, &mut out);
         success(out.finish())
     } else {
         let mut measure = Text::measure();
-        acted_text(pending, held, goal, &mut measure);
+        acted_text(pending, held, task, &mut measure);
         let mut out = Text::writing_exact(measure);
-        acted_text(pending, held, goal, &mut out);
+        acted_text(pending, held, task, &mut out);
         success(out.finish())
     }
 }
@@ -549,6 +564,12 @@ fn show_json(project: u32, detail: &w::FindingDetail, out: &mut Encoder) {
     blame_json(detail.blame.as_ref(), out);
     out.key(b"body");
     out.string(&detail.body);
+    out.key(b"outlook");
+    if detail.outlook.is_empty() {
+        out.null();
+    } else {
+        out.string(&detail.outlook);
+    }
     out.key(b"filer");
     out.object_start();
     match &detail.filer {
@@ -571,7 +592,7 @@ fn hex_byte(byte: u8) -> [u8; 2] {
         *digits.get(usize::from(byte & 15)).expect("hex nibble"),
     ]
 }
-fn acted_json(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, out: &mut Encoder) {
+fn acted_json(pending: &Pending, held: Option<&w::Holder>, task: Option<u64>, out: &mut Encoder) {
     out.object_start();
     out.key(b"act");
     out.string(act_word(&pending.act));
@@ -580,9 +601,13 @@ fn acted_json(pending: &Pending, held: Option<&w::Holder>, goal: Option<u64>, ou
     out.key(b"number");
     out.unsigned(u64::from(pending.number));
     match &pending.act {
-        Act::Repair(more) => {
-            out.key(b"goal");
-            out.unsigned(goal.expect("repair answer has its goal"));
+        Act::Repair(more) | Act::Escalate(more) => {
+            if let Act::Escalate(_) = &pending.act {
+                out.key(b"escalation");
+            } else {
+                out.key(b"goal");
+            }
+            out.unsigned(task.expect("checked triage answer has its task"));
             out.key(b"more");
             out.array_start();
             for number in more {

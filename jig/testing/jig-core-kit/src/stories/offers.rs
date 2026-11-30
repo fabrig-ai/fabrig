@@ -60,7 +60,7 @@ pub fn world_with_policy(
     role: Option<people::Role>,
     edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
 ) -> World {
-    world_with_policy_and_initial(seed, role, edit, None)
+    world_with_policy_and_initial(seed, role, edit, None, false)
 }
 
 pub fn world_with_policy_and_initial(
@@ -68,8 +68,10 @@ pub fn world_with_policy_and_initial(
     role: Option<people::Role>,
     edit: impl FnOnce(&mut root::Limits, &mut authority::Rules, &mut authority::Policy),
     initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
+    person_answers: bool,
 ) -> World {
     let (mut configuration, mut limits) = fixture(seed, false);
+    configuration.core.person_answers = person_answers;
     if let Some(held) = role {
         limits.core.authority.roles = 2;
         let mut policy = configuration.core.seed_projects[0].policy.policy.clone();
@@ -120,7 +122,7 @@ pub fn world_with_policy_and_initial(
         .find_map(|reply| if let people::Reply::SignedIn { person, .. } = reply { Some(*person) } else { None })
         .expect("signed-in party");
     if let Some(role) = role {
-        world.send(jig_test_domain::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+        world.send(jig_test_domain::Event::Engine(core::Event::Party(core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(6000)),

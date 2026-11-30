@@ -170,10 +170,19 @@ impl Observer {
         self.inner.configure_projects(&config.core);
     }
     pub fn inbound(&mut self, store: &Store, now: u64, event: &mut root::Event) -> Result<(), String> {
-        if let root::Event::CoreForTest(event) = event {
-            self.inner.inbound(|| store_view(store), now, event)?;
-        } else if let root::Event::Engine(jig_domain_core::engine::In::Party(input)) = event {
-            self.inner.inbound_party(|| store_view(store), now, input)?;
+        match event {
+            root::Event::Engine(
+                jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Act { act, carrying, .. })
+                | jig_domain_core::Event::Application(jig_domain_core::engine::application::In::Act {
+                    act,
+                    carrying,
+                    ..
+                }),
+            ) => self.inner.inbound(|| store_view(store), now, act, carrying.as_ref())?,
+            root::Event::Engine(jig_domain_core::Event::Party(input)) => {
+                self.inner.inbound_party(|| store_view(store), now, input)?;
+            }
+            _ => {}
         }
         if let root::Event::Link { link: In::Call(call), .. } = event
             && let Decoded::Act { completion, position, op, .. } = &call.decoded
@@ -555,10 +564,13 @@ mod view_tests {
         let configuration = crate::world::fixture(507, false).0;
         let mut observer = Observer::new(&configuration);
         let store = Store::new(&jig_test_profile::limits(), &configuration.core.settings.models);
-        let mut event = core::Event::People(people::Event::CloseProject { project: 1 });
-        observer.inner.inbound(|| panic!("event reads no row"), 0, &mut event).expect("valid observation");
+        let mut event = jig_domain_core::engine::party::In::Whose {
+            reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
+            sign_in: 1,
+        };
+        observer.inner.inbound_party(|| panic!("event reads no row"), 0, &mut event).expect("valid observation");
 
-        let mut event = core::Event::Act {
+        let mut event = jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: skein_lib::ReplyTo::new(skein_lib::Token::new(1)),
@@ -574,7 +586,7 @@ mod view_tests {
         let views = Cell::new(0);
         observer
             .inner
-            .inbound(
+            .inbound_party(
                 || {
                     views.set(views.get() + 1);
                     store_view(&store)

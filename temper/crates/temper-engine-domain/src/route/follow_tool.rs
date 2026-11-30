@@ -2,7 +2,7 @@
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, decide_call, forge, forge_route, host_route};
 use crate::{FollowCall, FollowToolAnswer};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Duration, Queue, ReplyTo, Token, bytes};
+use skein_lib::{Decimal, Queue, ReplyTo, Token, bytes};
 
 pub(crate) fn call(
     domain: &mut Domain,
@@ -52,7 +52,7 @@ pub(crate) fn call(
     };
     decide_call(
         domain,
-        &env.limits,
+        env,
         decision,
         to,
         key,
@@ -99,45 +99,137 @@ fn act_kept(
     follow: u32,
     act: forge::follows::FollowAct,
 ) -> Result<Option<Box<[u8]>>, ()> {
-    let number = crate::fresh(&mut domain.engine.core_mut().counters, jig_domain_core::Family::Application).ok_or(())?;
-    let token = Token::new(number);
+    domain.follow_tool_calls = domain.follow_tool_calls.checked_add(1).ok_or(())?;
+    let token = Token::new(domain.follow_tool_calls);
     let mut out = Queue::uncapped();
-    // The named call owns retention; the ctl outcome is needed only for this decision.
+    // The named call owns retention; this token only correlates the forge reply.
     forge::step(
         &mut domain.forge,
         &env.with(env.limits.forge),
-        forge::Event::FollowAct {
-            request: token,
-            token,
-            retention: Duration::ZERO,
-            project,
-            follow,
-            act,
-            authorized: true,
-        },
+        forge::Event::FollowAct { request: token, token, retention: None, project, follow, act, authorized: true },
         &mut out,
     );
-    let mut kept = false;
+    let mut answer = Err(());
     let mut remaining = Queue::uncapped();
-    while let Some(output) = out.pop() {
-        if let forge::Request::ApplicationDone { request, .. } = &output
-            && *request == token
-        {
-            kept = true;
-        } else if let forge::Request::ApplicationAgain { request, .. } = &output
-            && *request == token
-        {
+    for _ in 0..out.len() {
+        let output = out.pop().expect("forge output count");
+        if let forge::Request::FollowAnswer { request, refusal } = output {
+            assert_eq!(request, token, "answer to this follow tool act");
+            answer = Ok(refusal);
+        } else if let forge::Request::ApplicationAgain { request, .. } = &output {
+            assert_eq!(*request, token, "admission for this follow tool act");
             // Admission refused before the act; leave this call undecided.
         } else {
             remaining.push(output);
         }
     }
     forge_route::outputs(domain, env, decision, &mut remaining);
-    if !kept {
-        return Err(());
+    answer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::Duration;
+
+    const AFTER: [u8; 32] = [0x22; 32];
+    const FIRST: Token = Token::new(1);
+
+    fn hold() -> forge::FollowAct {
+        forge::FollowAct::Hold { after: AFTER, reason: b"wait for the source".as_slice().into() }
     }
-    let Some(forge::Answered::Follow(refusal)) = domain.forge.application_answer(token) else {
-        unreachable!("follow act answered");
-    };
-    Ok(refusal)
+
+    #[test]
+    fn the_follow_tool_act_does_not_keep_an_application_answer() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        domain.forge.restore_begin(env.wall);
+        let act = hold();
+        let row = forge::FollowRow {
+            project: 1,
+            follow: 1,
+            source: skein_forge::api::Repository { forge: 1, repository: 1 },
+            branch: b"main".as_slice().into(),
+            heard: Some(AFTER),
+            task: None,
+            stopped: None,
+            queue: Box::new([forge::FollowEntry {
+                before: [0; 32],
+                after: AFTER,
+                pull: None,
+                commits: Box::new([]),
+                more_commits: 0,
+                files: None,
+                more_files: 0,
+                change: None,
+                state: forge::FollowState::NotMade,
+                word: false,
+                remake: false,
+            }]),
+            skips: Box::new([]),
+            parity: None,
+            questions: Box::new([]),
+            pending: None,
+        };
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::Restore { record: forge::Stored::Follow(row) },
+            &mut Queue::uncapped(),
+        );
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        assert_eq!(act_kept(&mut domain, &env, &mut decision, 1, 1, act.clone()), Ok(None));
+        assert_eq!(domain.forge.follow_row(1, 1).expect("follow row").pending, Some(act));
+        assert_eq!(domain.follow_tool_calls, FIRST.raw());
+        assert_eq!(domain.forge.application_answer(FIRST), None);
+        let mut out = Queue::uncapped();
+        crate::domain::close(&mut domain, &env, decision, &mut out);
+        crate::domain::send_commit(&mut domain, &mut out);
+        let Some(crate::Request::Store(crate::StoreRequest::Commit { writes, .. })) = out.pop() else {
+            panic!("the accepted follow act writes its row")
+        };
+        let mut follow_saved = false;
+        for write in writes {
+            let crate::Write::Save(crate::Record::Forge { row }) = write else { continue };
+            if let forge::Stored::Follow(_) = *row {
+                follow_saved = true;
+            }
+            if let forge::Stored::Application { .. } = *row {
+                panic!("the tool writes no application answer row");
+            }
+        }
+        assert!(follow_saved);
+    }
+
+    #[test]
+    fn a_ctl_follow_answer_survives_the_tools_same_number() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let mut out = Queue::uncapped();
+        forge::step(
+            &mut domain.forge,
+            &env.with(env.limits.forge),
+            forge::Event::FollowAct {
+                request: FIRST,
+                token: FIRST,
+                retention: Some(Duration::from_secs(60)),
+                project: 1,
+                follow: 1,
+                act: hold(),
+                authorized: false,
+            },
+            &mut out,
+        );
+        let Some(forge::Request::Save { record: forge::Stored::Application { token, outcome, .. }, .. }) = out.pop()
+        else {
+            panic!("ctl saves its answer")
+        };
+        assert_eq!(token, FIRST.raw());
+        let forge::ApplicationOutcome::Follow(Some(ctl_words)) = outcome else { panic!("ctl refusal") };
+        assert!(ctl_words.ends_with(forge::FollowRefusal::NotOwner.words()));
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        let tool_words =
+            act_kept(&mut domain, &env, &mut decision, 1, 1, hold()).unwrap().expect("refused unknown follow");
+        assert_eq!(domain.follow_tool_calls, FIRST.raw());
+        assert!(tool_words.ends_with(forge::FollowRefusal::UnknownFollow.words()));
+        assert_eq!(domain.forge.application_answer(FIRST), Some(forge::Answered::Follow(Some(ctl_words))));
+    }
 }

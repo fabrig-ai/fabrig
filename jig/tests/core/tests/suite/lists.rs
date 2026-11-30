@@ -10,10 +10,10 @@ use jig_core_world::{
 use jig_domain_accounts as accounts;
 use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, documents, reads, settings as s};
-use jig_domain_fleet as fleet;
 use jig_domain_link::{self as link, Hello};
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, ReplyTo, Token, Wall};
 
 const PROVIDER: u32 = 1;
@@ -47,7 +47,7 @@ fn start(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -63,23 +63,25 @@ fn setup() -> (World, u64) {
     (world, signed)
 }
 fn host(world: &mut World) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Hello {
-        worker: 0,
-        channel: CHANNEL,
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::new([]),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(1),
-            slots: 2,
-            workstreams: Box::new([]),
-            hosting: Box::new([]),
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::new([]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(1),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([]),
+            },
         },
-    })));
+    )));
 }
 fn add_key(world: &mut World, signed: u64) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -97,7 +99,7 @@ fn add_key(world: &mut World, signed: u64) {
     })));
 }
 fn again(world: &mut World) {
-    world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Change {
+    world.send(root::Event::Engine(core::Event::Account(accounts::Event::Change {
         request: Token::new(90),
         holder: accounts::Holder::Party(OWNER),
         change: accounts::Change::ReadLists { provider: PROVIDER },
@@ -141,14 +143,14 @@ fn take(world: &mut World) -> Vec<(u64, root::Delivery)> {
 }
 fn watch(world: &mut World, signed: u64) {
     for (watcher, subject) in [(ME, documents::Watched::Frame), (ACCOUNTS, documents::Watched::Accounts)] {
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
             watcher,
             sign_in: signed,
             subject,
             window: documents::Window { rows: 8, after: None },
         })));
         take(world);
-        world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+        world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     }
 }
 
@@ -283,12 +285,12 @@ fn every_list_failure_saves_only_the_attempt() {
 fn a_list_revision_keeps_running_work_on_its_resolution() {
     let (mut world, signed) = setup();
     let task = make(&mut world, signed, 80, None);
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     world.answer_list(listed(&[b"scripted", b"new-model"]));
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(jig_core_world::fixtures::live_row(&world, task).settings.task, 1);
     let new = make(&mut world, signed, 81, Some(63));
-    let next = world.domain.core_mut().charter_of(new);
+    let next = domain_test::core_mut(&mut world.domain).charter_of(new);
     assert!(next.policy.alternatives.iter().any(|model| model.name.as_ref() == b"new-model"));
     assert_eq!(world.assigned.as_ref().expect("list story fixture").run.policy.model.name.as_ref(), b"new-model");
     assert_eq!(jig_core_world::fixtures::live_row(&world, new).settings.task, 2);
@@ -326,13 +328,11 @@ fn a_gone_name_returns_without_becoming_new_again() {
     world.answer_list(listed(&[b"scripted", b"new-model"]));
     let first = entry(&world, NEW).first_read;
     let task = make(&mut world, signed, 80, Some(63));
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     read(&mut world, &[b"scripted"]);
     assert!(entry(&world, NEW).withdrawn);
     assert!(
-        !world
-            .domain
-            .core_mut()
+        !domain_test::core_mut(&mut world.domain)
             .charter(1)
             .expect("list story fixture")
             .policy
@@ -341,7 +341,7 @@ fn a_gone_name_returns_without_becoming_new_again() {
             .any(|model| model.name.as_ref() == b"new-model")
     );
     assert!(!frame(&mut world, signed).projects.as_slice()[0].offer.as_slice().iter().any(|row| row.model == 63));
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(world.assigned.as_ref().expect("held assignment").run.policy.model.name.as_ref(), b"new-model");
     read(&mut world, &[b"scripted", b"new-model"]);
     assert!(!entry(&world, NEW).withdrawn);
@@ -367,7 +367,10 @@ fn a_read_waits_for_a_worker_and_resends_after_loss() {
     assert_eq!(world.domain.accounts().list(ACCOUNT), None);
     host(&mut world);
     let first = world.list_reads.last().expect("list story fixture").read;
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Lost { channel: CHANNEL })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(CHANNEL),
+        jig_domain_core::engine::host::In::Lost,
+    )));
     host(&mut world);
     assert_eq!(world.list_reads.len(), 2);
     assert_eq!(world.list_reads.last().expect("list story fixture").read, first);
@@ -388,7 +391,7 @@ fn a_restart_keeps_both_records_or_neither() {
         assert_eq!(world.domain.accounts().list(ACCOUNT).is_some(), committed);
         let count = world.list_reads.len();
         host(&mut world);
-        world.send(root::Event::Engine(core::engine::In::Account(accounts::Event::Component(
+        world.send(root::Event::Engine(core::Event::Account(accounts::Event::Component(
             accounts::FromComponent::Granted {
                 account: SOURCE,
                 generation: 2,

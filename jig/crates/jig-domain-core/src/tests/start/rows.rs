@@ -89,8 +89,14 @@ fn settled_serials_are_not_record_keys() {
 
 #[test]
 fn stored_parts_ignore_retained_counters_and_current_rules() {
-    let problem =
-        tasks::Problem { task: Some(101), why: tasks::Refusal::Grace, blocked_by: None, recipe: None, capacity: None };
+    let problem = tasks::Problem {
+        task: Some(101),
+        why: tasks::Refusal::Grace,
+        blocked_by: None,
+        recipe: None,
+        capacity: None,
+        deferral: None,
+    };
     let parts = [
         CallPart::SettingsRefused(crate::people::Refusal::Stale { newest: 0 }),
         CallPart::HoldOwner { task: 101, hold: 1, revision: 1, owner: crate::people::HoldOwner::Party { person: 1 } },
@@ -108,7 +114,7 @@ fn stored_parts_ignore_retained_counters_and_current_rules() {
         CallPart::ProposalDecided { proposal: 101, outcome: tasks::ProposalOutcome::Accepted },
         CallPart::EscalationDecided { task: 101, revision: 1, outcome: tasks::EscalationOutcome::Released },
         CallPart::EscalationDecided { task: 1, revision: 0, outcome: tasks::EscalationOutcome::Released },
-        CallPart::Sent { message: 101 },
+        CallPart::Sent { message: 101, deferred: false },
         CallPart::NoteWritten {
             name: 101,
             revision: 1,

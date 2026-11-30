@@ -201,6 +201,11 @@ pub enum ToolKind {
         target: u64,
         question: u64,
     },
+    /// A reference granted only to defer this question at its current holder.
+    DeferQuestion {
+        target: u64,
+        question: u64,
+    },
     /// The message family alone, without a reference to another task.
     MarkRead,
     Control,
@@ -216,7 +221,7 @@ pub enum ToolKind {
     },
     Read,
 }
-/// One due child timer, classed before root admission (programming-model.md, 7.1).
+/// One due engine timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {
     /// Begin preparation for the next eligible due task.
@@ -239,6 +244,8 @@ pub enum Timer {
     Retention,
     /// Effect answers whose absolute wall deadline has passed.
     Answers,
+    /// Resume ready work once no other admitted timer is due.
+    Advance,
 }
 
 #[doc(hidden)]
@@ -301,7 +308,8 @@ impl Timer {
             | Self::Account
             | Self::Retention
             | Self::Resources
-            | Self::Answers => false,
+            | Self::Answers
+            | Self::Advance => false,
         }
     }
 }
@@ -322,7 +330,8 @@ pub fn waits(timer: Timer) -> bool {
         | Timer::Tasks
         | Timer::Fleet
         | Timer::Brief
-        | Timer::Retention => true,
+        | Timer::Retention
+        | Timer::Advance => true,
         Timer::Account | Timer::Resources | Timer::Answers => false,
     }
 }

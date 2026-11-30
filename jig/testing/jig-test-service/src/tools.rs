@@ -1,9 +1,6 @@
 //! Decode attested calls and render their terminals outside the root (protocol/channel/owners.md, 1.3).
 use alloc::boxed::Box;
-use core::engine::{
-    In,
-    host::{self, Hosting},
-};
+use core::engine::host::{self, Hosting};
 use jig_domain_core as core;
 use jig_domain_host::Assignment;
 use jig_domain_host::LinkUp;
@@ -159,7 +156,7 @@ impl Tools {
             answer: core::SettledAnswer::Host { error: rendered.error, body: rendered.text },
         };
         Some(if durable {
-            root::Event::Engine(In::Hosting(Hosting::Rendered { to, key, call }))
+            root::Event::Engine(core::Event::Hosting(Hosting::Rendered { to, key, call }))
         } else {
             root::Event::CallAnswered { to, call }
         })

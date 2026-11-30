@@ -1,6 +1,5 @@
 //! Worker greetings and transcript-tail reads shared by memory and owner-set stories (jig/docs/design/domain/testing.md, 9).
 use crate::world::World;
-use jig_domain_core as core;
 use jig_domain_link::{Hello, Hosting};
 use jig_test_domain as root;
 use skein_lib::{Duration, Token};
@@ -10,20 +9,22 @@ pub fn hello(world: &mut World) {
 }
 
 pub fn hello_hosting(world: &mut World, hosting: Box<[Hosting]>) {
-    world.send(root::Event::CoreForTest(core::Event::Fleet(jig_domain_fleet::Event::Hello {
-        worker: 0,
-        channel: Token::new(7),
-        hello: Hello {
-            fresh: false,
-            reads_usage: true,
-            jobs: Box::default(),
-            bounds: jig_test_profile::fixtures::bounds(),
-            stop_bound: Duration::from_millis(100),
-            slots: 1,
-            workstreams: Box::new([]),
-            hosting,
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Hello {
+            worker: 0,
+            hello: Hello {
+                fresh: false,
+                reads_usage: true,
+                jobs: Box::default(),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 1,
+                workstreams: Box::new([]),
+                hosting,
+            },
         },
-    })));
+    )));
 }
 
 #[must_use]

@@ -76,7 +76,7 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
 
 #[test]
 fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
-    use jig_domain_core::{CharterPart, CoreRecord, ProjectCharter, ProjectCharters, Record, Restore, settings};
+    use jig_domain_core::{CharterPart, CoreRecord, ProjectCharter, ProjectCharters, Record, settings};
     use jig_domain_tasks::Reasons;
     use skein_lib::{Env, Time, Wall};
     use temper_engine_domain_forge_vocabulary::change_way::WayCharter;
@@ -116,7 +116,8 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
         if case == "outer LFs" {
             reviewer.parts[0].instructions = b"\nRead the brief.\n".as_slice().into();
         }
-        let mut core = jig_test_profile::new_core(config, &env.limits).expect("core with reviewer");
+        let mut rows = jig_test_profile::fixtures::seeded_project_rows(&config);
+        let mut engine = jig_test_profile::new_engine(config, &env.limits).expect("engine with reviewer");
         let set = ProjectCharters {
             project: context.project,
             revision: 1,
@@ -129,9 +130,9 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
             }]),
             composed: Box::new([]),
         };
-        let _begin = core.start_begin(false, env.wall);
-        let record = Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set)));
-        assert_eq!(core.restore(&env, record), Restore::Kept, "{case}: set kept");
+        rows.push(Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set))));
+        temper_engine_step_kit::start::start_engine(&mut engine, &env, rows, false);
+        assert!(engine.core().project_charter_set(context.project, 1).is_some(), "{case}: set kept");
         let text = format!(
             r#"into = "base"
 questions = "none"
@@ -148,7 +149,8 @@ scope = "project"
 {extra}
 "#,
         );
-        let way = change::read(&core, &context, text.as_bytes(), None, number).expect("recorded change policy").way;
+        let way =
+            change::read(engine.core(), &context, text.as_bytes(), None, number).expect("recorded change policy").way;
         let expected = if shared {
             WayCharter::Deployment(number)
         } else {

@@ -1,5 +1,6 @@
 //! A run woken by a word that never enters its inbox, a held delegate's escalation,
 //! prepares as current (domain/engine/executors.md).
+use crate::engine::{Peer, Request};
 use crate::tests::*;
 use jig_domain_link::{Form, Scheme};
 
@@ -12,11 +13,11 @@ fn a_held_delegates_escalation_prepares_its_requesters_next_run() {
     let (mut core, limits) = make_tree();
     core.opened = true;
     runs::run_choice::host(&mut core, &limits, Token::new(7), &[b"scripted"]);
-    watch_outputs(&mut core, &limits, Event::Account(accounts::Event::Want));
+    watch_outputs(&mut core, &limits, CoreEvent::Account(accounts::Event::Want));
     watch_outputs(
         &mut core,
         &limits,
-        Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+        CoreEvent::Account(accounts::Event::Component(accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,
@@ -46,8 +47,8 @@ fn a_held_delegates_escalation_prepares_its_requesters_next_run() {
     assert!(core.contexts.contains_key(&REQUESTER));
     let mut notes = false;
     for request in out {
-        if let Request::Held(held) = request
-            && let Held::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = *held
+        if let Output::Port(Request::Held(held)) = request
+            && let Peer::Store(engine_store::Out::Load { range: engine_store::Range::Notes(_), .. }) = held
         {
             notes = true;
         }

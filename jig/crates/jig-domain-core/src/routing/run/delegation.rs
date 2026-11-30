@@ -2,8 +2,8 @@
 //! and numbered connector holdings (`domain/engine/vocabulary.md`, section 1.4 and `domain/engine/executors.md`).
 
 use super::Proposing;
+use crate::engine::Request;
 use crate::routing::{HoldingsNeed, Work, effect::procedure::ProcedureCall};
-use crate::vocabulary::connector_ask;
 use jig_domain_contract::{
     self as contract,
     ops::{Actor, Batch, Op, Why, party},
@@ -11,8 +11,8 @@ use jig_domain_contract::{
 
 use crate::loads::point::Point;
 use crate::{
-    CallHolder, CallKey, CallPart, Core, Delegate, Dependency, Event, HoldingsRefusal, Limits, ProcedureStep, Request,
-    ToolKind,
+    CallHolder, CallKey, CallPart, Core, CoreEvent, Delegate, Dependency, HoldingsRefusal, Limits, Output,
+    ProcedureStep, ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
         run::calls::{call_decision, named_propose, proposal_refused},
@@ -28,14 +28,21 @@ pub(crate) fn delegate_refused(
     key: CallKey,
     task: Option<u64>,
     why: tasks::Refusal,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     call_decision(
         core,
         &mut out,
         to,
         key,
-        CallPart::DelegationRefused(tasks::Problem { task, why, blocked_by: None, recipe: None, capacity: None }),
+        CallPart::DelegationRefused(tasks::Problem {
+            task,
+            why,
+            blocked_by: None,
+            recipe: None,
+            capacity: None,
+            deferral: None,
+        }),
     );
     out
 }
@@ -48,7 +55,7 @@ pub(super) fn delegate(
     to: ReplyTo,
     key: CallKey,
     batch: Box<[Delegate]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let mut out = Queue::uncapped();
     let checked = match core.delegate_preflight(&env.limits, key, &batch, env.wall) {
         Ok(checked) => checked,
@@ -84,7 +91,7 @@ pub(crate) struct DelegateInput {
     pub stubs: List<tasks::Stub>,
 }
 
-fn load_input(core: &mut Core, env: &Env<Limits>, read: DelegateInput) -> Queue<Request> {
+fn load_input(core: &mut Core, env: &Env<Limits>, read: DelegateInput) -> Queue<Output> {
     let mut out = Queue::uncapped();
     assert!(core.pending_calls.get(&read.key) == Some(&CallHolder::DelegateInput), "input load owns {:?}", read.key);
     if core.loads.room(&env.limits) {
@@ -104,7 +111,7 @@ pub(crate) fn input_loaded(
     work: &mut Queue<Work>,
     mut read: DelegateInput,
     row: Option<Box<tasks::TaskRecord>>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.pending_calls.get(&read.key) != Some(&CallHolder::DelegateInput) {
         return Queue::uncapped();
     }
@@ -144,7 +151,7 @@ fn delegate_validated(
     mut batch: Box<[Delegate]>,
     checked: Box<[tasks::Executor]>,
     stubs: Box<[tasks::Stub]>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     assert!(core.pending_calls.get(&key) == Some(&CallHolder::Routed), "delegation holds the routed call {key:?}");
     if let Some(part) = core.authorize_tool(key, ToolKind::Delegate) {
         let mut out = Queue::uncapped();
@@ -273,14 +280,14 @@ fn delegate_validated(
     let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
                 members: holdings_need(root, &route.members, checked, env.limits.tasks.batch, connector).into_boxed(),
             }),
-        ));
+        )));
     }
     out
 }
@@ -293,7 +300,7 @@ pub(crate) fn delegate_holdings(
     connector: u16,
     holdings: Option<Box<[Box<[tasks::Holding]>]>>,
     refused: Option<HoldingsRefusal>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let known = core.connector_recipients.resources.contains(&connector);
     let Some((_, flight)) = core.delegate_creation_mut(request) else {
         return Queue::uncapped();
@@ -333,7 +340,7 @@ fn finish_delegate_holdings(
     work: &mut Queue<Work>,
     request: Token,
     mut flight: DelegateCreation,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if let Some(refused) = flight.refused {
         let problem = holdings_problem(flight.members.first().expect("nonempty delegate batch").number, refused);
         let part = match flight.kind {
@@ -361,7 +368,7 @@ fn finish_delegate_holdings(
                 request,
                 route: (flight.key, stubs, given, checked),
             });
-            work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
                 reads_project: false,
                 maker: None,
                 places: Box::new([]),
@@ -390,7 +397,7 @@ pub(crate) fn propose_batch(
     proposing: Proposing,
     mut batch: Box<[Delegate]>,
     tracked: Option<u32>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let Proposing { to, key, reason, as_holder } = proposing;
     if reason.len() > skein_lib::length::usize_of(env.limits.tasks.message_bytes) {
         return proposal_refused(core, to, key, tasks::Refusal::Read);
@@ -485,14 +492,14 @@ pub(crate) fn propose_batch(
     };
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(connector_ask(
-            connector,
+        out.push(Output::Port(Request::Ask(
+            contract::Connector(connector),
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
                 members: holdings_need(root, &route.members, &[], env.limits.tasks.batch, connector).into_boxed(),
             }),
-        ));
+        )));
     }
     out
 }
@@ -532,7 +539,7 @@ pub(crate) fn procedure_step(
     call: ProcedureCall,
     procedure_code: u32,
     mut decision: ProcedureStep,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let ProcedureCall { task, step, connector } = call;
     let actor = Actor::Procedure { task, step };
     let mut has_batch = false;
@@ -615,7 +622,7 @@ pub(crate) fn procedure_step(
     let mut out = Queue::uncapped();
     match batch.as_ref() {
         [] => {
-            work.push(Work::Event(Event::Tasks(tasks::Event::Procedure {
+            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
                 reads_project: false,
                 reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
                 task,
@@ -760,14 +767,14 @@ pub(crate) fn procedure_step(
                 },
             });
             for &connector in core.connector_recipients.resources.as_ref() {
-                out.push(connector_ask(
-                    connector,
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
                     contract::Ask::Resources(contract::resources::Ask::ProcedureHoldings {
                         task,
                         step,
                         members: asked.as_slice().into(),
                     }),
-                ));
+                )));
             }
         }
     }
@@ -781,7 +788,7 @@ pub(crate) fn procedure_holdings(
     call: ProcedureCall,
     holdings: Option<Box<[Box<[tasks::Holding]>]>>,
     refused: Option<HoldingsRefusal>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let ProcedureCall { task, step, connector } = call;
     let known = core.connector_recipients.resources.contains(&connector);
     let Some(token) = core.procedure_creation_token(task, step) else { return Queue::uncapped() };
@@ -855,7 +862,7 @@ fn finish_procedure_holdings(
     mut decision: tasks::ProcedureDecision,
     members: Box<[tasks::New]>,
     checked: &[tasks::Executor],
-) -> Queue<Request> {
+) -> Queue<Output> {
     let bindings = match core.bind_batch(&env.limits, Some(task), &members, Some(checked)) {
         Ok(bindings) => bindings,
         Err(problem) => {
@@ -867,7 +874,7 @@ fn finish_procedure_holdings(
     }
     decision.batch = members;
     crate::admission::deadlines::resolve(&mut decision.batch, env.wall);
-    work.push(Work::Event(Event::Tasks(tasks::Event::Procedure {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Procedure {
         reads_project: false,
         reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Delegate)),
         task,
@@ -896,7 +903,7 @@ pub(crate) fn start_recurring(
     }
     let period = core.period(project);
     if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
-        work.push(Work::Event(Event::Tasks(tasks::Event::OpenPeriod {
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
             reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
             project,
             period,
@@ -904,7 +911,7 @@ pub(crate) fn start_recurring(
         })));
     }
     let Some(number) = crate::fresh(&mut core.counters, crate::Family::Task) else { return };
-    work.push(Work::Event(Event::Tasks(tasks::Event::Make {
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Make {
         reads_project: false,
         maker: None,
         places: Box::new([]),
@@ -941,7 +948,7 @@ pub(crate) fn start_recurring(
             tracked: None,
         }]),
     })));
-    work.push(Work::Event(Event::Tasks(tasks::Event::TickRecurring { task: number, period })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task: number, period })));
 }
 
 pub(crate) fn route_period(
@@ -951,7 +958,7 @@ pub(crate) fn route_period(
     period: u64,
     budget: u64,
     next: Option<skein_lib::Wall>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     let allowed = core.open_project(project)
         && match core.authority.policy(project) {
             Some(policy) => budget <= policy.period_spend,
@@ -962,19 +969,19 @@ pub(crate) fn route_period(
             core.touch_frames();
         }
         if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
-            work.push(Work::Event(Event::Tasks(tasks::Event::OpenPeriod {
+            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
                 reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
                 project,
                 period,
                 budget,
             })));
         }
-        work.push(Work::Event(Event::Tasks(tasks::Event::PeriodNext { project, period, next })));
+        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next })));
         for task in core.tasks.recurring_tasks(project) {
-            work.push(Work::Event(Event::Tasks(tasks::Event::TickRecurring { task, period })));
+            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task, period })));
         }
         for task in core.tasks.standing_tasks(project) {
-            work.push(Work::Event(Event::Tasks(tasks::Event::RenewStanding { task, period })));
+            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RenewStanding { task, period })));
         }
     }
     Queue::uncapped()
@@ -986,7 +993,7 @@ pub(crate) fn route_start_recurring(
     project: u32,
     authority: tasks::Authority,
     template: tasks::RecurringTemplate,
-) -> Queue<Request> {
+) -> Queue<Output> {
     if core.open_project(project) {
         start_recurring(core, work, project, authority, template);
     }

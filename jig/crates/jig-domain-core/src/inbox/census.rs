@@ -50,7 +50,7 @@ impl Core {
         }
     }
 
-    pub fn census(&mut self, limits: &Limits) -> Census {
+    pub(crate) fn census(&mut self, limits: &Limits) -> Census {
         self.start_input();
         {
             assert!(

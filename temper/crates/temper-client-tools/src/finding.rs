@@ -37,6 +37,7 @@ enum Act {
     Backlog,
     Drop,
     Repair(Box<[u32]>),
+    Escalate(Box<[u32]>),
     Blame(Option<Box<[u8]>>),
 }
 #[derive(Debug)]
@@ -73,6 +74,7 @@ pub(crate) fn owns(call: &Call) -> bool {
     (rows::FINDING_LIST_AT..=rows::FINDING_DROP_AT).contains(&call.tool)
         || call.tool == rows::FINDING_REPAIR_AT
         || call.tool == rows::FINDING_BLAME_AT
+        || call.tool == rows::FINDING_ESCALATE_AT
 }
 pub(crate) fn call(state: &mut Findings, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
     state.waiting.insert(called.call_number, called);
@@ -104,7 +106,14 @@ pub(crate) fn ready(state: &mut Findings, client: &Client, env: &Env<Limits>, ou
         match &pending.act {
             Act::List => watch(state, handle, pending, out),
             Act::Show => read(state, handle, pending, out),
-            Act::File | Act::Hand | Act::Route | Act::Backlog | Act::Drop | Act::Repair(_) | Act::Blame(_) => {
+            Act::File
+            | Act::Hand
+            | Act::Route
+            | Act::Backlog
+            | Act::Drop
+            | Act::Repair(_)
+            | Act::Escalate(_)
+            | Act::Blame(_) => {
                 let key = jig::key::local(Owner::Forge.asker(), number);
                 let request = w::Requesting { request: request.expect("act request") };
                 let name = Some(crate::key::engine(
@@ -209,10 +218,9 @@ fn prepare(call: &Call, me: &c::Me) -> Result<(u32, u32, Option<Box<[u8]>>, Act,
             .or(Err(b"hand-off words past their bounds".as_slice()))?;
             (Act::Hand, Some(w::Request::HandFinding(hand)))
         }
-        rows::FINDING_REPAIR_AT => {
-            let repair = repair(call, me, project, number)?;
-            let act = Act::Repair(repair.more.clone().into_boxed());
-            (act, Some(w::Request::TriageFinding(w::TriageFinding { project, number, act: w::Triage::Repair(repair) })))
+        rows::FINDING_REPAIR_AT | rows::FINDING_ESCALATE_AT => {
+            let (act, triage) = grouped_triage(call, me, project, number)?;
+            (act, Some(w::Request::TriageFinding(w::TriageFinding { project, number, act: triage })))
         }
         rows::FINDING_BLAME_AT => {
             let blame = blame(call)?;
@@ -256,7 +264,7 @@ fn reference(call: &Call, me: &c::Me) -> Result<(u32, u32), &'static [u8]> {
         let Some(Value::Project(project)) = value(call, 0) else { return Err(b"missing project") };
         Ok((selected(project, me).ok_or(b"unknown project".as_slice())?, 0))
     } else {
-        let bytes = if call.tool == rows::FINDING_REPAIR_AT {
+        let bytes = if call.tool == rows::FINDING_REPAIR_AT || call.tool == rows::FINDING_ESCALATE_AT {
             let Some(Some(Values::Many(findings))) = call.values.first() else { return Err(b"missing findings") };
             let Some(Value::Text(first)) = findings.first() else { return Err(b"missing findings") };
             first.as_ref()
@@ -278,27 +286,99 @@ fn finding_reference(bytes: &[u8], me: &c::Me) -> Result<(u32, u32), &'static [u
     let Value::Project(project) = parsed else { unreachable!("project kind") };
     Ok((selected(&project, me).ok_or(b"unknown project".as_slice())?, number))
 }
-fn repair(call: &Call, me: &c::Me, project: u32, number: u32) -> Result<w::FindingRepair, &'static [u8]> {
+fn grouped_triage(call: &Call, me: &c::Me, project: u32, number: u32) -> Result<(Act, w::Triage), &'static [u8]> {
+    let more = group(call, me, project, number)?;
+    if call.tool == rows::FINDING_REPAIR_AT {
+        let repair = repair(call, more)?;
+        Ok((Act::Repair(repair.more.clone().into_boxed()), w::Triage::Repair(repair)))
+    } else {
+        let escalation = escalate(call, more, number)?;
+        Ok((Act::Escalate(escalation.more.clone().into_boxed()), w::Triage::Escalate(escalation)))
+    }
+}
+fn group(call: &Call, me: &c::Me, project: u32, number: u32) -> Result<List<u32>, &'static [u8]> {
     let Some(Some(Values::Many(findings))) = call.values.first() else { return Err(b"missing findings") };
-    let mut more = List::with_capacity(w::CEILINGS.finding_repair_more);
+    let repair = call.tool == rows::FINDING_REPAIR_AT;
+    let cap = if repair { w::CEILINGS.finding_repair_more } else { w::CEILINGS.escalate_more };
+    let mut more = List::with_capacity(cap);
     for finding in findings.iter().skip(1) {
         let Value::Text(bytes) = finding else { return Err(b"FINDING must be P/N") };
         let (next_project, next_number) = finding_reference(bytes, me)?;
         if next_project != project {
-            return Err(b"repair findings must be of one project");
+            return Err(if repair {
+                b"repair findings must be of one project"
+            } else {
+                b"escalation findings must be of one project"
+            });
         }
         if next_number == number || more.as_slice().contains(&next_number) {
-            return Err(b"repair finding named twice");
+            return Err(if repair { b"repair finding named twice" } else { b"escalation finding named twice" });
         }
-        more.push(next_number).or(Err(b"repair takes at most 16 findings".as_slice()))?;
+        more.push(next_number).or(Err(b"takes at most 16 findings".as_slice()))?;
     }
+    Ok(more)
+}
+fn repair(call: &Call, more: List<u32>) -> Result<w::FindingRepair, &'static [u8]> {
     let words = text(call, 1)?;
     if words.is_empty() {
         return Err(b"repair words must not be empty");
     }
-    let repair = w::FindingRepair { more, words: words.into() };
+    let repair = w::FindingRepair { more, words: words.into(), answered: jig::call::number(call, 2) };
     repair.measure(&w::CEILINGS).or(Err(b"repair words past 4096 bytes".as_slice()))?;
     Ok(repair)
+}
+fn optional_text(call: &Call, index: usize, empty: &'static [u8]) -> Result<Box<[u8]>, &'static [u8]> {
+    if let Some(Value::Text(words)) = value(call, index) {
+        if words.is_empty() {
+            return Err(empty);
+        }
+        return Ok(words.clone());
+    }
+    Ok(Box::new([]))
+}
+fn escalate(call: &Call, more: List<u32>, number: u32) -> Result<w::Escalate, &'static [u8]> {
+    let mut choices = List::with_capacity(w::CEILINGS.escalate_choices);
+    if let Some(Some(Values::Many(words))) = call.values.get(2) {
+        for choice in words {
+            let Value::Text(choice) = choice else { return Err(b"--choice must be text") };
+            choices.push(choice.clone()).or(Err(b"--choice takes at most six values".as_slice()))?;
+        }
+    }
+    let repair = match jig::call::number(call, 6) {
+        Some(place) => {
+            let Some(index) = place.checked_sub(1) else { return Err(b"--repair is numbered from 1") };
+            Some(u8::try_from(index).or(Err(b"--repair must name a choice".as_slice()))?)
+        }
+        None => None,
+    };
+    let because = match value(call, 7) {
+        Some(Value::Word(0)) => w::EscalateBecause::Class,
+        Some(Value::Word(1)) => w::EscalateBecause::Decision,
+        _ => return Err(b"--because must be class or decision"),
+    };
+    let escalation = w::Escalate {
+        more,
+        question: text(call, 1)?.into(),
+        context: optional_text(call, 3, b"--context must not be empty")?,
+        choices,
+        noun: text(call, 4)?.into(),
+        phrase: optional_text(call, 5, b"--phrase must not be empty")?,
+        repair,
+        because,
+    };
+    if let Err(problem) = wire::check_escalation(number, &escalation, &w::CEILINGS) {
+        return Err(match problem.path.name() {
+            "Escalate.more" => b"FINDING takes one to sixteen distinct findings",
+            "Escalate.question" => b"--question must be one line of 1 to 400 bytes",
+            "Escalate.context" => b"--context takes at most 4096 bytes and no reserved line prefixes",
+            "Escalate.choices" => b"--choice takes two to six choices, each one line of 1 to 120 bytes",
+            "Escalate.noun" => b"--noun must be one line of 1 to 64 bytes",
+            "Escalate.phrase" => b"--phrase must be one line of 1 to 180 bytes",
+            "Escalate.repair" => b"--repair must name one of the choices, numbered from 1",
+            _ => unreachable!("escalation's checked members"),
+        });
+    }
+    Ok(escalation)
 }
 fn blame(call: &Call) -> Result<w::FindingBlameAct, &'static [u8]> {
     let landing = if call.form == 0 {
@@ -379,9 +459,15 @@ fn watch(state: &mut Findings, handle: Handle, pending: Pending, out: &mut Queue
             };
             (filter, value(call, 2).is_some())
         }
-        Act::Show | Act::File | Act::Hand | Act::Route | Act::Backlog | Act::Drop | Act::Repair(_) | Act::Blame(_) => {
-            (None, false)
-        }
+        Act::Show
+        | Act::File
+        | Act::Hand
+        | Act::Route
+        | Act::Backlog
+        | Act::Drop
+        | Act::Repair(_)
+        | Act::Escalate(_)
+        | Act::Blame(_) => (None, false),
     };
     let call = &pending.called.as_ref().expect("live list").call;
     let watching = if let Some(goal) = jig::call::number(call, 3) {
@@ -458,6 +544,7 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                     | Act::Backlog
                     | Act::Drop
                     | Act::Repair(_)
+                    | Act::Escalate(_)
                     | Act::Blame(_) => {
                         unreachable!("finding watch context")
                     }
@@ -482,7 +569,13 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                     w::FindingResult::Finding(detail) if detail.row.number == pending.number => match &pending.act {
                         Act::Show => render::show(pending.project, detail, pending.json, &env.limits),
                         Act::File | Act::Hand => render::acted(&pending, Some(&detail.row.holder), None, &env.limits),
-                        Act::List | Act::Route | Act::Backlog | Act::Drop | Act::Repair(_) | Act::Blame(_) => {
+                        Act::List
+                        | Act::Route
+                        | Act::Backlog
+                        | Act::Drop
+                        | Act::Repair(_)
+                        | Act::Escalate(_)
+                        | Act::Blame(_) => {
                             unreachable!("finding read context")
                         }
                     },
@@ -543,6 +636,7 @@ fn answered(
             Act::Backlog => &rows::FINDING_BACKLOG,
             Act::Drop => &rows::FINDING_DROP,
             Act::Repair(_) => &rows::FINDING_REPAIR,
+            Act::Escalate(_) => &rows::FINDING_ESCALATE,
             Act::Blame(_) => &rows::FINDING_BLAME,
             Act::List | Act::Show => unreachable!("act refusal"),
         };
@@ -567,7 +661,19 @@ fn answered(
         }
         w::Outcome::Handed => {}
         w::Outcome::Triaged(value) => {
-            let printed = render::acted(&pending, None, value.goal, &env.limits);
+            let task = match &pending.act {
+                Act::Escalate(_) => value.escalation,
+                Act::Repair(_) => value.goal,
+                Act::List
+                | Act::Show
+                | Act::File
+                | Act::Hand
+                | Act::Route
+                | Act::Backlog
+                | Act::Drop
+                | Act::Blame(_) => None,
+            };
+            let printed = render::acted(&pending, None, task, &env.limits);
             finish(pending, printed, out);
             return;
         }
@@ -654,6 +760,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
                 w::Triage::Backlog => Act::Backlog,
                 w::Triage::Drop(_) => Act::Drop,
                 w::Triage::Repair(value) => Act::Repair(value.more.clone().into_boxed()),
+                w::Triage::Escalate(value) => Act::Escalate(value.more.clone().into_boxed()),
                 w::Triage::Blame(value) => Act::Blame(value.landing.clone()),
             },
         ),

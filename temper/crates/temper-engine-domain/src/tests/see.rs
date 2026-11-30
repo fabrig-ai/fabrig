@@ -1,4 +1,5 @@
 //! The root's person reads, including handoffs and delivery (domain/agent/ask-temper.md, 1).
+
 use crate::route::see::{Address, address};
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_core::{
@@ -51,33 +52,26 @@ fn task_answer(tracked: bool) -> Answer {
         if tracked { Some(1) } else { None },
         jig_domain_tasks::Executor::Procedure { connector: 0, code: 1 },
     );
-    domain.engine.core_mut().people = jig_domain_people::Domain::new(&env.limits.people, Box::new([]), 1, Box::new([]));
-    domain.engine.core_mut().people.start_restore(env.wall);
     let mut out = skein_lib::Queue::uncapped();
-    for record in [
-        jig_domain_people::Stored::Person {
-            number: 1,
-            identity: jig_domain_people::Identity {
-                key: jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
-                login: b"reader".as_slice().into(),
-                name: Box::new([]),
+    crate::tests::restore_people(
+        &mut domain,
+        &env,
+        [
+            jig_domain_people::Stored::Person {
+                number: 1,
+                identity: jig_domain_people::Identity {
+                    key: jig_domain_people::IdentityKey { provider: 0, subject: b"reader".as_slice().into() },
+                    login: b"reader".as_slice().into(),
+                    name: Box::new([]),
+                },
             },
-        },
-        jig_domain_people::Stored::Roles {
-            project: 1,
-            holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
-        },
-    ] {
-        jig_domain_people::step(
-            &mut domain.engine.core_mut().people,
-            &env.with(env.limits.people),
-            jig_domain_people::Event::Restore { record },
-            &mut out,
-        );
-    }
-    assert!(domain.engine.core_mut().people.start_link());
-    domain.engine.core_mut().people.start_sweep();
-    assert!(domain.engine.core_mut().people.start_complete(&env.with(env.limits.people)));
+            jig_domain_people::Stored::Roles {
+                project: 1,
+                holdings: Box::new([jig_domain_people::Holding { person: 1, role: jig_domain_people::Role::Owner }]),
+            },
+        ],
+        Some(&mut out),
+    );
     let document = d::task_from_row(
         domain.engine.core(),
         &crate::limits::core_limits(&env.limits),
@@ -323,7 +317,7 @@ fn chat(requester: jig_domain_tasks::Party) -> (crate::Domain, skein_lib::Env<cr
 }
 
 fn take_read(domain: &mut crate::Domain, key: crate::CallKey) -> Read {
-    let Some(crate::Work::Engine(jig_domain_core::engine::In::Hosting(jig_domain_core::engine::host::Hosting::Read {
+    let Some(crate::Work::Engine(jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
         reader:
             jig_domain_core::reads::Reader::Run { to, key: actual, standing: jig_domain_core::reads::Standing::Requester },
         read,
@@ -345,12 +339,12 @@ fn person_now(
     answer: Answer,
 ) {
     let mut out = skein_lib::Queue::uncapped();
-    out.push(jig_domain_core::Request::Now(Box::new(jig_domain_core::Now::Hosting(Assemble::Read {
+    out.push(jig_domain_core::Request::Now(jig_domain_core::engine::Peer::Hosting(Assemble::Read {
         kind: jig_domain_core::reads::RunReadKind::Requester,
         to: skein_lib::ReplyTo::new(Token::new(90)),
         key,
         answer: Box::new(answer),
-    }))));
+    })));
     crate::tests::route_requests_for_test(domain, env, decision, out);
 }
 
@@ -499,18 +493,16 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             let Read::Application { scope, connector, read, window } = read else { panic!("application read") };
             let expected_document = domain.forge.document(read.raw(), scope, 1, env.wall, &env.limits.forge);
             let mut requests = Queue::uncapped();
-            requests.push(jig_domain_core::Request::Ask {
-                connector,
-                ask: jig_domain_core::Ask::Connector(jig_domain_contract::Ask::Parts(
-                    jig_domain_contract::parts::Ask::Read {
-                        reply: ReplyTo::new(Token::new(90)),
-                        scope,
-                        read,
-                        party: 1,
-                        window,
-                    },
-                )),
-            });
+            requests.push(jig_domain_core::Request::Ask(
+                jig_domain_contract::Connector(connector),
+                jig_domain_contract::Ask::Parts(jig_domain_contract::parts::Ask::Read {
+                    reply: ReplyTo::new(Token::new(90)),
+                    scope,
+                    read,
+                    party: 1,
+                    window,
+                }),
+            ));
             crate::tests::route_requests_for_test(&mut domain, &env, &mut decision, requests);
             if line == "change 99" {
                 assert!(expected_document.is_none());

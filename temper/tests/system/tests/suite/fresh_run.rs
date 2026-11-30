@@ -130,7 +130,7 @@ fn released() -> Released {
         engine::Tool::Message { target: director.task, form: engine::MessageForm::Question, words: QUESTION.into() },
     );
     root.settle();
-    let Some(engine::CallAnswer::Sent { message }) = root.answered(901) else {
+    let Some(engine::CallAnswer::Sent { message, deferred: false }) = root.answered(901) else {
         panic!("owner's question: {:?}, {:?}", root.answered(901), root.delivered.last())
     };
     let question = *message;

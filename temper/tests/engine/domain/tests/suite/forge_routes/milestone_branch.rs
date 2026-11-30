@@ -370,7 +370,7 @@ fn ask_landing_question(world: &mut World, repair: &engine::Assignment, landing:
         110,
         engine::Tool::Message { target: landing, form: engine::MessageForm::Question, words: question.into() },
     );
-    let engine::CallAnswer::Sent { message } = answer else {
+    let engine::CallAnswer::Sent { message, deferred: false } = answer else {
         let task = live_task(world, repair.task);
         panic!(
             "repair's question refused: {answer:?}, charter {}, tools {:?}, authority {:?}",

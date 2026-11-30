@@ -117,7 +117,7 @@ fn a_run_cannot_hand_in_a_copy_or_offer_branch() {
         let mut call = crate::ChangeCall::words(b"Hand in a branch".as_slice().into(), None);
         call.branch = Some(crate::ChangeBranch::Named(branch.into()));
         let Err(route::ChangeRefused::Words(refusal)) =
-            route::change_branch(&domain, &env, context.task, repository, &call, &[])
+            route::change_inputs(&domain, &env.limits).change_branch(context.task, repository, &call, &[])
         else {
             panic!("named source refusal")
         };

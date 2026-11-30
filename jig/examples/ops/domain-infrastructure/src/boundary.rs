@@ -464,8 +464,6 @@ pub enum Event {
     Released(jig_domain_contract::Released),
     /// Keep a typed call payload under the owner reserved at call ingress.
     StageEffect { owner: Token, effect: Effect },
-    /// Answer the connector's request for a procedure effect owner.
-    EffectOwner { task: u64, owner: Token },
     /// Authority's answer for the procedure's staged effect.
     ProcedureAdmission { task: u64, answer: Admission },
     /// A connector reports that this resource changed.
@@ -606,8 +604,6 @@ pub enum Out {
     Erase { key: RecordKey },
     /// A call to the system below the connector.
     System(SystemRequest),
-    /// Reserve a core effect owner for a procedure effect.
-    EffectOwner { task: u64 },
     /// Tell this connector's procedures that an owned resource changed.
     Changed { resource: Resource },
 }

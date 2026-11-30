@@ -3,6 +3,7 @@ use super::*;
 use crate::documents::task_from_row;
 use crate::engine::application;
 use crate::engine::host::Assemble;
+use crate::engine::{Peer, Request};
 use crate::routing::run::parts::{offered_kinds, project_words, run_instructions};
 use crate::settings::{self as s, Overlay};
 use jig_domain_contract as contract;
@@ -79,7 +80,7 @@ fn fixture_with_room(resources: &[u16], roles: &[u32], room: u32) -> (Core, Env<
     drop(step(
         &mut core,
         &env,
-        Event::Application(application::In::Period { project: PROJECT, period: 1, budget: 1000, next: None }),
+        CoreEvent::Application(application::In::Period { project: PROJECT, period: 1, budget: 1000, next: None }),
     ));
     core.counters.deployment.tasks = PARENT;
     (core, env)
@@ -91,14 +92,14 @@ pub(in crate::tests) fn take(core: &mut Core, env: &Env<Limits>, revision: u64, 
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = instructions.into();
     input.charters[0].parts[0].instructions = FIRST_PART.into();
-    assert!(saved(&step(core, env, Event::Application(application::In::Charters(input.clone()))), &input));
+    assert!(saved(&step(core, env, CoreEvent::Application(application::In::Charters(input.clone()))), &input));
 }
 
-fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Request> {
+fn make(core: &mut Core, env: &Env<Limits>, new: tasks::New) -> Queue<Output> {
     step(
         core,
         env,
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
@@ -160,11 +161,11 @@ enum Path {
 
 const PATHS: [Path; 5] = [Path::Party, Path::Run, Path::Procedure, Path::Recurring, Path::Proposal];
 
-fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
+fn party(core: &mut Core, env: &Env<Limits>, key: u8, ask: jig_domain_people::PartyIntent) -> Queue<Output> {
     step(
         core,
         env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new({
                 let intent = ask;
                 jig_domain_contract::ops::Act {
@@ -189,7 +190,7 @@ fn parent(core: &mut Core, env: &Env<Limits>, row: tasks::New) {
     assert!(core.tasks.task(PARENT).is_some(), "parent made: {out:?}");
 }
 
-fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
+fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
     match path {
         Path::Party => {
             let mut member = fixtures::member(b"child", 10);
@@ -213,7 +214,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
             step(
                 core,
                 env,
-                Event::run_act(
+                CoreEvent::run_act(
                     KEY,
                     ReplyTo::new(Token::new(73)),
                     PROJECT,
@@ -265,7 +266,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Request> {
                 },
             );
             assert!(core.tasks.task(PARENT).is_some(), "recurring root made");
-            step(core, env, Event::Tasks(tasks::Event::TickRecurring { task: PARENT, period: 1 }))
+            step(core, env, CoreEvent::Tasks(tasks::Event::TickRecurring { task: PARENT, period: 1 }))
         }
         Path::Proposal => {
             parent(core, env, maker(core, Executor::Agent { charter: 1 }));
@@ -345,7 +346,7 @@ fn named_sets(core: &mut Core, env: &Env<Limits>, revision: u64, settings: &[u8]
     input.charters[0].settings = settings.into();
     input.charters[0].instructions = words.into();
     input.composed = Box::new([composed(settings, words)]);
-    assert!(saved(&step(core, env, Event::Application(application::In::Charters(input.clone()))), &input));
+    assert!(saved(&step(core, env, CoreEvent::Application(application::In::Charters(input.clone()))), &input));
 }
 
 #[test]
@@ -429,8 +430,8 @@ fn settings_remap_the_executor_models_and_hosts_but_not_the_scope() {
     assert!(core.tasks.task(CHILD).is_none());
     let mut why = None;
     for request in &refused {
-        if let Request::Now(now) = request
-            && let Now::Application(crate::engine::application::Out::RequestRefused { problem, .. }) = now.as_ref()
+        if let Output::Port(Request::Now(now)) = request
+            && let Peer::Application(crate::engine::application::Out::RequestRefused { problem, .. }) = now
         {
             why = Some(problem.why);
         }
@@ -465,7 +466,7 @@ pub(in crate::tests) fn change_charter(
             items: Box::new([s::Item { setting: s::Setting::Charter(charter), edit: s::Edit::Set(value) }]),
             running,
         });
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(500_u64.checked_add(u64::from(key)).unwrap())),
@@ -513,7 +514,7 @@ fn a_bound_run_takes_project_words_then_the_overlay_and_selected_parts() {
     let amended = step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Amend {
+        CoreEvent::Tasks(tasks::Event::Amend {
             reads_project: false,
             operation: tasks::Amend {
                 funder: None,
@@ -585,7 +586,7 @@ fn moving_settings_keeps_the_set_and_scope_but_takes_the_new_overlay() {
     );
 }
 
-fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
+fn expect_refused(core: &Core, requests: &Queue<Output>, path: Path) {
     use contract::procedures::Ask::StepRefused as ProcedureRefused;
     assert!(core.tasks.task(CHILD).is_none(), "{path:?} must not make a child");
     if path == Path::Recurring {
@@ -593,35 +594,34 @@ fn expect_refused(core: &Core, requests: &Queue<Request>, path: Path) {
         return;
     }
     for request in requests {
-        if let Request::Held(held) = request {
-            if let Held::Party(crate::engine::party::Out::Reply {
+        if let Output::Port(Request::Held(held)) = request {
+            if let Peer::Party(crate::engine::party::Out::Reply {
                 reply:
                     people::Reply::Outcome(people::Outcome::Refused(people::Refused {
                         at: None,
                         why: people::Why::Refusal(people::Refusal::NotOffered),
                     })),
                 ..
-            }) = held.as_ref()
+            }) = held
                 && (path == Path::Party || path == Path::Proposal)
             {
                 return;
             }
-            if let Held::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held.as_ref()
+            if let Peer::Hosting(Assemble::Answer { part: CallPart::DelegationRefused(problem), .. }) = held
                 && path == Path::Run
                 && problem.why == tasks::Refusal::Executor
             {
                 return;
             }
         }
-        if let Request::Ask {
-            ask:
-                Ask::Connector(contract::Ask::Procedures(ProcedureRefused {
-                    why:
-                        jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
-                    ..
-                })),
-            ..
-        } = request
+        if let Output::Port(Request::Ask(
+            _,
+            contract::Ask::Procedures(ProcedureRefused {
+                why:
+                    jig_domain_contract::ops::Refused { at: None, why: jig_domain_contract::ops::Why::Problem(problem) },
+                ..
+            }),
+        )) = request
             && path == Path::Procedure
             && problem.why == tasks::Refusal::Executor
         {
@@ -695,7 +695,7 @@ fn a_creation_waiting_for_holdings_uses_the_newest_set_only_for_the_same_executo
             let asked = create(&mut core, &env, path);
             let mut answer = None;
             for request in &asked {
-                let Request::Ask { connector: 1, ask: Ask::Connector(contract::Ask::Resources(ask)) } = request else {
+                let Output::Port(Request::Ask(contract::Connector(1), contract::Ask::Resources(ask))) = request else {
                     continue;
                 };
                 if let ResourceAsk::Holdings { request, executor, .. } = ask {
@@ -775,7 +775,7 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {
                     reply: ReplyTo::new(Token::new(92)),
@@ -791,10 +791,10 @@ fn a_work_started_by_the_application_part_publishes_its_recipe_metadata() {
     );
     let mut request = None;
     while let Some(row) = out.pop() {
-        if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. })),
-            ..
-        } = row
+        if let Output::Port(Request::Ask(
+            _,
+            contract::Ask::Requests(contract::requests::Ask::Decide { request: made, .. }),
+        )) = row
         {
             request = Some(made);
         }
@@ -844,7 +844,7 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let out = step(
         &mut core,
         &env,
-        Event::run_act(
+        CoreEvent::run_act(
             KEY,
             ReplyTo::new(Token::new(73)),
             PROJECT,
@@ -863,12 +863,12 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(recipes) }),
+        CoreEvent::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(recipes) }),
     );
     let mut moved = false;
     while let Some(request) = out.pop() {
-        if let Request::Now(now) = request
-            && let Now::Application(application::Out::RecipesMoved { root, result }) = *now
+        if let Output::Port(Request::Now(now)) = request
+            && let Peer::Application(application::Out::RecipesMoved { root, result }) = now
         {
             assert_eq!((root, result), (PARENT, Ok(2)));
             moved = true;
@@ -882,7 +882,7 @@ fn a_works_children_bind_its_held_set_until_the_work_moves() {
     let out = step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             creator: tasks::Party::Task(PARENT),
             maker: None,
             places: Box::new([]),
@@ -918,7 +918,7 @@ fn project_and_composed_recipes_bind_from_the_works_held_set() {
         let out = step(
             &mut core,
             &env,
-            Event::run_act(
+            CoreEvent::run_act(
                 KEY,
                 ReplyTo::new(Token::new(73)),
                 PROJECT,
@@ -950,7 +950,7 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     let mut out = step(
         &mut core,
         &env,
-        Event::run_act(
+        CoreEvent::run_act(
             KEY,
             ReplyTo::new(Token::new(73)),
             PROJECT,
@@ -960,10 +960,10 @@ fn a_run_delegate_asks_the_connector_for_its_recipe_symbols() {
     );
     let mut observed = false;
     while let Some(output) = out.pop() {
-        if let Request::Ask {
-            connector: 1,
-            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { members, .. })),
-        } = output
+        if let Output::Port(Request::Ask(
+            contract::Connector(1),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { members, .. }),
+        )) = output
         {
             assert_eq!(&*members[0].symbols, &[9]);
             observed = true;
@@ -989,7 +989,7 @@ fn proposal_admission_checks_the_work_edge_after_a_move() {
     drop(step(
         &mut core,
         &env,
-        Event::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(set) }),
+        CoreEvent::Application(application::In::MoveRecipes { root: PARENT, recipes: Box::new(set) }),
     ));
     let problem = core.check_proposal_recipes(&env.limits, tasks::Party::Task(PARENT), &proposed).unwrap_err();
     assert_eq!(&*problem.words(), b"Work sample, creator recipe start, requested recipe child: no such edge");

@@ -55,7 +55,9 @@ pub mod goals;
 pub mod source;
 pub mod waits;
 
+mod escalation;
 mod public;
+pub use escalation::check_escalation;
 pub use public::{public_bounds, public_limits};
 
 /// The visitor records' version (temper/docs/design/client/forge/README.md, 9.4).
@@ -462,6 +464,11 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                     && landing.len() != 20
                     && landing.len() != 32
                 {
+                    return None;
+                }
+            }
+            v1::Triage::Escalate(act) => {
+                if escalation::malformed(value.number, act).is_some() {
                     return None;
                 }
             }

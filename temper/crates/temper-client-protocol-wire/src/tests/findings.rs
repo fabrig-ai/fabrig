@@ -114,7 +114,7 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
                 request: v1::Request::TriageFinding(v1::TriageFinding {
                     project: 2,
                     number: 3,
-                    act: v1::Triage::Repair(v1::FindingRepair { more, words: filled(length) }),
+                    act: v1::Triage::Repair(v1::FindingRepair { more, words: filled(length), answered: Some(31) }),
                 }),
             };
             assert_eq!(crate::decode_requesting(&crate::requesting(&record), limits), Some(record));
@@ -124,7 +124,11 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
         request: v1::Request::TriageFinding(v1::TriageFinding {
             project: 2,
             number: 3,
-            act: v1::Triage::Repair(v1::FindingRepair { more: List::uncapped(), words: Box::default() }),
+            act: v1::Triage::Repair(v1::FindingRepair {
+                more: List::uncapped(),
+                words: Box::default(),
+                answered: None,
+            }),
         }),
     };
     assert!(crate::decode_requesting(&crate::requesting(&empty), limits).is_none());
@@ -135,7 +139,7 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
         for _ in 0..count {
             more.push(5).unwrap();
         }
-        let value = v1::FindingRepair { more, words: filled(length) };
+        let value = v1::FindingRepair { more, words: filled(length), answered: Some(31) };
         assert_eq!(value.encode(limits), Err(v1::Problem { path, reason: skein_codec::Reason::Bound }));
     }
     // A count beyond the cap is refused before any of its entries are read.
@@ -145,6 +149,145 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
         v1::FindingRepair::decode(limits, &mut Reader::new(&writer.finish())),
         Err(v1::Problem { path: v1::paths::FINDING_REPAIR_MORE, reason: skein_codec::Reason::Bound })
     );
+}
+
+#[test]
+fn repair_from_the_previous_layout_defaults_to_no_answered_escalation() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    // The old layout has a count, its findings, and the repair words.
+    let previous = skein_lib::bytes::concat(&[
+        crate::CLIENT_SCHEMA.lines().next().unwrap().as_bytes(),
+        b"\nrecord FindingRepair { more: list 15 u32 words: text 4096 }",
+    ]);
+    let old = schema::parse(&previous).unwrap();
+    let now = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let plan = Plan::between(
+        Mode::Read,
+        &old,
+        old.root(b"FindingRepair", None).unwrap(),
+        &[],
+        &now,
+        now.root(b"FindingRepair", None).unwrap(),
+        &[],
+    )
+    .unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut bytes = skein_lib::Buffer::with_capacity(32);
+    plan.convert(b"\0\0\0\x01\0\0\0\x05\0\0\0\x03fix", &mut bytes, &mut work).unwrap();
+    assert_eq!(
+        v1::FindingRepair::decode(&v1::CEILINGS, &mut Reader::new(bytes.as_slice())),
+        Ok(v1::FindingRepair {
+            more: List::from_boxed(Box::new([5])),
+            words: b"fix".as_slice().into(),
+            answered: None
+        }),
+    );
+}
+
+// The maxima in temper/docs/design/domain/escalations.md, 2.
+const MORE: u32 = 15;
+const QUESTION: usize = 400;
+const CONTEXT: usize = 4096;
+const CHOICES: u32 = 6;
+const CHOICE: usize = 120;
+const NOUN: usize = 64;
+const PHRASE: usize = 180;
+
+fn escalation() -> v1::Escalate {
+    let mut more = List::with_capacity(MORE);
+    for number in 5..5 + MORE {
+        more.push(number).unwrap();
+    }
+    let mut choices = List::with_capacity(CHOICES);
+    for _ in 0..CHOICES {
+        choices.push(filled(CHOICE)).unwrap();
+    }
+    v1::Escalate {
+        more,
+        question: filled(QUESTION),
+        context: filled(CONTEXT),
+        choices,
+        noun: filled(NOUN),
+        phrase: filled(PHRASE),
+        repair: Some(5),
+        because: v1::EscalateBecause::Decision,
+    }
+}
+fn escalate(act: v1::Escalate) -> v1::Requesting {
+    v1::Requesting {
+        request: v1::Request::TriageFinding(v1::TriageFinding {
+            project: 2,
+            number: 4,
+            act: v1::Triage::Escalate(act),
+        }),
+    }
+}
+
+#[test]
+fn escalation_round_trips_at_its_minimum_and_maximum() {
+    let minimum = v1::Escalate {
+        more: List::uncapped(),
+        question: filled(1),
+        context: Box::new([]),
+        choices: List::from_boxed(Box::new([filled(1), filled(1)])),
+        noun: filled(1),
+        phrase: Box::new([]),
+        repair: None,
+        because: v1::EscalateBecause::Class,
+    };
+    for act in [minimum, escalation()] {
+        let request = escalate(act);
+        assert_eq!(crate::decode_requesting(&crate::requesting(&request), &v1::CEILINGS), Some(request));
+    }
+}
+
+#[test]
+fn escalation_decode_checks_every_length_and_count_cap() {
+    let bytes = crate::requesting(&escalate(escalation()));
+    let caps = v1::CEILINGS;
+    for limit in [
+        v1::Limits { escalate_more: MORE - 1, ..caps },
+        v1::Limits { escalate_question: u32::try_from(QUESTION - 1).unwrap(), ..caps },
+        v1::Limits { escalate_context: u32::try_from(CONTEXT - 1).unwrap(), ..caps },
+        v1::Limits { escalate_choices: CHOICES - 1, ..caps },
+        v1::Limits { escalate_choices_item: u32::try_from(CHOICE - 1).unwrap(), ..caps },
+        v1::Limits { escalate_noun: u32::try_from(NOUN - 1).unwrap(), ..caps },
+        v1::Limits { escalate_phrase: u32::try_from(PHRASE - 1).unwrap(), ..caps },
+    ] {
+        assert!(crate::decode_requesting(&bytes, &limit).is_none(), "{limit:?}");
+    }
+}
+
+#[test]
+fn escalation_decode_refuses_malformed_members_within_codec_caps() {
+    type Case = (&'static str, fn(&mut v1::Escalate));
+    let cases: &[Case] = &[
+        ("repeated finding", |act| act.more = List::from_boxed(Box::new([4]))),
+        ("zero finding", |act| act.more = List::from_boxed(Box::new([0]))),
+        ("empty question", |act| act.question = Box::new([])),
+        ("multiline question", |act| act.question = b"a\nb".as_slice().into()),
+        ("one choice", |act| {
+            act.choices = List::from_boxed(Box::new([filled(1)]));
+            act.repair = None;
+        }),
+        ("empty choice", |act| *act.choices.get_mut(0).unwrap() = Box::new([])),
+        ("multiline choice", |act| *act.choices.get_mut(0).unwrap() = b"a\nb".as_slice().into()),
+        ("reserved context line", |act| act.context = b"The context.\nChoice: not a choice".as_slice().into()),
+        ("empty noun", |act| act.noun = Box::new([])),
+        ("multiline noun", |act| act.noun = b"a\nb".as_slice().into()),
+        ("multiline phrase", |act| act.phrase = b"a\nb".as_slice().into()),
+        ("repair beyond choices", |act| act.repair = Some(6)),
+    ];
+    for (name, change) in cases {
+        let mut act = escalation();
+        change(&mut act);
+        let bytes = crate::requesting(&escalate(act));
+        assert!(crate::decode_requesting(&bytes, &v1::CEILINGS).is_none(), "{name}");
+    }
 }
 
 #[test]
@@ -190,11 +333,12 @@ fn blame_requests_round_trip_both_commit_lengths_and_refuse_other_lengths_or_emp
 }
 
 #[test]
-fn triaged_goals_and_long_finding_refusals_round_trip() {
+fn triaged_tasks_and_long_finding_refusals_round_trip() {
     let limits = &v1::CEILINGS;
     for outcome in [
-        v1::Outcome::Triaged(v1::Triaged { goal: Some(u64::MAX) }),
-        v1::Outcome::Triaged(v1::Triaged { goal: None }),
+        v1::Outcome::Triaged(v1::Triaged { goal: Some(u64::MAX), escalation: None }),
+        v1::Outcome::Triaged(v1::Triaged { goal: None, escalation: Some(u64::MAX) }),
+        v1::Outcome::Triaged(v1::Triaged { goal: None, escalation: None }),
         v1::Outcome::FindingRefused(v1::FindingRefused {
             reason: v1::FindingRefusal::Words(v1::FindingWords { field: filled(1024) }),
         }),
@@ -328,6 +472,7 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             body: filled(4096),
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
+            outlook: filled(1024),
         })),
     ] {
         let answer = v1::FindingAnswer { result };
@@ -346,7 +491,7 @@ fn finding_outcomes_and_refusals_round_trip_with_all_area_names() {
     for outcome in [
         v1::Outcome::Filed(v1::Filed { number: u32::MAX }),
         v1::Outcome::Handed,
-        v1::Outcome::Triaged(v1::Triaged { goal: None }),
+        v1::Outcome::Triaged(v1::Triaged { goal: None, escalation: None }),
     ] {
         outcomes.push(outcome).unwrap();
     }

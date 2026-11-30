@@ -18,7 +18,6 @@ use crate::referee as r;
 mod evidence;
 pub use evidence::*;
 use jig_domain_authority as authority;
-use jig_domain_core::Event;
 use jig_domain_core_vocabulary as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -427,25 +426,22 @@ impl Observer {
         std::mem::take(self.recorded.as_mut().expect("recording observer"))
     }
 
-    /// Observe inbound peer traffic, before the root may decide it. `store` runs
-    /// only for an event whose check reads a row (`jig/docs/design/domain/testing.md`, 5).
+    /// Observe an inbound act, before the root may decide it. `store` runs
+    /// only for an act whose check reads a row (`jig/docs/design/domain/testing.md`, 5).
     pub fn inbound<'a>(
         &mut self,
         store: impl FnOnce() -> Store<'a>,
         now: u64,
-        event: &mut Event,
+        act: &mut ops::Act,
+        carrying: Option<&core::Carrying>,
     ) -> Result<(), String> {
-        self.project_makes.act(event);
-        if let Event::Act { act, .. } = event
-            && let ops::Actor::Run { call, .. } = act.by
+        self.project_makes.act(act);
+        if let ops::Actor::Run { call, .. } = act.by
             && let [op] = act.ops.as_slice()
         {
             return self.run_act(store, now, call, op);
         }
-        if let Event::Act { act, carrying, .. } = event {
-            self.party_act(store, now, act, carrying.as_ref())?;
-        }
-        Ok(())
+        self.party_act(store, now, act, carrying)
     }
 
     pub fn inbound_party<'a>(

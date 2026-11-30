@@ -101,16 +101,7 @@ fn release_gate(
 }
 
 fn finish_wait(domain: &mut Domain, env: &Env<Limits>) {
-    let mut out = Queue::uncapped();
-    out.push(forge::Request::ChangeDecision {
-        task: CANDIDATE,
-        decision: change::Decision::Wait { until: None },
-        entry: None,
-        evidence: None,
-        close_at: None,
-        close_refusal: None,
-    });
-    domain.work.push(Work::ForgeSettings(out));
+    super::queue_change_answer(domain, CANDIDATE, change::Decision::Wait { until: None });
     super::judge_trains(domain, env);
 }
 

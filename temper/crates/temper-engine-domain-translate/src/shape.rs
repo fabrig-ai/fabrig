@@ -192,13 +192,16 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
             }
             None
         }
+        // A deferral sends no inbox word. Jig checks its reason separately.
+        Tool::Message { form: MessageForm::Defer { question, .. }, .. } => {
+            (*question == 0).then_some(tasks::Refusal::Read)
+        }
         Tool::Message { form, words, .. } => {
             if words.is_empty() || words.len() > skein_lib::usize_of(limits.message_bytes) {
                 return Some(tasks::Refusal::Read);
             }
-            match form {
-                MessageForm::Answer { question } if *question == 0 => return Some(tasks::Refusal::Read),
-                MessageForm::Words | MessageForm::Question | MessageForm::Answer { .. } => {}
+            if let MessageForm::Answer { question: 0 } = form {
+                return Some(tasks::Refusal::Read);
             }
             None
         }
@@ -286,6 +289,9 @@ pub fn tool_kind(tool: &Tool) -> Option<jig_domain_core::ToolKind> {
         Tool::MarkRead { .. } => jig_domain_core::ToolKind::MarkRead,
         Tool::Message { target, form: MessageForm::Answer { question }, .. } => {
             jig_domain_core::ToolKind::AnswerQuestion { target: *target, question: *question }
+        }
+        Tool::Message { target, form: MessageForm::Defer { question, .. }, .. } => {
+            jig_domain_core::ToolKind::DeferQuestion { target: *target, question: *question }
         }
         Tool::Message { target, form: MessageForm::Words | MessageForm::Question, .. } => {
             jig_domain_core::ToolKind::Message { target: *target }

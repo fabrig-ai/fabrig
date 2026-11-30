@@ -15,6 +15,7 @@ const GOLDENS: &[(Option<u8>, &str)] = &[
     (Some(jig::rows::FINDING_DROP_AT), "help_finding_drop"),
     (Some(jig::rows::FINDING_REPAIR_AT), "help_finding_repair"),
     (Some(jig::rows::FINDING_BLAME_AT), "help_finding_blame"),
+    (Some(jig::rows::FINDING_ESCALATE_AT), "help_finding_escalate"),
     (Some(jig::rows::NEED_ASK_AT), "help_need_ask"),
     (Some(jig::rows::PARTY_MAKE_AT), "help_party_make"),
     (Some(jig::rows::PARTY_REISSUE_AT), "help_party_reissue"),

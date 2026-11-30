@@ -89,6 +89,7 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotReachable { .. }
+        | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Unmerged
         | Command::UpdateIndex { .. }

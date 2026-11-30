@@ -107,7 +107,7 @@ pub(crate) fn asked(
     env: &Env<Limits>,
     request: Token,
     token: Token,
-    retention: Duration,
+    retention: Option<Duration>,
     project: u32,
     follow: u32,
     act: FollowAct,
@@ -125,27 +125,31 @@ pub(crate) fn asked(
         words.push(b' ').expect("separator");
     }
     let result = if authorized { d.follow_act(project, follow, act) } else { Err(FollowRefusal::NotOwner) };
-    let outcome = match result {
+    let refusal = match result {
         Ok(()) => {
             let row = d.follow_row(project, follow).expect("accepted act");
             super::save(row, out);
-            crate::ApplicationOutcome::Follow(None)
+            None
         }
         Err(why) => {
             for byte in why.words() {
                 words.push(*byte).expect("refusal words");
             }
-            crate::ApplicationOutcome::Follow(Some(words.into_boxed()))
+            Some(words.into_boxed())
         }
     };
-    crate::adoption::finish(
-        d,
-        env,
-        request,
-        crate::adoption::Pending { token, retention, observed: None, opening: None },
-        outcome,
-        out,
-    );
+    if let Some(retention) = retention {
+        crate::adoption::finish(
+            d,
+            env,
+            request,
+            crate::adoption::Pending { token, retention, observed: None, opening: None },
+            crate::ApplicationOutcome::Follow(refusal),
+            out,
+        );
+    } else {
+        out.push(Request::FollowAnswer { request, refusal });
+    }
 }
 
 fn produced(state: &temper_engine_domain_forge_change::State) -> bool {

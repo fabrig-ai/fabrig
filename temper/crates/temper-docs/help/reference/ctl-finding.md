@@ -28,7 +28,7 @@ Reads the findings subject once. At most 128 findings; a cut is marked.
 finding show FINDING
   FINDING (finding): P/N: a project name or number, then a finding number; required. P/N: the project's name or number and its finding number
 Read one finding whole
-Prints: Its line, filer, filing time, last hand-off's why, goal and drop reason, blame and its landings, clearing, then its body
+Prints: Its line, filer, filing time, last hand-off's why, goal and drop reason, blame and its landings, clearing, body and any repair outlook
 --json: the record finding.
 Key: none.
 FINDING is P/N, P the project's name or number.
@@ -106,9 +106,10 @@ Only its holder or a project owner may triage. Its issue, if any, closes with th
 ## finding repair
 
 ```
-finding repair FINDING... TEXT --key KEY
+finding repair FINDING... TEXT [--answered ESCALATION] --key KEY
   FINDING (findings): P/N: a project name or number, then a finding number; repeated, at most 16. One to sixteen findings of one project, each named once
   TEXT (words): text, at most 1048576 bytes, or - to read stdin; required. The repair's words, 1 to 4096 bytes
+  --answered ESCALATION: a number; optional. The escalation whose answer chose this repair
 Make one repair goal for findings of one project
 Prints: repair goal G made for P/N, P/M
 --json: the record finding_repaired.
@@ -132,4 +133,23 @@ Prints: blamed: P/N on landing COMMIT (its first twelve digits), or blamed: P/N 
 --json: the record finding_blamed.
 Key: --key KEY, required.
 Name exactly one of --landing and --none. Only the holder or a project owner may triage. A refusal prints its words, exit 2.
+```
+
+## finding escalate
+
+```
+finding escalate FINDING... --question TEXT [--choice TEXT]... [--context TEXT] --noun TEXT [--phrase TEXT] [--repair N] --because class|decision --key KEY
+  FINDING (findings): P/N: a project name or number, then a finding number; repeated, at most 16. One to sixteen findings of one project, each named once
+  --question TEXT: text, at most 1048576 bytes; required. The question, one line of 1 to 400 bytes
+  --choice TEXT: text, at most 1048576 bytes; repeated, at most 6. Two to six choices, recommended first; each one line of 1 to 120 bytes
+  --context TEXT: text, at most 1048576 bytes; optional. Context, 1 to 4096 bytes
+  --noun TEXT: text, at most 1048576 bytes; required. The group's noun, one line of 1 to 64 bytes
+  --phrase TEXT: text, at most 1048576 bytes; optional. The group's phrase, one line of 1 to 180 bytes
+  --repair N: a number from 1 to 6; optional. The choice that starts a repair, numbered from 1
+  --because class|decision: one of class or decision; required. Class after a class refusal, decision when you choose to ask
+Ask a person to decide what to do with findings of one project
+Prints: escalation E made for P/N, P/M
+--json: the record finding_escalated.
+Key: --key KEY, required.
+Only the holder can escalate. Context lines must not start with "Saw: ", "Choice: ", "Findings: " or "Group: ". A refusal prints its words, exit 2.
 ```

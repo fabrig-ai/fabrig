@@ -4,7 +4,8 @@
 use super::{Answer, Destination, Pending, Range, RunReadKind, Scope, TaskTextField};
 use crate::engine::host::Assemble;
 use crate::engine::store as engine_store;
-use crate::{CallKey, Core, Limits, Now, Request};
+use crate::engine::{Peer, Request};
+use crate::{CallKey, Core, Limits, Output};
 use alloc::boxed::Box;
 pub use jig_domain_core_vocabulary::reads::run_task::*;
 use jig_domain_tasks as tasks;
@@ -176,14 +177,14 @@ fn task_hold(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<TaskHold
     Some(TaskHold { revision: row.revisions.hold, reason: why, words: Some(words.bytes) })
 }
 
-fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) -> Queue<Request> {
+fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) -> Queue<Output> {
     super::run_answer(to, key, RunReadKind::RelatedTaskText, Answer::RelatedTaskText(Box::new(value)))
 }
 
-pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
+pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     if let Some(row) = core.tasks.task(read.task) {
@@ -192,7 +193,7 @@ pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey,
     load(core, env, to, key, read)
 }
 
-fn load(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Request> {
+fn load(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
     if core.loads.reads() >= env.limits.load_slots {
         return answer(to, key, Err(tasks::Refusal::Busy));
     }
@@ -223,7 +224,7 @@ fn load(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Rea
     out
 }
 
-pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: engine_store::Answer) -> Queue<Request> {
+pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: engine_store::Answer) -> Queue<Output> {
     let pending = core.loads.read_mut(name).expect("pending task read");
     let Destination::RunTask { to, key, read } = core::mem::replace(&mut pending.destination, Destination::Done) else {
         unreachable!("task read")
@@ -234,7 +235,7 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
     }
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
-        out.push(Request::Now(Box::new(Now::Hosting(Assemble::Effect { to, key, part }))));
+        out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
     match result {
@@ -657,9 +658,8 @@ mod tests {
             key,
             Read { joined: false, task, field: TaskTextField::Result, from, room: env.limits.documents.text_bytes },
         );
-        let Some(Request::Held(held)) = out.pop() else { panic!("retained load") };
-        let crate::Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = *held
-        else {
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("retained load") };
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("store read")
         };
         assert_eq!(range.scope, Scope::Task { task }, "load includes requester evidence");
@@ -682,8 +682,8 @@ mod tests {
             load,
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }),
         );
-        let Some(Request::Now(now)) = out.pop() else { panic!("unrecorded task read answer") };
-        let Now::Hosting(Assemble::Read { answer, .. }) = *now else { panic!("task read") };
+        let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("unrecorded task read answer") };
+        let Peer::Hosting(Assemble::Read { answer, .. }) = now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none(), "read changes no durable state");
         core.reclaim();
@@ -705,9 +705,8 @@ mod tests {
                 room: env.limits.documents.text_bytes,
             },
         );
-        let Some(Request::Held(held)) = out.pop() else { panic!("text load") };
-        let crate::Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = *held
-        else {
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("text load") };
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("store read")
         };
         assert_eq!(range.scope, Scope::TaskText { task, field: TaskTextField::Specification, from: 0 });
@@ -724,9 +723,8 @@ mod tests {
             load,
             engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([text]), next: None }),
         );
-        let Some(Request::Held(held)) = out.pop() else { panic!("unproved text needs a joined load") };
-        let crate::Held::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = *held
-        else {
+        let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("unproved text needs a joined load") };
+        let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
             panic!("joined read")
         };
         assert_eq!(range.scope, Scope::Task { task: PRODUCER });
@@ -734,9 +732,9 @@ mod tests {
         load
     }
 
-    fn read_answer(mut out: Queue<Request>) -> Result<TaskRead, tasks::Refusal> {
-        let Some(Request::Now(now)) = out.pop() else { panic!("task answer, not another load") };
-        let Now::Hosting(Assemble::Read { answer, .. }) = *now else { panic!("task read") };
+    fn read_answer(mut out: Queue<Output>) -> Result<TaskRead, tasks::Refusal> {
+        let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("task answer, not another load") };
+        let Peer::Hosting(Assemble::Read { answer, .. }) = now else { panic!("task read") };
         let Answer::RelatedTaskText(answer) = *answer else { panic!("related task text") };
         assert!(out.pop().is_none());
         *answer

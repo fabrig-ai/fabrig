@@ -10,6 +10,7 @@ use jig_domain_core::engine::application;
 use jig_domain_core::{self as core, settings as s};
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use s::catalogue::ModelAct;
 use skein_lib::{ReplyTo, Token};
 
@@ -43,7 +44,7 @@ fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
     assert!(world.domain.ready(), "{:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
-    world.send(root::Event::Engine(jig_domain_core::engine::In::Application(application::In::Period {
+    world.send(root::Event::Engine(jig_domain_core::Event::Application(application::In::Period {
         project: 1,
         period: 1,
         budget: 100,
@@ -62,7 +63,7 @@ fn entry(world: &World, number: u32) -> s::CatalogueModel {
     value.as_ref().clone()
 }
 fn act(world: &mut World, signed: u64, key: u8, act: ModelAct) -> people::Reply {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -112,7 +113,7 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
         ),
     );
     let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = reply else { panic!("{reply:?}") };
-    let held = world.domain.core_mut().charter_of(task).clone();
+    let held = domain_test::core_mut(&mut world.domain).charter_of(task).clone();
     // A separate settings decision changes the row after the client could have read it.
     let mut newest = entry(&world, 1);
     newest.description = Some(b"newest description".as_slice().into());
@@ -135,7 +136,7 @@ fn turning_a_model_off_keeps_the_rest_of_its_value() {
     changed(&act(&mut world, signed, 22, ModelAct::Picker { number: 1, on: false }), 3);
     newest.picker = false;
     assert_eq!(entry(&world, 1), newest);
-    assert_eq!(world.domain.core_mut().charter_of(task), &held);
+    assert_eq!(domain_test::core_mut(&mut world.domain).charter_of(task), &held);
     assert_eq!(fixtures::live_row(&world, task).settings.task, 1);
     super::models::host(&mut world);
     let me = frame(&mut world, signed);
@@ -160,7 +161,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     let (mut world, signed) = setup(1);
     super::models::host(&mut world);
     let watcher = Token::new(45);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher,
         sign_in: signed,
         subject: documents::Watched::Frame,
@@ -168,9 +169,9 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
     })));
     let initial = std::mem::take(&mut world.client_peer.as_mut().unwrap().delivered);
     assert_eq!(initial.len(), 1);
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
                 reply: ReplyTo::new(Token::new(SEED)),
@@ -205,7 +206,7 @@ fn a_committed_picker_change_refreshes_a_live_me_watch() {
             other => panic!("unexpected picker publication: {other:?}"),
         }
     }
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })));
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })));
     let same =
         s::Item { setting: s::Setting::Model(1), edit: s::Edit::Set(s::Value::Model(Box::new(entry(&world, 1)))) };
     assert_eq!(
@@ -373,10 +374,12 @@ fn an_unknown_provider_is_a_reference() {
 #[test]
 fn a_party_who_isnt_a_deployment_owner_is_not_theirs() {
     let (mut world, signed) = setup(1);
-    world.send(root::Event::CoreForTest(core::Event::People(people::Event::Roles {
-        project: people::DEPLOYMENT,
-        holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
-    })));
+    world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
+        people::Event::Roles {
+            project: people::DEPLOYMENT,
+            holdings: Box::new([people::Holding { person: OWNER, role: people::Role::Member }]),
+        },
+    )));
     for (key, request) in
         [(21, ModelAct::Picker { number: 1, on: false }), (22, add(1, b"not-mine")), (23, add(1, b"bad/name"))]
     {

@@ -35,6 +35,13 @@ fn authority_value(spend: u64, kinds: Box<[authority::Executor]>) -> authority::
     }
 }
 
+fn initial_owner() -> people::InitialOwner {
+    people::InitialOwner {
+        project: 1,
+        identity: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
+    }
+}
+
 #[must_use]
 pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
     let ceiling = authority_value(1000, Box::new([authority::Executor::Charter(1)]));
@@ -75,13 +82,12 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         own_worker: None,
         jobs: Box::new([]),
         charter_capabilities: None,
+        charter_room: None,
         kept_starts: Box::new([]),
+        person_answers: false,
 
         hub_turns: HUB_TURNS,
-        owners: Box::new([people::InitialOwner {
-            project: 1,
-            identity: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
-        }]),
+        owners: Box::new([initial_owner()]),
         grants: Box::new([]),
         kinds: Box::default(),
         defaults: jig_domain_core::settings::Defaults {

@@ -1,12 +1,13 @@
 use crate::first_support::{effect_kind, with_effects};
-use jig_core_world::test_support::answer_connector;
+use jig_core_world::test_support::{answer_connector, request_effect_owner};
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
 use jig_domain_contract::{Connector, Up, effects};
+use jig_domain_core as core;
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::host::Assemble;
-use jig_domain_core::{self as core, engine::In};
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -208,8 +209,8 @@ fn retained_effect_core(seed: u64) -> (core::engine::Engine, core::Limits, core:
     let key = world.call_key(1);
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
-    let mut domain = with_effects(configuration.core, &env.limits, &[effect_kind(5, false)]);
-    super::start_links::reopen(domain.core_mut(), &world, &env);
+    let domain = with_effects(configuration.core, &env.limits, &[effect_kind(5, false)]);
+    let domain = super::start_links::reopen(domain, &world, &env);
     assert!(domain.core().current_proof(key.task, key.attempt));
     assert!(matches!(domain.core().tasks.task(key.task).expect("restored caller").phase,
         tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) if attempt == key.attempt));
@@ -220,10 +221,12 @@ fn effect_outputs(
     domain: &mut core::engine::Engine,
     limits: &core::Limits,
     wall: skein_lib::Wall,
-    input: In,
+    input: core::Event,
 ) -> Vec<core::Request> {
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
-    let In::Connector(Connector(connector), up) = input else { panic!("the effect fixture sends a connector answer") };
+    let core::Event::Connector(Connector(connector), up) = input else {
+        panic!("the effect fixture sends a connector answer")
+    };
     let mut out = answer_connector(domain, &env, connector, up);
     let mut requests = Vec::new();
     while let Some(request) = out.pop() {
@@ -240,7 +243,12 @@ fn answer_deadline_outputs(
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall, limits: *limits };
     let mut out = skein_lib::Queue::uncapped();
     core::engine::fire(domain, &env, core::Timer::Answers, &mut out);
-    jig_core_world::test_support::core_requests(out).into_boxed().into_vec()
+    out.into_boxed().into_vec()
+}
+
+fn owner_for_call(domain: &mut core::engine::Engine, limits: &core::Limits) -> skein_lib::Token {
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: *limits };
+    request_effect_owner(domain, &env, 1)
 }
 
 fn kept_effect(
@@ -251,12 +259,12 @@ fn kept_effect(
     right: u64,
 ) -> core::CallPart {
     use skein_lib::{ReplyTo, Token, Wall};
-    let owner = domain.core_mut().effect_owner();
+    let owner = owner_for_call(domain, limits);
     let started = effect_outputs(
         domain,
         limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Start {
                 owner,
@@ -264,12 +272,12 @@ fn kept_effect(
             }),
         ),
     );
-    assert!(started.iter().any(|row| matches!(row, core::Request::Ask { connector: 1, ask: core::Ask::Connector(jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) } if *actual == owner)));
+    assert!(started.iter().any(|row| matches!(row, core::Request::Ask(jig_domain_contract::Connector(1), jig::Ask::Effects(jig::effects::Ask::Describe { owner: actual })) if *actual == owner)));
     let kept = effect_outputs(
         domain,
         limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Described {
                 owner,
@@ -294,7 +302,7 @@ fn kept_effect(
     );
     assert!(
         !kept.iter().any(
-            |row| matches!(row, core::Request::Held(held) if matches!(held.as_ref(), core::Held::Hosting(Assemble::Answer { .. })))
+            |row| matches!(row, core::Request::Held(held) if matches!(held, Peer::Hosting(Assemble::Answer { .. })))
         )
     );
     kept.iter()
@@ -315,14 +323,14 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
             assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
                 core::Request::Held(held) => {
-                    if let core::Held::Hosting(Assemble::Answer { to, key, part }) = *held {
+                    if let Peer::Hosting(Assemble::Answer { to, key, part }) = held {
                         (to.into_token().raw(), key, part)
                     } else {
                         panic!("the deadline emits only retained call answers")
                     }
                 }
 
-                core::Request::Write(_) | core::Request::Ask { .. } | core::Request::Now(_) => {
+                core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }
@@ -389,12 +397,12 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
     let second_key = core::CallKey { completion: 2, ..first_key };
     let first = kept_effect(&mut domain, &limits, first_key, Wall::from_nanos(20), 311);
     let second = kept_effect(&mut domain, &limits, second_key, Wall::from_nanos(10), 312);
-    let duplicate_owner = domain.core_mut().effect_owner();
+    let duplicate_owner = owner_for_call(&mut domain, &limits);
     let duplicate = effect_outputs(
         &mut domain,
         &limits,
         Wall::EPOCH,
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Start {
                 owner: duplicate_owner,
@@ -413,7 +421,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         &mut domain,
         &limits,
         Wall::from_nanos(1),
-        In::Connector(
+        core::Event::Connector(
             Connector(1),
             Up::Effects(effects::Up::Outbox {
                 entry,
@@ -425,12 +433,8 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
     let made_answers: Vec<_> = made
         .into_iter()
         .filter_map(|row| {
-            if let core::Request::Held(held) = row {
-                if let core::Held::Hosting(Assemble::Answer { to, key, part }) = *held {
-                    Some((to.into_token().raw(), key, part))
-                } else {
-                    None
-                }
+            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part })) = row {
+                Some((to.into_token().raw(), key, part))
             } else {
                 None
             }
@@ -464,14 +468,22 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
     let (mut domain, limits, key) = retained_effect_core(106);
     kept_effect(&mut domain, &limits, key, Wall::from_nanos(20), 321);
     let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: Wall::from_nanos(1), limits };
-    jig_test_domain::test_support::step_core_for_test(
+    jig_domain_core::engine::step(
         &mut domain,
         &env,
-        core::Event::Tasks(tasks::Event::Cancel {
-            reply_to: ReplyTo::new(Token::new(322)),
-            by: tasks::Party::Person(1),
-            operation: tasks::Cancel { task: key.task, reason: Box::new([]), grace: None, message: None },
-        }),
+        jig_domain_core::Event::Connector(
+            jig_domain_contract::Connector(1),
+            jig_domain_contract::Up::Procedures(jig_domain_contract::procedures::Up::Control {
+                reply: ReplyTo::new(Token::new(322)),
+                by: tasks::Party::Person(1),
+                control: jig_domain_contract::procedures::Control::Cancel(tasks::Cancel {
+                    task: key.task,
+                    reason: Box::new([]),
+                    grace: None,
+                    message: None,
+                }),
+            }),
+        ),
         &mut skein_lib::Queue::uncapped(),
     );
     assert!(!matches!(
@@ -488,7 +500,6 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
 
 #[test]
 fn an_unauthorized_grant_reaches_the_accounts_child() {
-    use jig_domain_fleet as fleet;
     use skein_lib::Token;
     let (config, limits) = jig_test_profile::two_charters(151);
     let mut rows = jig_test_profile::fixtures::account_rows(&config.core.settings.llm_providers).into_vec();
@@ -509,13 +520,15 @@ fn an_unauthorized_grant_reaches_the_accounts_child() {
     let before = assignment(&world).grants[0];
     assert_eq!(before.generation, 1);
     let current = assignment(&world);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Unauthorized {
-        channel: Token::new(7),
-        run: Token::new(current.task),
-        attempt: Token::new(current.attempt),
-        account: before.account,
-        generation: before.generation,
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Unauthorized {
+            run: Token::new(current.task),
+            attempt: Token::new(current.attempt),
+            account: before.account,
+            generation: before.generation,
+        }),
+    )));
     world.delegate_agent(1, b"use the refreshed account");
     assert_eq!(world.assignments.len(), 2, "the notice is observed through a fresh assignment");
     let grant = assignment(&world).grants[0];
@@ -524,7 +537,6 @@ fn an_unauthorized_grant_reaches_the_accounts_child() {
 
 #[test]
 fn a_workers_limit_reaches_the_accounts_child_and_holds_its_charter_until_the_reset() {
-    use jig_domain_fleet as fleet;
     use skein_lib::{Duration, Token, Wall};
     let (config, limits) = jig_test_profile::two_charters(152);
     let mut world = World::new(Setup { seed: 152, configuration: Some(config), limits, ..Setup::default() });
@@ -533,13 +545,15 @@ fn a_workers_limit_reaches_the_accounts_child_and_holds_its_charter_until_the_re
         (current.task, current.attempt, current.grants[0].account)
     };
     let reset = Duration::from_secs(5);
-    world.send(root::Event::CoreForTest(core::Event::Fleet(fleet::Event::Limited {
-        channel: Token::new(7),
-        run: Token::new(run),
-        attempt: Token::new(attempt),
-        account,
-        reset: Some(reset),
-    })));
+    world.send(root::Event::Engine(jig_domain_core::Event::Host(
+        jig_domain_core::engine::host::Channel(Token::new(7)),
+        jig_domain_core::engine::host::In::Up(jig_domain_link::LinkUp::Limited {
+            run: Token::new(run),
+            attempt: Token::new(attempt),
+            account,
+            reset: Some(reset),
+        }),
+    )));
     let assigned = world.assignments.len();
     world.delegate_agent(1, b"wait out the limit");
     assert_eq!(world.assignments.len(), assigned, "the limited account starts nothing");

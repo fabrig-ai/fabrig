@@ -1,6 +1,6 @@
 //! Controls from a declared connector take the task entrance (jig/docs/design/domain/engine/peers.md, 5).
 
-use crate::engine::{self, Class, Engine, In, Out, Peer};
+use crate::engine::{self, Class, Engine, Event, Peer, Request};
 use crate::tests::{make_tree, tree_core_with_write_hold};
 use crate::{Limits, Record, Write};
 use jig_domain_contract::{Ask, Connector, Up, procedures, resources};
@@ -26,18 +26,18 @@ fn world() -> (Engine, Env<Limits>) {
     (Engine::from_core(core), Env { now: Time::ZERO, wall: Wall::EPOCH, limits })
 }
 
-fn control(engine: &mut Engine, env: &Env<Limits>, by: tasks::Party, control: procedures::Control) -> Queue<Out> {
+fn control(engine: &mut Engine, env: &Env<Limits>, by: tasks::Party, control: procedures::Control) -> Queue<Request> {
     let up = procedures::Up::Control { reply: ReplyTo::new(REPLY), by, control };
-    let input = In::Connector(CONNECTOR, Up::Procedures(up));
+    let input = Event::Connector(CONNECTOR, Up::Procedures(up));
     assert_eq!(engine::class(&input), Class::New);
     let mut out = Queue::uncapped();
     engine::step(engine, env, input, &mut out);
     out
 }
 
-fn saved_phase(out: &Queue<Out>, task: u64) -> &tasks::Phase {
+fn saved_phase(out: &Queue<Request>, task: u64) -> &tasks::Phase {
     for output in out {
-        if let Out::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row)))) = output
+        if let Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row)))) = output
             && row.number == task
         {
             return &row.phase;
@@ -54,7 +54,7 @@ fn release(task: u64) -> procedures::Release {
     procedures::Release { task, again: None, message: None }
 }
 
-fn cancelled(out: &Queue<Out>, task: u64, by: tasks::Party) {
+fn cancelled(out: &Queue<Request>, task: u64, by: tasks::Party) {
     let tasks::Phase::Closing(closing) = saved_phase(out, task) else { panic!("task {task} closes") };
     let tasks::Ending::Cancelled { reason, by: cancelled_by, .. } = &closing.ending else {
         panic!("task {task} is cancelled")
@@ -87,7 +87,7 @@ fn connector_release_makes_the_held_task_due_again() {
     assert_eq!(*saved_phase(&out, HELD), tasks::Phase::Active(tasks::Active::Due));
 }
 
-fn compound(engine: &mut Engine, env: &Env<Limits>, then: procedures::Operation) -> Queue<Out> {
+fn compound(engine: &mut Engine, env: &Env<Limits>, then: procedures::Operation) -> Queue<Request> {
     let operations = List::from_boxed(Box::new([procedures::Operation::Cancel(cancel(FIRST)), then]));
     let control_case = procedures::Control::Compound {
         project: PROJECT,
@@ -113,7 +113,7 @@ fn connector_compound_saves_neither_when_a_later_control_refuses() {
     let before = engine.core().tasks.task(FIRST).expect("first delegate").clone();
     let out = compound(&mut engine, &env, procedures::Operation::Release(release(LAST)));
     for output in &out {
-        if let Out::Write(Write::Save(Record::Tasks(_))) = output {
+        if let Request::Write(Write::Save(Record::Tasks(_))) = output {
             panic!("a refused compound must not write task rows: {out:?}");
         }
     }
@@ -140,16 +140,16 @@ fn connector_repair_refusal_names_the_seed_to_resources() {
     };
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
-    let input = In::Connector(CONNECTOR, Up::Procedures(procedures::Up::Repair(Box::new(repair))));
+    let input = Event::Connector(CONNECTOR, Up::Procedures(procedures::Up::Repair(Box::new(repair))));
     assert_eq!(engine::class(&input), Class::Taken);
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, input, &mut out);
     let mut refused = None;
     for output in &out {
-        if let Out::Ask(connector, Ask::Resources(resources::Ask::RepairRefused { repair, number, why })) = output {
+        if let Request::Ask(connector, Ask::Resources(resources::Ask::RepairRefused { repair, number, why })) = output {
             assert!(refused.replace((*connector, *repair, *number, why)).is_none());
         }
-        if let Out::Now(Peer::Application(_)) = output {
+        if let Request::Now(Peer::Application(_)) = output {
             panic!("the refusal belongs to the resource connector, not the application: {out:?}");
         }
     }

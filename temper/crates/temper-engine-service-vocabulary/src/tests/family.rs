@@ -4028,6 +4028,7 @@ fn away_and_decided_subjects_are_scoped() {
 fn their_documents_encode() {
     const PROJECT: u32 = 9;
     const PARTY: u64 = 3;
+    const REPAIR_GOAL: u64 = 47;
     for (until, off) in [(None, None), (Some(22), Some(33))] {
         let row = forge::Away {
             party: PARTY,
@@ -4047,8 +4048,9 @@ fn their_documents_encode() {
         let got = wire::decode_aways(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(got.rows.as_slice(), &[w::AwayRow { project: PROJECT, since: 11, until, landed: 4, off, main: 2 }]);
     }
-    for overturned in [false, true] {
+    for (overturned, goal) in [(false, None), (true, Some(REPAIR_GOAL))] {
         let row = forge::DecisionView {
+            goal,
             number: 12,
             task: 51,
             at: skein_lib::Wall::from_nanos(44),
@@ -4118,6 +4120,7 @@ fn their_documents_encode() {
         assert_eq!(
             got.rows.as_slice(),
             &[w::Decision {
+                goal,
                 number: 12,
                 task: 51,
                 at: 44,
@@ -4518,12 +4521,17 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
         away_request(w::Request::TriageFinding(w::TriageFinding {
             project: 2,
             number: 3,
-            act: w::Triage::Repair(w::FindingRepair { more, words: b"repair together".as_slice().into() }),
+            act: w::Triage::Repair(w::FindingRepair {
+                more,
+                words: b"repair together".as_slice().into(),
+                answered: Some(31)
+            }),
         })),
         root::Application::TriageFinding(forge::TriageFinding {
             project: 2,
             number: 3,
             act: forge::Triage::Repair(forge::RepairAct {
+                answered: Some(31),
                 more: Box::new([5, u32::MAX]),
                 words: b"repair together".as_slice().into()
             }),
@@ -4553,14 +4561,65 @@ fn repair_and_blame_requests_keep_their_fields_and_pad_sha1_for_the_forge() {
 }
 
 #[test]
+fn a_party_escalation_preserves_its_question_and_choices() {
+    let question = b"Who should fix it?".as_slice();
+    let context = b"It failed after landing.".as_slice();
+    let choices: [Box<[u8]>; 2] = [b"Make a goal".as_slice().into(), b"Backlog".as_slice().into()];
+    let noun = b"reds".as_slice();
+    let phrase = b"in nightly".as_slice();
+    for (because, expected) in
+        [(w::EscalateBecause::Class, forge::Because::Class), (w::EscalateBecause::Decision, forge::Because::Decision)]
+    {
+        assert_eq!(
+            away_request(w::Request::TriageFinding(w::TriageFinding {
+                project: 2,
+                number: 4,
+                act: w::Triage::Escalate(w::Escalate {
+                    more: List::from_boxed(Box::new([5])),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: List::from_boxed(Box::new(choices.clone())),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because,
+                }),
+            })),
+            root::Application::TriageFinding(forge::TriageFinding {
+                project: 2,
+                number: 4,
+                act: forge::Triage::Escalate(forge::EscalateAct {
+                    more: Box::new([5]),
+                    question: question.into(),
+                    context: context.into(),
+                    choices: Box::new(choices.clone()),
+                    noun: noun.into(),
+                    phrase: phrase.into(),
+                    repair: Some(0),
+                    because: expected,
+                }),
+            })
+        );
+    }
+}
+
+#[test]
+fn triage_answers_name_the_escalation_not_a_goal() {
+    assert_eq!(
+        away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Escalated(u64::MAX)))),
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: Some(u64::MAX) }),
+    );
+}
+
+#[test]
 fn triage_answers_keep_the_repair_goal_and_long_refusal_words() {
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Repaired(u64::MAX)))),
-        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX) })
+        w::Outcome::Triaged(w::Triaged { goal: Some(u64::MAX), escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged))),
-        w::Outcome::Triaged(w::Triaged { goal: None })
+        w::Outcome::Triaged(w::Triaged { goal: None, escalation: None })
     );
     assert_eq!(
         away_answer(Some(root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Refused(
@@ -4589,7 +4648,7 @@ fn findings_answers_preserve_each_refusal_and_its_owner() {
         (root::ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed), w::Outcome::Handed),
         (
             root::ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged),
-            w::Outcome::Triaged(w::Triaged { goal: None }),
+            w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }),
         ),
     ] {
         assert_eq!(away_answer(Some(answer)), expected);
@@ -4840,12 +4899,14 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
         ] {
             let (row, expected_row) = finding_row_pair();
             let (blame, expected_blame) = finding_blame_pair(strength);
+            let outlook: &[u8] = if strength.is_some() { b"Repair: you decide\nAttempts: 0 of 2" } else { b"" };
             let bytes = family::forge_read(
                 root::ForgeReadAnswer::Finding(Some(Box::new(forge::FindingAnswer {
                     row,
                     body: repeated(b'b', 4096),
                     filer,
                     blame,
+                    outlook: outlook.into(),
                 }))),
                 b"",
                 &w::CEILINGS,
@@ -4861,6 +4922,7 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     body: repeated(b'b', 4096),
                     filer: expected.clone(),
                     blame: expected_blame,
+                    outlook: outlook.into(),
                 }))
             );
         }

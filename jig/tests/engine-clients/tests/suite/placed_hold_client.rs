@@ -138,7 +138,7 @@ impl Party {
             let jig_domain_contract::ops::Actor::Party { reply, sign_in, key } = act.by else { panic!("party actor") };
             let token = reply.into_token();
             act.by = jig_domain_contract::ops::Actor::Party { reply: skein_lib::ReplyTo::new(token), sign_in, key };
-            world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Act {
+            world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
                 act,
                 carrying: None,
                 models,

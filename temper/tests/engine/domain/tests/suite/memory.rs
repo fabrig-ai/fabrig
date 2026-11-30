@@ -127,7 +127,6 @@ fn partial_delivery_transfer_never_allocates_a_second_shrinking_container() {
     let mut out = Queue::<Output>::with_capacity(1);
     let meter = Meter::new();
     let mut journal = Journal::uncapped(1, HEADER.commits);
-    let mut counters = Counters::new(HEADER);
     let mut decision = Decision::decide(&mut journal, &limits);
     for task in 1_u64..1000 {
         decision
@@ -141,7 +140,7 @@ fn partial_delivery_transfer_never_allocates_a_second_shrinking_container() {
             .expect("partial delivery bound");
     }
     meter.start();
-    root::accept_routed(&mut journal, &mut counters, &limits, decision, true).expect("opened whole decision");
+    root::accept_routed(&mut journal, &limits, decision, Ok(None)).expect("opened whole decision");
     if let Some(output) = root::commit(&mut journal, &limits) {
         out.push(output);
     }
@@ -190,7 +189,8 @@ fn partial_write_transfer_moves_values_without_shrinking_the_source() {
             .expect("partial write bound");
     }
     meter.start();
-    root::accept_routed(&mut journal, &mut counters, &limits, decision, true).expect("opened whole decision");
+    root::accept_routed(&mut journal, &limits, decision, Ok(Some(counters.next_commit())))
+        .expect("opened whole decision");
     if let Some(output) = root::commit(&mut journal, &limits) {
         out.push(output);
     }
@@ -268,7 +268,8 @@ fn full_decisions_and_maximum_held_results_fit_the_declared_root_journal_bound()
                 )
                 .expect("maximum admitted result");
         }
-        root::accept_routed(&mut journal, &mut counters, &LIMITS, decision, true).expect("whole decision opened");
+        root::accept_routed(&mut journal, &LIMITS, decision, Ok(Some(counters.next_commit())))
+            .expect("whole decision opened");
         if let Some(output) = root::commit(&mut journal, &LIMITS) {
             out.push(output);
         }

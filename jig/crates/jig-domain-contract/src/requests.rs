@@ -104,11 +104,17 @@ pub enum Ask {
     Drop { owner: Token },
     /// Notification: the request's core part completed; no answer to the notification.
     PartAnswered { request: Token, outcome: Outcome },
+    /// Notification: the engine kept the named call's core part.
+    Kept { key: CallKey },
+    /// Notification: the result of `Up::Reserve` in the same step.
+    Reserved { request: Token, reserved: bool },
 }
 
 /// An application request connector's parts, decisions and change marks.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Reserve a named call while reading its input; answered by `Ask::Reserved`.
+    Reserve { request: Token, key: CallKey },
     /// Run a core part under the admitted request; answered by `Ask::PartAnswered`.
     Part { request: Token, intent: PartyIntent },
     /// The retained outcome of the request, or why it may need trying again.

@@ -8,6 +8,7 @@ pub mod stories;
 pub mod world;
 
 mod account_setup;
+mod drive;
 mod failed_starts;
 mod live_input;
 mod live_text;

@@ -396,12 +396,13 @@ pub enum ProposedAction {
     Release { task: u64, hold: u64, revision: u64 },
 }
 
-/// The sendable portion of the task inbox vocabulary.
+/// The forms of `message` (jig/docs/design/domain/tasks/deferrals.md, 3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageForm {
     Words,
     Question,
     Answer { question: u64 },
+    Defer { question: u64, until: tasks::DeferUntil },
 }
 
 /// A run-named tool call. The root fills the task and attempt from the

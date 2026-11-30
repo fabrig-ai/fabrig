@@ -1,11 +1,12 @@
 //! Effects tests.
+use crate::{Output, engine::Request};
 use jig_domain_contract as contract;
 pub(in crate::tests) mod deployment_connectors;
 pub(in crate::tests) mod hold_origin;
 
 #[test]
 fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts() {
-    use crate::{CoreRecord, MilestoneId, ProjectionRecord, Record, Request, Write, tasks};
+    use crate::{CoreRecord, MilestoneId, ProjectionRecord, Record, Write, tasks};
     use skein_lib::{Env, List, Queue, Time, Wall};
     let (mut core, limits) = super::make_tree();
     let mut ended = core.tasks.task(2).unwrap().clone();
@@ -43,10 +44,9 @@ fn saved_lifecycle_projections_take_holds_and_ended_positions_but_not_attempts()
             saved,
         );
         for request in &out {
-            if let Request::Write(Write::Save(Record::Core(CoreRecord::Projection(ProjectionRecord::Milestone {
-                milestone,
-                ..
-            })))) = request
+            if let Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(
+                ProjectionRecord::Milestone { milestone, .. },
+            ))))) = request
             {
                 feeds.push(milestone.clone()).unwrap();
             }
@@ -114,10 +114,10 @@ fn saving_a_projection_preserves_neighbours_when_updating_or_appending() {
     }
 }
 
-fn projection_puts(out: &mut skein_lib::Queue<crate::Request>) -> Box<[crate::ProjectionRecord]> {
+fn projection_puts(out: &mut skein_lib::Queue<Output>) -> Box<[crate::ProjectionRecord]> {
     let mut rows = skein_lib::List::uncapped();
     while let Some(request) = out.pop() {
-        let crate::Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Projection(row)))) =
+        let Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Projection(row))))) =
             request
         else {
             panic!("only projection puts: {request:?}")
@@ -194,8 +194,8 @@ fn projection_saves_put_only_new_or_changed_parts() {
 #[test]
 fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     use crate::{
-        CoreKey, CoreRecord, Key, MilestoneId, ProjectionKey as K, ProjectionMilestone, ProjectionRecord as R, Record,
-        Request, Write, effects::projections, tasks,
+        CoreKey, CoreRecord, Key, MilestoneId, Output, ProjectionKey as K, ProjectionMilestone, ProjectionRecord as R,
+        Record, Write, effects::projections, tasks,
     };
     use skein_lib::{Env, Queue, Time, Wall};
     let (core, limits) = super::tree_core_with_capabilities(Box::new([]), Box::new([]), &[], &[1]);
@@ -220,22 +220,25 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     let mut feeds = 0_u32;
     while let Some(request) = out.pop() {
         match request {
-            Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key)))) => assert_eq!(key, history_key),
-            Request::Write(Write::Save(Record::Core(CoreRecord::Projection(row)))) => {
+            Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))) => {
+                assert_eq!(key, history_key);
+            }
+            Output::Port(Request::Write(Write::Save(Record::Core(CoreRecord::Projection(row))))) => {
                 let R::GoalHot { changed: false, fed_at: Some(_), .. } = &row else { panic!("fed hot header") };
                 keys.push(row.key()).expect("uncapped test keys");
             }
-            Request::Ask {
-                connector,
-                ask: crate::Ask::Connector(contract::Ask::Projections(contract::projections::Ask::Project { feed })),
-            } => {
+            Output::Port(Request::Ask(
+                contract::Connector(connector),
+                contract::Ask::Projections(contract::projections::Ask::Project { feed }),
+            )) => {
                 assert_eq!(connector, 1);
                 assert_eq!(feed.plan, plan);
                 assert_eq!(feed.milestones.as_ref(), core::slice::from_ref(&milestone));
                 assert!(feed.closing);
                 feeds += 1;
             }
-            other @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+            other @ (Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            | Output::Host(_)) => {
                 panic!("feed decision: {other:?}")
             }
         }
@@ -249,14 +252,15 @@ fn projection_feed_writes_hot_header_and_last_settlement_erases_every_part() {
     let mut erased = skein_lib::List::uncapped();
     while let Some(request) = out.pop() {
         match request {
-            Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key)))) => {
+            Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Projection(key))))) => {
                 erased.push(key).expect("uncapped test erasures");
             }
-            Request::Ask {
-                connector: 1,
-                ask: crate::Ask::Connector(contract::Ask::Projections(contract::projections::Ask::Forget { goal: 1 })),
-            } => {}
-            other @ (Request::Write(_) | Request::Ask { .. } | Request::Held(_) | Request::Now(_)) => {
+            Output::Port(Request::Ask(
+                contract::Connector(1),
+                contract::Ask::Projections(contract::projections::Ask::Forget { goal: 1 }),
+            )) => {}
+            other @ (Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_))
+            | Output::Host(_)) => {
                 panic!("last settlement: {other:?}")
             }
         }

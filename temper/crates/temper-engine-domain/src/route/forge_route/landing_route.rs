@@ -2,11 +2,11 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 //! Task-first admission and refused trains follow domain/landing-forming.md, 2 and 3.
 use super::{
-    Box, Domain, EffectDescription, Env, Family, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work,
-    append, authority, effect_access, forge, forge_change, landing, resource_name, tasks,
+    Box, Domain, Env, LANDING_CODE, Limits, List, ProcedureStep, Queue, StepEnd, Work, append, authority,
+    entry_numbers, forge, forge_change, landing, tasks,
 };
 use forge::LandingHeadTrailers as HeadTrailers;
-use jig_domain_contract::{Up, procedures};
+use jig_domain_contract::{Up, procedures, topics};
 use temper_engine_domain_translate::prepare;
 
 fn changes(domain: &Domain, env: &Env<Limits>, task: u64) -> Box<[u64]> {
@@ -302,7 +302,7 @@ fn form_train(
 fn create_landing(
     domain: &mut Domain,
     env: &Env<Limits>,
-    mut members: List<landing::Member>,
+    members: List<landing::Member>,
     project: u32,
     branch: &[u8],
 ) -> bool {
@@ -314,7 +314,24 @@ fn create_landing(
     let room = skein_lib::usize_of(words.capacity().saturating_sub(words.len()));
     let title = temper_engine_domain_forge_issues::text::fit(&change.title, room, "…".as_bytes());
     append(&mut words, &title);
-    let Some(seed) = domain.engine.core_mut().procedure_seed(project) else { return false };
+    super::super::seeds::forge(
+        domain,
+        env,
+        procedures::SeedAsk::Procedure { project },
+        super::SeedDraft::Landing { task, members, words, branch: Box::from(branch) },
+    )
+}
+
+pub(super) fn seeded(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    mut members: List<landing::Member>,
+    words: List<u8>,
+    branch: Box<[u8]>,
+    seed: procedures::RepairSeed,
+) -> bool {
+    let project = seed.project;
     let number = seed.number();
     let provider = domain.forge.change(task).expect("member").repository;
     let Some(repository) = domain.forge.repository(provider) else { return false };
@@ -364,7 +381,7 @@ fn create_landing(
             preparation: 0,
             stale_proofs: 0,
             last_prepare: None,
-            branch: Box::from(branch),
+            branch,
             members: members.into_boxed(),
         },
         previous_asks: Box::new([]),
@@ -598,52 +615,19 @@ pub(crate) fn start_landing_step(domain: &mut Domain, env: &Env<Limits>, context
         }
     }
     let graph = dependencies(domain, env, row.landing.project);
-    let Some(entry) = crate::fresh(&mut domain.engine.core_mut().counters, Family::ConnectorRow) else { return };
-    domain.forge.offered_landing(task);
-    domain.work.push(Work::Forge(forge::Event::StepLanding {
-        task,
-        entry,
-        heard: forge::LandingHeard {
-            job: None,
-            outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
-            dependencies: graph,
-            held: held.into_boxed(),
-            ended: ended.into_boxed(),
-            failure: prepare::failure(&context.inbox),
-            preparation: Some(preparation(domain, context)),
-            released,
-            cancelled: false,
-            kept: Box::new([]),
-        },
-    }));
-}
-
-pub(super) fn describe_landing_effect(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    entry: u64,
-) -> Option<EffectDescription> {
-    let (provider, what, described) = domain.forge.describe_landing_effect(task, entry)?;
-    let repository = domain.forge.repository(provider)?;
-    let context = domain.engine.core().tasks.delegation(task)?;
-    if repository.project != context.project {
-        return None;
-    }
-    Some(EffectDescription {
-        connector: domain.config.forge_connector,
-        purpose: entry,
-        effect: authority::Effect {
-            connector: domain.config.forge_connector,
-            kind: described.kind,
-            name: resource_name(repository, &what, env.limits.authority.segments)?,
-            state: described.state,
-            price: None,
-            access: effect_access(repository, &what, described.kind),
-            additional: Box::new([]),
-            guards: Box::new([]),
-        },
-    })
+    let heard = forge::LandingHeard {
+        job: None,
+        outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
+        dependencies: graph,
+        held: held.into_boxed(),
+        ended: ended.into_boxed(),
+        failure: prepare::failure(&context.inbox),
+        preparation: Some(preparation(domain, context)),
+        released,
+        cancelled: false,
+        kept: Box::new([]),
+    };
+    entry_numbers::take(domain, env, entry_numbers::Take::Landing { task, heard });
 }
 
 pub(super) fn landing_decision(
@@ -953,7 +937,8 @@ pub(super) fn tell_change(domain: &mut Domain, env: &Env<Limits>, change: u64, w
     let Some(row) = domain.forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
-    if let Some(up) = domain.engine.core_mut().connector_news(goal, 0, tasks::NewsClass::Kept, words, env.wall) {
-        crate::route::forge_up(domain, Up::Topics(up));
-    }
+    crate::route::forge_up(
+        domain,
+        Up::Topics(topics::Up::News { task: goal, subscription: 0, topic: 0, class: tasks::NewsClass::Kept, words }),
+    );
 }

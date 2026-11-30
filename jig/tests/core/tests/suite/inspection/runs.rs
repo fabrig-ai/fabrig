@@ -1,7 +1,7 @@
 //! The fleet and named-call records as read in the core world.
 
 use jig_core_world::fixtures::{ask, finish_chat};
-use jig_domain_core::engine::{In, host::Hosting};
+use jig_domain_core::engine::host::Hosting;
 use skein_world::inspect::{Inspection, Release, Table};
 use smith_channel::Record;
 
@@ -54,12 +54,12 @@ fn a_relayed_call_leaves_an_answer_for_the_next_attempt() {
         .expect("a Smith call name");
     let right = world.host_call(&name, b"deliver", b"opaque input", true);
     assert_call(&inspect(&world, seed), key, &["a relay in flight"]);
-    world.send(root::Event::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Decided {
+    world.send(root::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
         to: ReplyTo::new(right),
         key,
         part: core::CallPart::Unavailable,
     })));
-    world.send(root::Event::Engine(In::Hosting(Hosting::Rendered {
+    world.send(root::Event::Engine(jig_domain_core::Event::Hosting(Hosting::Rendered {
         to: ReplyTo::new(right),
         key,
         call: core::SettledCall {

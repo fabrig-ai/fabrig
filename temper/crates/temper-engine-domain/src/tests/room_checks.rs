@@ -1,5 +1,6 @@
 //! Charter values are checked before reaching the core
 //! (temper/docs/design/domain/agent/tools.md).
+
 use super::resume_fixture;
 use crate::room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake};
 use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Request};
@@ -1104,33 +1105,7 @@ fn run_root_with_records(
         records.push(record.clone()).unwrap();
     }
     let (mut root, env) = resume_fixture::root_with_records(config, limits, records.as_slice());
-    root.engine
-        .core_mut()
-        .proofs
-        .insert(
-            task,
-            core::RunProof {
-                kept_part: 0,
-                worker: None,
-                task,
-                attempt: 1,
-                conversation: 1,
-                endpoint: None,
-                credentials: Box::new([]),
-                accounts: Box::new([]),
-                placement: Some(Token::new(7)),
-                account_failure: None,
-                account_terminal: false,
-                window: None,
-                crossed: false,
-                host: jig_domain_fleet::HostKind::Worker,
-                offered: None,
-                outstanding: Box::new([]),
-                turn: None,
-                terminal: None,
-            },
-        )
-        .unwrap();
+    crate::tests::place_run_proof(&mut root, task, None, 1, Token::new(7));
     (root, env, task)
 }
 
@@ -1185,7 +1160,7 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         let (mut root, env, task) = run_root();
         run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
-            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
                 to,
                 answer: Some(call),
             }))) = root.work.pop()
@@ -1195,7 +1170,7 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
             assert_eq!(to.into_token(), REPLY);
             assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
         } else {
-            let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Act {
+            let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Act {
                 act,
                 carrying: Some(core::Carrying::Proposed(_)),
                 ..
@@ -1247,7 +1222,7 @@ fn run_refusal(host: &HostPart, words: &[u8]) {
 
 fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
-    let Some(crate::Work::Engine(core::engine::In::Hosting(core::engine::host::Hosting::Answered {
+    let Some(crate::Work::Engine(core::Event::Hosting(core::engine::host::Hosting::Answered {
         to,
         answer: Some(call),
     }))) = root.work.pop()

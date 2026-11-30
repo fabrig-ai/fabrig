@@ -1,8 +1,9 @@
 //! Owner settings decisions, atomic with their keyed answer (domain/engine/settings.md, 2).
 mod project_policy;
 
+use crate::engine::Request;
 use crate::{
-    Core, Event, Limits, Request,
+    Core, CoreEvent, Limits, Output,
     routing::{
         Work,
         party::dispatch::{Party, Routed},
@@ -21,7 +22,7 @@ pub(crate) fn start(
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
     change: Box<s::Change>,
-) -> Queue<Request> {
+) -> Queue<Output> {
     start_at(core, env, work, act, models, change, false)
 }
 
@@ -33,7 +34,7 @@ fn start_at(
     models: Box<[Box<[u8]>]>,
     change: Box<s::Change>,
     model: bool,
-) -> Queue<Request> {
+) -> Queue<Output> {
     assert!(core.settings_input.is_none(), "one settings admission at a time");
     let room = route_writes(&env.limits)
         .expect("validated settings room")
@@ -60,7 +61,7 @@ pub(crate) fn model_start(
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
     model: s::catalogue::ModelAct,
-) -> Queue<Request> {
+) -> Queue<Output> {
     match model_item(core, model) {
         Ok(item) => start_at(
             core,
@@ -153,7 +154,7 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
         Some((Err(why), _, _)) => people::Outcome::refused(why),
         None => people::Outcome::refused(people::Refusal::NotOffered),
     };
-    routed.work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
+    routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
 }
 /// An out-of-shape refusal (domain/engine/settings.md, 2): `at` is the position in
 /// `items` of the last item naming `failure.setting`, or 0 when none does.
@@ -443,7 +444,7 @@ fn decide_with(
         s::restart::forget_replaced(core, before, &mut routed.out);
     }
     for write in writes.into_boxed() {
-        routed.out.push(Request::Write(write));
+        routed.out.push(Output::Port(Request::Write(write)));
     }
     withdraw_stale(core, env, &mut routed.out, proposal);
     if providers {
@@ -476,7 +477,7 @@ pub(crate) fn propose_start(
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
     change: s::Proposed,
-) -> Queue<Request> {
+) -> Queue<Output> {
     assert!(core.proposed_input.is_none(), "one settings proposal admission");
     prepare_proposal(core, env, change.against, change.items);
     let result = crate::routing::party::people::route_people(core, env, work, people::Event::Act { act, models });
@@ -498,7 +499,7 @@ pub(crate) fn propose_admitted(
     let mut change = match result {
         Ok(change) => change,
         Err(why) => {
-            routed.work.push(Work::Event(Event::People(people::Event::Decided {
+            routed.work.push(Work::Event(CoreEvent::People(people::Event::Decided {
                 request,
                 outcome: people::Outcome::refused(why),
             })));
@@ -529,7 +530,7 @@ pub(crate) fn propose_admitted(
         request,
         crate::GoalRoute::Offering { proposal: fresh, to: people::Role::Owner.number(), stubs: Box::new([]) },
     );
-    routed.work.push(Work::Event(Event::Tasks(jig_domain_tasks::Event::ProposePerson {
+    routed.work.push(Work::Event(CoreEvent::Tasks(jig_domain_tasks::Event::ProposePerson {
         reply_to: ReplyTo::new(request),
         proposal: jig_domain_tasks::PersonProposal {
             number: fresh,
@@ -583,7 +584,7 @@ pub(super) fn proposal_check(
 pub(crate) fn withdraw_stale(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     except: Option<(people::Proposer, u32)>,
 ) {
     let mut pending = skein_lib::List::with_capacity(env.limits.settings.proposals);
@@ -600,7 +601,7 @@ pub(crate) fn withdraw_stale(
 pub(crate) fn withdraw_project(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     project: u32,
 ) -> Result<(), people::Refusal> {
     let mut pending = skein_lib::List::with_capacity(env.limits.settings.proposals);
@@ -628,7 +629,7 @@ pub(crate) fn withdraw_project(
 fn withdraw_pending(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     pending: skein_lib::List<(people::Proposer, u32)>,
 ) {
     for (proposer, proposal) in pending.into_boxed() {
@@ -668,7 +669,7 @@ fn withdraw_pending(
 }
 
 /// Keep or erase the held set beside its task-owned proposal row.
-pub(crate) fn proposal_saved(core: &mut Core, record: &jig_domain_tasks::Stored, out: &mut Queue<Request>) {
+pub(crate) fn proposal_saved(core: &mut Core, record: &jig_domain_tasks::Stored, out: &mut Queue<Output>) {
     if let jig_domain_tasks::Stored::History(history) = record
         && let Some(row) = &history.proposal
         && let jig_domain_tasks::ProposalAction::Settings { .. } = row.action
@@ -712,7 +713,7 @@ pub(crate) fn proposal_saved(core: &mut Core, record: &jig_domain_tasks::Stored,
     }
     keep_set(core, people::Proposer::Party(row.proposer), row.number, row.state.pending_since().is_some(), out);
 }
-fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: bool, out: &mut Queue<Request>) {
+fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: bool, out: &mut Queue<Output>) {
     let number = u32::try_from(number).expect("settings proposal fits key");
     let key = (proposer, number);
     if pending {
@@ -728,14 +729,14 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
             let key = core.current.keys;
             core.current.keys = key.checked_add(1).expect("proposal key preflighted");
             value.key = Some(key);
-            out.push(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
-                s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys },
+            out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(
+                crate::CoreRecord::Settings(s::Record::Extent { oldest: core.current.oldest, keys: core.current.keys }),
             )))));
             s::application::keep_proposal(core, &mut value, key, out);
         }
-        out.push(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
+        out.push(Output::Port(Request::Write(crate::Write::Save(crate::Record::Core(crate::CoreRecord::Settings(
             s::Record::Proposal { proposer, proposal: number, value: value.clone() },
-        )))));
+        ))))));
         assert!(core.settings_proposals.insert(key, value).expect("settings proposal bound").is_none(), "fresh set");
     } else {
         let value = core.settings_proposals.remove(&key).expect("decided settings set");
@@ -745,10 +746,9 @@ fn keep_set(core: &mut Core, proposer: people::Proposer, number: u64, pending: b
         {
             s::application::drop_proposal(core, &value.applications, key, out);
         }
-        out.push(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(s::Key::Proposal {
-            proposer,
-            proposal: number,
-        })))));
+        out.push(Output::Port(Request::Write(crate::Write::Erase(crate::Key::Core(crate::CoreKey::Settings(
+            s::Key::Proposal { proposer, proposal: number },
+        ))))));
     }
     core.touch_settings();
 }
@@ -762,7 +762,7 @@ pub(crate) struct Moved {
 pub(crate) fn move_to_newest(
     core: &mut Core,
     env: &Env<Limits>,
-    out: &mut Queue<Request>,
+    out: &mut Queue<Output>,
     revision: u32,
 ) -> Result<Moved, people::Refusal> {
     if revision == core.current.newest() {
@@ -774,7 +774,7 @@ pub(crate) fn move_to_newest(
     }
 }
 
-fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Request>, from: Option<u32>) -> Moved {
+fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, from: Option<u32>) -> Moved {
     use jig_domain_tasks as tasks;
     let mut child = Queue::uncapped();
     crate::routing::step::step_tasks(core, env, tasks::Event::MoveToNewest { from }, &mut child);
@@ -854,7 +854,7 @@ pub(crate) fn propose_run(
     to: ReplyTo,
     key: crate::CallKey,
     change: s::Proposed,
-) -> Queue<Request> {
+) -> Queue<Output> {
     use jig_domain_tasks as tasks;
     let s::Proposed { against, items, reason } = change;
     let checked = run_proposal_set(core, env, against, items, &reason);
@@ -899,7 +899,7 @@ pub(crate) fn propose_run(
     let token = to.into_token();
     core.fly(crate::routing::flight::Flight::SettingsOffering { request: token, by: key.task, number, value: set });
     let token = core.fly_call(token, crate::RoutedCall::Propose { key, proposal: next });
-    work.push(Work::Event(Event::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal })));
+    work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose { reply_to: ReplyTo::new(token), proposal })));
     Queue::uncapped()
 }
 

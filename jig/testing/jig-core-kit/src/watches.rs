@@ -149,7 +149,7 @@ impl Parties {
                     "independent application watch admission"
                 );
             }
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+            root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
                 watcher,
                 sign_in,
                 subject,
@@ -171,9 +171,7 @@ impl Parties {
                     "watch tokens are independent admissions"
                 );
             }
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::WatchRun {
-                watcher, task, ..
-            })) => {
+            root::Event::Engine(core::Event::Party(core::engine::party::In::WatchRun { watcher, task, .. })) => {
                 assert!(
                     self.consumers
                         .insert(
@@ -189,7 +187,7 @@ impl Parties {
                     "run positions belong to independent watch admissions"
                 );
             }
-            root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered { watcher })) => {
+            root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher })) => {
                 if let Some(consumer) = self.consumers.get_mut(&watcher.raw()) {
                     consumer.queued = false;
                     consumer.fence.consumed(self.made);
@@ -419,7 +417,7 @@ impl Parties {
             .filter_map(|(watcher, consumer)| {
                 if consumer.automatic && consumer.fence.in_flight && !consumer.queued && self.rng.below(5) == 0 {
                     consumer.queued = true;
-                    Some(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Delivered {
+                    Some(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered {
                         watcher: Token::new(*watcher),
                     })))
                 } else {
@@ -605,7 +603,7 @@ pub fn application(
 }
 
 pub fn open(world: &mut crate::world::World, watcher: u64, subject: core::documents::Watched) {
-    world.send(root::Event::Engine(core::engine::In::Party(core::engine::party::In::Watch {
+    world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Watch {
         watcher: Token::new(watcher),
         sign_in: world.sign_in.expect("signed in"),
         subject,

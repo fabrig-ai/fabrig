@@ -3,7 +3,8 @@
 use super::{Joint, session::Session};
 use crate::{Settings, Test, Until, World};
 use jig_client_domain::contract as client;
-use jig_domain_link::Operation;
+use jig_domain_core::engine::host;
+use jig_domain_link::{AgentActivity, LinkUp, Operation, Phase};
 use jig_domain_people as people;
 use jig_fake_workers::Script;
 use skein_fake_person::{Find, Step};
@@ -20,21 +21,19 @@ mod shared {
     }
 }
 
-fn report(
-    world: &mut World<Test, Joint>,
-    assignment: &jig_fake_workers::Assignment,
-    activity: jig_domain_fleet::Activity,
-) {
+fn report(world: &mut World<Test, Joint>, assignment: &jig_fake_workers::Assignment, activity: AgentActivity) {
     let now = world.now();
     world.front().session.driver.send(
         now,
         clock(now),
-        jig_test_domain::Event::CoreForTest(jig_domain_core::Event::Fleet(jig_domain_fleet::Event::Observe {
-            channel: Token::new(1),
-            run: Token::new(assignment.task),
-            attempt: Token::new(assignment.attempt),
-            report: jig_domain_fleet::Report::Activity(activity),
-        })),
+        jig_test_domain::Event::Engine(jig_domain_core::Event::Host(
+            host::Channel(Token::new(1)),
+            host::In::Up(LinkUp::Activity {
+                run: Token::new(assignment.task),
+                attempt: Token::new(assignment.attempt),
+                activity,
+            }),
+        )),
     );
 }
 
@@ -65,7 +64,7 @@ fn signing_in_and_starting_a_chat_on_the_engine() {
         .first()
         .expect("worker received actual assignment")
         .clone();
-    report(&mut world, &assignment, jig_domain_fleet::Activity::Starting);
+    report(&mut world, &assignment, AgentActivity::Phase(Phase::Starting));
     world.run(Until::Time(Time::from_nanos(80_000_000)));
     report(&mut world, &assignment, completion());
     world.run(Until::Time(Time::from_nanos(180_000_000)));
@@ -154,8 +153,8 @@ fn party_act_key(event: &str) -> &str {
     key
 }
 
-fn completion() -> jig_domain_fleet::Activity {
-    jig_domain_fleet::Activity::Long { operation: Operation::Completion, span: Duration::from_secs(1) }
+fn completion() -> AgentActivity {
+    AgentActivity::Long { operation: Operation::Completion, span: Duration::from_secs(1) }
 }
 
 mod a_shared;

@@ -1,4 +1,5 @@
 //! A setting read previews a new task's charter (jig/docs/design/domain/engine/project-charters.md, 7).
+use crate::engine::Peer;
 use crate::reads::{Answer, ProjectCharterDocument, Read, SettingDocument, Why};
 use crate::settings as s;
 use crate::tests::project_charters::{NAME, binding::*};
@@ -24,7 +25,7 @@ fn setting_read(number: u32, revision: u32, project: Option<u32>) -> Read {
 }
 
 fn read(core: &mut Core, env: &Env<Limits>, request: Read) -> Answer {
-    let Held::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(core, &env.limits, SIGN_IN, request)
+    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = read_start(core, &env.limits, SIGN_IN, request)
     else {
         panic!("terminal setting read");
     };

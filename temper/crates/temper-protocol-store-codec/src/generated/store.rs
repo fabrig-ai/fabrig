@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x39, 0xab, 0x2c, 0xe2, 0xdc, 0xe0, 0x90, 0xc4, 0xce, 0x2e, 0xfe, 0x24, 0x44, 0x7c, 0xc0, 0x2a, 0x10, 0xfb, 0x6b,
-    0xd0, 0xd3, 0x95, 0x42, 0x73, 0x32, 0xd6, 0x48, 0x73, 0x42, 0xdc, 0xb6, 0x33,
+    0x76, 0xb9, 0xcf, 0x18, 0x08, 0x58, 0xa1, 0x7f, 0x6e, 0x00, 0xe4, 0xa0, 0x9a, 0xdf, 0xf4, 0xe7, 0x84, 0xd2, 0xef,
+    0xda, 0xa0, 0xa0, 0xca, 0xca, 0x70, 0x86, 0xf9, 0x47, 0xbb, 0x4b, 0xa7, 0x88,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -444,6 +444,8 @@ pub struct Limits {
     pub finding_body: u32,
     pub finding_why_some: u32,
     pub finding_reason_some: u32,
+    pub escalation_findings: u32,
+    pub escalation_repair_some: u32,
     pub device_endpoint: u32,
     pub device_label: u32,
     pub written_open_base: u32,
@@ -897,6 +899,8 @@ pub const CEILINGS: Limits = Limits {
     finding_body: 4_096,
     finding_why_some: 200,
     finding_reason_some: 400,
+    escalation_findings: 16,
+    escalation_repair_some: 120,
     device_endpoint: 1_024,
     device_label: 60,
     written_open_base: 1_048_576,
@@ -1350,6 +1354,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_body",
     "finding_why_some",
     "finding_reason_some",
+    "escalation_findings",
+    "escalation_repair_some",
     "device_endpoint",
     "device_label",
     "written_open_base",
@@ -1807,6 +1813,8 @@ impl Limits {
             self.finding_body,
             self.finding_why_some,
             self.finding_reason_some,
+            self.escalation_findings,
+            self.escalation_repair_some,
             self.device_endpoint,
             self.device_label,
             self.written_open_base,
@@ -2265,6 +2273,8 @@ impl Limits {
             finding_body: self.finding_body.min(most),
             finding_why_some: self.finding_why_some.min(most),
             finding_reason_some: self.finding_reason_some.min(most),
+            escalation_findings: self.escalation_findings.min(most),
+            escalation_repair_some: self.escalation_repair_some.min(most),
             device_endpoint: self.device_endpoint.min(most),
             device_label: self.device_label.min(most),
             written_open_base: self.written_open_base.min(most),
@@ -2720,6 +2730,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_BODY,
     paths::FINDING_WHY,
     paths::FINDING_REASON,
+    paths::ESCALATION_FINDINGS,
+    paths::ESCALATION_REPAIR,
     paths::DEVICE_ENDPOINT,
     paths::DEVICE_LABEL,
     paths::WRITTEN_OPEN_BASE,
@@ -4273,9 +4285,11 @@ pub mod paths {
     pub const REACH_KIND_OF_KIND: Path = Path::new("ReachKindOf.kind");
     pub const REACH_KIND_OF_TAIL: Path = Path::new("ReachKindOf (tail)");
     pub const CLASS_SUBJECT_TAG: Path = Path::new("ClassSubject (tag)");
+    pub const CLASS_ACT_TAG: Path = Path::new("ClassAct (tag)");
     pub const CLASS_ITEM_SUBJECT: Path = Path::new("ClassItem.subject");
     pub const CLASS_ITEM_WORDS: Path = Path::new("ClassItem.words");
     pub const CLASS_ITEM_CLASS: Path = Path::new("ClassItem.class");
+    pub const CLASS_ITEM_ACT: Path = Path::new("ClassItem.act");
     pub const CLASS_ITEM_TAIL: Path = Path::new("ClassItem (tail)");
     pub const PATH_SET_NUMBER: Path = Path::new("PathSet.number");
     pub const PATH_SET_NAME: Path = Path::new("PathSet.name");
@@ -4440,6 +4454,7 @@ pub mod paths {
     pub const DECIDED_WHY: Path = Path::new("Decided.why");
     pub const DECIDED_OVERTURNED: Path = Path::new("Decided.overturned");
     pub const DECIDED_REACH: Path = Path::new("Decided.reach");
+    pub const DECIDED_GOAL: Path = Path::new("Decided.goal");
     pub const DECIDED_TAIL: Path = Path::new("Decided (tail)");
     pub const CLOSING_STEP_TAG: Path = Path::new("ClosingStep (tag)");
     pub const CLOSING_RUN_STEP: Path = Path::new("ClosingRun.step");
@@ -5040,6 +5055,7 @@ pub mod paths {
     pub const FINDING_REPAIR_FAILING: Path = Path::new("FindingRepair.failing");
     pub const FINDING_REPAIR_UNTIL: Path = Path::new("FindingRepair.until");
     pub const FINDING_REPAIR_JUDGING: Path = Path::new("FindingRepair.judging");
+    pub const FINDING_REPAIR_ANSWERED: Path = Path::new("FindingRepair.answered");
     pub const FINDING_REPAIR_TAIL: Path = Path::new("FindingRepair (tail)");
     pub const FINDING_SIGNATURE_REPOSITORY: Path = Path::new("FindingSignature.repository");
     pub const FINDING_SIGNATURE_SOURCE: Path = Path::new("FindingSignature.source");
@@ -5101,7 +5117,15 @@ pub mod paths {
     pub const FINDING_BLAME: Path = Path::new("Finding.blame");
     pub const FINDING_CLEARED: Path = Path::new("Finding.cleared");
     pub const FINDING_REPAIR: Path = Path::new("Finding.repair");
+    pub const FINDING_ESCALATION: Path = Path::new("Finding.escalation");
     pub const FINDING_TAIL: Path = Path::new("Finding (tail)");
+    pub const ESCALATION_TASK: Path = Path::new("Escalation.task");
+    pub const ESCALATION_PROJECT: Path = Path::new("Escalation.project");
+    pub const ESCALATION_BY: Path = Path::new("Escalation.by");
+    pub const ESCALATION_FINDINGS: Path = Path::new("Escalation.findings");
+    pub const ESCALATION_REPAIR: Path = Path::new("Escalation.repair");
+    pub const ESCALATION_ANSWERED: Path = Path::new("Escalation.answered");
+    pub const ESCALATION_TAIL: Path = Path::new("Escalation (tail)");
     pub const DEVICE_PARTY: Path = Path::new("Device.party");
     pub const DEVICE_NUMBER: Path = Path::new("Device.number");
     pub const DEVICE_ENDPOINT: Path = Path::new("Device.endpoint");
@@ -32377,12 +32401,66 @@ impl Record for ClassSubject {
     }
 }
 
+// Type: ClassAct.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ClassAct {
+    Repair,
+}
+
+// Record: ClassAct.
+impl ClassAct {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for ClassAct {
+    type Limits = Limits;
+    const TAIL: Path = paths::CLASS_ACT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClassAct")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ClassAct")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Repair => field::put(out, &[0], paths::CLASS_ACT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::CLASS_ACT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Repair),
+            1..=u8::MAX => Err(Problem { path: paths::CLASS_ACT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: ClassItem.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ClassItem {
     pub subject: ClassSubject,
     pub words: Box<[u8]>,
     pub class: ReachClass,
+    pub act: Option<ClassAct>,
 }
 
 // Record: ClassItem.
@@ -32391,11 +32469,13 @@ impl ClassItem {
         skein_codec::bounds::Node::Named("ClassSubject"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, class_item_words) },
         skein_codec::bounds::Node::Named("ReachClass"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("ClassAct"),
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 7;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for ClassItem {
@@ -32423,6 +32503,7 @@ impl Record for ClassItem {
         field::write(field::Nested, &self.subject, limits, out, paths::CLASS_ITEM_SUBJECT)?;
         field::write(field::Bytes { limit: limits.class_item_words.min(CEILINGS.class_item_words) }, &self.words, limits, out, paths::CLASS_ITEM_WORDS)?;
         field::write(field::Nested, &self.class, limits, out, paths::CLASS_ITEM_CLASS)?;
+        field::write(field::Optional { item: field::Nested }, &self.act, limits, out, paths::CLASS_ITEM_ACT)?;
         Ok(())
     }
 
@@ -32431,6 +32512,7 @@ impl Record for ClassItem {
             subject: field::read(field::Nested, limits, reader, paths::CLASS_ITEM_SUBJECT)?,
             words: field::read(field::Bytes { limit: limits.class_item_words.min(CEILINGS.class_item_words) }, limits, reader, paths::CLASS_ITEM_WORDS)?,
             class: field::read(field::Nested, limits, reader, paths::CLASS_ITEM_CLASS)?,
+            act: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CLASS_ITEM_ACT)?,
         })
     }
 }
@@ -32537,14 +32619,14 @@ impl Record for ProjectClasses {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 7, item: field::Nested }, &self.items, limits, out, paths::PROJECT_CLASSES_ITEMS)?;
+        field::write(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 8, item: field::Nested }, &self.items, limits, out, paths::PROJECT_CLASSES_ITEMS)?;
         field::write(field::Sequence { limit: limits.project_classes_sets.min(CEILINGS.project_classes_sets), minimum: 9, item: field::Nested }, &self.sets, limits, out, paths::PROJECT_CLASSES_SETS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            items: field::read(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 7, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_ITEMS)?,
+            items: field::read(field::Sequence { limit: limits.project_classes_items.min(CEILINGS.project_classes_items), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_ITEMS)?,
             sets: field::read(field::Sequence { limit: limits.project_classes_sets.min(CEILINGS.project_classes_sets), minimum: 9, item: field::Nested }, limits, reader, paths::PROJECT_CLASSES_SETS)?,
         })
     }
@@ -34822,6 +34904,7 @@ pub struct Decided {
     pub why: Box<[u8]>,
     pub overturned: bool,
     pub reach: Reach,
+    pub goal: Option<u64>,
 }
 
 // Record: Decided.
@@ -34840,11 +34923,13 @@ impl Decided {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, decided_why) },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("Reach"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 14] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 55;
+    pub const ENCODED_AT_ZERO: u64 = 64;
 }
 
 impl Record for Decided {
@@ -34880,6 +34965,7 @@ impl Record for Decided {
         field::write(field::Bytes { limit: limits.decided_why.min(CEILINGS.decided_why) }, &self.why, limits, out, paths::DECIDED_WHY)?;
         field::write(field::Boolean, &self.overturned, limits, out, paths::DECIDED_OVERTURNED)?;
         field::write(field::Nested, &self.reach, limits, out, paths::DECIDED_REACH)?;
+        field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::DECIDED_GOAL)?;
         Ok(())
     }
 
@@ -34896,6 +34982,7 @@ impl Record for Decided {
             why: field::read(field::Bytes { limit: limits.decided_why.min(CEILINGS.decided_why) }, limits, reader, paths::DECIDED_WHY)?,
             overturned: field::read(field::Boolean, limits, reader, paths::DECIDED_OVERTURNED)?,
             reach: field::read(field::Nested, limits, reader, paths::DECIDED_REACH)?,
+            goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DECIDED_GOAL)?,
         })
     }
 }
@@ -42588,6 +42675,7 @@ pub enum FindingResult {
     Refused(FindingRefused),
     Repaired(Number),
     Blamed,
+    Escalated(Number),
 }
 
 // Record: FindingResult.
@@ -42601,7 +42689,8 @@ impl FindingResult {
         skein_codec::bounds::Node::Named("FindingRefused"),
         skein_codec::bounds::Node::Named("Number"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("Number"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -42639,6 +42728,7 @@ impl Record for FindingResult {
             Self::Refused(value) => { field::put(out, &[5], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
             Self::Repaired(value) => { field::put(out, &[6], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
             Self::Blamed => field::put(out, &[7], paths::FINDING_RESULT_TAG),
+            Self::Escalated(value) => { field::put(out, &[8], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -42653,7 +42743,8 @@ impl Record for FindingResult {
             5 => Ok(Self::Refused(FindingRefused::read(limits, reader)?)),
             6 => Ok(Self::Repaired(Number::read(limits, reader)?)),
             7 => Ok(Self::Blamed),
-            8..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Escalated(Number::read(limits, reader)?)),
+            9..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -45499,6 +45590,7 @@ pub struct FindingRepair {
     pub failing: List<Box<[u8]>>,
     pub until: Option<u64>,
     pub judging: Option<RepairJudging>,
+    pub answered: bool,
 }
 
 // Record: FindingRepair.
@@ -45514,11 +45606,12 @@ impl FindingRepair {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Named("RepairJudging"),
         skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 58;
+    pub const ENCODED_AT_ZERO: u64 = 59;
 }
 
 impl Record for FindingRepair {
@@ -45550,6 +45643,7 @@ impl Record for FindingRepair {
         field::write(field::Sequence { limit: limits.finding_repair_failing.min(CEILINGS.finding_repair_failing), minimum: 4, item: field::Bytes { limit: limits.finding_repair_failing_item.min(CEILINGS.finding_repair_failing_item) } }, &self.failing, limits, out, paths::FINDING_REPAIR_FAILING)?;
         field::write(field::Optional { item: field::U64 }, &self.until, limits, out, paths::FINDING_REPAIR_UNTIL)?;
         field::write(field::Optional { item: field::Nested }, &self.judging, limits, out, paths::FINDING_REPAIR_JUDGING)?;
+        field::write(field::Boolean, &self.answered, limits, out, paths::FINDING_REPAIR_ANSWERED)?;
         Ok(())
     }
 
@@ -45562,6 +45656,7 @@ impl Record for FindingRepair {
             failing: field::read(field::Sequence { limit: limits.finding_repair_failing.min(CEILINGS.finding_repair_failing), minimum: 4, item: field::Bytes { limit: limits.finding_repair_failing_item.min(CEILINGS.finding_repair_failing_item) } }, limits, reader, paths::FINDING_REPAIR_FAILING)?,
             until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_REPAIR_UNTIL)?,
             judging: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_REPAIR_JUDGING)?,
+            answered: field::read(field::Boolean, limits, reader, paths::FINDING_REPAIR_ANSWERED)?,
         })
     }
 }
@@ -45897,6 +45992,7 @@ pub struct Finding {
     pub blame: Option<FindingBlame>,
     pub cleared: Option<FindingCleared>,
     pub repair: Option<FindingRepair>,
+    pub escalation: Option<u64>,
 }
 
 // Record: Finding.
@@ -45931,11 +46027,13 @@ impl Finding {
         skein_codec::bounds::Node::Option { item: 25 },
         skein_codec::bounds::Node::Named("FindingRepair"),
         skein_codec::bounds::Node::Option { item: 27 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 191;
+    pub const ENCODED_AT_ZERO: u64 = 201;
 }
 
 impl Record for Finding {
@@ -45979,6 +46077,7 @@ impl Record for Finding {
         field::write(field::Optional { item: field::Nested }, &self.blame, limits, out, paths::FINDING_BLAME)?;
         field::write(field::Optional { item: field::Nested }, &self.cleared, limits, out, paths::FINDING_CLEARED)?;
         field::write(field::Optional { item: field::Nested }, &self.repair, limits, out, paths::FINDING_REPAIR)?;
+        field::write(field::Optional { item: field::U64 }, &self.escalation, limits, out, paths::FINDING_ESCALATION)?;
         Ok(())
     }
 
@@ -46003,6 +46102,79 @@ impl Record for Finding {
             blame: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_BLAME)?,
             cleared: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_CLEARED)?,
             repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_REPAIR)?,
+            escalation: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ESCALATION)?,
+        })
+    }
+}
+
+// Type: Escalation.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Escalation {
+    pub task: u64,
+    pub project: u32,
+    pub by: Filer,
+    pub findings: List<u32>,
+    pub repair: Option<Box<[u8]>>,
+    pub answered: bool,
+}
+
+// Record: Escalation.
+impl Escalation {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Named("Filer"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, escalation_findings), item: 3, size: size_of::<u32>() },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, escalation_repair_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 31;
+}
+
+impl Record for Escalation {
+    type Limits = Limits;
+    const TAIL: Path = paths::ESCALATION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Escalation")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Escalation")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::ESCALATION_TASK)?;
+        field::write(field::U32, &self.project, limits, out, paths::ESCALATION_PROJECT)?;
+        field::write(field::Nested, &self.by, limits, out, paths::ESCALATION_BY)?;
+        field::write(field::Sequence { limit: limits.escalation_findings.min(CEILINGS.escalation_findings), minimum: 4, item: field::U32 }, &self.findings, limits, out, paths::ESCALATION_FINDINGS)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.escalation_repair_some.min(CEILINGS.escalation_repair_some) } }, &self.repair, limits, out, paths::ESCALATION_REPAIR)?;
+        field::write(field::Boolean, &self.answered, limits, out, paths::ESCALATION_ANSWERED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::ESCALATION_TASK)?,
+            project: field::read(field::U32, limits, reader, paths::ESCALATION_PROJECT)?,
+            by: field::read(field::Nested, limits, reader, paths::ESCALATION_BY)?,
+            findings: field::read(field::Sequence { limit: limits.escalation_findings.min(CEILINGS.escalation_findings), minimum: 4, item: field::U32 }, limits, reader, paths::ESCALATION_FINDINGS)?,
+            repair: field::read(field::Optional { item: field::Bytes { limit: limits.escalation_repair_some.min(CEILINGS.escalation_repair_some) } }, limits, reader, paths::ESCALATION_REPAIR)?,
+            answered: field::read(field::Boolean, limits, reader, paths::ESCALATION_ANSWERED)?,
         })
     }
 }
@@ -48125,6 +48297,7 @@ pub enum Value {
     Documents(Documents),
     PendingDocumentsChange(PendingDocumentsChange),
     PendingOfferDocuments(PendingOfferDocuments),
+    Escalation(Escalation),
 }
 
 // Record: Value.
@@ -48195,7 +48368,8 @@ impl Value {
         skein_codec::bounds::Node::Named("Documents"),
         skein_codec::bounds::Node::Named("PendingDocumentsChange"),
         skein_codec::bounds::Node::Named("PendingOfferDocuments"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64] },
+        skein_codec::bounds::Node::Named("Escalation"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -48283,6 +48457,7 @@ impl Record for Value {
             Self::Documents(value) => { field::put(out, &[55], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::PendingDocumentsChange(value) => { field::put(out, &[56], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::PendingOfferDocuments(value) => { field::put(out, &[57], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::Escalation(value) => { field::put(out, &[58], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -48347,7 +48522,8 @@ impl Record for Value {
             55 => Ok(Self::Documents(Documents::read(limits, reader)?)),
             56 => Ok(Self::PendingDocumentsChange(PendingDocumentsChange::read(limits, reader)?)),
             57 => Ok(Self::PendingOfferDocuments(PendingOfferDocuments::read(limits, reader)?)),
-            58..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            58 => Ok(Self::Escalation(Escalation::read(limits, reader)?)),
+            59..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48483,6 +48659,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CiRecheck", nodes: CiRecheck::SHAPE },
     skein_codec::bounds::Declaration { name: "CiState", nodes: CiState::SHAPE },
     skein_codec::bounds::Declaration { name: "CiTopic", nodes: CiTopic::SHAPE },
+    skein_codec::bounds::Declaration { name: "ClassAct", nodes: ClassAct::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassItem", nodes: ClassItem::SHAPE },
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "ClientRow", nodes: ClientRow::SHAPE },
@@ -48580,6 +48757,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "EntryRow", nodes: EntryRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Error", nodes: Error::SHAPE },
     skein_codec::bounds::Declaration { name: "ErrorValue", nodes: ErrorValue::SHAPE },
+    skein_codec::bounds::Declaration { name: "Escalation", nodes: Escalation::SHAPE },
     skein_codec::bounds::Declaration { name: "Excess", nodes: Excess::SHAPE },
     skein_codec::bounds::Declaration { name: "Execution", nodes: Execution::SHAPE },
     skein_codec::bounds::Declaration { name: "ExecutionClock", nodes: ExecutionClock::SHAPE },
@@ -49521,6 +49699,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_body,
     CEILINGS.finding_why_some,
     CEILINGS.finding_reason_some,
+    CEILINGS.escalation_findings,
+    CEILINGS.escalation_repair_some,
     CEILINGS.device_endpoint,
     CEILINGS.device_label,
     CEILINGS.written_open_base,

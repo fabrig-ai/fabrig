@@ -522,6 +522,8 @@ pub fn change_delegate_status(
         | tasks::MessageKind::FinishRequested { .. }
         | tasks::MessageKind::Amendment { .. }
         | tasks::MessageKind::Question
+        | tasks::MessageKind::DeferralMet { .. }
+        | tasks::MessageKind::QuestionReminder { .. }
         | tasks::MessageKind::PassedQuestion { .. }
         | tasks::MessageKind::PassedAnswer { .. }
         | tasks::MessageKind::Answer { .. }

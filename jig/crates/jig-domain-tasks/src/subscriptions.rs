@@ -4,13 +4,13 @@
 //! the same decision; connector topics are routed through the application.
 use crate::domain::{Domain, entrance, publish, record, refused, task_mut};
 use crate::{
-    Hint, Limits, MessageFamily, MessageKind, NewsClass, NoticeState, Phase, Refusal, Request, Subscription,
+    Hint, Limits, MessageFamily, MessageKind, NewsClass, NoticeState, Phase, Problem, Refusal, Request, Subscription,
     SubscriptionKind, Word,
 };
 use alloc::boxed::Box;
 use skein_lib::{Duration, Env, List, Queue, ReplyTo, Set, Wall};
 
-fn hint_of(kind: &MessageKind) -> Option<u64> {
+pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
     match crate::message_family(kind) {
         MessageFamily::Hint(
             Hint::Notice { subscription, .. } | Hint::Timer { subscription } | Hint::News { subscription, .. },
@@ -24,6 +24,14 @@ fn hint_of(kind: &MessageKind) -> Option<u64> {
 }
 
 pub(crate) fn credit(task: &crate::TaskRecord, limits: &Limits) -> Option<(usize, usize)> {
+    credit_replacing(task, limits, None)
+}
+
+pub(crate) fn credit_replacing(
+    task: &crate::TaskRecord,
+    limits: &Limits,
+    replacing: Option<u64>,
+) -> Option<(usize, usize)> {
     let mut count = 0_usize;
     let mut bytes = 0_usize;
     // A tracked goal keeps one merged core-news slot, numbered zero because
@@ -39,6 +47,9 @@ pub(crate) fn credit(task: &crate::TaskRecord, limits: &Limits) -> Option<(usize
         }
     }
     for subscription in &task.subscriptions {
+        if replacing == Some(subscription.number) {
+            continue;
+        }
         let mut waiting = false;
         for word in &task.inbox {
             if hint_of(&word.kind) == Some(subscription.number) {
@@ -96,82 +107,11 @@ pub(crate) fn subscribe(
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
-    let task = record(domain, number).expect("subscriber live");
-    match task.phase {
-        Phase::Closing(_) | Phase::Held { was: crate::Was::Closing(_), .. } | Phase::Ended(_) => {
-            return refused(to, Some(number), Refusal::State, out);
-        }
-        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } => {}
+    if let Err(problem) = check(domain, &env.limits, number, subscription, (admission, reads_project), None) {
+        return crate::capacity::refused(domain, env, to, *problem, out);
     }
-    if subscription.number == 0 || find(task, subscription.number).is_some() {
-        return refused(to, Some(number), Refusal::Subscription, out);
-    }
-    let count_limit = kept_capacity(&env.limits).expect("validated subscriptions");
-    let capacity = crate::Capacity {
-        project: Some(task.project),
-        by: crate::Party::Task(number),
-        action: crate::CapacityAction::Subscription { number: subscription.number },
-        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
-    };
-    let connector_topic = match admission {
-        Admission::Own => false,
-        Admission::Topic => true,
-    };
-    if task.subscriptions.len() >= skein_lib::length::usize_of(count_limit) {
-        return crate::capacity::refuse(domain, env, to, Some(number), Refusal::Busy, capacity, out);
-    }
-    match subscription.kind {
-        SubscriptionKind::Task { target, held, result } => {
-            let Some(watched) = record(domain, target) else {
-                return refused(to, Some(number), Refusal::Reference, out);
-            };
-            let reachable =
-                crate::refs::allows(domain, number, target) || reads_project && watched.project == task.project;
-            if !reachable || (!held && !result) {
-                return refused(to, Some(number), Refusal::Reference, out);
-            }
-        }
-        SubscriptionKind::Timer { period, .. } => {
-            if period == Some(Duration::ZERO) {
-                return refused(to, Some(number), Refusal::Subscription, out);
-            }
-        }
-        SubscriptionKind::Topic { .. } if !connector_topic => {
-            return refused(to, Some(number), Refusal::Subscription, out);
-        }
-        SubscriptionKind::Topic { .. } => {}
-    }
-    let timer = match subscription.kind {
-        SubscriptionKind::Timer { .. } => true,
-        SubscriptionKind::Task { .. } | SubscriptionKind::Topic { .. } => false,
-    };
-    if timer && domain.timer_subscriptions == domain.timer_capacity {
-        return refused(to, Some(number), Refusal::Busy, out);
-    }
-    let reserve = skein_lib::length::usize_of(env.limits.result_bytes.max(env.limits.message_bytes));
-    if !crate::inbox::room(domain, &env.limits, number, 1, reserve) {
-        return crate::capacity::refuse(
-            domain,
-            env,
-            to,
-            Some(number),
-            Refusal::Busy,
-            crate::Capacity { cause: crate::capacity::inbox(number, &env.limits), ..capacity },
-            out,
-        );
-    }
-    let row = task_mut(domain, number).expect("subscriber live");
-    let mut next = List::with_capacity(count_limit);
-    for old in &row.record.subscriptions {
-        next.push(*old).expect("bounded subscriptions");
-    }
-    next.push(subscription).expect("subscription room preflighted");
-    row.record.subscriptions = next.into_boxed();
+    install(domain, env, number, subscription);
     publish(domain, env, number, out);
-    if timer {
-        domain.timer_subscriptions = domain.timer_subscriptions.checked_add(1).expect("timer room admitted");
-    }
-    arm(domain, env, subscription);
     match subscription.kind {
         SubscriptionKind::Task { target, held: true, .. } => {
             let watched = record(domain, target).expect("watched target live");
@@ -191,6 +131,99 @@ pub(crate) fn subscribe(
     out.push(Request::Done { reply_to: to });
 }
 
+/// Preflight the ordinary subscription rules without changing the row. A replacement
+/// may reuse the old condition's subscription, timer and inbox room.
+pub(crate) fn check(
+    domain: &Domain,
+    limits: &Limits,
+    number: u64,
+    subscription: Subscription,
+    (admission, reads_project): (Admission, bool),
+    replaces: Option<u64>,
+) -> Result<(), Box<Problem>> {
+    let task = record(domain, number).expect("subscriber live");
+    let problem = Problem::new(Some(number), Refusal::Subscription);
+    if !crate::moving::mutable(&task.phase) {
+        return Err(Box::new(Problem { why: Refusal::State, ..problem }));
+    }
+    if subscription.number == 0 || find(task, subscription.number).is_some() {
+        return Err(Box::new(problem));
+    }
+    let old = find(task, replaces.unwrap_or(0));
+    let count_limit = kept_capacity(limits).expect("validated subscriptions");
+    let capacity = crate::Capacity {
+        project: Some(task.project),
+        by: crate::Party::Task(number),
+        action: crate::CapacityAction::Subscription { number: subscription.number },
+        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
+    };
+    if task.subscriptions.len().saturating_sub(usize::from(old.is_some())) >= skein_lib::usize_of(count_limit) {
+        return Err(Box::new(Problem::capacity(Some(number), Refusal::Busy, capacity)));
+    }
+    let connector_topic = match admission {
+        Admission::Own => false,
+        Admission::Topic => true,
+    };
+    let timer = match subscription.kind {
+        SubscriptionKind::Task { target, held, result } => {
+            let why = Problem { why: Refusal::Reference, ..problem.clone() };
+            let Some(watched) = record(domain, target) else { return Err(Box::new(why)) };
+            let reachable =
+                crate::refs::allows(domain, number, target) || reads_project && watched.project == task.project;
+            if !reachable || (!held && !result) {
+                return Err(Box::new(why));
+            }
+            false
+        }
+        SubscriptionKind::Timer { period, .. } => {
+            if period == Some(Duration::ZERO) {
+                return Err(Box::new(problem));
+            }
+            true
+        }
+        SubscriptionKind::Topic { .. } => {
+            if !connector_topic {
+                return Err(Box::new(problem));
+            }
+            false
+        }
+    };
+    let old_kind = if let Some(old) = old { Some(old.kind) } else { None };
+    let replacing_timer = match old_kind {
+        Some(SubscriptionKind::Timer { .. }) => true,
+        Some(SubscriptionKind::Task { .. } | SubscriptionKind::Topic { .. }) | None => false,
+    };
+    if timer && !replacing_timer && domain.timer_subscriptions == domain.timer_capacity {
+        return Err(Box::new(Problem { why: Refusal::Busy, ..problem }));
+    }
+    let reserve = skein_lib::usize_of(limits.result_bytes.max(limits.message_bytes));
+    let replacing = if let Some(old) = old { Some(old.number) } else { None };
+    if !crate::inbox::room_replacing_subscription(domain, limits, number, reserve, replacing) {
+        return Err(Box::new(Problem::capacity(
+            Some(number),
+            Refusal::Busy,
+            crate::Capacity { cause: crate::capacity::inbox(number, limits), ..capacity },
+        )));
+    }
+    Ok(())
+}
+
+/// Install an admitted subscription in its owner's row, without publishing a partial decision.
+pub(crate) fn install(domain: &mut Domain, env: &Env<Limits>, number: u64, subscription: Subscription) {
+    let row = task_mut(domain, number).expect("subscriber live");
+    let count_limit = kept_capacity(&env.limits).expect("validated subscriptions");
+    let mut next = List::with_capacity(count_limit);
+    for old in &row.record.subscriptions {
+        next.push(*old).expect("bounded subscriptions");
+    }
+    next.push(subscription).expect("subscription room preflighted");
+    row.record.subscriptions = next.into_boxed();
+    if let SubscriptionKind::Timer { .. } = subscription.kind {
+        domain.timer_subscriptions = domain.timer_subscriptions.checked_add(1).expect("timer room admitted");
+    }
+    arm(domain, env, subscription);
+}
+
 pub(crate) fn unsubscribe(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -203,13 +236,21 @@ pub(crate) fn unsubscribe(
         Ok(to) => to,
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
-    let task = record(domain, number).expect("subscriber live");
-    let Some(removed) = find(task, subscription) else {
+    if !crate::questions::holdings::conditions::subscription_ended(domain, &env.limits, number, subscription)
+        && !disarm(domain, &env.limits, number, subscription)
+    {
         return refused(to, Some(number), Refusal::Subscription, out);
-    };
-    let row = task_mut(domain, number).expect("subscriber live");
+    }
+    publish(domain, env, number, out);
+    out.push(Request::Done { reply_to: to });
+}
+
+/// Remove a condition and any undelivered hint. A condition may already have fired.
+pub(crate) fn disarm(domain: &mut Domain, limits: &Limits, number: u64, subscription: u64) -> bool {
+    let Some(row) = task_mut(domain, number) else { return false };
+    let Some(removed) = find(&row.record, subscription) else { return false };
     forget(&mut row.record, subscription);
-    let mut inbox = List::with_capacity(env.limits.inbox_messages);
+    let mut inbox = List::with_capacity(limits.inbox_messages);
     for word in &row.record.inbox {
         if hint_of(&word.kind) != Some(subscription) {
             inbox.push(word.clone()).expect("inbox subset bounded");
@@ -217,8 +258,7 @@ pub(crate) fn unsubscribe(
     }
     row.record.inbox = inbox.into_boxed();
     release_timer(domain, removed);
-    publish(domain, env, number, out);
-    out.push(Request::Done { reply_to: to });
+    true
 }
 
 fn forget(task: &mut crate::TaskRecord, subscription: u64) {
@@ -319,6 +359,9 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     {
         return;
     }
+    if deferral_notice(domain, env, number, subscription_number, &word.kind, out) {
+        return;
+    }
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("subscribed hint has a merged inbox slot");
     let row = task_mut(domain, number).expect("subscriber live");
@@ -383,6 +426,32 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
         SubscriptionKind::Task { .. } | SubscriptionKind::Topic { .. } => {}
     }
     crate::closer::ask(domain, number, out);
+}
+
+fn deferral_notice(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    subscription: u64,
+    kind: &MessageKind,
+    out: &mut Queue<Request>,
+) -> bool {
+    use crate::questions::holdings::conditions;
+    match crate::message_family(kind) {
+        MessageFamily::Hint(Hint::Notice { state: NoticeState::Unreadable, .. }) => {
+            conditions::subscription_ended(domain, &env.limits, task, subscription)
+        }
+        MessageFamily::Hint(
+            Hint::Timer { .. }
+            | Hint::Notice { state: NoticeState::Done | NoticeState::Failed | NoticeState::Cancelled, .. },
+        ) => conditions::subscription_met(domain, task, subscription, out),
+        MessageFamily::Hint(Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. })
+        | MessageFamily::Spoken(_)
+        | MessageFamily::Slot(_)
+        | MessageFamily::Separate(_)
+        | MessageFamily::Result
+        | MessageFamily::Virtual => false,
+    }
 }
 
 pub(crate) fn notify_state(

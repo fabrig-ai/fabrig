@@ -1,6 +1,7 @@
 //! Store fill and admission at the high-water mark (protocol/store/growth.md, 1.2).
 use super::*;
 use crate::engine::application;
+use crate::engine::{Peer, Request};
 use jig_domain_contract as contract;
 
 pub(super) fn filled_core(bytes: u64) -> (Core, Env<Limits>) {
@@ -14,7 +15,7 @@ pub(super) fn signed_in(core: &mut Core, env: &Env<Limits>) {
     drop(step(
         core,
         env,
-        Event::People(people::Event::SignedIn {
+        CoreEvent::People(people::Event::SignedIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(7200)),
@@ -28,20 +29,20 @@ pub(super) fn signed_in(core: &mut Core, env: &Env<Limits>) {
             kind: people::Kind::Person,
         }),
     ));
-    drop(step(core, env, Event::Tasks(tasks::Event::Check)));
-    drop(step(core, env, Event::Tasks(tasks::Event::Restored)));
+    drop(step(core, env, CoreEvent::Tasks(tasks::Event::Check)));
+    drop(step(core, env, CoreEvent::Tasks(tasks::Event::Restored)));
     drop(step(
         core,
         env,
-        Event::Application(application::In::Period { project: 1, period: 1, budget: 1000, next: None }),
+        CoreEvent::Application(application::In::Period { project: 1, period: 1, budget: 1000, next: None }),
     ));
 }
 
-pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
+pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: jig_domain_people::PartyIntent) -> Queue<Output> {
     step(
         core,
         env,
-        Event::Act {
+        CoreEvent::Act {
             act: Box::new({
                 let intent = ask;
                 ops::Act {
@@ -66,10 +67,10 @@ pub(super) fn goal() -> jig_domain_people::PartyIntent {
     )
 }
 
-fn busy(requests: Queue<Request>) {
+fn busy(requests: Queue<Output>) {
     let mut out = requests;
-    let Some(Request::Held(held)) = out.pop() else { panic!("one busy answer") };
-    let Held::Party(crate::engine::party::Out::Reply { to, reply }) = *held else { panic!("the party's answer") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("one busy answer") };
+    let Peer::Party(crate::engine::party::Out::Reply { to, reply }) = held else { panic!("the party's answer") };
     assert_eq!(to.into_token(), Token::new(7202));
     assert_eq!(reply, people::Reply::Again(people::Again::Busy));
     assert!(out.is_empty(), "the refusal saves nothing");
@@ -86,15 +87,15 @@ fn a_sign_in_at_the_fill_mark_is_refused() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(7201)),
             identity,
         }),
     );
-    let Some(Request::Now(now)) = out.pop() else { panic!("one refusal, first") };
-    let Now::Party(crate::engine::party::Out::SignInRefused { to }) = *now else { panic!("the sign-in's refusal") };
+    let Some(Output::Port(Request::Now(now))) = out.pop() else { panic!("one refusal, first") };
+    let Peer::Party(crate::engine::party::Out::SignInRefused { to }) = now else { panic!("the sign-in's refusal") };
     assert_eq!(to.into_token(), Token::new(7201));
     assert!(out.is_empty(), "nothing is written");
 }
@@ -119,10 +120,8 @@ fn a_goal_below_the_fill_mark_is_made() {
     signed_in(&mut core, &env);
     let out = ask(&mut core, &env, goal());
     for request in &out {
-        if let Request::Ask {
-            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::Holdings { .. })),
-            ..
-        } = request
+        if let Output::Port(Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::Holdings { .. }))) =
+            request
         {
             panic!("no connector declares holdings");
         }
@@ -151,7 +150,7 @@ fn a_full_sign_in_pool_holds_its_answer_and_advances_the_deployment_numbers() {
         drop(step(
             &mut core,
             &env,
-            Event::Party(crate::engine::party::In::SignIn {
+            CoreEvent::Party(crate::engine::party::In::SignIn {
                 until: None,
                 held: None,
                 reply_to: ReplyTo::new(token),
@@ -164,15 +163,15 @@ fn a_full_sign_in_pool_holds_its_answer_and_advances_the_deployment_numbers() {
     let mut out = step(
         &mut core,
         &env,
-        Event::Party(crate::engine::party::In::SignIn {
+        CoreEvent::Party(crate::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(token),
             identity,
         }),
     );
-    let Some(Request::Held(held)) = out.pop() else { panic!("Full waits for durability") };
-    let Held::Party(crate::engine::party::Out::Reply { to, reply }) = *held else { panic!("people reply") };
+    let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("Full waits for durability") };
+    let Peer::Party(crate::engine::party::Out::Reply { to, reply }) = held else { panic!("people reply") };
     assert_eq!(to.into_token(), token);
     assert_eq!(
         reply,
@@ -189,7 +188,7 @@ fn a_full_sign_in_pool_holds_its_answer_and_advances_the_deployment_numbers() {
     assert_eq!(after.commits, before.commits + 1);
 }
 
-fn take_write_holdings(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
+fn take_write_holdings(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let hold = tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits };
     let mut member = new_row(core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);
     let mut holdings = List::with_capacity(2);
@@ -211,7 +210,7 @@ fn take_write_holdings(core: &mut Core, env: &Env<Limits>) -> Queue<Request> {
     step(
         core,
         env,
-        Event::Tasks(tasks::Event::Make {
+        CoreEvent::Tasks(tasks::Event::Make {
             reads_project: false,
             maker: None,
             places: Box::new([]),
@@ -233,10 +232,10 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     let mut entries = List::with_capacity(2);
     let mut resources = List::with_capacity(2);
     while let Some(request) = out.pop() {
-        if let Request::Ask {
-            connector,
-            ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry })),
-        } = request
+        if let Output::Port(Request::Ask(
+            contract::Connector(connector),
+            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
+        )) = request
         {
             assert_eq!(task, 1);
             assert_eq!(connector, 2);
@@ -255,7 +254,7 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     let close = step(
         &mut core,
         &env,
-        Event::Tasks(tasks::Event::Cancel {
+        CoreEvent::Tasks(tasks::Event::Cancel {
             reply_to: ReplyTo::new(Token::new(7204)),
             by: tasks::Party::Person(1),
             operation: tasks::Cancel { task: 1, reason: Box::new([]), grace: None, message: None },
@@ -263,10 +262,10 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     );
     let mut closes = 0_u32;
     for request in &close {
-        if let Request::Ask {
-            connector,
-            ask: Ask::Connector(contract::Ask::Effects(contract::effects::Ask::Close { task, .. })),
-        } = request
+        if let Output::Port(Request::Ask(
+            contract::Connector(connector),
+            contract::Ask::Effects(contract::effects::Ask::Close { task, .. }),
+        )) = request
         {
             assert_eq!((*connector, *task), (1, 1));
             closes += 1;
@@ -285,10 +284,10 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
             contract::Up::Effects(contract::effects::Up::Closed { task: 1 }),
         );
         while let Some(request) = out.pop() {
-            if let Request::Ask {
-                connector: number,
-                ask: Ask::Connector(contract::Ask::Effects(contract::effects::Ask::Release { task, entry, .. })),
-            } = request
+            if let Output::Port(Request::Ask(
+                contract::Connector(number),
+                contract::Ask::Effects(contract::effects::Ask::Release { task, entry, .. }),
+            )) = request
             {
                 assert_eq!((connector, number, task), (1, 1, 1));
                 assert_ne!(entry, 0);
@@ -311,10 +310,8 @@ fn an_exhausted_taking_holds_the_task_without_telling_any_connector() {
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let mut out = take_write_holdings(&mut core, &env);
         while let Some(request) = out.pop() {
-            if let Request::Ask {
-                ask: Ask::Connector(contract::Ask::Resources(contract::resources::Ask::Hold { .. })),
-                ..
-            } = request
+            if let Output::Port(Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::Hold { .. }))) =
+                request
             {
                 panic!("an exhausted taking sends no hold asks");
             }
