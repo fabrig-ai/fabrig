@@ -30,6 +30,19 @@ fn without_projects() -> Box<[u8]> {
 }
 
 #[test]
+fn stock_counts_match_defaults() {
+    let llm = config::Llm { endpoints: Box::new([]), models: Box::new([]), providers: Box::new([]) };
+    let defaults = crate::stock::defaults(&llm, 128);
+    assert_eq!(
+        crate::stock::counts(),
+        (
+            u64::try_from(defaults.charters.len()).expect("stock charter count"),
+            u64::try_from(defaults.rules.ceiling.delegation.kinds.len()).expect("stock executor count"),
+        ),
+    );
+}
+
+#[test]
 fn stock_items_stay_within_the_stock_numbers() {
     let engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();

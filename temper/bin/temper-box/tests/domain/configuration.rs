@@ -1,6 +1,4 @@
 //! Configuration values and committed overrides.
-#[path = "../../../../testing/stock_counts.rs"]
-mod stock_counts;
 use temper_service::stock;
 
 use crate::support;
@@ -128,7 +126,7 @@ fn the_retained_cluster_overrides_name_no_charter_documents() {
 }
 
 pub(super) fn process_engine() -> jig_protocol_config::Engine {
-    let (_, executors) = stock_counts::stock_counts();
+    let (_, executors) = stock::counts();
     let mut value = support::configuration(Path::new("/fixture/process"), &support::Forge::Unreached);
     // Forge::Unreached omits Forgejo's overrides; include its whole-authority bounds here.
     value.jig_over("authority.grants", 15);

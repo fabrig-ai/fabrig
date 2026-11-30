@@ -200,7 +200,7 @@ impl core::ops::DerefMut for Configuration {
 /// The retained figures of story A, supplied typed beside its document.
 #[must_use]
 pub fn story_a(document: Value) -> Configuration {
-    let (charters, executors) = super::stock_counts::stock_counts();
+    let (charters, executors) = temper_service::stock::counts();
     let mut world = Configuration::stock(document);
     world.limits.root.transcript_memory = 1_152_921_504_606_846_976_u64;
     world.jig_over_all([
