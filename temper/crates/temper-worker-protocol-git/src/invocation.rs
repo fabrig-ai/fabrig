@@ -29,6 +29,7 @@ pub const SETTINGS: [&[u8]; 13] = [
 /// One invocation in an operation's fixed sequence.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
+    Documents(crate::documents::Step),
     Project(Project),
     Contents(contents::Step),
     TreeMerge(tree_merge::Step),
@@ -163,6 +164,14 @@ pub enum Command {
 /// The item's program is carried by every operation except Make.
 pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
     match op {
+        git::Op::Documents { at, operation } => match operation.as_ref() {
+            temper_worker_domain_checkout::documents::Operation::Empty
+            | temper_worker_domain_checkout::documents::Operation::Scan => None,
+            temper_worker_domain_checkout::documents::Operation::Prepare { .. }
+            | temper_worker_domain_checkout::documents::Operation::Tip { .. }
+            | temper_worker_domain_checkout::documents::Operation::Commit { .. }
+            | temper_worker_domain_checkout::documents::Operation::Push { .. } => at.git.as_deref(),
+        },
         git::Op::Keep { .. } | git::Op::Make { .. } => None,
         git::Op::Store { git, .. } => git.as_deref(),
         git::Op::Clone { at, .. }
@@ -194,6 +203,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
 /// The synthetic fatal output uses the URL this invocation would pass git.
 pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
     let remote = match command {
+        Command::Documents(step) => step.remote(),
         Command::SnapshotFetch { remote, .. }
         | Command::Remote { remote, .. }
         | Command::Store { remote, .. }
@@ -226,6 +236,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. }
             | git::Op::Tracked { .. }
+            | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
         Command::Reds(_)
@@ -300,7 +311,7 @@ pub(crate) fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     }
     out.finish()
 }
-fn fetch(out: &mut List<Box<[u8]>>, remote: &[u8], filter: &[u8], source: &[u8], target: &[u8]) {
+pub(crate) fn fetch(out: &mut List<Box<[u8]>>, remote: &[u8], filter: &[u8], source: &[u8], target: &[u8]) {
     let spec = joined(&[b"+", source, b":", target]);
     words(
         out,
@@ -331,6 +342,7 @@ pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
 /// Git's subcommand as argv names it (temper/docs/design/protocol/git.md, section 6).
 pub(crate) const fn word(command: &Command) -> &'static [u8] {
     match command {
+        Command::Documents(step) => step.word(),
         Command::Contents(step) => match step {
             contents::Step::Bases { .. } => b"merge-base",
             contents::Step::Missing { .. } => b"rev-list",
@@ -401,6 +413,10 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         return arguments_at(command, Some(&store), None);
     }
     let at = match op {
+        git::Op::Documents { at, .. } => {
+            let store = joined(&[b"stores/", Decimal::of(at.store.raw()).as_bytes()]);
+            return arguments_at(command, Some(&store), None);
+        }
         git::Op::Clone { at, store, .. } | git::Op::Look { at, store, .. } => {
             if let Command::Format = command {
                 let store = joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()]);
@@ -492,6 +508,7 @@ fn arguments_with_blobs(
         | Command::GoalTree { .. }
         | Command::Tracked { .. }
         | Command::WriteTree
+        | Command::Documents(_)
         | Command::Project(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
@@ -527,6 +544,7 @@ fn arguments_with_blobs(
         push(&mut out, &joined(&[b"--work-tree=", directory]));
     }
     match command {
+        Command::Documents(step) => crate::documents::arguments(step, &mut out),
         Command::Contents(step) => contents_arguments(&mut out, step),
         Command::TreeMerge(step) => tree_arguments(&mut out, step, git_dir),
         Command::Reds(check) => {
@@ -1015,7 +1033,7 @@ pub fn store_reference(workspace: Token, into: git::Into) -> Box<[u8]> {
     workspace_reference(workspace, reference(into))
 }
 
-fn workspace_reference(workspace: Token, reference: &[u8]) -> Box<[u8]> {
+pub(crate) fn workspace_reference(workspace: Token, reference: &[u8]) -> Box<[u8]> {
     let name = reference.strip_prefix(b"refs/temper/").expect("fixed reference prefix");
     joined(&[b"refs/temper/", Decimal::of(workspace.raw()).as_bytes(), b"/", name])
 }

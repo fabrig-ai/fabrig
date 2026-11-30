@@ -20,14 +20,31 @@ pub(crate) const SAVED: &[u8] = checkout::SAVED;
 /// The checkout's spec for a run's workspace: keyed by the workstream, the
 /// holding task's number in eight big-endian bytes; the same repositories, in
 /// the same order, each reached as its identity.
-pub(crate) fn spec(workstream: u64, workspace: wire::Workspace) -> checkout::Spec {
-    let wire::Workspace { rerun, repositories, .. } = workspace;
+#[expect(clippy::manual_map, reason = "step code translates the optional item without Option::map")]
+pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Workspace) -> checkout::Spec {
+    let wire::Workspace { rerun, repositories, documents, .. } = workspace;
     let count = u32::try_from(repositories.len()).expect("the root checked the repositories against its limits");
     let mut specs = List::with_capacity(count);
     for repository in repositories {
         specs.push(self::repository(repository)).expect("room for every repository");
     }
-    checkout::Spec { rerun, key: Box::new(workstream.to_be_bytes()), repositories: specs.into_boxed() }
+    let documents = if let Some(item) = documents {
+        Some(Box::new(checkout::documents::Item {
+            task,
+            run,
+            name: item.name,
+            remote: item.remote,
+            git: item.git,
+            identity: item.identity,
+            account: item.account,
+            reference: item.reference,
+            start: if let Some(start) = item.start { Some(git::Commit::new(start)) } else { None },
+            writable: item.writable,
+        }))
+    } else {
+        None
+    };
+    checkout::Spec { rerun, key: Box::new(workstream.to_be_bytes()), repositories: specs.into_boxed(), documents }
 }
 
 /// The workstream a checkout's key names: the inverse of [`spec`]'s, for the
@@ -123,22 +140,22 @@ fn start(start: wire::Start) -> checkout::Start {
 
 /// Why a prepare failed, as the host tells the engine: a retry may work, or
 /// what the forge lacks or refused, for which repository.
-pub(crate) fn failure(failure: checkout::Failure, tags: &[u64]) -> wire::Preparation {
+pub(crate) fn failure(failure: checkout::Failure, tags: &[u64], documents: Option<u64>) -> wire::Preparation {
     match failure {
         checkout::Failure::Conflicted { repository, head } => {
             let place = usize::try_from(repository).expect("a u32 fits usize");
-            let tag = *tags.get(place).expect("every failed repository has a tag");
+            let tag = tags.get(place).copied().or(documents).expect("every failed item has a tag");
             wire::Preparation::Conflicted { tag, head: head.raw() }
         }
         checkout::Failure::Transient => wire::Preparation::Transient,
         checkout::Failure::Missing { repository, missing } => {
             let place = skein_lib::usize_of(repository);
-            let tag = *tags.get(place).expect("every failed repository has a tag");
+            let tag = tags.get(place).copied().or(documents).expect("every failed item has a tag");
             wire::Preparation::Missing { tag, missing: self::missing(missing) }
         }
         checkout::Failure::Refused { repository } => {
             let place = skein_lib::usize_of(repository);
-            let tag = *tags.get(place).expect("every failed repository has a tag");
+            let tag = tags.get(place).copied().or(documents).expect("every failed item has a tag");
             wire::Preparation::Refused { tag }
         }
     }
@@ -184,7 +201,7 @@ pub(crate) fn saved() -> checkout::Message {
 pub(crate) fn landings(outcome: checkout::Outcome, repositories: u32) -> Box<[wire::Landing]> {
     let mut landings = List::with_capacity(repositories);
     match outcome {
-        checkout::Outcome::Pushed { landings: pushed } => {
+        checkout::Outcome::Pushed { landings: pushed, .. } => {
             for landed in pushed {
                 landings.push(landing(landed)).expect("one landing for each repository");
             }
@@ -198,7 +215,21 @@ pub(crate) fn landings(outcome: checkout::Outcome, repositories: u32) -> Box<[wi
     landings.into_boxed()
 }
 
-fn landing(landing: checkout::Landing) -> wire::Landing {
+pub(crate) fn saved_documents(result: checkout::documents::Saved) -> wire::Landing {
+    match result {
+        checkout::documents::Saved::Invalid(invalid) => wire::Landing::Explained {
+            failure: wire::PushFailure {
+                repository: None,
+                reason: wire::PushReason::Refused,
+                diagnostic: wire::PushDiagnostic::new(&invalid.words(), 0),
+            },
+        },
+        checkout::documents::Saved::Landing(landed) => landing(*landed),
+        checkout::documents::Saved::Untold { .. } => wire::Landing::Failed,
+    }
+}
+
+pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
     match landing {
         checkout::Landing::CaughtUpConflict { files }
         | checkout::Landing::Conflicted { files }

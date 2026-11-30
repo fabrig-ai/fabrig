@@ -10,12 +10,13 @@ const CHANNEL: Token = Token::new(7);
 const STEPS: u32 = 1000;
 
 pub(super) fn goal(turn: bool, update: bool) -> (World, engine::Assignment, Box<[u8]>) {
-    goal_after(turn, update, |_| {})
+    goal_after(turn, update, Some(forge_top::DotGoal::Goal), |_| {})
 }
 
 pub(super) fn goal_after(
     turn: bool,
     update: bool,
+    ownership: Option<forge_top::DotGoal>,
     before_goal: impl FnOnce(&mut World),
 ) -> (World, engine::Assignment, Box<[u8]>) {
     let rules = Box::new([engine::LandingRule {
@@ -55,7 +56,10 @@ pub(super) fn goal_after(
     before_goal(&mut world);
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     let request = goal_request(&world, true);
-    let run = assigned_chat(&mut world, 92, request);
+    let run = match ownership {
+        Some(ownership) => super::goal_branch::assigned_goal_with_ownership(&mut world, request, ownership),
+        None => assigned_chat(&mut world, 92, request),
+    };
     let branch = format!("temper/{}/g{}", run.task, run.task).into_bytes().into_boxed_slice();
     world.until(Until::Ready);
     (world, run, branch)
@@ -433,14 +437,14 @@ fn a_landed_prepared_goal_keeps_both_plan_files_from_its_source() {
         initial_head(&mut world, &job, &own, tip);
         ended(&mut world, &job);
         landed(&mut world, task);
-        let key = Key::Forge(forge_top::Key::GoalPlan { goal: goal.task });
+        let key = Key::Forge(forge_top::Key::KeptDocuments { work: goal.task });
         for _ in 0..STEPS {
             if let Some(Record::Forge { row }) = world.store.rows.get(&key)
-                && let forge_top::Stored::GoalPlan(plan) = row.as_ref()
-                && let forge_top::GoalPlanState::Kept { files, left } = &plan.state
+                && let forge_top::Stored::KeptDocuments(plan) = row.as_ref()
+                && let forge_top::KeptState::Kept { files, left } = &plan.state
             {
                 assert_eq!(
-                    (plan.goal, plan.repository, plan.commit, *left),
+                    (plan.work, plan.repository, plan.commit, *left),
                     (goal.task, forge_world::REPO, translate::commit(tip), 0)
                 );
                 let [notes, plan] = files.as_ref() else { panic!("two plan files, turn={turn}: {files:?}") };
@@ -458,7 +462,7 @@ fn a_landed_prepared_goal_keeps_both_plan_files_from_its_source() {
         }
         assert!(
             matches!(world.store.rows.get(&key), Some(Record::Forge { row })
-            if matches!(row.as_ref(), forge_top::Stored::GoalPlan(forge_top::GoalPlan { state: forge_top::GoalPlanState::Kept { .. }, .. }))),
+            if matches!(row.as_ref(), forge_top::Stored::KeptDocuments(forge_top::KeptDocuments { state: forge_top::KeptState::Kept { .. }, .. }))),
             "prepared landing did not keep a plan, turn={turn}"
         );
         world.close();

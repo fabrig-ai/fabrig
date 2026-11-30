@@ -146,7 +146,12 @@ fn an_unrecorded_design_home_keeps_only_the_delivery_line() {
         &mut d,
         Event::PlanBrief {
             section: SECTION,
-            source: BriefSource::Home { repository: REPO, design: true, dot_goal: DotGoal::Unrecorded },
+            source: BriefSource::Home {
+                repository: REPO,
+                design: true,
+                dot_goal: DotGoal::Unrecorded,
+                documents: None,
+            },
             partner: None,
         },
     );

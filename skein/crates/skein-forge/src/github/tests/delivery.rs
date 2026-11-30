@@ -346,6 +346,7 @@ fn github_delivery_ci_events() {
             | Delivery::Push { .. }
             | Delivery::Ref { .. }
             | Delivery::Installation { .. }
+            | Delivery::IgnoredPush { .. }
             | Delivery::Other => {}
         }
     }
@@ -546,6 +547,7 @@ fn github_delivery_terminal_and_encoder_refusals() {
         | Delivery::Ref { .. }
         | Delivery::Ci { .. }
         | Delivery::Installation { .. }
+        | Delivery::IgnoredPush { .. }
         | Delivery::Other => unreachable!(),
     }
     assert_eq!(server::encode(&value, &limits()), Err(Refusal::Text));

@@ -7,13 +7,18 @@ how the goal's design delivery bounds it, the prepared landing head
 that leaves it out of what lands, the part of the check before landing
 that binds to that head, the close, and the record that keeps it once
 the goal lands. The stock's `design` file tells a goal to use it, by the
-path its brief names (2; `../../draft/any-project.md`, 4.2).
+path its brief names (2; `../../draft/any-project.md`, 4.2). Since
+2026-11-30 a goal's plan is its documents (`../documents/README.md`):
+this build makes every goal's hold say `documents` (2), and `.goal/` is
+the plan only of a goal whose hold says `goal`, made by the build
+before, until it closes (`../documents/README.md`, 10).
 
 ## 1. In one page
 
 - **`.goal/`** is a directory at the root of a goal's own branch g
-  (`branches.md`, 1): the goal's where g's base held none as g was
-  made, and the project's, ordinary content, where it held one (2). A
+  (`branches.md`, 1): the goal's where its hold says `goal`, and
+  ordinary content otherwise, a goal of this build holding its plan in
+  its documents (2). A
   change into the base, a Pair offer or any other direct landing has no
   `.goal/` of a goal's: one there is ordinary content.
 - **Delivered** by the goal's own design delivery, as regular Markdown
@@ -33,45 +38,38 @@ path its brief names (2; `../../draft/any-project.md`, 4.2).
 
 ## 2. Whose `.goal/` is
 
-- **Recorded at g's making:** the making (`branches.md`, 1, *Held by its
-  goal*) reads, pinned to the commit it makes g at, whether that
-  commit's root holds an entry named `.goal`, of any kind, before it
-  writes. The hold of g keeps the answer, `DotGoal`:
+- **Recorded at g's making:** the hold of g keeps `DotGoal`. This build's
+  making records `documents` and reads nothing for it: the goal's plan is
+  its documents, and `.goal/` on g is ordinary content. The build before
+  read, pinned to the commit it made g at, whether that commit's root
+  held an entry named `.goal`, of any kind, before it wrote, and recorded
+  the answer:
   - `goal`: the base held none, so `.goal/` on g is the goal's;
   - `project`: it held one, so the path is the project's, and the goal
     holds no `.goal/`;
-  - `unrecorded`: a hold made before this build; read as no `.goal/` of
-    the goal's, so such a goal lands as before.
-- **One read of the making's:** the probe is made after the landing
-  branch's tip is read and before the write's entry is committed, and
-  its answer is saved with that entry, in the same decision. A probe
-  that fails, or answers for another commit, is no answer: the making
-  waits and reads again as its other reads wait (`branches.md`, 1), and
-  never takes a failure for absence. A making that reads the tip
-  afresh (a restart cut before its entry, a full outbox's wait, a
-  release after a making that failed) probes the commit it then makes g
-  at. A g found already there keeps what its hold holds.
+  - `unrecorded`: a hold made before that build; read as no `.goal/` of
+    the goal's, so such a goal lands as before;
+  - `documents`: made by this build, read as `project` and `unrecorded`
+    are, no `.goal/` of the goal's.
 - **Never changed:** the record holds for the goal's life. A base that
   gains `.goal/` later changes nothing of it (5).
 - **Said in its brief:** a design writer's Home line (`branches.md`, 3,
   *Its brief says so*) is followed by a second that names the goal's
-  plan, or says the goal holds none, so that the charter's words name
-  the plan by the path the brief gives and never `.goal/` itself
-  (`../../draft/one-door.execution.md`, 2):
+  plan, so that the charter's words name the plan by the path the brief
+  gives and never `.goal/` itself (`../../draft/one-door.execution.md`,
+  2):
   - `goal`: `The goal's plan is .goal/ on the goal branch: Markdown
     files at its top level, delivered as design, left out of what lands
     and kept on the goal's record.`
-  - `project`: `This goal holds no plan of its own: its base held .goal/
-    as the goal began, so .goal/ is the project's, ordinary content.`
-  - `unrecorded`: no second line. Such a goal lands as before (4), so
-    its brief names no plan, and the charter's words keep its plan in
-    its specs and its report note.
+  - `documents`, `project` and `unrecorded`: the plan line of its
+    documents (`../documents/README.md`, 3), so a goal of any of them
+    holds its plan there, whatever its `.goal/`.
 
   The words that read these lines are the stock's `design` file
   (`../../draft/any-project.md`, 4.2): "the path your brief names for
   the goal's plan", and "where your brief names no plan of the goal's
-  own". The line's words are the brief's alone; a later path for the
-  plan (one door's documents) changes the `goal` line and no charter.
+  own". The line's words are the brief's alone, so one door's documents
+  took the plan's place with no charter changed.
 
 ## 3. Delivered
 
@@ -299,8 +297,9 @@ admits a change to a turn asks both.
   or the total) it counts. A read that fails is read again after the
   forge client's backoff, doubling to its `poll_max`, as the closer's
   reads are; the landing and the report wait for none of it.
-- **The record:** `GoalPlan`, a forge family keyed by the goal: `goal`;
-  the repository, its forge and id; `commit`; and its state, `reading`
+- **The record:** `KeptDocuments`, a work's kept documents
+  (`../documents/README.md`, 7), a forge family keyed by the work, here
+  the goal: `work`; the repository, its forge and id; `commit`; and its state, `reading`
   while its read goes on, or `kept`, with `files`, each a name and its
   bytes, and `left`, the count it left. Saved as `reading` in the
   decision that asks it, and whole as `kept` once its read is whole, so
@@ -308,34 +307,34 @@ admits a change to a turn asks both.
   the goal's record, in the decision that unnames the goal's task (jig's
   `domain/connectors.md`, 3.4), and with its repository's release
   (`../../protocol/store.md`, 2).
-- **Read by** nothing of this build: the goal's page draws it in a later
-  pass (10).
+- **Read by** `temper ctl documents show` (`../documents/README.md`, 8);
+  the goal's page draws it in a later pass (10).
 
 ## 8. Upgrades
 
 - **The store:** `Hold` gains `dot_goal`, its default `unrecorded`; the
   change's row gains `source`, `source_head`, `prepared_base` and
   `goal_base_released`, each with its default; the change's hold causes
-  gain `GoalBase`, appended; `GoalPlan` is a new family
-  (`../../protocol/store.md`, 2). No version moves. An older build
-  refuses to open a store holding a `GoalPlan` row or a `GoalBase` hold:
-  going back past this build takes the previous generation.
+  gain `GoalBase`, appended; `KeptDocuments`, named `GoalPlan` as it
+  came, is a family of its own (`../../protocol/store.md`, 2). No version
+  moves. An older build refuses to open a store holding a kept plan's row
+  or a `GoalBase` hold: going back past this build takes the previous
+  generation. `DotGoal`'s `documents` is `../documents/README.md`, 11's.
 - **Jobs:** kind 5 is new. A worker declares it once built, and the
   engine places it on no worker of an older build
   (`../../protocol/wires.md`, 8): a prepared landing waits for one,
   saying why.
 - **No wire moves:** the worker isn't told whose `.goal/` is (3).
-- **Goals already running** hold `unrecorded` and land as before. A goal
-  of this build whose branch never holds `.goal/` lands as before.
-- **dev.fabrig.ai** needs no step by hand for the plan: fabrig's main
-  holds no `.goal/`, so its goals hold `goal`. Its goals write
-  `.goal/contracts.md` once the stock's `design` file asks them to,
-  from the charters A3's by-hand step applies
-  (`../../draft/any-project.execution.md`, section 1, A3), and their
-  landings leave it out.
+- **Goals already running** hold `unrecorded`, `goal` or `project`, and
+  land as their holds say. A goal of this build holds `documents` and
+  lands as before, its `.goal/` content.
+- **dev.fabrig.ai** needs no step by hand for the plan: its goals write
+  the plan at the path their brief names once the stock's `design` file
+  asks them to, from the charters A3's by-hand step applies
+  (`../../draft/any-project.execution.md`, section 1, A3), and for a goal
+  of this build that path is its documents.
 - **The brief's second line** (2) is the engine's: a goal's next run
   after a redeploy reads it, whatever charter revision it runs under.
-  A goal holding `unrecorded` reads none.
 
 ## 9. Testing
 
@@ -344,10 +343,9 @@ and its stories in the engine's domain world; the checkout and worker
 worlds for the delivery and job 5, a real-git story compiled; fuzzy
 where it says.
 
-- **Whose:** g made at a tip with no `.goal` holds `goal`, with one
-  `project`, and the brief's second line says each, word for word (2);
-  a hold `unrecorded` gives no second line; a failed probe waits; a restart
-  cut before the entry probes the tip it then makes g at.
+- **Whose:** g made at any tip holds `documents`, with no probe; a hold
+  saying `goal` gives the `.goal/` line, and one saying `documents`,
+  `project` or `unrecorded` the documents' line, word for word (2).
 - **Delivered:** a design delivery adding `.goal/plan.md` reaches g; a
   link, a directory, a file past 65,536 bytes, a 33rd file and a plan
   past 262,144 bytes are each refused, naming the path; a delivery that

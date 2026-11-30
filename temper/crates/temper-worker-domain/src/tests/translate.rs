@@ -72,6 +72,7 @@ fn a_conflicted_preparation_is_permanent_with_its_resource_and_tag() {
     let failure = crate::translate::failure(
         checkout::Failure::Conflicted { repository: 1, head: checkout::git::Commit::new(head) },
         &[7, 9],
+        None,
     );
     assert_eq!(failure, wire::Preparation::Conflicted { tag: 9, head });
     let resource = Token::new(5);

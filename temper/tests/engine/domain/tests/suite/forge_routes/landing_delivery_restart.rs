@@ -106,7 +106,13 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
         producer.attempt,
         1,
         tasks::End::Failed(tasks::Class::Run),
-        engine::Parts { copy: None, saved: Some(Box::new([tag])), pushed: Box::new([]), preparation: None },
+        engine::Parts {
+            documents: None,
+            copy: None,
+            saved: Some(Box::new([tag])),
+            pushed: Box::new([]),
+            preparation: None,
+        },
     );
     world.send(answer);
     let retry = next_attempt(&mut world, &producer);
@@ -183,6 +189,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
             cancel_delegates: false,
         },
         engine::Parts {
+            documents: None,
             copy: None,
             saved: None,
             pushed: Box::new([forge_top::Pushed { tag, commit: translate::commit(head), checked: true }]),

@@ -111,7 +111,9 @@ impl<T: Transport> Git<T> {
             match &checked.command {
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-                Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
+                Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => {
+                    unreachable!("not admitted by fake git")
+                }
                 Command::Version
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
@@ -210,7 +212,9 @@ impl<T: Transport> Git<T> {
         match &checked.command {
             Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-            Command::Contents(_) | Command::TreeMerge(_) => unreachable!("not admitted by fake git"),
+            Command::Contents(_) | Command::Documents(_) | Command::TreeMerge(_) => {
+                unreachable!("not admitted by fake git")
+            }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Clean | Command::Copy(CopyCommand::Clean) | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"

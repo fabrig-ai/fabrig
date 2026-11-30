@@ -70,6 +70,7 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
                 Some(_) | None => Err(Error::Missing(What::File)),
             }
         }
+        Read::History { head } => crate::reports::history(domain, repository, *head),
         Read::Commits { before, after } => crate::reports::commits(domain, repository, limits, *before, *after),
         Read::ListingPermission => Err(Error::Refused),
         Read::Locate => Ok(Answer::Located { id: repository.id }),
@@ -154,6 +155,14 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
             login: Box::new([]),
             permission: repository.permission(*user),
         })),
+        Read::Ref { name } => {
+            crate::store::fits(name, limits.name_bytes)?;
+            let tip = match name.strip_prefix(b"refs/heads/") {
+                Some(branch) => repository.branches.get(branch),
+                None => repository.refs.get(name.as_ref()),
+            };
+            Ok(Answer::Commit(*tip.ok_or(Error::Missing(What::Commit))?))
+        }
         Read::Branch { branch } => match repository.branches.get(&**branch) {
             Some(&commit) => Ok(Answer::Commit(commit)),
             None => Err(Error::Missing(What::Branch)),

@@ -150,6 +150,7 @@ pub fn expected(answer: Answer) -> Document {
         | Answer::Pulls(_)
         | Answer::Reviews(_)
         | Answer::ReviewComments(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)
@@ -158,6 +159,7 @@ pub fn expected(answer: Answer) -> Document {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Permission(_)
         | Answer::Org(_)
         | Answer::CreatedRepository(_)

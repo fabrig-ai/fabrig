@@ -175,6 +175,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            documents: None,
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {
@@ -458,6 +459,7 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
             workspace: Some(host::Workspace { workstream: 81, items: Token::new(0) }),
         },
         items: Ok(wire::Workspace {
+            documents: None,
             rerun: None,
             hook_timeout_max_seconds: 3600,
             repositories: Box::new([wire::Repository {

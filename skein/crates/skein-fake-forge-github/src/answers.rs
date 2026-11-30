@@ -35,6 +35,7 @@ pub(crate) enum Body<'a> {
     EnqueueRefusal(&'a [u8]),
     Repository(&'a d::Repository),
     Branch(&'a d::Branch, &'a [u8]),
+    Ref(&'a d::Branch),
     Branches(&'a [&'a [u8]]),
     Issues(&'a [d::Issue]),
     Issue(&'a d::Issue),
@@ -43,6 +44,7 @@ pub(crate) enum Body<'a> {
     Pull(&'a d::Pull),
     Pulls(&'a [d::Pull]),
     Files(&'a [d::File]),
+    History(&'a [skein_forge::api::CommitMessage]),
     Commits(u64, &'a [skein_forge::api::CommitMessage]),
     Compare(&'a d::Compare, &'a [skein_forge::api::Commit], &'a [d::File]),
     User(&'a d::User),
@@ -96,6 +98,7 @@ fn encode(body: &Body<'_>, out: &mut Writer) -> Result<(), Overflow> {
             out.put(br#","squash_merge_commit_title":"COMMIT_OR_PR_TITLE"}"#)
         }
         Body::Branch(row, message) => extra_json(Detail::Branch(row, message), out),
+        Body::Ref(row) => server::reference(row, out),
         Body::Branches(rows) => server::branches(rows, out),
         Body::Issues(rows) => server::issues(rows, out),
         Body::Issue(row) => server::issue(row, out),
@@ -104,6 +107,7 @@ fn encode(body: &Body<'_>, out: &mut Writer) -> Result<(), Overflow> {
         Body::Pull(row) => server::pull(row, out),
         Body::Pulls(rows) => server::pulls(rows, out),
         Body::Files(rows) => server::file_rows(rows, out),
+        Body::History(commits) => server::history(commits, out),
         Body::Commits(total, commits) => server::commits(*total, commits, out),
         Body::Compare(row, commits, files) => server::compare(row, commits, files, out),
         Body::User(row) => server::user(row, out),

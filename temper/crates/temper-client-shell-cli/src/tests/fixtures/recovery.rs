@@ -355,9 +355,9 @@ impl Frame {
         assert_eq!(family.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
         assert_eq!(family.window, w::Window { rows: 1, after: None });
         let reading = wire::decode_reading(&family.record, &f::CEILINGS).expect("temper read");
-        if let f::Read::Copy(copy) = reading.read {
-            assert_eq!(copy.task, TASK_RECORD_NUMBER);
-            // The ordinary fixture task holds no copy.
+        if let f::Read::TaskDetails(details) = reading.read {
+            assert_eq!(details.task, TASK_RECORD_NUMBER);
+            // The ordinary fixture task holds neither a copy nor documents.
             self.reply(fd, &encode!(w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Unknown })));
             return;
         }

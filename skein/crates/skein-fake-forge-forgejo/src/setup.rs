@@ -153,6 +153,7 @@ impl Store {
         }
         None
     }
+    #[expect(clippy::too_many_lines, reason = "dispatch lists every route, including reads not handled by setup")]
     pub(crate) fn answer(&mut self, request: &Request, user: u64, config: &Config, limits: &Limits) -> Option<Reply> {
         match request {
             Request::RepoSearch { page } => Some(self.search(config, user, *page, limits)),
@@ -219,6 +220,7 @@ impl Store {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -230,6 +232,7 @@ impl Store {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }
@@ -297,6 +300,7 @@ impl Store {
             | Request::CombinedStatus { .. }
             | Request::Reviews { .. }
             | Request::ReviewComments { .. }
+            | Request::Ref { .. }
             | Request::Branch { .. }
             | Request::Branches { .. }
             | Request::Protection { .. }
@@ -309,6 +313,7 @@ impl Store {
             | Request::Artifacts { .. }
             | Request::ArtifactZip { .. }
             | Request::Commits { .. }
+            | Request::History { .. }
             | Request::Contents { .. }
             | Request::Raw { .. }
             | Request::Tree { .. }

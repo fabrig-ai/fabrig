@@ -2265,7 +2265,7 @@ pub fn chat_exit_to_record(value: &temper_engine_domain_forge::CopyExitView) -> 
 
 #[must_use]
 pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferView) -> temper_client_protocol_wire::v1::StandingOffer {
-    let temper_engine_domain_forge::CopyOfferView { number: field_000000, commit: field_000001, title: field_000002, saves_after: field_000003, prompt: field_000004, way: field_000005 } = value;
+    let temper_engine_domain_forge::CopyOfferView { number: field_000000, commit: field_000001, title: field_000002, saves_after: field_000003, prompt: field_000004, way: field_000005, documents: field_000006 } = value;
     temper_client_protocol_wire::v1::StandingOffer {
         number: *field_000000,
         commit: *field_000001,
@@ -2281,6 +2281,13 @@ pub fn standing_offer_to_record(value: &temper_engine_domain_forge::CopyOfferVie
         way: match field_000005 {
             Some(item) => {
                 let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        documents: match field_000006 {
+            Some(item) => {
+                let converted = *item;
                 Some(converted)
             }
             None => None,
@@ -2365,6 +2372,83 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
             }
             translated
         }
+    })
+}
+
+#[must_use]
+pub fn documents_summary_to_record(value: &temper_engine_domain::DocumentsSummary) -> temper_client_protocol_wire::v1::DocumentsSummary {
+    let temper_engine_domain::DocumentsSummary { reference: field_000000, head: field_000001, saved: field_000002 } = value;
+    temper_client_protocol_wire::v1::DocumentsSummary {
+        reference: field_000000.clone(),
+        head: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        saved: match field_000002 {
+            Some(item) => {
+                let converted = copy_saved_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn linked_document_to_record(value: &temper_engine_domain::LinkedDocument) -> temper_client_protocol_wire::v1::LinkedDocument {
+    let temper_engine_domain::LinkedDocument { name: field_000000, bytes: field_000001, link: field_000002 } = value;
+    temper_client_protocol_wire::v1::LinkedDocument {
+        name: field_000000.clone(),
+        bytes: field_000001.clone(),
+        link: field_000002.clone()
+    }
+}
+
+pub fn documents_version_to_record(value: &temper_engine_domain::DocumentsVersion) -> Result<temper_client_protocol_wire::v1::DocumentsVersion, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::DocumentsVersion { commit: field_000000, kept: field_000001, files: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::DocumentsVersion {
+        commit: *field_000000,
+        kept: *field_000001,
+        files: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DOCUMENTS_VERSION_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = linked_document_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+#[must_use]
+pub fn documents_commit_to_record(value: &temper_engine_domain::DocumentsCommit) -> temper_client_protocol_wire::v1::DocumentsCommit {
+    let temper_engine_domain::DocumentsCommit { commit: field_000000, time: field_000001, subject: field_000002 } = value;
+    temper_client_protocol_wire::v1::DocumentsCommit {
+        commit: *field_000000,
+        time: *field_000001,
+        subject: field_000002.clone()
+    }
+}
+
+pub fn documents_versions_page_to_record(value: &temper_engine_domain::DocumentsVersionsPage) -> Result<temper_client_protocol_wire::v1::DocumentsVersionsPage, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::DocumentsVersionsPage { commits: field_000000, more: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::DocumentsVersionsPage {
+        commits: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::DOCUMENTS_VERSIONS_PAGE_COMMITS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = documents_commit_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        more: *field_000001
     })
 }
 

@@ -62,7 +62,8 @@ pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
                 | Topic::Pull { .. }
                 | Topic::Participation { .. }
                 | Topic::Findings { .. }
-                | Topic::Copy { .. } => {}
+                | Topic::Copy { .. }
+                | Topic::Documents { .. } => {}
             }
         }
     }
@@ -196,7 +197,7 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
     let (after, files) = match news {
         News::Landing { after, files, .. } => (after, files),
         News::Copy { class, .. } => return *class,
-        News::Ci { .. } | News::Changed { .. } | News::Red(_) => return Class::Wakes,
+        News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => return Class::Wakes,
     };
     let Some(tasks) = &subscriber.goal_tasks else { return domain::classify(d, subscriber, news) };
     if let Some(owner) = d.landed.get(after)
@@ -252,7 +253,8 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => continue,
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => continue,
         }
         let cached = match d.goal_files.get(task) {
             Some(cached) if Some(cached.head) == row.change.last_head => cached.paths.as_ref(),

@@ -37,6 +37,7 @@ pub enum Verdict {
 }
 
 #[derive(PartialEq, Eq, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the documents outcome keeps its bounded diagnostics inline")]
 pub enum Ask {
     Reds,
     Results(CheckResults),
@@ -47,11 +48,13 @@ pub enum Ask {
         commit: [u8; 32],
         offer: Option<OfferFacts>,
         rewind: bool,
+        documents: Option<DocumentsChange>,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {
         head: [u8; 32],
     },
+    Documents(Landing),
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -127,15 +130,52 @@ pub enum FinishAnswer {
     Stale,
 }
 
+/// The edits and bounded unified diff of a documents push
+/// (temper/docs/design/domain/documents/README.md, 4, *Admitted*).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsChange {
+    pub files: Box<[EditedDocument]>,
+    pub patch: Box<[u8]>,
+    pub cut: u64,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct EditedDocument {
+    pub name: Box<[u8]>,
+    pub edit: DocumentEdit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentEdit {
+    Added,
+    Changed,
+    Removed,
+}
+
+/// A work's separate documents directory and the ref that holds its files
+/// (temper/docs/design/domain/documents/README.md, 2 and 3).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsItem {
+    pub tag: u64,
+    pub name: Box<[u8]>,
+    pub remote: Box<[u8]>,
+    pub git: Option<Box<[u8]>>,
+    pub identity: u32,
+    pub account: Option<u64>,
+    pub reference: Box<[u8]>,
+    pub start: Option<[u8; 32]>,
+    pub writable: bool,
+}
+
 /// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout
 /// that holds them is keyed by jig's workstream, the holding task's number;
-/// an empty list means the run has no workspace items, so no checkout is
-/// prepared or held.
+/// with no repositories or documents there are no workspace items.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Workspace {
     pub rerun: Option<u32>,
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[Repository]>,
+    pub documents: Option<DocumentsItem>,
 }
 
 /// A repository of a workspace. Names are compared byte for byte.
@@ -299,6 +339,8 @@ pub struct Guide {
 pub struct Work {
     pub landed: Box<[Landed]>,
     pub saved: Option<Box<[SavedRepository]>>,
+    /// The writable documents directory's terminal save outcome, independent of repository saves.
+    pub documents: Option<Box<Landing>>,
     pub replayed: Box<[Replayed]>,
 }
 

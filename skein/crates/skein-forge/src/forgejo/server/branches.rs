@@ -6,6 +6,7 @@ use crate::forgejo::{
     path,
     request::{Method, Repo, Request},
 };
+use alloc::boxed::Box;
 use skein_json::writer::Encoder;
 pub(super) fn route(method: Method, bytes: &[u8], limits: &Limits) -> Result<Route, Unrouted> {
     let Ok(target) = path::read(bytes, limits) else {
@@ -19,12 +20,17 @@ pub(super) fn route(method: Method, bytes: &[u8], limits: &Limits) -> Result<Rou
     }
     let at = Repo { owner: owner.clone(), name: name.clone() };
     let request = match tail {
-        [git, refs, heads, prefix] if &**git == b"git" && &**refs == b"refs" && &**heads == b"heads" => {
+        [git, refs, heads, prefix @ ..]
+            if &**git == b"git" && &**refs == b"refs" && &**heads == b"heads" && !prefix.is_empty() =>
+        {
             Request::Branches {
                 at,
-                prefix: Some(prefix.clone()),
+                prefix: Some(ref_path(b"", prefix)),
                 page: crate::forgejo::request::Page { page: None, limit: None },
             }
+        }
+        [git, refs, suffix @ ..] if &**git == b"git" && &**refs == b"refs" && !suffix.is_empty() => {
+            Request::Ref { at, reference: ref_path(b"refs/", suffix) }
         }
         [branches] if &**branches == b"branches" => Request::Branches { at, prefix: None, page: page(&target.query)? },
         [branches, name] if &**branches == b"branches" => Request::Branch { at, name: name.clone() },
@@ -45,6 +51,23 @@ pub(super) fn route(method: Method, bytes: &[u8], limits: &Limits) -> Result<Rou
         Method::Post | Method::Put | Method::Patch | Method::Delete => Err(Unrouted::Method),
     }
 }
+fn ref_path(leading: &[u8], segments: &[Box<[u8]>]) -> Box<[u8]> {
+    let mut length = leading.len().saturating_add(segments.len().saturating_sub(1));
+    for segment in segments {
+        length = length.saturating_add(segment.len());
+    }
+    let mut out = skein_lib::Writer::new(length);
+    out.put(leading).expect("measured ref path");
+    let mut first = true;
+    for segment in segments {
+        if !first {
+            out.put(b"/").expect("measured ref path");
+        }
+        out.put(segment).expect("measured ref path");
+        first = false;
+    }
+    out.finish()
+}
 fn branch(json: &mut Encoder, value: &Branch) {
     json.object_start();
     json.key(b"name");
@@ -59,6 +82,19 @@ fn branch(json: &mut Encoder, value: &Branch) {
         Some(name) => json.string(name),
         None => json.string(b""),
     }
+    json.object_end();
+}
+fn reference(json: &mut Encoder, prefix: &[u8], value: &Branch) {
+    json.object_start();
+    json.key(b"ref");
+    json.string_parts(&[prefix, &value.name]);
+    json.key(b"object");
+    json.object_start();
+    json.key(b"type");
+    json.string(b"commit");
+    json.key(b"sha");
+    json.string(&id::write(&value.commit));
+    json.object_end();
     json.object_end();
 }
 fn protection(json: &mut Encoder, value: &BranchProtection) {
@@ -94,20 +130,15 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
     match answer {
         Answer::Branch(value) => branch(json, value),
         Answer::Protection(value) => protection(json, value),
+        Answer::Ref(value) => {
+            json.array_start();
+            reference(json, b"", value);
+            json.array_end();
+        }
         Answer::BranchRefs(values) => {
             json.array_start();
             for value in values {
-                json.object_start();
-                json.key(b"ref");
-                json.string_parts(&[b"refs/heads/", &value.name]);
-                json.key(b"object");
-                json.object_start();
-                json.key(b"type");
-                json.string(b"commit");
-                json.key(b"sha");
-                json.string(&id::write(&value.commit));
-                json.object_end();
-                json.object_end();
+                reference(json, b"refs/heads/", value);
             }
             json.array_end();
         }
@@ -150,6 +181,7 @@ pub(super) fn write(json: &mut Encoder, answer: &Answer) {
         | Answer::Tree { .. }
         | Answer::Artifacts(_)
         | Answer::Commits { .. }
+        | Answer::History(_)
         | Answer::Runs { .. }
         | Answer::Run(_)
         | Answer::Job { .. }

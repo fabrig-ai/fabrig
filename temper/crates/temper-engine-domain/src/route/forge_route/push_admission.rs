@@ -1,6 +1,7 @@
 //! Admit a fenced attempt's pushes from its assigned workspace, and return
 //! the answer after the record commits (temper/docs/design/domain/forge/writes.md, 2).
 use super::super::work;
+use super::documents;
 use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, List, Queue, branch_what, emit, forge};
 use crate::wire::{Answer, Asking};
 use alloc::boxed::Box;
@@ -13,6 +14,7 @@ use temper_protocol_temper_dir::{ExitKind, exit_kind};
 pub(crate) struct Claim {
     attempt: u64,
     destinations: Box<[Destination]>,
+    documents: Option<forge::Name>,
 }
 
 #[derive(Hash, Debug)]
@@ -50,10 +52,17 @@ pub(crate) fn keep(domain: &mut Domain, task: u64, attempt: u64, workspace: &For
             add(&mut destinations, item, branch, false);
         }
     }
-    if !destinations.is_empty() {
+    let documents = match &workspace.documents {
+        Some(item) if item.writable => Some(
+            documents::full_name(item.provider, &item.reference, domain.limits.forge.name_bytes)
+                .expect("the assignment's full ref is bounded"),
+        ),
+        Some(_) | None => None,
+    };
+    if !destinations.is_empty() || documents.is_some() {
         domain
             .push_claims
-            .insert(task, Claim { attempt, destinations: destinations.into_boxed() })
+            .insert(task, Claim { attempt, destinations: destinations.into_boxed(), documents })
             .expect("one workspace per live task");
     }
 }
@@ -83,9 +92,27 @@ pub(crate) fn ask(
     expected: Option<Commit>,
     commit: Commit,
     mut copy: forge::CopyPush,
+    change: Option<forge::DocumentsChange>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
+    let sender = forge::Sender::Attempt { task, attempt };
+    let documents = documents_destination(domain, task, attempt);
+    if let Some(name) = &documents
+        && domain.forge.documents_push_waiting(name, sender)
+    {
+        answer_ask(decision, env, asking, unadmitted(b"its documents' save hasn't said how it ended"));
+        return;
+    }
+    if let Some(change) = change {
+        let answer = if copy.offer.is_some() || copy.rewind {
+            unadmitted(b"a documents push cannot write a copy or an offer")
+        } else {
+            admit_documents(domain, env, decision, documents, asking, tag, branch, expected, commit, change)
+        };
+        answer_ask(decision, env, asking, answer);
+        return;
+    }
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
         if let Some(facts) = &copy.offer
             && domain.forge.is_copy_offer(&name)
@@ -105,7 +132,7 @@ pub(crate) fn ask(
             &name,
             expected,
             commit,
-            forge::Sender::Attempt { task, attempt },
+            sender,
             copy,
             &mut out,
         ) {
@@ -120,6 +147,90 @@ pub(crate) fn ask(
         Answer::Unadmitted { words }
     };
     answer_ask(decision, env, asking, answer);
+}
+
+#[expect(clippy::too_many_arguments, reason = "the attempt and the push's proposed lease are fenced together")]
+fn admit_documents(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    destination: Option<forge::Name>,
+    asking: Asking,
+    tag: u64,
+    reference: &[u8],
+    expected: Option<Commit>,
+    commit: Commit,
+    change: forge::DocumentsChange,
+) -> Answer {
+    let task = asking.run.raw();
+    let attempt = asking.attempt.raw();
+    if !domain.core().current_proof(task, attempt) {
+        return unadmitted(b"this is not the task's live attempt");
+    }
+    let Some(name) = destination else {
+        return unadmitted(b"this task's attempt has no writable documents assignment");
+    };
+    if tag != forge::tag(name.forge, name.repository)
+        || branch_what(reference, env.limits.forge.name_bytes).as_ref() != Some(&name.what)
+    {
+        return unadmitted(b"this documents reference is not assigned to the task's attempt");
+    }
+    let mut out = Queue::uncapped();
+    let sender = forge::Sender::Attempt { task, attempt };
+    let answer =
+        match domain.forge.admit_documents_push(&env.limits.forge, &name, expected, commit, sender, change, &mut out) {
+            Ok(()) => Answer::Admitted,
+            Err(words) => Answer::Unadmitted { words },
+        };
+    super::outputs(domain, env, decision, &mut out);
+    answer
+}
+
+pub(crate) fn documents_destination(domain: &Domain, task: u64, attempt: u64) -> Option<forge::Name> {
+    match domain.push_claims.get(&task) {
+        Some(claim) if claim.attempt == attempt => claim.documents.clone(),
+        Some(_) => None,
+        None => documents::reattached(domain, task, attempt),
+    }
+}
+
+pub(crate) fn told_documents(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    asking: Asking,
+    outcome: forge::CopyLanding,
+) {
+    let task = asking.run.raw();
+    let attempt = asking.attempt.raw();
+    let mut out = Queue::uncapped();
+    let answer = if domain.core().current_proof(task, attempt)
+        && let Some(name) = documents_destination(domain, task, attempt)
+    {
+        match domain.forge.tell_documents_push(
+            env.wall,
+            &name,
+            forge::Sender::Attempt { task, attempt },
+            outcome,
+            &mut out,
+        ) {
+            Ok(()) => Answer::Kept,
+            Err(words) => unadmitted(words),
+        }
+    } else {
+        unadmitted(b"no documents push awaits its end")
+    };
+    if out.is_empty() {
+        let delivery = Delivery::Host(Box::new(crate::HostDelivery::Asked { asking, answer }));
+        let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
+    } else {
+        super::outputs(domain, env, decision, &mut out);
+        answer_ask(decision, env, asking, answer);
+    }
+}
+
+fn unadmitted(words: &[u8]) -> Answer {
+    Answer::Unadmitted { words: words.into() }
 }
 
 fn answer_ask(decision: &mut Decision, env: &Env<Limits>, asking: Asking, answer: Answer) {
@@ -232,6 +343,24 @@ mod tests {
     }
 
     #[test]
+    fn the_documents_directory_skips_repository_names() {
+        let provider = Repository { forge: 1, repository: 2 };
+        let workspace = test_workspace(provider, 3, b"temper/7/g7");
+        let [repository] = workspace.repositories.as_ref() else { panic!("one repository") };
+        let mut first = repository.clone();
+        first.name = b"documents".as_slice().into();
+        let mut second = repository.clone();
+        second.name = b"documents-2".as_slice().into();
+        for (repositories, name) in [
+            (&[][..], b"documents".as_slice()),
+            (core::slice::from_ref(&first), b"documents-2".as_slice()),
+            ([second, first.clone()].as_slice(), b"documents-3".as_slice()),
+        ] {
+            assert_eq!(forge::routing::documents_directory(documents::directory_index(repositories)).as_ref(), name);
+        }
+    }
+
+    #[test]
     fn an_offer_destination_belongs_only_to_the_assigned_attempt() {
         let (mut domain, env) = crate::tests::resume_fixture::root();
         let tag = 3;
@@ -268,6 +397,7 @@ mod tests {
             Event::Worker(WorkerInput::Ask {
                 asking,
                 decoded: Some(Box::new(crate::wire::Ask::Admit {
+                    documents: None,
                     tag,
                     branch: branch.as_slice().into(),
                     expected,

@@ -17,7 +17,7 @@
 //! What moved on the forge is what it observed: every move of a branch,
 //! drained by the world as [`Move`]s.
 
-use skein_fake_forge_domain::api::{Answer, Checks, Error, File, Git, Op, Permission, Read, Setup, What};
+use skein_fake_forge_domain::api::{self, Answer, Checks, Error, File, Git, Op, Permission, Read, Setup, What};
 use skein_fake_forge_domain::{Config, Domain, Event, Limits, Observation, Request, Skew};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use temper_fake_checkout::git::{self, Created, Fault, Pushed, Remote, Tree, Want};
@@ -406,6 +406,39 @@ impl Forge {
         &self.observations
     }
 
+    /// Simulate another writer of a full reference without teaching the checkout its new head.
+    pub fn move_documents(
+        &mut self,
+        remote: &[u8],
+        reference: &[u8],
+        commit: u64,
+        expected: Option<u64>,
+    ) -> Result<Pushed, Fault> {
+        self.push_documents_as(remote, reference, commit, expected, OTHER)
+    }
+
+    fn push_documents_as(
+        &mut self,
+        remote: &[u8],
+        reference: &[u8],
+        commit: u64,
+        expected: Option<u64>,
+        user: u64,
+    ) -> Result<Pushed, Fault> {
+        let result =
+            match self.api(remote, user, Op::Git(Git::PushRef { reference: reference.into(), commit, expected })) {
+                Err(Error::Stale) => return Ok(Pushed::Rejected),
+                result => result.map_err(fault)?,
+            };
+        let Answer::Pushed(pushed) = result else {
+            panic!("documents push answer");
+        };
+        Ok(match pushed {
+            api::Pushed::Pushed => Pushed::Pushed,
+            api::Pushed::Rejected => Pushed::Rejected,
+        })
+    }
+
     /// Makes `op` on the repository at `remote` as `user`, routed directly:
     /// the forge answers at once.
     fn call(&mut self, remote: &[u8], user: u64, op: Git) -> Result<Answer, Fault> {
@@ -414,6 +447,36 @@ impl Forge {
 }
 
 impl temper_fake_git::counts::Remote for Forge {
+    fn fetch_documents(&mut self, remote: &[u8], reference: &[u8]) -> Result<u64, Fault> {
+        let Answer::Commit(commit) =
+            self.call(remote, self.worker, Git::Fetch { want: api::Want::Ref(reference.into()) })?
+        else {
+            panic!("documents fetch answer");
+        };
+        Ok(commit)
+    }
+
+    fn push_documents(
+        &mut self,
+        remote: &[u8],
+        reference: &[u8],
+        commit: u64,
+        expected: Option<u64>,
+    ) -> Result<Pushed, Fault> {
+        self.push_documents_as(remote, reference, commit, expected, self.worker)
+    }
+
+    fn commit_documents(&mut self, parent: Option<u64>, tree: Tree, title: &[u8]) -> Option<u64> {
+        let files =
+            tree.into_iter().map(|(path, content)| api::File { path: path.into(), content: content.into() }).collect();
+        let config = self.config();
+        if let Some(parent) = parent {
+            skein_fake_forge_domain::commit_tree(&mut self.domain, &config, parent, None, files, title).ok()
+        } else {
+            skein_fake_forge_domain::root_commit(&mut self.domain, &config, files).ok()
+        }
+    }
+
     fn fetch_counts(&mut self, remote: &[u8]) -> Result<Option<u64>, Fault> {
         self.clone_default(remote)?;
         Ok(self.counts.tip(remote))

@@ -141,7 +141,7 @@ impl Reconciliation {
             }
             Stored::Subscription(row) => {
                 let repository = match row.topic {
-                    Topic::Findings { .. } | Topic::Copy { .. } => {
+                    Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {
                         return self.task(RecordKind::Subscription, row.task, None);
                     }
                     Topic::Landings { repository, .. }
@@ -214,14 +214,17 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
             // The plan outlives the goal's end, erased on unnaming or repository release (goal-plan.md, 7).
-            Stored::GoalPlan(row) => self.repository(RecordKind::GoalPlan, row.repository),
+            Stored::KeptDocuments(row) => self.repository(RecordKind::KeptDocuments, row.repository),
+            Stored::Documents(row) => self.repository(RecordKind::Documents, row.repository),
             Stored::Red(row) => self.task(RecordKind::Red, row.goal, None),
             Stored::RedPass(row) => self.task(RecordKind::RedPass, row.change, None),
             Stored::Writer(row) => self.need(RecordKind::Writer, Need::Forge(row.forge)),
             // Landing history outlives tasks (domain/forge/topics.md, 1.2).
             // Bindings outlive members. End acts retry until the saved answer,
             // including after their target ended or was removed.
-            Stored::Writes(_)
+            Stored::PendingDocumentsChange(_)
+            | Stored::PendingOfferDocuments(_)
+            | Stored::Writes(_)
             | Stored::LimitHold(_)
             | Stored::ChangeHot(_)
             | Stored::HistoryProject(_)

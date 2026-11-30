@@ -30,6 +30,10 @@ impl Harness for CopyChat {
     type Service = ();
     type Process = HarnessProcess;
 
+    fn agent_workspace_roots() -> u32 {
+        2 // the copy and its sibling documents directory
+    }
+
     fn agent_llm_address() -> Option<SocketAddr> {
         Some(MODEL)
     }
@@ -155,7 +159,9 @@ impl Judge {
             }
             8 => {
                 self.chat = number(text, "done: task ");
-                assert!(text.contains("Your chat saves its copy at each turn's end."), "{text}");
+                let notice = "Your chat saves its copy and its documents at each turn's end, \
+                              where whoever can read the repository can read them.";
+                assert!(text.lines().any(|line| line == notice), "{text}");
                 Command::new(&[
                     b"task",
                     b"show",
@@ -392,4 +398,5 @@ pub fn run() {
     });
     assert!(outcome.procs.iter().all(Host::is_empty), "deployment and its peers drained");
     assert_eq!(outcome.procs[0].exit(), Some(Exit::Code(0)), "service drained successfully");
+    assert!(machine::roots_are_released(), "all supplied agent roots were released");
 }

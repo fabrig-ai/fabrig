@@ -295,6 +295,9 @@ pub(crate) const EVERY_TOOL: &[&[&str]] = &[
     &["landing", "show", "41"],
     &["landing", "list", "--project", "1"],
     &["landing", "history", "--project", "1"],
+    &["documents", "show", "41", "--at", "0123456789ab"],
+    &["documents", "versions", "41", "--page", "2"],
+    &["documents", "change", "41", "0123456789ab"],
     &["task", "text", "1"],
     &["push", "list"],
     &["push", "add", "subscription.json"],
@@ -810,6 +813,7 @@ impl Harness {
             || crate::table::TOOLS[usize::from(call.tool)].name == b"way list"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"change show"
             || crate::table::TOOLS[usize::from(call.tool)].name == b"landing history"
+            || crate::documents::owns(&call)
             || call.tool == crate::jig::rows::WORKER_LIST_AT
         {
             SINGLE_READ
@@ -904,7 +908,7 @@ impl Harness {
         use temper_client_protocol_wire::{self as wire, v1 as w};
         let (_, client::Readable::Family { record, .. }) = self.family_reads.get(&call)? else { return None };
         let reading = wire::decode_reading(&record.bytes, &w::CEILINGS)?;
-        let w::Read::Copy(read) = reading.read else { return None };
+        let w::Read::TaskDetails(read) = reading.read else { return None };
         Some(read.task)
     }
     pub fn serve_no_copy(&mut self, call: u32) {

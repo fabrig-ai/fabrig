@@ -18,6 +18,7 @@ faults; the service and the hosted peer each have an allocator binary.
 
 ### 1.1 What it serves
 
+- **Full ref reads** serve the singular `git/ref/{name}` route by exact name.
 - **REST at the pin.** Every route of ../../forge/github-operations.md, section 1, and ../../forge/github-app.md, section 1, and ../../forge/github.md, section 9, and ../../forge/github-app.md, section 2
   , at github.com's paths, with no prefix. A request without
   `X-GitHub-Api-Version: 2026-03-10`, or without `User-Agent`, is
@@ -104,7 +105,11 @@ faults; the service and the hosted peer each have an allocator binary.
 - **Git, on the private route.** The layer serves `forge.md`, section 3's private
   git route at the same path as the Forgejo face, over the same domain
   and its store, so the fake git program reaches a GitHub forge as it
-  reaches a Forgejo one. A git call is authenticated by HTTP basic
+  reaches a Forgejo one; a full ref is pushed and fetched there by the
+  same `"ref"` selector (`forgejo.md`, section 1), kept out of `heads`,
+  delivered to no hook and starting no CI. A commit's history
+  (`Read::History`, ../../forge/github-operations.md, 1.1) is served
+  newest first in the server's order, `more` from the next link. A git call is authenticated by HTTP basic
   authentication with the login `x-access-token` and an installation's
   token that the layer minted, full or contents-only: the token
   unexpired on the forge's clock and not revoked, its installation

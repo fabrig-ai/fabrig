@@ -274,7 +274,12 @@ fn contains(d: &mut Domain, tip: Commit, commit: Commit, yes: bool) -> Box<[Requ
     let commits: Box<[_]> = if yes {
         Box::new([])
     } else {
-        Box::new([skein_forge::api::CommitMessage { id: commit, parents: Box::new([]), message: Box::new([]) }])
+        Box::new([skein_forge::api::CommitMessage {
+            time: 0,
+            id: commit,
+            parents: Box::new([]),
+            message: Box::new([]),
+        }])
     };
     fixtures::answer(d, call, Ok(Answer::Commits { commits, more: false }))
 }

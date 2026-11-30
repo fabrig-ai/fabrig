@@ -997,7 +997,7 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         panic!("parked answer")
     };
     let (_, part) = ended.part.expect("pushed heads wait for Left");
-    assert!(crate::link::left(&mut domain, 41, 1, part).is_none());
+    assert!(crate::link::left(&mut domain, &env, 41, 1, part).is_none());
     assert!(domain.answer_parts.is_empty());
     // The core's terminal acknowledgement asks Lost for parked and ended answers alike.
     let connector = domain.config.forge_connector;

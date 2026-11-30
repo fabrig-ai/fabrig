@@ -336,12 +336,12 @@ fn chat_start_uses_start_work_for_stock_and_own_ways_and_prints_its_source() {
         (
             w::WaysState::Stock,
             b"stock".as_slice(),
-            b"done: task 812, chat\nchat: stock\nYour chat saves its copy at each turn's end.\n".as_slice(),
+            b"done: task 812, chat\nchat: stock\nYour chat saves its copy and its documents at each turn's end, where whoever can read the repository can read them.\n".as_slice(),
         ),
         (
             own(),
             SOURCE,
-            b"done: task 812, chat\nchat: shop/.temper/ways\nYour chat saves its copy at each turn's end.\n",
+            b"done: task 812, chat\nchat: shop/.temper/ways\nYour chat saves its copy and its documents at each turn's end, where whoever can read the repository can read them.\n",
         ),
     ] {
         let mut root = root();

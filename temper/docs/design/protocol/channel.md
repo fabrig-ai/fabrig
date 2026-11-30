@@ -419,20 +419,24 @@ the routing in the step that routes the record:
 
 - **Within jig's ceilings.** Each must fit the ceiling jig's schema gives
   its field; `temper-box serve` refuses a start whose limits pass one, naming
-  the limit. jig's ceiling for `saved`, 16 MiB, is above the most
-  temper's payload ceilings let two repositories' conflicts make,
-  8,396,832 bytes at 1,024 conflicts of 4,096 bytes, so a raise of the
-  checkout's meets the links' rooms before it, and the start names
-  every bound to raise with it at once
-  (`configuration/limits.md`, the checkout's capacity).
+  the limit. With the default two repositories, jig's 16 MiB `saved`
+  ceiling is above the generated `Saved` bound even at temper's conflict
+  count and path byte ceilings. The bound includes the documents item's
+  conflict payload: its save reports a `Landing` alongside the repository
+  outcomes (see `SavedRepository` and `Landing` in
+  `temper/crates/temper-protocol-worker-wire/bounds/worker_wire.bounds`).
+  Raising the checkout's conflict capacity meets the links' rooms first,
+  and the start names every bound to raise with it at once
+  (`configuration/limits-startup.md`, 1).
 - **Workspace bounds.** The worker wire's `CEILINGS` allow 64
   repositories, 1,024 bytes for each name, remote and save destination,
   and 4,096 bytes for each optional git program. Each repository pays
-  for its own save option. At these ceilings,
-  `Items::encoded_bound(&CEILINGS)` is 662,980 bytes: 64 repositories of
-  10,359 bytes and the four-byte list length. The generated
-  `Items::decoded_bound` counts the repository list's allocation plus
-  655,360 bytes of owned payload at these ceilings; it uses
+  for its own save option, and the work's documents' item
+  (`../domain/documents/README.md`, 3) for its own. Each family's
+  `encoded_bound` and `decoded_bound` at these ceilings are the generated
+  figures in `temper/crates/temper-protocol-worker-wire/bounds/worker_wire.bounds`,
+  which its drift test holds; this page quotes none, so a field added
+  moves no figure here. `Items::decoded_bound` uses
   `List::<Repository>::price(64)` for the list's storage, so its heap
   bound follows the target's type layout. These are codec bounds, not
   process memory measurements. Each side derives smaller bounds from

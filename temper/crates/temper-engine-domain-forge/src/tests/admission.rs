@@ -433,6 +433,7 @@ fn change_reads_answered_not_connected_wait_and_restart_from_the_branch() {
             let answer = if reverse && index == 5 {
                 Answer::Commits {
                     commits: Box::new([CommitMessage {
+                        time: 0,
                         id: fixtures::BASE,
                         parents: Box::new([]),
                         message: Box::new([]),

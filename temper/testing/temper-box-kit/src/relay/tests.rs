@@ -178,7 +178,7 @@ pub fn framing_preserves_requests_and_keeps_the_client_alive() {
     ];
     assert_eq!(api.outgoing, answers.concat());
     assert_eq!(
-        relay.request(false, "GET", "/app", b"Bearer SECRET_HEADER", b"").expect("own read"),
+        relay.request("api", false, "GET", "/app", b"Bearer SECRET_HEADER", b"").expect("own read"),
         (200, b"three".to_vec())
     );
     let git = connection(
@@ -228,11 +228,11 @@ pub fn bodyless_answers_and_minted_tokens_stay_in_their_lanes() {
             },
         },
     ]);
-    assert_eq!(relay.request(false, "POST", MINT, b"Bearer APP_SECRET", b"").expect("mint").0, 201);
+    assert_eq!(relay.request("api", false, "POST", MINT, b"Bearer APP_SECRET", b"").expect("mint").0, 201);
     assert_eq!(relay.ledger.lock().expect("ledger").tokens, [b"MEMORY_ONLY".to_vec()]);
     for (method, status) in [("HEAD", 200), ("GET", 204), ("GET", 304)] {
         assert_eq!(
-            relay.request(false, method, PULL, b"Bearer PERSON_SECRET", b"").expect("bodyless"),
+            relay.request("api", false, method, PULL, b"Bearer PERSON_SECRET", b"").expect("bodyless"),
             (status, vec![])
         );
     }

@@ -35,8 +35,10 @@ pub(crate) fn read(value: &Read) -> Option<u64> {
         | Read::Collaborators { page }
         | Read::Runs { page, .. }
         | Read::Commits { page, .. }
+        | Read::History { page, .. }
         | Read::Tree { page, .. } => *page != 0,
         Read::Locate { owner, name } => return skein_forge::locate::bytes(owner, name),
+        Read::Ref { name } => skein_forge::reference::suffix(name).is_some(),
         Read::File { .. }
         | Read::PullFor { .. }
         | Read::Branch { .. }

@@ -39,6 +39,7 @@ pub(crate) fn head_to_domain(head: Box<[u8]>) -> Result<Box<[u8]>, Reason> {
 pub type Assigned = worker::Workspace;
 
 #[must_use]
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub(crate) fn items_to_domain(items: v1::Items) -> worker::Workspace {
     let mut repositories = List::with_capacity(items.repositories.len());
     for repository in items.repositories.into_boxed() {
@@ -48,6 +49,10 @@ pub(crate) fn items_to_domain(items: v1::Items) -> worker::Workspace {
         hook_timeout_max_seconds: items.hook_timeout_max_seconds,
         repositories: repositories.into_boxed(),
         rerun: items.rerun,
+        documents: match items.documents {
+            Some(item) => Some(worker_wire::documents_item_to_domain(item)),
+            None => None,
+        },
     }
 }
 
@@ -114,6 +119,7 @@ pub fn workspace(items: Option<&v1::Items>) -> Assigned {
             hook_timeout_max_seconds: temper_service_core::limits::HOOK_TIMEOUT_MAX_DEFAULT,
             rerun: None,
             repositories: Box::new([]),
+            documents: None,
         },
     }
 }
@@ -137,6 +143,7 @@ fn offer_words(bytes: &[u8], limit: u32) -> Box<[u8]> {
 
 /// What a run left and saved, field for field under the payload's ceilings.
 #[must_use]
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
     let mut landed = List::with_capacity(u32::try_from(work.landed.len()).expect("bounded repositories"));
     for head in &work.landed {
@@ -161,15 +168,22 @@ pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
         replayed.push(v1::Replayed { tag: row.tag, conflicts: v1::Files { files } }).expect("one row per replay");
     }
     let left = v1::Left { landed, replayed };
-    let saved = match &work.saved {
-        Some(rows) => {
-            let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
-            for row in rows {
-                repositories.push(worker_wire::saved_repository_to_record(row)).expect("one saved row per repository");
-            }
-            Some(v1::Saved { repositories })
+    let saved = if work.saved.is_none() && work.documents.is_none() {
+        None
+    } else {
+        let rows = match &work.saved {
+            Some(rows) => rows.as_ref(),
+            None => &[],
+        };
+        let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
+        for row in rows {
+            repositories.push(worker_wire::saved_repository_to_record(row)).expect("one saved row per repository");
         }
-        None => None,
+        let documents = match work.documents.as_deref() {
+            Some(outcome) => Some(landing_to_record(outcome)),
+            None => None,
+        };
+        Some(v1::Saved { repositories, documents })
     };
     (left, saved)
 }
@@ -193,6 +207,20 @@ pub fn guides(read: Box<[worker::Guide]>) -> Box<[u8]> {
             .expect("one row per guide read");
     }
     temper_protocol_worker_wire::guides(&v1::Guides { guides })
+}
+
+pub(crate) fn documents_landing_to_record(landing: &worker::Landing) -> v1::DocumentsLanding {
+    match landing {
+        worker::Landing::Landed { commit } => v1::DocumentsLanding::Landed(v1::Commit { commit: *commit }),
+        worker::Landing::Moved => v1::DocumentsLanding::Moved,
+        worker::Landing::Explained { failure } => {
+            v1::DocumentsLanding::Explained(worker_wire::push_failure_to_record(failure))
+        }
+        worker::Landing::Failed => v1::DocumentsLanding::Failed,
+        worker::Landing::Conflicted { .. } | worker::Landing::Refused | worker::Landing::Unchanged => {
+            unreachable!("a documents push ends only as landed, moved, explained, or failed")
+        }
+    }
 }
 
 pub(crate) fn landing_to_record(landing: &worker::Landing) -> v1::Landing {
@@ -283,6 +311,7 @@ mod tests {
         let first = worker::Replayed { tag: 17, conflicts: conflicts.into_boxed() };
         let second = worker::Replayed { tag: 28, conflicts: first.conflicts.clone() };
         let work = worker::Work {
+            documents: None,
             landed: Box::new([worker::Landed { tag: 39, commit: [3; 32], checked: true }]),
             replayed: Box::new([first, second]),
             saved: None,
@@ -299,6 +328,29 @@ mod tests {
     }
 
     #[test]
+    fn documents_end_encodes_the_workers_push_failure() {
+        let bytes = ask(worker::Ask::Documents(worker::Landing::Explained {
+            failure: worker::PushFailure {
+                repository: None,
+                reason: worker::PushReason::Unreachable,
+                diagnostic: worker::PushDiagnostic::new(b"connection lost", 8),
+            },
+        }));
+        let mut reader = skein_lib::Reader::new(&bytes);
+        assert_eq!(
+            v1::Ask::decode(&v1::CEILINGS, &mut reader).unwrap(),
+            v1::Ask::Documents(v1::DocumentsEnd {
+                landing: v1::DocumentsLanding::Explained(v1::PushFailure {
+                    repository: None,
+                    reason: v1::PushReason::Unreachable,
+                    diagnostic: v1::Diagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+                }),
+            })
+        );
+        assert!(reader.is_empty());
+    }
+
+    #[test]
     fn offer_words_stop_before_a_character_that_crosses_either_bound() {
         use temper_protocol_worker_wire::{self as payload, v1::Record};
         let mut title = "t".repeat(skein_lib::usize_of(v1::CEILINGS.offer_facts_title) - 1);
@@ -308,6 +360,7 @@ mod tests {
         title.push('é');
         body.push('é');
         let ask = worker::Ask::Admit {
+            documents: None,
             tag: 17,
             branch: b"offer".as_slice().into(),
             expected: Some([2; 32]),
@@ -350,7 +403,7 @@ mod tests {
         };
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
-        v1::Items { repositories, rerun: None, hook_timeout_max_seconds: 3600 }
+        v1::Items { documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 }
     }
 
     #[test]

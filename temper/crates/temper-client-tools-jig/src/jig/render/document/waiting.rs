@@ -1,6 +1,6 @@
 //! A wait's result envelope is outside its subject's common digest.
 use super::{Limits, Text};
-use crate::jig::render::{Part, Parts};
+use crate::jig::render::{Part, Parts, TaskDetails};
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 use skein_ui::phrases::Phrasebook;
@@ -9,7 +9,7 @@ pub struct Waiting<'a> {
     pub digest: Option<crate::jig::digest::Digest>,
     pub specification: Option<&'a crate::jig::runner::specification::Specification>,
     pub result: Option<&'a c::Result>,
-    pub details: Option<&'a jig_client::Readout>,
+    pub details: Option<&'a jig_client::Family>,
     pub delivery: Option<&'a c::Delivery>,
     pub me: Option<&'a c::Me>,
     pub name: &'a [u8],
@@ -31,8 +31,8 @@ pub(super) fn encode(wait: &Waiting<'_>, limits: &Limits, vocabulary: &dyn Parts
             };
             super::tasks::encode_ended_task(task, wait.result.expect("ended task result"), out, &mut cut);
         }
-        Some(c::Delivery::Task(task)) if wait.details.is_some() => {
-            super::subjects::task_read(task, limits, wait.digest, vocabulary, wait.details, out);
+        Some(c::Delivery::Task(task)) if let Some(details) = wait.details => {
+            super::subjects::task_read(task, limits, wait.digest, vocabulary, Some(TaskDetails::Watched(details)), out);
         }
         Some(delivery) => {
             super::subjects::encode_as(&Part::delivery(delivery).expect("subject form"), limits, wait.digest, out);
@@ -82,7 +82,7 @@ pub(super) fn text(wait: &Waiting<'_>, book: &Phrasebook, limits: &Limits, vocab
         }
         super::subjects::text_digest(wait.name, &part, limits, out);
         if let Some(details) = wait.details {
-            vocabulary.task_details_text(details, out);
+            vocabulary.task_details_text(TaskDetails::Watched(details), out);
         }
     }
     if wait.delivery.is_none() && (wait.met || wait.why == b"ended") {

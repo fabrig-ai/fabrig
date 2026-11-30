@@ -26,6 +26,7 @@ mod change_reads;
 mod ci_news;
 pub(crate) mod connection_wait;
 pub(crate) mod copy_branch;
+
 pub(crate) mod copy_repair;
 #[cfg(test)]
 mod frozen;
@@ -339,6 +340,10 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    pub(crate) documents: Map<u64, crate::Documents>,
+    // One payload per unsettled correction, bounded by the ledger's admission.
+    pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
+    pending_offer_documents: Map<(Name, u64), skein_forge::api::Commit>,
     copy_idle_at: Option<skein_lib::Wall>,
     copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
@@ -1212,6 +1217,9 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            documents: Map::with_capacity(l.tasks),
+            pending_documents_changes: Map::uncapped(),
+            pending_offer_documents: Map::uncapped(),
             copy_idle_at: None,
             copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
@@ -1388,6 +1396,7 @@ impl Domain {
         self.change_due.raise(limits.changes.checked_add(limits.tasks).expect("checked task capacity"));
         self.closing.raise(limits.tasks, limits.repositories);
         self.goal_plans.raise(limits.tasks);
+        self.documents.raise(limits.tasks);
         self.holds.raise(limits.holds);
         self.lost.raise(limits.holds);
         self.makings.raise(limits.holds);
@@ -2548,6 +2557,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Document => env.limits.client.answer_bytes,
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
+                | crate::BriefSource::Documents { .. }
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
@@ -2607,6 +2617,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Unnamed { task } => {
+            if writes::documents::erase(d, task, out) {
+                release::first_write(d);
+            }
             if crate::goal_plan::erase(d, task, out) {
                 release::first_write(d);
             }
@@ -2630,6 +2643,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
         Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
+        Event::DocumentsAnswered { name, task, attempt, outcome } => {
+            d.documents_answered(env.wall, &name, crate::Sender::Attempt { task, attempt }, outcome, out);
+        }
         Event::Answered { task, attempt, pushed } => answered(d, env, task, attempt, &pushed, out),
         Event::Finished { task, attempt, lost } => d.finished(task, attempt, lost, out),
         Event::Lost { task, attempt } => lost(d, env, task, attempt, out),
@@ -7227,6 +7243,15 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
     let mut reviewed = false;
     for _ in 0_u32..16 {
         if !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
+            // The root judges a merge against the reviews from this step.
+            // An update does not have that fence: wait for the review judgement
+            // before taking a turn that would replace the head under review.
+            if facts.contains_base == change::Status::Failed
+                && let change::State::Queued { head, .. } = row.change.state
+            {
+                let heard_head = if let Some(kept) = d.review_facts.get(&row.task) { kept.head } else { None };
+                facts.first &= heard_head == Some(head);
+            }
             emit(
                 out,
                 Request::Reviewed {
@@ -9171,6 +9196,7 @@ fn settle_effects(
         emit(out, Request::Up(jig::Up::Effects(jig::effects::Up::Closed { task })));
         return;
     }
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if ending == ReleaseEnding::Cancelled || d.landing.rows.contains_key(&task) {
@@ -9285,6 +9311,7 @@ fn release(
     row.failed = false;
     d.releases.insert(task, row.clone()).expect("release capacity checked");
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
+    crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
     if advanced {
@@ -10593,7 +10620,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => None,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => None,
     };
     if let Some(problem) = admission::subscription_problem(d, &env.limits, &subscription) {
         match problem.failure {
@@ -10612,7 +10640,8 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => false,
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
@@ -10645,7 +10674,11 @@ fn unsubscribe(d: &mut Domain, env: &Env<Limits>, task: u64, topic: Topic, out: 
                 }
             }
             Topic::Landings { .. } => crate::tiers::watch(d, env, out),
-            Topic::Pull { .. } | Topic::Participation { .. } | Topic::Findings { .. } | Topic::Copy { .. } => {}
+            Topic::Pull { .. }
+            | Topic::Participation { .. }
+            | Topic::Findings { .. }
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
 }
@@ -10701,7 +10734,8 @@ fn ci_hint(d: &mut Domain, env: &Env<Limits>, hint: &skein_forge::api::Hint, out
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     if subscribed {
@@ -11073,7 +11107,8 @@ fn landing_read(
         | Topic::Pull { .. }
         | Topic::Participation { .. }
         | Topic::Findings { .. }
-        | Topic::Copy { .. } => {
+        | Topic::Copy { .. }
+        | Topic::Documents { .. } => {
             unreachable!("landing comparison belongs to a landing")
         }
     }
@@ -11260,7 +11295,7 @@ pub(crate) fn classify(d: &Domain, subscription: &Subscriber, news: &News) -> Cl
             }
         }
         News::Copy { class, .. } => *class,
-        News::Ci { .. } | News::Changed { .. } | News::Red(_) => Class::Wakes,
+        News::Ci { .. } | News::Changed { .. } | News::Red(_) | News::Documents { .. } => Class::Wakes,
     }
 }
 
@@ -11610,7 +11645,18 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::PersonBrief(row) => {
             d.person_briefs.insert((row.party, row.project), row).expect("restored person brief room checked");
         }
-        Stored::GoalPlan(row) => d.goal_plans.restore(row),
+        Stored::KeptDocuments(row) => d.goal_plans.restore(row),
+        Stored::Documents(row) => {
+            d.documents.insert(row.work, row).expect("bounded documents on restore");
+        }
+        Stored::PendingOfferDocuments(row) => {
+            d.pending_offer_documents.insert((row.name, row.order), row.commit).expect("one commit per admitted offer");
+        }
+        Stored::PendingDocumentsChange(row) => {
+            d.pending_documents_changes
+                .insert((row.work, row.order), row.change)
+                .expect("one change per admitted write");
+        }
         Stored::DotTemperRevision(row) => {
             d.temper_revisions.rows.insert(row.project, row).expect("restored revision room checked");
         }
@@ -11737,7 +11783,8 @@ pub(super) fn restored(
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     d.rebuild_settings();
@@ -11824,7 +11871,8 @@ fn read_afresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Topic::Pull { .. }
             | Topic::Participation { .. }
             | Topic::Findings { .. }
-            | Topic::Copy { .. } => {}
+            | Topic::Copy { .. }
+            | Topic::Documents { .. } => {}
         }
     }
     let mut changes = List::with_capacity(env.limits.changes);
@@ -11997,7 +12045,7 @@ pub(crate) fn erase_removed_repositories(
         }
         for ((_, topic), _) in &d.subscriptions {
             let provider = match topic {
-                Topic::Findings { .. } | Topic::Copy { .. } => continue,
+                Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => continue,
                 Topic::Landings { repository, .. }
                 | Topic::Ci { repository, .. }
                 | Topic::Pull { repository, .. }
@@ -12508,7 +12556,7 @@ impl Domain {
             RecordKind::Subscription => {
                 for (key, _) in &self.subscriptions {
                     let repository = match &key.1 {
-                        Topic::Findings { .. } | Topic::Copy { .. } => {
+                        Topic::Findings { .. } | Topic::Copy { .. } | Topic::Documents { .. } => {
                             if need.task(key.0, None) {
                                 return Key::Subscription { task: key.0, topic: key.1.clone() };
                             }
@@ -12708,10 +12756,17 @@ impl Domain {
                     }
                 }
             }
-            RecordKind::GoalPlan => {
+            RecordKind::KeptDocuments => {
                 for (_, row) in &self.goal_plans.rows {
-                    if need.repository(row.repository) || need.task(row.goal, None) {
-                        return Key::GoalPlan { goal: row.goal };
+                    if need.repository(row.repository) {
+                        return Key::KeptDocuments { work: row.work };
+                    }
+                }
+            }
+            RecordKind::Documents => {
+                for (_, row) in &self.documents {
+                    if need.repository(row.repository) {
+                        return Key::Documents { work: row.work };
                     }
                 }
             }

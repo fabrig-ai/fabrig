@@ -44,7 +44,9 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
                 Next::Run(if merging.is_some() { Command::Unmerged } else { Command::Add })
             }
             Next::End(done) => return done,
-            Next::Results { .. }
+            Next::ReadDocuments
+            | Next::WriteDocuments { .. }
+            | Next::Results { .. }
             | Next::Reds { .. }
             | Next::Look { .. }
             | Next::Keep

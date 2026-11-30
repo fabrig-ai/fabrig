@@ -88,6 +88,8 @@ pub enum Answer {
     Commits {
         commits: Box<[crate::forgejo::document::CommitMessage]>,
     },
+    /// A page of a commit and its ancestors, newest first.
+    History(Box<[crate::forgejo::document::CommitMessage]>),
     /// Encodes a page without filtering rows whose push permission is false.
     Reachable(Box<[crate::forgejo::document::Reachable]>),
     Hook(crate::forgejo::document::Hook),
@@ -149,6 +151,7 @@ pub enum Answer {
     Branch(Branch),
     Branches(Box<[Branch]>),
     BranchRefs(Box<[Branch]>),
+    Ref(Branch),
     Protection(BranchProtection),
     Protections(Box<[BranchProtection]>),
     Collaborators(Box<[User]>),
@@ -223,7 +226,11 @@ fn write(json: &mut writer::Encoder, answer: &Answer) -> Result<(), writer::Refu
             crate::directory::write(json, entries);
             Ok(())
         }
-        Answer::Commits { .. } | Answer::Tree { .. } | Answer::Files(_) | Answer::Compare { .. } => {
+        Answer::Commits { .. }
+        | Answer::History(_)
+        | Answer::Tree { .. }
+        | Answer::Files(_)
+        | Answer::Compare { .. } => {
             files::write(json, answer);
             Ok(())
         }
@@ -233,6 +240,7 @@ fn write(json: &mut writer::Encoder, answer: &Answer) -> Result<(), writer::Refu
         }
         Answer::Pulls(_) | Answer::Reviews(_) | Answer::ReviewComments(_) => reviews::write(json, answer),
         Answer::Branch(_)
+        | Answer::Ref(_)
         | Answer::BranchRefs(_)
         | Answer::Branches(_)
         | Answer::Protection(_)

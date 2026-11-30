@@ -163,7 +163,12 @@ pub fn items(names: &[&[u8]]) -> wire::Workspace {
         };
         repositories.push(repository).expect("room for each name");
     }
-    wire::Workspace { hook_timeout_max_seconds: 3600, rerun: None, repositories: repositories.into_boxed() }
+    wire::Workspace {
+        documents: None,
+        hook_timeout_max_seconds: 3600,
+        rerun: None,
+        repositories: repositories.into_boxed(),
+    }
 }
 
 /// The root's refusal of the run as an invalid start, for `why`.
@@ -179,7 +184,7 @@ pub fn refused(why: &[u8]) -> Request {
             spent: 0,
             ending: host::Ending::Refused(refusal),
         },
-        work: wire::Work { replayed: Box::new([]), landed: Box::new([]), saved: None },
+        work: wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None },
         preparation: None,
     }
 }

@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, List, Token, bytes};
 use temper_worker_domain_checkout::git;
+mod documents;
 mod index;
 mod kept;
 mod objects;
@@ -60,6 +61,7 @@ pub(crate) struct Task {
 }
 #[derive(Debug)]
 pub(crate) enum Phase {
+    Documents(Box<documents::Directory>),
     Reds(reds::Files),
     Results(results::File),
     Layout(Layout, Option<kept::Layout>),
@@ -143,6 +145,20 @@ impl Task {
             pending: Token::new(0),
             phase: Phase::Reds(reds::Files::new(directory, content, marker, rerun)),
         }
+    }
+    pub fn documents(
+        at: temper_worker_domain_checkout::documents::Place,
+        files: Option<Box<[temper_worker_domain_checkout::documents::File]>>,
+    ) -> Task {
+        let word = if files.is_some() { b"prepare documents".as_slice() } else { b"scan documents".as_slice() };
+        Task {
+            word: Some(word),
+            pending: Token::new(0),
+            phase: Phase::Documents(Box::new(documents::Directory::new(at, files))),
+        }
+    }
+    pub fn replaces_documents(&self) -> bool {
+        if let Phase::Documents(directory) = &self.phase { directory.writing() } else { false }
     }
     pub fn results(directory: Box<[u8]>) -> Task {
         Task { word: Some(b"results"), pending: Token::new(0), phase: Phase::Results(results::File::new(directory)) }
@@ -245,6 +261,7 @@ impl Task {
             Phase::Sweep(sweep) => sweep.take_set_aside(),
             Phase::Reds(_)
             | Phase::Results(_)
+            | Phase::Documents(_)
             | Phase::Layout(_, _)
             | Phase::KeptLayout(_)
             | Phase::Keep(_)
@@ -265,6 +282,7 @@ impl Task {
         match &mut self.phase {
             Phase::Reds(files) => files.first(settings),
             Phase::Results(file) => file.first(settings),
+            Phase::Documents(directory) => directory.first(dirs),
             Phase::Layout(_, _) => Action::Run(mkdir(settings.root, b"trash")),
             Phase::KeptLayout(layout) => layout.first(dirs, settings),
             Phase::Keep(file) => file.first(dirs),
@@ -329,6 +347,7 @@ impl Task {
         match &mut self.phase {
             Phase::Reds(files) => files.complete(complete.result, settings, stop),
             Phase::Results(file) => file.complete(complete, settings, stop),
+            Phase::Documents(directory) => directory.complete(complete, dirs, limits, stop),
             Phase::Layout(stage, kept) => {
                 let action = layout(stage, complete.result, dirs, settings);
                 if stop {

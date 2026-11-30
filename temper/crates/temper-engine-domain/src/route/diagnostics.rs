@@ -40,7 +40,9 @@ pub(super) fn job_attempt(read: &skein_forge::api::Read) -> Option<skein_forge::
         | Read::Run { .. }
         | Read::Tree { .. }
         | Read::Artifact { .. }
-        | Read::Commits { .. } => None,
+        | Read::Commits { .. }
+        | Read::Ref { .. }
+        | Read::History { .. } => None,
     }
 }
 
