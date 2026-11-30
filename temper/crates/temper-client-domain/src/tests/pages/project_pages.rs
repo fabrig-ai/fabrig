@@ -121,9 +121,18 @@ fn listed_home_and_settings_share_the_teams_read_and_membership_refresh() {
                 told: Told::Page { handle, page: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)) },
             },
         );
-        event(&mut f, Event::Went { address });
+        event(&mut f, Event::Went { address: address.clone() });
         assert!(project_reads(&mut f.out, OTHER).is_empty());
-        deliver(&mut f, two_projects());
+        let mut me = two_projects();
+        if let Address::Home { .. } = address {
+            // temper/docs/design/client/pages/home.md, 1, Its budget, applies work.md, 1, While open.
+            deliver(&mut f, me.clone());
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "equal me keeps Home's rail read");
+            let project = me.projects.get_mut(1).expect("second project");
+            assert_eq!(project.project, OTHER);
+            project.members = project.members.checked_add(1).expect("membership mark advances");
+        }
+        deliver(&mut f, me);
         assert_eq!(project_reads(&mut f.out, OTHER).len(), 1, "listed projects retain Team's refresh");
     }
 }

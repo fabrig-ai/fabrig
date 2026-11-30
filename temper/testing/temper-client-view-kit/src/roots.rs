@@ -414,6 +414,9 @@ fn root_at_with_classes_from(
     }
     let watch = Token::new(0);
     let mut inbox_watch = None;
+    // The rail keeps the party-wide watch, not Home/Work's project watch
+    // (temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs).
+    let mut needs_watch = None;
     let mut tree_watch = None;
     let mut account_watch = None;
     let mut activity_read = None;
@@ -449,7 +452,10 @@ fn root_at_with_classes_from(
                 account_watch = Some(*token);
             } else if let Subject::Tree { .. } = subject {
                 tree_watch = Some(*token);
-            } else if let Subject::Inbox { .. } | Subject::Task { .. } = subject {
+            } else if let Subject::Inbox { project: None, .. } = subject {
+                inbox_watch = Some(*token);
+                needs_watch = Some(*token);
+            } else if let Subject::Task { .. } = subject {
                 inbox_watch = Some(*token);
             }
         }
@@ -478,7 +484,6 @@ fn root_at_with_classes_from(
     }
     answer_activity(&mut root, &env, activity_read, activity, &mut out);
     let mut forges = None;
-    let mut needs_watch = inbox_watch;
     for _ in 0..out.len() {
         let request = out.pop().expect("counted request");
         if let Request::Unlinked {
@@ -494,7 +499,11 @@ fn root_at_with_classes_from(
             request:
                 jig_client::UnlinkedRequest::Down {
                     down:
-                        jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(Subject::Inbox { .. }), .. },
+                        jig_client::Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(Subject::Inbox { project: None, .. }),
+                            ..
+                        },
                 },
         } = &request
         {
@@ -988,6 +997,46 @@ fn inbox_read_at(
             continue;
         }
 
+        // Home has the same needs, but their cards come from the project watch's rows.
+        // Model left-off cards so the existing read fixture can answer the object reads.
+        if let temper_client_domain::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        jig_client::Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: Some(PROJECT), .. }),
+                            ..
+                        },
+                },
+        } = &request
+        {
+            let mut rows = query_rows.clone();
+            for row in rows.iter_mut() {
+                row.card = Some(c::Card::LeftOff);
+            }
+            let value = temper_fixtures::client_documents::inbox(
+                rows,
+                query_rows.len(),
+                c::Count { value: 0, limited: false },
+                0,
+                false,
+            );
+            temper_client_domain::step(
+                &mut root,
+                &env,
+                temper_client_domain::Event::Client {
+                    event: jig_client::Event::Up {
+                        up: jig_client::Up::Watched {
+                            watch: *watch,
+                            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(value))),
+                        },
+                    },
+                },
+                &mut out,
+            );
+            continue;
+        }
         if let temper_client_domain::Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {

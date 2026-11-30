@@ -26,7 +26,8 @@ const CURSOR_BYTES: u32 = 32;
 struct Page {
     root: temper_client_domain::Domain,
     out: Queue<temper_client_domain::Request>,
-    watch: skein_lib::Token,
+    watch: Option<skein_lib::Token>,
+    needs: Option<skein_lib::Token>,
     limits: temper_client_domain::Limits,
 }
 
@@ -34,7 +35,7 @@ impl Page {
     fn new() -> Self {
         let mut limits = fixtures::domain_limits();
         limits.client.domain.rows = PAGE_ROWS;
-        // Work keeps its four lists alongside the frame and per-goal reads.
+        // Work keeps its lists and the project's needs watch alongside the frame.
         limits.client.domain.handles = 64;
         limits.client.domain.reads = 32;
         limits.client.exchanges = 32;
@@ -51,7 +52,7 @@ impl Page {
         frame.projects.get_mut(EMPTY).unwrap().templates =
             List::from_boxed(Box::new([template(jig_client::shapes::GOAL, b"goal", true)]));
         fixtures::deliver_me(&mut root, me, frame);
-        let mut page = Self { root, out: Queue::uncapped(), watch: me, limits };
+        let mut page = Self { root, out: Queue::uncapped(), watch: None, needs: None, limits };
         page.event(temper_client_domain::Event::Went {
             place: temper_client_domain::Place::Address(Address::Goals {
                 project: fixtures::PROJECT,
@@ -72,7 +73,25 @@ impl Page {
             } = request
                 && query.tracked == Some(true)
             {
-                page.watch = *watch;
+                assert_eq!(page.watch.replace(*watch), None);
+            }
+            // temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs.
+            if let temper_client_domain::Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down {
+                        down:
+                            jig_client::Down::Open {
+                                watch,
+                                subject:
+                                    jig_client::Watchable::Jig(c::Subject::Inbox {
+                                        project: Some(fixtures::PROJECT), ..
+                                    }),
+                                ..
+                            },
+                    },
+            } = request
+            {
+                assert_eq!(page.needs.replace(*watch), None);
             }
         }
         page
@@ -88,44 +107,45 @@ impl Page {
     fn up(&mut self, up: jig_client::Up) {
         self.event(temper_client_domain::Event::Client { event: jig_client::Event::Up { up } });
     }
-    fn read(&mut self, tasks: bool) -> skein_lib::Token {
+    fn ended_read(&mut self) -> Option<skein_lib::Token> {
         let mut found = None;
         let mut held = Queue::uncapped();
         while let Some(request) = self.out.pop() {
             if let temper_client_domain::Request::Unlinked {
                 request:
                     jig_client::UnlinkedRequest::Down {
-                        down: jig_client::Down::Read { read, what: jig_client::Readable::Jig(what) },
+                        down:
+                            jig_client::Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) },
                     },
             } = &request
+                && query.tracked == Some(true)
             {
-                if tasks && let c::Read::Tasks { .. } = what {
-                    found = Some(*read);
-                }
-                if !tasks && let c::Read::Inbox { .. } = what {
-                    found = Some(*read);
-                }
+                assert_eq!(found.replace(*read), None);
+            } else {
+                held.push(request);
             }
-            held.push(request);
         }
         self.out = held;
-        found.expect("page read")
+        found
     }
     fn answer(&mut self, read: skein_lib::Token, value: c::ReadValue) {
         self.up(jig_client::Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::Value(value)) });
     }
     fn live(&mut self, lines: &[c::TaskLine], more: bool) {
+        self.live_at(lines, more, 0);
+    }
+    fn live_at(&mut self, lines: &[c::TaskLine], more: bool, ended_mark: u64) {
         self.up(jig_client::Up::Watched {
-            watch: self.watch,
+            watch: self.watch.expect("goals watch"),
             event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
-                ended_mark: 0,
+                ended_mark,
                 rows: List::from_boxed(lines.into()),
                 more,
             }))),
         });
     }
     fn ended(&mut self, lines: &[c::TaskLine], more: bool) {
-        let read = self.read(true);
+        let read = self.ended_read().expect("ended goals read");
         self.answer(
             read,
             c::ReadValue::Tasks(Box::new(c::TaskPage {
@@ -236,21 +256,18 @@ fn an_unanswered_goals_page_claims_no_empty() {
 #[test]
 fn a_lost_ended_read_keeps_the_ended_rows() {
     let mut page = Page::new();
-    let needs = page.read(false);
-    page.up(jig_client::Up::ReadDone {
-        read: needs,
-        result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-    });
-    let needs = page.read(false);
-    page.up(jig_client::Up::ReadDone {
-        read: needs,
-        result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
+    page.up(jig_client::Up::WatchEnded {
+        watch: page.needs.expect("project needs watch"),
+        end: c::WatchEnd::NotAllowed,
     });
     let ended = page_line(RUNNING_TASK, State::Closed);
     page.live(&[], false);
     page.ended(core::slice::from_ref(&ended), false);
+    // temper/docs/design/client/forge/parts.md, 6: equal ended marks don't reread; a growing mark does.
     page.live(&[], false);
-    let read = page.read(true);
+    assert_eq!(page.ended_read(), None);
+    page.live_at(&[], false, 1);
+    let read = page.ended_read().expect("refresh of ended goals");
     page.up(jig_client::Up::ReadDone {
         read,
         result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable)),
@@ -263,20 +280,26 @@ fn a_lost_ended_read_keeps_the_ended_rows() {
 #[test]
 fn busy_goal_rows_keep_their_headline_and_waiting_state_in_both_shells() {
     let mut page = Page::new();
-    let needs = page.read(false);
-    page.answer(
-        needs,
-        c::ReadValue::Inbox(Box::new(c::InboxPage {
-            selection: Some(List::from_boxed(Box::new([c::InboxSelection {
-                cursor: c::InboxCursor::Number { number: 1 },
-                goals: List::from_boxed(Box::new([RUNNING_TASK])),
-            }]))),
-            rows: List::uncapped(),
-            before: None,
-            after: None,
-            cut: false,
-        })),
+    let row = temper_fixtures::client_documents::entry(
+        c::ObjectKey::PersonTask(RUNNING_TASK),
+        fixtures::PROJECT,
+        1,
+        fixtures::NOW,
+        None,
     );
+    let selection = c::InboxSelection { cursor: row.cursor, goals: List::from_boxed(Box::new([RUNNING_TASK])) };
+    let mut needs = temper_fixtures::client_documents::inbox(
+        List::from_boxed(Box::new([row])),
+        1,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    );
+    needs.selection = Some(List::from_boxed(Box::new([selection])));
+    page.up(jig_client::Up::Watched {
+        watch: page.needs.expect("project needs watch"),
+        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(needs))),
+    });
     page.ended(&[], false);
     let mut row = page_line(RUNNING_TASK, State::Running);
     row.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part(
