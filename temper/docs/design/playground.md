@@ -84,7 +84,7 @@ desktop browsers are well supported (the user, 10-26).
 | Crate | Where | What |
 |---|---|---|
 | `temper-playground` | `crates/` | the world's composition and its stories' documents, with story A's kept log beside them (section 9); on wasm32, the worker's start |
-| `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame with each story's description, the failure page and the page's files (`index.html`, `playground.css`, `headers`) (section 6; `client/web/shell.md`, 1) |
+| `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame with each story's description, the failure page and the page's files (`index.html`, `playground.css`) (section 6; `client/web/shell.md`, 1); the build takes the page's `headers` from temper-engine-service-component, beside the policy it writes out |
 | `temper-fake-git-hosted` | `crates/` | moved from `testing/`, its fixtures staying with the tests: the fake git program the world hosts ships in it; what the composition takes from `tests/fake-checkout` moves to it too |
 | `temper-playground-world` | `tests/playground` | the stories walked natively, through the client's host (section 9) |
 
@@ -264,8 +264,9 @@ delegate's phases; the frame's speed changes how long the person waits
   service and the playground alike; the build writes it beside the
   files as `headers`, one `path: header` line each (the policy on every
   answer, the digest directory cached for good, the page `no-cache`),
-  for whatever host serves them to map, and a test holds the two
-  equal. How the site's host takes them is the site's design.
+  for whatever host serves them to map. The lines are a file beside the
+  policy in temper-engine-service-component, whose test holds the two
+  equal (`draft/own-files.md`, 3.5). How the site's host takes them is the site's design.
 - **Compressing it is its host's:** its bundle is made with `--gzip off`
   (skein's `ui/web/bundle.md`, 2), so a site's host uploads no `.gz` files it
   does not need and the download's figure stays the directory's (`playground.md`, section 9
