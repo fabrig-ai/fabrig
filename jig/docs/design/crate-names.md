@@ -65,7 +65,7 @@
 | `jig-client-shell-web` | jig's browser parts, over skein's `skein-ui-web`, each usable alone: the client's adapter over skein's fetch, the printed link's sign-in, jig's look | `protocol/browser/README.md`, section 2, and `protocol/browser/loop.md`, section 1.1 |
 | `jig-client-test-shell-web` | jig's test application's browser shell, written to be copied | `protocol/browser/application.md`, 1.1 |
 | `jig-client-test-domain`, `jig-client-test-view`, `jig-client-test-kit`, `jig-client-test-records`, `jig-client-test-protocol-wire` | the client's test kits | `client/domain/testing.md` |
-| `jig-client-test-protocol-wire-codec` | the generated record code of the test application's client records, below `jig-client-test-protocol-wire`, which keeps their schema and translates them | `tools/crates/design.md`, 3.2 |
+| `jig-client-test-protocol-wire-codec` | the generated record code of the test application's client records and their schema, below `jig-client-test-protocol-wire`, which translates them | `tools/crates/design.md`, 3.2 |
 | `jig-client-kit`, `jig-client-protocol-kit` | what the client's worlds share: the harness, fronts and stories; the protocol client | `domain/testing-fakes.md`, section 1 |
 | `jig-client-scripted-engine` | the engine as the client's worlds play it | `client/domain/testing.md`, section 4 |
 | `jig-client-fake-person-browser` | jig's stories for a browser shell and its attack stories, on skein's face and harness | `protocol/browser/testing.md` |
