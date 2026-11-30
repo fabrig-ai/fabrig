@@ -142,6 +142,25 @@ fn calls_choose_current_unchanged_or_adapted_decoding() {
 }
 
 #[test]
+fn only_contracts_from_v16_admit_message_defer() {
+    let input = br#"{"target":12,"form":"defer","question":17,"words":"Waiting.","until":{"task":9}}"#;
+    for version in wire::FLOOR..16 {
+        assert_eq!(decode(&CONTRACT, version, b"message", input).unwrap_err(), Problem::Range(b"form"));
+    }
+    let Decoded::Call(current) = decode(&CONTRACT, 16, b"message", input).unwrap() else {
+        panic!("v16 message defer decodes")
+    };
+    assert_eq!(
+        current.tool,
+        engine::Tool::Message {
+            target: 12,
+            form: engine::MessageForm::Defer { question: 17, until: jig_domain_tasks::DeferUntil::Task { task: 9 } },
+            words: b"Waiting.".as_slice().into(),
+        },
+    );
+}
+
+#[test]
 fn v10_note_contract_defaults_records_and_cannot_call_mark_read() {
     let old = 10;
     let input = br#"{"scope":{"kind":"project","project":1},"description":"plan","body":"kept"}"#;

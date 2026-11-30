@@ -196,7 +196,7 @@ Offered where the run's charter names the message family and its authority holds
 
 ## message
 
-Send words, a question or an answer, or defer a question you hold.
+Send words, ask, answer or defer. Answer/defer need a question ID. Defer to its asker with one until condition.
 
 A write.
 Offered where the run's charter names the message family and its authority holds it.
