@@ -1616,7 +1616,7 @@ impl World {
         };
         let mut runtime = crate::oracle::config::copy(&bootstrap);
         if kinds || timing.settings_owner.is_some() {
-            runtime.core.kinds = temper_engine_service_stock::stock::kinds(&limits, runtime.core.connectors[0]);
+            declare_forge_settings(&mut runtime, &limits);
         }
         if let Some(room) = timing.goal_question_room {
             configure_question_room(&mut runtime, &mut limits, room);
@@ -1915,6 +1915,9 @@ impl World {
             Self::plain_store(&store_limits, with_read, with_change)
         };
         let store = crate::fixtures::restored_over(store, bootstrap, &limits);
+        if with_change {
+            declare_forge_settings(&mut config, &limits);
+        }
         if landing_members == Some(0) {
             config.landing_held = true;
         }
@@ -2121,8 +2124,7 @@ impl World {
         assert_eq!(self.env.now, Time::ZERO, "settings kinds precede startup");
         assert!(!self.root.ready(), "settings kinds precede startup");
         if self.restart_config.core.kinds.is_empty() {
-            self.restart_config.core.kinds =
-                temper_engine_service_stock::stock::kinds(&self.env.limits, self.restart_config.core.connectors[0]);
+            declare_forge_settings(&mut self.restart_config, &self.env.limits);
             self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
                 .expect("valid settings kinds");
         }
@@ -2203,7 +2205,7 @@ impl World {
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
         self.store = crate::fixtures::first_start_over(
             Store::with_limits(&self.env.limits),
-            crate::oracle::config::copy(config),
+            forge_bootstrap(config),
             &self.env.limits,
         );
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -2567,7 +2569,7 @@ impl World {
         codec.authority = self.env.limits.authority;
         self.store = crate::fixtures::restored_over(
             Store::with_limits(&codec),
-            crate::oracle::config::copy(&self.restart_config),
+            forge_bootstrap(&self.restart_config),
             &self.env.limits,
         );
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -2581,8 +2583,8 @@ impl World {
     pub fn with_finish_job(mut self) -> Self {
         assert_eq!(self.env.now, Time::ZERO);
         self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
-        let config = crate::oracle::config::copy(&self.restart_config);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), config, &self.env.limits);
+        let bootstrap = forge_bootstrap(&self.restart_config);
+        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid finish job configuration");
@@ -2596,7 +2598,7 @@ impl World {
         crate::oracle::config::landing(&mut self.restart_config, 1).landing_attempts = bound;
         self.store = crate::fixtures::restored_over(
             Store::with_limits(&self.env.limits),
-            crate::oracle::config::copy(&self.restart_config),
+            forge_bootstrap(&self.restart_config),
             &self.env.limits,
         );
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
@@ -2767,7 +2769,7 @@ impl World {
     pub fn restart_with_charter(&mut self, with_read: bool, with_change: bool, forge_charter: Option<u32>) {
         assert!(self.store.pending.is_empty(), "the chosen cut resolves store uncertainty first");
         assert!(self.pending.is_empty(), "old API terminals are drained at this cut");
-        let [_bootstrap, (config, _limits)] = Self::configurations(
+        let [_bootstrap, (mut config, _limits)] = Self::configurations(
             with_read,
             with_change,
             self.gate,
@@ -2783,6 +2785,9 @@ impl World {
             None,
             &[],
         );
+        if with_change {
+            declare_forge_settings(&mut config, &self.env.limits);
+        }
         self.restart_domain(config, with_change);
     }
 
@@ -4342,7 +4347,21 @@ fn settings_owner(config: &mut engine::Config, limits: &engine::Limits, identity
     for owner in &mut config.core.owners {
         owner.identity = identity.clone();
     }
-    config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0]);
+    declare_forge_settings(config, limits);
+}
+
+fn forge_bootstrap(config: &engine::Config) -> engine::Config {
+    // The fixture seeds first-start rows, then the live root installs application defaults.
+    let mut bootstrap = crate::oracle::config::copy(config);
+    bootstrap.core.kinds = Box::new([]);
+    bootstrap
+}
+
+fn declare_forge_settings(config: &mut engine::Config, limits: &engine::Limits) {
+    // Like a deployment, the forge must own settings kinds to receive Revision.
+    if config.core.kinds.is_empty() {
+        config.core.kinds = temper_engine_service_stock::stock::kinds(limits, config.core.connectors[0]);
+    }
 }
 
 #[must_use]

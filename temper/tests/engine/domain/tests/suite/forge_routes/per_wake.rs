@@ -111,7 +111,8 @@ fn reference_items(model: &engine::Model, words: u32) -> Box<[settings::Item]> {
 
 fn apply(world: &mut World, items: Box<[settings::Item]>) {
     let event = {
-        let change = Box::new(settings::Change { against: 1, items, running: settings::Running::Stays });
+        let against = world.root.settings_revision();
+        let change = Box::new(settings::Change { against, items, running: settings::Running::Stays });
         jig_domain_core::engine::party::In::Act {
             act: Box::new(jig_domain_contract::ops::Act::one(
                 jig_domain_contract::ops::Actor::Party {

@@ -392,6 +392,71 @@ fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
     world.close();
 }
 #[test]
+fn stock_change_delegates_after_first_start() {
+    stock_change_delegates(false);
+}
+
+#[test]
+fn stock_change_delegates_after_restart() {
+    stock_change_delegates(true);
+}
+
+fn stock_change_delegates(restart: bool) {
+    let mut world = status_world(true, true);
+    // Use the stock world's live root for first start, without its pre-opened store.
+    world.store = temper_engine_domain_world::store::Store::with_limits(&world.env.limits);
+    world.events = [engine::Event::Restart { pending: world.store.pending_generation }].into();
+    world.sign_in();
+    // A fake key envelope provides the payer without replacing the newly opened root.
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(10)),
+                sign_in: world.signed_in.expect("owner's session"),
+                key: [10; 16],
+            },
+            people::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [10; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(jig_domain_core::Carried {
+            number: 1_u64 << 63,
+            digest: [10; 32],
+        })),
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    settle(&mut world);
+    assert!(
+        matches!(world.web_replies.last(), Some(people::Reply::Outcome(people::Outcome::AccountKeyKept { .. }))),
+        "deployment payer admitted: {:?}",
+        world.web_replies
+    );
+
+    let (mut world, requester) = opened_chat_in(world);
+    if restart {
+        restart_status_world(&mut world);
+    }
+    for (number, landed) in [(93, 1), (94, 2)] {
+        let before = world.assigned.len();
+        land_numbered(&mut world, &requester, number, landed);
+        let [producer, reviewer] = &world.assigned[before..] else { panic!("two delegates for landing {landed}") };
+        let producer = goal_landing::ended(&world, producer.task).expect("producer finished");
+        let reviewer = goal_landing::ended(&world, reviewer.task).expect("reviewer finished");
+        assert!(matches!(producer.contract, tasks::Contract::Change { .. }));
+        assert!(matches!(reviewer.contract, tasks::Contract::Verdict { .. }));
+        assert_eq!(producer.requester, reviewer.requester, "both delegates serve the change");
+        let tasks::Party::Task(change) = producer.requester else { panic!("change procedure") };
+        let row = super::questions::row(&world, change);
+        assert_eq!((row.producing_charter, row.review_charter), (2, 4));
+    }
+    super::goal_branch::observe_goal_branch(&mut world, b"main");
+    world.close();
+}
+
+#[test]
 fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_the_brief() {
     const CHILD_TITLE: &[u8] = b"Prepare the widget on the goal branch";
     let mut world = open_status_world(status_world(true, true));
