@@ -74,9 +74,12 @@ again when a run leaves one undecided only as 6 says.
   (`lifecycle-endings.md`, 1). Read or not, an open question is shown to every
   run that starts from a brief: in its waiting section, with its asker,
   its number and how to answer, unless the run's start carries it as a
-  message (../engine/briefs.md, 1.2). It is among
-  every run's reasons (6), and, left open by a run that parks idle,
-  wakes the task again (`lifecycle.md`, 2).
+  message (../engine/briefs.md, 1.2). Undeferred, it is among
+  every run's reasons (6). What a run that leaves it open brings on is
+  its holding's (`deferrals.md`, 2 and 4): unseen, its delivery wakes
+  the task as any message's does; seen, it is reminded once by the
+  stuck check (`stuck.md`, 5), then waits for its bound; deferred, it
+  wakes nothing until what its run named, or its bound.
 - **A question left past its bound passes up**
   (`temper/docs/design/draft/bounded-waits.md`, 4.2). One asked of a task,
   unanswered `waits.question` after its asking, and one waiting at a
@@ -163,7 +166,9 @@ again when a run leaves one undecided only as 6 says.
   for a later run (../engine/executors.md, 1 and 4).
 - **Entries are read as messages are.** A proposal or an escalation
   waiting for a task shows in its inbox as an entry (`proposals.md`), relayed
-  and read in order with its messages, and taking none of their room.
+  and read in order with its messages, and taking none of their room; so
+  do a question passed up to it until a fence takes it, and a holding's
+  met deferral and reminder (`deferrals.md`, 2 and 5).
   An escalation's exact offered number is recorded as read only with the
   turn that reaches it, excluding refusals. The bounded set lasts for that
   attempt; a claim or restart offers unresolved entries afresh.
@@ -174,7 +179,9 @@ again when a run leaves one undecided only as 6 says.
   large, its inbox full, a name in use, or the run ending), or left
   unread (after the answer's fence, the last message it read), stays in
   the inbox, untaken, and wakes the task again when the run ends, as it
-  would had it arrived then, after a pause where the run parked (3).
+  would had it arrived then (3), but for a delivery of a question whose
+  holding is seen or deferred, which wakes nothing by itself
+  (`deferrals.md`, 4).
 - **Not offered, a message stays too.** A message the run isn't offered
   (6) is neither carried at its start nor relayed to it; it keeps its
   place in the inbox, untaken, and is judged again when the run ends, as a
@@ -232,7 +239,9 @@ Each is the change the escalation waits for (6). It is judged so
 wherever the policy is read: its kind is among the reasons of the run it
 wakes, a live run is relayed each result as one its policy lets wake it,
 and a message a run leaves unread or isn't offered is judged so again
-when the run ends, the park so left due waiting a pause first (below). Once no
+when the run ends. A delivery of a question whose holding is seen or
+deferred is no such change and wakes nothing by itself, while a fresh,
+unrelated message still does (`deferrals.md`, 4). Once no
 escalation waits for the task, the policy judges as before, and a message
 a batch or a pace holds wakes by its timer. A proposal waiting for its
 decision changes no policy (`proposals.md`, Open questions). So a task
@@ -244,15 +253,14 @@ A message a run refused, left unread or wasn't offered (2 and 6) is
 judged again when the run ends, as if it arrived then: it wakes the task
 if its kind does, and otherwise waits for the next activation.
 
-**A park that wakes at once waits a pause first.** A run that parks and
-leaves its task due again at once, so judged, on a message, a proposal or
-an escalation it left in place, claims again only after the pause a
-refusal takes (`lifecycle-holds.md`, 1): no try spent, the pause growing with
-each such park in a row, and from the first again once a park leaves its
-task idle. The run after the pause is woken by the same message, as it
-would have been at once. What arrives meanwhile waits for it, as for any
-pause. So a run that parks without reading what wakes it never has one
-start assigned again without backoff (the user, 2026-11-19).
+**A question its run saw waits for what the run named.** A park that
+leaves its task due again at once, on a message, a proposal or an
+escalation it left in place, claims again as soon as it can: a message
+never delivered retries at once. What would wake a parked task again and
+again with nothing new is a question its runs have seen and can't answer
+yet, and that one waits instead: deferred until what its run named, or
+reminded once and then left to its bound (`deferrals.md`, 4; `stuck.md`,
+5). No pause slows a park that wakes at once (the user, 2026-11-30).
 
 Each charter brings a default policy, named with the charter in
 configuration (`../../protocol/configuration-engine.md`, section 1) and kept with
@@ -404,12 +412,14 @@ those parts are for.
   waking it is no reason: a non-last result under `last_or_failure`, or
   news a pace holds, gives none, unless an escalation waits for the task,
   when every message wakes it (3).
-- **An open question is a reason.** While a question asked of the task
-  is open (2), `question` is among the reasons of each of its runs,
+- **An open question is a reason.** While a question the task holds
+  (`deferrals.md`, 2), asked of it or passed up to it, is open (2) and
+  not deferred, `question` is among the reasons of each of its runs,
   whatever woke it and whatever its policy, as an entry waiting for its
   decision gives its kind. So under a charter in parts, a run woken by
   words, a result or news reads the part for questions too, and is
-  offered what that part names.
+  offered what that part names. A deferred question is no reason until
+  its deferral's entry is (`deferrals.md`, 5).
 - **Unrecorded words are a reason.** While the task keeps a words
   message unrecorded (2), `words` is among the reasons of each of its
   runs, whatever woke it and whatever its policy, so under a charter in
@@ -425,9 +435,11 @@ those parts are for.
   reply to the task's own act or a change to what its run does: `answer`,
   `proposal_decision`, `settings_decision`, `effect_not_made`, `met`,
   `amendment` and `finish_requested`. A person's `words`, which no batch
-  holds (3), and the entries waiting for the task's decision, which are
-  relayed to a live run whatever its parts (`proposals.md`), are always offered
-  too, though their kinds choose parts.
+  holds (3), the entries waiting for the task's decision, which are
+  relayed to a live run whatever its parts (`proposals.md`), and a
+  holding's met deferral and reminder, whose kind is `question`
+  (`deferrals.md`, 5), are always offered too, though their kinds choose
+  parts.
 - **A part** is for the reasons in its `on`, a nonempty set of `first` and
   the kinds that choose parts, and has instructions of its own. A run reads
   its charter's instructions, then each part whose `on` meets its reasons,
