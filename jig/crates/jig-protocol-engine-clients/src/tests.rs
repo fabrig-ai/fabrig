@@ -2,6 +2,8 @@
 mod asks;
 #[path = "tests/batch.rs"]
 mod batch;
+#[path = "tests/drift.rs"]
+mod drift;
 #[path = "tests/fixtures.rs"]
 mod fixtures;
 

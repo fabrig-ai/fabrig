@@ -44,8 +44,7 @@ pub fn family_text(files: &BTreeMap<String, String>, family: &str) -> Option<Str
     let (name, text) = roots.next()?;
     assert!(roots.next().is_none(), "more than one header for {family}");
     let mut text = text.clone();
-    // The client generator concatenates the header file then its part1 fragment
-    // (jig/tests/codec-families.rs), without inserting a separator.
+    // Like skein-codegen, concatenate schema fragments without inserting a separator.
     let prefix = format!("{}-part", name.strip_suffix(".schema").expect("schema extension"));
     for (_, fragment) in files.iter().filter(|(name, _)| name.starts_with(&prefix)) {
         text.push_str(fragment);

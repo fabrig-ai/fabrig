@@ -1,10 +1,5 @@
 # Reads outside package directories (tools/repository-step/design.md, 4).
 # Lower a count when the reads fall; remove its line at zero.
-jig-client-view-codec 1
-jig-protocol-store 4
-jig-protocol-transcript 1
-jig-worker-wire-world 2
-jig/tests/codec-families.rs 16
 temper-box 2
 temper-box-kit 1
 temper-client-bundle 1

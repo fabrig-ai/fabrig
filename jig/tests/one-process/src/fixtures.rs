@@ -6,7 +6,6 @@ use skein_io::kernel::Fd;
 
 pub(crate) mod drawn;
 pub(crate) mod park;
-pub(crate) use jig_protocol_accounts_kit::fixtures::{ROOM, limits};
 
 pub const SEED: u64 = 7;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

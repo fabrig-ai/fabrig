@@ -2,7 +2,9 @@
 use skein_codegen::FixedValue;
 use std::sync::OnceLock;
 
-pub(super) fn client() -> &'static [FixedValue] {
+/// The client schema's fixed-rule values, sorted by name and built once.
+#[must_use]
+pub fn client() -> &'static [FixedValue] {
     static SORTED: OnceLock<Vec<FixedValue>> = OnceLock::new();
     SORTED.get_or_init(|| {
         let mut values = skein_codegen::values(jig_client_protocol_wire::CLIENT_SCHEMA).fixed.clone();
@@ -11,6 +13,8 @@ pub(super) fn client() -> &'static [FixedValue] {
     })
 }
 
-pub(super) fn fixed_value(name: &str) -> &'static [u8] {
+/// The bytes of a named client value. Panics if the name is unknown.
+#[must_use]
+pub fn fixed_value(name: &str) -> &'static [u8] {
     &client().iter().find(|value| value.name == name).expect("named client value").bytes
 }

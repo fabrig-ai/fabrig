@@ -1,12 +1,5 @@
-//! The client records' drift (skein's data/codec/golden.md, 1).
+//! The client records' byte and layout compatibility (skein/docs/design/data/codec/golden.md, 1).
 use jig_client_protocol_wire::Record as _;
-#[path = "../../../codec-families.rs"]
-mod families;
-
-#[test]
-fn codec_families_match_their_schemas() {
-    families::check();
-}
 
 #[test]
 fn the_outage_reason_round_trips_as_the_fifth_tag() {

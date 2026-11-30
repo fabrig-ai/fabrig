@@ -13,7 +13,7 @@ use smith_domain_tools::{Call as WorkspaceCall, Exit, JobEnd, Mismatch, Outcome}
 /// The version of the words and completion text the worlds write.
 pub const VOCABULARY: &str = "smith/3";
 
-/// The complete versioned list of shape fields and their words.
+/// The complete versioned list of shape fields and their words, from this kit's `vocabulary.txt`.
 pub const VOCABULARY_TEXT: &str = include_str!("../vocabulary.txt");
 
 macro_rules! words {

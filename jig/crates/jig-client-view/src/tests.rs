@@ -1,5 +1,6 @@
 pub(crate) mod binding;
 pub(crate) mod bridge;
+mod drift;
 pub(crate) mod fixtures;
 pub(crate) mod kit;
 pub(crate) mod shapes;

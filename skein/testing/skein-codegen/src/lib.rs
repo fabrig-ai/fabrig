@@ -9,7 +9,7 @@ mod analysis;
 mod bounds_text;
 mod check;
 mod constructs;
-mod drift;
+pub mod drift;
 mod emit_limits;
 mod emit_types;
 mod fixed_values;

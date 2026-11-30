@@ -1,4 +1,4 @@
-//! Refusals pinned to their design text (protocol/store/README.md, 2, and protocol/store/opening.md, 1).
+//! Open refusals pinned to the package's operator text.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -6,29 +6,25 @@
 )]
 use crate::{Check, Generations, Older, OpenRefusal};
 
-const DESIGN: &str = concat!(
-    include_str!("../../../../docs/design/protocol/store/README.md"),
-    "\n",
-    include_str!("../../../../docs/design/protocol/store/records.md"),
-    "\n",
-    include_str!("../../../../docs/design/protocol/store/opening.md"),
-    "\n",
-    include_str!("../../../../docs/design/protocol/store/checkpoints.md"),
-);
+#[expect(clippy::disallowed_macros, reason = "the test embeds its package's refusal text as expected output")]
+const REFUSALS: &str = include_str!("../../refusals.md");
+
 #[test]
 fn checkpoint_only_open_refusals_say_what_to_do_without_changing_the_deployment() {
     says(OpenRefusal::Unready { why: crate::Unready::Empty }, "- `Empty`: \"", "\"");
     says(OpenRefusal::Unready { why: crate::Unready::Upgrade }, "- `Upgrade`: \"", "\"");
 }
 
-pub(super) const FORMAT: &str = "putting the family's lower-case name in place of <family>:\n\n  > ";
-pub(super) const DEPLOYMENT: &str = "deployment than its header (`records.md`, 3):\n\n  > ";
-pub(super) const NUMBERS: &str = "the one the header records (`commits.md`, section 1):\n\n  > ";
-pub(super) const FAILED: &str = "cannot recover (`opening.md`):\n\n  > ";
+pub(super) const FORMAT: &str = "### `Format`\n\n  > ";
+pub(super) const DEPLOYMENT: &str = "### `Deployment`\n\n  > ";
+pub(super) const NUMBERS: &str = "### `Numbers`\n\n  > ";
+pub(super) const FAILED: &str = "### `Failed`\n\n  > ";
+const DIRECTORY: &str = "### `OlderBuild { why: Directory }`\n\n  > ";
+const OLDER_LAYOUT: &str = "### `Older::Layout(Settings)`\n\n  > ";
 
 fn unwrapped(start: &str, end: &str) -> String {
-    let text = DESIGN.split_once(start).expect("design's refusal start").1;
-    let text = text.split_once(end).expect("design's refusal end").0;
+    let text = REFUSALS.split_once(start).expect("fixture's refusal start").1;
+    let text = text.split_once(end).expect("fixture's refusal end").0;
     text.lines()
         .map(|line| line.trim().trim_start_matches("> "))
         .collect::<Vec<_>>()
@@ -41,16 +37,16 @@ fn says(refusal: OpenRefusal, start: &str, end: &str) {
 
 pub(super) fn has_deployment_slots(events: &[crate::Event], start: &str) {
     let [crate::Event::OpenRefused { why, .. }] = events else { panic!("one refusal: {events:?}") };
-    let text = unwrapped(start, "\n\n-");
+    let text = unwrapped(start, "\n\n");
     assert_ne!((why.words()).len(), 0);
-    let pieces = text.matches("`<deployment>`").count().checked_add(1).expect("design's pieces fit");
+    let pieces = text.matches("`<deployment>`").count().checked_add(1).expect("fixture's pieces fit");
     assert_eq!(why.words().len(), pieces);
 }
 
 #[test]
 fn a_format_refusal_names_its_family_and_says_to_move_the_generations() {
     use crate::Family;
-    let settings = unwrapped(FORMAT, "\n\n-").replace("<family>", "settings");
+    let settings = unwrapped(FORMAT, "\n\n").replace("<family>", "settings");
     for (family, name) in [(Family::Settings, "settings"), (Family::Application, "application")] {
         let words = OpenRefusal::Format { family, found: 2, wanted: 1 }.words().join("`<deployment>`");
         assert_eq!(words, settings.replacen("whose settings", &["whose ", name].concat(), 1), "{family:?}");
@@ -59,17 +55,17 @@ fn a_format_refusal_names_its_family_and_says_to_move_the_generations() {
 
 #[test]
 fn a_deployment_refusal_says_to_restore_whole_or_move_the_generations() {
-    says(OpenRefusal::Deployment, DEPLOYMENT, "\n\n-");
+    says(OpenRefusal::Deployment, DEPLOYMENT, "\n\n");
 }
 
 #[test]
 fn a_numbers_refusal_says_to_restore_whole_or_move_the_generations() {
-    says(OpenRefusal::Numbers { store: 2, header: 1 }, NUMBERS, "\n\n-");
+    says(OpenRefusal::Numbers { store: 2, header: 1 }, NUMBERS, "\n\n");
 }
 
 #[test]
 fn a_failed_refusal_says_to_check_space_and_permissions_then_restore() {
-    says(OpenRefusal::Failed, FAILED, "\n\n-");
+    says(OpenRefusal::Failed, FAILED, "\n\n");
 }
 #[test]
 fn an_unplanned_layout_says_to_start_a_build_that_converts_it() {
@@ -101,7 +97,7 @@ fn an_unkept_layout_says_to_restart_the_later_build_or_restore_a_checkpoint() {
                 part: "extra".into(),
             }),
         },
-        "- `Layout { why: Unkept }` (`layouts.md`, 5.6): \"",
+        "- `Layout { why: Unkept }`: \"",
         "\"",
     );
 }
@@ -121,14 +117,14 @@ fn an_unread_layout_says_to_start_the_previous_build_or_one_with_a_job() {
                 part: "dropped".into(),
             }),
         },
-        "- `Layout { why: Unread }` (`layouts.md`, 5.6): \"",
+        "- `Layout { why: Unread }`: \"",
         "\"",
     );
 }
 
 #[test]
 fn todays_layouts_refusal_says_to_move_its_three_directories() {
-    says(OpenRefusal::OlderBuild { why: Older::Directory }, "  > ", "\n\n- **`OpenRefusal::Format`");
+    says(OpenRefusal::OlderBuild { why: Older::Directory }, DIRECTORY, "\n\n");
 }
 #[test]
 fn a_busy_refusal_says_to_stop_the_other_process() {
@@ -153,12 +149,8 @@ fn a_checkpoints_refusal_says_to_restore_or_move_the_checkpoints() {
 #[test]
 fn a_layout_refusal_names_its_family_and_says_to_move_the_generations() {
     use crate::Family;
-    says(
-        OpenRefusal::OlderBuild { why: Older::Layout(Family::Settings) },
-        "(the others name theirs):\n\n  > ",
-        "\n\n## 4",
-    );
-    let settings = unwrapped("(the others name theirs):\n\n  > ", "\n\n## 4");
+    says(OpenRefusal::OlderBuild { why: Older::Layout(Family::Settings) }, OLDER_LAYOUT, "\n\n");
+    let settings = unwrapped(OLDER_LAYOUT, "\n\n");
     for (family, clause) in [
         (Family::Component, "whose component family's"),
         (Family::Secrets, "whose secrets family's"),
@@ -192,12 +184,8 @@ fn check_refusals_say_the_designs_words() {
 
 #[test]
 fn floor_and_unregistered_refusals_name_the_bridge() {
-    says(OpenRefusal::OlderBuild { why: Older::Floor }, "- `OlderBuild { why: Floor }` (`records.md`, 3): \"", "\"");
-    says(
-        OpenRefusal::OlderBuild { why: Older::Unregistered },
-        "- `OlderBuild { why: Unregistered }` (`layouts.md`, 5.1): \"",
-        "\"",
-    );
+    says(OpenRefusal::OlderBuild { why: Older::Floor }, "- `OlderBuild { why: Floor }`: \"", "\"");
+    says(OpenRefusal::OlderBuild { why: Older::Unregistered }, "- `OlderBuild { why: Unregistered }`: \"", "\"");
 }
 
 #[test]
@@ -214,7 +202,7 @@ fn ahead_and_admission_refusals_say_the_designs_words() {
 fn behind_and_unregistered_refusals_name_the_bridge_build() {
     for (why, start) in [
         (Older::Behind, "- `OlderBuild { why: Behind }`: \""),
-        (Older::Unregistered, "- `OlderBuild { why: Unregistered }` (`layouts.md`, 5.1): \""),
+        (Older::Unregistered, "- `OlderBuild { why: Unregistered }`: \""),
     ] {
         says(OpenRefusal::OlderBuild { why }, start, "\"");
     }

@@ -203,6 +203,7 @@ members = [
     "jig/crates/jig-client-shell-web",
     "jig/tests/client-protocol",
     "jig/testing/jig-client-test-records",
+    "jig/testing/jig-client-test-values",
     "jig/crates/jig-protocol-engine-clients",
     "jig/crates/jig-protocol-engine-clients-codec",
     "jig/crates/jig-protocol-engine-clients-http",
@@ -663,6 +664,7 @@ serde = { version = "1", features = ["derive", "alloc"] }
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 time = { version = "0.3", features = ["formatting", "parsing"] }
 jig-client-shell-web = { path = "jig/crates/jig-client-shell-web" }
+jig-client-test-shell-web = { path = "jig/testing/jig-client-test-shell-web" }
 jig-client-domain = { path = "jig/crates/jig-client-domain" }
 jig-client = { path = "jig/crates/jig-client" }
 jig-client-protocol-link = { path = "jig/crates/jig-client-protocol-link" }
@@ -790,6 +792,7 @@ temper-client-shell-cli = { path = "temper/crates/temper-client-shell-cli" }
 temper-client-redaction = { path = "temper/crates/temper-client-redaction" }
 temper-client-shell-web = { path = "temper/crates/temper-client-shell-web" }
 jig-client-test-records = { path = "jig/testing/jig-client-test-records" }
+jig-client-test-values = { path = "jig/testing/jig-client-test-values" }
 jig-client-shell-native = { path = "jig/crates/jig-client-shell-native" }
 temper-client-view = { path = "temper/crates/temper-client-view" }
 temper-client-view-words = { path = "temper/crates/temper-client-view-words" }

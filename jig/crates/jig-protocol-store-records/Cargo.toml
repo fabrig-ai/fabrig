@@ -28,6 +28,8 @@ jig-domain-tasks.workspace = true
 [dev-dependencies]
 jig-protocol-store-kit.workspace = true
 skein-rows.workspace = true
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 
 [lints]
 workspace = true

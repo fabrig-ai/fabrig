@@ -25,6 +25,8 @@ smith-protocol-channel.workspace = true
 smith-protocol-program.workspace = true
 
 [dev-dependencies]
+skein-codegen.workspace = true
+skein-scratch.workspace = true
 smith-agent-profile.workspace = true
 smith-agent-profile-fixtures.workspace = true
 jig-protocol-charter.workspace = true

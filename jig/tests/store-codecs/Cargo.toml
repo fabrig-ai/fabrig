@@ -13,17 +13,10 @@ doctest = false
 
 [dev-dependencies]
 skein-codec-memory.workspace = true
-jig-protocol-engine-clients.workspace = true
-jig-client-view-codec.workspace = true
-jig-ops-client-protocol-wire.workspace = true
-jig-client-test-protocol-wire.workspace = true
-jig-protocol-worker-wire.workspace = true
-jig-protocol-accounts.workspace = true
 jig-protocol-config-fixtures.workspace = true
 jig-domain-tasks.workspace = true
 skein-oauth.workspace = true
 jig-client-protocol-wire.workspace = true
-skein-scratch.workspace = true
 jig-domain-core.workspace = true
 jig-domain-fleet.workspace = true
 jig-domain-people.workspace = true
@@ -55,7 +48,3 @@ allow_attributes_without_reason = "deny"
 disallowed_types = "deny"
 disallowed_macros = "deny"
 disallowed_methods = "deny"
-
-[[test]]
-name = "drift"
-path = "tests/suite/drift.rs"
