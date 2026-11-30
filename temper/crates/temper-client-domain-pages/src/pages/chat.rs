@@ -43,6 +43,13 @@ struct CardRead {
     asking: Asking,
     departed: bool,
 }
+// One fallback for the linked goal (temper/docs/design/client/pages/chat/document.md, 1).
+#[derive(Debug)]
+enum GoalRead {
+    Unasked,
+    Pending,
+    Answered(Option<Box<c::Chip>>),
+}
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "departures are private to the chat refresh and exposed as a slice")]
 #[expect(
@@ -71,6 +78,7 @@ pub struct Chat {
     goal_read: Handle,
     request: request::Reader,
     goal_watched: Option<u64>,
+    goal_task: GoalRead,
     pub proposed: Option<c::Recipient>,
     draft_asking: Asking,
     draft_project: Option<u32>,
@@ -169,6 +177,7 @@ impl Chat {
             goal_read: handle(first.checked_add(3).expect("chat handles fit")),
             request: request::Reader::new(limits.client.domain.long_text),
             goal_watched: None,
+            goal_task: GoalRead::Unasked,
             proposed: None,
             draft_asking: Asking::new(),
             draft_project: None,
@@ -283,6 +292,7 @@ impl Chat {
             unwatch(self.goal_read, out);
         }
         self.goal_watched = next;
+        self.goal_task = GoalRead::Unasked;
         if let Some(goal) = next {
             out.push(Request::Client(jig_client::Event::Watch {
                 handle: self.goal_read,
@@ -307,18 +317,51 @@ impl Chat {
     #[must_use]
     pub fn goal_chip<'a>(&self, root: &'a dyn Root) -> Option<&'a c::Chip> {
         let (goal, _) = self.goal_from(root)?;
-        let document = root.client().document(self.goal_read)?;
-        if document.state == jig_client::State::Ended {
-            return None;
+        if let Some(document) = root.client().document(self.goal_read)
+            && document.state != jig_client::State::Ended
+            && let Some(Latest::Jig(c::Delivery::Chips(chips))) = document.latest
+            && let Some(chip) = named_chip(chips, goal)
+        {
+            return Some(chip);
         }
-        if let Some(Latest::Jig(c::Delivery::Chips(chips))) = document.latest {
-            for chip in chips {
-                if chip.task == goal {
-                    return Some(chip);
-                }
-            }
+        // Borrow the fallback from the root's current page, not the caller's chat.
+        let chat = root.pages().chat()?;
+        if chat.goal_read == self.goal_read
+            && let GoalRead::Answered(Some(chip)) = &chat.goal_task
+            && chip.task == goal
+        {
+            return Some(chip);
         }
         None
+    }
+    fn read_goal(&mut self, out: &mut Queue<Request>) {
+        if let Some(task) = self.goal_watched
+            && let GoalRead::Unasked = self.goal_task
+        {
+            self.goal_task = GoalRead::Pending;
+            read(self.goal_read, Some(c::Read::Task { task }), out);
+        }
+    }
+    fn goal_changed(&mut self, client: &Client, out: &mut Queue<Request>) {
+        if let Some(goal) = self.goal_watched
+            && let Some(document) = client.document(self.goal_read)
+            && document.state == jig_client::State::Live
+            && let Some(Latest::Jig(c::Delivery::Chips(chips))) = document.latest
+            && named_chip(chips, goal).is_none()
+        {
+            self.read_goal(out);
+        }
+    }
+    fn goal_page(&mut self, page: Readout) {
+        if let Some(goal) = self.goal_watched
+            && let GoalRead::Pending = self.goal_task
+        {
+            let chip = match page_task(page, goal) {
+                Some(task) if task.chip.task == goal => Some(Box::new(task.chip)),
+                Some(_) | None => None,
+            };
+            self.goal_task = GoalRead::Answered(chip);
+        }
     }
     #[must_use]
     pub fn task<'a>(&'a self, client: &'a Client) -> Option<&'a c::Task> {
@@ -423,7 +466,14 @@ impl Chat {
                     }
                 }
             }
-            Told::Changed { handle } | Told::Ended { handle, .. } if handle == self.goal_read => {}
+            Told::Changed { handle } if handle == self.goal_read => self.goal_changed(client, out),
+            Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
+                if handle == self.goal_read =>
+            {
+                self.read_goal(out)
+            }
+            Told::Ended { handle, .. } if handle == self.goal_read => {}
+            Told::Page { handle, page } if handle == self.goal_read => self.goal_page(page),
             Told::Changed { handle } if self.delegation_handle(handle).is_some() => {}
             Told::Ended { handle, why: jig_client::Why::SubjectEnded | jig_client::Why::Unknown }
                 if self.delegation_handle(handle).is_some() =>
@@ -1567,6 +1617,16 @@ pub fn thread_limits(limits: &Limits) -> jig_client::thread::Limits {
         live: limits.client.domain.long_text,
     }
 }
+#[expect(clippy::manual_find, reason = "step code uses a loop without a closure")]
+fn named_chip(chips: &List<c::Chip>, task: u64) -> Option<&c::Chip> {
+    for chip in chips {
+        if chip.task == task {
+            return Some(chip);
+        }
+    }
+    None
+}
+
 pub(crate) fn page_task(page: Readout, task: u64) -> Option<Box<c::Task>> {
     match page {
         Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(task))) => Some(task),
