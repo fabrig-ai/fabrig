@@ -25,7 +25,7 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   `../../draft/any-project.md`, 4.2) is a directory of Markdown files,
   each named `<file>.md`, of six: `common`, `goal`, `design`,
   `designer`, `coordinator` and `implementer`; the stock's,
-  `temper/docs/charters/stock/`, holds all six, and an overlay's
+  `temper/crates/temper-engine-service-stock/charters/`, holds all six, and an overlay's
   (`../../draft/stock-charters.md`, 4) any of them, so that an overlay
   without `design` makes the charter it made before the set had one.
   `design` says how a goal keeps the project's design: charter 5 reads
@@ -271,7 +271,7 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     title line of at most 30 characters, whose sentence says it too:
     "plain words saying what it does, at most 30 characters, no
     Markdown, codes or internal names ("Cancel a landed change's runs")"
-    (`../../../charters/stock/goal.md`). `temper ctl goal
+    (`../../../../crates/temper-engine-service-stock/charters/goal.md`). `temper ctl goal
     start`'s help says it of its words, with the example "Store shape:
     history in task logs" (`../../client/ctl/areas.md`, area 2).
   - **A decision's words,** `decided`'s (`tools.md`): every charter that
@@ -280,7 +280,7 @@ checks (`../../protocol/hooks.md`, 4.1 and 5; smith's
     They are charter 1's Asking paragraph, the shared sections of
     charters 13 to 16, the standing role's, the triager's, the prover's
     and the porter's, as the draft lists them, and charter 5's *Asking
-    your requester* (`../../../charters/stock/goal.md`), whose line,
+    your requester* (`../../../../crates/temper-engine-service-stock/charters/goal.md`), whose line,
     after the sentence that calls `decided`, says where the rest goes:
     "Write its question in one sentence, the situation as a person reads
     it, and each option in one line; commits, figures and task or pull

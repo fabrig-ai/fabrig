@@ -3,7 +3,7 @@
 2026-11-28. Where the design lags or departs from [any-project.md](any-project.md).
 
 - **Design lags:**
-  - 2.2, 4.2: `temper/docs/charters/stock/designer.md`, `goal.md` and `coordinator.md` still ask for lasting design documents, the contracts document and its deleting change, and **Design departs**; the stock's `design.md` holds the stock's words on **Not yet** entries and their tags, rather than 4.2's.
+  - 2.2, 4.2: `temper/crates/temper-engine-service-stock/charters/designer.md`, `goal.md` and `coordinator.md` still ask for lasting design documents, the contracts document and its deleting change, and **Design departs**; the stock's `../../../crates/temper-engine-service-stock/charters/design.md` holds the stock's words on **Not yet** entries and their tags, rather than 4.2's.
   - 4.3: `temper/docs/charters/fabrig/` doesn't yet carry the status and contracts words the stock drops.
   - 4.3, 5: [design-economy.md](design-economy.md), 4.3: a goal's contracts document sits beside the area's design with its own status file, deleted by the goal's last change.
   - 5.1, *Shown while it runs and after*: [../client/pages/goal.md](../client/pages/goal.md) reads no `.goal/` and no plan record ([../domain/forge/goal-plan.md](../domain/forge/goal-plan.md), 10).

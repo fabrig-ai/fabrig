@@ -24,11 +24,11 @@ Draft, 2026-11-15, on the user's word. On 11-14, a goal cut two changes `after` 
 
 ## 3. The charters say what happens
 
-- **Today:** the stock designer charter (`temper/docs/charters/stock/designer.md`, its line on starts and its worked example) says a change cut `after` others starts once they have landed. The implementer and coordinator charters say nothing of early starts.
+- **Today:** the stock designer charter (`temper/crates/temper-engine-service-stock/charters/designer.md`, its line on starts and its worked example) says a change cut `after` others starts once they have landed. The implementer and coordinator charters say nothing of early starts.
 - **Wanted:**
   - **Designer:** a change cut `after` others may start early from their checked work, and lands only after them. A spec whose work needs a dependency's landed result, not just its checked work, says what to check first, as the charter already says for work that "rests on something only A's real result shows". Fix both places that promise a start at landing.
-  - **Implementer** (`temper/docs/charters/stock/implementer.md`): a failure inside work your task started from, named by its `[Started from …]` line, belongs to that change. If your delivery still passes, leave it and name it in your result. If it refuses your delivery, save and ask, naming the change and the commit. Don't fix it, and don't record it as a red.
-  - **Coordinator** (`temper/docs/charters/stock/coordinator.md`): such a failure is the live dependency's, never a red to record. Answer that the change waits for the dependency to land and then merges g's tip, or, where its delivery passes, leaves it under `## Left`.
+  - **Implementer** (`temper/crates/temper-engine-service-stock/charters/implementer.md`): a failure inside work your task started from, named by its `[Started from …]` line, belongs to that change. If your delivery still passes, leave it and name it in your result. If it refuses your delivery, save and ask, naming the change and the commit. Don't fix it, and don't record it as a red.
+  - **Coordinator** (`temper/crates/temper-engine-service-stock/charters/coordinator.md`): such a failure is the live dependency's, never a red to record. Answer that the change waits for the dependency to land and then merges g's tip, or, where its delivery passes, leaves it under `## Left`.
   - Keep the charters' assembly and size tests passing.
 
 ## 4. Out

@@ -148,6 +148,7 @@ version = "0.0.0"
 dependencies = [
  "aho-corasick",
  "jig-boundary",
+ "jig-protocol-config",
  "serde_json",
  "skein-codec",
  "skein-codegen",
@@ -156,8 +157,11 @@ dependencies = [
  "skein-shell",
  "syn 2.0.119",
  "temper-client-journeys-tool",
+ "temper-config-shell",
  "temper-engine-domain-forge-vocabulary",
  "temper-engine-service-component",
+ "temper-engine-service-startup",
+ "temper-engine-service-stock",
  "temper-fetch",
  "toml",
 ]

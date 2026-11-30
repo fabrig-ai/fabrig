@@ -2,9 +2,11 @@
 
 use std::fs;
 
+use jig_protocol_config as config;
 use skein_forge::forgejo::pin::Platform;
 use skein_scratch::paths;
 use temper_engine_domain_forge_vocabulary::settings::agents::PROFILE_FIGURES;
+use temper_engine_service_stock::stock;
 use temper_fetch::{
     claude_code::{self, Libc},
     fetch,
@@ -47,6 +49,50 @@ fn client_crates_carry_the_client_prefix() {
         ],
     );
     assert!(breaches.is_empty(), "client crates without the temper-client- prefix: {}", breaches.join(", "));
+}
+
+#[test]
+fn box_walk_creates_a_project_before_it_is_funded() {
+    let root = skein_scratch::paths::workspace();
+    let qa = fs::read_to_string(root.join("temper/docs/development/qa.md")).expect("read the QA walk");
+    let setup = qa.find("temper ctl DIR forge setup --org work --repository hello --key setup").expect("QA setup");
+    let funding = qa.find("temper ctl DIR project fund PROJECT PERIOD").expect("QA period funding");
+    assert!(setup < funding, "QA must create a project before funding it");
+    assert!(!qa.contains("first start already makes project 1"));
+}
+
+#[test]
+fn reference_coding_run_matches_stock() {
+    let init = temper_config_shell::init_document(false);
+    let limits = config::DocumentLimits { bytes: 1_048_576, tokens: 16_384, depth: 32 };
+    let document = config::document(&init, &limits).expect("parse the init document");
+    let engine_at = config::read::Object::new(&document, 0)
+        .expect("init document is an object")
+        .member(&document, b"engine")
+        .expect("init engine member");
+    let engine = temper_engine_service_startup::startup::engine(&document, engine_at, &config::Directories::working())
+        .expect("read the stock init engine");
+    let stock = stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
+    let coding = &stock.charters.iter().find(|charter| charter.number == 2).expect("coding charter 2").policy;
+    let root = skein_scratch::paths::workspace();
+    let reference = fs::read_to_string(root.join("temper/docs/design/draft/reference-code-production.md"))
+        .expect("read the reference code production draft");
+    let configuration = reference.split_once("## 14. Configuration\n").expect("reference configuration").1;
+    let row = configuration
+        .split("\n## ")
+        .next()
+        .expect("configuration section")
+        .lines()
+        .find(|line| line.starts_with("| the coding agent's charter |"))
+        .expect("reference coding-charter row");
+    let run = format!(
+        "retain the stock run: {} turns and {} s, with a reserve of {} turn and {} s",
+        coding.turns,
+        coding.time.as_nanos() / 1_000_000_000,
+        coding.reserve_turns,
+        coding.reserve_time.as_nanos() / 1_000_000_000,
+    );
+    assert!(row.replace(',', "").contains(&run.replace(',', "")), "coding charter must {run}; documented row: {row}");
 }
 
 #[test]

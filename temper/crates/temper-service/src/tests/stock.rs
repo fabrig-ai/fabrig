@@ -35,10 +35,7 @@ fn the_stock_passes_jigs_one_check() {
         let core = config::core(&engine, [1; 16], 7);
         let mut defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
         defaults.providers = config::llm::provider_values(&engine.llm);
-        assert_eq!(
-            defaults.charters[0].policy.instructions.as_ref(),
-            include_bytes!("../../../temper-engine-service-stock/src/stock/chat.txt")
-        );
+        assert_eq!(defaults.charters[0].policy.instructions.as_ref(), crate::stock::CHAT_INSTRUCTIONS.as_bytes());
         assert_eq!(
             defaults.charters[1].policy.instructions.as_ref(),
             temper_charter_set::implementer(&crate::stock::charter_set()).as_ref()

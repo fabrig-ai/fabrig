@@ -23,5 +23,6 @@ skein/docs/design/forge/github.md
 skein/docs/design/draft/diagrams/**
 temper/docs/design/client/web/journeys/**
 temper/docs/design/client/tui/journeys/**
-temper/docs/charters/stock/**
+temper/crates/temper-engine-service-stock/charters/**
+temper/docs/development/qa.md
 temper/docs/development/qa/setups/**

@@ -745,6 +745,28 @@ pair = "default"
 package = "temper-service"
 filter = "kind(lib)"
 
+# Synthetic keys for the service's push and provider-admission unit tests.
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/vapid.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=startup::push_configuration::optional_push_reads_its_private_key_services_and_public_half)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service/src/tests/fixtures/rsa-2048-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service"
+filter = "kind(lib) & test(=tests::startup::a_2048_bit_provider_key_refuses_checked_start_with_a_valid_client)"
+
+[[fixture]]
+paths = ["temper/crates/temper-service-shell/src/tests/fixtures/rsa-3072-pkcs8.pem"]
+[[fixture.reader]]
+pair = "default"
+package = "temper-service-shell"
+filter = "kind(lib) & test(=tests::an_absent_provider_client_secret_names_its_member_and_path)"
+
 # The engine vocabulary's step tests keep their private fixture copy.
 [[fixture]]
 paths = ["temper/crates/temper-engine-service-vocabulary/src/tests/fixtures/*.rs"]
