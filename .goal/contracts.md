@@ -52,7 +52,7 @@ The jig change for this section, in `jig/crates/jig-domain-contract/src/parts.rs
 
 ## 6. Settings judgements
 
-The jig change for this section, in `jig/crates/jig-domain-contract/src/settings.rs` and the core's settings routes: `settings::Ask::Judge`, `Restore` and `Keep` carry what the application's judgement of its kinds reads at the revision judged: the projects (number, open), the staged and current templates, charters and charter sets, the models' catalogue, the rules (minimum run spend among them), the applications' follows, and, for each person an edit names, that person's kind and roles in the scope; and the deployment's charters (offered and made, with their overlays) where a charter's room is judged.
+The jig change for this section, in `jig/crates/jig-domain-contract/src/settings.rs` and the core's settings routes: `settings::Ask::Judge`, `Restore` and `Keep` carry what the application's judgement of its kinds reads at the revision judged: the projects (number, open), the staged and current templates, charters and charter sets, the models' catalogue, the rules (minimum run spend among them), the applications' follows; the roster of the edit's scope, each member's number, kind and roles, since an application's edit is opaque to jig and a person absent from it is no member there; and the deployment's charters (offered and made, with their overlays and parts). A charter's room is the engine's to judge (`jig/docs/design/domain/engine/peers.md`, 5.1 and 5.2): temper's own room preflights go in its later change, relying on the engine's refusal (decided 2026-11-30, on task 27181's question 256094).
 
 ## 7. The application's port
 
