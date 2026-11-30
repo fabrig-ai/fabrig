@@ -15,6 +15,8 @@ Each tree's `docs/design/` holds three layers, and each one's status says where 
 - **Design documents** are the contract the code follows. They agree with one another, and with the drafts except where a draft's status records a gap. Every design document closes with a "Later" or "Open questions" section for what it defers or leaves undecided; its designer keeps it and its status.
 - **The code** is what is built.
 
+A goal that writes code keeps a lasting design, lean as `temper/docs/design/draft/design-economy.md` says: what it keeps and leaves to the code, and the goal's contracts document, its section 4; a concept and the note's count, its 5; detail on demand and where each correction goes, its 6. No goal edits a draft's text.
+
 ## 2. Status files
 
 Beside every draft and every design document is its status file, `<name>.status.md`. It is dated and records only the gaps as they stand now, by section of its document, never history: what is built or landed leaves it, and git keeps the record. A document with no gap has a status that says so.
@@ -39,7 +41,7 @@ A draft being carried out may have an execution file beside it, `<name>.executio
 ## 4. Keeping them
 
 - A retired or superseded draft is deleted, not marked. A draft whose vision the design now carries in full is deleted or moved to `draft/archive/`: its status has no **Design lags** and no **Open** entry, and its execution file, if it has one, no milestone left to run. A draft with **Design departs** entries is archived, and they go with it, since they say why the design reads otherwise.
-- Documents and sections move with `tools/citations/move.py`, from a map of where each goes: it moves the text and rewrites every citation to match, so sections are renumbered freely through it (`tools/citations/README.md`). Whoever moves one repairs what the tool lists under **By hand**. A section removed outright leaves its number unused, and whoever removes it fixes every citation to it.
+- Documents and sections move with `tools/citations/move.py`, from a map of where each goes: it moves the text and rewrites every citation to match, so sections are renumbered freely through it (`tools/citations/README.md`). Whoever moves one repairs what the tool lists under **By hand**. A merge conflict where a split moved a design document resolves by the split's map in `tools/citations/maps/`: the edit goes where its section went, keeping the line naming where it went (section 5). A section removed outright leaves its number unused, and whoever removes it fixes every citation to it.
 - Citations are checked by code, not by hand: a branch with a broken path, section or status-label citation does not land (`tools/citations/`). Before pushing, run `python3 -I -B tools/citations/citations.py --base origin/main` from the repository root, which lists each broken one by file and line, and spend no review on hunting them.
 - A draft's reasons go beside it, as `<draft>.notes.md` (`test-budgets.notes.md`, for one), and go with it. Reviews, reports and debt inventories go in the tree's `docs/development/`, never in `docs/design/`.
 - Each tree's `docs/design/STATUS.md` is the fixed page `tools/citations/status.py --page TREE` prints: where the status files are and how to roll them up. No goal writes it: a gap goes in its document's status file (`tools/citations/README.md`). At a merge the fixed page stands and any other page text is dropped, since the branch's own status files hold its gaps.
