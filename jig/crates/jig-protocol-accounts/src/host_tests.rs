@@ -131,10 +131,9 @@ fn a_restored_secret_of_the_wrong_kind_is_reported() {
     let Some(Output::InvalidSecret) = host.output(&mut table) else { panic!("invalid restored secret") };
 }
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the test embeds a public TLS root fixture")]
 fn a_tls_provider_with_empty_trust_bounds_is_refused() {
     let config = fixtures::sign_in_engine();
-    let roots = [bytes::copy_of(include_bytes!("../../../../skein/tests/tls/fixtures/root.der"))];
+    let roots = [bytes::copy_of(skein_tls_kit::pki::ROOT)];
     let (trust, _) = skein_tls::Config::from_der(&roots, &[]).expect("test root");
     let server_name = skein_tls::Name::new("issuer.test").unwrap();
     for (bounds, expected) in [
