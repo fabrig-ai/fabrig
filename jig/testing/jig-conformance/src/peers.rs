@@ -17,7 +17,7 @@ type OpaqueAnswer = (u64, u32, bool);
 pub mod party;
 mod worker;
 pub(crate) use worker::Arrival;
-pub use worker::{scripted_brief, scripted_end, scripted_message, scripted_operation};
+pub use worker::{scripted_brief, scripted_end, scripted_message, scripted_operation, tool_operation};
 
 /// A scripted worker's link, membership position, and scripts for assignments.
 #[derive(Clone, Debug, PartialEq, Eq)]

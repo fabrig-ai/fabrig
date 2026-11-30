@@ -57,6 +57,8 @@ pub enum Call {
     Question { target: u64, words: Box<[u8]> },
     /// Delegate one agent task.
     Delegate { words: Box<[u8]>, budget: u64 },
+    /// Invoke one of jig's tools with its JSON input.
+    Tool { tool: Box<[u8]>, input: Box<[u8]> },
     /// Relay the declared host tool and input without interpreting either.
     Opaque { name: Box<[u8]>, tool: Box<[u8]>, input: Box<[u8]>, writes: bool },
     /// Propose a tracked goal as the accepting holder's own work.
@@ -170,8 +172,9 @@ struct Run {
     call: Option<Up>,
     until: Option<Time>,
     waiting: Option<Wait>,
-    carried: VecDeque<bool>,
-    results: usize,
+    carried: VecDeque<Message>,
+    results: VecDeque<u64>,
+    result_read: Option<u64>,
     answer_acked: bool,
 }
 
@@ -183,15 +186,24 @@ enum Wait {
 
 impl Run {
     fn wait(&mut self, wait: Wait) {
-        let carried = match wait {
-            Wait::Any => self.carried.pop_front(),
-            Wait::Result => self.carried.iter().position(|result| *result).and_then(|at| self.carried.remove(at)),
-        };
-        if carried.is_none() {
-            if wait == Wait::Result && self.results > 0 {
-                self.results -= 1;
-            } else {
-                self.waiting = Some(wait);
+        match wait {
+            Wait::Any => {
+                if self.carried.pop_front().is_none() {
+                    self.waiting = Some(wait);
+                }
+            }
+            Wait::Result => {
+                let name = self
+                    .carried
+                    .iter()
+                    .position(|message| message.result)
+                    .and_then(|at| self.carried.remove(at).map(|message| message.name))
+                    .or_else(|| self.results.pop_front());
+                if let Some(name) = name {
+                    self.result_read = Some(name);
+                } else {
+                    self.waiting = Some(wait);
+                }
             }
         }
     }
@@ -275,8 +287,7 @@ impl Worker {
         assert!(self.runs.len() < usize::try_from(self.slots).expect("slot count fits"), "host slot overflow");
         let script = self.script(&assignment);
         let resumed = !assignment.transcript.is_empty();
-        let carried =
-            if resumed { assignment.messages.iter().map(|message| message.result).collect() } else { VecDeque::new() };
+        let carried = if resumed { assignment.messages.iter().copied().collect() } else { VecDeque::new() };
         let (task, attempt, budget) = (assignment.task, assignment.attempt, assignment.budget);
         self.seen.push(assignment);
         let key = (task, attempt);
@@ -303,7 +314,8 @@ impl Worker {
                         until: None,
                         waiting: None,
                         carried,
-                        results: 0,
+                        results: VecDeque::new(),
+                        result_read: None,
                         answer_acked: false,
                     }
                 )
@@ -338,9 +350,12 @@ impl Worker {
         self.messages.push((task, attempt, name, words));
         if let Some(run) = self.runs.get_mut(&(task, attempt)) {
             if run.waiting == Some(Wait::Any) || result && run.waiting == Some(Wait::Result) {
+                if run.waiting == Some(Wait::Result) {
+                    run.result_read = Some(name);
+                }
                 run.waiting = None;
             } else if result {
-                run.results += 1;
+                run.results.push_back(name);
             }
         }
     }
@@ -516,6 +531,7 @@ impl Worker {
                     assert!(run.spent <= run.budget, "scripted completion stays in its allowance");
                     self.actual_spent += cost;
                     self.expenses.get_mut(&(run.task, run.attempt)).expect("assigned expense").spent = run.spent;
+                    let read = read.or(run.result_read.take());
                     run.read = read;
                     let turn = Up::Turn {
                         channel: self.channel,
@@ -620,7 +636,7 @@ fn answer(channel: u64, run: &mut Run, end: End) -> Up {
         attempt: run.attempt,
         spent: run.spent,
         end,
-        read: run.read,
+        read: run.result_read.take().or(run.read),
         refused: std::mem::take(&mut run.refused).into_boxed_slice(),
     }
 }

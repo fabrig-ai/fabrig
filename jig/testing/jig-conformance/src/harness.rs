@@ -391,6 +391,7 @@ impl<A: Application> Harness<A> {
     pub fn worker_report(&mut self, report: jig_fake_workers::Up) -> Result<(), Violation> {
         match self.peers.worker_event(&self.setup.workers, report, || self.store.view(true)) {
             Arrival::Port(event) => self.give(event),
+            Arrival::Answered => {}
             Arrival::Ended(channel, ended) => self.events.push_back(Waiting::Ended(channel, ended)),
             Arrival::Opaque(call, number) => {
                 let replies = self.systems.call(&self.store, self.clock, call, number)?;
@@ -467,6 +468,8 @@ impl<A: Application> Harness<A> {
                         let mut view = self.store.view(false);
                         let commit = view.pending.pop_back();
                         self.peers.observer.submitted(commit, Vec::new(), || self.store.view(true)).map_err(finding)?;
+                        // Own systems can see the submission before the store applies it.
+                        self.inspect()?;
                     }
                 }
                 Output::Deliver(delivery) => {

@@ -392,7 +392,7 @@ impl Bytes {
             }
             if !offline && joint.due.is_some_and(|due| due <= now) {
                 joint.due = None;
-                let packets = std::mem::take(&mut joint.engine.peers.packets);
+                let packets = std::mem::take(&mut joint.engine.systems.packets);
                 active |= !packets.is_empty();
                 for packet in packets {
                     self.packet(joint, packet);
@@ -402,7 +402,7 @@ impl Bytes {
                 for watcher in std::mem::take(&mut self.ready_admissions) {
                     self.event(clients::Event::Admitted { watcher });
                 }
-                joint.observed.append(&mut joint.engine.peers.observations);
+                joint.observed.append(&mut joint.engine.systems.observations);
             }
             for (client, side) in &mut self.sides {
                 side.connections.take(now, &mut side.up, &mut side.down);
@@ -546,7 +546,7 @@ impl Bytes {
             clients::ToApplication::ProviderClientChanged { .. } => panic!("Ops fixture requests no provider changes"),
             clients::ToApplication::Request { reply_to, sign_in, key, family, scope, record, digest, .. } => {
                 assert_eq!(family, 2);
-                joint.engine.peers.application_bytes.push((key, record.clone()));
+                joint.engine.systems.application_bytes.push((key, record.clone()));
                 let ask = d::wire::ask_value(&record).expect("whole infrastructure request bytes");
                 let jig_domain_people::ApplicationScope::Project(project) = scope else {
                     self.event(clients::Event::Application(FromApplication::Undecodable { to: reply_to }));

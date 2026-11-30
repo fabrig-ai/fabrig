@@ -1,7 +1,7 @@
 //! Every shared scenario is run or reported by name (domain/testing.md, 5).
 use jig_conformance::{
     Cut,
-    legacy::scenarios::{self, Scenario},
+    scenarios::{self, Scenario},
 };
 use jig_ops_world::conformance::Ops;
 fn run(scenario: Scenario) {

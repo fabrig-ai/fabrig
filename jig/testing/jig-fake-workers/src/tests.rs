@@ -135,7 +135,7 @@ fn a_result_wait_ignores_ordinary_messages() {
     worker.message(1, 1, 1, b"Result from task (but just words)".as_slice().into());
     assert!(worker.tick(Time::ZERO).is_empty(), "ordinary words do not release a result wait");
     worker.message_kind(1, 1, Message { name: 2, result: true }, b"done".as_slice().into());
-    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Answer { end: End::Parked, .. }]));
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Answer { end: End::Parked, read: Some(2), .. }]));
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn a_resumed_result_wait_takes_one_carried_result() {
         vec![Box::new([
             Script::Turn { body: b"delegated".as_slice().into(), cost: 1, read: None },
             Script::WaitResult,
-            Script::Writing,
+            Script::Turn { body: b"continued".as_slice().into(), cost: 1, read: None },
             Script::WaitResult,
             Script::Park,
         ])],
@@ -158,11 +158,42 @@ fn a_resumed_result_wait_takes_one_carried_result() {
         ..assigned()
     });
     assert_eq!(worker.tick(Time::ZERO), []);
-    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Writing { .. }]));
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Turn { read: Some(2), .. }]));
     assert_eq!(worker.tick(Time::ZERO), []);
     assert!(worker.tick(Time::ZERO).is_empty(), "the result released only one wait");
     worker.message_kind(1, 1, Message { name: 3, result: true }, b"done again".as_slice().into());
-    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Answer { end: End::Parked, .. }]));
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Answer { end: End::Parked, read: Some(3), .. }]));
+}
+
+#[test]
+fn an_early_result_is_reported_on_only_the_next_turn() {
+    let turn = Script::Turn { body: Box::new([]), cost: 1, read: None };
+    let mut worker = Worker::new(7, 1, vec![Box::new([Script::WaitResult, turn.clone(), turn])]);
+    drop(worker.tick(Time::ZERO));
+    worker.assign(assigned());
+    worker.message_kind(1, 1, Message { name: 12, result: true }, Box::new([]));
+    assert_eq!(worker.tick(Time::ZERO), []);
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Turn { read: Some(12), .. }]));
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Turn { read: None, .. }]));
+}
+
+#[test]
+fn an_explicit_turn_read_wins_over_the_result_wait() {
+    let mut worker = Worker::new(
+        7,
+        1,
+        vec![Box::new([
+            Script::WaitResult,
+            Script::Turn { body: Box::new([]), cost: 1, read: Some(13) },
+            Script::Park,
+        ])],
+    );
+    drop(worker.tick(Time::ZERO));
+    worker.assign(assigned());
+    worker.message_kind(1, 1, Message { name: 12, result: true }, Box::new([]));
+    assert_eq!(worker.tick(Time::ZERO), []);
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Turn { read: Some(13), .. }]));
+    assert!(matches!(worker.tick(Time::ZERO).as_slice(), [Up::Answer { read: Some(13), .. }]));
 }
 
 #[test]

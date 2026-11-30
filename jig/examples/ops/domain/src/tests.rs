@@ -416,7 +416,8 @@ fn cold_restart_loads_every_child_before_opening_decisions() {
     for _ in 0..64_u32 {
         for output in take(&mut domain, &env) {
             match output {
-                Output::Account(accounts::Request::Signing(accounts::Signing::Restored)) => {}
+                Output::EngineApplication(application::Out::Start { .. })
+                | Output::Account(accounts::Request::Signing(accounts::Signing::Restored)) => {}
                 Output::Account(accounts::Request::Component(accounts::ToComponent::Want { account })) => {
                     assert_eq!(account, 1);
                 }

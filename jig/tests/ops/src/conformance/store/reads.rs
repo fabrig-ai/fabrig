@@ -407,3 +407,104 @@ fn unowned(value: &core::Record) -> reads::Row {
         inbox: None,
     }
 }
+
+/// Project durable core rows for the independent client read peer.
+#[must_use]
+pub(crate) fn projected_rows(store: &super::Store) -> Store {
+    let mut values = Store::default();
+    for row in store.rows.values() {
+        match row {
+            jig_ops_domain::Record::Core(record) => {
+                let row = root::Record::Core(record.clone());
+                values.rows.insert(row.key(), row);
+            }
+            jig_ops_domain::Record::Infrastructure(_) | jig_ops_domain::Record::Observability(_) => {}
+        }
+    }
+    values.applied = store.applied;
+    values
+}
+
+fn task_row(store: &Store, number: u64) -> Option<&jig_domain_tasks::TaskRecord> {
+    store.rows.values().find_map(|record| match record {
+        jig_test_domain::Record::Core(core::Record::Tasks(
+            jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
+        )) if task.number == number => Some(task.as_ref()),
+        jig_test_domain::Record::Core(_) | jig_test_domain::Record::Connector { .. } => None,
+    })
+}
+
+/// The independent store supplies real withdrawn proposal history too. The
+/// core world's minimal read peer intentionally does not select this family.
+pub(super) fn joined_page(store: &super::Store, range: &core::reads::Range, tree_tasks: u32) -> engine_store::Answer {
+    let store = projected_rows(store);
+    let core::reads::Scope::Proposal { proposer: core::documents::Proposer::Task(task), proposal } = range.scope else {
+        return page(&store, range, tree_tasks);
+    };
+    let mut ordered = std::collections::BTreeMap::new();
+    for record in store.rows.values() {
+        let jig_test_domain::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::History(history))) = record
+        else {
+            continue;
+        };
+        let Some(kept) = &history.proposal else { continue };
+        if kept.proposer != task || kept.number != proposal {
+            continue;
+        }
+        let Some(owner) = task_row(&store, history.task) else { continue };
+        let mut ancestors = Vec::new();
+        let mut parent = owner.requester;
+        while let jig_domain_tasks::Party::Task(number) = parent {
+            assert!(!ancestors.contains(&number), "actual task ancestry is acyclic");
+            ancestors.push(number);
+            let Some(row) = task_row(&store, number) else { break };
+            parent = row.requester;
+        }
+        let row = core::reads::Row {
+            value: core::Record::Tasks(jig_domain_tasks::Stored::History(history.clone())),
+            owner: Some(Box::new(owner.clone())),
+            summary: None,
+            ancestors: ancestors.into(),
+            related: None,
+            unjoined: None,
+            ended_read: None,
+            linked: Box::new([]),
+            inbox: None,
+        };
+        ordered.insert(core::reads::row_key(&row).expect("actual history position"), row);
+    }
+    let mut candidates: Vec<_> = ordered
+        .into_iter()
+        .filter(|(position, _)| match &range.after {
+            Some(after) => {
+                if range.backwards {
+                    position < after
+                } else {
+                    position > after
+                }
+            }
+            None => true,
+        })
+        .collect();
+    if range.backwards {
+        candidates.reverse();
+    }
+    let mut rows = Vec::new();
+    let mut bytes = 0;
+    let mut last = None;
+    let mut more = false;
+    for (position, row) in candidates {
+        let size = row.owned_bytes().expect("whole actual history row pricing");
+        if rows.len() == range.rows as usize || size > range.bytes - bytes {
+            if rows.is_empty() {
+                return engine_store::Answer::Failed(engine_store::Failure::Busy);
+            }
+            more = true;
+            break;
+        }
+        bytes += size;
+        last = Some(position);
+        rows.push(row);
+    }
+    engine_store::Answer::Rows(engine_store::Rows::Read { rows: rows.into(), next: if more { last } else { None } })
+}

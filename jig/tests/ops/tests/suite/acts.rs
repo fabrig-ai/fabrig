@@ -1,4 +1,4 @@
-use jig_conformance::legacy::Harness;
+use jig_conformance::Harness;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -14,18 +14,21 @@ fn provisioning(granted: bool) -> Harness<Ops> {
 }
 
 fn provisioning_with(config: &Config) -> Harness<Ops> {
-    let mut world = Harness::<Ops>::new(config.clone(), 915);
+    let mut world = jig_ops_world::conformance::world(config.clone(), 915);
     world.drain().expect("ops startup");
-    world.send(root::Event::Party(core::engine::party::In::SignIn {
-        until: None,
-        held: None,
-        reply_to: ReplyTo::new(Token::new(601)),
-        identity: people::Identity {
-            key: people::IdentityKey { provider: 0, subject: 8_u64.to_be_bytes().into() },
-            login: b"developer".as_slice().into(),
-            name: Box::new([]),
-        },
-    }));
+    jig_ops_world::conformance::send(
+        &mut world,
+        root::Event::Party(core::engine::party::In::SignIn {
+            until: None,
+            held: None,
+            reply_to: ReplyTo::new(Token::new(601)),
+            identity: people::Identity {
+                key: people::IdentityKey { provider: 0, subject: 8_u64.to_be_bytes().into() },
+                login: b"developer".as_slice().into(),
+                name: Box::new([]),
+            },
+        }),
+    );
     world.drain().expect("the configured developer owner signs in");
     let pool =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
@@ -33,42 +36,46 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
         world.send(root::Event::Infrastructure(infra::Event::System(event)));
     }
     world.drain().expect("the staging pool reports its available slots");
-    world.send(root::Event::Party(core::engine::party::In::Act {
-        act: Box::new({
-            let intent = {
-                let intent = chat(b"@environment_close");
-                let project = intent.project();
-                let Some(jig_domain_contract::ops::Op::Create {
-                    batch: jig_domain_contract::ops::Batch::People(mut batch),
-                }) = intent.ops.into_boxed().into_iter().next()
-                else {
-                    panic!("chat creation fixture");
+    let sign_in = world.systems.outside.sign_in.expect("developer signed in");
+    jig_ops_world::conformance::send(
+        &mut world,
+        root::Event::Party(core::engine::party::In::Act {
+            act: Box::new({
+                let intent = {
+                    let intent = chat(b"@environment_close");
+                    let project = intent.project();
+                    let Some(jig_domain_contract::ops::Op::Create {
+                        batch: jig_domain_contract::ops::Batch::People(mut batch),
+                    }) = intent.ops.into_boxed().into_iter().next()
+                    else {
+                        panic!("chat creation fixture");
+                    };
+                    for member in &mut batch {
+                        // The person decides held delegates; C waits for the environment close.
+                        member.flags.ended_by = people::EndedBy::Requester;
+                        member.wake.as_mut().expect("chat fixture names its wake policy").results =
+                            people::ResultsWake::Each;
+                    }
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(project),
+                        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+                    )
                 };
-                for member in &mut batch {
-                    // The person decides held delegates; C waits for the environment close.
-                    member.flags.ended_by = people::EndedBy::Requester;
-                    member.wake.as_mut().expect("chat fixture names its wake policy").results =
-                        people::ResultsWake::Each;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(600)),
+                        sign_in,
+                        key: [91; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
                 }
-                jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(project),
-                    jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
-                )
-            };
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(600)),
-                    sign_in: world.peers.sign_in.expect("developer signed in"),
-                    key: [91; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+            }),
+            carrying: None,
+            models: Box::new([]),
         }),
-        carrying: None,
-        models: Box::new([]),
-    }));
+    );
     world.drain().expect("a real chat delegates an environment and another live task");
     let live: Vec<_> = world
         .store
@@ -148,8 +155,8 @@ fn infrastructure_closes_the_chat_its_environment_served_once_torn_down() {
     let mut world = provisioning(true);
     world.advance(5_000_000_000);
     world.drain().expect("E finishes; C delegates T, which tears down its environment");
-    assert_eq!(world.peers.close_answers.len(), 1, "infrastructure closes C once T's teardown is made");
-    assert!(matches!(world.peers.close_answers[0], people::Outcome::Compound { operations: 3, .. }));
+    assert_eq!(world.systems.outside.close_answers.len(), 1, "infrastructure closes C once T's teardown is made");
+    assert!(matches!(world.systems.outside.close_answers[0], people::Outcome::Compound { operations: 3, .. }));
     let grace = task(&world, 1).grace.as_ref().expect("C is asked to finish in the configured grace");
     assert_eq!(grace.by, tasks::Party::Deployment { project: 1 });
     assert_eq!(grace.reason.as_ref(), b"environment torn down");
@@ -216,7 +223,7 @@ fn a_close_committed_before_a_restart_is_sent_again_and_answered_once() {
         }
     }
     assert_eq!(pending_closes(&world), 1);
-    assert_eq!(world.peers.close_answers.len(), 0);
+    assert_eq!(world.systems.outside.close_answers.len(), 0);
     assert!(world.store.rows.values().any(|row| matches!(
         row,
         root::Record::Core(core::Record::People(people::Stored::Acted {
@@ -226,7 +233,7 @@ fn a_close_committed_before_a_restart_is_sent_again_and_answered_once() {
     )));
     world.crash().expect("restart between commit and answer");
     world.drain().expect("infrastructure resends and hears the saved answer");
-    assert_eq!(world.peers.close_answers.len(), 1);
+    assert_eq!(world.systems.outside.close_answers.len(), 1);
     assert_eq!(pending_closes(&world), 0);
     world.advance(1_000_000_000);
     world.drain().expect("restored grace ends");
@@ -238,12 +245,12 @@ fn without_the_grant_the_close_is_not_offered_and_kept() {
     let mut world = provisioning(false);
     world.advance(5_000_000_000);
     world.drain().expect("teardown asks for an ungranted close");
-    assert_eq!(world.peers.close_answers, [people::Outcome::refused(people::Refusal::NotOffered)]);
+    assert_eq!(world.systems.outside.close_answers, [people::Outcome::refused(people::Refusal::NotOffered)]);
     assert_eq!(pending_closes(&world), 1);
     assert!(!matches!(task(&world, 1).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));
     assert!(!matches!(task(&world, 3).phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)));
     world.crash().expect("later start reconsiders its configuration");
     world.drain().expect("the retained close is sent again once ready");
-    assert_eq!(world.peers.close_answers.len(), 2);
+    assert_eq!(world.systems.outside.close_answers.len(), 2);
     assert_eq!(pending_closes(&world), 1);
 }

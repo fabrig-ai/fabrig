@@ -4,7 +4,9 @@ use jig_ops_world::conformance::{Config, Ops, Story};
 #[test]
 fn tracing_off_keeps_no_copies_and_on_replays_the_whole_application_boundary() {
     let run = |enabled| {
-        let mut world = jig_conformance::legacy::Harness::<Ops>::with_trace(Config::new(23, Story::Night), 23, enabled);
+        let config = Config::new(23, Story::Night);
+        let fixture = jig_ops_world::conformance::fixture(&config);
+        let mut world = jig_conformance::Harness::<Ops>::with_trace(config, fixture, 23, enabled);
         let outcome = world.drain().expect("seed 23 cold-world replay");
         (world, outcome)
     };

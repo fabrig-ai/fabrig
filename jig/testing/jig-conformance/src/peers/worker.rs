@@ -14,6 +14,7 @@ pub(crate) enum Arrival {
     Port(engine::engine::Event),
     Opaque(Opaque, u32),
     Ended(host::Channel, Box<host::Ended>),
+    Answered,
 }
 
 impl Peers {
@@ -136,6 +137,16 @@ impl Peers {
                         number,
                     );
                 }
+                let operation = match call {
+                    workers::Call::Tool { tool, input } => match tool_operation(&tool, &input) {
+                        Ok(operation) => operation,
+                        Err(text) => {
+                            self.worker(channel).call_answer(task, attempt, number, text);
+                            return Arrival::Answered;
+                        }
+                    },
+                    other => scripted_operation(other),
+                };
                 let key = engine::CallKey { task, attempt, completion: number, position: 0 };
                 let project = store()
                     .rows
@@ -154,7 +165,7 @@ impl Peers {
                     act: Box::new(ops::Act::one(
                         ops::Actor::Run { call: key, reply },
                         ApplicationScope::Project(project),
-                        scripted_operation(call),
+                        operation,
                     )),
                     carrying: None,
                     models: Box::new([]),
@@ -321,6 +332,21 @@ pub fn scripted_message(word: &tasks::Word) -> workers::Message {
     workers::Message { name: word.number, result: word.kind.result().is_some() }
 }
 
+/// Decode a built-in script tool before submitting a run act. These fixture
+/// bounds cover the script's JSON; the engine still applies its own act limits.
+pub fn tool_operation(tool: &[u8], input: &[u8]) -> Result<ops::Op, Box<[u8]>> {
+    use jig_protocol_tools::{Decoded, Limits};
+    const LIMITS: Limits = Limits { input_bytes: 65_536, words: 8_192, batch: 64, depth: 32 };
+    match jig_protocol_tools::decode(tool, input, &LIMITS) {
+        Decoded::Act(operation) => Ok(operation),
+        Decoded::Problem(problem) => Err(jig_protocol_tools::problem(tool, &problem).text),
+        Decoded::NotMine => panic!("unknown jig script tool: {}", String::from_utf8_lossy(tool)),
+        Decoded::Read(_) | Decoded::Settings { .. } => {
+            panic!("jig script tool is not an act: {}", String::from_utf8_lossy(tool))
+        }
+    }
+}
+
 /// The typed operation of a semantic worker script, independent of an application's stand.
 #[must_use]
 pub fn scripted_operation(call: workers::Call) -> ops::Op {
@@ -354,6 +380,7 @@ pub fn scripted_operation(call: workers::Call) -> ops::Op {
             };
             ops::Op::Create { batch: ops::Batch::Tasks(Box::new([member])) }
         }
+        workers::Call::Tool { .. } => unreachable!("built-in JSON is decoded before submitting the act"),
         workers::Call::Opaque { .. } => unreachable!("opaque calls go to the protocol stand"),
     }
 }

@@ -38,6 +38,7 @@ pub struct Driver {
     pub notices: Vec<host::LinkDown>,
     pub sign_in: u64,
     pub owner: Token,
+    pub assignment: Option<(Token, Token)>,
 }
 
 impl Driver {
@@ -77,6 +78,7 @@ impl Driver {
             notices: Vec::new(),
             sign_in: 0,
             owner: Token::new(0),
+            assignment: None,
         };
         world.send(root::Event::Restart { pending: false });
         world.settle();
@@ -163,6 +165,12 @@ impl Driver {
         self.notices.clear();
     }
 
+    /// Read a worker record with the same decoder as the link driver.
+    #[must_use]
+    pub fn host_up(&mut self, record: host::LinkUp) -> root::Event {
+        self.protocol.arrival(crate::worker::up_event(record))
+    }
+
     /// Take the agent report at the hub, then offer everything it says to the engine.
     pub fn send_agent(&mut self, report: host::FromAgent) {
         self.report(AgentEvent::Report(report));
@@ -244,6 +252,9 @@ impl Driver {
                 root::Output::Host { channel, output } => {
                     self.protocol.forget_relay(channel, &output);
                     match &output {
+                        root::HostOutput::Link(host::LinkDown::Assign { assignment }) => {
+                            self.assignment = Some((assignment.assignment.run, assignment.assignment.attempt));
+                        }
                         root::HostOutput::Link(host::LinkDown::TurnKept { run, attempt, turn }) => {
                             self.notices.push(host::LinkDown::TurnKept { run: *run, attempt: *attempt, turn: *turn });
                         }

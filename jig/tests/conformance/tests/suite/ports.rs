@@ -39,6 +39,50 @@ fn ending_world(ending: Script) -> Harness<Testing> {
     Harness::with_trace(config, fixture, 31, true)
 }
 
+fn delegate_tool(input: &[u8]) -> Harness<Testing> {
+    ending_world(Script::Call(jig_fake_workers::Call::Tool {
+        tool: b"delegate".as_slice().into(),
+        input: input.into(),
+    }))
+}
+
+#[test]
+fn a_jig_script_tool_delegates_a_procedure_and_answers_its_run() {
+    let mut world = delegate_tool(br#"{"batch":[{"executor":{"kind":"procedure","connector":1,"code":1},"spec":{"words":"procedure delegate"},"contract":{"kind":"report","words":100},"authority":{"tools":0,"grants":[],"delegation":{"kinds":[],"tasks":0,"depth":0},"budget":{"spend":1},"notes":0}}]}"#);
+    world.drain().unwrap_or_else(|error| panic!("{error:?}\n{}", world.trace.join("\n")));
+    let (task, attempt) = world.peers.assignments[0];
+    assert!(
+        world.store.rows.values().any(|row| matches!(row,
+            Record::Core(core::Record::Tasks(tasks::Stored::Live(member) | tasks::Stored::Ended(member)))
+                if member.requester == tasks::Party::Task(task)
+                    && member.executor == (tasks::Executor::Procedure { connector: 1, code: 1 })
+        )),
+        "the operation makes the requested procedure"
+    );
+    assert!(matches!(world.peers.calls.as_slice(), [core::CallPart::Delegated(_)]));
+    assert!(matches!(world.peers.workers[0].call_answers.as_slice(), [(caller, activation, _, text)]
+        if (*caller, *activation) == (task, attempt) && text.starts_with(b"Delegated")));
+}
+
+#[test]
+fn a_bad_jig_script_tool_answers_the_error_without_a_decision() {
+    let mut world = delegate_tool(b"{}");
+    world.drain().expect("decode error settles at the worker");
+    let (task, attempt) = world.peers.assignments[0];
+    assert_eq!(
+        world.peers.workers[0].call_answers,
+        [(task, attempt, 2, b"delegate: the field batch is missing".as_slice().into())]
+    );
+    assert!(world.peers.calls.is_empty(), "the engine did not decide an act");
+    assert!(
+        !world.store.rows.values().any(|row| matches!(row,
+            Record::Core(core::Record::Tasks(tasks::Stored::Live(member) | tasks::Stored::Ended(member)))
+                if member.requester == tasks::Party::Task(task)
+        )),
+        "no member was created"
+    );
+}
+
 #[test]
 fn scripted_outcome_reaches_the_stand_and_ends_the_task_with_its_report() {
     let mut world = ending_world(Script::FinishOutcome { outcome: b"report:done".as_slice().into() });
