@@ -243,6 +243,29 @@ impl Domain {
         (tasks.into_boxed(), more)
     }
 
+    /// Restored topic interests belonging to one connector, in task order.
+    #[must_use]
+    pub fn topic_interests(&self, connector: u16) -> Box<[jig_domain_contract::lifecycle::Interest]> {
+        use jig_domain_contract::lifecycle::Interest;
+        let mut interests = List::uncapped();
+        for (task, id) in &self.names {
+            let row = &self.tasks.get(*id).expect("name indexes live task").record;
+            for binding in &row.subscriptions {
+                match binding.kind {
+                    crate::SubscriptionKind::Topic { connector: owner, topic } if connector == owner => {
+                        interests
+                            .push(Interest { task: *task, topic, subscription: binding.number })
+                            .expect("bounded live task subscriptions");
+                    }
+                    crate::SubscriptionKind::Topic { .. }
+                    | crate::SubscriptionKind::Task { .. }
+                    | crate::SubscriptionKind::Timer { .. } => {}
+                }
+            }
+        }
+        interests.into_boxed()
+    }
+
     /// Borrowed live projection copied into a bounded result for snapshot construction.
     #[must_use]
     pub fn view_tasks(&self) -> Box<[ViewTask]> {

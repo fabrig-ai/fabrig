@@ -31,21 +31,6 @@ pub(crate) fn work(
             engine_out(domain, env, decision, out, work);
         }
         Work::Engine(input) => {
-            let input = if let In::Party(event) = input {
-                match domain.charter_room.settings(&domain.engine.core().current, event) {
-                    Ok(event) => In::Party(event),
-                    Err((to, at, setting, failure)) => {
-                        let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
-                        held(
-                            decision,
-                            Output::Party(party::Out::Reply { to, reply: jig_domain_people::Reply::Refused(why) }),
-                        );
-                        return;
-                    }
-                }
-            } else {
-                input
-            };
             let mut out = Queue::uncapped();
             domain.step_engine(env, input, &mut out);
             engine_out(domain, env, decision, out, work);
@@ -155,9 +140,9 @@ fn event_in(
         },
         Event::StagedCall { channel, call } => {
             let crate::StagedCall { key, name, tool, deadline, body } = *call;
-            let (connector, writes) = match &body {
-                CallBody::Read(_) => (Connector::Observability, false),
-                CallBody::Effect { .. } => (Connector::Infrastructure, true),
+            let (connector, writes, read) = match &body {
+                CallBody::Read { description, .. } => (Connector::Observability, false, Some(description.clone())),
+                CallBody::Effect { .. } => (Connector::Infrastructure, true, None),
             };
             let owner = domain.token();
             domain.staged_calls.insert(owner, (tool.clone(), body)).expect("one call staged for its fence");
@@ -175,6 +160,7 @@ fn event_in(
                         position: key.position,
                         connector: jig::Connector(jig_ops_domain_connectors::number(connector)),
                         owner,
+                        read,
                     },
                 })),
             )));
@@ -182,9 +168,6 @@ fn event_in(
         Event::Hosting(input) => work.push(Work::Engine(In::Hosting(input))),
         Event::CallAnswered { to, call } => {
             work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: Some(call) })));
-        }
-        Event::ConnectorRead { to, task, name: _, tool, read } => {
-            crate::assemble::connector_read(domain, env, to, task, tool, read, work);
         }
         Event::Effect { to, key, effect, deadline, proposal } => {
             let request = domain.token();
@@ -243,14 +226,6 @@ pub(crate) fn engine_out(
             Out::Now(Peer::Application(report)) => match report {
                 application::Out::Numbered { commits } => domain.restored_commits = Some(commits),
                 application::Out::Start { phase } => {
-                    if domain.start_phase() == Some(core::start::Phase::LoadCore)
-                        && phase != Some(core::start::Phase::LoadCore)
-                        && let Err(failure) = domain.charter_room.current(&domain.engine.core().current)
-                    {
-                        domain.start_failure = Some((core::start::Phase::LoadCore, failure.restore_failure()));
-                        domain.journal.stop();
-                        return;
-                    }
                     domain.start = crate::domain::StartState::Reported(phase);
                     #[cfg(test)]
                     if let Some(phase) = phase {
@@ -302,8 +277,8 @@ pub(crate) fn engine_out(
                     work.push(Work::Engine(In::Hosting(Hosting::Answered { to, answer: None })));
                 } else {
                     match body {
-                        CallBody::Read(read) => {
-                            crate::assemble::connector_read(domain, env, to, key.task, tool, read, work);
+                        CallBody::Read { read, .. } => {
+                            crate::assemble::connector_read(domain, to, tool, read, work);
                         }
                         CallBody::Effect { effect, proposal } => {
                             work.push(Work::Event(Event::Effect { to, key, effect, deadline, proposal }));

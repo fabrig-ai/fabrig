@@ -50,6 +50,7 @@ pub(crate) struct Port {
     number: u16,
     settings_owner: bool,
     restoring: bool,
+    restored_interests: Map<(u64, u64), List<u64>>,
     next_effect_request: u64,
     pending_effects: Map<Token, (Effect, effects::EffectOrigin)>,
     inputs: Map<Token, Effect>,
@@ -76,6 +77,7 @@ impl Port {
             number: 1,
             settings_owner: false,
             restoring: false,
+            restored_interests: Map::uncapped(),
             next_effect_request: 1,
             pending_effects: Map::with_capacity(limits.procedures),
             inputs: Map::with_capacity(limits.staged.saturating_add(1)),
@@ -95,6 +97,24 @@ impl Port {
             reports: Queue::uncapped(),
             waits: None,
         }
+    }
+
+    fn restore(&mut self, interests: Box<[lifecycle::Interest]>) {
+        self.restoring = true;
+        let mut groups = Map::<(u64, u64), List<u64>>::with_capacity(
+            u32::try_from(interests.len()).expect("bounded live interests"),
+        );
+        for interest in interests {
+            let key = (interest.task, interest.topic);
+            if let Some(numbers) = groups.get_mut(&key) {
+                numbers.push(interest.subscription).expect("bounded bindings for the row");
+            } else {
+                let mut numbers = List::uncapped();
+                numbers.push(interest.subscription).expect("the first binding for the row");
+                groups.insert(key, numbers).expect("at most one group per restored interest");
+            }
+        }
+        self.restored_interests = groups;
     }
 }
 
@@ -309,7 +329,7 @@ fn restore_record(domain: &mut Domain, env: &Env<Limits>, record: Record, out: &
 fn restored_page(
     domain: &mut Domain,
     env: &Env<Limits>,
-    rows: Box<[crate::RestoreRow]>,
+    rows: Box<[Record]>,
     after: Option<Box<[u8]>>,
     out: &mut Queue<Out>,
 ) {
@@ -317,13 +337,15 @@ fn restored_page(
         return;
     }
     for row in rows {
-        let subscription = row.record.subscription();
-        restore_record(domain, env, row.record, out);
+        let subscription = row.subscription();
+        restore_record(domain, env, row, out);
         if !domain.port.restoring {
             return;
         }
-        if let Some((topic, task)) = subscription {
-            for number in row.interests {
+        if let Some((topic, task)) = subscription
+            && let Some(numbers) = domain.port.restored_interests.remove(&(task, u64::from(topic)))
+        {
+            for &number in &numbers {
                 domain.restore_interest(task, topic, number);
             }
         }
@@ -332,6 +354,8 @@ fn restored_page(
         out.push(Out::LoadLive { after });
         return;
     }
+    // A core interest without a connector row did not restore a binding.
+    domain.port.restored_interests = Map::uncapped();
     if domain.port.settings_owner {
         let mut raw = Queue::uncapped();
         crate::settings::defaults(domain, &mut raw);
@@ -358,8 +382,8 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Out>) {
 fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<Request>, out: &mut Queue<Out>) {
     let event = match ask {
         jig::Ask::Lifecycle(ask) => match ask {
-            lifecycle::Ask::Restore => {
-                domain.port.restoring = true;
+            lifecycle::Ask::Restore { interests } => {
+                domain.port.restore(interests);
                 out.push(Out::LoadLive { after: None });
                 return;
             }
@@ -1015,6 +1039,7 @@ fn reported(domain: &mut Domain, raw: &mut Queue<Request>, out: &mut Queue<Out>)
             Request::SettingsDefaults { defaults, dropped } => jig::Up::Settings(setting_defaults(defaults, dropped)),
             Request::RestoreRefused { kind, scope, number } => {
                 domain.port.restoring = false;
+                domain.port.restored_interests = Map::uncapped();
                 jig::Up::Settings(settings::Up::Unfit { kind, scope, number })
             }
             Request::ProjectReleased { project } => jig::Up::Lifecycle(lifecycle::Up::Released { project }),

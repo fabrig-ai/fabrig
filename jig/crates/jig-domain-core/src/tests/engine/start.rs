@@ -130,7 +130,7 @@ impl World {
 
     fn restore(&mut self, expected: Connector) {
         self.phase(Phase::RestoreConnector { connector: expected.0 });
-        let Some(Out::Ask(number, Ask::Lifecycle(lifecycle::Ask::Restore))) = self.out.pop() else {
+        let Some(Out::Ask(number, Ask::Lifecycle(lifecycle::Ask::Restore { .. }))) = self.out.pop() else {
             panic!("unexpected start output")
         };
         assert_eq!(number, expected);

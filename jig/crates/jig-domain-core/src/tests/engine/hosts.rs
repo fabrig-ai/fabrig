@@ -642,7 +642,12 @@ fn call(attempt: Token, name: &[u8], writes: bool, decoded: host::Decoded) -> ho
 }
 
 fn staged(attempt: Token, name: &[u8]) -> host::In {
-    call(attempt, name, false, host::Decoded::Staged { completion: 1, position: 0, connector: CONNECTOR, owner: OWNER })
+    call(
+        attempt,
+        name,
+        false,
+        host::Decoded::Staged { completion: 1, position: 0, connector: CONNECTOR, owner: OWNER, read: None },
+    )
 }
 
 fn call_key(attempt: Token) -> crate::CallKey {

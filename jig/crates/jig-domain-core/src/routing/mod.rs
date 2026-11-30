@@ -445,6 +445,7 @@ pub(crate) fn step_connector(
         }
         up @ (Up::Lifecycle(
             lifecycle::Up::Released { .. }
+            | lifecycle::Up::Adopt { .. }
             | lifecycle::Up::Adopted { .. }
             | lifecycle::Up::Decided { .. }
             | lifecycle::Up::Collaborators { .. }

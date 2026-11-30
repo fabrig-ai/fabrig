@@ -100,6 +100,8 @@ pub enum Decoded {
         position: u32,
         connector: Connector,
         owner: Token,
+        /// A connector read's authority description, supplied by the decoder.
+        read: Option<authority::Effect>,
     },
     /// The protocol layer answered the call itself, including decode errors.
     Answered(SettledAnswer),

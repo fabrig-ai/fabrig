@@ -301,8 +301,11 @@ fn drift_holds_a_task_and_the_client_reads_why_it_needs_a_decision() {
         world.systems[0].other_hand(&resource, state);
         report_observation(&mut world, FIRST_CONNECTOR, resource.clone(), state);
     }
-    assert_eq!(world.domain.escalation(1, task).expect("client held-task context").why, tasks::Hold::Drift);
-    assert!(world.domain.escalation(99, task).is_none(), "another party cannot read the held reason");
+    assert_eq!(
+        super::visible_escalation(&world.domain, 1, task).expect("client held-task context").why,
+        tasks::Hold::Drift
+    );
+    assert!(super::visible_escalation(&world.domain, 99, task).is_none(), "another party cannot read the held reason");
     assert!(
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))), Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) if matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Drift, .. }))
     );

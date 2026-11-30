@@ -41,7 +41,7 @@ pub enum Released {
 /// The application's part of a host call, kept inert until the fleet admits it.
 #[derive(Debug)]
 pub enum CallBody {
-    Read(observability::Read),
+    Read { read: observability::Read, description: jig_domain_contract::effects::Effect },
     Effect { effect: infrastructure::Effect, proposal: Option<Box<[u8]>> },
 }
 
@@ -115,14 +115,6 @@ pub enum Event {
     ObservabilityTimer,
     /// One infrastructure retry deadline.
     InfrastructureTimer,
-    /// A connector read decoded outside the root, with its authenticated task.
-    ConnectorRead {
-        to: ReplyTo,
-        task: u64,
-        name: Box<[u8]>,
-        tool: Box<[u8]>,
-        read: observability::Read,
-    },
     /// A rendered answer returns by the engine's hosts port.
     Hosting(Hosting),
     /// A rendered no-record answer, for a read or an undecodable call.

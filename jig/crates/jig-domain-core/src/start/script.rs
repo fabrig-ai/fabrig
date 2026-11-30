@@ -55,6 +55,9 @@ impl Core {
                     }
                     return self.start_commit(Phase::LoadInbox);
                 }
+                if let Some(failure) = self.start_charter_room() {
+                    return self.start_refuse(failure);
+                }
                 Phase::LoadInbox
             }
             Phase::LoadInbox => {
@@ -237,7 +240,12 @@ impl Core {
                     });
                 }
             }
-            Phase::LoadInbox | Phase::Sweep => {}
+            Phase::LoadInbox => {
+                if let Some(failure) = self.start_charter_room() {
+                    return self.start_refuse(failure);
+                }
+            }
+            Phase::Sweep => {}
             Phase::LoadCore
             | Phase::RestoreConnector { .. }
             | Phase::Link

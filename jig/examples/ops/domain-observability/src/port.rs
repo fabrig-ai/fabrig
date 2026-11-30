@@ -86,7 +86,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
     match event {
         Event::Ask(ask) => match ask {
             jig::Ask::Lifecycle(ask) => match ask {
-                lifecycle::Ask::Restore => out.push(Out::LoadRestore),
+                lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
                 lifecycle::Ask::CatchUp => step_system(domain, env, Event::ReadAfresh, &mut system),
                 lifecycle::Ask::ReleaseProject { project } => {
                     out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Released { project })));

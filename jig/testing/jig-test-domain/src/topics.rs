@@ -31,9 +31,6 @@ pub(super) fn described(
     work: &mut Queue<Work>,
 ) {
     let Some((to, key, topic)) = domain.topic_calls.remove(&token) else { return };
-    if !domain.engine.core().current_proof(key.task, key.attempt) {
-        return;
-    }
     match resources {
         Some(resources) => {
             work.push(Work::Engine(In::Hosting(Hosting::Subscribe {

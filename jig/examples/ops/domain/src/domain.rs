@@ -65,6 +65,8 @@ pub struct Domain {
     pub(crate) journal: Journal<Write, Output>,
     pub(crate) charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
     pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
+    pub(crate) charter_bytes: u64,
+    #[cfg(test)]
     pub(crate) charter_room: jig_protocol_charter::Room,
     pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
     pub(crate) staged_calls: Map<Token, (Box<[u8]>, crate::CallBody)>,
@@ -88,7 +90,7 @@ impl Domain {
     /// # Errors
     /// The charter does not fit the hub, or the engine refuses its worker
     /// membership or connector declarations.
-    pub fn new(config: Config, limits: &Limits) -> Result<Self, StartProblem> {
+    pub fn new(mut config: Config, limits: &Limits) -> Result<Self, StartProblem> {
         let mut charter_room = jig_protocol_charter::Room::new(limits.charter, &limits.core, limits.charter_bytes);
         for endpoint in &config.charter_endpoints {
             charter_room.endpoint(&endpoint.name);
@@ -135,6 +137,9 @@ impl Domain {
         assert!(tool_bytes <= limits.charter_bytes, "configured tools fit the charter byte bound");
         let deployment = config.core.deployment;
         let declarations = crate::translate::declarations(config.backend, limits);
+        #[cfg(test)]
+        let room_for_test = charter_room.clone();
+        config.core.charter_room = Some(charter_room.into_sizing());
         let engine = match Engine::new(config.core, &declarations, &limits.core) {
             Ok(engine) => engine,
             Err(problem) => return Err(StartProblem::Core(problem)),
@@ -163,7 +168,9 @@ impl Domain {
             journal: Journal::uncapped(limits.release, 0),
             charter_endpoints: config.charter_endpoints,
             tools: config.tools,
-            charter_room,
+            charter_bytes: limits.charter_bytes,
+            #[cfg(test)]
+            charter_room: room_for_test,
             read_calls: Map::uncapped(),
             staged_calls: Map::uncapped(),
             next_token: 1,
@@ -294,7 +301,6 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
         other @ (Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
-        | Event::ConnectorRead { .. }
         | Event::Hosting(_)
         | Event::CallAnswered { .. }
         | Event::Party(_)

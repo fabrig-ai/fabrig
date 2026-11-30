@@ -47,6 +47,67 @@ fn an_answer_from_the_decoder_leaves_under_the_original_address() {
     assert_eq!(*answer, host::Relayed::Answer { error: true, text: words.as_slice().into() });
 }
 
+#[test]
+fn a_refused_connector_read_is_answered_without_a_handout() {
+    use core::engine::{self, In, Out, Peer};
+    use jig_domain_contract::{Ask, Connector, requests};
+    use jig_ops_domain_observability::{Read, Service, Window};
+
+    let (mut domain, env, run) = started_chat();
+    let name = call_name(run.attempt.raw(), 1, 0);
+    let tool = Box::from(b"logs".as_slice());
+    let owner = Token::new(83);
+    let connector = Connector(jig_ops_domain_connectors::number(jig_ops_domain_connectors::Connector::Observability));
+    let read = Read::Logs {
+        service: Service::new(b"prod".as_slice().into(), b"web".as_slice().into()),
+        window: Window { from: 0, through: 1 },
+        filter: Box::new([]),
+        max_bytes: 16,
+    };
+    let call = port::Call {
+        run: run.run,
+        attempt: run.attempt,
+        name: name.clone(),
+        tool: Box::from(b"logs".as_slice()),
+        writes: false,
+        deadline: Duration::from_secs(1),
+        decoded: port::Decoded::Staged {
+            completion: 1,
+            position: 0,
+            connector,
+            owner,
+            read: Some(read.description(connector.0, &env.limits.observability.vocabulary)),
+        },
+    };
+    let mut out = Queue::uncapped();
+    engine::step(
+        &mut domain.engine,
+        &env.with(env.limits.core),
+        In::Host(CHANNEL, port::In::Call(Box::new(call))),
+        &mut out,
+    );
+    let out = out.into_boxed();
+    let [
+        Out::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
+        Out::Now(Peer::Host(CHANNEL, port::Down::Relayed { run: task, attempt, call, answer })),
+    ] = out.as_ref()
+    else {
+        panic!("the engine forgets the staged read and answers without taking it up: {out:?}");
+    };
+    assert_eq!((*source, *dropped), (connector, owner));
+    assert_eq!((*task, *attempt, call), (run.run, run.attempt, &name));
+    assert_eq!(
+        answer.as_ref(),
+        Some(&core::SettledCall {
+            serial: 0,
+            tool,
+            answer: core::SettledAnswer::Host { error: true, body: Box::from(b"refused".as_slice()) },
+        })
+    );
+    engine::reclaim(&mut domain.engine);
+    assert_eq!(domain.engine.core().fleet.calls(), 0, "a refusal frees the pending call");
+}
+
 fn subscription_writes(mut writes: Queue<crate::Write>) {
     let mut call = false;
     let mut task = false;

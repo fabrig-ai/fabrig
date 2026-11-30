@@ -75,6 +75,7 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
         own_worker: None,
         jobs: Box::new([]),
         charter_capabilities: None,
+        charter_room: None,
         kept_starts: Box::new([]),
         person_answers: false,
 

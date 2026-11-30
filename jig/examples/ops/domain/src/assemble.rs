@@ -10,7 +10,6 @@ use jig_domain_core::engine::{
     host::{Assembled, Hosting, Job},
 };
 use jig_domain_link as link;
-use jig_ops_domain_connectors::Connector;
 use jig_protocol_charter as charter;
 use skein_lib::{Env, Queue, ReplyTo};
 
@@ -53,11 +52,7 @@ pub(crate) fn encode_assignment(
     )?;
     // Some settings apply inside the core, such as a provider list's
     // catalogue update, without an application refusal. Backstop those here.
-    if skein_lib::len_u64(encoded.assignment.charter.len()) <= domain.charter_room.bytes() {
-        Some(encoded)
-    } else {
-        None
-    }
+    if skein_lib::len_u64(encoded.assignment.charter.len()) <= domain.charter_bytes { Some(encoded) } else { None }
 }
 /// One connector read's route back to the engine.
 #[derive(Debug)]
@@ -73,24 +68,12 @@ pub(crate) fn read_answer(call: ReadCall, error: bool, body: Box<[u8]>, work: &m
 
 pub(crate) fn connector_read(
     domain: &mut Domain,
-    env: &Env<Limits>,
     to: ReplyTo,
-    task: u64,
     tool: Box<[u8]>,
     read: jig_ops_domain_observability::Read,
     work: &mut Queue<Work>,
 ) {
-    let binding = ReadCall { to, tool };
-    let number = jig_ops_domain_connectors::number(Connector::Observability);
-    let description = crate::translate::read_description(number, &read, &env.limits.observability.vocabulary);
-    let mut findings = Queue::uncapped();
-    if domain.engine.core().connector_read_admit(task, description, &mut findings)
-        == jig_domain_authority::Answer::Allow
-    {
-        let token = domain.token();
-        domain.read_calls.insert(token, binding).expect("uncapped read calls");
-        work.push(Work::Observability(jig_ops_domain_observability::Event::Read { token, read }));
-    } else {
-        read_answer(binding, true, Box::from(&b"refused"[..]), work);
-    }
+    let token = domain.token();
+    domain.read_calls.insert(token, ReadCall { to, tool }).expect("uncapped read calls");
+    work.push(Work::Observability(jig_ops_domain_observability::Event::Read { token, read }));
 }

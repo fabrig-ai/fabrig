@@ -79,6 +79,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         parts: Box::new([]),
         jobs: Box::new([]),
         charter_capabilities: None,
+        charter_room: None,
         kept_starts: Box::new([]),
         person_answers: false,
 

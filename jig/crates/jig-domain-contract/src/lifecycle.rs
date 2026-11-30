@@ -72,11 +72,19 @@ pub struct Collaborator {
     pub role: Role,
 }
 
+/// A task's restored interest in a topic of the connector being asked.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Interest {
+    pub task: u64,
+    pub topic: u64,
+    pub subscription: u64,
+}
+
 /// Lifecycle asks of every connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Restore your records, then report `Done { stage: Restored }`.
-    Restore,
+    Restore { interests: Box<[Interest]> },
     /// Operation that ends later: catch up from opening, answered by `Up::Done` once per stage.
     CatchUp,
     /// Operation that ends later: adopt this resource into the project, answered by `Up::Decided`.

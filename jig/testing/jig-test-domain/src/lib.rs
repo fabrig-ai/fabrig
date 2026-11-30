@@ -693,14 +693,6 @@ impl Domain {
         self.start_opened
     }
 
-    /// The client's current held-task context, admitted by the core's visibility rule.
-    #[must_use]
-    pub fn escalation(&self, person: u64, task: u64) -> Option<Box<tasks::EscalationContext>> {
-        let context = self.engine.core().tasks.escalation(task)?;
-        let role = self.engine.core().people.role(person, context.project);
-        if self.engine.core().escalation_visible(&context, person, role) { Some(context) } else { None }
-    }
-
     /// Release retired child slots after every complete application iteration.
     pub fn reclaim(&mut self) {
         engine::reclaim(&mut self.engine);
@@ -766,7 +758,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             decide(domain, env, Work::Engine(In::Store(engine_store::In::Opened { pending })));
         }
         Event::ConnectorPage { number, records, after } => {
-            let event = restored_page(domain, number, records, after);
+            let event = connector::Event::RestoredPage { rows: records, after };
             decide(domain, env, Work::Connector { number, event });
         }
         Event::StartPageRefused { load, failure } => {
@@ -1199,30 +1191,6 @@ mod limits;
 pub use limits::valid;
 mod admission;
 pub use admission::{Class, class, try_step};
-
-/// Supply the core's binding numbers along with the connector's own rows.
-fn restored_page(
-    domain: &Domain,
-    number: u16,
-    records: Box<[connector::Record]>,
-    after: Option<Box<[u8]>>,
-) -> connector::Event {
-    let mut rows = List::with_capacity(u32::try_from(records.len()).expect("bounded restore page"));
-    for record in records {
-        let mut interests = List::uncapped();
-        if let Some((topic, task)) = record.subscription()
-            && let Some(row) = domain.engine.core().tasks.task(task)
-        {
-            for interest in &row.subscriptions {
-                if interest.kind == (tasks::SubscriptionKind::Topic { connector: number, topic: u64::from(topic) }) {
-                    interests.push(interest.number).expect("restored subscription numbers");
-                }
-            }
-        }
-        rows.push(connector::RestoreRow { record, interests: interests.into_boxed() }).expect("one entry per row");
-    }
-    connector::Event::RestoredPage { rows: rows.into_boxed(), after }
-}
 
 /// Settings rows accompanying a deployment header in a seeded test store.
 #[must_use]

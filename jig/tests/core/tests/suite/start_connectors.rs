@@ -242,17 +242,12 @@ impl Harness {
         assert!(pending.is_empty());
     }
 
-    fn restore_connector(&mut self, pending: &mut VecDeque<In>) {
+    fn restore_connector(&mut self, ask: jig::Ask, pending: &mut VecDeque<In>) {
         let mut out = Queue::uncapped();
-        let ask = jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore);
         connector::step(&mut self.connector, &self.connector_env, connector::Event::Ask(ask), &mut out);
         assert!(matches!(out.pop(), Some(connector::Out::LoadLive { after: None })));
         assert!(out.is_empty(), "the first restore ask only loads the connector's records");
-        let rows = self
-            .records
-            .values()
-            .map(|record| connector::RestoreRow { record: record.clone(), interests: Box::new([]) })
-            .collect();
+        let rows = self.records.values().cloned().collect();
         let page = connector::Event::RestoredPage { rows, after: None };
         connector::step(&mut self.connector, &self.connector_env, page, &mut out);
         while let Some(output) = out.pop() {
@@ -323,10 +318,10 @@ impl Harness {
                         assert_eq!(commits, header.commits);
                     }
                     Out::Held(Peer::Store(request)) => pending.push_back(In::Store(self.store_answer(request))),
-                    Out::Ask(jig::Connector(1), jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore)) => {
-                        self.restore_connector(&mut pending);
+                    Out::Ask(jig::Connector(1), ask @ jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. })) => {
+                        self.restore_connector(ask, &mut pending);
                     }
-                    Out::Ask(number @ jig::Connector(2), jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore)) => {
+                    Out::Ask(number @ jig::Connector(2), jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. })) => {
                         self.check_restored_connector();
                         pending.push_back(In::Connector(
                             number,

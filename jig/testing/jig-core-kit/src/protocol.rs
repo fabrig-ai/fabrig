@@ -177,7 +177,7 @@ impl Stand {
                 call: ObservedCall { name: call.name.clone(), tool: call.tool.clone(), writes: call.writes, input },
             },
         );
-        host::Decoded::Staged { completion, position: 0, connector: Connector(0), owner }
+        host::Decoded::Staged { completion, position: 0, connector: Connector(0), owner, read: None }
     }
 
     pub(crate) fn manual(&mut self, channel: Token, (run, attempt): (Token, Token), call: ObservedCall) -> root::Event {

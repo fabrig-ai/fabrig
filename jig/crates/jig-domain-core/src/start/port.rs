@@ -263,7 +263,8 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
             Phase::RestoreConnector { connector } => {
                 let connector = Connector(connector);
                 core.start.port.wait = Wait::Restored(connector);
-                out.push(connector_ask(connector.0, Ask::Lifecycle(lifecycle::Ask::Restore)));
+                let interests = core.tasks.topic_interests(connector.0);
+                out.push(connector_ask(connector.0, Ask::Lifecycle(lifecycle::Ask::Restore { interests })));
                 return;
             }
             Phase::Switch => {

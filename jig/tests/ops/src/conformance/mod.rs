@@ -285,7 +285,7 @@ impl Application for Ops {
                     run.call_timeout,
                 )
             },
-            protocol: crate::protocol::Stand::new(config.limits.core),
+            protocol: crate::protocol::Stand::new(&config.limits),
             call_answers: Vec::new(),
             asked_accept: std::collections::BTreeSet::new(),
         }

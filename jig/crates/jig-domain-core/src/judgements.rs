@@ -128,7 +128,7 @@ fn subject(ask: &contract::Ask) -> Option<Subject> {
             | requests::Ask::Reserved { .. },
         )
         | contract::Ask::Lifecycle(
-            lifecycle::Ask::Restore
+            lifecycle::Ask::Restore { .. }
             | lifecycle::Ask::CatchUp
             | lifecycle::Ask::Adopt { .. }
             | lifecycle::Ask::ReleaseProject { .. }

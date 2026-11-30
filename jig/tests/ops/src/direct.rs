@@ -64,7 +64,7 @@ impl Driver {
         let mut world = Self {
             start_rows: store::account_rows(&configuration.core.settings.llm_providers),
             worker: Worker::new(&configuration, &limits),
-            protocol: crate::protocol::Stand::new(limits.core),
+            protocol: crate::protocol::Stand::new(&limits),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             events: VecDeque::new(),

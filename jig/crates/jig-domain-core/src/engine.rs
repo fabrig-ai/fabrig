@@ -55,6 +55,7 @@ impl Engine {
 }
 
 /// Take one input as one decision, appending the core's requests in order.
+#[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<Out>) {
     use crate::reads::{Read, Reader, settings};
     match input {
@@ -74,7 +75,22 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             let requests = settings::project_proposal(&mut engine.core, env, reply, sign_in, project, proposer, number);
             append_to_core(&mut engine.core, env, requests, out);
         }
-        In::Party(input) => core_event(engine, env, Event::Party(input), out),
+        In::Party(input) => {
+            let judged = match &engine.core.charter_room {
+                Some(room) => room.settings(&engine.core.current, input),
+                None => Ok(input),
+            };
+            match judged {
+                Ok(input) => core_event(engine, env, Event::Party(input), out),
+                Err((to, at, setting, failure)) => {
+                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+                    out.push(Out::Held(Peer::Party(party::Out::Reply {
+                        to,
+                        reply: jig_domain_people::Reply::Refused(why),
+                    })));
+                }
+            }
+        }
         In::Application(input) => core_event(engine, env, Event::Application(input), out),
         In::Account(event) => core_event(engine, env, Event::Account(event), out),
         In::Host(_, host::In::Ended(ended)) if engine.core.start_failure().is_some() => {
@@ -125,6 +141,12 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: In, out: &mut Queue<O
             let event = Event::Fleet(fleet::Event::Asked { channel: channel.0, run, attempt, number, answer });
             core_event(engine, env, event, out);
         }
+        // A description for a retired run does not enter a decision. A
+        // reserved application call still owns its completion and can drain.
+        In::Hosting(host::Hosting::Subscribe { key, .. }) if !engine.core.current_proof(key.task, key.attempt) => {}
+        In::Hosting(host::Hosting::Decided { key, .. })
+            if !engine.core.current_proof(key.task, key.attempt)
+                && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
         In::Hosting(
             input @ (host::Hosting::Act { .. }
             | host::Hosting::Read { .. }

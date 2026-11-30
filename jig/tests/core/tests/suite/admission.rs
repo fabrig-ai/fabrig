@@ -269,11 +269,11 @@ fn check_settlement_and_drift(driver: &mut World, rest: root::Event) {
     assert_eq!(facts(driver), [OLD_STATE], "refreshed document waits for preceding durability");
     driver.drain();
     assert_eq!(facts(driver), [OLD_STATE, CHANGED_STATE], "the admitted fact refreshes its watched subject");
-    assert!(driver.domain.escalation(1, task).is_none(), "drift waits with the new work");
+    assert!(super::visible_escalation(&driver.domain, 1, task).is_none(), "drift waits with the new work");
     driver.offer(rest);
     driver.drain();
     assert_eq!(
-        driver.domain.escalation(1, task).expect("the changed resource holds its owner").why,
+        super::visible_escalation(&driver.domain, 1, task).expect("the changed resource holds its owner").why,
         tasks::Hold::Drift
     );
     assert_eq!(

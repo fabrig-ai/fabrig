@@ -3,6 +3,14 @@ use crate::{Core, Limits, Request, settings, start::Failure};
 use skein_lib::{Env, Queue};
 
 impl Core {
+    pub(super) fn start_charter_room(&self) -> Option<Failure> {
+        let room = self.charter_room.as_ref()?;
+        match room.current(&self.current) {
+            Ok(()) => None,
+            Err(failure) => Some(failure.restore_failure()),
+        }
+    }
+
     pub(super) fn start_application_seed(&mut self, env: &Env<Limits>, out: &mut Queue<Request>) -> Option<Failure> {
         if self.application_first_start() {
             super::first::start_seed(self, env, out);

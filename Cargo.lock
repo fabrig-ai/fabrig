@@ -1858,7 +1858,6 @@ name = "jig-ops-domain"
 version = "0.0.0"
 dependencies = [
  "jig-domain-accounts",
- "jig-domain-authority",
  "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",

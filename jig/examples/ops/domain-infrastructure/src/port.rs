@@ -151,7 +151,7 @@ fn ask_engine(
 ) {
     match ask {
         jig::Ask::Lifecycle(ask) => match ask {
-            lifecycle::Ask::Restore => out.push(Out::LoadRestore),
+            lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
             lifecycle::Ask::CatchUp => {
                 step_system(domain, env, Event::SendCloses, system);
                 step_system(domain, env, Event::ReadAfresh, system);

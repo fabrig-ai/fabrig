@@ -42,7 +42,6 @@ pub fn class(event: &Event) -> Class {
         | Event::Released(..)
         | Event::ObservabilityTimer
         | Event::InfrastructureTimer
-        | Event::ConnectorRead { .. }
         | Event::CallAnswered { .. } => Class::Taken,
     }
 }

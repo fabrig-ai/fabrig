@@ -373,6 +373,7 @@ pub fn config(seed: u64) -> root::Config {
             parts: Box::new([]),
             jobs: Box::new([]),
             charter_capabilities: None,
+            charter_room: None,
             kept_starts: Box::new([]),
             person_answers: false,
 

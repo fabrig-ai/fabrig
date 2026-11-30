@@ -61,7 +61,26 @@ pub(in crate::engine) fn call(
             let reader = Reader::Run { to, key: key(run, attempt, completion, position), standing };
             core_event(engine, env, Event::Read { reader, read }, out);
         }
-        Decoded::Staged { completion, position, connector, owner } => {
+        Decoded::Staged { completion, position, connector, owner, read } => {
+            if let Some(read) = read {
+                if engine.core.settling {
+                    out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                    answered(&mut engine.core, to, None, out);
+                    return;
+                }
+                if engine.core.connector_read_admit(run.raw(), read, &mut Queue::uncapped())
+                    != jig_domain_authority::Answer::Allow
+                {
+                    let answer = SettledCall {
+                        serial: 0,
+                        tool,
+                        answer: SettledAnswer::Host { error: true, body: copy_of(b"refused") },
+                    };
+                    out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Drop { owner })));
+                    answered(&mut engine.core, to, Some(answer), out);
+                    return;
+                }
+            }
             let deadline = Wall::from_nanos(env.wall.as_nanos().saturating_add(deadline.as_nanos()));
             let key = key(run, attempt, completion, position);
             out.push(Out::Ask(connector, Ask::Requests(requests::Ask::Call { owner, to, key, deadline })));
