@@ -1,5 +1,5 @@
 //! Dense revision read values (domain/engine/settings-store.md, 1).
-use super::{RevisionAnswer, RevisionsPage, Row, SettingDocument};
+use super::{Answer, Read, RevisionAnswer, RevisionsPage, Row, SettingDocument};
 use crate::{CoreRecord, Limits, Record, settings};
 use skein_lib::Map;
 
@@ -11,6 +11,18 @@ pub enum SettingsRead {
     Revision { number: u32 },
     Revisions { before: Option<u32> },
 }
+impl SettingsRead {
+    /// Translate a tool's settings address into the core's read vocabulary.
+    #[must_use]
+    pub fn into_read(self) -> Read {
+        match self {
+            Self::Inventory => Read::Settings,
+            Self::Setting { setting, revision } => Read::Setting { setting, revision, proposal: None, project: None },
+            Self::Revision { number } => Read::Revision { number },
+            Self::Revisions { before } => Read::Revisions { before },
+        }
+    }
+}
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SettingsAnswer {
     Inventory(crate::documents::Settings),
@@ -18,6 +30,29 @@ pub enum SettingsAnswer {
     Revision(RevisionAnswer),
     Revisions(RevisionsPage),
     Unknown,
+}
+impl SettingsAnswer {
+    /// Select the settings tool renderer's value from a run's read answer.
+    #[must_use]
+    pub fn from_read(answer: Answer) -> Option<Self> {
+        Some(match answer {
+            Answer::Document(value) => {
+                let crate::documents::Document::Settings(value) = *value else { return None };
+                Self::Inventory(*value)
+            }
+            Answer::Setting(value) => Self::Setting(*value),
+            Answer::Revision(value) => Self::Revision(*value),
+            Answer::Revisions(value) => Self::Revisions(*value),
+            Answer::None(_) => Self::Unknown,
+            Answer::RelatedTaskText(_)
+            | Answer::Recalled { .. }
+            | Answer::TaskText(_)
+            | Answer::Tasks(_)
+            | Answer::Waits(_)
+            | Answer::Ended(_)
+            | Answer::Page(_) => return None,
+        })
+    }
 }
 /// One proposal of settings, as a run reads it (domain/engine/executors-tools.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -32,6 +67,29 @@ pub enum ProposalRead {
     Decided(crate::reads::Ended),
     /// None, not settings, or a task's of another project.
     Unknown,
+}
+impl ProposalRead {
+    /// Select the settings proposal renderer's value from a run's read answer.
+    #[must_use]
+    pub fn from_read(answer: Answer) -> Option<Self> {
+        Some(match answer {
+            Answer::Document(value) => {
+                let crate::documents::Document::Proposal(value) = *value else { return None };
+                Self::Waiting(*value)
+            }
+            Answer::Ended(value) => Self::Decided(*value),
+            Answer::None(_) => Self::Unknown,
+            Answer::RelatedTaskText(_)
+            | Answer::Recalled { .. }
+            | Answer::TaskText(_)
+            | Answer::Setting(_)
+            | Answer::Revision(_)
+            | Answer::Revisions(_)
+            | Answer::Tasks(_)
+            | Answer::Waits(_)
+            | Answer::Page(_) => return None,
+        })
+    }
 }
 /// A selected revision is decoded whole before its values are admitted separately.
 #[must_use]

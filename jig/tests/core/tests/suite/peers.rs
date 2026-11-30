@@ -420,7 +420,7 @@ fn a_worker_reconnects_and_resends_retained_turns_after_hello() {
     let reports = world.peers.as_mut().expect("peers").workers[0]
         .fault(workers::Fault::DropChannel { for_: Duration::from_millis(2) }, now);
     for report in reports {
-        let event = world.peers.as_mut().expect("peers").worker_event(report);
+        let event = world.peers.as_mut().expect("peers").worker_event(&world.store, report);
         world.send(event);
     }
     world.advance(Duration::from_millis(2));

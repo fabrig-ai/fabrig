@@ -17,11 +17,24 @@ fn chat_world(turn: bool, options: Tier) -> (World, engine::Assignment) {
 fn start_chat(mut world: World) -> (World, engine::Assignment) {
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { unreachable!() };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        unreachable!()
+    };
     // One chat funds four producers while their landed changes remain live.
     batch[0].budget = people::Budget::AsAllowed { cap: Some(400) };
     batch[0].authority.tools |= jig_domain_core::ToolFamilies::JIG.control.0;
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     (world, chat)
 }
 
@@ -876,15 +889,30 @@ fn close_red_chat(world: &mut World, chat: u64, change: u64) {
     let mut operations = skein_lib::List::uncapped();
     for task in [change, chat] {
         operations
-            .push(people::Operation::Cancel { task, reason: b"walk done".as_slice().into(), grace: None })
+            .push(jig_domain_contract::ops::Op::Cancel { task, reason: b"walk done".as_slice().into(), grace: None })
             .expect("chat close operations");
     }
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent {
+                scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops: operations,
+                compound: true,
+            };
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(99)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [99; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [99; 16],
-        ask: people::Ask::Compound { project: 1, operations },
+        kinds: Box::new([]),
     }));
 }
 

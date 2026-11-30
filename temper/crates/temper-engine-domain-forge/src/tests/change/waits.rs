@@ -28,7 +28,7 @@ fn row(state: State) -> ChangeRow {
     row
 }
 
-fn opened(state: State) -> ChangeRow {
+pub(super) fn opened(state: State) -> ChangeRow {
     let mut row = row(state);
     row.pull = Some(PULL);
     row
@@ -198,10 +198,11 @@ fn reads_reset(d: &mut Domain, clock: &Env<Limits>, branch: &[u8], old: skein_fo
     take(fixtures::answer_at(d, clock, call, Ok(Answer::Commit(old))))
 }
 
-fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState>) -> Box<[Request]> {
+pub(super) fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState>) -> Box<[Request]> {
     const GATHER_READS: u32 = 9; // branch, base, pull, checks, execution run, base CI, ancestry, paths, reviews
+    const STALL_READS: u32 = 2; // fresh checks and the linked job's state when checking stalls
     let link = skein_forge::api::JobAttempt { head: HEAD, run: RUN, job: 41, attempt: 2 };
-    for _ in 0..GATHER_READS {
+    for _ in 0..GATHER_READS + STALL_READS {
         let (call, op) = fixtures::next_at(d, clock);
         let answer = match op {
             Op::Read(Read::Branch { branch }) => {
@@ -226,6 +227,7 @@ fn answer_gather(d: &mut Domain, clock: &Env<Limits>, execution: Option<RunState
                 run.jobs[0].state = execution.expect("an execution reading");
                 Ok(Answer::Run(run))
             }
+            Op::Read(Read::JobState { attempt }) if attempt == link => Err(Error::Missing),
             Op::Read(Read::Commits { .. }) => Ok(Answer::Commits { commits: Box::new([]), more: false }),
             Op::Read(Read::Reviews { .. }) => Ok(Answer::Reviews { reviews: Box::new([]), more: false, cut: false }),
             other @ (Op::Read(_) | Op::Write(_)) => panic!("unexpected gather operation {other:?}"),
@@ -485,23 +487,31 @@ fn only_the_four_oldest_blocked_answers_are_reported_and_a_held_change_reports_n
 }
 
 #[test]
-fn forge_connection_loss_clears_the_wait_until_recovery() {
+fn forge_connection_loss_reports_the_outage_until_recovery() {
     let mut d = started();
-    outputs(&mut d, Event::Change { row: fixtures::opening_row() });
+    let mut clock = env();
+    let mut row = fixtures::opening_row();
+    row.change.since = earlier();
+    outputs(&mut d, Event::Change { row });
     let forge = REPO.forge;
-    let lost = outputs(&mut d, Event::Connection { forge, state: Connection::NotConnected });
-    let found = outputs(
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    let start = clock.wall;
+    let gap = Duration::from_secs(20);
+    fixtures::advance(&mut d, &mut clock, gap);
+    let found = outputs_at(
         &mut d,
+        &clock,
         Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
     );
-    assert_eq!(wait_report(&lost, CHANGE), Some([].as_slice()));
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_OPENING, start)].as_slice()));
+    let moved = Wall::from_nanos(earlier().as_nanos() + gap.as_nanos());
     assert_eq!(
         wait_report(&found, CHANGE),
         Some(
             [step_wait(
                 code::CHANGE_OPENING,
-                env().wall,
-                at(env().wall, LIMITS.change_policy.stall, AtBound::Hold),
+                moved,
+                at(moved, LIMITS.change_policy.stall, AtBound::Hold),
                 &[Thing { what: code::THING_ENTRY, number: OPEN, owner: Some(CHANGE) }],
             )]
             .as_slice()
@@ -510,24 +520,78 @@ fn forge_connection_loss_clears_the_wait_until_recovery() {
 }
 
 #[test]
-fn an_unreachable_repository_clears_its_gathers_wait() {
+fn a_change_reports_no_hold_bound_until_its_connection_wait_ends() {
+    const BEFORE_RECONNECT: Duration = Duration::from_secs(5);
+    // Connecting outlasts a gather's entire stall.
+    const CONNECTING: Duration = LIMITS.change_policy.stall;
+    const TICK: Duration = Duration::from_nanos(1);
     let mut d = started();
-    outputs(&mut d, Event::Change { row: opened(State::Checking { head: HEAD }) });
+    let mut clock = env();
+    let started = clock.wall;
+    let phase = code::CHANGE_OPENING;
+    let forge = REPO.forge;
+    outputs(&mut d, Event::Change { row: opened(State::Opening { requested: true }) });
+    outputs_at(&mut d, &clock, fixtures::change_step());
+    let (call, _) = fixtures::next_at(&mut d, &clock);
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    let lost_at = clock.wall;
+    let lost = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::NotConnected });
+    fixtures::answer_at(&mut d, &clock, call, Err(Error::NotConnected));
+    fixtures::advance(&mut d, &mut clock, BEFORE_RECONNECT);
+    let connecting = outputs_at(&mut d, &clock, Event::Connection { forge, state: Connection::Connecting });
+
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(phase, lost_at)].as_slice()));
+    assert_eq!(wait_report(&connecting, CHANGE), None, "the published pause is unchanged: {connecting:?}");
+    fixtures::advance(&mut d, &mut clock, CONNECTING);
+    let found = outputs_at(
+        &mut d,
+        &clock,
+        Event::Connection { forge, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } },
+    );
+    let remaining = Duration::from_nanos(LIMITS.change_policy.stall.as_nanos() - EARLIER.as_nanos());
+    let deadline = advanced_wall(clock.wall, remaining);
+    let expected = step_wait(
+        phase,
+        started,
+        ReportedBound::At { at: deadline, then: AtBound::Hold },
+        &[wait_thing(code::THING_PULL, PULL)],
+    );
+    assert_eq!(wait_report(&found, CHANGE), Some([expected].as_slice()));
+    fixtures::advance(&mut d, &mut clock, Duration::from_nanos(remaining.as_nanos() - TICK.as_nanos()));
+    assert_eq!(d.change(CHANGE).unwrap().change.state, State::Opening { requested: true });
+    let held = take(fixtures::advance(&mut d, &mut clock, TICK));
+    let State::Held { hold, .. } = &d.change(CHANGE).unwrap().change.state else { panic!("gather must hold") };
+    assert_eq!((hold.cause, hold.since), (Cause::Stalled, deadline));
+    assert_eq!(wait_report(&held, CHANGE), Some([].as_slice()));
+}
+
+fn outage_wait(phase: u32, since: Wall) -> WaitReport {
+    step_wait(phase, since, ReportedBound::None(Unbounded::Outage), &[wait_thing(code::THING_FORGE, 1)])
+}
+
+#[test]
+fn an_unreachable_repository_reports_its_gather_behind_the_outage() {
+    let mut d = started();
+    outputs(&mut d, Event::Change { row: opened(State::Opening { requested: true }) });
     fixtures::step_change(&mut d);
     let (call, _) = fixtures::next_call(&mut d);
-    let lost = fixtures::answer_once(&mut d, call, Err(Error::Unavailable));
     let mut clock = env();
+    let started = clock.wall;
+    fixtures::advance(&mut d, &mut clock, EARLIER);
+    clock.limits.client.read_attempts = 1;
+    let lost = take(fixtures::answer_at(&mut d, &clock, call, Err(Error::Unavailable)));
+    assert_eq!(wait_report(&lost, CHANGE), Some([outage_wait(code::CHANGE_OPENING, clock.wall)].as_slice()));
     fixtures::advance(&mut d, &mut clock, LIMITS.client.backoff);
-    let found = answer_gather(&mut d, &clock, Some(RunState::Running));
-    assert_eq!(wait_report(&lost, CHANGE), Some([].as_slice()));
+    let (retry, _) = fixtures::next_at(&mut d, &clock);
+    let recovered = take(fixtures::answer_at(&mut d, &clock, retry, Ok(Answer::Commit(HEAD))));
     assert_eq!(
-        wait_report(&found, CHANGE),
+        wait_report(&recovered, CHANGE),
         Some(
             [step_wait(
-                code::CHANGE_CHECKING,
-                clock.wall,
-                at(clock.wall, LIMITS.change_policy.stall, AtBound::Hold),
-                &[wait_thing(code::THING_PULL, PULL), wait_thing(code::THING_RUN, RUN)],
+                code::CHANGE_OPENING,
+                started,
+                at(started, LIMITS.change_policy.stall.saturating_add(LIMITS.client.backoff), AtBound::Hold),
+                &[wait_thing(code::THING_PULL, PULL)],
             )]
             .as_slice()
         )

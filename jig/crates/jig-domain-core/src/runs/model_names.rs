@@ -2,8 +2,8 @@
 use alloc::boxed::Box;
 use jig_domain_people as people;
 
-pub(crate) fn resolve(ask: &mut people::Ask, names: &[Box<[u8]>], models: &[crate::Model]) -> bool {
-    if !people::valid_model_context(ask, names) {
+pub(crate) fn resolve(intent: &mut people::PartyIntent, names: &[Box<[u8]>], models: &[crate::Model]) -> bool {
+    if !people::valid_model_context(intent, names) {
         return false;
     }
     let mut moved = [0_u64; 64];
@@ -21,6 +21,6 @@ pub(crate) fn resolve(ask: &mut people::Ask, names: &[Box<[u8]>], models: &[crat
             return false;
         }
     }
-    people::remap_models(ask, &moved);
+    people::remap_operation_models(&mut intent.ops, &moved);
     true
 }

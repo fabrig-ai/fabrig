@@ -132,7 +132,11 @@ fn ended_change(repository: Repository) -> forge::Stored {
     forge::Stored::Change(Box::new(forge::ChangeRow {
         settling: false,
         behind_wait: None,
+        opened_source: None,
         source: None,
+        source_head: None,
+        prepared_base: None,
+        goal_base_released: false,
         kept: None,
         copy_update: None,
         regate: None,
@@ -409,6 +413,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::PersonBrief { .. }
         | forge::Key::ProjectFacts { .. }
         | forge::Key::DotTemperRevision { .. }
+        | forge::Key::GoalPlan { .. }
         | forge::Key::Looked { .. }
         | forge::Key::Away { .. }
         | forge::Key::Decided { .. }
@@ -553,6 +558,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::PersonBrief(_)
         | forge::Stored::ProjectFacts(_)
         | forge::Stored::DotTemperRevision(_)
+        | forge::Stored::GoalPlan(_)
         | forge::Stored::Looked(_)
         | forge::Stored::Away(_)
         | forge::Stored::Decided(_)
@@ -604,12 +610,15 @@ fn remove(d: &mut Driver) {
             }
         })
         .expect("durable owner session");
-    d.send(engine::Event::Party(engine::PartyInput::Ask {
+    d.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(99)), sign_in, key: [99; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(99)),
-        sign_in,
-        key: [99; 16],
-        ask: people::Ask::RemoveProject { project: 1, grace: None },
+        kinds: Box::new([]),
     }));
 }
 

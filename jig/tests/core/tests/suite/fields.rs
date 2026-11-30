@@ -3,6 +3,7 @@ use jig_core_world::stories::offers::no_holder_fixture;
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_authority as authority;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -13,13 +14,23 @@ use skein_lib::{ReplyTo, Time, Token, Wall};
 fn a_chats_flags_and_last_activity_survive_a_cold_restart() {
     let mut world = World::new(Setup { seed: 171, ..Setup::default() });
     world.set_clock(Time::from_nanos(9_000_000_000), Wall::from_nanos(9_000_000_000));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(8001)),
+                sign_in: world.sign_in.expect("signed in"),
+                key: [1; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: 1,
+                words: b"heard at nine".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(8001)),
-        sign_in: world.sign_in.expect("signed in"),
-        key: [1; 16],
-        ask: people::Ask::Say { project: 1, task: 1, words: b"heard at nine".as_slice().into() },
-    })));
+    }));
     world.restart(171, false);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Live(1)))]
@@ -50,7 +61,19 @@ fn a_tasks_document_says_when_it_was_made() {
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     world.set_clock(Time::from_nanos(9_000_000_000), last_activity);
     let signed = world.sign_in.expect("signed-in caller");
-    ask_as(&mut world, signed, 2, people::Ask::Say { project: 1, task: 1, words: b"heard at nine".as_slice().into() });
+    ask_as(
+        &mut world,
+        signed,
+        2,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: 1,
+                words: b"heard at nine".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
+    );
     assert_task_times(&mut world, made, last_activity);
     world.restart(171, false);
     assert_task_times(&mut world, made, last_activity);
@@ -108,7 +131,15 @@ fn member_decides(world: &mut World, owner: u64, key: u8, decides: authority::Pr
         requests: authority::Requests::ALL.0,
         decides: decides.0,
     };
-    ask_as(world, owner, key, people::Ask::ChangePolicy { project: PROJECT, change: people::PolicyChange::Role(role) });
+    ask_as(
+        world,
+        owner,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::ChangePolicy { change: people::PolicyChange::Role(role) },
+        ),
+    );
     assert_eq!(
         world.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::PolicyChanged { project: PROJECT }))
@@ -131,7 +162,7 @@ fn a_party_refused_a_root_is_made_once_their_role_holds_it() {
     start_member_chat(&mut world, member, 11);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NoEscalationHolder)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NoEscalationHolder)))
     );
     member_decides(&mut world, owner, 12, authority::Proposals(16));
     start_member_chat(&mut world, member, 13);
@@ -176,15 +207,16 @@ fn propose_member_batch(world: &mut World) -> u64 {
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),
     };
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(ACTION)),
-        key: world.call_key(COMPLETION),
-        action: core::NamedAction::ProposeBatch {
-            batch: Box::new([delegate]),
+    world.send(world.run_act(
+        world.call_key(COMPLETION),
+        ReplyTo::new(Token::new(ACTION)),
+        ops::Op::Propose {
+            proposed: ops::Proposed::Batch(ops::Batch::Tasks(Box::new([delegate]))),
             reason: b"make this yours".as_slice().into(),
             as_holder: true,
         },
-    }));
+        None,
+    ));
     let core::CallPart::Proposed { proposal, .. } = &world.answers.last().expect("proposal answer").2 else {
         panic!("batch proposed: {:?}", world.answers)
     };
@@ -217,7 +249,7 @@ fn accepting_a_chats_batch_as_ones_own_is_refused_while_nobody_holds_it() {
     world.decide_proposal(proposal, true, 24);
     assert_eq!(
         world.people_answers.last(),
-        Some(&people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NoEscalationHolder)))
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NoEscalationHolder)))
     );
     assert_eq!(live_task_count(&world), tasks_before);
 }

@@ -1,6 +1,7 @@
 //! Typed host-tool vocabulary (temper/docs/design/domain/routing.md, 2).
 use alloc::boxed::Box;
 use jig_domain_core::{Delegate, RunPolicy};
+pub use jig_domain_people::{EscalationDecision, ProposalDecision};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_forge as forge;
 
@@ -137,7 +138,7 @@ pub enum Tool {
     Decide {
         proposer: u64,
         proposal: u64,
-        decision: ProposalChoice,
+        decision: ProposalDecision,
     },
     /// Withdraw this task's still-pending proposal.
     Withdraw {
@@ -147,7 +148,7 @@ pub enum Tool {
     DecideEscalation {
         task: u64,
         revision: u64,
-        decision: EscalationChoice,
+        decision: EscalationDecision,
     },
     /// Expand a goal in the run's words into one ordinary named delegation.
     Goal {
@@ -393,22 +394,6 @@ pub enum ProposedAction {
     Amend { task: u64, revision: u64, amendment: tasks::Amendment },
     Widen { task: u64, authority: tasks::Authority },
     Release { task: u64, hold: u64, revision: u64 },
-}
-
-/// A task holder's answer to one proposal.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum ProposalChoice {
-    Accept,
-    Reject { reason: Box<[u8]> },
-    Pass,
-}
-
-/// A task ancestor's decision on one held descendant.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub enum EscalationChoice {
-    Release,
-    Reject { reason: Box<[u8]> },
-    Pass,
 }
 
 /// The sendable portion of the task inbox vocabulary.

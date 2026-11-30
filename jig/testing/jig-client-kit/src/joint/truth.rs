@@ -217,11 +217,14 @@ mod tests {
         root::Record::Core(core::Record::People(jig_domain_people::Stored::Answer {
             models: Box::new([]),
             key: jig_domain_people::RequestKey { person: party, key: [9; 16] },
-            ask: Box::new(jig_domain_people::Ask::Say {
-                project: 1,
-                task: 7,
-                words: b"whole".to_vec().into_boxed_slice(),
-            }),
+            intent: Box::new(jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                jig_domain_people::operations::Op::Message {
+                    task: 7,
+                    words: b"whole".to_vec().into_boxed_slice(),
+                    kind: jig_domain_people::operations::MessageKind::Words,
+                },
+            )),
             outcome: jig_domain_people::Outcome::Said { task: 7, message: 4 },
             at: Wall::from_nanos(0),
         }))

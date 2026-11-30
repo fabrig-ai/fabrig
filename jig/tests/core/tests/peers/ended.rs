@@ -45,19 +45,24 @@ fn a_second_authenticated_decider_reads_the_first_task_proposal_choice_and_clock
     tasks.sort_unstable();
     tasks.dedup();
     assert_eq!(tasks.len(), 2, "only the proposing chat and its accepted goal");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(81_001)),
+                sign_in: owner_sign_in,
+                key: [82; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(original.project),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: original.proposer,
+                proposal: original.proposal,
+                decision: people::ProposalDecision::Reject { reason: b"second choice".as_slice().into() },
+                running: None,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(81_001)),
-        sign_in: owner_sign_in,
-        key: [82; 16],
-        ask: people::Ask::DecideProposal {
-            project: original.project,
-            proposer: original.proposer,
-            proposal: original.proposal,
-            decision: people::ProposalDecision::Reject { reason: b"second choice".as_slice().into() },
-            running: None,
-        },
-    })));
+    }));
     assert_eq!(
         world
             .store

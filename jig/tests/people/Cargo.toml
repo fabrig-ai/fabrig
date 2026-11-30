@@ -15,6 +15,7 @@ doctest = false
 jig-people-kit.workspace = true
 skein-lib.workspace = true
 skein-world.workspace = true
+jig-domain-contract.workspace = true
 jig-domain-people.workspace = true
 
 [dev-dependencies]

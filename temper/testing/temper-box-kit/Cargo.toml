@@ -12,6 +12,7 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+temper-docs.workspace = true
 temper-config-shell.workspace = true
 rustix.workspace = true
 temper-engine-shell.workspace = true
@@ -20,6 +21,7 @@ skein-json.workspace = true
 temper-worker-service.workspace = true
 temper-engine-service-vocabulary.workspace = true
 temper-engine-service.workspace = true
+temper-engine-service-stock.workspace = true
 temper-client-journeys-tool.workspace = true
 temper-client-protocol-wire.workspace = true
 jig-protocol-worker-wire.workspace = true

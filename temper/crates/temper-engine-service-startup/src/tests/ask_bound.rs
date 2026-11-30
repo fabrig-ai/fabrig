@@ -95,7 +95,11 @@ fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
     driver.sign_in();
     driver.settle();
     let mut ask = driver.chat_ask(PROJECT, FIRST_WORDS);
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     let member = batch.first_mut().expect("one chat");
     member.executor = people::TaskExecutor::Agent { charter };
     let jig_domain_tasks::Contract::Report { words } = template.contract else { panic!("chat report") };
@@ -104,12 +108,23 @@ fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
     member.flags.conversation = template.flags.conversation;
     member.flags.listed = template.flags.listed;
     member.label = template.label;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::default(),
-        reply_to: ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let assignment = driver.last_assignment();

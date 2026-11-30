@@ -57,12 +57,19 @@ fn a_person_stops_a_smith_run_and_releases_the_chat() {
     let mut world = world::chat(b"@waiting", Job::Waiting);
     let task = world.assignment.task;
     let attempt = world.assignment.attempt;
-    world.root.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(980)),
+                sign_in: world.root.session(),
+                key: [80; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task, reason: Box::from(b"Parking the task".as_slice()) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(980)),
-        sign_in: world.root.session(),
-        key: [80; 16],
-        ask: people::Ask::Stop { project: 1, task, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     world.root.settle();
     assert!(world.root.delivered.iter().any(|item| matches!(item,
@@ -72,12 +79,19 @@ fn a_person_stops_a_smith_run_and_releases_the_chat() {
     world.run();
     assert!(matches!(world.agent.answer(), run::Answer::Failed { failure: run::RunFailure::Cancelled, .. }));
     let revision = world.root.task(task).expect("held chat").revisions.hold;
-    world.root.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.root.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(981)),
+                sign_in: world.root.session(),
+                key: [81; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task, revision, again: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(981)),
-        sign_in: world.root.session(),
-        key: [81; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
     world.root.settle();
     assert!(world.root.delivered.iter().any(|item| matches!(item,

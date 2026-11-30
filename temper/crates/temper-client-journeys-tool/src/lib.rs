@@ -31,6 +31,7 @@ pub mod testing {
 pub mod journey_walk;
 pub use temper_client_walk_lines::{line, named, print};
 pub mod recipe;
+pub mod repository;
 pub mod tui;
 mod tui_driver;
 /// Where the TUI journeys live (temper/docs/design/client/tui/journeys.md, 6.1).

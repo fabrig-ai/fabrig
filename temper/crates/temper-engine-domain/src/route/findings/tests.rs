@@ -216,25 +216,34 @@ fn name_own_charter(domain: &mut Domain, env: &Env<Limits>, name: &[u8], key: u8
     charter.name = Some(name.into());
     let against = domain.engine.core().current.newest();
     assert_eq!(
-        crate::tests::room_checks::settled(
-            domain,
-            env,
-            crate::PartyInput::ChangeSettings {
-                reply_to: ReplyTo::new(Token::new(1)),
-                sign_in: 1,
-                key: [key; 16],
-                digest: [key; 32],
+        crate::tests::room_checks::settled(domain, env, {
+            let change = Box::new(s::Change {
+                against,
+                items: Box::new([s::Item {
+                    setting: s::Setting::Charter(33),
+                    edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),
+                }]),
+                running: s::Running::Stays,
+            });
+            crate::PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(1)),
+                        sign_in: 1,
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [key; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
                 kinds: Box::default(),
-                change: Box::new(s::Change {
-                    against,
-                    items: Box::new([s::Item {
-                        setting: s::Setting::Charter(33),
-                        edit: s::Edit::Set(s::Value::Charter(Box::new(charter)))
-                    }]),
-                    running: s::Running::Stays,
-                }),
             }
-        ),
+        }),
         Reply::Outcome(Outcome::SettingsChanged { revision: against.checked_add(1).unwrap() })
     );
 }

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Pre-merge: from the job directory, take pre-merge <request.json> before git merges.
+# Exit 0 gives the three replayed trees, 3 gives none, anything else signals a hook failure.
+# temper/docs/design/protocol/hooks.md, 2; temper/docs/design/protocol/tooling.md, 4.3.
+set -eu
+exec python3 -I -B "$(dirname "$0")/../../tools/citations/replay.py" "$@"

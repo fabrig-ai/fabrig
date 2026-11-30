@@ -1,6 +1,7 @@
 //! Scenario actions at outside boundaries; no action reads engine state.
 use crate::{Config, Testing};
 use jig_conformance::Harness;
+use jig_domain_contract::ops;
 use jig_fake_parties::{Act, Ask, Task};
 use skein_lib::{ReplyTo, Time, Token, Wall};
 
@@ -28,6 +29,22 @@ pub fn effect(world: &mut World, completion: u32) {
     });
 }
 
+pub(crate) fn run_act(
+    world: &World,
+    key: jig_domain_core::CallKey,
+    to: ReplyTo,
+    op: ops::Op,
+    carrying: Option<jig_domain_core::Carrying>,
+) -> jig_test_domain::Event {
+    use jig_domain_core as core;
+    use jig_domain_tasks as tasks;
+    let row = &world.store.rows[&jig_test_domain::Key::Core(core::Key::Tasks(tasks::Key::Live(key.task)))];
+    let jig_test_domain::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = row else {
+        panic!("live run's task")
+    };
+    jig_test_domain::Event::Core(core::Event::run_act(key, to, row.project, op, carrying))
+}
+
 /// The same party repeats its last request with the same durable request key.
 pub fn duplicate(world: &mut World) {
     world.peers.peers.parties[0].extend(Box::new([Act::Twice]));
@@ -46,7 +63,7 @@ pub fn host_fault(world: &mut World, index: usize, fault: jig_fake_workers::Faul
     let now = Time::from_nanos(world.clock().now);
     let peers = &mut world.peers.peers;
     let reports = peers.workers[index].fault(fault, now);
-    let events: Vec<_> = reports.into_iter().map(|report| peers.worker_event(report)).collect();
+    let events: Vec<_> = reports.into_iter().map(|report| peers.worker_event(&world.store, report)).collect();
     for event in events {
         world.send(event);
     }
@@ -69,67 +86,75 @@ pub(crate) fn prepare_racing_decisions(world: &mut World) {
     };
     authority.budget.spend = 10;
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(jig_test_domain::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(8001)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: b"race target".as_slice().into(),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(8001)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: b"race target".as_slice().into(),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
 }
 pub(crate) fn run_racing_amendment(world: &mut World) {
     use jig_domain_core as core;
     use jig_domain_tasks as tasks;
     let (task, attempt) = world.peers.assignments[0];
-    world.send(jig_test_domain::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(8002)),
-        key: core::CallKey { task, attempt, completion: 2, position: 0 },
-        action: core::NamedAction::Amend {
-            keep_parameters: false,
-            target: world.peers.children[0],
+    world.send(crate::actions::run_act(
+        world,
+        core::CallKey { task, attempt, completion: 2, position: 0 },
+        ReplyTo::new(Token::new(8002)),
+        ops::Op::Amend {
+            task: world.peers.children[0],
             revision: 0,
-            amendment: tasks::Amendment {
-                tracked: None,
-                addressed: None,
-                release: None,
-                instructions: None,
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: b"run evidence".as_slice().into(),
-                spec: Some(tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"run choice".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
+            change: ops::Amending::Tasks {
+                amendment: Box::new(tasks::Amendment {
+                    tracked: None,
+                    addressed: None,
+                    release: None,
+                    instructions: None,
+                    wake: None,
+                    dependencies: None,
+                    authority: None,
+                    llm: None,
+                    reason: b"run evidence".as_slice().into(),
+                    spec: Some(tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"run choice".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    }),
                 }),
+                keep_parameters: false,
             },
         },
-    }));
+        None,
+    ));
 }
 pub(crate) fn check_racing_decisions(world: &World) -> Result<(), jig_conformance::referee::Violation> {
     use jig_domain_core as core;

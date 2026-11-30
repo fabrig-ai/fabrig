@@ -5,6 +5,7 @@ mod fixtures;
 mod invocation;
 mod output;
 mod paging;
+mod pre_merge;
 mod program;
 mod sequence;
 mod snapshot;

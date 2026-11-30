@@ -64,6 +64,29 @@ fn workspace_reuse_reads_nonempty_values_from_the_given_environment() {
     }
 }
 
+#[test]
+fn arguments_and_environment_documents_are_the_worker_table() {
+    use crate::WORKER;
+
+    let write = temper_test_env::rewrite();
+    let directory = skein_scratch::paths::package().join("reference");
+    for (name, rendered) in [
+        ("temper-worker-args.md", WORKER.arguments_document()),
+        ("temper-worker-env.md", WORKER.environment_document(&[&WORKER])),
+    ] {
+        let path = directory.join(name);
+        if write {
+            std::fs::write(path, rendered).expect("write table document");
+        } else {
+            assert_eq!(
+                std::fs::read_to_string(path).expect("table document"),
+                rendered,
+                "{name}: regenerate with SKEIN_CODEGEN_WRITE=1 and this test"
+            );
+        }
+    }
+}
+
 mod pin;
 
 mod figures;

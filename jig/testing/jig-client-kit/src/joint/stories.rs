@@ -143,6 +143,17 @@ mod fault_stories;
 mod job_stories;
 mod referee_stories;
 
+fn is_party_act(event: &str, operation: &str) -> bool {
+    event.starts_with("input Core(Act { act: Act { by: Party {")
+        && event.split_once(", ops: List { items: [").is_some_and(|(_, ops)| ops.starts_with(operation))
+}
+
+fn party_act_key(event: &str) -> &str {
+    let (_, tail) = event.split_once("key: [").expect("party act's request key");
+    let (key, _) = tail.split_once(']').expect("closing bracket of the party act's key");
+    key
+}
+
 fn completion() -> jig_domain_fleet::Activity {
     jig_domain_fleet::Activity::Long { operation: Operation::Completion, span: Duration::from_secs(1) }
 }

@@ -350,8 +350,9 @@ schema's name, for:
   already the job's generator. A conflicted maps file is a conflicted
   source, left with the generated module for the resolution
   (`temper/docs/design/draft/archive/codec-shape.md`, 6.2).
-- **The list's check:** `fabrig-boundary`'s `merge_codecs` reproduces a
-  row whose last input is a maps file through `translate`.
+- **The list's check:** `merge_codecs::the_merge_list_reproduces_every_generated_codec`
+  (`tests/boundary/tests/repository/merge_codecs.rs`) reproduces a row whose
+  last input is a maps file through `translate`.
 
 ## 8. Tests
 

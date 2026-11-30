@@ -135,16 +135,27 @@ pub fn watch_room_chat(front: &mut Joint) -> u64 {
     let driver = &mut front.engine;
     driver.sign_in();
     driver.settle();
-    let jig_domain_people::Ask::Create { project, mut batch } = driver.chat_ask(CHAT_PROJECT, b"A long chat") else {
+    let intent = driver.chat_ask(CHAT_PROJECT, b"A long chat");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("chat creation fixture");
     };
     batch[0].authority.delegation.tasks = WATCH_ROOM_DELEGATES;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(CHAT_REPLY),
+                sign_in: driver.session(),
+                key: CHAT_KEY,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(CHAT_REPLY),
-        sign_in: driver.session(),
-        key: CHAT_KEY,
-        ask: jig_domain_people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let parent = driver.last_assignment();
@@ -519,12 +530,23 @@ pub fn held_chat(front: &mut Joint) -> u64 {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = temper_engine_domain_world::walking::chat(1, b"Held chat");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(1001)),
+                    sign_in: driver.session(),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(1001)),
-        sign_in: driver.session(),
-        key: [31; 16],
-        ask: temper_engine_domain_world::walking::chat(1, b"Held chat"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let first = driver.last_assignment();
@@ -757,12 +779,23 @@ fn commit_project_question(front: &mut Joint, project: u32, words: &[u8], agree:
     key[0] += u8::try_from(offset).expect("fixture project key");
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(project, b"Question chat");
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(QUESTION_CHAT_REPLY.raw() + offset)),
+                    sign_in: driver.session(),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(Token::new(QUESTION_CHAT_REPLY.raw() + offset)),
-        sign_in: driver.session(),
-        key,
-        ask: driver.chat_ask(project, b"Question chat"),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let parent = driver.last_assignment();
@@ -848,12 +881,23 @@ pub fn chat(front: &mut Joint, words: &[u8]) -> u64 {
     let driver = &mut front.engine;
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = driver.chat_ask(CHAT_PROJECT, words);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(CHAT_REPLY),
+                    sign_in: driver.session(),
+                    key: CHAT_KEY,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(CHAT_REPLY),
-        sign_in: driver.session(),
-        key: CHAT_KEY,
-        ask: driver.chat_ask(CHAT_PROJECT, words),
+        kinds: Box::new([]),
     }));
     driver.settle();
     driver.last_assignment().task
@@ -883,12 +927,19 @@ fn cancel_chat(front: &mut Joint, task: u64, reason: &[u8]) {
     key[..8].copy_from_slice(&task.to_be_bytes());
     front.engine.sign_in();
     front.engine.settle();
-    front.engine.send(engine::Event::Party(engine::PartyInput::Ask {
+    front.engine.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(CANCEL_REPLY),
+                sign_in: front.engine.session(),
+                key,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(CHAT_PROJECT),
+            jig_domain_contract::ops::Op::Cancel { task, reason: reason.into(), grace: None },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(CANCEL_REPLY),
-        sign_in: front.engine.session(),
-        key,
-        ask: jig_domain_people::Ask::Cancel { project: CHAT_PROJECT, task, reason: reason.into(), grace: None },
+        kinds: Box::new([]),
     }));
     front.engine.settle();
 }
@@ -1130,6 +1181,8 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
                 | reads::Answer::Tasks(_)
                 | reads::Answer::Waits(_)
                 | reads::Answer::Page(_)
+                | reads::Answer::RelatedTaskText(_)
+                | reads::Answer::Recalled { .. }
                 | reads::Answer::None(_) => None,
             }
         })
@@ -1222,7 +1275,9 @@ fn make_goal_named(
     if procedure {
         adopt_goal_repository(driver);
     }
-    let jig_domain_people::Ask::Create { mut batch, .. } = driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF) else {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF).ops.into_boxed().into_iter().next()
+    else {
         panic!("create fixture");
     };
     if let Some(budget) = budget {
@@ -1273,12 +1328,19 @@ fn make_goal_named(
             })
             .expect("goal owner's sign-in")
     };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(GOAL_REPLY),
+                sign_in: session,
+                key,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(GOAL_PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(GOAL_REPLY),
-        sign_in: session,
-        key,
-        ask: jig_domain_people::Ask::Create { project: GOAL_PROJECT, batch },
+        kinds: Box::new([]),
     }));
     driver.settle();
     let mut reply = None;
@@ -1367,7 +1429,9 @@ fn constrained_change(
     review: bool,
 ) -> u64 {
     let driver = &mut front.engine;
-    let jig_domain_people::Ask::Create { mut batch, .. } = driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF) else {
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        driver.chat_ask(GOAL_PROJECT, GOAL_BRIEF).ops.into_boxed().into_iter().next()
+    else {
         panic!("create fixture");
     };
     if let Some(tasks) = tasks {
@@ -1396,12 +1460,19 @@ fn constrained_change(
     ]);
     batch[0].executor = jig_domain_people::TaskExecutor::Procedure { connector, code: FORGE_PROCEDURE };
     batch[0].contract = jig_domain_people::Contract::Change { connector, kind: FORGE_CHANGE, words: REPORT_BYTES };
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(GOAL_REPLY),
+                sign_in: driver.session(),
+                key: GOAL_KEY,
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(GOAL_PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(GOAL_REPLY),
-        sign_in: driver.session(),
-        key: GOAL_KEY,
-        ask: jig_domain_people::Ask::Create { project: GOAL_PROJECT, batch },
+        kinds: Box::new([]),
     }));
     // Commit creation, leaving subsequent procedure work visible to the caller.
     for _ in 0..200 {
@@ -2021,18 +2092,24 @@ pub(crate) fn asking_member(driver: &mut Driver) -> u64 {
             }
         })
         .expect("second person signed in");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(2002)),
+                sign_in: session,
+                key: [201; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: member, role: people::Role::Member },
+                    people::Holding { person: owner, role: people::Role::Owner },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(2002)),
-        sign_in: session,
-        key: [201; 16],
-        ask: people::Ask::SetRoles {
-            project: 1,
-            holdings: Box::new([
-                people::Holding { person: member, role: people::Role::Member },
-                people::Holding { person: owner, role: people::Role::Owner },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(
@@ -2231,19 +2308,29 @@ pub fn long_messages(front: &mut Joint, task: u64, first: u8, messages: &[&[u8]]
 }
 
 fn send_long_message(driver: &mut Driver, task: u64, number: u8, words: &[u8]) -> skein_lib::ReplyTo {
-    use jig_domain_people::Ask;
     let token = Token::new(9000 + u64::from(number));
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(token),
+                sign_in: driver.session(),
+                key: {
+                    let mut key = [77; 16];
+                    key[0] = number;
+                    key[1..9].copy_from_slice(&task.to_le_bytes());
+                    key
+                },
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: words.into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(token),
-        sign_in: driver.session(),
-        key: {
-            let mut key = [77; 16];
-            key[0] = number;
-            key[1..9].copy_from_slice(&task.to_le_bytes());
-            key
-        },
-        ask: Ask::Say { project: 1, task, words: words.into() },
+        kinds: Box::new([]),
     }));
     skein_lib::ReplyTo::new(token)
 }
@@ -2255,7 +2342,11 @@ pub fn long_messages_task(front: &mut Joint, agent: bool, number: u8) -> u64 {
     driver.sign_in();
     driver.settle();
     let mut ask = driver.chat_ask(1, b"Read long messages");
-    let jig_domain_people::Ask::Create { batch, .. } = &mut ask else { panic!("create") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("create")
+    };
     batch[0].budget = jig_domain_people::Budget::Named;
     batch[0].authority.spend = READING_TASK_SPEND;
     if agent {
@@ -2264,12 +2355,23 @@ pub fn long_messages_task(front: &mut Joint, agent: bool, number: u8) -> u64 {
     let token = Token::new(CHAT_REPLY.raw() + u64::from(number));
     let mut key = CHAT_KEY;
     key[0] = number;
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(token),
+                    sign_in: driver.session(),
+                    key,
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(token),
-        sign_in: driver.session(),
-        key,
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
     let reply_to = skein_lib::ReplyTo::new(token);

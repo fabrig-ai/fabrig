@@ -192,11 +192,10 @@ fn rejected_escalations_link_deciders_in_their_own_family() {
 fn answer(outcome: people::Outcome) -> people::Stored {
     people::Stored::Answer {
         key: people::RequestKey { person: 1, key: [1; 16] },
-        ask: Box::new(people::Ask::Application {
-            scope: people::ApplicationScope::Deployment,
-            connector: 1,
-            digest: [0; 32],
-        }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            people::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::Application { connector: 1, digest: [0; 32] },
+        )),
         models: Box::new([]),
         outcome,
         at: Wall::EPOCH,

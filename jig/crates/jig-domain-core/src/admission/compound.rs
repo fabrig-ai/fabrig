@@ -1,6 +1,7 @@
 //! One party key, with policy and task admission interleaved in operation order.
 use crate::{Core, Counters, Event, Family, Limits, PersonTaskRoute, fresh, routing::Work};
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{Amending, MessageKind, Op};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
@@ -13,13 +14,7 @@ pub(crate) struct PartyTask {
     pub task: u64,
 }
 use crate::routing::party::dispatch::Party;
-pub(crate) fn route(
-    core: &mut Core,
-    env: &Env<Limits>,
-    work: &mut Queue<Work>,
-    route: Party,
-    inputs: List<people::Operation>,
-) {
+pub(crate) fn route(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, route: Party, inputs: List<Op>) {
     let context = tasks::CompoundContext {
         by: tasks::Party::Person(route.person),
         project: route.project,
@@ -35,35 +30,34 @@ pub(crate) fn route(
         let at = u32::try_from(at).expect("bounded operation count");
         let mut operation = match check(core, env, route, &admission, input) {
             Ok(operation) => operation,
-            Err(why) => return refused(work, route.request, at, people::Outcome::Refused(why)),
+            Err(why) => return decided(work, route.request, people::Outcome::refused_at(Some(at), why)),
         };
         if !projection_room(core, &operations, &operation, env.limits.tasks.tasks) {
-            return refused(
+            return decided(
                 work,
                 route.request,
-                at,
-                people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::Goals }),
+                people::Outcome::refused_at(Some(at), people::Refusal::Limit { which: people::LimitKind::Goals }),
             );
         }
         match issue(&mut core.counters, &mut operation) {
             Ok(message) if first_message == 0 => first_message = message,
             Ok(_) => {}
-            Err(why) => return refused(work, route.request, at, people::Outcome::Refused(why)),
+            Err(why) => return decided(work, route.request, people::Outcome::refused_at(Some(at), why)),
         }
         if let tasks::Operation::Amend(amendment) = &operation
             && amendment.funder.is_some()
             && let Err(why) = admission.opening_pool(context)
         {
             let problem = tasks::Problem::new(Some(amendment.task), why);
-            let outcome = crate::routing::refusals::person_problem_refusal(core, problem);
-            return refused(work, route.request, at, outcome);
+            let outcome = crate::routing::refusals::compound_problem_refusal(core, problem, at);
+            return decided(work, route.request, outcome);
         }
         if let Err(problem) = admission.check(&child_env, context, operation.clone()) {
             if let Some(capacity) = problem.capacity {
                 core.tasks.remember_capacity(env.wall, capacity);
             }
-            let outcome = crate::routing::refusals::person_problem_refusal(core, *problem);
-            return refused(work, route.request, at, outcome);
+            let outcome = crate::routing::refusals::compound_problem_refusal(core, *problem, at);
+            return decided(work, route.request, outcome);
         }
         operations.push(operation).expect("same operation count");
     }
@@ -94,12 +88,7 @@ pub(crate) fn route(
     })));
 }
 
-pub(crate) fn refused(work: &mut Queue<Work>, request: Token, at: u32, outcome: people::Outcome) {
-    let outcome = if let people::Outcome::Refused(why) = outcome {
-        people::Outcome::CompoundRefused { at, why }
-    } else {
-        outcome
-    };
+fn decided(work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
     work.push(Work::Event(Event::People(people::Event::Decided { request, outcome })));
 }
 
@@ -109,15 +98,58 @@ fn check(
     env: &Env<Limits>,
     route: Party,
     admission: &tasks::CompoundAdmission<'_>,
-    operation: people::Operation,
+    operation: Op,
 ) -> Result<tasks::Operation, people::Refusal> {
     let (task, act) = match &operation {
-        people::Operation::Cancel { task, .. } => (*task, crate::acts::Act::Cancel),
-        people::Operation::Stop { task, .. } => (*task, crate::acts::Act::Stop),
-        people::Operation::Release { task, .. } => (*task, crate::acts::Act::Release),
-        people::Operation::Move { task, .. } => (*task, crate::acts::Act::Move),
-        people::Operation::Amend { task, .. } => (*task, crate::acts::Act::Amend),
-        people::Operation::Message { task, .. } => (*task, crate::acts::Act::Message),
+        Op::Cancel { task, .. } => (*task, crate::acts::Act::Cancel),
+        Op::Stop { task, .. } => (*task, crate::acts::Act::Stop),
+        Op::Release { task, .. } => (*task, crate::acts::Act::Release),
+        Op::Move { task, .. } => (*task, crate::acts::Act::Move),
+        Op::Amend { task, .. } => (*task, crate::acts::Act::Amend),
+        Op::Message { task, .. } => (*task, crate::acts::Act::Message),
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Measure { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => return Err(people::Refusal::Limit { which: people::LimitKind::Operations }),
     };
     let row = admission.task(task).ok_or(people::Refusal::Unknown)?;
     if row.project != route.project {
@@ -125,7 +157,7 @@ fn check(
     }
     crate::acts::role(core, route.project, route.role, act)?;
     match operation {
-        people::Operation::Cancel { reason, grace, .. } => {
+        Op::Cancel { reason, grace, .. } => {
             core.control_admit(
                 route.task(task),
                 crate::routing::party::dispatch::Control::Cancel { reason_len: 0, grace },
@@ -141,7 +173,7 @@ fn check(
             let message = if grace.is_some() { Some(0) } else { None };
             Ok(tasks::Operation::Cancel(tasks::Cancel { task, reason, grace, message }))
         }
-        people::Operation::Stop { reason, .. } => {
+        Op::Stop { reason, .. } => {
             core.control_admit(
                 route.task(task),
                 crate::routing::party::dispatch::Control::Stop,
@@ -151,7 +183,7 @@ fn check(
             crate::acts::mutable_phase(&row.phase)?;
             Ok(tasks::Operation::Stop { task, hold: 0, reason })
         }
-        people::Operation::Release { revision, again, .. } => {
+        Op::Release { revision, again, .. } => {
             core.control_admit(
                 route.task(task),
                 crate::routing::party::dispatch::Control::Release { again },
@@ -170,11 +202,11 @@ fn check(
             let message = if again == Some(false) { Some(0) } else { None };
             Ok(tasks::Operation::Release(tasks::Release { task, again, message }))
         }
-        people::Operation::Move { reason, .. } => {
+        Op::Move { reason, .. } => {
             core.move_admit(route.task(task), env.limits.tasks.tree_tasks, env.limits.tasks.depth, admission)?;
             Ok(tasks::Operation::Move(tasks::Move { task, reason }))
         }
-        people::Operation::Amend { revision, amendment, release, .. } => {
+        Op::Amend { revision, change: Amending::People { amendment, release }, .. } => {
             crate::acts::bounds::amend_preflight_in(core, &env.limits, route.person, task, route.role, admission)?;
             crate::acts::mutable_phase(&row.phase)?;
             let mut amendment = super::amendments::translate(*amendment, row.authority.models, &env.limits.tasks)
@@ -215,14 +247,14 @@ fn check(
                 amendment: Box::new(amendment),
             }))
         }
-        people::Operation::Message { words, .. } => {
+        Op::Message { kind: MessageKind::Words, words, .. } => {
             crate::acts::write_in(core, &env.limits, route.person, task, admission)?;
             Ok(tasks::Operation::Message(tasks::Message {
                 task,
                 word: tasks::Word {
                     number: 0,
                     from: tasks::Party::Person(route.person),
-                    kind: tasks::MessageKind::Words,
+                    kind: MessageKind::Words,
                     words,
                     at: env.wall,
                     hits: 1,
@@ -230,6 +262,51 @@ fn check(
                 },
             }))
         }
+        Op::Amend { change: Amending::Tasks { .. }, .. }
+        | Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Message { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Measure { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::MakeProject { .. }
+        | Op::Rename { .. }
+        | Op::RemoveProject { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::Adopt { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::AddKey { .. }
+        | Op::RemoveAccount { .. }
+        | Op::Close { .. }
+        | Op::Application { .. } => Err(people::Refusal::Limit { which: people::LimitKind::Operations }),
     }
 }
 

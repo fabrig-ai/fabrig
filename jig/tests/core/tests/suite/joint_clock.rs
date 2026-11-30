@@ -239,8 +239,10 @@ fn joint_scheduler_resamples_the_effect_wall_after_correction_and_consumes_the_r
 
 fn read(world: &mut World, number: u64, value: core::reads::Read) {
     world.send(root::Event::Core(core::Event::Read {
-        reply: ReplyTo::new(Token::new(number)),
-        sign_in: world.sign_in.expect("signed in"),
+        reader: core::reads::Reader::Party {
+            reply: ReplyTo::new(Token::new(number)),
+            sign_in: world.sign_in.expect("signed in"),
+        },
         read: value,
     }));
 }

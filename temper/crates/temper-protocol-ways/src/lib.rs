@@ -15,6 +15,7 @@ mod way_names;
 mod way_reaches;
 mod way_recipe;
 mod way_record;
+mod way_share;
 mod way_stock;
 mod way_toml;
 mod way_types;
@@ -30,9 +31,10 @@ pub use way_reaches::{read_classes, write_classes};
 pub use way_record::{read_change, read_landing, write_change, write_landing};
 pub use way_stock::{STOCK_LAND, stock_chat, stock_defaults, stock_ways};
 pub use way_types::{
-    AgentCharter, Approval, CharterScope, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet, Defaults, Edge,
-    Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer, Questions,
-    Recipe, ResolvedLanding, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm, WayModel, WayRule, WaysToml,
+    AgentCharter, Approval, CharterScope, Combine, Command, ComposedPart, ContractKind, DefaultRule, DefaultSet,
+    Defaults, Edge, Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing, Name, Producer,
+    Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange, WayGate, WayLlm, WayModel,
+    WayRule, WaysToml,
 };
 pub use ways::{read_way, read_ways_toml};
 

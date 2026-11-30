@@ -52,6 +52,7 @@ fn branch_head_records_respect_capacity_and_refuse_only_new_names() {
                             writer: None,
                             drift: None,
                             beside: None,
+                            dot_goal: crate::DotGoal::Unrecorded,
                             design_writers: Box::new([]),
                         },
                     )
@@ -226,6 +227,7 @@ fn branch_heads_free_exactly_the_unneeded_subset() {
                                     writer: None,
                                     drift: None,
                                     beside: None,
+                                    dot_goal: crate::DotGoal::Unrecorded,
                                     design_writers: Box::new([]),
                                 },
                             )
@@ -632,7 +634,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
         let mut rng = Rng::new(seed);
         let mut d = adopted_domain();
         let mut row = opening_row();
-        row.source =
+        row.opened_source =
             Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: Some(HEAD), finish: None });
         row.change = c::hold_copy(row.change, HOLDER, HEAD, b"Checks failed", env.wall).change;
         let tag = crate::tag(row.repository.forge, row.repository.repository);

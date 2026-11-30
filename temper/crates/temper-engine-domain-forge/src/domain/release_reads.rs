@@ -1,8 +1,8 @@
 //! A closing task's cleanup read bound (temper/docs/design/domain/forge/waits.md, 8–10).
-use super::{Domain, Env, Limits, List, Name, Queue, Request, goal_branch, release_failure};
+use super::{Domain, Env, Limits, List, Name, Queue, Request, goal_branch, outage, release_failure};
 use alloc::boxed::Box;
 use skein_forge::api::Error;
-use skein_lib::{Wall, bytes};
+use skein_lib::{Duration, Wall, bytes};
 
 #[derive(Debug, Hash)]
 pub(super) struct Clock {
@@ -63,11 +63,31 @@ fn can_fail(d: &Domain, task: u64) -> bool {
     false
 }
 
+fn bound(d: &Domain, task: u64, clock: &Clock, figure: Duration) -> Option<Wall> {
+    if !can_fail(d, task) {
+        return None;
+    }
+    match clock.on.as_ref()? {
+        Read::Fresh => {
+            // Each repository whose facts are still missing gets its own forge's gap.
+            let mut latest = None;
+            for repository in d.release_waits.get(&task)? {
+                if !super::repository_fresh(d, *repository) {
+                    let at = outage::wall_bound(d, repository.forge, clock.since, figure)?;
+                    latest = latest.max(Some(at));
+                }
+            }
+            latest
+        }
+        Read::Writer => outage::wall_bound(d, pending_writer(d, task)?.name.forge, clock.since, figure),
+        Read::Making(name) => outage::wall_bound(d, name.forge, clock.since, figure),
+    }
+}
+
 pub(super) fn deadline(d: &Domain) -> Option<Wall> {
     let mut earliest: Option<Wall> = None;
     for (task, clock) in &d.release_reads {
-        if clock.on.is_some() && can_fail(d, *task) {
-            let at = crate::waits::step_bound(clock.since, d.landing.limits.waits.step);
+        if let Some(at) = bound(d, *task, clock, d.landing.limits.waits.step) {
             earliest = Some(match earliest {
                 Some(first) => first.min(at),
                 None => at,
@@ -80,9 +100,8 @@ pub(super) fn deadline(d: &Domain) -> Option<Wall> {
 pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut expired = List::with_capacity(d.release_reads.len());
     for (task, clock) in &d.release_reads {
-        if clock.on.is_some()
-            && can_fail(d, *task)
-            && crate::waits::step_bound(clock.since, env.limits.waits.step) <= env.wall
+        if let Some(at) = bound(d, *task, clock, env.limits.waits.step)
+            && at <= env.wall
         {
             expired.push(*task).expect("one bound per release");
         }

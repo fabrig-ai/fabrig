@@ -23,7 +23,9 @@ pub enum Case {
     HeadTrailers,
     NoHeadMessage,
     MalformedHeadTrailers,
+    InvalidMemberCombine,
     Upstream,
+    MemberSquashBringsUpstream,
     NoContribution,
     ConflictMerge,
     ConflictSquash,
@@ -32,6 +34,8 @@ pub enum Case {
     ReplaySquash,
     StackMerge,
     StackSquash,
+    MergeWithMemberSquash,
+    SquashWithMemberMerge,
     ReplayStackMerge,
     ReplayStackSquash,
     KeptPrefix,
@@ -60,7 +64,9 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             | Case::HeadTrailers
             | Case::NoHeadMessage
             | Case::MalformedHeadTrailers
+            | Case::InvalidMemberCombine
             | Case::Upstream
+            | Case::MemberSquashBringsUpstream
             | Case::NoContribution
             | Case::ConflictMerge
             | Case::ConflictSquash
@@ -85,10 +91,11 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
     let conflict = matches!(case, Case::ConflictMerge | Case::ConflictSquash);
     let mut head = world.forge.advance(REMOTE, b"topic", if conflict { b"code" } else { b"feature" }, b"head\n");
     let base = world.forge.advance(REMOTE, b"main", if conflict { b"code" } else { b"base" }, b"base\n");
-    let upstream = if matches!(case, Case::Upstream | Case::NoContribution) {
+    let brings = matches!(case, Case::Upstream | Case::MemberSquashBringsUpstream);
+    let upstream = if brings || case == Case::NoContribution {
         world.forge.create_branch(REMOTE, b"upstream", original).expect("upstream");
         let upstream = world.forge.advance(REMOTE, b"upstream", b"upstream", b"upstream\n");
-        if case == Case::Upstream {
+        if brings {
             let mut tree = world.forge.tree(head);
             tree.insert(b"upstream".to_vec(), b"upstream\n".to_vec());
             head = world.forge.store(head, Some(upstream), true, tree, b"catch up").expect("catch up commit");
@@ -112,9 +119,16 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         world.forge.push(REMOTE, b"topic", head, None).expect("publish head for fetching");
     }
     world.cut_message = case == Case::NoHeadMessage;
-    let squash =
-        !matches!(case, Case::Merge | Case::ContainedMerge | Case::ConflictMerge | Case::Existing | Case::Replay);
-    let by_squash = squash && case != Case::Upstream;
+    let squash = !matches!(
+        case,
+        Case::Merge
+            | Case::ContainedMerge
+            | Case::ConflictMerge
+            | Case::Existing
+            | Case::Replay
+            | Case::MemberSquashBringsUpstream
+    );
+    let by_squash = squash && !brings;
     let merge_message = [MERGE, temper_fake_id(head).as_slice(), b"\nGoal: 7"].concat();
     let squash_message = if reads_head {
         [TRAILER_SQUASH, temper_fake_id(head).as_slice()].concat()
@@ -129,6 +143,8 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         Case::MalformedHeadTrailers => r#", "head_trailers":"true""#,
         Case::EmptySquash => r#", "head_trailers":false"#,
         Case::Merge | Case::ContainedMerge | Case::Upstream => r#", "head_trailers":true"#,
+        Case::MemberSquashBringsUpstream => r#", "head_trailers":true,"combine":"squash""#,
+        Case::InvalidMemberCombine => r#", "combine":"rebase""#,
         _ if reads_head => r#", "head_trailers":true"#,
         _ => "",
     };
@@ -213,7 +229,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         "only a flagged squash reads its fetched head"
     );
     let answer = world.report.answer.as_ref().expect("prepare answer");
-    if case == Case::MalformedHeadTrailers {
+    if matches!(case, Case::MalformedHeadTrailers | Case::InvalidMemberCombine) {
         let host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start { why })) = answer else {
             panic!("invalid prepare request: {answer:?}");
         };
@@ -260,7 +276,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
             if !matches!(case, Case::EmptySquash | Case::ContainedMerge) {
                 expected.insert(b"feature".to_vec(), b"head\n".to_vec());
             }
-            if case == Case::Upstream {
+            if brings {
                 expected.insert(b"upstream".to_vec(), b"upstream\n".to_vec());
             }
             assert_eq!(world.forge.tree(candidate), expected, "merge and squash have the merged tree");
@@ -345,7 +361,14 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
         from = world.forge.store(base, second, true, tree, b"kept prefix").expect("kept prefix");
         world.forge.push(REMOTE, b"kept", from, None).expect("fetched kept prefix");
     }
-    let squash = matches!(case, Case::StackSquash | Case::ReplayStackSquash | Case::KeptPrefix | Case::KeptUpstream);
+    let squash = matches!(
+        case,
+        Case::StackSquash
+            | Case::SquashWithMemberMerge
+            | Case::ReplayStackSquash
+            | Case::KeptPrefix
+            | Case::KeptUpstream
+    );
     let branches = [BRANCH, b"temper/7/l81-2", b"temper/7/l81-3"];
     if case == Case::ExistingPrefix {
         world.forge.create_branch(REMOTE, branches[1], base).expect("existing b2");
@@ -378,8 +401,13 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
                     if case == Case::WrongPrefix && i == 1 { "different".to_owned() } else { escaped(branches[i]) }
                 )
             };
+            let combine = match case {
+                Case::MergeWithMemberSquash if i == 1 => r#", "combine":"squash""#,
+                Case::SquashWithMemberMerge if i == 1 => r#", "combine":"merge""#,
+                _ => "",
+            };
             format!(
-                "{{\"number\":{},\"branch\":\"{}\",\"head\":\"{}\",\"message\":\"{}\",\"squash\":\"{}\"{prefix}}}",
+                "{{\"number\":{},\"branch\":\"{}\",\"head\":\"{}\",\"message\":\"{}\",\"squash\":\"{}\"{prefix}{combine}}}",
                 i + 1,
                 escaped(topics[i]),
                 id(*head),
@@ -507,7 +535,11 @@ fn run_stack(seed: u64, case: Case) -> Result<Report, String> {
                     .push(format!("{{\"member\":{},\"with\":\"{with}\",\"files\":[\"{file}\"],\"cut\":false}}", i + 1));
                 continue;
             }
-            let by_squash = squash && !(case == Case::KeptUpstream && i == 0);
+            let by_squash = match case {
+                Case::MergeWithMemberSquash => i == 1,
+                Case::SquashWithMemberMerge => i != 1,
+                _ => squash && !(case == Case::KeptUpstream && i == 0),
+            };
             combined.push(format!(
                 "{{\"member\":{},\"by\":\"{}\"}}",
                 i + 1,

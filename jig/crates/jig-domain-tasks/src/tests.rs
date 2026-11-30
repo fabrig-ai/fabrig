@@ -4,6 +4,15 @@ use skein_lib::{Duration, Rng};
 const KEPT: crate::Kept = crate::Kept { revisions: 4, versions: 8 };
 
 #[test]
+fn subscriptions_use_the_contracts_kind() {
+    const CONNECTOR: u16 = 1;
+    const TOPIC: u64 = 2;
+
+    let _: jig_domain_contract::ops::SubscriptionKind =
+        crate::SubscriptionKind::Topic { connector: CONNECTOR, topic: TOPIC };
+}
+
+#[test]
 fn verdict_field_bytes_refuse_more_than_the_schema_count() {
     let mut fields = skein_lib::List::with_capacity(crate::VERDICT_FIELDS + 1);
     for name in 0..=crate::VERDICT_FIELDS {

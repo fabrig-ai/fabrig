@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+jig-domain-contract.workspace = true
 jig-conformance.workspace = true
 jig-core-kit.workspace = true
 jig-inspect.workspace = true

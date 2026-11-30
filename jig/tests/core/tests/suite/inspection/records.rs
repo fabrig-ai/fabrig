@@ -1,5 +1,6 @@
 //! Faults the core cannot deliberately construct at a quiet point.
 use jig_domain_core::{AtBound, Bound, Unbounded, Wait as Record, WaitKind, WaitObject};
+use jig_inspect::Taking;
 use skein_lib::{List, Time, Wall};
 use skein_world::inspect::{Moment, Wait, Wake};
 
@@ -75,7 +76,7 @@ fn a_record_cannot_be_bound_before_it_started() {
 
 #[test]
 fn a_whole_record_has_a_bound_or_reason() {
-    // BOUND is already in the past: a record's bound is not an armed deadline.
+    // BOUND is already in the past: wholeness does not judge the outcome.
     let records = [
         dependency(FLOOR, BOUND),
         dependency(SINCE, Bound::None(Unbounded::NoDeadline)),
@@ -95,5 +96,75 @@ fn a_whole_record_has_a_bound_or_reason() {
     ];
     for record in records {
         assert_eq!(judge(&[], std::slice::from_ref(&record)), Ok(()), "{record:?}");
+    }
+}
+
+const NEWS_TASK: u64 = 7;
+const NEWS_SINCE: Wall = Wall::from_nanos(100);
+const NEWS_BOUND: Wall = Wall::from_nanos(200);
+const BEFORE_NEWS_BOUND: Wall = Wall::from_nanos(199);
+const AFTER_NEWS_BOUND: Wall = Wall::from_nanos(201);
+
+fn news_outcome(bound: Bound, wall: Wall, taking: Taking) -> Result<(), String> {
+    let news = Record {
+        task: NEWS_TASK,
+        kind: WaitKind::News,
+        object: WaitObject::News { subscriptions: List::with_capacity(0), timer: None },
+        since: NEWS_SINCE,
+        bound,
+        hears: None,
+    };
+    jig_inspect::check_outcomes(NEWS_TASK, &[news], wall, taking, MOMENT)
+}
+
+fn news_bound(then: AtBound) -> Bound {
+    Bound::At { at: NEWS_BOUND, then }
+}
+
+#[test]
+fn an_untaken_outcome_past_its_bound_is_a_finding() {
+    for (taking, then, outcome) in [
+        (Taking::Now, AtBound::Hold, "hold"),
+        (Taking::Now, AtBound::PassUp, "pass up"),
+        (Taking::Now, AtBound::GiveUp, "give up"),
+        (Taking::Held, AtBound::PassUp, "pass up"),
+        (Taking::Held, AtBound::GiveUp, "give up"),
+    ] {
+        assert_eq!(
+            news_outcome(news_bound(then), AFTER_NEWS_BOUND, taking),
+            Err(format!(
+                "seed 29: at 11 ns, iteration 7: jig task 7: news News {{ subscriptions: List {{ items: [], capacity: 0 }}, timer: None }}: passed its bound 200 ns without taking {outcome}"
+            )),
+            "{taking:?}, {then:?}"
+        );
+    }
+}
+
+#[test]
+fn a_bound_at_or_after_the_wall_has_not_passed() {
+    for wall in [NEWS_BOUND, BEFORE_NEWS_BOUND] {
+        assert_eq!(news_outcome(news_bound(AtBound::Hold), wall, Taking::Now), Ok(()), "{wall:?}");
+    }
+}
+
+#[test]
+fn an_overdue_outcome_stands_past_its_bound() {
+    assert_eq!(news_outcome(news_bound(AtBound::Overdue), AFTER_NEWS_BOUND, Taking::Now), Ok(()));
+}
+
+#[test]
+fn an_unbounded_wait_has_no_outcome_to_take() {
+    assert_eq!(news_outcome(Bound::None(Unbounded::Standing), AFTER_NEWS_BOUND, Taking::Now), Ok(()));
+}
+
+#[test]
+fn a_held_tasks_hold_outcome_has_been_taken() {
+    assert_eq!(news_outcome(news_bound(AtBound::Hold), AFTER_NEWS_BOUND, Taking::Held), Ok(()));
+}
+
+#[test]
+fn withheld_outcomes_are_not_judged_past_their_bounds() {
+    for then in [AtBound::Hold, AtBound::PassUp, AtBound::GiveUp, AtBound::Overdue] {
+        assert_eq!(news_outcome(news_bound(then), AFTER_NEWS_BOUND, Taking::Withheld), Ok(()), "{then:?}");
     }
 }

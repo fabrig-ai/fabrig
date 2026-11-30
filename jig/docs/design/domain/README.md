@@ -25,6 +25,8 @@ mechanics are those of skein's `programming-model.md`.
    and spend, checks, proposals, requirements and their verdicts.
    - **authority-budgets.md:** budgets and spend.
    - **authority-checks.md:** checks on batches, effects, runs, requests and tools.
+   - **operations.md:** what any actor asks of jig's work: one act of
+     operations, the table of who may make which, reads and refusals.
 4. **connectors.md:** the contract every connector meets, and what
    crosses between it and the core: jig's API toward applications.
    - **connectors-effects.md:** effects, the outbox and recovery.
@@ -102,7 +104,7 @@ an application's worker, if it has workers
 ├── smith-host-domain           their agent, smith's: processes; or smith-inline-agent, as the root chooses
 └── <workspace>                 the application's
 
-jig-domain-contract            the values the core and its connectors exchange, by capability, and the operations' (connectors.md, 2)
+jig-domain-contract            the values the core and its connectors exchange, by capability, and the operations' (connectors.md, 2; operations.md)
 jig-domain-link                the link's values, shared by the fleet, the hub and accounts: names, logins, bounds, grants, the hello (root.md, section 2; hosts/hub.md, 1)
 skein-lib's journal             the commit barrier every root holds (root.md, section 4)
 ```
@@ -184,8 +186,9 @@ The domain's worlds and their kits are in `testing.md` and `testing-fakes.md`.
 | identity provider (provider) | one of the application's ways of signing in, numbered in its configuration; an identity is an identity provider and a subject (people/README.md, section 3). Not an LLM provider |
 | credential, sign-in | what jig mints for an identity, verifies, expires and revokes; the signed-in session it names, numbered by the core (people/README.md, section 3) |
 | the printed link, the application's sign-in, `Mint` | jig's one-time secret on loopback; any other way of signing in, on the application's own routes; its server's word that it verified an identity, on which jig mints (people/README.md, section 3) |
-| operation | one of jig's primitives as a request: `Create`, `Propose`, `Withdraw`, `Message`, `Amend`, `Cancel`, `Release`, `Stop`, `Move`, `Decide`, `Answer`, `Take`, `HandBack`, `Seen`, and the project's own (people/acts.md, 1) |
-| compound request | one keyed request holding several operations, admitted in order and committed in one decision, all or none, within operations per request (people/acts.md, 1) |
+| operation | one of jig's primitives as an actor asks it, the same for a party, a run and the deployment: `Create`, `Propose`, `Withdraw`, `Message`, `Amend`, `Cancel`, `Release`, `Stop`, `Move`, `Decide`, `Answer`, `Take`, `HandBack`, `Seen`, and the project's own (operations.md, 2; people/acts.md, 1) |
+| act, actor | an actor's operations in one scope, admitted whole in one decision; who acts: a party, a run or the deployment (operations.md, 1) |
+| compound request | a party's act of several task operations, admitted in order and committed in one decision, all or none, within operations per request (people/acts.md, 1) |
 | grace | how long a task cancelled with one has to finish before it is cancelled (tasks/changes.md) |
 | `AsAllowed` | a budget given as much as fits under its creator at admission, capped; the answer says what was given (authority-budgets.md, section 1) |
 | deadline as a span | a deadline given as how long after the task is made, which the engine makes a wall when it makes it (authority-budgets.md, section 1) |

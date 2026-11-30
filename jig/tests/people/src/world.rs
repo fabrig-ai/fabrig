@@ -1,10 +1,16 @@
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, Proposed};
+use jig_domain_contract::{
+    Connector,
+    ops::{Act, Actor, Op},
+    requests::ApplicationScope,
+};
 #[path = "ended.rs"]
 mod ended;
 use crate::fixtures::{OWNER, OWNER_RELOGIN, PROJECT, SECOND, SECOND_SIGN_IN, SIGN_IN};
 use crate::referee::{People, RouteKind, Seen, Stimulus};
 use jig_domain_people::{
-    self as people, Again, Ask, Domain, Entry, Event, Holding, Identity, IdentityKey, InitialOwner, Key, Lack, Limits,
-    Outcome, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed, Stored,
+    self as people, Again, Domain, Entry, Event, Holding, Identity, IdentityKey, InitialOwner, Key, Lack, Limits,
+    Outcome, PartyIntent, ProposalChoice, ProposalDecision, Refusal, Reply, Request, RequestKey, Role, Seed, Stored,
 };
 use skein_lib::{Duration, Env, Queue, ReplyTo, Rng, Time, Token, Wall};
 use skein_world::domain::{Referee, Trace};
@@ -148,7 +154,7 @@ pub struct World {
     out: Queue<Request>,
     owners: Box<[InitialOwner]>,
     grants: Box<[people::ActGrant]>,
-    pub acts: Vec<(Token, u16, people::Act)>,
+    pub acts: Vec<(Token, u16, people::DeploymentIntent)>,
     records: BTreeMap<Key, Stored>,
     durable_tasks: BTreeMap<RequestKey, u64>,
     ended_chats: BTreeMap<u64, (u64, u64)>,
@@ -462,9 +468,16 @@ impl World {
         self.request(sign_in, key, crate::fixtures::create(words, None))
     }
 
-    pub fn act(&mut self, connector: u16, key: [u8; 16], act: people::Act) -> u64 {
+    pub fn act(&mut self, connector: u16, key: [u8; 16], (scope, op): (ApplicationScope, Op)) -> u64 {
         let (call, reply_to) = self.call();
-        self.send(Event::Act { reply_to, connector, key, act: Box::new(act) });
+        self.send(Event::Act {
+            act: Box::new(Act::one(
+                Actor::Deployment { connector: Connector(connector), key, reply: Some(reply_to) },
+                scope,
+                op,
+            )),
+            models: Box::new([]),
+        });
         call
     }
     pub fn decide_acts(&mut self, outcome: &Outcome) {
@@ -477,7 +490,7 @@ impl World {
         self.grants = grants;
         self.restart();
     }
-    pub fn request(&mut self, sign_in: u64, key: [u8; 16], ask: Ask) -> u64 {
+    pub fn request(&mut self, sign_in: u64, key: [u8; 16], ask: PartyIntent) -> u64 {
         let (call, reply_to) = self.call();
         let person = self
             .records
@@ -505,7 +518,18 @@ impl World {
             })
             .unwrap_or(0);
         self.context = Some(RequestKey { person, key });
-        self.send(Event::Ask { models: Box::new([]), reply_to, sign_in, key, ask });
+        self.send(Event::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party { reply: reply_to, sign_in, key },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            models: Box::new([]),
+        });
         self.context = None;
         call
     }
@@ -544,7 +568,7 @@ impl World {
 
     fn send_decision(&mut self, request: Token, key: RequestKey, task: u64) {
         let outcome = if self.settings.authority_refuses {
-            Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
+            Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
         } else {
             Outcome::Created { first: task, last: task, given: None }
         };
@@ -591,69 +615,75 @@ impl World {
                     }
                     replies.push((to.into_token().raw(), reply));
                 }
-                Request::Route { request, person, project, role, ask, models: _ } => {
+                Request::Route { request, person, project, role, mut intent, models: _ } => {
                     assert!(
                         project == PROJECT
                             || matches!(
-                                ask.as_ref(),
-                                Ask::Lift { .. }
-                                    | Ask::MarkSeen { .. }
-                                    | Ask::ReissueService { .. }
-                                    | Ask::AccountSignIn { .. }
-                                    | Ask::AccountSignOut { .. }
-                                    | Ask::AccountChange { .. }
+                                intent.single(),
+                                Some(
+                                    Op::Lift { .. }
+                                        | Op::Seen { .. }
+                                        | Op::ReissueService { .. }
+                                        | Op::AccountSignIn { .. }
+                                        | Op::AccountSignOut { .. }
+                                        | Op::AccountChange { .. }
+                                )
                             )
                     );
                     let key = self.context.expect("a routed call carries the client's key");
                     assert_eq!(person, key.person);
-                    let kind = match ask.as_ref() {
-                        Ask::Application { .. } => RouteKind::Application,
-                        Ask::Create { .. } => RouteKind::Goal,
-                        Ask::Propose { action: people::Action::Batch(_), .. } | Ask::Withdraw { .. } => {
-                            unreachable!("party batches are exercised by the core world")
-                        }
-                        Ask::MakeService { .. } => RouteKind::Service,
-                        Ask::Restore { .. }
-                        | Ask::DecideProposal { .. }
-                        | Ask::Propose {
-                            action: people::Action::Amend { .. } | people::Action::Settings { .. }, ..
-                        } => RouteKind::Proposal,
-                        Ask::TakePerson { .. } | Ask::HandBackPerson { .. } | Ask::AnswerPerson { .. } => {
-                            RouteKind::TakePerson
-                        }
-                        Ask::Compound { .. }
-                        | Ask::ReissueService { .. }
-                        | Ask::Lift { .. }
-                        | Ask::MarkSeen { .. }
-                        | Ask::Measure { .. }
-                        | Ask::Release { .. }
-                        | Ask::Amend { .. }
-                        | Ask::Talk { .. }
-                        | Ask::Leave { .. }
-                        | Ask::Say { .. } => RouteKind::Control,
-                        Ask::AccountSignIn { .. } | Ask::AccountSignOut { .. } | Ask::AccountChange { .. } => {
-                            RouteKind::Account
-                        }
-                        Ask::EditNote { .. }
-                        | Ask::Adopt { .. }
-                        | Ask::Stop { .. }
-                        | Ask::Conclude { .. }
-                        | Ask::Delegate { .. }
-                        | Ask::Cancel { .. }
-                        | Ask::Move { .. }
-                        | Ask::AnswerQuestion { .. }
-                        | Ask::SetRoles { .. }
-                        | Ask::RemoveProject { .. }
-                        | Ask::SetVisibility { .. }
-                        | Ask::Rename { .. }
-                        | Ask::MakeProject { .. }
-                        | Ask::ChangeSettings { .. }
-                        | Ask::PauseWorker { .. }
-                        | Ask::MoveToNewest { .. }
-                        | Ask::ChangePolicy { .. }
-                        | Ask::SetPool { .. }
-                        | Ask::DecideEscalation { .. } => {
-                            panic!("the scripted parent handles only the named people stories")
+                    let kind = if intent.compound {
+                        RouteKind::Control
+                    } else {
+                        match intent.single().expect("single operation") {
+                            Op::Application { .. } => RouteKind::Application,
+                            Op::Create { .. } => RouteKind::Goal,
+                            Op::Propose { proposed: Proposed::Batch(Batch::People(_)), .. } | Op::Withdraw { .. } => {
+                                unreachable!("party batches are exercised by the core world")
+                            }
+                            Op::MakeService { .. } => RouteKind::Service,
+                            Op::Restore { .. }
+                            | Op::DecideProposal { .. }
+                            | Op::Propose { proposed: Proposed::Amend { .. } | Proposed::Settings { .. }, .. } => {
+                                RouteKind::Proposal
+                            }
+                            Op::TakePerson { .. } | Op::HandBackPerson { .. } | Op::AnswerPerson { .. } => {
+                                RouteKind::TakePerson
+                            }
+                            Op::ReissueService { .. }
+                            | Op::Lift { .. }
+                            | Op::Seen { .. }
+                            | Op::Measure { .. }
+                            | Op::Release { .. }
+                            | Op::Amend { .. }
+                            | Op::Talk { .. }
+                            | Op::Leave { .. }
+                            | Op::Message { kind: MessageKind::Words, .. } => RouteKind::Control,
+                            Op::AccountSignIn { .. } | Op::AccountSignOut { .. } | Op::AccountChange { .. } => {
+                                RouteKind::Account
+                            }
+                            Op::EditNote { .. }
+                            | Op::Adopt { .. }
+                            | Op::Stop { .. }
+                            | Op::Conclude { .. }
+                            | Op::Delegate { .. }
+                            | Op::Cancel { .. }
+                            | Op::Move { .. }
+                            | Op::Message { kind: MessageKind::Answer { .. }, .. }
+                            | Op::SetRoles { .. }
+                            | Op::RemoveProject { .. }
+                            | Op::SetVisibility { .. }
+                            | Op::Rename { .. }
+                            | Op::MakeProject { .. }
+                            | Op::ChangeSettings { .. }
+                            | Op::PauseWorker { .. }
+                            | Op::MoveToNewest { .. }
+                            | Op::ChangePolicy { .. }
+                            | Op::SetPool { .. }
+                            | Op::DecideEscalation { .. } => {
+                                panic!("the scripted parent handles only the named people stories")
+                            }
+                            _ => panic!("route names an admitted party operation"),
                         }
                     };
                     let service = match self.records.get(&Key::Person(person)) {
@@ -674,7 +704,7 @@ impl World {
                         people::step(
                             &mut self.domain,
                             &self.env,
-                            Event::Decided { request, outcome: Outcome::Refused(Refusal::Role { held: role }) },
+                            Event::Decided { request, outcome: Outcome::refused(Refusal::Role { held: role }) },
                             &mut self.out,
                         );
                         continue;
@@ -687,7 +717,7 @@ impl World {
                         people::step(
                             &mut self.domain,
                             &self.env,
-                            Event::Decided { request, outcome: Outcome::Refused(Refusal::Limit { which }) },
+                            Event::Decided { request, outcome: Outcome::refused(Refusal::Limit { which }) },
                             &mut self.out,
                         );
                         continue;
@@ -698,28 +728,23 @@ impl World {
                             "creation or account deferred script"
                         );
                         self.deferred.push((request, key));
+                    } else if intent.compound {
+                        let outcome = if self.settings.authority_refuses {
+                            Outcome::refused_at(Some(1), Refusal::Unknown)
+                        } else {
+                            Outcome::Compound { project, operations: intent.ops.len(), first_message: 1 }
+                        };
+                        people::step(&mut self.domain, &self.env, Event::Decided { request, outcome }, &mut self.out);
                     } else {
-                        match *ask {
-                            Ask::Restore { .. } => people::step(
+                        let op = intent.ops.swap_remove(0).expect("single operation");
+                        match op {
+                            Op::Restore { .. } => people::step(
                                 &mut self.domain,
                                 &self.env,
-                                Event::Decided { request, outcome: Outcome::Refused(Refusal::Stale { newest: 1 }) },
+                                Event::Decided { request, outcome: Outcome::refused(Refusal::Stale { newest: 1 }) },
                                 &mut self.out,
                             ),
-                            Ask::Compound { project, operations } => {
-                                let outcome = if self.settings.authority_refuses {
-                                    Outcome::CompoundRefused { at: 1, why: Refusal::Unknown }
-                                } else {
-                                    Outcome::Compound { project, operations: operations.len(), first_message: 1 }
-                                };
-                                people::step(
-                                    &mut self.domain,
-                                    &self.env,
-                                    Event::Decided { request, outcome },
-                                    &mut self.out,
-                                );
-                            }
-                            Ask::MarkSeen { seen } => {
+                            Op::Seen { seen } => {
                                 let allowed = match seen {
                                     people::Seen::Results { .. } => true,
                                     people::Seen::Conversation { task, .. } => self
@@ -730,7 +755,7 @@ impl World {
                                 let outcome = if allowed {
                                     Outcome::MarkedSeen { seen }
                                 } else {
-                                    Outcome::Refused(Refusal::Role { held: self.domain.role(person, PROJECT) })
+                                    Outcome::refused(Refusal::Role { held: self.domain.role(person, PROJECT) })
                                 };
                                 if allowed
                                     && let people::Seen::Conversation { task, .. } = seen
@@ -750,7 +775,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Application { connector, .. } => {
+                            Op::Application { connector, .. } => {
                                 let token = Token::new(self.name());
                                 people::step(
                                     &mut self.domain,
@@ -761,7 +786,7 @@ impl World {
                             }
                             // The accounts child's decision is the accounts world's; this
                             // parent answers as it would once the sign-in or sign-out is under way.
-                            Ask::AccountSignIn { .. } => {
+                            Op::AccountSignIn { .. } => {
                                 people::step(
                                     &mut self.domain,
                                     &self.env,
@@ -775,15 +800,15 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::AccountChange { change, .. } => {
+                            Op::AccountChange { change, .. } => {
                                 assert_eq!(role, None, "account admission needs no role");
                                 let outcome = match change {
                                     people::AccountChange::LoginProgram { .. } => {
-                                        Outcome::Refused(people::Refusal::NoTerminal)
+                                        Outcome::refused(people::Refusal::NoTerminal)
                                     }
                                     people::AccountChange::CancelLogin { .. }
                                     | people::AccountChange::LoginEnded { .. } => {
-                                        Outcome::Refused(people::Refusal::NotLending)
+                                        Outcome::refused(people::Refusal::NotLending)
                                     }
                                     people::AccountChange::ReadLists { .. } => Outcome::AccountReading { count: 0 },
                                     people::AccountChange::AddKey { .. } | people::AccountChange::ReplaceKey { .. } => {
@@ -820,7 +845,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::AccountSignOut { .. } => {
+                            Op::AccountSignOut { .. } => {
                                 people::step(
                                     &mut self.domain,
                                     &self.env,
@@ -834,7 +859,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::MakeService { .. } => {
+                            Op::MakeService { .. } => {
                                 let candidate = self.name();
                                 people::step(
                                     &mut self.domain,
@@ -843,7 +868,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::ReissueService { .. } => {
+                            Op::ReissueService { .. } => {
                                 people::step(
                                     &mut self.domain,
                                     &self.env,
@@ -851,7 +876,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Propose { action: people::Action::Settings { .. }, .. } => {
+                            Op::Propose { proposed: Proposed::Settings { .. }, .. } => {
                                 let proposal = self.name();
                                 people::step(
                                     &mut self.domain,
@@ -863,7 +888,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Propose { action: people::Action::Amend { task, .. }, .. } => {
+                            Op::Propose { proposed: Proposed::Amend { task, .. }, .. } => {
                                 let proposal = self.name();
                                 pending_amendments.push(((person, proposal), task));
                                 people::step(
@@ -873,12 +898,12 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Propose { action: people::Action::Batch(_), .. } | Ask::Withdraw { .. } => {
+                            Op::Propose { proposed: Proposed::Batch(Batch::People(_)), .. } | Op::Withdraw { .. } => {
                                 unreachable!("party batches are exercised by the core world")
                             }
-                            Ask::Create { .. } => {
+                            Op::Create { .. } => {
                                 let outcome = if self.settings.authority_refuses {
-                                    Outcome::Refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
+                                    Outcome::refused(Refusal::Authority { proposable: None, lacking: Lack::Shape })
                                 } else {
                                     let number = self.name();
                                     tasks.push((key, number));
@@ -891,7 +916,7 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::DecideProposal { proposer, proposal, decision, .. } => {
+                            Op::DecideProposal { proposer, proposal, decision, .. } => {
                                 let name = (proposer, proposal);
                                 let Winner { by, choice, at } = if let Some(&winner) = self.proposals.get(&name) {
                                     winner
@@ -920,13 +945,13 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Leave { task, .. } => people::step(
+                            Op::Leave { task, .. } => people::step(
                                 &mut self.domain,
                                 &self.env,
                                 Event::Decided { request, outcome: Outcome::Left { task } },
                                 &mut self.out,
                             ),
-                            Ask::Talk { task, words, .. } | Ask::Say { task, words, .. } => {
+                            Op::Talk { task, words, .. } | Op::Message { task, kind: MessageKind::Words, words } => {
                                 let message = self.name();
                                 sayings.push((task, message, words));
                                 people::step(
@@ -936,9 +961,9 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Lift { hold, .. } => {
+                            Op::Lift { hold, .. } => {
                                 let outcome = if self.settings.authority_refuses {
-                                    Outcome::Refused(Refusal::Authority {
+                                    Outcome::refused(Refusal::Authority {
                                         proposable: None,
                                         lacking: Lack::HoldOwner {
                                             hold,
@@ -955,8 +980,8 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Measure { .. } => {
-                                let outcome = Outcome::Refused(Refusal::NotOffered);
+                            Op::Measure { .. } => {
+                                let outcome = Outcome::refused(Refusal::NotOffered);
                                 people::step(
                                     &mut self.domain,
                                     &self.env,
@@ -964,9 +989,9 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Release { task, revision, again, .. } => {
+                            Op::Release { task, revision, again, .. } => {
                                 let outcome = match self.holds.get(&task) {
-                                    Some(&(now, reason)) if revision != now => Outcome::Refused(Refusal::Moved {
+                                    Some(&(now, reason)) if revision != now => Outcome::refused(Refusal::Moved {
                                         now: people::Moved::Hold { revision: now, reason },
                                     }),
                                     Some(&(_, reason)) => {
@@ -977,13 +1002,13 @@ impl World {
                                             }
                                             Outcome::Released { task }
                                         } else {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: None,
                                                 lacking: Lack::Again { required },
                                             })
                                         }
                                     }
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 if let Outcome::Released { task } = outcome
                                     && let Some(revision) = self.specs.get(&task)
@@ -997,17 +1022,17 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::Amend { task, revision, amendment, release, .. } => {
+                            Op::Amend { task, revision, change: Amending::People { amendment, release } } => {
                                 let outcome = match self.specs.get(&task).copied() {
                                     Some(now) if revision != now => {
-                                        Outcome::Refused(Refusal::Moved { now: people::Moved::Spec { revision: now } })
+                                        Outcome::refused(Refusal::Moved { now: people::Moved::Spec { revision: now } })
                                     }
                                     Some(now) => {
                                         if let Some((held_revision, reason)) = self.holds.get(&task).copied()
                                             && release.is_some()
                                             && release != Some(held_revision)
                                         {
-                                            Outcome::Refused(Refusal::Moved {
+                                            Outcome::refused(Refusal::Moved {
                                                 now: people::Moved::Hold { revision: held_revision, reason },
                                             })
                                         } else if release.is_some()
@@ -1015,12 +1040,12 @@ impl World {
                                                 matches!(reason, people::HoldReason::Uncertain { .. })
                                             })
                                         {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: None,
                                                 lacking: Lack::Again { required: true },
                                             })
                                         } else if amendment.authority.is_some() && self.settings.authority_refuses {
-                                            Outcome::Refused(Refusal::Authority {
+                                            Outcome::refused(Refusal::Authority {
                                                 proposable: Some(people::Accepter::Role(0)),
                                                 lacking: Lack::Shape,
                                             })
@@ -1030,7 +1055,7 @@ impl World {
                                             Outcome::Amended { task, released }
                                         }
                                     }
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 people::step(
                                     &mut self.domain,
@@ -1039,73 +1064,73 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            act @ (Ask::TakePerson { task, .. }
-                            | Ask::HandBackPerson { task, .. }
-                            | Ask::AnswerPerson { task, .. }) => {
+                            act @ (Op::TakePerson { task, .. }
+                            | Op::HandBackPerson { task, .. }
+                            | Op::AnswerPerson { task, .. }) => {
                                 let outcome = match self.person_state(task) {
                                     Some(PersonClaim { answer: Some((by, at)), .. }) => {
-                                        Outcome::Refused(Refusal::Ended { how: people::Ending::Decided { by, at } })
+                                        Outcome::refused(Refusal::Ended { how: people::Ending::Decided { by, at } })
                                     }
                                     Some(PersonClaim { holder: Some(by), answer: None }) if by != person => {
-                                        Outcome::Refused(Refusal::Taken { by })
+                                        Outcome::refused(Refusal::Taken { by })
                                     }
                                     Some(PersonClaim { holder, answer: None }) => match act {
-                                        Ask::TakePerson { .. } if holder.is_none() => {
+                                        Op::TakePerson { .. } if holder.is_none() => {
                                             person_claims.push((task, Some(person)));
                                             Outcome::PersonTaken { task }
                                         }
-                                        Ask::HandBackPerson { .. } if holder == Some(person) => {
+                                        Op::HandBackPerson { .. } if holder == Some(person) => {
                                             person_claims.push((task, None));
                                             Outcome::PersonHandedBack { task }
                                         }
-                                        Ask::AnswerPerson { .. } if holder == Some(person) => {
+                                        Op::AnswerPerson { .. } if holder == Some(person) => {
                                             person_answers.push((task, person, self.env.wall));
                                             Outcome::PersonAnswered { task }
                                         }
-                                        Ask::Restore { .. }
-                                        | Ask::TakePerson { .. }
-                                        | Ask::HandBackPerson { .. }
-                                        | Ask::AnswerPerson { .. } => Outcome::Refused(Refusal::NotWaiting),
-                                        Ask::Compound { .. }
-                                        | Ask::MarkSeen { .. }
-                                        | Ask::ReissueService { .. }
-                                        | Ask::Application { .. }
-                                        | Ask::EditNote { .. }
-                                        | Ask::MakeService { .. }
-                                        | Ask::Adopt { .. }
-                                        | Ask::Create { .. }
-                                        | Ask::Propose { .. }
-                                        | Ask::Withdraw { .. }
-                                        | Ask::Stop { .. }
-                                        | Ask::Conclude { .. }
-                                        | Ask::Delegate { .. }
-                                        | Ask::Cancel { .. }
-                                        | Ask::Lift { .. }
-                                        | Ask::Measure { .. }
-                                        | Ask::Release { .. }
-                                        | Ask::Move { .. }
-                                        | Ask::DecideProposal { .. }
-                                        | Ask::Talk { .. }
-                                        | Ask::Leave { .. }
-                                        | Ask::Say { .. }
-                                        | Ask::AnswerQuestion { .. }
-                                        | Ask::Amend { .. }
-                                        | Ask::SetRoles { .. }
-                                        | Ask::RemoveProject { .. }
-                                        | Ask::SetVisibility { .. }
-                                        | Ask::Rename { .. }
-                                        | Ask::MakeProject { .. }
-                                        | Ask::ChangeSettings { .. }
-                                        | Ask::PauseWorker { .. }
-                                        | Ask::MoveToNewest { .. }
-                                        | Ask::ChangePolicy { .. }
-                                        | Ask::SetPool { .. }
-                                        | Ask::DecideEscalation { .. }
-                                        | Ask::AccountSignIn { .. }
-                                        | Ask::AccountSignOut { .. }
-                                        | Ask::AccountChange { .. } => unreachable!("person task act"),
+                                        Op::Restore { .. }
+                                        | Op::TakePerson { .. }
+                                        | Op::HandBackPerson { .. }
+                                        | Op::AnswerPerson { .. } => Outcome::refused(Refusal::NotWaiting),
+                                        Op::Seen { .. }
+                                        | Op::ReissueService { .. }
+                                        | Op::Application { .. }
+                                        | Op::EditNote { .. }
+                                        | Op::MakeService { .. }
+                                        | Op::Adopt { .. }
+                                        | Op::Create { .. }
+                                        | Op::Propose { .. }
+                                        | Op::Withdraw { .. }
+                                        | Op::Stop { .. }
+                                        | Op::Conclude { .. }
+                                        | Op::Delegate { .. }
+                                        | Op::Cancel { .. }
+                                        | Op::Lift { .. }
+                                        | Op::Measure { .. }
+                                        | Op::Release { .. }
+                                        | Op::Move { .. }
+                                        | Op::DecideProposal { .. }
+                                        | Op::Talk { .. }
+                                        | Op::Leave { .. }
+                                        | Op::Message { kind: MessageKind::Words, .. }
+                                        | Op::Message { kind: MessageKind::Answer { .. }, .. }
+                                        | Op::Amend { .. }
+                                        | Op::SetRoles { .. }
+                                        | Op::RemoveProject { .. }
+                                        | Op::SetVisibility { .. }
+                                        | Op::Rename { .. }
+                                        | Op::MakeProject { .. }
+                                        | Op::ChangeSettings { .. }
+                                        | Op::PauseWorker { .. }
+                                        | Op::MoveToNewest { .. }
+                                        | Op::ChangePolicy { .. }
+                                        | Op::SetPool { .. }
+                                        | Op::DecideEscalation { .. }
+                                        | Op::AccountSignIn { .. }
+                                        | Op::AccountSignOut { .. }
+                                        | Op::AccountChange { .. } => unreachable!("person task act"),
+                                        _ => unreachable!("admitted person task operation"),
                                     },
-                                    None => Outcome::Refused(Refusal::Unknown),
+                                    None => Outcome::refused(Refusal::Unknown),
                                 };
                                 people::step(
                                     &mut self.domain,
@@ -1114,25 +1139,26 @@ impl World {
                                     &mut self.out,
                                 );
                             }
-                            Ask::EditNote { .. }
-                            | Ask::Adopt { .. }
-                            | Ask::Stop { .. }
-                            | Ask::Conclude { .. }
-                            | Ask::Delegate { .. }
-                            | Ask::Cancel { .. }
-                            | Ask::Move { .. }
-                            | Ask::AnswerQuestion { .. }
-                            | Ask::SetRoles { .. }
-                            | Ask::RemoveProject { .. }
-                            | Ask::SetVisibility { .. }
-                            | Ask::Rename { .. }
-                            | Ask::MakeProject { .. }
-                            | Ask::ChangeSettings { .. }
-                            | Ask::PauseWorker { .. }
-                            | Ask::MoveToNewest { .. }
-                            | Ask::ChangePolicy { .. }
-                            | Ask::SetPool { .. }
-                            | Ask::DecideEscalation { .. } => unreachable!("scripted route kind was checked"),
+                            Op::EditNote { .. }
+                            | Op::Adopt { .. }
+                            | Op::Stop { .. }
+                            | Op::Conclude { .. }
+                            | Op::Delegate { .. }
+                            | Op::Cancel { .. }
+                            | Op::Move { .. }
+                            | Op::Message { kind: MessageKind::Answer { .. }, .. }
+                            | Op::SetRoles { .. }
+                            | Op::RemoveProject { .. }
+                            | Op::SetVisibility { .. }
+                            | Op::Rename { .. }
+                            | Op::MakeProject { .. }
+                            | Op::ChangeSettings { .. }
+                            | Op::PauseWorker { .. }
+                            | Op::MoveToNewest { .. }
+                            | Op::ChangePolicy { .. }
+                            | Op::SetPool { .. }
+                            | Op::DecideEscalation { .. } => unreachable!("scripted route kind was checked"),
+                            _ => unreachable!("admitted party operation"),
                         }
                     }
                 }
@@ -1237,7 +1263,11 @@ impl World {
             let held = self.held.pop_front().expect("front present");
             assert!(self.calls.remove(&held.call), "one reply per live call");
             match &held.reply {
-                Reply::Refused(why) | Reply::Outcome(Outcome::Refused(why)) => {
+                Reply::Refused(why)
+                | Reply::Outcome(Outcome::Refused(jig_domain_people::Refused {
+                    at: None,
+                    why: jig_domain_people::Why::Refusal(why),
+                })) => {
                     self.observe(Seen::Refused { why: why.clone() });
                 }
                 Reply::Signer(_)
@@ -1404,7 +1434,7 @@ impl World {
         self.commit_all();
         assert_eq!(
             self.reply(denied),
-            Some(Reply::Outcome(Outcome::Refused(Refusal::Role { held: Some(Role::Observer) })))
+            Some(Reply::Outcome(Outcome::refused(Refusal::Role { held: Some(Role::Observer) })))
         );
         self.ending("observer");
         for byte in

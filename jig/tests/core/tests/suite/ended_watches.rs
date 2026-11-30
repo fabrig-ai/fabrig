@@ -67,12 +67,14 @@ fn an_ended_childs_tree_finishes_while_its_parents_tree_stays_live() {
     crate::read_support::request(
         &mut world,
         40,
-        jig_domain_people::Ask::Cancel {
-            project: 1,
-            task: child,
-            reason: b"ended delegate".as_slice().into(),
-            grace: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Cancel {
+                task: child,
+                reason: b"ended delegate".as_slice().into(),
+                grace: None,
+            },
+        ),
     );
     final_tree(&mut world, child, 6);
     let Document::Tree(tree) = watches::latest(&world, 3) else { panic!("live parent") };

@@ -66,13 +66,16 @@ fn a_retired_producer_is_refused_while_named() {
         driver.delivered.iter().any(|delivery| matches!(
             delivery,
             Delivery::WebReply {
-                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
-                    why: people::Malformed::Settings {
-                        setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
-                        fault: people::SettingFault::Reference,
+                reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                    at: None,
+                    why: people::Why::Refusal(people::Refusal::NotWellFormed {
+                        why: people::Malformed::Settings {
+                            setting: people::Setting::Application { kind: 3, scope: 0, number: 1 },
+                            fault: people::SettingFault::Reference,
+                            ..
+                        },
                         ..
-                    },
-                    ..
+                    })
                 })),
                 ..
             }

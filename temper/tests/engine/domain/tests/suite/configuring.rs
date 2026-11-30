@@ -84,11 +84,13 @@ fn project_people_world(mode: temper_engine_domain_forge::Mode, login: &[u8]) ->
     world.ask(
         world.owner,
         15,
-        people::Ask::MakeService {
-            project: PROJECT,
-            name: b"deployment-service".as_slice().into(),
-            role: people::Role::Member,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::MakeService {
+                name: b"deployment-service".as_slice().into(),
+                role: people::Role::Member,
+            },
+        ),
     );
     let people::Reply::Outcome(people::Outcome::ServiceMade { person: service }) = *world.reply(15) else {
         panic!("service made: {:?}", world.reply(15))
@@ -96,16 +98,18 @@ fn project_people_world(mode: temper_engine_domain_forge::Mode, login: &[u8]) ->
     world.ask(
         world.owner,
         16,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([
-                people::Holding { person: OWNER_PERSON, role: people::Role::Owner },
-                people::Holding { person: MEMBER_PERSON, role: people::Role::Member },
-                people::Holding { person: WRITER_PERSON, role: people::Role::Member },
-                people::Holding { person: ADOPTED_PERSON, role: people::Role::Member },
-                people::Holding { person: service, role: people::Role::Member },
-            ]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    people::Holding { person: OWNER_PERSON, role: people::Role::Owner },
+                    people::Holding { person: MEMBER_PERSON, role: people::Role::Member },
+                    people::Holding { person: WRITER_PERSON, role: people::Role::Member },
+                    people::Holding { person: ADOPTED_PERSON, role: people::Role::Member },
+                    people::Holding { person: service, role: people::Role::Member },
+                ]),
+            },
+        ),
     );
     (world, member)
 }
@@ -220,11 +224,14 @@ fn a_box_person_known_by_the_forges_link_approves_with_nothing_added() {
         world.ask(
             world.owner,
             21,
-            people::Ask::Say {
-                project: PROJECT,
-                task: run.task,
-                words: b"A person too, please: me for now.".as_slice().into(),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                jig_domain_contract::ops::Op::Message {
+                    task: run.task,
+                    words: b"A person too, please: me for now.".as_slice().into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
         );
         let run = world.next(&run);
         heard_approval_turn(&mut world, &run, b"A person too, please: me for now.");
@@ -241,11 +248,14 @@ fn a_box_person_known_by_the_forges_link_approves_with_nothing_added() {
             world.ask(
                 world.owner,
                 23,
-                people::Ask::Say {
-                    project: PROJECT,
-                    task: run.task,
-                    words: b"The proposal was refused: role 0 has 0 eligible people.".as_slice().into(),
-                },
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Message {
+                        task: run.task,
+                        words: b"The proposal was refused: role 0 has 0 eligible people.".as_slice().into(),
+                        kind: jig_domain_contract::ops::MessageKind::Words,
+                    },
+                ),
             );
             if !second_owner {
                 adopted_approval(&mut world, &run);
@@ -280,11 +290,16 @@ fn adopted_approval(world: &mut World, run: &engine::Assignment) {
     world.ask(
         world.owner,
         24,
-        people::Ask::Say {
-            project: PROJECT,
-            task: run.task,
-            words: b"Done: I am a collaborator on the forge with admin permission and adopted again.".as_slice().into(),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task: run.task,
+                words: b"Done: I am a collaborator on the forge with admin permission and adopted again."
+                    .as_slice()
+                    .into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     let run = world.next(run);
     heard_approval_turn(
@@ -357,10 +372,13 @@ fn remove_scripted_account(world: &mut World) {
     world.ask(
         world.owner,
         31,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Deployment,
-            change: people::AccountChange::Remove { account },
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Deployment,
+                change: people::AccountChange::Remove { account },
+            },
+        ),
     );
     assert!(
         matches!(world.reply(31), people::Reply::Outcome(people::Outcome::AccountRemoved { .. })),
@@ -462,14 +480,17 @@ fn claude_offer_world() -> World {
     world.ask(
         world.owner,
         30,
-        people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::DeclareProgram {
-                provider: 2,
-                join: None,
-                name: b"claude-login".as_slice().into(),
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::DeclareProgram {
+                    provider: 2,
+                    join: None,
+                    name: b"claude-login".as_slice().into(),
+                },
             },
-        },
+        ),
     );
     assert!(
         matches!(world.reply(30), people::Reply::Outcome(people::Outcome::AccountProgramDeclared { .. })),
@@ -789,8 +810,10 @@ fn direct_ways_are_checked_against_the_templates_the_decision_leaves() {
         if accepted {
             assert_eq!(world.head().number, against + 1, "{name}");
         } else {
-            let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { at, setting, why })) =
-                world.reply(22)
+            let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { at, setting, why }),
+            })) = world.reply(22)
             else {
                 panic!("{name}: {:?}", world.reply(22))
             };
@@ -1056,13 +1079,15 @@ fn a_members_proposal_waits_for_an_owner() {
     world.ask(
         member,
         21,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(run.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(run.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
     assert!(matches!(world.reply(21), people::Reply::Outcome(people::Outcome::Refused(_))));
     assert_eq!(world.head().number, 1, "a project role cannot accept the deployment's settings");
@@ -1182,7 +1207,14 @@ fn an_accepted_proposal_moves_running_work() {
 fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
     use serde_json::json;
     let mut world = World::stock();
-    world.ask(world.owner, 19, people::Ask::MakeProject { name: "Other project".into(), policy: 1 });
+    world.ask(
+        world.owner,
+        19,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: other }) = *world.reply(19) else {
         panic!("second project made: {:?}", world.reply(19))
     };
@@ -1264,7 +1296,14 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
     use temper_engine_domain_world::kinds::item;
 
     let mut world = World::stock();
-    world.ask(world.owner, 19, people::Ask::MakeProject { name: "Other project".into(), policy: 1 });
+    world.ask(
+        world.owner,
+        19,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+        ),
+    );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: other }) = *world.reply(19) else {
         panic!("second project made: {:?}", world.reply(19));
     };
@@ -1534,7 +1573,11 @@ fn an_asking_chat_reads_each_address() {
     let expected = settings_value(&mut world.driver, &settings, 1, json!({"setting":{"kind":"policy","number":1}}));
     assert_eq!(actual, expected);
     let mut ask = world.driver.chat_ask(PROJECT, b"Read without settings authority");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat")
+    };
     batch[0].executor = people::TaskExecutor::Agent { charter: 11 };
     batch[0].authority.tools &= !core::ToolFamilies::JIG.settings;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(128) };
@@ -1628,7 +1671,14 @@ fn a_stock_chat_create_from_the_client_keeps_its_complete_offer() {
     configuration.core.owners =
         configuration.core.owners.into_iter().filter(|owner| owner.project == people::DEPLOYMENT).collect();
     let mut world = World::with_limits(configuration, &bounds);
-    world.ask(world.owner, 30, people::Ask::MakeProject { name: "Hello".into(), policy: 1 });
+    world.ask(
+        world.owner,
+        30,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Hello".into(), policy: 1, maker: None },
+        ),
+    );
     assert!(
         matches!(world.reply(30), people::Reply::Outcome(people::Outcome::ProjectMade { .. })),
         "project made: {:?}",
@@ -1644,12 +1694,23 @@ fn a_stock_chat_create_from_the_client_keeps_its_complete_offer() {
     )
     .expect("offered stock chat");
     let (ask, models) = client_request_with_models(&ask, models);
-    world.driver.send(Event::Party(PartyInput::Ask {
+    world.driver.send(Event::Party(PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(20)),
+                    sign_in: world.owner,
+                    key: [20; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models,
-        reply_to: ReplyTo::new(Token::new(20)),
-        sign_in: world.owner,
-        key: [20; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.driver.pump();
     assert!(
@@ -1703,7 +1764,11 @@ fn a_chat_is_offered_no_settings_tools() {
         assert!(!offered.grants.host_tools.iter().any(|tool| tool.name.as_ref() == name));
     }
     let mut ask = world.driver.chat_ask(PROJECT, b"Read without settings authority");
-    let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat creation") };
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+        ask.ops.get_mut(0)
+    else {
+        panic!("chat creation")
+    };
     batch[0].authority.tools &= !core::ToolFamilies::JIG.settings;
     batch[0].budget = people::Budget::AsAllowed { cap: Some(128) };
     world.ask(world.owner, 21, ask);
@@ -1991,8 +2056,7 @@ fn assert_submitted_settings(world: &mut World, run: &engine::Assignment, settin
 fn reference_settings(world: &mut World, run: &engine::Assignment) -> serde_json::Value {
     use serde_json::json;
     let reference: serde_json::Value =
-        serde_json::from_str(include_str!("../../../../../docs/examples/reference/settings.json"))
-            .expect("reference settings");
+        serde_json::from_str(temper_docs::reference::SETTINGS).expect("reference settings");
     let mut items = Vec::new();
     for (at, item) in reference["items"].as_array().expect("reference items").iter().enumerate() {
         if item["setting"]["kind"] == "charter" {
@@ -2210,15 +2274,17 @@ fn a_chats_fresh_proposal_replaces_its_own_that_waits() {
     world.ask(
         world.owner,
         21,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(run.task),
-            proposal: first,
-            decision: people::ProposalDecision::Accept,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(run.task),
+                proposal: first,
+                decision: people::ProposalDecision::Accept,
+                running: None,
+            },
+        ),
     );
-    assert_eq!(world.reply(21), &people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown)));
+    assert_eq!(world.reply(21), &people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown)));
     assert_eq!(world.head(), &head, "a stale Accept changes no settings");
     assert_eq!(world.settings_rows(), rows);
     assert_eq!(world.review(&run, fresh), review);
@@ -2622,10 +2688,12 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     world.ask(
         world.owner,
         22,
-        people::Ask::SetRoles {
-            project: 2,
-            holdings: Box::new([people::Holding { person: OWNER_PERSON, role: people::Role::Owner }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: OWNER_PERSON, role: people::Role::Owner }]),
+            },
+        ),
     );
     assert_eq!(world.reply(22), &people::Reply::Outcome(people::Outcome::RolesSet { project: 2 }));
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
@@ -2637,15 +2705,21 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     world.ask(
         world.owner,
         21,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(run.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(run.task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
-    let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(21) else {
+    let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+        at: None,
+        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+    })) = world.reply(21)
+    else {
         panic!("project 2 is checked only at acceptance: {:?}", world.reply(21))
     };
     let why = std::str::from_utf8(why).unwrap();
@@ -2670,6 +2744,10 @@ fn assert_review_settings(world: &mut World, run: &engine::Assignment, proposal:
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the same story checks admission, effects and replay through the scoped acts"
+)]
 fn project_area_owners_are_judged_from_the_core() {
     use temper_engine_domain_forge::settings::{Area, AreaOwner, ProjectAreas, ProjectTriager, Value};
     use temper_engine_domain_world::kinds;
@@ -2717,8 +2795,10 @@ fn project_area_owners_are_judged_from_the_core() {
             if accepted {
                 assert_eq!(world.head().number, before + 1, "{subject}: {label}");
             } else {
-                let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) =
-                    world.reply(key)
+                let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                    at: None,
+                    why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                })) = world.reply(key)
                 else {
                     panic!("owner refused: {:?}", world.reply(key))
                 };
@@ -2737,16 +2817,32 @@ fn project_area_owners_are_judged_from_the_core() {
             setting: s::Setting::Application { kind, scope: PROJECT, number: 1 },
             edit: s::Edit::Set(s::Value::Application(Box::new([255]))),
         }]);
-        world.driver.send(Event::Party(PartyInput::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: world.owner,
-            key: [key; 16],
-            digest: [key; 32],
-            kinds: Box::new([]),
-            change: Box::new(s::Change { against: before, items, running: s::Running::Stays }),
+        world.driver.send(Event::Party({
+            let change = Box::new(s::Change { against: before, items, running: s::Running::Stays });
+            PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: world.owner,
+                        key: [key; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [key; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds: Box::new([]),
+            }
         }));
         world.driver.settle();
-        let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(key)
+        let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+        })) = world.reply(key)
         else {
             panic!("malformed value refused: {:?}", world.reply(key))
         };
@@ -2801,22 +2897,38 @@ fn an_owner_can_change_and_reset_welcome_through_the_runs_named_tools() {
         );
 
         let setting = s::Setting::Application { kind: 20, scope: 0, number: 1 };
-        world.driver.send(Event::Party(PartyInput::ChangeSettings {
-            reply_to: ReplyTo::new(Token::new(23)),
-            sign_in: world.owner,
-            key: [23; 16],
-            digest: [23; 32],
-            kinds: Box::new([]),
-            change: Box::new(s::Change {
+        world.driver.send(Event::Party({
+            let change = Box::new(s::Change {
                 against: 3,
                 running: s::Running::Stays,
                 items: Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(Box::new([255]))) }]),
-            }),
+            });
+            PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(23)),
+                        sign_in: world.owner,
+                        key: [23; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [23; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds: Box::new([]),
+            }
         }));
         world.driver.settle();
         assert!(matches!(
             world.reply(23),
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { .. }))
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { .. })
+            }))
         ));
         assert_eq!(world.head().number, 3, "a nondecoding value cannot be accepted");
         for (key, edit) in [(24, s::Edit::Removed), (25, s::Edit::Reset)] {
@@ -2897,7 +3009,14 @@ fn an_owners_dependency_proposal_is_accepted_kept_and_read_after_restart_and_tar
         serde_json::from_str::<serde_json::Value>(text.lines().nth(1).expect("restored dependency JSON")).unwrap(),
         dependency
     );
-    world.ask(world.owner, 22, people::Ask::RemoveProject { project: 2, grace: None });
+    world.ask(
+        world.owner,
+        22,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(2),
+            jig_domain_contract::ops::Op::RemoveProject { grace: None },
+        ),
+    );
     assert_eq!(world.reply(22), &people::Reply::Outcome(people::Outcome::ProjectRemoved { project: 2 }));
     // Deletion may still be draining; the dependency is retained throughout it and a restart.
     let (text, error) = host_tool(&mut world.driver, &next, 11, b"see", br#"{"address":"settings dependency 1"}"#);
@@ -2938,15 +3057,20 @@ fn a_dependency_on_itself_or_a_missing_project_refuses_the_whole_proposal() {
         world.ask(
             world.owner,
             21,
-            people::Ask::DecideProposal {
-                project: people::DEPLOYMENT,
-                proposer: people::Proposer::Task(run.task),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(run.task),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            ),
         );
-        let people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) = world.reply(21)
+        let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+        })) = world.reply(21)
         else {
             panic!("refused dependency {expected}: {:?}", world.reply(21))
         };

@@ -157,7 +157,7 @@ fn not_offered(
             env,
             jig_domain_people::Event::Decided {
                 request,
-                outcome: jig_domain_people::Outcome::Refused(jig_domain_people::Refusal::NotOffered),
+                outcome: jig_domain_people::Outcome::refused(jig_domain_people::Refusal::NotOffered),
             },
             &mut out,
         );

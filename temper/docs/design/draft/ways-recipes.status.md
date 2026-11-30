@@ -3,9 +3,8 @@
 2026-11-29. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
 
 - **Design lags:**
-  - 3: `share` is refused, W12's: `../domain/landing.md`, section 4.1 takes waiting units in order up to the project's `batch`, whatever their work, and `../domain/forge/queues.md` orders changes by their goal's priority, not a change's own.
   - 3: `../domain/milestones.md`, sections 1 and 3, and jig's `domain/tasks/gatherings.md`: a gathering holds no branch and concludes once its last task ends; `../domain/forge/updates.md`, section 1: a catch-up is made only by its requester's call. `holds` on a gathering and `catch_up` are refused, W13's.
-  - 5: the gallery is shown on no page, and no client draws a way's path (`../protocol/way-gallery.md`, 6); its entries `hotfix`, `night-batch` and `one-landing-milestone` are held, named with what they need, until it lands (`../protocol/way-gallery.md`, 2).
+  - 5: the gallery is shown on no page, and no client draws a way's path (`../protocol/way-gallery.md`, 6); its entries `one-landing-milestone` is held, named with what it needs, until W13 lands (`../protocol/way-gallery.md`, 2).
   - 1 and 4: `takes`' `branch`, `words` and `documents` are refused by name, and the stock Hand it over and Milestone take nothing (`../protocol/way-file.md`, 4.4 and 8), until [one-door.md](one-door.md)'s C2 and C3 ([one-door.execution.md](one-door.execution.md)).
 - **Design departs:**
   - 3: an approval's `role` is `owner` or a project role's number (`../protocol/way-file.md`, 4.3), not a role's name: a project's roles have numbers and no names, which wait for the pages' pass. Goal 21396's designer decided, 2026-11-28.
@@ -16,3 +15,4 @@
   - 2: the chat's `[chat]`, which alone holds a copy, takes a report contract and no `delegates` (`../protocol/way-file.md`, 6.1): its offers are its person's to accept, and it starts nothing. Goal 22114's designer decided, 2026-11-29, and goal 24002's kept it.
   - 5: each entry's world test runs focused; the fuzzy suite seeds the path's derivation over any way the judgement takes and any floor, rather than a world per seed (`../protocol/way-gallery.md`, 5): the derivation is where seeds find a case, and a world per seed is the cost the request's cheap tests rule out. Goal 21403's designer decided, 2026-11-29.
   - 5: a way's path is derived over a piece of work's record, drawn as its floor's path with the work's rule as one more rule; a way's agent plans and makes no close-out, having no template's work (`../domain/forge/change/branch-path.md`, 2.1). Goal 21403's designer decided, 2026-11-29.
+  - 3: a unit joins a landing only where the changes already in it admit its changes' ways and its changes admit theirs, not only where the joining unit's changes allow the landing's ways (`../domain/landing-share.md`, 3): read as written, a change with no `share` would join a night batch whose `with` refuses it. Goal 21405's designer decided, 2026-11-29, keeping `with`'s meaning.

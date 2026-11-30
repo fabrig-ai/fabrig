@@ -48,7 +48,7 @@ repository, and no deployment on record has resumed such a producer
 since.
 
 - **Not yet:** 1.3: `temper help task` says an "invalid results" hold may mean an
-  assignment was refused before any model turn (`temper/docs/help/task.md`),
+  assignment was refused before any model turn (`temper/crates/temper-docs/help/task.md`),
   where such a start spends a permanent try, and a hold for it says
   permanent failures; `temper-docs`'s `tests/rules.rs` finds that page by
   those words.

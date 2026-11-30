@@ -462,11 +462,11 @@ pub(crate) fn seen_conversation_loaded(
         people::Event::Decided { request, outcome: people::Outcome::Again(people::Again::Busy) }
     } else if let Some(row) = row {
         if row.number != task || !valid_header(core, &env.limits, &row) || !matches_ended(&row.phase) {
-            people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) }
+            people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) }
         } else if core.conversation_requester(&row) != Some(party) || core.people.role(party, row.project).is_none() {
             people::Event::Decided {
                 request,
-                outcome: people::Outcome::Refused(people::Refusal::Role { held: core.people.role(party, row.project) }),
+                outcome: people::Outcome::refused(people::Refusal::Role { held: core.people.role(party, row.project) }),
             }
         } else if !core.loads.room(&env.limits) {
             people::Event::Decided { request, outcome: people::Outcome::Again(people::Again::Busy) }
@@ -487,7 +487,7 @@ pub(crate) fn seen_conversation_loaded(
             return out;
         }
     } else {
-        people::Event::Decided { request, outcome: people::Outcome::Refused(people::Refusal::Unknown) }
+        people::Event::Decided { request, outcome: people::Outcome::refused(people::Refusal::Unknown) }
     };
     work.push(Work::Event(crate::Event::People(event)));
     Queue::uncapped()

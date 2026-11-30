@@ -23,10 +23,9 @@ pub(super) fn read(
         requested: None,
         asked: None,
     };
-    domain.work.push(Work::Core(core::Event::NamedAction {
-        to: ReplyTo::new(right),
-        key,
-        action: core::NamedAction::ReadProposal { proposer, number },
+    domain.work.push(Work::Core(core::Event::Read {
+        reader: core::reads::Reader::Run { to: ReplyTo::new(right), key, standing: core::reads::Standing::Itself },
+        read: core::reads::Read::Proposal { proposer, proposal: number },
     }));
 }
 

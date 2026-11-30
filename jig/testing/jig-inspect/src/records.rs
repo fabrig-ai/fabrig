@@ -1,7 +1,7 @@
 //! The core's structured task waits, checked against the adapter's waits
 //! (jig/docs/design/domain/testing-fakes.md, 1.1).
 
-use jig_domain_core::{Bound, Core, Wait as Record, WaitKind, WaitObject};
+use jig_domain_core::{AtBound, Bound, Core, Timer, Wait as Record, WaitKind, WaitObject};
 use jig_domain_people::EntryKind;
 use jig_domain_tasks::{Escalation, Phase};
 use skein_lib::Wall;
@@ -10,23 +10,24 @@ use skein_world::inspect::{Inspection, Moment, Wait, Wake};
 /// Check the live tasks' records at a quiet point. `wall` is the greatest wall
 /// reading the world has given the core; a record's bound arms nothing.
 pub fn records(core: &Core, moment: Moment, wall: Wall) -> Result<(), String> {
+    let outcome_wall = core.inspection_wall();
+    let withheld = core.inspection_timer_withheld(Timer::Tasks) || core.inspection_timer_withheld(Timer::WaitBounds);
     let mut after = None;
+    let mut adapter = Inspection::new("jig", crate::KINDS);
     while let Some(row) = core.tasks.inspection_task_after(after) {
         after = Some(row.number);
-        let mut adapter = Inspection::new("jig", crate::KINDS);
+        adapter.reset();
         if !matches!(row.phase, Phase::Closing(_)) {
             crate::waits::task(&core.tasks, Some(core), row, &mut adapter);
         }
         let held_at_holder = matches!(row.escalation, Escalation::Waiting { .. });
-        check_records(
-            row.number,
-            adapter.waits(),
-            &core.inspection_wait_facts(row),
-            held_at_holder,
-            moment,
-            wall,
-            |kind| core.wait_floor(kind),
-        )?;
+        let facts = core.inspection_wait_facts(row);
+        check_records(row.number, adapter.waits(), &facts, held_at_holder, moment, wall, |kind| core.wait_floor(kind))?;
+        if !withheld {
+            check_due_outcomes(row.number, &facts, outcome_wall, moment, || {
+                matches!(row.phase, Phase::Held { .. }) || core.inspection_wait_hold_pending(row.number)
+            })?;
+        }
     }
     Ok(())
 }
@@ -42,15 +43,13 @@ pub fn check_records(
     wall: Wall,
     floor: impl Fn(WaitKind) -> Option<Wall>,
 ) -> Result<(), String> {
-    let finding = |what: &str| Inspection::new("jig", crate::KINDS).finding(moment, &format!("task {task}"), what);
     let live_delegates = waits.iter().any(|wait| wait.kind == "on its delegates" && live_tasks(wait).next().is_some());
     for wait in waits {
         if let Some(missing) = missing(wait, records, held_at_holder, live_delegates) {
-            return Err(finding(&format!("{}: missing {missing}", wait.kind)));
+            return Err(finding(task, moment, &format!("{}: missing {missing}", wait.kind)));
         }
     }
     for record in records {
-        let kind = name(record.kind);
         let since = record.since.as_nanos();
         let problem = if record.since > wall {
             format!("since {since} ns is after the moment's wall time {} ns", wall.as_nanos())
@@ -66,9 +65,63 @@ pub fn check_records(
             // A missing bound already carries a reason in Bound::None.
             continue;
         };
-        return Err(finding(&format!("{kind} {:?}: {problem}", record.object)));
+        return Err(finding(task, moment, &format!("{} {:?}: {problem}", name(record.kind), record.object)));
     }
     Ok(())
+}
+
+/// Whether the component takes one task's outcomes at their bounds now.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Taking {
+    Now,
+    Held,
+    Withheld,
+}
+
+/// At a quiet point, no bound before the component's last wall reading
+/// may stand untaken unless it is overdue, has become a hold, or is withheld.
+pub fn check_outcomes(task: u64, records: &[Record], wall: Wall, taking: Taking, moment: Moment) -> Result<(), String> {
+    if taking == Taking::Withheld {
+        return Ok(());
+    }
+    check_due_outcomes(task, records, wall, moment, || taking == Taking::Held)
+}
+
+fn check_due_outcomes(
+    task: u64,
+    records: &[Record],
+    wall: Wall,
+    moment: Moment,
+    held: impl Fn() -> bool,
+) -> Result<(), String> {
+    for record in records {
+        let Bound::At { at, then } = record.bound else { continue };
+        if at >= wall {
+            continue;
+        }
+        let outcome = match then {
+            AtBound::Overdue => continue,
+            AtBound::Hold if held() => continue,
+            AtBound::Hold => "hold",
+            AtBound::PassUp => "pass up",
+            AtBound::GiveUp => "give up",
+        };
+        return Err(finding(
+            task,
+            moment,
+            &format!(
+                "{} {:?}: passed its bound {} ns without taking {outcome}",
+                name(record.kind),
+                record.object,
+                at.as_nanos()
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn finding(task: u64, moment: Moment, what: &str) -> String {
+    Inspection::new("jig", crate::KINDS).finding(moment, &format!("task {task}"), what)
 }
 
 fn live_tasks(wait: &Wait) -> impl Iterator<Item = u64> + '_ {

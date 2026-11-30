@@ -218,6 +218,8 @@ pub struct World {
     comparisons_too_large: bool,
     /// Refuse the named section reads while a repair is preparing.
     pub fail_brief_reads: Option<(bool, bool, skein_forge::api::Error)>,
+    /// Lose access on each repair brief's item read and reconnect before other reads.
+    pub interrupt_repair_briefs: bool,
     slow_brief_reads: bool,
     /// Refuse pull file sides at the client answer bound.
     pub files_too_large: bool,
@@ -317,6 +319,8 @@ pub struct StoryLimits {
     /// Workers configured before startup; individual hellos still admit them.
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     pub close_job: Option<(Option<Box<[u8]>>, bool)>,
+    pub head_job: bool,
+    pub merge_command: Option<&'static [u8]>,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -376,6 +380,7 @@ pub struct StoryLimits {
     pub call_records: Option<u32>,
     pub brief: Option<engine::BriefLimits>,
     pub stall: Option<Duration>,
+    pub news: Option<Duration>,
     pub spec_bytes: Option<u32>,
     pub result_bytes: Option<u32>,
     pub forge_charter: Option<u32>,
@@ -391,6 +396,8 @@ pub struct StoryLimits {
     pub forge_body_bytes: Option<u32>,
     /// Saved and delivered producer branches may coexist with landing branches.
     pub forge_branches: Option<u32>,
+    pub forge_statuses: Option<u32>,
+    pub forge_peer_calls: Option<u32>,
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
     pub kinds: bool,
@@ -449,6 +456,30 @@ fn configure_close_job(
         }
     }
     crate::oracle::config::landing(config, 1).close_job = command.map(Into::into);
+    limits.documents = paths::document_limits(limits.documents, limits);
+}
+
+fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) {
+    let bound = temper_engine_service_vocabulary::limits::head_bound();
+    limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
+    let result = limits.tasks.result_bytes.max(bound.result);
+    let growth = result - limits.tasks.result_bytes;
+    limits.tasks.result_bytes = result;
+    limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
+    let mut jobs = config.core.jobs.to_vec();
+    jobs.push(bound);
+    config.core.jobs = jobs.into_boxed_slice();
+    let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
+    let mut extended = kinds.to_vec();
+    extended.push(authority::Executor::Job(bound.kind.0));
+    let count = u32::try_from(extended.len()).expect("fixture executors");
+    limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
+    limits.authority.executors = limits.authority.executors.max(count);
+    *kinds = extended.into_boxed_slice();
+    for project in &mut config.core.seed_projects {
+        project.policy.policy.ceiling.delegation.kinds.clone_from(kinds);
+        project.policy.policy.roles[0].authority.delegation.kinds.clone_from(kinds);
+    }
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
@@ -784,6 +815,7 @@ impl World {
             procedure_batch,
             brief,
             stall,
+            news,
             spec_bytes,
             result_bytes,
             authority_batch,
@@ -1371,6 +1403,9 @@ impl World {
             if let Some(stall) = stall {
                 limits.forge.change_policy.stall = stall;
             }
+            if let Some(news) = news {
+                limits.waits.news = news;
+            }
             limits.notes.scopes = 3 + limits.authority.grants;
             if stock.is_some() {
                 // The larger resource route needs its full declared journal-write burst.
@@ -1666,6 +1701,9 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
+        if timing.head_job {
+            store_limits = *limits;
+        }
         store_limits
     }
 
@@ -1701,7 +1739,7 @@ impl World {
         stock: Option<(&jig_domain_core::settings::Defaults, &engine::Model, Option<&engine::Limits>)>,
         charter_documents: &[jig_domain_core::Document],
     ) -> Self {
-        let [(bootstrap, mut limits), (mut config, _)] =
+        let [(mut bootstrap, mut limits), (mut config, _)] =
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
         let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
@@ -1726,6 +1764,12 @@ impl World {
         }
         if let Some(bytes) = timing.forge_body_bytes {
             fake_config.limits.body_bytes = bytes;
+        }
+        if let Some(statuses) = timing.forge_statuses {
+            fake_config.limits.statuses = statuses;
+        }
+        if let Some(calls) = timing.forge_peer_calls {
+            fake_config.limits.calls = calls;
         }
         if turn {
             fake_config.limits.branches = fake_config.limits.branches.max(2 * u32::from(timing.batch.unwrap_or(1)) + 2);
@@ -1847,6 +1891,15 @@ impl World {
         } else {
             CHANGE_WRITES
         };
+        if timing.head_job {
+            configure_head_job(&mut config, &mut limits);
+            fit_close_carriers(&mut limits);
+            // The head-job fixture opens from the same configuration as its cold root.
+            bootstrap = crate::oracle::config::copy(&config);
+        }
+        if let Some(command) = timing.merge_command {
+            crate::oracle::config::landing(&mut config, 1).merge_job = Some(command.into());
+        }
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
         let store_limits = Self::store_limits(&limits, timing, stock.is_some(), deployment);
         let store = if stock.is_some() {
@@ -1931,6 +1984,7 @@ impl World {
             fail_job_reads: false,
             comparisons_too_large: false,
             fail_brief_reads: None,
+            interrupt_repair_briefs: false,
             slow_brief_reads: false,
             files_too_large: false,
             comparison_delay: None,
@@ -2267,7 +2321,8 @@ impl World {
                 };
                 commits.iter().any(|commit| self.fake.is_ancestor(commit.id, head))
             });
-            let squash = request["combine"] == "squash" && !brings;
+            let combine = member.get("combine").unwrap_or(&request["combine"]);
+            let squash = combine == "squash" && !brings;
             let message = member[if squash { "squash" } else { "message" }].as_str().expect("member message");
             let candidate = fake::commit_tree(
                 &mut self.fake,
@@ -2475,6 +2530,10 @@ impl World {
     pub fn with_close_job(mut self, command: Option<&[u8]>, authority: bool) -> Self {
         assert_eq!(self.env.now, Time::ZERO, "close configuration precedes startup");
         configure_close_job(&mut self.restart_config, &mut self.env.limits, command, authority);
+        self.with_job_config()
+    }
+
+    fn with_job_config(mut self) -> Self {
         fit_close_carriers(&mut self.env.limits);
         self.creating =
             jig_test_profile::fixtures::Creating::new(&self.restart_config.core, self.env.limits.tasks.tree_tasks);
@@ -2553,16 +2612,22 @@ impl World {
     }
 
     #[must_use]
-    pub fn chat(&self, project: u32, words: &[u8]) -> people::Ask {
+    pub fn chat(&self, project: u32, words: &[u8]) -> jig_domain_people::PartyIntent {
         walking::configured_chat(&self.creating, &self.store.rows, self.env.limits.tasks.tree_tasks, project, words)
     }
 
     /// Fill stock template 7 with the scripted person's chosen charter and period budget.
     #[must_use]
-    pub fn standing(&self, project: u32, charter: u32, budget: u64, words: &[u8]) -> people::Ask {
+    pub fn standing(&self, project: u32, charter: u32, budget: u64, words: &[u8]) -> jig_domain_people::PartyIntent {
         let template =
             self.restart_config.core.defaults.templates.iter().find(|row| row.number == 7).expect("standing template");
-        let people::Ask::Create { project, mut batch } = self.chat(project, words) else { panic!("creation fixture") };
+        let intent = self.chat(project, words);
+        let project = intent.project();
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+            intent.ops.into_boxed().into_iter().next()
+        else {
+            panic!("creation fixture")
+        };
         let tasks::Contract::Report { words } = template.contract else { panic!("standing report") };
         batch[0].executor = people::TaskExecutor::Agent { charter };
         batch[0].contract = people::Contract::Report { words };
@@ -2577,7 +2642,10 @@ impl World {
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = budget;
         // Immediate news isolates routing from the standing charter's batching policy.
-        people::Ask::Create { project, batch }
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )
     }
 
     /// Keep forge owner continuations in the tick, rather than letting an
@@ -3104,16 +3172,20 @@ impl World {
                     }
                     // Nonparticipating keep-up reads Item after u64::MAX. The change
                     // finishes its fresh Checks before its repair enters Preparing.
-                    let preparing_repair = (self.fail_brief_reads.is_some()
-                        || self.slow_brief_reads
-                        || self.repair_checks_delay.is_some())
-                        && self.store.rows.values().any(|row| {
-                            matches!(row,
+                    let brief_failure = if self.interrupt_repair_briefs {
+                        Some((true, false, skein_forge::api::Error::NotConnected))
+                    } else {
+                        self.fail_brief_reads
+                    };
+                    let preparing_repair =
+                        (brief_failure.is_some() || self.slow_brief_reads || self.repair_checks_delay.is_some())
+                            && self.store.rows.values().any(|row| {
+                                matches!(row,
                             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
                                 if row.spec.words.starts_with(b"Repair ")
                                     && row.phase == tasks::Phase::Active(tasks::Active::Preparing))
-                        });
-                    if let Some((pull, checks, error)) = self.fail_brief_reads
+                            });
+                    if let Some((pull, checks, error)) = brief_failure
                         && preparing_repair
                         && ((pull
                             && matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Item { after: 0, .. })))
@@ -3129,6 +3201,13 @@ impl World {
                                 result: Err(error),
                             },
                         ))));
+                        if self.interrupt_repair_briefs {
+                            // NotConnected records an outage until Connected, not until a call answers.
+                            self.events.push_back(
+                                crate::fixtures::connection(&self.restart_config, repository.forge)
+                                    .expect("the interrupted brief's forge is configured"),
+                            );
+                        }
                         continue;
                     }
                     if self.files_too_large
@@ -3685,6 +3764,7 @@ impl World {
             self.checked_quiet = Some(point);
         }
         if let Some((kinds, ledger)) = &mut self.bounds {
+            // A just-checked snapshot has the tables the saturation ledger reads.
             // A previously checked point still takes a fresh saturation sample.
             if checked {
                 self.inspection.reset();
@@ -4289,12 +4369,23 @@ pub fn change_world_with_result_words(
     } else {
         world.chat(1, &b"make the fix"[..])
     };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(92)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [92; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(92)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [92; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     world.until(Until::Assigned);
     let chat = world.assigned[0].clone();

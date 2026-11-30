@@ -1,6 +1,7 @@
 //! Complete durable tasks and all remaining row kinds (protocol/store/records.md, 1).
 use super::{bound_problem, fixtures, saved_tasks, tasks_limits};
 use crate::{codec::tasks, tasks_v13 as wire};
+use jig_domain_contract::ops::{Batch, Op, Proposed};
 use jig_domain_tasks as domain;
 use skein_lib::{Duration, Token, Wall};
 
@@ -565,7 +566,6 @@ fn task_records_read_back_as_written() {
 
 #[test]
 fn a_saved_named_deadline_keeps_its_optional_wall_in_both_batch_asks() {
-    use jig_domain_people as people;
     for (selector, wall) in [
         (jig_domain_people::Deadline::Named, None),
         (jig_domain_people::Deadline::Named, Some(fixtures::DEADLINE)),
@@ -575,12 +575,18 @@ fn a_saved_named_deadline_keeps_its_optional_wall_in_both_batch_asks() {
         member.authority.deadline = wall;
         member.deadline = selector;
         for ask in [
-            people::Ask::Create { project: 1, batch: Box::new([member.clone()]) },
-            people::Ask::Propose {
-                project: 1,
-                action: people::Action::Batch(Box::new([member])),
-                reason: Box::from(b"please".as_slice()),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::Create { batch: Batch::People(Box::new([member.clone()])) },
+            ),
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(1),
+                Op::Propose {
+                    reason: Box::from(b"please".as_slice()),
+                    proposed: Proposed::Batch(Batch::People(Box::new([member]))),
+                    as_holder: false,
+                },
+            ),
         ] {
             super::ask_round_trip(ask);
         }

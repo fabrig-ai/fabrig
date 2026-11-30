@@ -1,5 +1,6 @@
 //! Nearest tracked ancestors shared by documents, note scopes and projections.
 use crate::tests::*;
+use jig_domain_contract::ops;
 
 const ROOT: u64 = 10;
 const CHILD: u64 = 11;
@@ -156,15 +157,17 @@ fn a_goal_writes_only_its_own() {
         let out = watch_outputs(
             &mut core,
             &limits,
-            Event::NamedAction {
-                to: ReplyTo::new(Token::new(91)),
+            Event::run_act(
                 key,
-                action: NamedAction::NoteDelete {
-                    scope: notes::Scope::Goal { project: PROJECT, goal: CHILD },
+                ReplyTo::new(Token::new(91)),
+                1,
+                ops::Op::EditNote {
                     name: 1,
-                    recalled: 1,
+                    place: Box::new(ops::NotePlace::Notes(notes::Scope::Goal { project: PROJECT, goal: CHILD })),
+                    change: Box::new(ops::party::NoteChange::Delete { recalled: 1 }),
                 },
-            },
+                None,
+            ),
         );
         let mut answered = false;
         for request in out {

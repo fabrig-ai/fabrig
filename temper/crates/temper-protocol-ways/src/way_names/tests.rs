@@ -162,7 +162,9 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "headline = 'Example'\nstart = 'lead'\n[tasks.lead]\nexecutor = { agent = 'guide' }\nholds = ['branch']\ndelegates = { first = {} }\n[tasks.first]\nexecutor = 'change'\n",
-                    &["into = 'parent'\n!producer = 'build'\ngates = []\nlanding = {}\nquestions = 'none'\n"],
+                    &[
+                        "into = 'parent'\n!producer = 'build'\ngates = []\nlanding = {}\nquestions = 'none'\npriority = 0\nshare = { alone = true }\n",
+                    ],
                     PRODUCER,
                 )]
             }
@@ -171,7 +173,16 @@ fn samples(place: Place) -> &'static [Sample] {
             const {
                 &[sample(
                     "headline = 'Example'\nstart = 'first'\n[tasks.first]\nexecutor = { agent = 'guide' }\nholds = ['branch']\n",
-                    &["lands = 'whole'\ninto = 'base'\ngates = []\nlanding = {}\n"],
+                    &["lands = 'whole'\ninto = 'base'\ngates = []\nlanding = {}\nshare = { combine = 'merge' }\n"],
+                    "",
+                )]
+            }
+        }
+        Place::Share => {
+            const {
+                &[sample(
+                    "headline = 'Example'\nstart = 'first'\n[tasks.first]\nexecutor = { agent = 'guide' }\nholds = ['branch']\n[tasks.first.share]\n",
+                    &["alone = true\nwith = ['example']\nat_most = 4\ncombine = 'squash'\n"],
                     "",
                 )]
             }
@@ -375,6 +386,7 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
         | Place::Recipe
         | Place::Change
         | Place::Branch
+        | Place::Share
         | Place::Delegation
         | Place::Agent
         | Place::Composition

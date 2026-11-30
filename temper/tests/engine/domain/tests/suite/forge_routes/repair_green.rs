@@ -113,9 +113,8 @@ fn wait_cancelled(world: &mut World, change: u64, repair: u64) {
 }
 
 fn retry(world: &mut World, repair: &engine::Assignment) {
-    // Only the brief's Item read waits for access; the change's fresh Checks
-    // still answer while its repair stays between runs.
-    world.fail_brief_reads = Some((true, false, skein_forge::api::Error::NotConnected));
+    // Brief preparation loses access, then the forge reconnects so the change can read CI.
+    world.interrupt_repair_briefs = true;
     answer(world, repair, tasks::End::Failed(tasks::Class::Run));
     for _ in 0..STEPS {
         world.tick();
@@ -211,12 +210,30 @@ fn a_retry_after_green_is_found_within_a_poll() {
 #[test]
 fn a_cancelled_repair_released_at_a_green_head_makes_no_fresh_one() {
     let (mut world, repair, change, head) = repair();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: repair.task,
+                    reason: b"try again".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        ask: people::Ask::Cancel { project: 1, task: repair.task, reason: b"try again".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     answer(&mut world, &repair, tasks::End::Parked);
     for _ in 0..STEPS {
@@ -227,12 +244,26 @@ fn a_cancelled_repair_released_at_a_green_head_makes_no_fresh_one() {
     }
     let revision = live_task(&world, change).revisions.hold;
     status(&mut world, head, raw::Check::Passed);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task: change, revision, again: None },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(STEPS);
     assert_eq!(task(&world, change).made, MADE);
@@ -323,12 +354,30 @@ fn wait_held(world: &mut World, change: u64) {
 
 fn cancelled() -> (World, u64, u64) {
     let (mut world, repair, change, head) = repair();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: repair.task,
+                    reason: b"try again".as_slice().into(),
+                    grace: None,
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        ask: people::Ask::Cancel { project: 1, task: repair.task, reason: b"try again".as_slice().into(), grace: None },
+        kinds: Box::new([]),
     }));
     answer(&mut world, &repair, tasks::End::Parked);
     wait_held(&mut world, change);
@@ -337,12 +386,26 @@ fn cancelled() -> (World, u64, u64) {
 
 fn release(world: &mut World, change: u64) {
     let revision = live_task(world, change).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: change, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(960)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [96; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(960)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [96; 16],
-        ask: people::Ask::Release { project: 1, task: change, revision, again: None },
+        kinds: Box::new([]),
     }));
 }
 
@@ -560,12 +623,26 @@ fn a_hold_short_of_authority_goes_on_when_ci_passes() {
 #[test]
 fn a_stopped_change_stays_held_at_a_green_head() {
     let (mut world, change, head) = cancelled();
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task: change, reason: Box::from(b"Parking the task".as_slice()) },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(970)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [97; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(970)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [97; 16],
-        ask: people::Ask::Stop { project: 1, task: change, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -705,12 +782,26 @@ fn a_stop_during_the_green_read_leaves_the_next_release_safe() {
             .values()
             .any(|op| matches!(op, skein_forge::api::Op::Read(skein_forge::api::Read::Reviews { .. })))
     );
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Stop { task: change, reason: Box::from(b"Parking the task".as_slice()) },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(970)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [97; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(970)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [97; 16],
-        ask: people::Ask::Stop { project: 1, task: change, reason: Box::from(b"Parking the task".as_slice()) },
+        kinds: Box::new([]),
     }));
     world.advance_ticks(STEPS);
     assert!(live_task(&world, change).placed.is_some());

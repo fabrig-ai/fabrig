@@ -378,12 +378,16 @@ goals waited hours for their branches on 2026-11-19 and 20.
   a brief section's and a brief document's read
   (`change/repairs-briefs.md`, 1), a lost writer's read, its ancestry
   comparison and a written head's included (`branches.md`, 1 and 3), and a
-  landing gather's read (`../landing-turn.md`, 2). Each joins the line's
-  tail once the client refuses it `Busy` at its admission (skein's
+  landing gather's read (`../landing-turn.md`, 2), and the close's
+  pinned reads for a goal's plan, its listings of `.goal` and its
+  comparison (`goal-plan.md`, 6). Each joins the line's tail once the
+  client refuses it `Busy` at its admission (skein's
   `forge/client.md`, 5–6), once its wait after `Unavailable` or
   `Timeout` is over (5), or once its forge connects after
-  `NotConnected`. Its place is a number from one counter all these kinds
-  share, so arrival order holds across kinds. A change step's gather
+  `NotConnected`. The close's pinned reads join only on `Busy`; other
+  failures start the check again (`goal-plan.md`, 6). Its place is a
+  number from one counter all these kinds share, so arrival order holds
+  across kinds. A change step's gather
   keeps its own wait of a second, and an agent's read the host's backoff
   (both above): neither waits in the line.
 - **A freed call goes to the line first.** Once a call ends and its
@@ -408,9 +412,11 @@ goals waited hours for their branches on 2026-11-19 and 20.
   `forge.client.slow_ms`, set back once it is admitted. A deadline wakes
   the line and never jumps it: the line is asked from its head at the
   connector's next turn with room, as when a call ends. A goal branch's
-  making, a lost writer's read and a landing gather's read are retried
-  so for as long as they wait, holding nothing and failing for nothing,
-  as a read whose forge is away (5). A brief's read still waiting at its
+  making, a lost writer's read, a landing gather's read and the close's
+  pinned reads for a goal's plan are retried so for as long as they wait,
+  holding nothing and failing for nothing, as a read whose forge is away
+  (5). The close's reads still have its step's no-progress bound
+  (`branches-closer.md`, 1). A brief's read still waiting at its
   brief's deadline leaves the line, and its brief fails `the forge
   client is busy`, the words naming what it waited for
   (`change/repairs-briefs.md`, 1).
@@ -591,6 +597,28 @@ back. The forge stays connected throughout: connected is its access
   once a read has answered without it past its lifetime: reads that end
   `Unavailable` or `Timeout` are waited out, and neither a runner fault
   nor a retry is spent for them.
+- **The outage is recorded** (2026-11-29, `../../draft/bounded-waits.md`,
+  4.3). The connector keeps, for each forge, whether it is in an
+  outage, since when, and the outages it has had since the engine's
+  start. A forge is in an **outage** while it is away or not connected:
+  - **away:** from a call of its (a read or a write) that ends
+    `Unavailable` or `Timeout` once the client has spent its attempts,
+    to the next call of its that the forge answers, a refusal for the
+    call's inputs or `Missing` among them;
+  - **not connected:** while its calls answer `NotConnected` (stopped,
+    never connected, or its connect failed: `adoption-connection.md`,
+    1), to its `Connected`. A forge connecting, at a start or after,
+    is waited for, as section 1 there has it, and is in no outage.
+
+  A refusal on rate is no outage: the forge's reset bounds it (skein's
+  `forge/client.md`, 6). The record lives in memory alone, as the
+  connection does: a start records again what its own calls find. The
+  outages kept are those since the start, at most 32 a forge; one more
+  joins the oldest two into one that spans both, so a full record
+  counts more time out, never less, and a wait's bound comes later,
+  never earlier. Each wait on that forge is behind its outage while it
+  lasts, and its bound moves later by the outage's time after its
+  clock began (`waits.md`, 2).
 
 ## 6. Open questions
 

@@ -144,14 +144,23 @@ fn proposal(world: &mut World, role: u32, key: u8, charter: u32) -> engine::Assi
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes.max(world.env.limits.tasks.result_bytes);
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     world.send(hello_event);
-    let people::Ask::Create { project, mut batch } =
-        world.chat(1, b"Agent review and one person's approval. Keep reports short.")
+    let intent = world.chat(1, b"Agent review and one person's approval. Keep reports short.");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat")
     };
     batch[0].executor = people::TaskExecutor::Agent { charter };
     batch[0].flags.conversation = false;
-    let run = assigned_chat(world, key, people::Ask::Create { project, batch });
+    let run = assigned_chat(
+        world,
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     assert_eq!(run.charter, charter);
     let mut charter = defaults().charters[0].clone();
     charter.policy.instructions = b"Keep reports short.".as_slice().into();
@@ -188,27 +197,41 @@ fn a_box_refuses_an_unfulfillable_person_approval_rule() {
             let Some(engine::CallAnswer::Proposed { proposal, .. }) = world.answers.last().cloned() else {
                 panic!("settings charter records a proposal before acceptance: {:?}", world.answers)
             };
-            world.send(engine::Event::Party(engine::PartyInput::Ask {
+            world.send(engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                        jig_domain_contract::ops::Op::DecideProposal {
+                            proposer: people::Proposer::Task(run.task),
+                            proposal,
+                            decision: people::ProposalDecision::Accept,
+                            running: Some(people::Running::Stays),
+                        },
+                    );
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(Token::new(93)),
+                            sign_in: world.signed_in.expect("owner session"),
+                            key: [93; 16],
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(93)),
-                sign_in: world.signed_in.expect("owner session"),
-                key: [93; 16],
-                ask: people::Ask::DecideProposal {
-                    project: people::DEPLOYMENT,
-                    proposer: people::Proposer::Task(run.task),
-                    proposal,
-                    decision: people::ProposalDecision::Accept,
-                    running: Some(people::Running::Stays),
-                },
+                kinds: Box::new([]),
             }));
             settle(&mut world);
             world
                 .web_replies
                 .iter()
                 .find_map(|reply| match reply {
-                    people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => {
-                        Some(String::from_utf8_lossy(why).into_owned())
-                    }
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                    })) => Some(String::from_utf8_lossy(why).into_owned()),
                     _ => None,
                 })
                 .expect("acceptance refuses the unusable approval rule")
@@ -370,7 +393,10 @@ fn approval_rules_count_known_forge_people_with_the_required_role() {
                 .iter()
                 .rev()
                 .find_map(|reply| match reply {
-                    people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => Some(why),
+                    people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                        at: None,
+                        why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+                    })) => Some(why),
                     _ => None,
                 })
                 .expect("approval eligibility refusal");
@@ -983,12 +1009,26 @@ fn linked_box_world() -> World {
 
 fn sign_in_other_project(world: &mut World) {
     let owner = world.signed_in.take().expect("owner session");
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(160)),
+                    sign_in: owner,
+                    key: [160; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(160)),
-        sign_in: owner,
-        key: [160; 16],
-        ask: people::Ask::MakeProject { name: "Other project".into(), policy: 1 },
+        kinds: Box::new([]),
     }));
     settle(world);
     let Some(people::Reply::Outcome(people::Outcome::ProjectMade { project })) = world.web_replies.last() else {
@@ -1015,12 +1055,26 @@ fn sign_in_other_project(world: &mut World) {
     };
     let person = *person;
     let holdings = Box::new([people::Holding { person, role: people::Role::Owner }]);
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(project),
+                jig_domain_contract::ops::Op::SetRoles { holdings: holdings.clone() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(162)),
+                    sign_in: owner,
+                    key: [162; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(162)),
-        sign_in: owner,
-        key: [162; 16],
-        ask: people::Ask::SetRoles { project, holdings: holdings.clone() },
+        kinds: Box::new([]),
     }));
     settle(world);
     assert_eq!(
@@ -1045,18 +1099,31 @@ fn a_box_persons_change_waits_under_needs_you_until_their_review_lands_it() {
     let Some(engine::CallAnswer::Proposed { proposal, .. }) = world.answers.last().cloned() else {
         panic!("person's approval proposal: {:?}", world.answers)
     };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(run.task),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(93)),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [93; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(93)),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [93; 16],
-        ask: people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(run.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     }));
     settle(&mut world);
     assert_eq!(kinds::revision(&world.store.rows), before + 1, "{:?}", world.web_replies);
@@ -1178,18 +1245,31 @@ fn decide_proposal(world: &mut World, key: u8, charter: u32) {
     let Some(engine::CallAnswer::Proposed { proposal, .. }) = world.answers.last().cloned() else {
         panic!("recorded settings proposal: {:?}", world.answers)
     };
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(run.task),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key + 20; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key + 20; 16],
-        ask: people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(run.task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        kinds: Box::new([]),
     }));
     settle(world);
     let event = world.protocol.answer(
@@ -1239,9 +1319,10 @@ fn stock_adoption_seeds_safe_human_approval_roles() {
         .web_replies
         .iter()
         .find_map(|reply| match reply {
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Judged { why, .. })) => {
-                Some(String::from_utf8_lossy(why))
-            }
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { why, .. }),
+            })) => Some(String::from_utf8_lossy(why)),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no eligible human: {:?}", world.web_replies));
@@ -1388,12 +1469,26 @@ fn give_writer_legacy_membership(world: &mut World) {
         }
     }
     holdings.push(people::Holding { person: person.expect("retained writer identity"), role: people::Role::Member });
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::SetRoles { holdings: holdings.into_boxed_slice() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(151)),
+                    sign_in: owner,
+                    key: [151; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(151)),
-        sign_in: owner,
-        key: [151; 16],
-        ask: people::Ask::SetRoles { project: 1, holdings: holdings.into_boxed_slice() },
+        kinds: Box::new([]),
     }));
     settle(world);
     assert_eq!(collaborator_roles(world).get(&1), Some(&people::Role::Member), "legacy writer has the required role");

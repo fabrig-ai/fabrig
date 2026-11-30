@@ -262,6 +262,26 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
     assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
 }
 
+#[test]
+fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_none() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+
+    let current = way_layout();
+    let share = current.lines().find(|line| line.starts_with("record ChangeShare {")).unwrap();
+    let line = current.lines().find(|line| line.starts_with("record ChangeWay {")).unwrap();
+    let (fields, _) = line.split_once(" way: option").unwrap();
+    let before = current.replacen(&[share, "\n"].concat(), "", 1).replacen(line, &[fields, " }"].concat(), 1);
+    let mut row = fixtures::change_row(State::Ended);
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    let stored = fixtures::change_cold(row.clone());
+    let way = row.way_policy.as_mut().unwrap();
+    way.way = None;
+    way.priority = None;
+    way.share = None;
+    assert_eq!(read_earlier_way_layout(&before, &stored), fixtures::change_cold(row));
+}
+
 fn way_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }
@@ -1046,12 +1066,30 @@ fn a_previous_hold_keeps_its_waiting_head_and_rereading_writer() {
         task: GOAL,
         writer: None,
         beside: Some(d::HeadBeside { head: EXPECTED, waiting: Some(WAITING) }),
+        dot_goal: d::DotGoal::Unrecorded,
         design_writers: Box::new([d::DesignWriter { task: GOAL, attempt: ATTEMPT, rereading: true }]),
         drift: None,
     });
     let mut previous = Dev::with_layout(&previous_branches_layout(fixtures::layouts::BINARY));
     let stored = previous.row(&row, "hold");
     assert_eq!(previous.read(&stored, "hold"), row);
+}
+
+#[test]
+fn a_hold_written_without_dot_goal_defaults_to_unrecorded() {
+    use super::{dev_layouts::Dev, fixtures};
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let (_, d::Stored::Hold(mut hold)) =
+        fixtures::names_holds_and_topics().into_iter().find(|(name, _)| *name == "run branch").expect("a fixture hold")
+    else {
+        panic!("a run branch hold")
+    };
+    let mut previous = Dev::new();
+    hold.dot_goal = d::DotGoal::Project;
+    let stored = previous.row(&d::Stored::Hold(hold.clone()), "hold");
+    hold.dot_goal = d::DotGoal::Unrecorded;
+    assert_eq!(previous.read(&stored, "hold"), d::Stored::Hold(hold));
 }
 
 #[test]
@@ -1142,4 +1180,78 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_and_hook() {
     old_offer.hook = None;
     copy.offer = Some(old_offer);
     assert_eq!(records::decode(current.as_slice(), &bounds), Ok(Stored::Copy(Box::new(copy))));
+}
+
+#[test]
+fn prepared_landing_pins_default_on_old_change_parts() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_vocabulary as d;
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let before = current
+        .replacen("prepared_source: option bytes 4096 = none ", "", 1)
+        .replacen("source_head: option fixed 32 = none ", "", 1)
+        .replacen("prepared_base: option fixed 32 = none ", "", 1);
+    let prior = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let now = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let mut row = fixtures::change_row(temper_engine_domain_forge_change::State::Opening { requested: false });
+    row.opened_source = Some(d::ChangeSource { branch: b"opened".as_slice().into(), at: None, finish: None });
+    let (cold, hot) = row.split();
+    for (tag, expected) in [
+        (b"change_cold".as_slice(), d::Stored::ChangeCold(Box::new(cold))),
+        (b"change_hot".as_slice(), d::Stored::ChangeHot(Box::new(hot))),
+    ] {
+        let old = prior.root(b"Row", Some(tag)).unwrap();
+        let new = now.root(b"Row", Some(tag)).unwrap();
+        let downgrade = Plan::between(Mode::Read, &now, new, &[], &prior, old, &[]).unwrap();
+        let upgrade = Plan::derive(&prior, old, &[], &now, new, &[]).unwrap();
+        let mut workspace = Workspace::new();
+        let mut earlier = skein_lib::Buffer::with_capacity(4096);
+        let mut restored = skein_lib::Buffer::with_capacity(4096);
+        assert!(workspace.fit(&downgrade));
+        downgrade.convert(&records::encode(&expected), &mut earlier, &mut workspace).unwrap();
+        assert!(workspace.fit(&upgrade));
+        upgrade.convert(earlier.as_slice(), &mut restored, &mut workspace).unwrap();
+        let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+        assert_eq!(records::decode(restored.as_slice(), &bounds), Ok(expected));
+    }
+}
+
+#[test]
+fn a_goal_base_release_defaults_to_false_for_an_old_hot_change() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use temper_engine_domain_forge_change as c;
+    use temper_engine_domain_forge_vocabulary as d;
+    let current = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let before = current.replacen(" goal_base_released: bool = false", "", 1).replacen(", goal_base }", " }", 1);
+    let prior = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let now = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let old = prior.root(b"Row", Some(b"change_hot")).unwrap();
+    let new = now.root(b"Row", Some(b"change_hot")).unwrap();
+    let downgrade = Plan::between(Mode::Read, &now, new, &[], &prior, old, &[]).unwrap();
+    let upgrade = Plan::derive(&prior, old, &[], &now, new, &[]).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let (_, mut hot) = fixtures::change_row(c::State::Opening { requested: false }).split();
+    let expected = d::Stored::ChangeHot(Box::new(hot.clone()));
+    hot.goal_base_released = true;
+    let mut workspace = Workspace::new();
+    let mut prior_bytes = skein_lib::Buffer::with_capacity(4096);
+    let mut current_bytes = skein_lib::Buffer::with_capacity(4096);
+    assert!(workspace.fit(&downgrade));
+    downgrade
+        .convert(&records::encode(&d::Stored::ChangeHot(Box::new(hot.clone()))), &mut prior_bytes, &mut workspace)
+        .unwrap();
+    assert!(workspace.fit(&upgrade));
+    upgrade.convert(prior_bytes.as_slice(), &mut current_bytes, &mut workspace).unwrap();
+    assert_eq!(records::decode(current_bytes.as_slice(), &bounds), Ok(expected));
+
+    hot.change.state = c::State::Held {
+        was: Box::new(hot.change.state),
+        hold: c::Hold::new(c::Cause::GoalBase, skein_lib::Wall::EPOCH),
+    };
+    let goal_hold = d::Stored::ChangeHot(Box::new(hot));
+    assert_eq!(records::decode(&records::encode(&goal_hold), &bounds), Ok(goal_hold));
 }

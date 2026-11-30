@@ -30,6 +30,7 @@ pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Comm
             | Start::Commit { .. }
             | Start::Saved { .. }
             | Start::Merge { .. }
+            | Start::Head { .. }
             | Start::Prepare { .. } => false,
         },
     }
@@ -299,6 +300,7 @@ fn branch(holding: &Holding, repository: u32) -> Box<[u8]> {
         | Start::Commit { .. }
         | Start::Saved { .. }
         | Start::Merge { .. }
+        | Start::Head { .. }
         | Start::Prepare { .. } => unreachable!("only a merged start catches up"),
     }
 }
@@ -337,9 +339,13 @@ fn run(
             account: spec.account,
         },
         Step::Compare => Op::IsAncestor { at, ancestor: tips.landing.expect("fetched tip"), commit: tips.head },
-        Step::Merge => {
-            Op::Merge { at, theirs: tips.landing.expect("fetched tip"), identity: spec.identity, account: spec.account }
-        }
+        Step::Merge => Op::Merge {
+            at,
+            theirs: tips.landing.expect("fetched tip"),
+            trees: None,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::CommitMerge => {
             let branch = branch(holding, repository);
             super::commit_merge(

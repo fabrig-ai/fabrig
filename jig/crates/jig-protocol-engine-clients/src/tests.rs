@@ -210,3 +210,6 @@ mod approval;
 
 #[path = "tests/worker_pause.rs"]
 mod worker_pause;
+
+#[path = "tests/party_acts.rs"]
+mod party_acts;

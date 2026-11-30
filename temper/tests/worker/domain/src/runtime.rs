@@ -336,6 +336,8 @@ impl World {
             }
             Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
+            | Request::PreMerge { .. }
+            | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::CancelRelay { .. }
             | Request::EncodeGuides { .. }
@@ -454,7 +456,8 @@ impl World {
             | Op::Clone { .. }
             | Op::Create { .. }
             | Op::CheckOut { .. }
-            | Op::Counts { .. } => Done::Succeeded,
+            | Op::Counts { .. }
+            | Op::Contents { .. } => Done::Succeeded,
             Op::Fetch { want, .. } => {
                 let commit = match want {
                     Want::Branch { branch } => {
@@ -470,7 +473,12 @@ impl World {
                 Done::Fetched { commit: Commit::new(commit) }
             }
             Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not run finish"),
-            Op::Brings { .. } | Op::Look { .. } | Op::DiffPaths { .. } | Op::IsAncestor { .. } | Op::Message { .. } => {
+            Op::ProjectHead { .. }
+            | Op::Brings { .. }
+            | Op::Look { .. }
+            | Op::DiffPaths { .. }
+            | Op::IsAncestor { .. }
+            | Op::Message { .. } => {
                 panic!("this fixture has no producer retry")
             }
             Op::Merge { theirs, .. } => {

@@ -19,6 +19,7 @@ pub(crate) enum Place {
     SubAgent,
     Landing,
     Approval,
+    Share,
     Reaches,
     Narrow,
     Offer,
@@ -166,6 +167,7 @@ impl Place {
         Self::SubAgent,
         Self::Landing,
         Self::Approval,
+        Self::Share,
         Self::Reaches,
         Self::Narrow,
         Self::Offer,
@@ -196,6 +198,7 @@ impl Place {
             Self::SubAgent => (b"A `sub_agents` entry", SUB_AGENT),
             Self::Landing => (b"A `landing` table", LANDING),
             Self::Approval => (b"An `approvals` entry", APPROVAL),
+            Self::Share => (b"A `share` table", SHARE),
             Self::Reaches => (b"A `reaches` table", REACHES),
             Self::Narrow => (b"A `reaches.narrow` entry", NARROW),
             Self::Offer => (b"The project's `ways.toml`", OFFER),
@@ -383,6 +386,12 @@ const LANDING_KEY: Row = row(
     b"The defaults' landing requirements for `into`",
     b"Set landing requirements member by member.",
 );
+const SHARE_KEY: Row = row(
+    b"share",
+    b"A nonempty share table",
+    b"The landing uses the project's packing",
+    b"Narrow how this landing shares a turn. The project's `batch`, `landing_members` and `by` still apply.",
+);
 const CHANGE: &[Row] = &[
     INTO,
     row(
@@ -399,9 +408,42 @@ const CHANGE: &[Row] = &[
         b"The project default",
         b"Pass the producer's questions up or keep them from travelling. The change tool can set this too.",
     ),
+    row(
+        b"priority",
+        b"Integer from 0 to 4,294,967,295",
+        b"The goal's priority",
+        b"Set the change's own place in its queue. A start can set its own priority for the starting change.",
+    ),
+    SHARE_KEY,
 ];
-const BRANCH: &[Row] =
-    &[row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."), INTO, GATES, LANDING_KEY];
+const BRANCH: &[Row] = &[
+    row(b"lands", b"`whole`", b"`whole`", b"Land the held branch as one landing."),
+    INTO,
+    GATES,
+    LANDING_KEY,
+    SHARE_KEY,
+];
+const SHARE: &[Row] = &[
+    row(
+        b"alone",
+        b"Boolean",
+        b"`false`",
+        b"Land on its own when `true`. Do not set `with` or `at_most` alongside `true`.",
+    ),
+    row(
+        b"with",
+        b"1 to 16 distinct names of way files in the tree",
+        b"Any way, or no way",
+        b"Share a landing only with changes of these ways. List this way explicitly to share with it.",
+    ),
+    row(
+        b"at_most",
+        b"Integer from 1 to 65,535",
+        b"The project's `batch`",
+        b"Limit the number of changes that may share this landing.",
+    ),
+    row(b"combine", b"`merge` or `squash`", b"The train's `combine`", b"Choose how this change's prefix is made."),
+];
 const DELEGATION: &[Row] = &[row(
     b"at_most",
     b"Integer from 0 to 4,294,967,295",
@@ -741,6 +783,7 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
         out.put(b"\n")?;
         match place {
             Place::Part => activation_reasons(out)?,
+            Place::Share => out.put(b"\nFor landings by turn. A landing into a held branch takes one change, so only `combine` applies there.\n")?,
             Place::Rule => out.put(b"\nA default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.\n")?,
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
             Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent

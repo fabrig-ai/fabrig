@@ -1,9 +1,9 @@
 //! Round cleanup leaves the next prepare or turn due (domain/landing-waits.md, 3).
 use super::*;
-use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, WaitKind, WaitObject};
+use jig_domain_core_vocabulary::waits::{AtBound, Reported, ReportedBound, Thing, Unbounded, WaitKind, WaitObject};
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
 use skein_lib::List;
-use temper_client_protocol_wire::waits::{LANDING_ANCESTRY, LANDING_OPEN, LANDING_READ, THING_TASK};
+use temper_client_protocol_wire::waits::{LANDING_ANCESTRY, LANDING_OPEN, LANDING_READ, THING_FORGE, THING_TASK};
 
 const TASK: u64 = 61;
 const CLEANUP_PULL: u64 = 92;
@@ -653,14 +653,9 @@ fn a_kept_prefixs_refused_second_page_holds_the_round() {
     );
 }
 
-#[test]
-fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
-    use policy::{Awaited, Decision};
-    const READS: u64 = 41; // Three complete gathers and one ending at pull #2.
-    const FIRST_POLL: Duration = Duration::from_secs(4);
+fn unchanged_comparison_world(since: Wall, stall: Duration) -> World {
     let mut w = World::with_members(1, true, false, 2);
-    w.env.limits.change_policy.stall = STALL;
-    let since = Wall::from_nanos(127 * Duration::from_secs(60).as_nanos());
+    w.env.limits.change_policy.stall = stall;
     w.env.wall = since;
     let mut row = w.d.landing(TASK).unwrap().clone();
     row.landing.round = policy::Round::new(Box::new([]));
@@ -673,6 +668,16 @@ fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
     }
     landing::save(&mut w.d, &w.env, row, &mut Queue::uncapped());
     turn_rule(&mut w.d, b"main", &[1], false);
+    w
+}
+
+#[test]
+fn unchanged_comparisons_stall_across_ancestry_and_read_waits() {
+    use policy::{Awaited, Decision};
+    const READS: u64 = 41; // Three complete gathers and one ending at pull #2.
+    const FIRST_POLL: Duration = Duration::from_secs(4);
+    let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
+    let mut w = unchanged_comparison_world(since, STALL);
     for (refused, on, code, change) in [
         (None, Awaited::Ancestry { member: 0 }, LANDING_ANCESTRY, 51),
         (Some(2), Awaited::Read, LANDING_READ, 52),
@@ -845,22 +850,8 @@ fn has_wake(out: Queue<Request>) -> bool {
 }
 
 #[test]
-fn reconnecting_restarts_a_landings_read_stall_clock() {
-    let mut w = kept_lower_prefix(PrefixHistory::Refused);
-    let poll = w.env.limits.client.poll;
-    w.decide_after(poll);
-    w.clock(poll);
-    w.send(Event::Connection { forge: REPO.forge, state: Connection::NotConnected });
-    assert_eq!(w.d.inspection_landing_bound(TASK), None);
-    w.clock(STALL);
-    assert!(matches!(w.decide_after(poll), policy::Decision::Wait { on: policy::Awaited::Read, .. }));
-    w.send(Event::Connection {
-        forge: REPO.forge,
-        state: Connection::Connected { id: 7, login: b"bot".as_slice().into() },
-    });
-    assert_eq!(w.d.landing_advance(TASK), Some((w.env.wall, 0)));
-    assert!(matches!(w.decide_after(poll), policy::Decision::Wait { on: policy::Awaited::Read, .. }));
-    assert_eq!(w.decide_after(STALL), policy::Decision::Hold(policy::Hold::Read));
+fn reconnecting_resumes_a_landings_read_stall_clock() {
+    comparison_through_outage(false);
 }
 
 #[test]
@@ -890,22 +881,71 @@ fn accepted(d: &mut Domain, env: &Env<Limits>, mut out: Queue<Request>) -> Queue
 }
 
 #[test]
-fn an_outage_retry_restarts_the_read_stall_clock() {
-    let mut w = kept_lower_prefix(PrefixHistory::Refused);
+fn an_outage_retry_resumes_the_read_stall_clock() {
+    comparison_through_outage(true);
+}
+
+fn comparison_through_outage(away: bool) {
+    use policy::{Awaited, Decision};
+    const READS: u64 = 41; // The initial ancestry gather, the refused pull gather, and the last ancestry gather.
+    let stall = Duration::from_secs(30 * 60);
+    let gap = Duration::from_secs(2 * 60 * 60);
+    let since = Wall::from_nanos(Duration::from_secs(127 * 60).as_nanos());
+    let mut w = unchanged_comparison_world(since, stall);
     w.env.limits.client.read_attempts = 1;
-    let poll = w.env.limits.client.poll;
-    w.decide_after(poll);
-    w.clock(poll);
-    w.offer(preparing_heard(None));
-    let (call, _) = fixtures::next_at(&mut w.d, &w.env);
-    fixtures::answer_at(&mut w.d, &w.env, call, Err(Error::Unavailable));
+    assert!(matches!(w.decide_after(Duration::from_secs(4)), Decision::Wait { on: Awaited::Ancestry { .. }, .. }));
+    w.refused_pull = Some(2);
+    assert!(matches!(w.decide_after(Duration::from_secs(596)), Decision::Wait { on: Awaited::Read, .. }));
+    let (started, reads) = w.d.landing_advance(TASK).unwrap();
+    assert_eq!(started, since);
+    w.d.offered_landing(TASK);
+    let out = if away {
+        w.offer(preparing_heard(None));
+        let (call, _) = fixtures::next_at(&mut w.d, &w.env);
+        fixtures::answer_at(&mut w.d, &w.env, call, Err(Error::Unavailable))
+    } else {
+        w.send(Event::Connection { forge: REPO.forge, state: Connection::NotConnected })
+    };
+    let outage =
+        step_wait(LANDING_READ, w.env.wall, ReportedBound::None(Unbounded::Outage), &[wait_thing(THING_FORGE, 1)]);
+    assert_eq!(wait_report(&collected(out), TASK), Some([outage].as_slice()));
     assert_eq!(w.d.inspection_landing_bound(TASK), None);
-    let out = fixtures::advance(&mut w.d, &mut w.env, STALL);
-    let out = accepted(&mut w.d, &w.env, out);
-    assert_eq!(w.drive(out), read_decision(wall_after(&w, poll)));
-    assert_eq!(w.d.landing_advance(TASK).unwrap().0, w.env.wall);
-    assert_eq!(w.decide_after(poll), read_decision(wall_after(&w, poll)));
-    assert_eq!(w.decide_after(STALL), policy::Decision::Hold(policy::Hold::Read));
+    let out = fixtures::advance(&mut w.d, &mut w.env, gap);
+    assert!(!has_wake(out));
+    assert!(w.d.landing_hold_words(TASK).is_none());
+    assert_eq!(w.d.landing_advance(TASK), Some((since, reads.checked_add(u64::from(away)).unwrap())));
+
+    w.refused_pull = None;
+    let restored = if away {
+        let (call, op) = fixtures::next_at(&mut w.d, &w.env);
+        let Op::Read(read) = op else { panic!("retry read") };
+        let result = w.read(read);
+        fixtures::answer_at(&mut w.d, &w.env, call, result)
+    } else {
+        w.send(Event::Connection {
+            forge: REPO.forge,
+            state: Connection::Connected { id: 7, login: b"bot".as_slice().into() },
+        })
+    };
+    let shifted = stall.saturating_add(gap);
+    assert_eq!(
+        wait_report(&collected(restored), TASK),
+        Some([forge_wait(LANDING_READ, 52, since, shifted)].as_slice())
+    );
+    let decision = if away { w.drive(Queue::uncapped()) } else { w.decide_after(Duration::ZERO) };
+    assert!(matches!(decision, Decision::Wait { on: Awaited::Ancestry { .. }, .. }));
+    assert_eq!(w.d.landing_advance(TASK), Some((since, READS)));
+    w.d.wait_landing(&w.env, TASK, Some(wall_after(&w, stall)));
+    assert!(!has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1199))));
+    assert!(has_wake(fixtures::advance(&mut w.d, &mut w.env, Duration::from_secs(1))));
+    assert_eq!(w.env.wall, advanced_wall(since, shifted));
+    assert_eq!(w.decide_heard(preparing_heard(None)), Decision::Hold(policy::Hold::Read));
+    let reason = alloc::format!(
+        "read: the comparison of {} and {}, for change 52: answered; {READS} reads since 02:07Z, none advanced the round",
+        "04".repeat(fixtures::BASE.len()),
+        "03".repeat(fixtures::HEAD.len()),
+    );
+    assert_eq!(w.d.landing_hold_words(TASK).unwrap().as_ref(), reason.as_bytes());
 }
 
 #[test]
@@ -1240,6 +1280,7 @@ fn another_tasks_branch_holds_cleanup_without_a_deletion() {
             name,
             task: OTHER_HOLDER,
             writer: None,
+            dot_goal: DotGoal::Unrecorded,
             design_writers: Box::new([]),
             beside: None,
             drift: None,

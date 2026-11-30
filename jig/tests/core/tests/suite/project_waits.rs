@@ -3,6 +3,7 @@ use jig_core_world::fixtures::{PARTY, ask_as, delegate, live_row, member, second
 use jig_core_world::reads::{Parties, ask, latest};
 use jig_core_world::world::{Cut, Setup, World};
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core::{self as core, AtBound, Bound, Unbounded, WaitKind, WaitObject, documents, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -58,27 +59,28 @@ fn agent(world: &World, title: &[u8]) -> core::Delegate {
 
 fn question(world: &mut World, asker: u64, requester: u64) -> u64 {
     let &(task, attempt) = world.assignments.iter().find(|run| run.0 == asker).expect("asker's run");
-    world.send(root::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(401)),
-        key: core::CallKey { task, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: requester,
+    world.send(world.run_act(
+        core::CallKey { task, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(401)),
+        ops::Op::Message {
+            task: requester,
             kind: tasks::MessageKind::Question,
             words: b"what next?".as_slice().into(),
         },
-    }));
+        None,
+    ));
     let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
         panic!("question was not admitted: {:?}", world.answers.last())
     };
     *message
 }
 
-fn report_step(world: &mut World, task: u64) {
+fn report_step(world: &mut World, task: u64, read_pending: bool) {
     let waits = [
         core::Reported {
             kind: WaitKind::Step,
             since: AT,
-            bound: core::ReportedBound::At { at: time(2), then: AtBound::GiveUp },
+            bound: core::ReportedBound::At { at: time(4), then: AtBound::GiveUp },
             object: WaitObject::Procedure { step: 2, things: List::with_capacity(0) },
         },
         core::Reported {
@@ -94,9 +96,10 @@ fn report_step(world: &mut World, task: u64) {
             object: WaitObject::Procedure { step: 4, things: List::with_capacity(0) },
         },
     ];
+    let waits = if read_pending { Box::from(waits) } else { Box::from(&waits[1..]) };
     world.send(root::Event::connector_up(
         1,
-        jig::Up::Procedures(jig::procedures::Up::Waits { task, waits: List::from_boxed(Box::new(waits)) }),
+        jig::Up::Procedures(jig::procedures::Up::Waits { task, waits: List::from_boxed(waits) }),
     ));
 }
 
@@ -121,20 +124,22 @@ fn project(seed: u64, rows: u32) -> Project {
         &mut world,
         owner,
         41,
-        people::Ask::DecideProposal {
-            project: PROJECT,
-            proposer: people::Proposer::Task(root.0),
-            proposal,
-            decision: people::ProposalDecision::Pass,
-            running: None,
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(root.0),
+                proposal,
+                decision: people::ProposalDecision::Pass,
+                running: None,
+            },
+        ),
     );
     let asker = agent(&world, b"ask the requester");
     let asker = delegate(&mut world, root, 2, asker);
     let message = question(&mut world, asker, root.0);
     let procedure = member(&world, tasks::Executor::Procedure { connector: 1, code: 1 }, b"report two kinds");
     let procedure = delegate(&mut world, root, 3, procedure);
-    report_step(&mut world, procedure);
+    report_step(&mut world, procedure, true);
     let mut bounded = agent(&world, b"wait for two dependencies");
     bounded.authority.budget.deadline = Some(time(6));
     bounded.dependencies = Box::new([core::Dependency::Existing(procedure), core::Dependency::Existing(asker)]);
@@ -177,6 +182,9 @@ fn a_projects_waits_order_whole_own_records_by_group_bound_and_task() {
     assert_eq!(order(page.rows.as_slice()), story.expected());
     assert!(page.after.is_none());
     let rows = page.rows.as_slice();
+    assert_eq!(rows[0].position.place, reads::WaitPlace::Overdue { at: time(3) });
+    assert_eq!(rows[1].position.place, reads::WaitPlace::Bounded { at: time(4) });
+    assert_eq!(rows[7].position.place, reads::WaitPlace::Unbounded);
     let overdue = &rows[0].wait;
     assert_eq!(overdue.bound, Bound::At { at: time(3), then: AtBound::Overdue });
     assert_eq!(
@@ -277,9 +285,14 @@ fn waits_pages_keep_their_first_wall_and_reject_a_foreign_cursor() {
     let mut after = first.after.take();
     assert_eq!(rows.as_slice(), &story.expected()[..2]);
     assert!(after.is_some());
+    story.world.set_clock(Time::from_nanos(time(4).as_nanos()), time(4));
+    // The procedure gives up its read at the read's bound. The cursor still
+    // has to work even though its last row is no longer live.
+    report_step(&mut story.world, story.procedure, false);
     story.world.set_clock(Time::from_nanos(time(5).as_nanos()), time(5));
     let next = page(&mut story.world, 2, query, after.take());
     assert_eq!(next.now, story.first, "the sign-off crossed its bound between pages");
+    assert_eq!(next.rows.as_slice()[0].position.place, reads::WaitPlace::Bounded { at: time(5) });
     rows.extend(order(next.rows.as_slice()));
     assert!(next.after.is_some());
     for (read, after, query) in [
@@ -382,7 +395,14 @@ fn a_waits_page_is_held_until_its_preceding_commit_is_durable() {
         &mut world,
         sign_in,
         1,
-        people::Ask::Say { project: PROJECT, task, words: b"not yet durable".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"not yet durable".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
     ask(&mut world, 1, reads::Read::Waits { query: QUERY, after: None });

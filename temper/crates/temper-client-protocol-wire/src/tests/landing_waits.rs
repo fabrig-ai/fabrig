@@ -8,6 +8,16 @@ use skein_lib::{Buffer, List};
 use w::Record;
 
 #[test]
+fn the_landing_outage_reason_round_trips_as_the_fifth_tag() {
+    let bytes = w::LandingWaitUnbounded::Outage.encode(&w::CEILINGS).expect("unit reason fits");
+    assert_eq!(bytes.as_ref(), &[4]);
+    assert_eq!(
+        w::LandingWaitUnbounded::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)),
+        Ok(w::LandingWaitUnbounded::Outage)
+    );
+}
+
+#[test]
 fn the_previous_landing_layouts_read_without_wait_timing_or_a_line_wait() {
     let mut previous = Buffer::with_capacity(u32::try_from(CLIENT_SCHEMA.len()).unwrap());
     for line in CLIENT_SCHEMA.lines() {

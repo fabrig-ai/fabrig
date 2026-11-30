@@ -40,11 +40,12 @@ pub(crate) fn answer(
         }),
         p::Reply::Outcome(p::Outcome::Again(why)) | p::Reply::Again(why) => return Ok(again(*why)),
         p::Reply::Outcome(p::Outcome::SignedOut) | p::Reply::SignedOut => return Ok(w::KeyedAnswer::SignedOut),
-        p::Reply::Outcome(p::Outcome::Refused(why)) | p::Reply::Refused(why) => {
-            w::Final::Refused(w::Refused { at: None, refusal: refusal(why.clone(), models, limits)? })
+        p::Reply::Outcome(p::Outcome::Refused(refused)) => {
+            let why = refused.party().ok_or(problem())?;
+            w::Final::Refused(w::Refused { at: refused.at, refusal: refusal(why.clone(), models, limits)? })
         }
-        p::Reply::Outcome(p::Outcome::CompoundRefused { at, why }) => {
-            w::Final::Refused(w::Refused { refusal: refusal(why.clone(), models, limits)?, at: Some(*at) })
+        p::Reply::Refused(why) => {
+            w::Final::Refused(w::Refused { at: None, refusal: refusal(why.clone(), models, limits)? })
         }
         p::Reply::Outcome(p::Outcome::ServiceMade { person }) => {
             let what =
@@ -263,7 +264,6 @@ fn owner(value: &p::Outcome) -> Result<w::DocumentOutcome, w::Problem> {
         | p::Outcome::ServiceReissued { .. }
         | p::Outcome::AccountReading { .. }
         | p::Outcome::AccountMovingOut { .. }
-        | p::Outcome::CompoundRefused { .. }
         | p::Outcome::Applied { .. }
         | p::Outcome::Again(_)
         | p::Outcome::SignedOut

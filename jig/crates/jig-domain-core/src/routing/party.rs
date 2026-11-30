@@ -3,6 +3,7 @@
 //! and recorded (`jig/docs/design/domain/engine/briefs.md`, 2.1).
 
 pub(crate) mod account_requests;
+pub(crate) mod acts;
 pub(crate) mod amendment_reads;
 pub(crate) mod batch_reads;
 pub(crate) mod controls;

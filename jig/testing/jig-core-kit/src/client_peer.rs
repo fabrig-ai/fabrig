@@ -128,10 +128,7 @@ impl ClientPeer {
             core::Now::SignInRefused { .. } | core::Now::WatchRefused { .. } | core::Now::RunText { .. } => true,
             core::Now::Host(_)
             | core::Now::EffectAnswer { .. }
-            | core::Now::TaskRead { .. }
-            | core::Now::ProposalRead { .. }
-            | core::Now::SettingsAnswer { .. }
-            | core::Now::PersonAnswer { .. }
+            | core::Now::Read { .. }
             | core::Now::SettledCallRefused { .. }
             | core::Now::Account(_)
             | core::Now::NotesIndexed { .. }

@@ -104,10 +104,10 @@ fn changed_paths(markdown: bool) {
     });
     let (child, pipes) = component.spawned();
     for _ in 0_u32..100 {
-        component.stdout(pipes[0], b"docs/design.md\0");
+        component.stdout(pipes[0], b"A\0docs/design.md\0");
     }
-    component.stdout(pipes[0], b"src/lib");
-    component.stdout(pipes[0], b".rs\0later.md\0");
+    component.stdout(pipes[0], b"D\0src/lib");
+    component.stdout(pipes[0], b".rs\0M\0later.md\0");
     component.end(pipes[0]);
     component.end(pipes[1]);
     component.exited(child, 0);
@@ -116,13 +116,62 @@ fn changed_paths(markdown: bool) {
         component.done(),
         Some((
             fixtures::OWNER,
-            git::Done::Paths {
-                files: Box::new([Box::from(if markdown { b"docs/design.md".as_slice() } else { b"src/lib.rs" })])
-            }
+            git::Done::paths(Box::new([Box::from(if markdown {
+                b"docs/design.md".as_slice()
+            } else {
+                b"src/lib.rs"
+            })]))
         ))
     );
     component.shutdown();
 }
+#[test]
+fn a_goal_tree_streams_mode_and_size_records_past_stdout_retention() {
+    use temper_worker_domain_checkout::goal_plan::Why;
+    let mut component = fixtures::Started::new();
+    component.down(Request::Io {
+        owner: fixtures::OWNER,
+        op: git::Op::DiffPaths {
+            at: fixtures::at(),
+            before: fixtures::PARENT,
+            after: fixtures::COMMIT,
+            markdown: false,
+        },
+        deadline: fixtures::DEADLINE,
+        identity: None,
+    });
+    let (child, pipes) = component.spawned();
+    component.stdout(pipes[0], b"A\0.goal/plan.md\0");
+    component.end(pipes[0]);
+    component.end(pipes[1]);
+    component.exited(child, 0);
+    component.closed(child, &pipes);
+    let (child, pipes) = component.spawned();
+    component.stdout(pipes[0], b"040000 tree aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa       -\t.goal\0");
+    for number in 1_u64..=32 {
+        component.stdout(pipes[0], b"100644 blob bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb      10\t.goal/");
+        let digits = skein_lib::Decimal::of(number);
+        if number < 10 {
+            component.stdout(pipes[0], b"0");
+        }
+        component.stdout(pipes[0], digits.as_bytes());
+        component.stdout(pipes[0], b".md\0");
+    }
+    component.stdout(pipes[0], b"100644 blob cccccccccccccccccccccccccccccccccccccccc      16\t.goal/33.md\0");
+    component.end(pipes[0]);
+    component.end(pipes[1]);
+    component.exited(child, 0);
+    component.closed(child, &pipes);
+    assert_eq!(
+        component.done(),
+        Some((
+            fixtures::OWNER,
+            git::Done::Paths { files: Box::new([b".goal/33.md".as_slice().into()]), goal_plan: Some(Why::Files) }
+        ))
+    );
+    component.shutdown();
+}
+
 #[test]
 fn a_fetch_runs_two_invocations_and_ends_fetched() {
     let mut component = fixtures::Started::new();
@@ -463,7 +512,7 @@ fn read_message(stdout: &[u8], code: u8) -> git::Done {
 #[test]
 fn a_merges_unmerged_stdout_alone_keeps_a_prefix_past_its_cap() {
     let mut component = fixtures::Started::new();
-    let op = git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None };
+    let op = git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None };
     component.down(Request::Io {
         owner: fixtures::OWNER,
         op,
@@ -737,7 +786,7 @@ fn only_the_promisor_invocations_receive_lazy_fetch_credentials() {
 }
 
 fn merge() -> git::Op {
-    git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, identity: 1, account: None }
+    git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None }
 }
 
 fn start_with_identity(op: git::Op) -> fixtures::Started {
@@ -821,7 +870,7 @@ fn finish_checks_the_staged_and_working_trees_separately() {
         finish_invocation(&mut component, 0, output);
     }
     let files = [b"staged".as_slice(), b"both", b"edited"].map(Box::from);
-    assert_eq!(component.done(), Some((fixtures::OWNER, git::Done::Paths { files: Box::new(files) })));
+    assert_eq!(component.done(), Some((fixtures::OWNER, git::Done::paths(Box::new(files)))));
     component.shutdown();
 }
 

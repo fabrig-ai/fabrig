@@ -556,12 +556,26 @@ fn a_failed_merge_job_is_held_after_its_retries() {
     assert_eq!(world.merges, 0);
     assert_eq!(world.assigned.len(), 2);
     let revision = live_task(&world, job.run.raw()).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: job.run.raw(), revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [94; 16],
-        ask: people::Ask::Release { project: 1, task: job.run.raw(), revision, again: None },
+        kinds: Box::new([]),
     }));
     let retry = next_job(&mut world, task, false);
     let merged = push_merge(&mut world, Writer::Job(CHANNEL, &retry), head, base);

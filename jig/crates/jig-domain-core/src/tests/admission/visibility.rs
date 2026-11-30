@@ -58,13 +58,19 @@ fn ask(core: &mut Core, limits: &Limits, person: u64, key: u8, public: bool) -> 
     watch_outputs(
         core,
         limits,
-        Event::People(people::Event::Ask {
-            reply_to: ReplyTo::new(Token::new(90)),
-            sign_in: person.checked_mul(10).expect("fixture sign-in number"),
-            key: [key; 16],
-            ask: people::Ask::SetVisibility { project: 1, public },
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(90)),
+                    sign_in: person.checked_mul(10).expect("fixture sign-in number"),
+                    key: [key; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                ops::Op::SetVisibility { public },
+            )),
+            carrying: None,
             models: Box::new([]),
-        }),
+        },
     )
 }
 
@@ -190,7 +196,10 @@ fn routed(
         person: 1,
         project,
         role,
-        ask: Box::new(people::Ask::SetVisibility { project, public: true }),
+        intent: Box::new(jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            ops::Op::SetVisibility { public: true },
+        )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
@@ -198,7 +207,7 @@ fn routed(
     let Some(Work::Event(Event::People(people::Event::Decided { outcome, .. }))) = work.pop() else {
         panic!("one decision")
     };
-    assert_eq!(outcome, people::Outcome::Refused(expected));
+    assert_eq!(outcome, people::Outcome::refused(expected));
     assert!(work.is_empty());
     out
 }

@@ -32,24 +32,33 @@ pub(super) fn signed_in(core: &mut Core, env: &Env<Limits>) {
     drop(step(core, env, Event::Period { project: 1, period: 1, budget: 1000, next: None }));
 }
 
-pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: people::Ask) -> Queue<Request> {
+pub(super) fn ask(core: &mut Core, env: &Env<Limits>, ask: jig_domain_people::PartyIntent) -> Queue<Request> {
     step(
         core,
         env,
-        Event::People(people::Event::Ask {
+        Event::Act {
+            act: Box::new({
+                let intent = ask;
+                ops::Act {
+                    by: ops::Actor::Party { reply: ReplyTo::new(Token::new(7202)), sign_in: 10, key: [72; 16] },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(7202)),
-            sign_in: 10,
-            key: [72; 16],
-            ask,
-        }),
+        },
     )
 }
 
-pub(super) fn goal() -> people::Ask {
+pub(super) fn goal() -> jig_domain_people::PartyIntent {
     let mut member = fixtures::member(b"new goal", 100);
     member.tracked = Some(1);
-    people::Ask::Create { project: 1, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(1),
+        ops::Op::Create { batch: ops::Batch::People(Box::new([member])) },
+    )
 }
 
 fn busy(requests: Queue<Request>) {
@@ -87,7 +96,10 @@ fn a_chat_at_the_fill_mark_is_answered_busy() {
     busy(ask(
         &mut core,
         &env,
-        people::Ask::Create { project: 1, batch: Box::new([fixtures::member(b"new chat", 100)]) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops::Op::Create { batch: ops::Batch::People(Box::new([fixtures::member(b"new chat", 100)])) },
+        ),
     ));
 }
 

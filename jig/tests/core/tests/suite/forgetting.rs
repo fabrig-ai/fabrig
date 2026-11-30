@@ -36,9 +36,23 @@ fn finish(world: &mut World) -> (u64, u64) {
 fn a_conversation_forgotten_once_read_leaves_no_row_once_read() {
     let mut world = forgettable_world(830);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     assert!(world.store.rows.contains_key(&ended(task)));
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&ended(task)));
     for key in world.store.rows.keys() {
         if let root::Key::Core(core::Key::Tasks(
@@ -54,8 +68,22 @@ fn a_conversation_forgotten_once_read_leaves_no_row_once_read() {
 fn a_kept_chat_stays_after_its_party_read_it() {
     let mut world = world(831);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(world.store.rows.contains_key(&ended(task)));
     assert!(world.store.rows.keys().any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::EndedByParty { task: number, .. })) if *number == task)));
 }
@@ -64,9 +92,23 @@ fn a_kept_chat_stays_after_its_party_read_it() {
 fn a_forgettable_conversation_read_in_the_other_order_is_forgotten() {
     let mut world = forgettable_world(832);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(world.store.rows.contains_key(&ended(task)));
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&ended(task)));
 }
 
@@ -74,8 +116,22 @@ fn a_forgettable_conversation_read_in_the_other_order_is_forgotten() {
 fn a_results_mark_forgets_in_the_commit_that_moves_its_position() {
     let mut world = forgettable_world(833);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     let erases: Vec<_> =
         world.commits.iter().filter(|commit| commit.contains(&root::Write::Erase(ended(task)))).collect();
     assert_eq!(erases.len(), 1);
@@ -88,9 +144,23 @@ fn a_results_mark_forgets_in_the_commit_that_moves_its_position() {
 fn a_conversation_read_before_a_restart_is_forgotten_by_its_results_mark() {
     let mut world = forgettable_world(837);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     world.restart(837, false);
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&ended(task)));
     assert!(
         !world
@@ -103,25 +173,41 @@ fn a_conversation_read_before_a_restart_is_forgotten_by_its_results_mark() {
 fn a_results_mark_is_busy_while_a_conversation_loads() {
     let mut world = forgettable_world(838);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     world.store_delay = 3;
     let chat = party_ask(
         REQUEST_BASE,
         world.sign_in.expect("signed in"),
         CONVERSATION_MARK,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     let results = party_ask(
         REQUEST_BASE,
         world.sign_in.expect("signed in"),
         MARK_RESULTS,
-        people::Ask::MarkSeen { seen: people::Seen::Results { through } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
     );
     let other_chat = party_ask(
         REQUEST_BASE,
         world.sign_in.expect("signed in"),
         MARK_TURNS,
-        people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
     );
     let replies = world.people_answers.len();
     world.send_all(vec![chat, other_chat, results]);
@@ -138,7 +224,14 @@ fn a_results_mark_is_busy_while_a_conversation_loads() {
         world.people_answers,
         world.busy_events
     );
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&ended(task)));
     assert!(
         !world
@@ -165,9 +258,23 @@ fn the_same_seen_key_after_forgetting_rechecks_absence_without_writing_history()
     let mut world = forgettable_world(839);
     let (task, through) = finish(&mut world);
     let seen = people::Seen::Conversation { task, through: 1 };
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(people::Outcome::MarkedSeen { seen })));
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     assert!(!world.store.rows.contains_key(&ended(task)));
     assert_no_mark_answers(&world);
     for restart in [false, true] {
@@ -178,10 +285,17 @@ fn the_same_seen_key_after_forgetting_rechecks_absence_without_writing_history()
         let rows = world.store.rows.clone();
         let commits = world.commits.len();
         let replies = world.people_answers.len();
-        request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen });
+        request(
+            &mut world,
+            MARK_TURNS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen },
+            ),
+        );
         assert_eq!(
             &world.people_answers[replies..],
-            &[people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Unknown))]
+            &[people::Reply::Outcome(people::Outcome::refused(people::Refusal::Unknown))]
         );
         assert_eq!(world.commits.len(), commits, "reprocessing Unknown makes no commit");
         assert_eq!(world.store.rows, rows, "no position or history is recreated");
@@ -193,16 +307,37 @@ fn the_same_seen_key_after_forgetting_rechecks_absence_without_writing_history()
 fn a_seen_mark_and_its_waiter_wait_for_the_atomic_forgetting_commit() {
     let mut world = forgettable_world(840);
     let (task, through) = finish(&mut world);
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     let seen = people::Seen::Conversation { task, through: 1 };
-    let first = party_ask(REQUEST_BASE, world.sign_in.expect("signed in"), MARK_TURNS, people::Ask::MarkSeen { seen });
-    let second = root::Event::Core(core::Event::People(people::Event::Ask {
+    let first = party_ask(
+        REQUEST_BASE,
+        world.sign_in.expect("signed in"),
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
+    let second = root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(40_000)),
+                sign_in: world.sign_in.expect("signed in"),
+                key: [MARK_TURNS; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(40_000)),
-        sign_in: world.sign_in.expect("signed in"),
-        key: [MARK_TURNS; 16],
-        ask: people::Ask::MarkSeen { seen },
-    }));
+    });
     let replies = world.people_answers.len();
     let number = world.store.applied + 1;
     world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
@@ -224,7 +359,14 @@ fn a_seen_mark_and_its_waiter_wait_for_the_atomic_forgetting_commit() {
     assert_eq!(world.people_answers.len(), replies, "durable but unacknowledged commit still holds both replies");
     let commits = world.commits.len();
     let results = people::Seen::Results { through };
-    request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: results });
+    request(
+        &mut world,
+        MARK_RESULTS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: results },
+        ),
+    );
     assert_eq!(world.commits.len(), commits, "an unchanged results mark writes nothing");
     assert_eq!(world.people_answers.len(), replies, "a write-free Seen still waits behind the prior commit");
     let acknowledged = world.store.release_held().expect("held mark commit");
@@ -249,7 +391,14 @@ fn the_seen_observer_rejects_a_reply_before_the_position_commit() {
     let seen = people::Seen::Conversation { task, through: 1 };
     let number = world.store.applied + 1;
     world.cut = Some(Cut::Submitted(number));
-    request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen });
+    request(
+        &mut world,
+        MARK_TURNS,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen },
+        ),
+    );
     assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
     let mut premature = root::Delivery::Core(core::Held::PeopleReply {
         to: skein_lib::ReplyTo::new(skein_lib::Token::new(REQUEST_BASE + u64::from(MARK_TURNS))),
@@ -281,12 +430,26 @@ fn a_seen_reply_can_precede_a_later_marks_commit_for_the_same_position() {
         let replies = world.people_answers.len();
         let number = world.store.applied + 1;
         world.store.fault(jig_core_world::Fault::Hold { commits: 1 });
-        request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen: first });
+        request(
+            &mut world,
+            MARK_TURNS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen: first },
+            ),
+        );
         assert_eq!(world.store.applied, number);
         assert_eq!(world.people_answers.len(), replies, "first reply waits for acknowledgement");
 
         world.cut = Some(Cut::Submitted(number + 1));
-        request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: second });
+        request(
+            &mut world,
+            MARK_RESULTS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen: second },
+            ),
+        );
         assert_eq!(world.reached_cut, Some(Cut::Submitted(number + 1)));
         assert_eq!(world.store.applied, number, "the later mark is not durable");
         assert_eq!(world.people_answers.len(), replies);
@@ -329,13 +492,23 @@ fn an_unchanged_ended_seen_mark_still_requires_its_own_position_commit() {
         request(
             &mut world,
             MARK_TURNS,
-            people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+            ),
         );
         let seen = people::Seen::Conversation { task, through };
         let replies = world.people_answers.len();
         let number = world.store.applied + 1;
         world.cut = Some(Cut::Submitted(number));
-        request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen });
+        request(
+            &mut world,
+            MARK_RESULTS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen },
+            ),
+        );
         assert_eq!(world.reached_cut, Some(Cut::Submitted(number)));
         assert_eq!(world.store.applied, number - 1);
         assert_eq!(world.people_answers.len(), replies);
@@ -361,13 +534,27 @@ fn seen_forgetting_restores_only_the_committed_position_and_absence_at_both_cras
     for cut_durable in [false, true] {
         let mut world = forgettable_world(841);
         let (task, through) = finish(&mut world);
-        request(&mut world, MARK_RESULTS, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+        request(
+            &mut world,
+            MARK_RESULTS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+            ),
+        );
         let seen = people::Seen::Conversation { task, through: 1 };
         let replies = world.people_answers.len();
         let number = world.store.applied + 1;
         let cut = if cut_durable { Cut::Durable(number) } else { Cut::Submitted(number) };
         world.cut = Some(cut);
-        request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen });
+        request(
+            &mut world,
+            MARK_TURNS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen },
+            ),
+        );
         assert_eq!(world.reached_cut, Some(cut));
         assert_eq!(world.people_answers.len(), replies);
         world.restart(841, false);
@@ -378,9 +565,16 @@ fn seen_forgetting_restores_only_the_committed_position_and_absence_at_both_cras
             Some(&root::Record::Core(core::Record::People(people::Stored::ReadResults { party: PARTY, through })))
         );
         let replies = world.people_answers.len();
-        request(&mut world, MARK_TURNS, people::Ask::MarkSeen { seen });
+        request(
+            &mut world,
+            MARK_TURNS,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::Seen { seen },
+            ),
+        );
         let expected = if cut_durable {
-            people::Outcome::Refused(people::Refusal::Unknown)
+            people::Outcome::refused(people::Refusal::Unknown)
         } else {
             people::Outcome::MarkedSeen { seen }
         };

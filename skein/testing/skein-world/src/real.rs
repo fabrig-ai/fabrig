@@ -263,6 +263,8 @@ enum SignalSource {
     Real,
 }
 
+type Adopted<P> = fn(&mut P, &mut BTreeSet<Fd>);
+
 /// A real world built by the scenario, with factories shared with simulated worlds.
 #[derive(Debug)]
 pub struct World<P, R> {
@@ -276,6 +278,7 @@ pub struct World<P, R> {
     signalfd: bool,
     heap: Option<Heap>,
     backend: Option<Backend>,
+    adopted: Option<Adopted<P>>,
 }
 
 impl<P: Host, R: Referee<P>> World<P, R> {
@@ -306,6 +309,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             signalfd: false,
             heap: None,
             backend: None,
+            adopted: None,
         }
     }
 
@@ -314,6 +318,12 @@ impl<P: Host, R: Referee<P>> World<P, R> {
     pub fn on(mut self, backend: Backend) -> Self {
         self.backend = Some(backend);
         self
+    }
+
+    /// Refuses a spawn that has no hosted factory. No native child is launched.
+    /// `adopted` collects descriptors a shell opens outside the ring during a turn.
+    pub fn require_hosted(&mut self, adopted: fn(&mut P, &mut BTreeSet<Fd>)) {
+        self.adopted = Some(adopted);
     }
 
     /// Starts a checked world under skein's counting allocator. Build every
@@ -481,6 +491,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             processes,
             children: BTreeMap::new(),
             placeholders: BTreeMap::new(),
+            unhosted: None,
             waiting_children: BTreeMap::new(),
             reap_after_sample: BTreeSet::new(),
             spawn_started: BTreeMap::new(),
@@ -581,6 +592,7 @@ struct Running<P, R> {
     processes: Vec<Process>,
     children: BTreeMap<usize, Child>,
     placeholders: BTreeMap<Fd, usize>,
+    unhosted: Option<String>,
     waiting_children: BTreeMap<Token, usize>,
     reap_after_sample: BTreeSet<Token>,
     spawn_started: BTreeMap<Token, Time>,
@@ -837,10 +849,10 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             let ready =
                 self.work_pending(now) || self.ring.has_ready() || !self.world.controls.pending.borrow().is_empty();
             if !ready && self.settled(kernel.in_flight()) {
-                assert!(
-                    self.processes.iter().all(|process| process.fds.is_empty()),
-                    "settled hosts leave no owned descriptor open"
-                );
+                if let Some(finding) = self.descriptor_finding() {
+                    self.forced_cleanup(kernel);
+                    return Err(finding);
+                }
                 return Ok(Outcome {
                     peaks: self.world.heap.as_ref().map(Heap::report),
                     held: self.world.heap.as_ref().map(Heap::held),
@@ -885,6 +897,9 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     Some(heap) => heap.around(at, turn),
                     None => turn(),
                 }
+                if let Some(adopted) = self.world.adopted {
+                    adopted(proc, &mut self.processes.get_mut(host).expect("a process per host").fds);
+                }
                 if let Some(heap) = &self.world.heap {
                     heap.findings.check()?;
                 }
@@ -894,6 +909,9 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 while let Some(record) = self.submits.pop() {
                     let record = self.ring.register(host, record);
                     self.submit(record, now);
+                }
+                if let Some(finding) = self.unhosted.take() {
+                    return Err(finding);
                 }
                 self.check_exit(at, host);
             }
@@ -922,14 +940,42 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         Ok(self.world.referee.starved())
     }
 
+    fn descriptor_finding(&self) -> Option<String> {
+        let mut finding = String::new();
+        for (host, process) in self.processes.iter().enumerate() {
+            if !process.fds.is_empty() {
+                write!(finding, "settled host {host} left open descriptors:").expect("string writer");
+                for fd in &process.fds {
+                    write!(finding, " {}", fd.raw()).expect("string writer");
+                }
+                finding.push('\n');
+            }
+        }
+        assert!(self.world.adopted.is_some() || finding.is_empty(), "{finding}");
+        (!finding.is_empty()).then_some(finding)
+    }
+
     fn forced_cleanup(mut self, kernel: &mut Kernel) {
         // End owned trees before reporting a verdict, including when the verdict
         // aborts. Observers retain descriptors still named by pending records.
+        let hosted_only = self.world.adopted.is_some();
         let mut children = self.world.controls.owned.spawned();
+        let mut descriptors = children.clone();
+        if hosted_only {
+            descriptors.extend(self.world.signals.iter().filter_map(|(host, source)| {
+                let process = self.processes.get(*host).expect("a signal has an owner");
+                match source {
+                    SignalSource::Pipe(writer) if !process.cleaned => Some(*writer),
+                    SignalSource::Pipe(_) | SignalSource::Real => None,
+                }
+            }));
+        }
         drop(self.world);
         let mut abandoned = Vec::new();
-        for ready in &mut self.ring.ready {
-            abandoned.extend(ready.drain(..));
+        if !hosted_only {
+            for ready in &mut self.ring.ready {
+                abandoned.extend(ready.drain(..));
+            }
         }
         let mut targets: VecDeque<Token> = self
             .ring
@@ -943,7 +989,12 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         loop {
             kernel.reap(&mut self.ring.arrived);
             while let Some(complete) = self.ring.arrived.pop() {
-                abandoned.push(complete);
+                if !hosted_only {
+                    abandoned.push(complete);
+                } else if let Some(binding) = self.ring.bindings.get(&complete.op) {
+                    // Returns already in `ready` recorded ownership when reaped.
+                    self.processes.get_mut(binding.host).expect("a completion has an owner").completed(&complete);
+                }
             }
             if kernel.in_flight() == 0 {
                 break;
@@ -961,24 +1012,27 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         // No kernel record can still use an observer's retained leader or
         // stderr descriptor. Reap the leader as well as its tree, and release
         // those descriptors before a later test can start.
-        let mut descriptors = children.clone();
-        for complete in abandoned {
-            if let Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. } = &complete.kind
-                && !self.placeholders.contains_key(pidfd)
-            {
-                children.insert(*pidfd);
-                descriptors.insert(*pidfd);
-            }
-            if let Op::PipeRead { fd, .. } = &complete.kind {
-                descriptors.insert(*fd);
-            }
-            if let Ok(Done::Spawned { pidfd, .. }) = &complete.result
-                && !self.placeholders.contains_key(pidfd)
-            {
-                children.insert(*pidfd);
-                descriptors.insert(*pidfd);
-                if let Op::Spawn { spawn } = &complete.kind {
-                    descriptors.extend(spawn.pipes.iter().filter_map(|pipe| pipe.parent));
+        if hosted_only {
+            collect_owned(&self.processes, &self.cleanup, &mut descriptors);
+        } else {
+            for complete in abandoned {
+                if let Op::Wait { pidfd, .. } | Op::Signal { pidfd, .. } = &complete.kind
+                    && !self.placeholders.contains_key(pidfd)
+                {
+                    children.insert(*pidfd);
+                    descriptors.insert(*pidfd);
+                }
+                if let Op::PipeRead { fd, .. } = &complete.kind {
+                    descriptors.insert(*fd);
+                }
+                if let Ok(Done::Spawned { pidfd, .. }) = &complete.result
+                    && !self.placeholders.contains_key(pidfd)
+                {
+                    children.insert(*pidfd);
+                    descriptors.insert(*pidfd);
+                    if let Op::Spawn { spawn } = &complete.kind {
+                        descriptors.extend(spawn.pipes.iter().filter_map(|pipe| pipe.parent));
+                    }
                 }
             }
         }
@@ -1115,18 +1169,14 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         self.answer(Complete { op: record.op, kind: record.kind, result });
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the real loop dispatches the kernel records alongside hosted operations"
-    )]
+    #[expect(clippy::too_many_lines, reason = "classify kernel records at the hosted and native process boundaries")]
     fn submit(&mut self, mut record: Submit, now: Time) {
         assert!(record.kind.is_valid(), "only valid records cross the kernel boundary");
         let host = self.ring.bindings.get(&record.op).expect("a registered operation").host;
         self.processes.get_mut(host).expect("an operation owner").submitted(&record.kind);
         match &mut record.kind {
             Op::Spawn { spawn } => {
-                if let Some(program) = self.world.programs.iter().position(|entry| entry.program == spawn.program) {
-                    let result = self.spawn(host, program, spawn);
+                if let Some(result) = self.try_hosted_spawn(host, spawn) {
                     self.synthetic(record, result);
                     return;
                 }
@@ -1135,8 +1185,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 }
             }
             Op::Wait { pidfd, reap } => {
-                if let Some(child) = self.placeholders.get(pidfd).copied().and_then(|host| self.children.get_mut(&host))
-                {
+                if let Some(child) = self.hosted_child(host, *pidfd).and_then(|child| self.children.get_mut(&child)) {
                     match child.exit {
                         Some(exit) => self.synthetic(record, Ok(Done::Exit(exit))),
                         None => {
@@ -1146,6 +1195,10 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                     }
                     return;
                 }
+                if self.world.adopted.is_some() {
+                    self.synthetic(record, Err(Error::Other(9)));
+                    return;
+                }
                 if *reap && self.world.controls.owned.watches(*pidfd) {
                     // Observe the zombie before Linux removes its schedstat.
                     self.reap_after_sample.insert(record.op);
@@ -1153,7 +1206,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 }
             }
             Op::Signal { pidfd, signal, reason, .. } => {
-                if let Some(child) = self.placeholders.get(pidfd).and_then(|host| self.children.get(host)) {
+                if let Some(child) = self.hosted_child(host, *pidfd).and_then(|child| self.children.get(&child)) {
                     let child_host = child.host;
                     let writer = child.signal_writer;
                     let result = if child.exit.is_some()
@@ -1178,6 +1231,10 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                         }
                     };
                     self.synthetic(record, result);
+                    return;
+                }
+                if self.world.adopted.is_some() {
+                    self.synthetic(record, Err(Error::Other(9)));
                     return;
                 }
             }
@@ -1225,6 +1282,26 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             | Op::PipeWrite { .. } => {}
         }
         self.ring.submits.push(record);
+    }
+
+    fn hosted_child(&self, requester: usize, pidfd: Fd) -> Option<usize> {
+        if self.world.adopted.is_some()
+            && !self.processes.get(requester).expect("a process per host").fds.contains(&pidfd)
+        {
+            return None;
+        }
+        self.placeholders.get(&pidfd).copied()
+    }
+
+    fn try_hosted_spawn(&mut self, host: usize, spawn: &mut Spawn) -> Option<Result<Done, Error>> {
+        if let Some(program) = self.world.programs.iter().position(|entry| entry.program == spawn.program) {
+            return Some(self.spawn(host, program, spawn));
+        }
+        self.world.adopted?;
+        self.unhosted.get_or_insert_with(|| {
+            format!("host {host} tried to spawn unregistered program {}", String::from_utf8_lossy(&spawn.program))
+        });
+        Some(Err(Error::NotFound))
     }
 
     fn spawn(&mut self, parent: usize, program: usize, spawn: &mut Spawn) -> Result<Done, Error> {
@@ -1276,10 +1353,21 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
         match skein_shell::keeper::hosted_pipes(spawn) {
             Ok(pipes) => {
                 let inherited = Inherited { pipes: pipes.pipes, roots, appends, signal: pipes.signal };
-                let proc = match &mut self.world.heap {
+                let mut proc = match &mut self.world.heap {
                     Some(heap) => heap.admit(|| make(spawn, &inherited)),
                     None => make(spawn, &inherited),
                 };
+                let mut fds = inherited
+                    .pipes
+                    .iter()
+                    .map(|(_, fd)| *fd)
+                    .chain(inherited.roots.iter().map(|(_, fd)| *fd))
+                    .chain(inherited.appends.iter().map(|(_, fd)| *fd))
+                    .chain([inherited.signal])
+                    .collect();
+                if let Some(adopted) = self.world.adopted {
+                    adopted(&mut proc, &mut fds);
+                }
                 assert!(proc.operations() <= operations, "hosted operations fit their provision");
                 let child = self.ring.admit(proc.operations());
                 self.world.procs.push(proc);
@@ -1290,14 +1378,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
                 let active = self.instances.get_mut(program).expect("a count per program");
                 *active = active.checked_add(1).expect("bounded instance count");
                 self.processes.push(Process {
-                    fds: inherited
-                        .pipes
-                        .iter()
-                        .map(|(_, fd)| *fd)
-                        .chain(inherited.roots.iter().map(|(_, fd)| *fd))
-                        .chain(inherited.appends.iter().map(|(_, fd)| *fd))
-                        .chain([inherited.signal])
-                        .collect(),
+                    fds,
                     exit: None,
                     cleanup: 0,
                     queued_cleanup: 0,
@@ -1462,6 +1543,17 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             self.ring.submits.push(Submit { op, kind });
         }
     }
+}
+
+fn collect_owned(processes: &[Process], cleanup: &VecDeque<(usize, Op)>, descriptors: &mut BTreeSet<Fd>) {
+    descriptors.extend(processes.iter().flat_map(|process| process.fds.iter().copied()));
+    // These closes have not reached the kernel, but their descriptors already
+    // left their hosts' tables. Cleanup still owns them.
+    descriptors.extend(cleanup.iter().filter_map(
+        |(_, operation)| {
+            if let Op::Close { fd } = operation { Some(*fd) } else { None }
+        },
+    ));
 }
 
 fn open_startup_append(declaration: &crate::StartupAppend) -> Result<Fd, Error> {
@@ -1722,6 +1814,7 @@ mod tests {
                 })
                 .collect(),
             placeholders: BTreeMap::new(),
+            unhosted: None,
             waiting_children: BTreeMap::new(),
             reap_after_sample: BTreeSet::new(),
             spawn_started: BTreeMap::new(),
@@ -2236,6 +2329,57 @@ mod tests {
         assert!(!running.begin_iteration(now, Time::from_nanos(11)), "one nanosecond of patience admits the pass");
         assert!(running.begin_iteration(Time::from_nanos(11), Time::from_nanos(11)));
         assert_eq!(running.iterations, 3, "the failing pass is counted after admitted passes too");
+    }
+
+    #[test]
+    fn a_hosted_only_world_refuses_a_native_spawn_before_submission() {
+        let mut running = children_after_descriptor_cleanup();
+        running.world.require_hosted(|_, _| {});
+        let spawn = skein_io::kernel::Spawn {
+            program: b"/unregistered".as_slice().into(),
+            args: Box::new([]),
+            env: Box::new([]),
+            root: Fd::new(3),
+            dir: b".".as_slice().into(),
+            pipes: Box::new([]),
+            reach: None,
+        };
+        send(&mut running, 0, Token::new(1), Op::Spawn { spawn: Box::new(spawn) }, Time::ZERO);
+        assert_eq!(running.unhosted.as_deref(), Some("host 0 tried to spawn unregistered program /unregistered"));
+        assert!(running.ring.submits.is_empty(), "the kernel must not receive a native spawn");
+    }
+
+    #[test]
+    fn a_stale_descriptor_cannot_kill_another_hosts_child() {
+        let mut running = root_with_hosted_child(b"reusing child", &[]);
+        running.world.require_hosted(|_, _| {});
+        running.processes.get_mut(ROOT).expect("new descriptor owner").fds.insert(HOSTED_PIDFD);
+        send_kill(&mut running, GRANDCHILD, HOSTED_PIDFD, Target::Group, Reason::Closed);
+        assert!(!running.dying.contains_key(&HOSTED), "a stale signal must not kill the new child");
+    }
+
+    #[test]
+    fn settled_descriptor_leaks_name_the_owner_and_descriptor() {
+        let mut running = children_after_descriptor_cleanup();
+        running.world.require_hosted(|_, _| {});
+        let retained = Fd::new(41);
+        running.processes.first_mut().expect("root process").fds.insert(retained);
+        assert_eq!(running.descriptor_finding().as_deref(), Some("settled host 0 left open descriptors: 41\n"));
+    }
+
+    #[test]
+    fn forced_cleanup_collects_owned_and_not_yet_closed_descriptors() {
+        let mut running = children_after_descriptor_cleanup();
+        let retained = Fd::new(41);
+        let queued = Fd::new(42);
+        let released = Fd::new(43);
+        let process = running.processes.first_mut().expect("root process");
+        process.fds.extend([retained, released]);
+        process.submitted(&Op::Close { fd: released });
+        running.queue_cleanup(0, Op::Close { fd: queued });
+        let mut descriptors = BTreeSet::new();
+        super::collect_owned(&running.processes, &running.cleanup, &mut descriptors);
+        assert_eq!(descriptors, BTreeSet::from([retained, queued]));
     }
 
     #[test]

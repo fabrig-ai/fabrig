@@ -127,12 +127,12 @@ fn candidate_spec() -> Spec {
             base: commit(1),
             from: commit(1),
             upstream: None,
-            squash: false,
             members: Box::new([CandidateMember {
                 number: 1,
                 head: commit(2),
                 message: bytes(b"Fix it\n\nBecause."),
                 squash_message: bytes(b"Fix it\n\nBecause."),
+                squash: false,
                 head_trailers: false,
             }]),
         }),

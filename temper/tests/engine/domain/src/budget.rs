@@ -1,7 +1,6 @@
 //! Budget questions and effort changes, without a forge (testing/reference-case.md, checks.md step 5).
 use crate::{direct::Driver, fixtures, protocol, store::Store, walking};
 use jig_domain_core::{documents, reads};
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token, Wall};
 use temper_engine_domain as engine;
@@ -87,13 +86,24 @@ pub fn configured(mut configs: [engine::Config; 2], conversation: bool) -> (Driv
     (driver, director)
 }
 
-pub fn ask_person(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+pub fn ask_person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }

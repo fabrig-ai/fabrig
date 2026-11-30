@@ -30,11 +30,11 @@ pub fn requested(store: &Store, event: &mut root::Event) -> Option<r::Observed> 
 fn marker(row: &root::Record, token: u64) -> Option<(r::ApplicationKey, [u8; 32])> {
     if let root::Record::Core(core::Record::People(people::Stored::Answer {
         key,
-        ask,
+        intent,
         outcome: people::Outcome::Applied { connector: 2, token: saved },
         ..
     })) = row
-        && let people::Ask::Application { connector: 2, digest, .. } = ask.as_ref()
+        && let Some(jig_domain_contract::ops::Op::Application { connector: 2, digest }) = intent.single()
         && saved.raw() == token
     {
         Some((r::ApplicationKey { person: key.person, key: key.key }, *digest))

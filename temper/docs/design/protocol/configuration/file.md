@@ -403,7 +403,7 @@ only through the table:
 
 Beside it, `temper-config-shell`'s tests hold `help` of each shape and
 `reference` equal to what the table renders, the checked-in page
-`temper/docs/help/reference/configuration.md` among them
+`temper/crates/temper-docs/help/reference/configuration.md` among them
 (`skein/docs/foundation/cli.md`, 9, check 6).
 
 ## 9. Upgrades

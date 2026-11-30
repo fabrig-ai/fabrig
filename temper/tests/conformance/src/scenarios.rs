@@ -42,8 +42,8 @@ fn ci_repair(record: &root::Record) -> bool {
         Some((_, temper_engine_domain_forge_change::Delegate::Repair(temper_engine_domain_forge_change::Repair::Ci)))
     )
 }
-pub(crate) fn ask(world: &mut World, key: u8, ask: people::Ask) {
-    if let people::Ask::Amend { task, revision, .. } = &ask {
+pub(crate) fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) {
+    if let Some(jig_domain_contract::ops::Op::Amend { task, revision, .. }) = ask.single() {
         world.peers.observed.push(jig_conformance::referee::Observed::Named {
             task: *task,
             revision: jig_conformance::referee::Revision::Spec(*revision),
@@ -51,12 +51,23 @@ pub(crate) fn ask(world: &mut World, key: u8, ask: people::Ask) {
     }
     send(
         world,
-        engine::Event::Party(engine::PartyInput::Ask {
+        engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(6_000 + u64::from(key))),
+                        sign_in: world.peers.sign_in.expect("owner signed in"),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(6_000 + u64::from(key))),
-            sign_in: world.peers.sign_in.expect("owner signed in"),
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }),
     );
 }
@@ -234,19 +245,21 @@ impl ScenarioApplication for Temper {
                     ask(
                         world,
                         48,
-                        people::Ask::ChangePolicy {
-                            project: 1,
-                            change: people::PolicyChange::Requirements {
-                                requirements: Box::new([people::Requirement {
-                                    connector: 0,
-                                    kind: 4,
-                                    pattern,
-                                    judge: people::Judge { connector: 0, requirement: 5, parameters: 0 },
-                                    guard: people::Guard::Observed { freshness: skein_lib::Duration::ZERO },
-                                    must_be_guarded: false,
-                                }]),
+                        jig_domain_people::PartyIntent::one(
+                            jig_domain_contract::requests::ApplicationScope::Project(1),
+                            jig_domain_contract::ops::Op::ChangePolicy {
+                                change: people::PolicyChange::Requirements {
+                                    requirements: Box::new([people::Requirement {
+                                        connector: 0,
+                                        kind: 4,
+                                        pattern,
+                                        judge: people::Judge { connector: 0, requirement: 5, parameters: 0 },
+                                        guard: people::Guard::Observed { freshness: skein_lib::Duration::ZERO },
+                                        must_be_guarded: false,
+                                    }]),
+                                },
                             },
-                        },
+                        ),
                     );
                     world.drain()?;
                     let mut base = super::observations::repository().path;
@@ -382,13 +395,15 @@ impl ScenarioApplication for Temper {
                 ask(
                     world,
                     44,
-                    people::Ask::DecideProposal {
-                        project: 1,
-                        proposer: people::Proposer::Task(world.peers.assignments[0].task),
-                        proposal,
-                        decision: people::ProposalDecision::Accept,
-                        running: None,
-                    },
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::DecideProposal {
+                            proposer: people::Proposer::Task(world.peers.assignments[0].task),
+                            proposal,
+                            decision: people::ProposalDecision::Accept,
+                            running: None,
+                        },
+                    ),
                 );
             }
             Action::StartStanding => {
@@ -539,19 +554,21 @@ impl ScenarioApplication for Temper {
                 ask(
                     world,
                     45,
-                    people::Ask::ChangePolicy {
-                        project: 1,
-                        change: people::PolicyChange::Requirements {
-                            requirements: Box::new([people::Requirement {
-                                connector: 0,
-                                kind: 6,
-                                pattern,
-                                judge: people::Judge { connector: 0, requirement: 1, parameters: 0x8000_0000 },
-                                guard: people::Guard::Observed { freshness: skein_lib::Duration::ZERO },
-                                must_be_guarded: false,
-                            }]),
+                    jig_domain_people::PartyIntent::one(
+                        jig_domain_contract::requests::ApplicationScope::Project(1),
+                        jig_domain_contract::ops::Op::ChangePolicy {
+                            change: people::PolicyChange::Requirements {
+                                requirements: Box::new([people::Requirement {
+                                    connector: 0,
+                                    kind: 6,
+                                    pattern,
+                                    judge: people::Judge { connector: 0, requirement: 1, parameters: 0x8000_0000 },
+                                    guard: people::Guard::Observed { freshness: skein_lib::Duration::ZERO },
+                                    must_be_guarded: false,
+                                }]),
+                            },
                         },
-                    },
+                    ),
                 );
                 world.drain()?;
                 check(world.store.rows.values().any(|row|matches!(row,root::Record::Core(core::Record::People(people::Stored::Policy {value,..})) if value.requirements.iter().any(|r|r.kind==6))),"narrow requirement not committed")?;

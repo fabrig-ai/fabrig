@@ -82,8 +82,11 @@ pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
 }
 
 #[must_use]
-pub fn create(words: &[u8], tracked: Option<u32>) -> jig_domain_people::Ask {
+pub fn create(words: &[u8], tracked: Option<u32>) -> jig_domain_people::PartyIntent {
     let mut member = people_member(words, 1);
     member.tracked = tracked;
-    jig_domain_people::Ask::Create { project: PROJECT, batch: Box::new([member]) }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([member])) },
+    )
 }

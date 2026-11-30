@@ -134,20 +134,16 @@ impl Party {
         };
         let socket = self.peer.post(path, bytes, Some(&self.bearer));
         let event = self.peer.take_core().expect("production wire reaches core");
-        if let core::Event::People(people::Event::Ask { reply_to, sign_in, key, ask, models }) = event {
-            let token = reply_to.into_token();
-            world.send(root::Event::Core(core::Event::People(people::Event::Ask {
-                reply_to: skein_lib::ReplyTo::new(token),
-                sign_in,
-                key,
-                ask,
-                models,
-            })));
+        if let core::Event::Act { mut act, carrying: None, models } = event {
+            let jig_domain_contract::ops::Actor::Party { reply, sign_in, key } = act.by else { panic!("party actor") };
+            let token = reply.into_token();
+            act.by = jig_domain_contract::ops::Actor::Party { reply: skein_lib::ReplyTo::new(token), sign_in, key };
+            world.send(root::Event::Core(core::Event::Act { act, carrying: None, models }));
             self.peer.answer_request(
                 skein_lib::ReplyTo::new(token),
                 world.people_answers.last().expect("durable reply").clone(),
             );
-        } else if let core::Event::Read { reply, sign_in, read } = event {
+        } else if let core::Event::Read { reader: core::reads::Reader::Party { reply, sign_in }, read } = event {
             assert_eq!(sign_in, self.sign_in);
             world.sign_in = Some(sign_in);
             reads::ask(world, 91, read);

@@ -4,6 +4,10 @@ use super::{
     work::{self, Admission},
 };
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    ops::{Batch, Op},
+    requests::ApplicationScope,
+};
 use skein_lib::{Decimal, Env, Id, List, Queue, Token, bytes};
 use temper_engine_domain_ways::work::offers::{exits, select_exit};
 use temper_engine_domain_ways::{
@@ -67,7 +71,10 @@ pub(super) fn admitted(
                         if domain.forge.offer_opening(&judge, request, token, retention, offer, &mut out) {
                             domain.work.push(Work::Core(core::Event::ApplicationPart {
                                 request,
-                                ask: Box::new(people::Ask::Create { project: call.project, batch: Box::new([member]) }),
+                                ops: Box::new(people::PartyIntent::one(
+                                    ApplicationScope::Project(call.project),
+                                    Op::Create { batch: Batch::People(Box::new([member])) },
+                                )),
                             }));
                         }
                     }

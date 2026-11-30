@@ -6,5 +6,5 @@
 pub use skein_fake_checkout::git::{
     CloneInfo, CommitFailure, Created, Fault, Merged, NotFetched, ObjectFormat, Pushed, Remote, Tree, Want, What,
     check_out, clone_bare, clone_repository, commit, commit_always, commit_merging, create, directory, fetch, init,
-    init_with_format, merge, object_format, object_present, push, push_expected, update_ref,
+    init_with_format, merge, merge_trees, object_format, object_present, push, push_expected, update_ref,
 };

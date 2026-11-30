@@ -103,7 +103,14 @@ fn a_forgotten_chats_remains_can_disappear_on_restart() {
     let mut world = crate::read_support::forgettable_world(1911);
     let task = world.task();
     world.turn(1, 1, None, b"reply");
-    request(&mut world, 71, people::Ask::MarkSeen { seen: people::Seen::Conversation { task, through: 1 } });
+    request(
+        &mut world,
+        71,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Conversation { task, through: 1 } },
+        ),
+    );
     crate::parking::finish_and_close(&mut world, 1, b"done", 59);
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(ended))) =
         &world.store.rows[&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))]
@@ -111,7 +118,14 @@ fn a_forgotten_chats_remains_can_disappear_on_restart() {
         panic!("ended chat")
     };
     let through = ended.result_position;
-    request(&mut world, 70, people::Ask::MarkSeen { seen: people::Seen::Results { through } });
+    request(
+        &mut world,
+        70,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through } },
+        ),
+    );
     let summary = root::Key::Core(core::Key::Tasks(tasks::Key::Summary(task)));
     assert!(world.store.rows.contains_key(&summary));
     assert_eq!(world.finish(), Ok(()));
@@ -251,7 +265,16 @@ fn the_restart_oracle_masks_only_reported_procedure_wait_projections() {
             member.dependencies = Box::new([people::Dependency::Existing(world.task())]);
             member.authority.deadline = Some(DEADLINE);
         }
-        crate::read_support::request(&mut world, 70, people::Ask::Create { project: 1, batch: Box::new([member]) });
+        crate::read_support::request(
+            &mut world,
+            70,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Create {
+                    batch: jig_domain_contract::ops::Batch::People(Box::new([member])),
+                },
+            ),
+        );
         let Some(people::Reply::Outcome(people::Outcome::Created { first: task, .. })) = world.people_answers.last()
         else {
             panic!("procedure not created: {:?}", world.people_answers.last());

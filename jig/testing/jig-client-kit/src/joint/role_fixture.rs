@@ -182,8 +182,11 @@ pub fn install(driver: &mut Driver, story: Story, now: Time, wall: Wall) {
     if matches!(story, Story::DelegateHold) {
         let world = &mut driver.world;
         let creating = world.peers.as_ref().expect("role peers").creating.as_ref().expect("role authority");
-        let people::Ask::Create { project, mut batch } =
-            jig_test_profile::fixtures::create_chat(creating, 1, 2, b"Hello".as_slice().into())
+        let intent = jig_test_profile::fixtures::create_chat(creating, 1, 2, b"Hello".as_slice().into());
+        let project = intent.project();
+        let Some(jig_domain_people::operations::Op::Create {
+            batch: jig_domain_people::operations::Batch::People(mut batch),
+        }) = intent.ops.into_boxed().into_iter().next()
         else {
             unreachable!("conversation recipe")
         };
@@ -191,7 +194,17 @@ pub fn install(driver: &mut Driver, story: Story, now: Time, wall: Wall) {
         batch[0].authority.spend = 10;
         batch[0].budget = people::Budget::Named;
         let sign_in = world.peers.as_ref().expect("role peers").parties[2].sign_in.expect("member sign-in");
-        jig_core_kit::fixtures::ask_as(world, sign_in, 80, people::Ask::Create { project, batch });
+        jig_core_kit::fixtures::ask_as(
+            world,
+            sign_in,
+            80,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_people::ApplicationScope::Project(project),
+                jig_domain_people::operations::Op::Create {
+                    batch: jig_domain_people::operations::Batch::People(batch),
+                },
+            ),
+        );
     }
     if matches!(story, Story::Proposal | Story::Choice) {
         seed_core(driver, now, wall, Seed::Conversation { party: 3, project: 1, words: b"Hello".as_slice().into() });

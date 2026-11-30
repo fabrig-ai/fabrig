@@ -108,11 +108,13 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             | Op::Message { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
+            | Op::ProjectHead { .. }
             | Op::Tracked { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
             | Op::Merge { .. }
             | Op::Commit { .. }
+            | Op::Contents { .. }
             | Op::Push { .. }) => panic!("unexpected git before finish: {other:?}"),
         };
         for next in h.step(Event::Done { owner, done }) {
@@ -146,7 +148,7 @@ fn hooked(h: &mut Harness, start: Request, exit: tooling::Exit, output: &[u8], f
     for path in files {
         listed.push(Box::from(*path)).unwrap();
     }
-    one(h, Event::Done { owner, done: Done::Paths { files: listed.into_boxed() } })
+    one(h, Event::Done { owner, done: Done::paths(listed.into_boxed()) })
 }
 
 fn one(h: &mut Harness, event: Event) -> Request {

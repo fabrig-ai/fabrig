@@ -1,4 +1,5 @@
 """Regression checks for document moves, on small repositories built per test."""
+from datetime import datetime, timezone
 from pathlib import Path
 import os
 import subprocess
@@ -91,6 +92,38 @@ class Moves(unittest.TestCase):
         self.apply(f"{DESIGN}/assets/ -> {DESIGN}/web/assets/\n")
         self.assertEqual(self.read(B), "# b\n\n[page](web/assets/page.html?x=1#part)\n")
         self.assertEqual((self.root / f"{DESIGN}/web/assets/data.bin").read_bytes(), b"\x00\xff\x01")
+        self.clean_check()
+
+    def test_directory_moves_into_temper_docs_with_assets_and_citations(self):
+        old, new = "temper/docs/help", "temper/crates/temper-docs/help"
+        citing = "temper/docs/guide.md"
+        self.write(SPLIT_A, DOC)
+        self.write(f"{old}/a.md", "# Help\n\nSee `../design/a.md`, 2.1.\n\n[Data](examples/data.json)\n")
+        self.write(f"{old}/examples/data.json", '{"example": true}\n')
+        self.write(citing, f"# Guide\n\n[Root]({old}/a.md)\n\n[Tree](docs/help/a.md)\n\n[Relative](./help/a.md)\n")
+        self.commit("help pages")
+
+        self.apply(f"{old}/ -> {new}/\n")
+        self.assertEqual(self.git("ls-files", "--", old), "")
+        self.assertEqual(self.read(f"{new}/examples/data.json"), '{"example": true}\n')
+        self.assertEqual(self.read(f"{new}/a.md"),
+                         "# Help\n\nSee `../../../docs/design/a.md`, 2.1.\n\n[Data](examples/data.json)\n")
+        self.assertEqual(self.read(citing),
+                         f"# Guide\n\n[Root]({new}/a.md)\n\n[Tree](crates/temper-docs/help/a.md)\n"
+                         "\n[Relative](../crates/temper-docs/help/a.md)\n")
+        self.clean_check()
+
+    def test_document_moves_between_docs_and_temper_docs(self):
+        old, new = "temper/docs", "temper/crates/temper-docs"
+        self.write(f"{old}/x.md", "# X\n")
+        self.write(f"{new}/y.md", "# Y\n")
+        self.commit("document sources")
+
+        self.apply(f"{old}/x.md -> {new}/x.md\n{new}/y.md -> {old}/y.md\n")
+        self.assertFalse((self.root / f"{old}/x.md").exists())
+        self.assertFalse((self.root / f"{new}/y.md").exists())
+        self.assertEqual(self.read(f"{new}/x.md"), "# X\n")
+        self.assertEqual(self.read(f"{old}/y.md"), "# Y\n")
         self.clean_check()
 
     def test_section_subsections_level_and_order(self):
@@ -469,6 +502,39 @@ sys.exit(state['main'](['move.map', *sys.argv[3:]]))
         self.assertEqual(self.read(B), "# b\n\n`sub/new.md`; `sub/new.md`, 1; `sub/new.md`, 1.1.\n")
         self.assertTrue(self.read(f"{DESIGN}/sub/new.status.md").endswith("\n\nNo gap.\n"))
         self.clean_check()
+
+    def test_explicit_date_sets_status_header_and_composes_with_dry_run(self):
+        new = f"{DESIGN}/new.md"
+        mapping = f"{A} 2 -> {new}\ntitle {new}: New\n"
+        date = "2026-01-02"
+        before = self.snapshot()
+        dry = self.move(mapping, "--dry-run", "--date", date)
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+        applied = self.move(mapping, "--date", date)
+        self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+        self.assertEqual(dry.stdout, applied.stdout)
+        self.assertIn(f"\n{date}. Where the tree", self.read(f"{DESIGN}/new.status.md"))
+
+    def test_default_status_date_is_today_in_utc(self):
+        new = f"{DESIGN}/new.md"
+        before = datetime.now(timezone.utc).date().isoformat()
+        self.apply(f"{A} 2 -> {new}\ntitle {new}: New\n")
+        after = datetime.now(timezone.utc).date().isoformat()
+        self.assertIn(self.read(f"{DESIGN}/new.status.md").splitlines()[2][:10], (before, after))
+
+    def test_malformed_date_is_a_usage_error_without_changes(self):
+        new = f"{DESIGN}/new.md"
+        mapping = f"{A} 2 -> {new}\ntitle {new}: New\n"
+        before = self.snapshot()
+        for date in ("2026-1-02", "2026-02-29"):
+            with self.subTest(date=date):
+                result = self.move(mapping, "--date", date)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("YYYY-MM-DD", result.stderr)
+                self.assertEqual(self.snapshot(), before)
+                self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
     def test_bare_dotted_numbers_and_exclusions(self):
         self.write(A, "# a\n\n## 1. One\n\nEligible (2.1), as 2.1's rule says.\n"
@@ -890,6 +956,16 @@ git = fail_add
                 self.assertEqual(self.snapshot(), before)
                 self.assertEqual(self.git("write-tree"), index)
                 self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no"), "")
+
+    def test_other_temper_crates_are_not_move_locations(self):
+        other = "temper/crates/temper-x/a.md"
+        self.write(other, "# Not in temper-docs\n")
+        self.commit("other crate")
+        for mapping in (f"{other} -> {DESIGN}/new.md", f"{A} -> temper/crates/temper-x/b.md"):
+            with self.subTest(mapping=mapping):
+                result = self.move(mapping + "\n", "--dry-run")
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("five trees' docs/ or under temper/crates/temper-docs/", result.stderr)
 
     def test_reports_multiple_errors(self):
         result = self.move(f"{DESIGN}/gone.md -> {B}\n{A} 2 -> {DESIGN}/new.md 4\n{A} -> elsewhere/x.md\n")

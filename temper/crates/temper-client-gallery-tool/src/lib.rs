@@ -7,6 +7,8 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+use temper_client_shell_web::{FILES_DIR, MAIN_CSS, TASK_PAGES_CSS};
+
 mod cli;
 pub use cli::{TABLE, main};
 mod driver;
@@ -20,10 +22,7 @@ pub use samples::Sample;
 // The box at 420 pixels, with a phone's 16 pixels each side (client/pages/README.md).
 const NARROW: u16 = 388;
 
-pub const STYLESHEETS: [&str; 2] = [
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../temper-client-shell-web/temper.css"),
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../temper-client-shell-web/task-pages.css"),
-];
+pub const STYLESHEETS: [&str; 2] = [MAIN_CSS, TASK_PAGES_CSS];
 #[derive(Debug)]
 pub enum Refusal {
     NotGallery { out: PathBuf },
@@ -55,7 +54,7 @@ pub fn print_with(out: &Path, mut visit: impl FnMut(&Sample, &skein_ui::Tree)) -
         stylesheets,
         pictures: vec![],
         page: None,
-        files: Some(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../temper-client-shell-web/files"))),
+        files: Some(PathBuf::from(FILES_DIR)),
         noscript: "temper needs WebAssembly and scripts.".to_owned(),
     };
     let digest = match skein_ui_bundle::bundle(

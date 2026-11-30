@@ -5,7 +5,8 @@ use crate::{
     CallAnswer, CoreRange, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, Key, Range, Record, loads,
 };
 use alloc::boxed::Box;
-use jig_domain_core::{self as core, NamedAction, ToolKind};
+use jig_domain_contract::ops;
+use jig_domain_core::{self as core, ToolKind};
 use jig_domain_notes as notes;
 use skein_lib::{Id, List, Queue, ReplyTo, Token};
 
@@ -220,10 +221,11 @@ fn write(domain: &mut Domain, read: &DocumentRead, entry: Option<notes::Entry>) 
         Some(entry) => (entry.name, Some(entry.revision), entry.references),
         None => (0, None, List::with_capacity(0)),
     };
-    domain.work.push(Work::Core(core::Event::NamedAction {
-        to: ReplyTo::new(read.to),
-        key: read.key,
-        action: NamedAction::Note {
+    super::run_act(
+        domain,
+        ReplyTo::new(read.to),
+        read.key,
+        ops::Op::Note {
             entry: notes::New {
                 name,
                 scope: read.scope.clone(),
@@ -235,6 +237,7 @@ fn write(domain: &mut Domain, read: &DocumentRead, entry: Option<notes::Entry>) 
             recalled,
             records: Box::new([]),
         },
-    }));
+        None,
+    );
     Ok(())
 }

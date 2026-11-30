@@ -79,22 +79,13 @@ pair = "default"
 package = "jig-protocol-store-records"
 filter = "kind(lib)"
 
-# src/tests/{format,frame_memory}.rs; jig/tests/store-codecs/tests/suite/drift.rs: layouts().
-# Store unit and drift tests; one-process rehearsal corrupts the captured deployment header.
+# Store unit tests embed the private schemas.
 [[fixture]]
 paths = ["jig/crates/jig-protocol-store/src/tests/fixtures/*.schema"]
 [[fixture.reader]]
 pair = "default"
 package = "jig-protocol-store"
 filter = "kind(lib)"
-[[fixture.reader]]
-pair = "default"
-package = "jig-store-codecs-world"
-filter = "binary(=suite) & test(/the_stores_layouts_have_no_drift/)"
-[[fixture.reader]]
-pair = "default"
-package = "temper-one-process-world"
-filter = "binary(=suite) & test(=upgrade::broken_golden_rehearsal_names_temper_record_and_leaves_source_unchanged)"
 
 # src/tests.rs declares the private fixture module.
 [[fixture]]
@@ -104,13 +95,13 @@ pair = "default"
 package = "jig-test-service"
 filter = "kind(lib)"
 
-# src/tests/vocabulary.rs includes names.txt.
+# The jig vocabulary check reads names.txt at run time.
 [[fixture]]
 paths = ["jig/tests/boundary/fixtures/*"]
 [[fixture.reader]]
 pair = "default"
-package = "jig-boundary"
-filter = "kind(lib)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=jig::vocabulary::name_fixture_reports_each_file_line_and_breach)"
 
 # Fixture module and its world/suite callers; package filters retain all shared-helper callers.
 [[fixture]]
@@ -165,18 +156,9 @@ pair = "default"
 package = "skein-forge-client"
 filter = "kind(lib)"
 
-# forgejo/tests.rs; skein/tests/forge/dialect/tests/common/mod.rs includes admitted.rs for the
-# document suite and its fuzzy mutations.
+# forgejo/tests.rs declares its private fixtures.
 [[fixture]]
 paths = ["skein/crates/skein-forge/src/forgejo/tests/fixtures/*.rs"]
-[[fixture.reader]]
-pair = "default"
-package = "skein-forge-dialect-tests"
-filter = "all()"
-[[fixture.reader]]
-pair = "fuzzy"
-package = "skein-forge-dialect-tests"
-filter = "all()"
 [[fixture.reader]]
 pair = "default"
 package = "skein-forge"
@@ -693,11 +675,6 @@ package = "temper-client-tools"
 filter = "kind(lib)"
 
 # Shared view fixtures are compiled once in the kit.
-[[fixture.reader]]
-pair = "default"
-package = "temper-client-view-words"
-filter = "kind(lib)"
-
 [[fixture]]
 paths = ["temper/testing/temper-client-view-kit/src/*.rs"]
 [[fixture.reader]]
@@ -1019,8 +996,8 @@ package = "temper-twin-tool"
 filter = "binary(=suite) & (test(/b0_plan_scripts_match_the_twin_without_the_chat_wakeup/) | test(/ctl_hello_scripts_are_only_the_twins_review_with_qa_verdict_text_in_box_form/))"
 [[fixture.reader]]
 pair = "default"
-package = "temper-client-journeys-tool"
-filter = "kind(lib) & test(/widget_commits_the_b0_tree_before_waiting_on_checks/)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::widget_commits_the_b0_tree_before_waiting_on_checks)"
 
 # The system twin plays llm.json against the seeded forge and person.
 # takes.json also gives the oracle the walk’s recorded values; llm-base.json feeds regeneration.
@@ -1042,8 +1019,8 @@ package = "temper-twin-tool"
 filter = "binary(=suite) & test(/b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form/)"
 [[fixture.reader]]
 pair = "default"
-package = "temper-client-journeys-tool"
-filter = "kind(lib) & test(/b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks/)"
+package = "fabrig-boundary"
+filter = "binary(=repository) & test(=journeys::b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks)"
 
 # suite/frames.rs: fixture(tasks) copies TASKS as hexadecimal filenames; frames/round_trip.rs
 # calls fixture; suite/cli.rs copies task 5.

@@ -114,7 +114,7 @@ enum Recovery {
 struct AskInput {
     owner: usize,
     key: [u8; 16],
-    ask: people::Ask,
+    ask: jig_domain_people::PartyIntent,
 }
 
 #[derive(Clone, Copy, Hash, Debug)]
@@ -307,12 +307,23 @@ impl World {
 
     fn ask_input(&mut self, to: Token, input: &AskInput) {
         self.queue(
-            engine::Event::Party(engine::PartyInput::Ask {
+            engine::Event::Party(engine::PartyInput::Act {
+                act: Box::new({
+                    let intent = input.ask.clone();
+                    jig_domain_contract::ops::Act {
+                        by: jig_domain_contract::ops::Actor::Party {
+                            reply: ReplyTo::new(to),
+                            sign_in: self.sessions[input.owner].expect("authenticated outside owner"),
+                            key: input.key,
+                        },
+                        scope: intent.scope,
+                        ops: intent.ops,
+                        compound: intent.compound,
+                    }
+                }),
+                carrying: None,
                 models: Box::new([]),
-                reply_to: ReplyTo::new(to),
-                sign_in: self.sessions[input.owner].expect("authenticated outside owner"),
-                key: input.key,
-                ask: input.ask.clone(),
+                kinds: Box::new([]),
             }),
             0,
         );
@@ -340,8 +351,14 @@ impl World {
         outcome: people::Outcome,
     ) {
         let token = Token::new(to);
-        let ask =
-            people::Ask::DecideEscalation { project: 1, task: self.task.expect("chat started"), revision, decision };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: self.task.expect("chat started"),
+                revision,
+                decision,
+            },
+        );
         let input = AskInput { owner, key: [key; 16], ask: ask.clone() };
         self.referee.ask(token, self.people[owner].expect("signed-in actor"), input.key, ask, outcome);
         assert!(self.asks.insert(token, input.clone()).is_none(), "fresh outside request right");
@@ -381,7 +398,7 @@ impl World {
                 11,
                 1,
                 people::EscalationDecision::Pass,
-                people::Outcome::Refused(people::Refusal::NoFurther),
+                people::Outcome::refused(people::Refusal::NoFurther),
             ),
             ReadPurpose::Rejected => {}
         }
@@ -480,12 +497,14 @@ impl World {
             people::EscalationDecision::Reject { .. } => people::EscalationDecision::Release,
         };
         let token = Token::new(232);
-        let ask = people::Ask::DecideEscalation {
-            project: 1,
-            task: self.task.expect("chat started"),
-            revision,
-            decision: different,
-        };
+        let ask = jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::DecideEscalation {
+                task: self.task.expect("chat started"),
+                revision,
+                decision: different,
+            },
+        );
         let input = AskInput { owner, key: [key; 16], ask: ask.clone() };
         self.referee.key_conflict(
             &self.store.rows,
@@ -821,12 +840,23 @@ impl World {
                     self.sign_in(1);
                 } else {
                     self.queue(
-                        engine::Event::Party(engine::PartyInput::Ask {
+                        engine::Event::Party(engine::PartyInput::Act {
+                            act: Box::new({
+                                let intent = walking::as_report(walking::chat(1, QUESTION));
+                                jig_domain_contract::ops::Act {
+                                    by: jig_domain_contract::ops::Actor::Party {
+                                        reply: ReplyTo::new(Token::new(103)),
+                                        sign_in: self.sessions[0].expect("requester signed in"),
+                                        key: [5; 16],
+                                    },
+                                    scope: intent.scope,
+                                    ops: intent.ops,
+                                    compound: intent.compound,
+                                }
+                            }),
+                            carrying: None,
                             models: Box::new([]),
-                            reply_to: ReplyTo::new(Token::new(103)),
-                            sign_in: self.sessions[0].expect("requester signed in"),
-                            key: [5; 16],
-                            ask: walking::as_report(walking::chat(1, QUESTION)),
+                            kinds: Box::new([]),
                         }),
                         0,
                     );

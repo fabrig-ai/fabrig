@@ -529,10 +529,10 @@ fn assert_durable_end(
         .filter_map(|row| match row {
             root::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Answer {
                 key,
-                ask,
+                intent,
                 outcome: jig_domain_people::Outcome::Applied { connector: 2, token },
                 ..
-            })) => Some((key, ask, token)),
+            })) => Some((key, intent, token)),
             jig_ops_domain::Record::Core(_)
             | jig_ops_domain::Record::Infrastructure(_)
             | jig_ops_domain::Record::Observability(_) => None,
@@ -558,14 +558,8 @@ fn assert_durable_end(
         .find(|(_, key, _, _)| *key == markers[0].0.key)
         .expect("Q's request reached its owner");
     assert_eq!(request.2.revision, 0, "Q named the owner's seen end revision");
-    assert_eq!(
-        markers[0].1.as_ref(),
-        &jig_domain_people::Ask::Application {
-            scope: jig_domain_people::ApplicationScope::Project(1),
-            connector: 2,
-            digest
-        }
-    );
+    assert_eq!(markers[0].1.scope, jig_domain_people::ApplicationScope::Project(1),);
+    assert_eq!(markers[0].1.single(), Some(&jig_domain_contract::ops::Op::Application { connector: 2, digest }));
     assert!(front.environment_documents.iter().any(|document| matches!(document,
         infra::ClientDocument::Environment {
             environment: found, fact, end_revision: 0, end: None, ..
@@ -700,12 +694,12 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
         .iter()
         .filter(|(_, _, ask)| {
             matches!(
-                ask,
-                people::Ask::DecideProposal {
+                ask.single(),
+                Some(jig_domain_contract::ops::Op::DecideProposal {
                     proposer: people::Proposer::Task(task),
                     decision: people::ProposalDecision::Accept,
                     ..
-                } if *task == remedy
+                }) if *task == remedy
             )
         })
         .collect();
@@ -723,10 +717,10 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
         .filter_map(|row| match row {
             jig_ops_domain::Record::Core(jig_domain_core::Record::People(people::Stored::Answer {
                 key: found,
-                ask: made_ask,
+                intent: made_intent,
                 outcome,
                 ..
-            })) if found.key == *key => Some((found, made_ask, outcome)),
+            })) if found.key == *key => Some((found, made_intent, outcome)),
             jig_ops_domain::Record::Core(_)
             | jig_ops_domain::Record::Infrastructure(_)
             | jig_ops_domain::Record::Observability(_) => None,
@@ -734,7 +728,7 @@ fn assert_acceptance_key(world: &mut StoryWorld, replayed: bool) {
         .collect();
     assert_eq!(answers.len(), 1, "one actual keyed acceptance answer");
     assert_eq!(answers[0].0.person, 1);
-    assert_eq!(answers[0].1.as_ref(), ask);
+    assert_eq!(answers[0].1.as_ref(), &ask.clone());
     assert!(matches!(
         answers[0].2,
         people::Outcome::ProposalDecided {

@@ -55,7 +55,11 @@ fn standing_party_batch_survives_restart_and_rejects_tracking() {
     };
     use jig_domain_people as people;
     let mut world = CoreWorld::new(Setup { seed: 863, ..Setup::default() });
-    let people::Ask::Create { project, mut batch } = fixtures::chat(&world, 1, b"stand".as_slice().into()) else {
+    let intent = fixtures::chat(&world, 1, b"stand".as_slice().into());
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         panic!("create fixture");
     };
     batch[0].flags.conversation = false;
@@ -63,9 +67,23 @@ fn standing_party_batch_survives_restart_and_rejects_tracking() {
     batch[0].tracked = None;
     let mut tracked = batch.clone();
     tracked[0].tracked = Some(1);
-    fixtures::ask(&mut world, 91, people::Ask::Create { project, batch: tracked });
+    fixtures::ask(
+        &mut world,
+        91,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(tracked) },
+        ),
+    );
     fixtures::refusal(&world, people::Refusal::NotWellFormed { at: 0, why: people::Malformed::EndedBy });
-    fixtures::ask(&mut world, 92, people::Ask::Create { project, batch });
+    fixtures::ask(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let Some(people::Reply::Outcome(people::Outcome::Created { first: number, .. })) = world.people_answers.last()
     else {
         panic!("standing batch was not made: {:?}", world.people_answers);

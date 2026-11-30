@@ -74,13 +74,15 @@ fn signed_in(world: &mut World, token: Token) -> (u64, u64) {
 }
 
 fn mark_seen(token: Token, sign_in: u64, key: [u8; 16]) -> root::Event {
-    root::Event::Core(core::Event::People(people::Event::Ask {
+    root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(token), sign_in, key },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(token),
-        sign_in,
-        key,
-        ask: people::Ask::MarkSeen { seen: people::Seen::Results { through: 0 } },
-    }))
+    })
 }
 
 #[test]
@@ -224,13 +226,23 @@ fn keyed_client_work_replays_after_explicit_registration_reset_and_cold_restart(
     })));
     let creation = jig_core_world::fixtures::chat(&world, 1, b"one chat".as_slice().into());
     let chat = || {
-        root::Event::Core(core::Event::People(people::Event::Ask {
+        root::Event::Core(core::Event::Act {
+            act: Box::new({
+                let intent = creation.clone();
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(CLIENT),
+                        sign_in: session,
+                        key: [16; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(CLIENT),
-            sign_in: session,
-            key: [16; 16],
-            ask: creation.clone(),
-        }))
+        })
     };
     world.send(chat());
     let first = replies(&mut world);
@@ -304,13 +316,23 @@ fn default_capture_and_independent_worker_delivery_keep_their_original_paths() {
         project: 1,
         holdings: Box::new([people::Holding { person, role: people::Role::Owner }]),
     })));
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::chat(&world, 1, b"worker still receives work".as_slice().into());
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(OTHER_CLIENT),
+                    sign_in: session,
+                    key: [17; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(OTHER_CLIENT),
-        sign_in: session,
-        key: [17; 16],
-        ask: jig_core_world::fixtures::chat(&world, 1, b"worker still receives work".as_slice().into()),
-    })));
+    }));
     let received = replies(&mut world);
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].1, OTHER_CLIENT);

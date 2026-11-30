@@ -53,6 +53,26 @@ fn a_squash_stack_has_each_merge_tree_one_parent_and_its_trailers() {
     );
 }
 #[test]
+fn a_merge_stack_squashes_only_the_member_that_asks_for_it() {
+    assert_eq!(run(20, Case::MergeWithMemberSquash).expect("world checks").pushes, 3);
+}
+
+#[test]
+fn a_squash_stack_merges_the_member_that_asks_for_it() {
+    assert_eq!(run(21, Case::SquashWithMemberMerge).expect("world checks").pushes, 3);
+}
+
+#[test]
+fn a_members_own_squash_still_merges_when_it_brings_upstream_commits() {
+    assert_eq!(run(22, Case::MemberSquashBringsUpstream).expect("world checks").pushes, 1);
+}
+
+#[test]
+fn an_unknown_member_combine_is_refused() {
+    assert_eq!(run(23, Case::InvalidMemberCombine).expect("world checks").pushes, 0);
+}
+
+#[test]
 fn a_kept_prefix_starts_the_stack_but_brings_still_compares_with_main() {
     assert_eq!(run(8, Case::KeptPrefix).expect("world checks").pushes, 3);
     assert_eq!(run(8, Case::KeptUpstream).expect("world checks").pushes, 3);

@@ -103,12 +103,23 @@ fn a_stock_goal_revises_the_report_its_person_reads() {
     driver.send(hello);
     driver.settle();
     let (_, session) = sign_in(&mut driver, OWNER, 501);
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = goal(&driver, b"@goalplan Report the goal's progress", BUDGET, 1);
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(502)),
+                    sign_in: session,
+                    key: [52; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(502)),
-        sign_in: session,
-        key: [52; 16],
-        ask: goal(&driver, b"@goalplan Report the goal's progress", BUDGET, 1),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let assignment = driver

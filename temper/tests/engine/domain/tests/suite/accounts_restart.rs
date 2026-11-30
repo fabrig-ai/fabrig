@@ -76,28 +76,42 @@ fn kept_store() -> Store {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(101)),
+                sign_in: driver.session(),
+                key: [1; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::DeclareProgram { provider: CLAUDE, join: None, name: LOGIN.into() },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: driver.session(),
-        key: [1; 16],
-        ask: people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::DeclareProgram { provider: CLAUDE, join: None, name: LOGIN.into() },
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     // Play only the imported record's component boundary, with no real login
     // or credential bytes. The root and accounts child write the durable rows.
-    driver.send(engine::Event::Party(engine::PartyInput::Key {
-        reply_to: ReplyTo::new(Token::new(102)),
-        sign_in: driver.session(),
-        key: [2; 16],
-        ask: Box::new(people::Ask::AccountChange {
-            holder: people::AccountHolder::Own,
-            change: people::AccountChange::MoveIn { digest: [7; 32] },
-        }),
-        carried: core::Carried { number: 1_u64 << 63, digest: [7; 32] },
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(102)),
+                sign_in: driver.session(),
+                key: [2; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange {
+                holder: people::AccountHolder::Own,
+                change: people::AccountChange::MoveIn { digest: [7; 32] },
+            },
+        )),
+        carrying: Some(jig_domain_core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [7; 32] })),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     driver.settle();
     let source = driver
@@ -381,12 +395,15 @@ pub(super) fn plan_provider() -> accounts::Provider {
 }
 
 pub(super) fn connect_plan(sign_in: u64) -> engine::Event {
-    engine::Event::Party(engine::PartyInput::Ask {
+    engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply: ReplyTo::new(Token::new(103)), sign_in, key: [103; 16] },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountSignIn { holder: people::AccountHolder::Own, provider: 1 },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(103)),
-        sign_in,
-        key: [103; 16],
-        ask: people::Ask::AccountSignIn { holder: people::AccountHolder::Own, provider: 1 },
+        kinds: Box::new([]),
     })
 }
 
@@ -477,12 +494,19 @@ fn read_plan(driver: &mut Driver, source: u32) -> (u64, u32) {
 }
 
 fn change_account(driver: &mut Driver, sign_in: u64, request: u8, change: people::AccountChange) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(request))),
+                sign_in,
+                key: [request; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            jig_domain_contract::ops::Op::AccountChange { holder: people::AccountHolder::Own, change },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(request))),
-        sign_in,
-        key: [request; 16],
-        ask: people::Ask::AccountChange { holder: people::AccountHolder::Own, change },
+        kinds: Box::new([]),
     }));
     driver.settle();
 }

@@ -380,7 +380,7 @@ Each is intended; what it needs is named with it.
 
 - **The reference's combined project settings** (`init.md`, 6;
   `../configuration/reference.md`): its after-landing walk applies
-  `docs/examples/reference/project.json` after making the project,
+  `temper/crates/temper-docs/reference/project.json` after making the project,
   setting both its ways and its main-only rule 1. The stage-one
   description must ask for that rule as well as the deployment's two;
   without it the project's stock still asks CI and review on goal

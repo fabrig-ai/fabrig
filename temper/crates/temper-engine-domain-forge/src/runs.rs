@@ -1,5 +1,6 @@
 //! Shared workflow following, independent of its owning procedure (domain/landing-proof.md, 2).
 //! An outage spends no unseen lifetime (temper/docs/design/domain/forge/keeping-up.md, 5).
+use crate::domain::outage;
 use alloc::boxed::Box;
 use skein_forge::api;
 use skein_lib::{Duration, List, Time, Wall};
@@ -206,8 +207,18 @@ pub(crate) fn rerun_flake(follow: &mut Follow) {
 }
 
 impl Follow {
-    /// The deadline if the execution state in the last reading continues.
-    pub(crate) fn gate_deadline(&self, running: Duration, waiting: Duration) -> Option<Wall> {
+    /// Count to `now` for a bound check, but do not check the bound during an outage.
+    pub(crate) fn counting_clock(&self, d: &crate::Domain, now: Wall) -> Option<Clock> {
+        let clock = self.clock?;
+        let forge = self.repository.forge;
+        if outage::since(d, forge).is_some() {
+            return None;
+        }
+        Some(clock.counted(now, outage::within_wall(d, forge, clock.at, now)))
+    }
+
+    /// The gate's bound if the last reading continues, excluding forge outages.
+    pub(crate) fn gate_deadline(&self, d: &crate::Domain, running: Duration, waiting: Duration) -> Option<Wall> {
         let clock = self.clock?;
         if self.outcome.is_some() {
             return None;
@@ -222,7 +233,7 @@ impl Follow {
                 Execution::Unknown => return None,
             }
         };
-        Some(Wall::from_nanos(clock.at.as_nanos().saturating_add(remaining)))
+        outage::wall_bound(d, self.repository.forge, clock.at, Duration::from_nanos(remaining))
     }
 
     fn conflicts(
@@ -287,6 +298,7 @@ impl Follow {
         now: Time,
         wall: Wall,
         lifetime: Duration,
+        outage: Duration,
     ) -> Option<Ended> {
         if let Err(api::Error::Unavailable | api::Error::Timeout) = &answer {
             return None;
@@ -300,7 +312,7 @@ impl Follow {
                         && run.workflow == self.workflow
                         && Some(run.created) >= self.start
                     {
-                        self.observe(&run, wall);
+                        self.observe(&run, wall, outage);
                         self.run = Some(run);
                         break;
                     }
@@ -316,7 +328,7 @@ impl Follow {
                     Some(known) => known.id == run.id,
                     None => false,
                 } {
-                    self.observe(&run, wall);
+                    self.observe(&run, wall, outage);
                     if !self.writes.is_empty() {
                         self.run = Some(run);
                         return None;
@@ -343,7 +355,7 @@ impl Follow {
         None
     }
 
-    fn observe(&mut self, run: &api::Run, wall: Wall) {
+    fn observe(&mut self, run: &api::Run, wall: Wall, outage: Duration) {
         let Some(since) = self.wall else { return };
         let execution = match run.state {
             api::RunState::Running => Execution::Running,
@@ -355,7 +367,7 @@ impl Follow {
             attempt = attempt.max(job.attempt);
         }
         let reading = Reading { execution, run: run.id, attempt };
-        self.clock = Some(Clock::observe(self.clock, since, self.commit, reading, wall));
+        self.clock = Some(Clock::observe(self.clock, since, self.commit, reading, wall, outage));
     }
 }
 

@@ -2311,16 +2311,17 @@ fn landing_subscriptions_admit_shared_watches_and_refuse_a_full_union() {
     assert!(!world.stored().contains_key(&key), "a refused watch must retain no subscription");
 }
 
-#[test]
-fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
-    use skein_fake_forge_domain::api::Check;
-    use skein_lib::Duration;
+const OUTAGE_CHANGE: u64 = 51;
+const OUTAGE_BRANCH: &[u8] = b"temper/51";
+const OUTAGE_SPAN: skein_lib::Duration = skein_lib::Duration::from_secs(180);
+
+fn pending_ci_change() -> (World, skein_forge::api::Commit) {
     let mut world = World::new(292);
     world.adopt();
-    world.produce(b"temper/51");
-    let pull = world.open_pull(b"temper/51", b"main");
-    world.status(b"temper/51", Check::Pending);
-    let head = translate::commit(world.branch(b"temper/51"));
+    world.produce(OUTAGE_BRANCH);
+    let pull = world.open_pull(OUTAGE_BRANCH, b"main");
+    world.status(OUTAGE_BRANCH, skein_fake_forge_domain::api::Check::Pending);
+    let head = translate::commit(world.branch(OUTAGE_BRANCH));
     let mut row = change_row();
     row.pull = Some(pull);
     row.change.state = change::State::Checking { head };
@@ -2329,7 +2330,7 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     world.event(top::Event::Change { row });
     world.event(top::Event::Subscribe {
         subscription: top::Subscriber {
-            task: 51,
+            task: OUTAGE_CHANGE,
             number: 1,
             topic: top::Topic::Ci { repository: REPO, head },
             own_change: None,
@@ -2339,16 +2340,14 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     });
     world.run_for(1);
     world.take_seen();
-    let from = world.wall();
-    let away = Duration::from_secs(180);
-    assert!(away > temper_engine_forge_world::LIMITS.change_policy.stall);
-    assert!(away > temper_engine_forge_world::LIMITS.client.lifetime);
-    let until = Wall::from_nanos(from.as_nanos() + away.as_nanos());
-    world.unavailable(from, until);
+    (world, head)
+}
+
+fn request_pending_ci_step(world: &mut World, entry: u64) {
     world.event(top::Event::StepChange {
         merge_job: false,
-        task: 51,
-        entry: 1,
+        task: OUTAGE_CHANGE,
+        entry,
         heard: change::Heard {
             review_request: None,
             closer_waiting: false,
@@ -2369,11 +2368,23 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
         pending: Box::new([]),
         kept: false,
     });
+}
+
+#[test]
+fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
+    use skein_fake_forge_domain::api::Check;
+    let (mut world, head) = pending_ci_change();
+    let from = world.wall();
+    assert!(OUTAGE_SPAN > temper_engine_forge_world::LIMITS.change_policy.stall);
+    assert!(OUTAGE_SPAN > temper_engine_forge_world::LIMITS.client.lifetime);
+    let until = Wall::from_nanos(from.as_nanos() + OUTAGE_SPAN.as_nanos());
+    world.unavailable(from, until);
+    request_pending_ci_step(&mut world, 1);
     world.run_for(90);
-    assert!(matches!(world.change(51).change.state, change::State::Checking { .. }));
-    world.status(b"temper/51", Check::Passed); // no hook or Hint reaches the connector
+    assert!(matches!(world.change(OUTAGE_CHANGE).change.state, change::State::Checking { .. }));
+    world.status(OUTAGE_BRANCH, Check::Passed); // no hook or Hint reaches the connector
     world.run_to(until);
-    assert!(matches!(world.change(51).change.state, change::State::Checking { .. }));
+    assert!(matches!(world.change(OUTAGE_CHANGE).change.state, change::State::Checking { .. }));
     world.run_for(60);
     let recovered = world.take_seen();
     assert!(recovered.iter().any(|r| matches!(r, top::Request::News { news: top::News::Ci { head: seen, status: skein_forge::api::Ci::Passed }, .. } if *seen == head)), "forge back refreshes the subscription: {recovered:?}");
@@ -2403,8 +2414,71 @@ fn a_change_rides_a_long_forge_outage_and_reads_ci_posted_without_a_delivery() {
     }
     assert_eq!(landed, Some(translate::commit(world.branch(b"main"))));
     assert_eq!(world.writes(), 1, "one merge, no duplicate effect");
-    assert_eq!(world.change(51).change.repairs, 0);
+    assert_eq!(world.change(OUTAGE_CHANGE).change.repairs, 0);
     assert!(world.hints().is_empty(), "no delivery supplied the green status");
+}
+
+#[test]
+fn an_outage_moves_a_checking_changes_reported_stall() {
+    use jig_domain_core::{AtBound, Bound, ReportedBound, Thing, Unbounded, WaitKind, WaitObject, reported_wait};
+    use skein_lib::{Duration, List, Time};
+    use temper_client_protocol_wire::waits::{CHANGE_CHECKING, THING_FORGE};
+    use temper_engine_forge_world::LIMITS;
+
+    const FIRST_READ: Duration = Duration::from_secs(8);
+    const BEFORE_OUTAGE: u64 = 5;
+    const SLOW_READ: Duration = Duration::from_secs(40);
+
+    let (mut world, _) = pending_ci_change();
+    // Count part of the gather's stall before the forge stops answering.
+    world.slow_calls(FIRST_READ);
+    request_pending_ci_step(&mut world, 1);
+    world.run_for(BEFORE_OUTAGE);
+    let [prior] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait before outage") };
+    let origin = prior.since;
+    let ReportedBound::At { at: before, then: AtBound::Hold } = prior.bound else {
+        panic!("checking is bounded by a hold: {prior:?}");
+    };
+    let from = world.wall();
+    let until = Wall::from_nanos(from.as_nanos() + OUTAGE_SPAN.as_nanos());
+    assert!(origin < from && from < before && before < until, "outage interrupts a counting stall");
+    world.unavailable(from, until);
+    let things = List::from_boxed(Box::new([Thing { what: THING_FORGE, number: u64::from(REPO.forge), owner: None }]));
+    for at in [before, until] {
+        world.run_to(at);
+        let started = world.outage_since().expect("forge recorded the outage");
+        assert!(started > origin);
+        let [report] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait during outage") };
+        let record = reported_wait(OUTAGE_CHANGE, report, report.since, LIMITS.waits, None);
+        assert_eq!(record.kind, WaitKind::Step);
+        assert_eq!(record.object, WaitObject::Procedure { step: CHANGE_CHECKING, things: things.clone() });
+        assert_eq!(record.since, started.max(origin));
+        assert_eq!(record.bound, Bound::None(Unbounded::Outage));
+        world.check().expect("whole at the outage's quiet point");
+    }
+    let started = world.outage_since().expect("still waiting for the forge's answer");
+    // The forge answers again, but the gather still has reads to finish.
+    world.slow_calls(SLOW_READ);
+    let horizon = Time::from_nanos(until.as_nanos() + LIMITS.client.poll_max.as_nanos() + SLOW_READ.as_nanos());
+    while world.outage_since().is_some() {
+        assert!(world.step_until(horizon), "forge answers before the horizon");
+    }
+    let answered = world.wall();
+    world.run_to(answered);
+    let moved = Wall::from_nanos(before.as_nanos() + (answered.as_nanos() - started.as_nanos()));
+    let [report] = world.wait_report(OUTAGE_CHANGE) else { panic!("one checking wait after the answer") };
+    assert_eq!(report.since, origin);
+    assert_eq!(
+        report.bound,
+        ReportedBound::At { at: moved, then: AtBound::Hold },
+        "origin {origin:?}, old bound {before:?}, outage {started:?} to {answered:?}: {report:?}"
+    );
+    world.run_to(moved);
+    let change::State::Held { hold, .. } = &world.change(OUTAGE_CHANGE).change.state else {
+        panic!("checking holds at its moved bound: {:?}", world.change(OUTAGE_CHANGE).change.state);
+    };
+    assert_eq!((hold.cause, hold.since), (change::Cause::Stalled, moved));
+    assert!(world.wait_report(OUTAGE_CHANGE).is_empty(), "the hold clears the report");
 }
 
 #[test]
@@ -3599,4 +3673,135 @@ fn a_removed_forge_reads_nothing_after() {
     world.restart();
     world.run_for(60);
     assert_eq!(world.calls(), calls, "the ended forge stays unread across restart");
+}
+
+/// One replay of the pinned requests, their writes, and recovery cuts.
+#[expect(clippy::too_many_lines, reason = "the story follows three heads through the same live pull")]
+pub(super) fn prepared_head_story(seed: u64) {
+    const SOURCE: &[u8] = b"temper/7/g7";
+    const BRANCH: &[u8] = b"temper/7/c51";
+    const CHANGE: u64 = 51;
+    let mut world = World::new(seed);
+    world.adopt();
+    world.push_new_attempt(&branch_name(SOURCE), (7, 1), SOURCE);
+    world.push_attempt(&branch_name(SOURCE), (7, 1), SOURCE, b".goal/plan", b"goal plan");
+    let mut row = change_row();
+    row.goal = Some(7);
+    row.source = Some(SOURCE.into());
+    row.branch = BRANCH.into();
+    row.change.state = change::State::Producing { requested: false };
+    row.change.last_head = None;
+    row.change.gates = Box::new([]);
+    row.pull = None;
+    row.pending = None;
+    row.effect = change::EffectResult::None;
+    world.event(top::Event::Change { row });
+    world.event(top::Event::Hold { entry: 0, task: CHANGE, resource: branch_name(BRANCH), from: None });
+    let initial = world.branch(SOURCE);
+    assert_eq!(
+        change_step(&mut world, 1, change::Status::Unknown, Box::new([])),
+        change::Decision::Effect(change::Effect::CreateBranch { head: translate::commit(initial) })
+    );
+    assert_eq!(world.branch(BRANCH), initial);
+    let mut head = initial;
+    let mut entry = 2;
+    for round in 0..3_u64 {
+        if seed & 4 != 0 && round == 1 {
+            world.push_file(b"main", b".goal/plan", b"base plan");
+        }
+        let source = world.branch(SOURCE);
+        let base = world.branch(b"main");
+        let kind = change::Delegate::Head { before: translate::commit(head) };
+        assert_eq!(
+            change_step(&mut world, entry, change::Status::Unknown, Box::new([])),
+            change::Decision::Delegate(kind)
+        );
+        let row = world.change(CHANGE);
+        assert_eq!(
+            (row.source_head, row.prepared_base),
+            (Some(translate::commit(source)), Some(translate::commit(base)))
+        );
+        if round == 0 {
+            assert_eq!(row.pull, None);
+        }
+        let job = 150 + round;
+        world.event(top::Event::Delegated { task: CHANGE, child: job, kind, close_at: None });
+        if seed.rotate_left(1) & (1 << round) != 0 {
+            world.restart();
+        }
+        if seed & (1 << round) != 0 {
+            world.push_attempt(&branch_name(SOURCE), (7, 1), SOURCE, b".goal/plan", b"next plan");
+        }
+        let prior = head;
+        head = world.push_prepared_head(BRANCH, job, source, base);
+        assert_eq!(world.parents(head), (Some(prior), (prior != source).then_some(source)));
+        assert_eq!(world.commit_file(head, b".goal/plan"), world.commit_file(base, b".goal/plan"));
+        assert_eq!(world.commit_file(head, b"src/y"), world.commit_file(source, b"src/y"));
+        world.event(top::Event::DelegateResult {
+            task: CHANGE,
+            child: job,
+            ended_at: None,
+            status: change::Status::Passed,
+            no_change: false,
+            flake: false,
+            no_test: false,
+            failed: false,
+            lost: false,
+            cancelled: false,
+            words: Box::new([]),
+        });
+        if seed.rotate_right(2) & (1 << round) != 0 {
+            world.restart();
+        }
+        entry += 1;
+        assert!(matches!(
+            change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+            change::Decision::Wait { .. }
+        ));
+        assert_eq!(world.change(CHANGE).change.last_head, Some(translate::commit(head)));
+        entry += 1;
+        if world.branch(SOURCE) != source {
+            assert!(matches!(
+                change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+                change::Decision::Wait { .. }
+            ));
+            assert_eq!(world.branch(BRANCH), head);
+            entry += 1;
+        }
+        if round == 0 {
+            if seed & 8 != 0 {
+                world.restart();
+            }
+            assert_eq!(
+                change_step(&mut world, entry, change::Status::Passed, Box::new([])),
+                change::Decision::Effect(change::Effect::Open)
+            );
+            entry += 1;
+            assert!(world.change(CHANGE).pull.is_some());
+            if seed & 16 != 0 {
+                world.restart();
+            }
+        }
+        change_step_task(&mut world, CHANGE, entry, change::Status::Passed, Box::new([]), false, true);
+        assert_eq!(world.change(CHANGE).result.head, Some(translate::commit(head)));
+        entry += 1;
+        if round == 1 && seed & 2 != 0 {
+            let child_branch = b"temper/child";
+            world.produce_on(child_branch, SOURCE);
+            world.push_file(child_branch, b"src/y", b"child content");
+            let child = world.branch(child_branch);
+            let goal = world.branch(SOURCE);
+            world.push_prepared_head(SOURCE, 78, child, goal);
+        } else if round < 2 {
+            world.push_attempt(
+                &branch_name(SOURCE),
+                (7, 1),
+                SOURCE,
+                b"src/y",
+                &[u8::try_from(round + 1).expect("scripted round byte")],
+            );
+        }
+    }
+    assert_eq!(world.branch(BRANCH), head);
+    assert_eq!(world.writes(), 2, "only the initial branch and pull, never an update of the prepared branch");
 }

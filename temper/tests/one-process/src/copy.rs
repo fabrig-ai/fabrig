@@ -6,6 +6,7 @@ use crate::{
     stories,
     world::{self, HarnessProcess, ServiceObserver, Story},
 };
+use jig_domain_contract::{ops::Op as ActOp, requests::ApplicationScope};
 use skein_fake_forge_domain::api::{Fill, Op, Write};
 use skein_fake_peers::forge::{Observation, Peer};
 use skein_io::kernel::{Exit, ServiceSignal};
@@ -277,10 +278,10 @@ fn acted(store: &Store) -> usize {
             matches!(
                 row,
                 root::Record::Core(jig_domain_core::Record::People(jig_domain_people::Stored::Acted {
-                    act: jig_domain_people::Act::Adopt { project: 1, .. },
+                    act,
                     outcome: jig_domain_people::Outcome::Adopted { project: 1 },
                     ..
-                }))
+                })) if act.scope == ApplicationScope::Project(1) && matches!(act.op, ActOp::Adopt { .. })
             )
         })
         .count()

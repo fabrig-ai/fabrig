@@ -22,6 +22,7 @@ const NEWEST_FORMAT: u64 = 1;
 pub struct Times {
     pub deliver: Option<u32>,
     pub finish: Option<u32>,
+    pub pre_merge: Option<u32>,
     pub merge: Option<u32>,
     pub close: Option<u32>,
 }
@@ -103,7 +104,7 @@ pub fn times(file: &[u8]) -> Result<Times, Fault> {
     if file.len() > CONFIG_BYTES {
         return Err(fault(0, b"file too large"));
     }
-    let mut times = Times { deliver: None, finish: None, merge: None, close: None };
+    let mut times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None };
     let mut seen = 0;
     let mut current = None;
     let mut rest = file;
@@ -254,6 +255,7 @@ fn content(raw: &[u8], line: u32) -> Result<&[u8], Fault> {
 enum Moment {
     Deliver,
     Finish,
+    PreMerge,
     Merge,
     Close,
 }
@@ -263,6 +265,7 @@ impl Moment {
         match self {
             Self::Deliver => 1,
             Self::Finish => 2,
+            Self::PreMerge => 16,
             Self::Merge => 4,
             Self::Close => 8,
         }
@@ -272,6 +275,7 @@ impl Moment {
         match self {
             Self::Deliver => &mut times.deliver,
             Self::Finish => &mut times.finish,
+            Self::PreMerge => &mut times.pre_merge,
             Self::Merge => &mut times.merge,
             Self::Close => &mut times.close,
         }
@@ -293,6 +297,7 @@ fn table(name: &[u8], line: u32) -> Result<Moment, Fault> {
     match name {
         b"deliver" => Ok(Moment::Deliver),
         b"finish" => Ok(Moment::Finish),
+        b"pre-merge" => Ok(Moment::PreMerge),
         b"merge" => Ok(Moment::Merge),
         b"close" => Ok(Moment::Close),
         _ => Err(Fault::Line { line, why: bytes::concat(&[b"unknown table `", name, b"`"]) }),

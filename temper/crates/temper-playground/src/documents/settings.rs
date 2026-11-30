@@ -63,7 +63,7 @@ pub fn configuration(deployment: &super::Configuration) -> jig_protocol_config::
         let original = if deployment["world_settings"]["llm"]["models"].is_array() {
             deployment["world_settings"]["llm"].clone()
         } else if deployment["world_settings"]["playground"] == true {
-            serde_json::from_slice(include_bytes!("../../stories/a/catalogue.json")).expect("story catalogue")
+            serde_json::from_slice(crate::stories::A_CATALOGUE).expect("story catalogue")
         } else {
             super::world_document()["world_settings"]["llm"].clone()
         };

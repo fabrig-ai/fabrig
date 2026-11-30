@@ -59,7 +59,7 @@ pub use limits::{
     default_watermark, policy_row_bound, row_bound, valid, views_for,
 };
 pub use link::{inbox_sender, inbox_words};
-pub use route::{Approval, AskHow, Freshness, Gate, HostDelivery, HostRequest, LandingRule, adopt_repository_ask};
+pub use route::{Approval, AskHow, Freshness, Gate, HostDelivery, HostRequest, LandingRule, adopt_repository_part};
 pub use temper_engine_domain_forge::commit_text;
 pub use temper_engine_domain_see::{
     ForgePerson, OfferedModel, PersonForge, ProjectPerson, RepositoryIdentity, SeeAnswer, SeeLanding, SeeName,
@@ -78,7 +78,7 @@ pub fn carried_at_start(number: u64) -> Request {
 pub use temper_engine_domain_ways as ways;
 
 /// The standing follow procedure and its owner-word refusals.
-pub use route::forge_route::{FOLLOW_CODE, RunRed, reds_for_run};
+pub use route::forge_route::{ChangeBuildRefused, ChangeOrigin, FOLLOW_CODE, RunRed, prepared_change, reds_for_run};
 pub use temper_engine_domain_forge::FollowRefusal;
 /// A train's way of combining its member (domain/landing.md, 13.1).
 pub use temper_engine_domain_forge_landing::Combine;

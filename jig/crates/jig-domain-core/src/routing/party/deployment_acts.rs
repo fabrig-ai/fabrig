@@ -1,10 +1,11 @@
 //! Deployment acts retain the same child decisions as party requests (domain/people/acts.md, 3).
 use super::dispatch::Party;
 use crate::vocabulary::connector_ask;
-use crate::{Carried, Core, Event, Held, Limits, PersonTaskRoute, Request, routing::Work};
+use crate::{Carried, Carrying, Core, Event, Held, Limits, PersonTaskRoute, Request, routing::Work};
 use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract as contract;
+use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, ReplyTo, Token};
@@ -13,45 +14,90 @@ pub(crate) fn start(
     core: &mut Core,
     env: &Env<Limits>,
     work: &mut Queue<Work>,
-    reply_to: Option<ReplyTo>,
-    key: people::ActKey,
-    act: Box<people::Act>,
-    carried: Option<Carried>,
+    source: Option<u16>,
+    act: Box<Act>,
+    carrying: Option<Carrying>,
+    models: Box<[Box<[u8]>]>,
 ) -> Queue<Request> {
-    let digest = match &*act {
-        people::Act::AddKey { digest, .. } => Some(*digest),
-        people::Act::MakeProject { .. }
-        | people::Act::Close { .. }
-        | people::Act::RemoveAccount { .. }
-        | people::Act::Adopt { .. }
-        | people::Act::RemoveProject { .. } => None,
+    let carried = match &carrying {
+        Some(Carrying::Key(value)) => Some(*value),
+        Some(Carrying::Application { carried, .. }) => *carried,
+        Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_)) | None => None,
     };
-    let valid = match carried {
-        Some(carried) => digest == Some(carried.digest),
+    let not_offered = people::Outcome::refused(people::Refusal::NotOffered);
+    let (connector, reply) = match &act.by {
+        Actor::Deployment { connector, reply, .. } => (connector, reply),
+        Actor::Party { key, .. } => {
+            let source = source.expect("port input; outside acts dispatch by actor");
+            let mut out = Queue::uncapped();
+            out.push(Request::Held(Box::new(acted(
+                None,
+                people::ActKey { connector: source, key: *key },
+                not_offered,
+            ))));
+            return crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out);
+        }
+        Actor::Run { .. } => {
+            // A connector cannot give the core a run act or answer to a host reply.
+            return crate::routing::application_routes::first(
+                crate::routing::application_routes::number(carried),
+                Queue::uncapped(),
+            );
+        }
+    };
+    for op in &act.ops {
+        if !jig_domain_authority::offered(&act.by, op) {
+            return answer(act.by, source, carried, not_offered);
+        }
+    }
+    if let Some(source) = source
+        && (connector.0 != source || reply.is_some())
+    {
+        return answer(act.by, Some(source), carried, not_offered);
+    }
+    if !models.is_empty() {
+        return answer(act.by, source, carried, not_offered);
+    }
+    if act.compound || act.ops.len() != 1 {
+        return answer(
+            act.by,
+            source,
+            carried,
+            people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::Operations }),
+        );
+    }
+    let digest = match act.ops.as_slice() {
+        [Op::AddKey { digest, .. }] => Some(*digest),
+        _ => None,
+    };
+    let valid = match carrying {
+        Some(Carrying::Key(value)) => digest == Some(value.digest),
+        Some(Carrying::Settings(_) | Carrying::Proposed(_) | Carrying::Model(_) | Carrying::Application { .. }) => {
+            false
+        }
         None => digest.is_none(),
     };
     if !valid {
-        return answer(reply_to, key, carried, people::Outcome::Refused(people::Refusal::NotOffered));
+        return answer(act.by, source, carried, not_offered);
+    }
+    if core.stopping {
+        return answer(act.by, source, carried, people::Outcome::Again(people::Again::NotReady));
     }
     assert!(core.key_input.is_none(), "one key admission at a time");
     core.key_input = carried;
-    let event = match reply_to {
-        Some(reply_to) => people::Event::Act { reply_to, connector: key.connector, key: key.key, act },
-        None => people::Event::ConnectorAct { key, act },
-    };
-    let routed = super::people::route_people(core, env, work, event);
+    let routed = super::people::route_people(core, env, work, people::Event::Act { act, models });
     let unused = crate::routing::application_routes::number(core.key_input.take());
     crate::routing::application_routes::first(unused, routed)
 }
 
-pub(crate) fn answer(
-    reply_to: Option<ReplyTo>,
-    key: people::ActKey,
-    carried: Option<Carried>,
-    outcome: people::Outcome,
-) -> Queue<Request> {
+fn answer(by: Actor, source: Option<u16>, carried: Option<Carried>, outcome: people::Outcome) -> Queue<Request> {
+    let Actor::Deployment { connector, key, reply } = by else { unreachable!("deployment answer") };
+    let held = match source {
+        Some(source) => acted(None, people::ActKey { connector: source, key }, outcome),
+        None => acted(reply, people::ActKey { connector: connector.0, key }, outcome),
+    };
     let mut out = Queue::uncapped();
-    out.push(Request::Held(Box::new(acted(reply_to, key, outcome))));
+    out.push(Request::Held(Box::new(held)));
     crate::routing::application_routes::first(crate::routing::application_routes::number(carried), out)
 }
 
@@ -70,15 +116,18 @@ pub(crate) fn route(
     work: &mut Queue<Work>,
     out: &mut Queue<Request>,
     request: Token,
-    act: people::Act,
+    act: people::DeploymentIntent,
 ) {
-    match act {
-        people::Act::RemoveProject { project, grace } => {
+    let people::DeploymentIntent { scope, op } = act;
+    match op {
+        Op::RemoveProject { grace } => {
+            let project = scope.project();
             if let Err(why) = crate::admission::deletion::begin(core, env, work, out, request, project, grace) {
                 refused(work, request, why);
             }
         }
-        people::Act::MakeProject { maker, name, policy } => {
+        Op::MakeProject { maker, name, policy } => {
+            let maker = maker.expect("admitted deployment project names its maker");
             super::projects::make_project_act(
                 core,
                 env,
@@ -89,7 +138,8 @@ pub(crate) fn route(
                 policy,
             );
         }
-        people::Act::Close { project, task, grace, reason } => {
+        Op::Close { task, grace, reason } => {
+            let project = scope.project();
             if !core.open_project(project) {
                 return refused(work, request, people::Refusal::Unknown);
             }
@@ -100,13 +150,14 @@ pub(crate) fn route(
                 refused(work, request, why);
             }
         }
-        people::Act::AddKey { provider, join, digest } => {
+        Op::AddKey { provider, join, digest } => {
             account(core, work, out, request, people::AccountChange::AddKey { provider, join, digest });
         }
-        people::Act::RemoveAccount { account: number } => {
+        Op::RemoveAccount { account: number } => {
             account(core, work, out, request, people::AccountChange::Remove { account: number });
         }
-        people::Act::Adopt { project, adoption } => {
+        Op::Adopt { adoption } => {
+            let project = scope.project();
             if !core.open_project(project) {
                 return refused(work, request, people::Refusal::Unknown);
             }
@@ -115,6 +166,49 @@ pub(crate) fn route(
                 contract::Ask::Lifecycle(contract::lifecycle::Ask::Adopt { request, project, adoption }),
             ));
         }
+        Op::Create { .. }
+        | Op::Delegate { .. }
+        | Op::Conclude { .. }
+        | Op::Message { .. }
+        | Op::Talk { .. }
+        | Op::Leave { .. }
+        | Op::Introduce { .. }
+        | Op::Amend { .. }
+        | Op::Cancel { .. }
+        | Op::Release { .. }
+        | Op::Measure { .. }
+        | Op::Stop { .. }
+        | Op::Move { .. }
+        | Op::MoveToNewest { .. }
+        | Op::Lift { .. }
+        | Op::MarkRead { .. }
+        | Op::Seen { .. }
+        | Op::PauseWorker { .. }
+        | Op::Propose { .. }
+        | Op::Withdraw { .. }
+        | Op::DecideProposal { .. }
+        | Op::DecideEscalation { .. }
+        | Op::TakePerson { .. }
+        | Op::HandBackPerson { .. }
+        | Op::AnswerPerson { .. }
+        | Op::Subscribe { .. }
+        | Op::Unsubscribe { .. }
+        | Op::Note { .. }
+        | Op::NoteLines { .. }
+        | Op::EditNote { .. }
+        | Op::ChangeSettings { .. }
+        | Op::Restore { .. }
+        | Op::Rename { .. }
+        | Op::SetVisibility { .. }
+        | Op::SetRoles { .. }
+        | Op::SetPool { .. }
+        | Op::ChangePolicy { .. }
+        | Op::MakeService { .. }
+        | Op::ReissueService { .. }
+        | Op::AccountSignIn { .. }
+        | Op::AccountSignOut { .. }
+        | Op::AccountChange { .. }
+        | Op::Application { .. } => unreachable!("people routes only admitted deployment operations"),
     }
 }
 fn account(
@@ -129,7 +223,7 @@ fn account(
     match super::key_routes::admitted(core, request, holder, None, change) {
         Ok(change) => work.push(Work::Event(Event::Account(accounts::Event::Change { request, holder, change }))),
         Err(why) => {
-            let outcome = people::Outcome::Refused(why);
+            let outcome = people::Outcome::refused(why);
             let (request, unused) =
                 super::key_routes::finished(core, request, &outcome).expect("admitted account continuation");
             if let Some(number) = unused {
@@ -140,7 +234,7 @@ fn account(
     }
 }
 fn refused(work: &mut Queue<Work>, request: Token, why: people::Refusal) {
-    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::Refused(why) })));
+    work.push(Work::Event(Event::People(people::Event::Decided { request, outcome: people::Outcome::refused(why) })));
 }
 fn close(
     core: &mut Core,

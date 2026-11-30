@@ -298,7 +298,7 @@ BODY
   | `goal` | none: required | its members all required but `llm` |
 
   `goal`'s members: `charter`, a charter number; `llm`, the `llm` form
-  a template takes (`../../help/reference/settings-fields.md`, *llm*),
+  a template takes (`../../../crates/temper-docs/help/reference/settings-fields.md`, *llm*),
   or `null` for the charter's default; `priority`, a tracked priority,
   `u32`; `budget`, the goal's spend, above the rules'
   `minimum_run_spend`.

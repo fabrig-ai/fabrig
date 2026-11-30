@@ -9,6 +9,7 @@ use skein_world::{
     real,
 };
 use std::{collections::VecDeque, path::Path};
+use temper_client_shell_terminal::golden::ADOPT_REFUSED_NOT_FOUND;
 const READ: Token = Token::new(1);
 const WRITE: Token = Token::new(2);
 const CLOSE: Token = Token::new(3);
@@ -225,8 +226,7 @@ fn adoption_refusal(bytes: &[u8]) -> Option<String> {
 }
 
 pub fn a_terminal_adoption_refusal_uses_the_current_frame() {
-    let refused =
-        include_bytes!("../../../crates/temper-client-shell-terminal/src/tests/golden/adopt_refused_not_found.txt");
+    let refused = ADOPT_REFUSED_NOT_FOUND;
     assert_eq!(
         adoption_refusal(refused).as_deref(),
         Some("No repository acme/shop on forge 1 that temper's forge user can see.")

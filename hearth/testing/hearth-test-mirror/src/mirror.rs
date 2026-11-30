@@ -6,6 +6,7 @@ use std::{
 
 /// The directory below the cache, holding mirrors by digest.
 pub const CACHE: &str = "hearth-test-mirror";
+const FETCH_SCRIPT: &str = "testing/hearth-test-mirror/mirror/fetch";
 /// One pin's fetched mirror (hearth/docs/design/testing/real-builds.md, 2).
 #[derive(Clone, Debug)]
 pub struct Mirror {
@@ -73,8 +74,8 @@ impl Mirror {
 impl fmt::Display for Missing {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Home => write!(f, "no absolute XDG_CACHE_HOME or HOME; run testing/mirror/fetch with a cache home"),
-            Self::Unfetched { path } => write!(f, "{} is not fetched; run testing/mirror/fetch", path.display()),
+            Self::Home => write!(f, "no absolute XDG_CACHE_HOME or HOME; run {FETCH_SCRIPT} with a cache home"),
+            Self::Unfetched { path } => write!(f, "{} is not fetched; run {FETCH_SCRIPT}", path.display()),
         }
     }
 }

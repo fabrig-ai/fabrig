@@ -270,15 +270,15 @@ pub(super) fn pushed(
         Step::Paths => match done {
             Done::ParentUnreachable { .. } => unreachable!("a path query has no snapshot"),
             Done::Results { .. } => unreachable!("results terminal for a path query"),
-            Done::Paths { files } => {
+            Done::Paths { files, goal_plan } => {
                 for path in files {
-                    if !path.ends_with(b".md") {
+                    if goal_plan.is_some() || !path.ends_with(b".md") {
                         return super::complete_push(
                             holding,
                             id,
                             push,
                             repository,
-                            Landing::DesignCode { path },
+                            Landing::DesignCode { path, goal_plan },
                             asked,
                             env,
                             out,
@@ -349,9 +349,13 @@ fn run(
             account: spec.account,
         },
         Step::Compare => Op::IsAncestor { at, ancestor: delivery.tip.expect("fetched tip"), commit: head },
-        Step::Merge => {
-            Op::Merge { at, theirs: delivery.tip.expect("fetched tip"), identity: spec.identity, account: spec.account }
-        }
+        Step::Merge => Op::Merge {
+            at,
+            theirs: delivery.tip.expect("fetched tip"),
+            trees: None,
+            identity: spec.identity,
+            account: spec.account,
+        },
         Step::Commit => {
             let branch = spec.push.as_deref().expect("a design repository is writable");
             super::commit_merge(

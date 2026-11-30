@@ -88,9 +88,9 @@ fn delegate(world: &mut World) {
 fn compound(world: &mut World) {
     let mut operations = List::with_capacity(3);
     for operation in [
-        people::Operation::Move { task: world.peers.children[0], reason: b"continue".as_slice().into() },
-        people::Operation::Cancel { task: world.peers.children[1], reason: REASON.into(), grace: None },
-        people::Operation::Cancel { task: parent(world).0, reason: REASON.into(), grace: Some(GRACE) },
+        jig_domain_contract::ops::Op::Move { task: world.peers.children[0], reason: b"continue".as_slice().into() },
+        jig_domain_contract::ops::Op::Cancel { task: world.peers.children[1], reason: REASON.into(), grace: None },
+        jig_domain_contract::ops::Op::Cancel { task: parent(world).0, reason: REASON.into(), grace: Some(GRACE) },
     ] {
         operations.push(operation).expect("three compound operations");
     }
@@ -98,7 +98,15 @@ fn compound(world: &mut World) {
         .peers
         .observed
         .push(jig_conformance::referee::Observed::CompoundAsked { tasks: world.peers.children.clone() });
-    ask(world, KEY, people::Ask::Compound { project: 1, operations });
+    ask(
+        world,
+        KEY,
+        jig_domain_people::PartyIntent {
+            scope: jig_domain_contract::requests::ApplicationScope::Project(1),
+            ops: operations,
+            compound: true,
+        },
+    );
 }
 pub(super) fn prepare(world: &mut World, phase: &mut u8) -> Result<bool, Violation> {
     if *phase < DELEGATING {
@@ -149,7 +157,14 @@ pub(super) fn advance(world: &mut World, action: Action, phase: &mut u8) -> Resu
         ask(
             world,
             KEY,
-            people::Ask::Cancel { project: 1, task: parent(world).0, reason: REASON.into(), grace: Some(GRACE) },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel {
+                    task: parent(world).0,
+                    reason: REASON.into(),
+                    grace: Some(GRACE),
+                },
+            ),
         );
     } else {
         if *phase == INITIAL {

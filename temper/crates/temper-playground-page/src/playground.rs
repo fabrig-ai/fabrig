@@ -29,8 +29,8 @@ pub const FAILURE_WORDS: &str = "playground-failure-words";
 pub const FAILURE_LOG: &str = "playground-failure-log";
 pub const START_OVER: &str = "playground-start-over";
 
-/// Descriptions are the stories' own data; the page links no world.
-pub const STORIES: &[(&str, &str)] = &[("a", include_str!("../../temper-playground/stories/a/description.txt"))];
+/// Descriptions are the frame's own; the page links no world.
+pub const STORIES: &[(&str, &str)] = &[("a", include_str!("../stories/a/description.txt"))];
 
 /// The report for a frame element; a story choice must name an offered story.
 #[must_use]

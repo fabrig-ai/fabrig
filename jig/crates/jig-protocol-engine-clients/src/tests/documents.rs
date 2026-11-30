@@ -783,7 +783,7 @@ fn core_waits() -> List<jig_domain_core_vocabulary::Wait> {
                     Thing { what: 4, number: 137, owner: None },
                 ])),
             },
-            Bound::None(U::NoDeadline),
+            Bound::None(U::Outage),
             None,
         ),
     ];

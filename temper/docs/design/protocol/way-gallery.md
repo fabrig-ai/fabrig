@@ -1,7 +1,7 @@
 # The gallery of ways
 
 Provisional, 2026-11-29, from `../draft/ways-recipes.md`, section 5, and
-`../draft/ways-gallery.md` (`../draft/ways.execution.md`, W9). The ways
+`../draft/ways-gallery.md` (`../draft/ways.execution.md`, W9 and W12). The ways
 and defaults temper ships as references: what each entry is, which this
 build holds and which wait for what they need, how a project takes one,
 how Ask temper knows them and every part a way is made of, and how each
@@ -41,8 +41,8 @@ In this order, the stock three first:
 | `docs-fast-lane` | a default | a change touching only documentation skips CI; any other waits for it | built |
 | `sensitive-paths` | the floor's | a change touching named paths waits for two owners, whatever the way | built |
 | `second-opinion` | a way | the stock review and a second, by a lens and a charter of its own | built |
-| `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | held: a change's own place in its queue, `priority` on a change (W12) |
-| `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | held: landings shared in turns, `share` (W12) |
+| `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | built |
+| `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
 | `careful-newcomer` | a way | every decision waits for its requester, away or not | built |
 | `standing-triage` | a grant | a standing triager starts Hand it over, and milestones only through its person | built |
 | `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole | held: a gathering holding a branch, `catch_up` (W13) |
@@ -67,6 +67,11 @@ In this order, the stock three first:
     proposed to the role's person whatever the grant
     (`../domain/ways/README.md`, 10), so the grant names Milestone
     among its ways, and no value it may set.
+  - `hotfix` and `night-batch`: their way's files whole, as the draft
+    writes them. `night-batch` shares landings only in a project landing
+    by turn, four at a time where its `batch` is at least four
+    (`../domain/landing-share.md`, 5); elsewhere its goals land as
+    Milestone's do.
 - **A file's path:** a project's file by its path from the repository's
   root, `.temper/ways/NAME.toml`; the floor's settings `settings.json`,
   a `settings apply` file (`../client/ctl/tools-acts.md`, 1) for project
@@ -82,8 +87,8 @@ In this order, the stock three first:
   one text each, never a copy; `land`'s takes the place Pair's held
   entry had (`../draft/one-door.md`, 11).
 - **A held entry joins** the built ones, its files with it, with the
-  goal that lands what it needs: hotfix and night-batch with W12,
-  one-landing-milestone with W13.
+  goal that lands what it needs: one-landing-milestone with W13, as
+  hotfix and night-batch joined with W12.
 - **Names** are `temper-dir.md`, 4's, unique among the entries.
 
 ## 3. Known to Ask temper
@@ -157,6 +162,13 @@ Focused, with fuzzy where it says.
   - `standing-triage`: a role with the grant starting Hand it over by
     `change`, its stops checked, and its `goal` naming Milestone
     proposed to its person.
+  - `hotfix`: its change, ready after a change of a higher priority
+    number waiting in the same queue, landing before it, its own
+    priority kept; a decision of each kind decided, not asked.
+  - `night-batch`: in a project landing by turn with `batch` 4, four of
+    its goals' branches landing whole in one landing, each squashed; a
+    change of another way waiting among them ending the packing
+    (`../domain/landing-share.md`, 3).
 - **Fuzzy,** in the derivation's crate: any way the judgement takes,
   resolved over seeded floors, derives its path within the path's
   bounds, the same twice (`../domain/forge/change/branch-path.md`, 2.1).

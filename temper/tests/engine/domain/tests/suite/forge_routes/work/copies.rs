@@ -1,5 +1,9 @@
 //! The chat at the engine's party and worker boundaries.
 use super::*;
+use jig_domain_contract::{
+    ops::{Act, Actor, MessageKind, Op},
+    requests::ApplicationScope,
+};
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
@@ -62,7 +66,14 @@ fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
 }
 
 fn say(world: &mut World, task: u64, key: u8) -> engine::Assignment {
-    let run = assigned_chat(world, key, people::Ask::Say { project: PROJECT, task, words: b"Go on".as_slice().into() });
+    let run = assigned_chat(
+        world,
+        key,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Message { task, words: b"Go on".as_slice().into(), kind: MessageKind::Words },
+        ),
+    );
     assert_eq!(run.task, task);
     run
 }
@@ -1172,7 +1183,7 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = outcome else {
         panic!("opening from finish other: {outcome:?}");
     };
-    let pinned = world.store.change(change).unwrap().source.unwrap();
+    let pinned = world.store.change(change).unwrap().opened_source.unwrap();
     assert_eq!((pinned.at, pinned.finish), (Some(offer.commit), Some(offer.base)));
     let branch = format!("temper/{change}/c{change}").into_bytes();
     let next = say(&mut world, task, 193);
@@ -1277,14 +1288,25 @@ fn bounded_copies(copies: u16) -> World {
             ..forge_settings::ProjectLanding::default()
         }),
     );
-    let items = Box::new([item]);
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        reply_to: ReplyTo::new(Token::new(192)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [192; 16],
-        digest: [192; 32],
-        kinds: kinds::decoded(items.as_ref()),
-        change: Box::new(settings::Change { against, items, running: settings::Running::Stays }),
+    let items: Box<[settings::Item]> = Box::new([item]);
+    let kinds = kinds::decoded(&items);
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(Act::one(
+            Actor::Party {
+                reply: ReplyTo::new(Token::new(192)),
+                sign_in: world.signed_in.expect("owner"),
+                key: [192; 16],
+            },
+            ApplicationScope::Deployment,
+            Op::ChangeSettings { against, digest: [192; 32], projects: settings::application::projects(&items) },
+        )),
+        carrying: Some(core::Carrying::Settings(Box::new(settings::Change {
+            against,
+            items,
+            running: settings::Running::Stays,
+        }))),
+        models: Box::new([]),
+        kinds,
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
@@ -1397,7 +1419,14 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     assert_eq!(copy(&world, task).asks.as_ref(), &[first], "a held span is not asked twice");
 
     let starts = world.assigned.len();
-    review_person(&mut world, 199, people::Ask::Release { project: PROJECT, task, revision: first, again: None });
+    review_person(
+        &mut world,
+        199,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Release { task, revision: first, again: None },
+        ),
+    );
     world.until(Until::Ready);
     let row = live_task(&world, task);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -1617,7 +1646,14 @@ fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
     let (mut world, holder, change, red) = held_chat();
     let starts = world.assigned.len();
     let revision = live_task(&world, change).revisions.hold;
-    review_person(&mut world, 187, people::Ask::Release { project: PROJECT, task: change, revision, again: None });
+    review_person(
+        &mut world,
+        187,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Release { task: change, revision, again: None },
+        ),
+    );
     for _ in 0..BOUND {
         if world.assigned.get(starts).is_some() {
             break;

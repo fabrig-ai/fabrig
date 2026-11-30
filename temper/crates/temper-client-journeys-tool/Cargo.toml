@@ -30,6 +30,8 @@ skein-shell.workspace = true
 skein-http.workspace = true
 skein-json.workspace = true
 skein-forge.workspace = true
+serde_json.workspace = true
+skein-scratch.workspace = true
 
 [dev-dependencies]
 skein-fake-machine.workspace = true
@@ -38,9 +40,7 @@ skein-ui-web.workspace = true
 temper-client-journeys-kit.workspace = true
 jig-client-shell-web.workspace = true
 jig-client-test-records.workspace = true
-serde_json.workspace = true
 jig-client.workspace = true
-skein-scratch.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

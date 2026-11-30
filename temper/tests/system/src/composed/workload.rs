@@ -113,7 +113,7 @@ impl World {
         &self.workload.as_ref().expect("workload world").names
     }
 
-    fn workload_ask(&mut self, party: Party, ask: people::Ask) -> people::Reply {
+    fn workload_ask(&mut self, party: Party, ask: jig_domain_people::PartyIntent) -> people::Reply {
         let story = self.workload.as_mut().expect("workload world");
         let number = story.next_reply;
         story.next_reply += 1;
@@ -124,12 +124,23 @@ impl World {
         .expect("the party signed in");
         let mut key = [0; 16];
         key[..8].copy_from_slice(&number.to_le_bytes());
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(number)),
+                        sign_in,
+                        key,
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            reply_to: skein_lib::ReplyTo::new(Token::new(number)),
-            sign_in,
-            key,
-            ask,
+            kinds: Box::new([]),
         }));
         for _ in 0..super::STEPS {
             self.tick();
@@ -156,13 +167,16 @@ impl World {
         for party in [Party::First, Party::Second] {
             let reply = self.workload_ask(
                 party,
-                people::Ask::AccountChange {
-                    holder: people::AccountHolder::Own,
-                    change: people::AccountChange::SetUses {
-                        account: setup::account(party),
-                        uses: Some(Box::new([people::Use::Project(1)])),
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Own,
+                    jig_domain_contract::ops::Op::AccountChange {
+                        holder: people::AccountHolder::Own,
+                        change: people::AccountChange::SetUses {
+                            account: setup::account(party),
+                            uses: Some(Box::new([people::Use::Project(1)])),
+                        },
                     },
-                },
+                ),
             );
             assert!(!matches!(reply, people::Reply::Outcome(people::Outcome::Refused(_))), "key uses: {reply:?}");
         }
@@ -197,17 +211,19 @@ impl World {
     }
 
     pub(super) fn current_workload_request(&mut self, event: engine::Event) -> Option<engine::Event> {
-        let engine::Event::Party(engine::PartyInput::Ask {
-            reply_to,
-            sign_in,
-            key,
-            models,
-            ask: ask @ people::Ask::Release { task, revision, .. },
-        }) = event
-        else {
+        let mut event = event;
+        let engine::Event::Party(engine::PartyInput::Act { act, carrying: None, .. }) = &mut event else {
             return Some(event);
         };
-        let token = reply_to.into_token();
+        let [jig_domain_contract::ops::Op::Release { task, revision, .. }] = act.ops.as_slice() else {
+            return Some(event);
+        };
+        if act.compound {
+            return Some(event);
+        }
+        let jig_domain_contract::ops::Actor::Party { reply, .. } = &mut act.by else { return Some(event) };
+        let token = std::mem::replace(reply, skein_lib::ReplyTo::new(Token::new(0))).into_token();
+        *reply = skein_lib::ReplyTo::new(token);
         // Only queued forge recoveries are in pending_asks here. Another
         // recovery can release or change the hold before this one is consumed.
         if let Some(story) = &mut self.workload
@@ -215,19 +231,13 @@ impl World {
             && !self
                 .root
                 .tasks()
-                .task(task)
-                .is_some_and(|row| row.revisions.hold == revision && matches!(row.phase, tasks::Phase::Held { .. }))
+                .task(*task)
+                .is_some_and(|row| row.revisions.hold == *revision && matches!(row.phase, tasks::Phase::Held { .. }))
         {
             story.pending_asks.remove(&token.raw());
             return None;
         }
-        Some(engine::Event::Party(engine::PartyInput::Ask {
-            reply_to: skein_lib::ReplyTo::new(token),
-            sign_in,
-            key,
-            models,
-            ask,
-        }))
+        Some(event)
     }
 
     pub(super) fn workload_reply(&mut self, to: Token, reply: &people::Reply) -> bool {

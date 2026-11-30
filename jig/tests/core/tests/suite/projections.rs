@@ -3,6 +3,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::{World, fixture};
 use jig_domain_authority as authority;
 use jig_domain_contract as jig;
+use jig_domain_contract::ops;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -37,13 +38,23 @@ fn projections_use_project_grants_require_verdicts_and_observe_a_policy_narrowin
     assert!(record.authority.grants.is_empty());
     assert_eq!(record.numbers.spent, 0);
     for number in 40..48 {
-        world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+        world.send(root::Event::Core(core::Event::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9100 + u64::from(number))),
+                    sign_in: world.sign_in.expect("signed in party"),
+                    key: [number; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: goal,
+                    words: Box::from(&b"waiting words"[..]),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            )),
+            carrying: None,
             models: Box::new([]),
-            reply_to: ReplyTo::new(Token::new(9100 + u64::from(number))),
-            sign_in: world.sign_in.expect("signed in party"),
-            key: [number; 16],
-            ask: people::Ask::Say { project: 1, task: goal, words: Box::from(&b"waiting words"[..]) },
-        })));
+        }));
     }
     world.send(root::Event::ProjectionEffect { goal, number: 1, effect: World::effect() });
     assert!(world.systems[0].observed().is_empty(), "a missing verdict keeps no projection effect");
@@ -60,16 +71,21 @@ fn projections_use_project_grants_require_verdicts_and_observe_a_policy_narrowin
         })
         .expect("durable goal");
     assert_eq!(saved.numbers.spent, 0, "the priced projection charges no task budget");
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(9001)),
+                sign_in: world.sign_in.expect("signed in party"),
+                key: [32; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::ChangePolicy {
+                change: people::PolicyChange::Projections { grants: Box::new([]) },
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9001)),
-        sign_in: world.sign_in.expect("signed in party"),
-        key: [32; 16],
-        ask: people::Ask::ChangePolicy {
-            project: 1,
-            change: people::PolicyChange::Projections { grants: Box::new([]) },
-        },
-    })));
+    }));
     assert!(
         world
             .people_answers
@@ -104,35 +120,38 @@ fn delegate_agent(world: &mut World, words: &[u8], spend: u64, tasks_left: u32, 
         tasks: tasks_left,
         depth,
     };
-    world.send(root::Event::Core(core::Event::Delegate {
-        to: ReplyTo::new(Token::new(9200 + spend)),
-        key: world.call_key(1),
-        batch: Box::new([core::Delegate {
-            recipe: None,
-            recipes: None,
-            charter: None,
-            charter_scope: tasks::CharterScope::Project,
-            deadline: jig_domain_tasks::Deadline::Named,
-            label: 0,
-            flags: jig_domain_tasks::Flags::PLAIN,
-            tracked: None,
-            budget: jig_domain_people::Budget::Named,
-            executor: tasks::Executor::Agent { charter: 1 },
-            spec: tasks::Spec {
-                job: None,
-                asks: false,
-                words: Box::from(words),
-                parameters: Box::new([]),
-                inputs: Box::new([]),
-            },
-            contract: tasks::Contract::Report { words: 128 },
-            authority,
-            llm: None,
-            symbolic_grants: Box::new([]),
-            dependencies: Box::new([]),
-            wake: Some(tasks::WakePolicy::DEFAULT),
-        }]),
-    }));
+    world.send(world.run_act(
+        world.call_key(1),
+        ReplyTo::new(Token::new(9200 + spend)),
+        ops::Op::Create {
+            batch: ops::Batch::Tasks(Box::new([core::Delegate {
+                recipe: None,
+                recipes: None,
+                charter: None,
+                charter_scope: tasks::CharterScope::Project,
+                deadline: jig_domain_tasks::Deadline::Named,
+                label: 0,
+                flags: jig_domain_tasks::Flags::PLAIN,
+                tracked: None,
+                budget: jig_domain_people::Budget::Named,
+                executor: tasks::Executor::Agent { charter: 1 },
+                spec: tasks::Spec {
+                    job: None,
+                    asks: false,
+                    words: Box::from(words),
+                    parameters: Box::new([]),
+                    inputs: Box::new([]),
+                },
+                contract: tasks::Contract::Report { words: 128 },
+                authority,
+                llm: None,
+                symbolic_grants: Box::new([]),
+                dependencies: Box::new([]),
+                wake: Some(tasks::WakePolicy::DEFAULT),
+            }])),
+        },
+        None,
+    ));
     let assigned = world.assigned.as_ref().expect("assigned delegate");
     (assigned.task, assigned.attempt)
 }
@@ -203,19 +222,29 @@ fn tree_world() -> (World, root::Config) {
 fn a_delegate_of_a_delegate_ending_feeds_the_whole_plan_once_and_closing_waits_for_its_write() {
     let (mut world, restart_configuration) = tree_world();
     crate::parking::finish_and_close(&mut world, 0, b"chat done", 59);
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::goal(
+                &world,
+                1,
+                Box::from(&b"Whole tree"[..]),
+                people::TaskExecutor::Agent { charter: 1 },
+                jig_test_profile::fixtures::Goal { budget: 300, priority: 1, ..Default::default() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9200)),
+                    sign_in: world.sign_in.expect("signed in party"),
+                    key: [33; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9200)),
-        sign_in: world.sign_in.expect("signed in party"),
-        key: [33; 16],
-        ask: jig_core_world::fixtures::goal(
-            &world,
-            1,
-            Box::from(&b"Whole tree"[..]),
-            people::TaskExecutor::Agent { charter: 1 },
-            jig_test_profile::fixtures::Goal { budget: 300, priority: 1, ..Default::default() },
-        ),
-    })));
+    }));
     let goal = {
         let row = world.assigned.as_ref().expect("goal assigned");
         (row.task, row.attempt)
@@ -368,22 +397,26 @@ fn untracked_world(seed: u64) -> (World, root::Config, u64) {
     crate::read_support::request(
         &mut world,
         92,
-        people::Ask::Amend {
-            project: 1,
-            task: goal,
-            revision: 0,
-            release: None,
-            amendment: people::Amendment {
-                tracked: Some(people::Tracking::Untracked),
-                spec: Some(people::Spec {
-                    asks: false,
-                    words: b"last goal state".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                }),
-                ..jig_test_profile::fixtures::person_unchanged(b"untracked")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: goal,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: Some(people::Tracking::Untracked),
+                        spec: Some(people::Spec {
+                            asks: false,
+                            words: b"last goal state".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        }),
+                        ..jig_test_profile::fixtures::person_unchanged(b"untracked")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     assert_eq!(
         world.people_answers.last(),
@@ -409,7 +442,14 @@ fn an_untracked_goal_is_fed_its_state_once_as_its_last_feed() {
     crate::read_support::request(
         &mut world,
         93,
-        people::Ask::Say { project: 1, task: goal, words: b"still live".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: goal,
+                words: b"still live".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Words,
+            },
+        ),
     );
     assert_eq!(world.projections.len(), 2, "later decisions and restart send no further feed");
 }
@@ -464,16 +504,20 @@ fn a_projection_of_a_waiting_kind_is_made_while_its_goal_has_a_pending_dependenc
     crate::read_support::request(
         &mut world,
         92,
-        people::Ask::Amend {
-            project: 1,
-            task: goal,
-            revision: 0,
-            release: None,
-            amendment: people::Amendment {
-                dependencies: Some(Box::new([dependency])),
-                ..jig_test_profile::fixtures::person_unchanged(b"wait for prerequisite")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: goal,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        dependencies: Some(Box::new([dependency])),
+                        ..jig_test_profile::fixtures::person_unchanged(b"wait for prerequisite")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     assert_eq!(jig_core_world::fixtures::live_row(&world, goal).waiting_on.as_ref(), &[dependency]);
     world.send(root::Event::ProjectionEffect { goal, number: 1, effect });
@@ -481,19 +525,29 @@ fn a_projection_of_a_waiting_kind_is_made_while_its_goal_has_a_pending_dependenc
 }
 
 fn tracked_goal(world: &mut World) -> u64 {
-    world.send(root::Event::Core(core::Event::People(people::Event::Ask {
+    world.send(root::Event::Core(core::Event::Act {
+        act: Box::new({
+            let intent = jig_core_world::fixtures::goal(
+                world,
+                1,
+                Box::from(&b"Project this goal"[..]),
+                people::TaskExecutor::Agent { charter: 1 },
+                jig_test_profile::fixtures::Goal { budget: 20, priority: 1, ..Default::default() },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(9000)),
+                    sign_in: world.sign_in.expect("signed in party"),
+                    key: [31; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(9000)),
-        sign_in: world.sign_in.expect("signed in party"),
-        key: [31; 16],
-        ask: jig_core_world::fixtures::goal(
-            world,
-            1,
-            Box::from(&b"Project this goal"[..]),
-            people::TaskExecutor::Agent { charter: 1 },
-            jig_test_profile::fixtures::Goal { budget: 20, priority: 1, ..Default::default() },
-        ),
-    })));
+    }));
     world
         .people_answers
         .iter()
@@ -668,22 +722,26 @@ fn a_delegate_tracked_then_ended_keeps_its_ancestors_plan_current_after_restart(
     crate::read_support::request(
         &mut world,
         95,
-        people::Ask::Amend {
-            project: 1,
-            task: child,
-            revision: 0,
-            release: None,
-            amendment: people::Amendment {
-                tracked: Some(people::Tracking::Tracked { priority: 0 }),
-                spec: Some(people::Spec {
-                    asks: false,
-                    words: b"tracked delegate".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                }),
-                ..jig_test_profile::fixtures::person_unchanged(b"track delegate")
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Amend {
+                task: child,
+                revision: 0,
+                change: jig_domain_contract::ops::Amending::People {
+                    amendment: Box::new(people::Amendment {
+                        tracked: Some(people::Tracking::Tracked { priority: 0 }),
+                        spec: Some(people::Spec {
+                            asks: false,
+                            words: b"tracked delegate".as_slice().into(),
+                            parameters: Box::new([]),
+                            inputs: Box::new([]),
+                        }),
+                        ..jig_test_profile::fixtures::person_unchanged(b"track delegate")
+                    }),
+                    release: None,
+                },
             },
-        },
+        ),
     );
     assert_eq!(jig_core_world::fixtures::live_row(&world, child).tracked, Some(0));
     assert!(projection_rows(&world, child) > 0);

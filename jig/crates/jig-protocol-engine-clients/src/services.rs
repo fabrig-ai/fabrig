@@ -233,12 +233,10 @@ impl Component {
                             carried: Some(core::Carried { number, digest: carried_digest }),
                         })
                     }
-                    CarriedRequest::AccountKey { key, ask, digest } => Request::Core(Box::new(core::Event::Key {
-                        reply_to: ReplyTo::new(exchange),
-                        sign_in,
-                        key,
-                        ask,
-                        carried: core::Carried { number, digest },
+                    CarriedRequest::AccountKey { act, digest } => Request::Core(Box::new(core::Event::Act {
+                        act,
+                        carrying: Some(core::Carrying::Key(core::Carried { number, digest })),
+                        models: Box::new([]),
                     })),
                 };
                 self.pending

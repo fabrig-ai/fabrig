@@ -26,7 +26,10 @@ fn a_source_starts_taking_on_its_own_held_branch_at_either_commit_width() {
         let (accepted, domain, task) = start(&text, None);
         assert!(accepted);
         let row = domain.forge.change(task).unwrap();
-        assert_eq!(row.source, Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at, finish: None }));
+        assert_eq!(
+            row.opened_source,
+            Some(forge::ChangeSource { branch: b"docs/x".as_slice().into(), at, finish: None })
+        );
         assert_eq!(row.kept, None);
         assert_eq!(row.change.state, change::State::Taking { requested: false });
         assert_eq!(row.title.as_ref(), b"The title");

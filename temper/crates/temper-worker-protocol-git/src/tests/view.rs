@@ -210,7 +210,7 @@ fn checkout_copies_in_chunks_by_rename_and_removes_absent_merge_state() {
 #[test]
 fn a_conflicted_merge_copies_its_unmerged_index_and_merge_files() {
     let mut s = Started::new();
-    request(&mut s, git::Op::Merge { at: at(), theirs: fixtures::COMMIT, identity: 1, account: None });
+    request(&mut s, git::Op::Merge { at: at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None });
     invocation(&mut s, b"", 1);
     invocation(&mut s, b"", 0);
     invocation(&mut s, b"conflict\0", 0);
@@ -370,7 +370,7 @@ fn brings_paths_and_reds_end_without_reading_a_worker_view() {
         (
             git::Op::DiffPaths { at: at(), before: fixtures::PARENT, after: fixtures::COMMIT, markdown: false },
             0,
-            git::Done::Paths { files: Box::new([]) },
+            git::Done::paths(Box::new([])),
         ),
     ] {
         let mut s = Started::new();

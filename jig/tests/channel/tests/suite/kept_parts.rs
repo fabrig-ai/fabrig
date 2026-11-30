@@ -123,7 +123,10 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
         fixtures::ask(
             &mut world,
             93,
-            jig_domain_people::Ask::Cancel { project: 1, task, reason: b"end chat".as_slice().into(), grace: None },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Cancel { task, reason: b"end chat".as_slice().into(), grace: None },
+            ),
         );
         assert!(!world.store.rows.contains_key(&key), "the task's end retires the remaining part");
     }

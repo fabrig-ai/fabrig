@@ -13,7 +13,7 @@ Ranked on 2026-11-29, before the user's yes:
 
 ## 2. Offers, not tools
 
-- **Pair's rule carried over:** "the agent is not given the tools to land, so there's nothing to refuse" ([pair.md](pair.md), its opening). An agent that can start a milestone can start one nobody asked for; an offer can't.
+- **Pair's rule carried over:** "the agent is not given the tools to land, so there's nothing to refuse" ([archive/pair.md](archive/pair.md), its opening). An agent that can start a milestone can start one nobody asked for; an offer can't.
 - **One gesture:** a person learns "accept an offer" once, for every way, a project's own among them.
 - **One payload:** the copy already holds whatever the conversation made, a diff or a draft, and `deliver` already checks it, so no new kind of record carries what one way hands another.
 

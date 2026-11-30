@@ -495,13 +495,15 @@ fn assert_chat_replies(entries: &[InboxEntry], records: &[Record]) {
 }
 
 fn chat_mark(seen: people::Seen, key: u8) -> Event {
-    Event::People(people::Event::Ask {
+    Event::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in: CHAT_SIGN_IN, key: [key; 16] },
+            jig_domain_contract::requests::ApplicationScope::Own,
+            ops::Op::Seen { seen },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(91)),
-        sign_in: CHAT_SIGN_IN,
-        key: [key; 16],
-        ask: people::Ask::MarkSeen { seen },
-    })
+    }
 }
 
 fn start_chat_mark(core: &mut Core, limits: &Limits, seen: people::Seen, key: u8) -> Box<[Request]> {
@@ -601,7 +603,7 @@ fn assert_refused_chat_mark(
     let outputs = watch_store_outputs(core, limits, ended_answer(request, Some(Box::new(row)), false));
     assert_mark_without_writes(
         &outputs,
-        people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Role { held })),
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::Role { held })),
     );
 }
 

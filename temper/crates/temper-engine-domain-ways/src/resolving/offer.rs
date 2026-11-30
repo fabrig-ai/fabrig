@@ -163,6 +163,8 @@ mod tests {
                 landing: ResolvedLanding { ci, up_to_date, approvals: approvals.into() },
                 gates: gates.into(),
                 rules: Box::new([]),
+                priority: None,
+                share: None,
             };
             assert_eq!(landing_offer_prompt(&change, spend).as_ref(), expected);
         }

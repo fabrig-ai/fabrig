@@ -178,20 +178,33 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
             } else {
                 Box::default()
             };
-            service.engine.as_mut().unwrap().step(root::Event::Party(root::PartyInput::ChangeSettings {
-                kinds,
-                reply_to: REPLY,
-                sign_in: 1,
-                key: [u8::try_from(against).unwrap(); 16],
-                digest: [u8::try_from(against).unwrap(); 32],
-                change: Box::new(s::Change {
+            service.engine.as_mut().unwrap().step(root::Event::Party({
+                let change = Box::new(s::Change {
                     against,
                     items: Box::new([s::Item {
                         setting: s::Setting::Application { kind: 20, scope: 0, number: 1 },
                         edit,
                     }]),
                     running: s::Running::Stays,
-                }),
+                });
+                root::PartyInput::Act {
+                    act: Box::new(jig_domain_contract::ops::Act::one(
+                        jig_domain_contract::ops::Actor::Party {
+                            reply: REPLY,
+                            sign_in: 1,
+                            key: [u8::try_from(against).unwrap(); 16],
+                        },
+                        jig_domain_contract::requests::ApplicationScope::Deployment,
+                        jig_domain_contract::ops::Op::ChangeSettings {
+                            against: change.against,
+                            digest: [u8::try_from(against).unwrap(); 32],
+                            projects: jig_domain_core::settings::application::projects(&change.items),
+                        },
+                    )),
+                    carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                    models: Box::new([]),
+                    kinds,
+                }
             }));
             fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());
             assert_eq!(deployment_welcome(&mut service), expected, "fresh reads use the live setting with no restart");

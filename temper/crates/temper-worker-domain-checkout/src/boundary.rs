@@ -28,7 +28,29 @@ use alloc::boxed::Box;
 
 use skein_lib::{Time, Token};
 
-use crate::git::{Commit, Done, Missing, Op};
+use crate::git::{Commit, Done, Missing, Op, Place, Trees};
+
+/// A merge job's hook, between checkout and merge (protocol/tooling.md, 4.3).
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMerge {
+    Check { at: Place },
+    Run { at: Place, head: Commit, base: Commit, seconds: Option<u32> },
+    Stop,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeAnswer {
+    Absent,
+    Found { seconds: Option<u32> },
+    Refused { note: PreMergeNote },
+    Ran { trees: Option<Trees>, note: PreMergeNote },
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum PreMergeNote {
+    Said { text: Box<[u8]>, stderr: Box<[u8]> },
+    TreesDidNotMerge { stderr: Box<[u8]> },
+}
 
 /// parent -> checkout
 #[derive(PartialEq, Eq, Debug)]
@@ -46,6 +68,10 @@ pub enum Event {
     /// until it releases it. Answered by exactly one `Prepared`, after a
     /// `Held` if it was admitted.
     Prepare { client: Token, spec: Spec },
+    /// A kind-3 job, which may transform the trees of its one merge.
+    PrepareMergeJob { client: Token, spec: Spec },
+    /// The terminal for a pre-merge probe or run, even after `Stop`.
+    PreMerge { hold: Token, answer: PreMergeAnswer },
     /// Commit what each writable repository of the workspace `hold` holds,
     /// exactly as it is, and push it to the repository's push branch.
     /// Answered by exactly one `Pushed`.
@@ -136,6 +162,17 @@ pub enum Request {
     /// `Release`, once nothing touches the workspace.
     Released {
         client: Token,
+    },
+    /// Find or run the merge job's hook in the checked-out head.
+    PreMerge {
+        client: Token,
+        hold: Token,
+        op: PreMerge,
+    },
+    /// What the hook gave (or why its trees were not used).
+    PreMergeNote {
+        client: Token,
+        note: PreMergeNote,
     },
     /// Ask io for `op`, giving up at `deadline`: io runs the race (5.3).
     Io {
@@ -270,6 +307,19 @@ pub enum Start {
         branch: Box<[u8]>,
         heads: Box<[Commit]>,
     },
+    /// Prepare a projected head for this same writable branch, without a merge.
+    Head {
+        branch: Box<[u8]>,
+        request: Box<HeadSpec>,
+    },
+}
+
+/// A prepared landing's inputs (temper/docs/design/domain/worker/jobs.md, 2).
+#[derive(PartialEq, Eq, Debug)]
+pub struct HeadSpec {
+    pub source: Commit,
+    pub base: Commit,
+    pub title: Box<[u8]>,
 }
 
 /// A round's merge train inputs (temper/docs/design/domain/worker/jobs.md). Boxed only
@@ -279,17 +329,17 @@ pub struct CandidateSpec {
     pub base: Commit,
     pub from: Commit,
     pub upstream: Option<Commit>,
-    pub squash: bool,
     pub members: Box<[CandidateMember]>,
 }
 
-/// One member's head and complete commit messages, in the round's order.
+/// One member's head, combination and complete commit messages, in the round's order.
 #[derive(PartialEq, Eq, Debug)]
 pub struct CandidateMember {
     pub number: u64,
     pub head: Commit,
     pub message: Box<[u8]>,
     pub squash_message: Box<[u8]>,
+    pub squash: bool,
     pub head_trailers: bool,
 }
 
@@ -392,8 +442,8 @@ pub enum Landing {
     DesignMerged { commit: Commit, tip: Commit },
     /// The goal tip left a merge in progress for the run to settle.
     DesignConflict { files: Box<[Box<[u8]>]> },
-    /// The first changed path that does not end in `.md`.
-    DesignCode { path: Box<[u8]> },
+    /// The first path refused by the Markdown-only or goal-plan rules.
+    DesignCode { path: Box<[u8]>, goal_plan: Option<crate::goal_plan::Why> },
     /// Three leased attempts found the goal branch moving.
     DesignMoving,
     /// Unchecked pushes to the goal branch are not deliveries.
@@ -441,6 +491,7 @@ impl Start {
             | Self::Replay { .. }
             | Self::Merge { .. }
             | Self::Prepare { .. }
+            | Self::Head { .. }
             | Self::Merged { .. } => false,
         }
     }

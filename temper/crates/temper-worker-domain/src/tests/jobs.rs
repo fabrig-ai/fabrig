@@ -115,7 +115,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                     if stale { Done::Rejected } else { Done::Succeeded }
                 }
                 Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not finish"),
-                Op::DiffPaths { .. } => panic!("this job scripts no design delivery"),
+                Op::DiffPaths { .. } | Op::ProjectHead { .. } => panic!("this job scripts no design delivery"),
                 Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
                 Op::Brings { .. } => Done::Brings { brings: false },
                 Op::Message { .. } => panic!("this fixture has no commit messages"),
@@ -130,7 +130,8 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 | Op::Make { .. }
                 | Op::Clone { .. }
                 | Op::Create { .. }
-                | Op::CheckOut { .. } => Done::Succeeded,
+                | Op::CheckOut { .. }
+                | Op::Contents { .. } => Done::Succeeded,
                 Op::Merge { .. } => Done::Merged,
             };
             for request in h.step(Event::Done { owner: *owner, done }) {

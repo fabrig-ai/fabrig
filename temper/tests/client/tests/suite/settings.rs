@@ -154,18 +154,20 @@ fn a_switch_on_the_tab_changes_works_filters_and_a_member_is_refused() {
             }
         })
         .expect("owner's secret-free sign-in number");
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party { reply, sign_in: session, key: [ROSTER; 16] },
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([
+                    jig_domain_people::Holding { person: other, role: jig_domain_people::Role::Owner },
+                    jig_domain_people::Holding { person: fixtures::PARTY, role: jig_domain_people::Role::Member },
+                ]),
+            },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: reply,
-        sign_in: session,
-        key: [ROSTER; 16],
-        ask: jig_domain_people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([
-                jig_domain_people::Holding { person: other, role: jig_domain_people::Role::Owner },
-                jig_domain_people::Holding { person: fixtures::PARTY, role: jig_domain_people::Role::Member },
-            ]),
-        },
+        kinds: Box::new([]),
     }));
     driver.settle();
     assert!(

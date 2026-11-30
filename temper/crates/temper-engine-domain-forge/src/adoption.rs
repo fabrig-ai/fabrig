@@ -421,8 +421,8 @@ pub(crate) fn answered(
                 }
             };
             finish(d, env, request, pending, answer, out);
-        } else if let people::Outcome::Refused(why) = outcome {
-            let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, &why) {
+        } else if let Some(people::Refused { at: None, why: people::Why::Refusal(why) }) = outcome.refusal() {
+            let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, why) {
                 // Jig's dependency refusal words (jig/docs/design/client/domain/contract/answers.md, 1).
                 let (prefix, ending): (&[u8], &[u8]) = match how {
                     people::DependencyStatus::Done => (b"T", b" is done"),
@@ -432,7 +432,7 @@ pub(crate) fn answered(
                 let words = bytes::concat(&[prefix, Decimal::of(*dependency).as_bytes(), ending]);
                 ApplicationOutcome::Work(crate::WorkOutcome::Refused { words })
             } else {
-                ApplicationOutcome::CoreRefused(why)
+                ApplicationOutcome::CoreRefused(why.clone())
             };
             finish(d, env, request, pending, answer, out);
         } else if let people::Outcome::Again(why) = outcome {
@@ -445,8 +445,8 @@ pub(crate) fn answered(
     d.adoptions.remove(&request);
     let outcome = if let Some(ApplicationOutcome::ForgeRefused(why)) = &pending.observed {
         ApplicationOutcome::ForgeRefused(*why)
-    } else if let people::Outcome::Refused(why) = outcome {
-        ApplicationOutcome::CoreRefused(why)
+    } else if let Some(people::Refused { at: None, why: people::Why::Refusal(why) }) = outcome.refusal() {
+        ApplicationOutcome::CoreRefused(why.clone())
     } else if let people::Outcome::Again(why) = outcome {
         return again(request, why, out);
     } else if let people::Outcome::Adopted { .. } = outcome {

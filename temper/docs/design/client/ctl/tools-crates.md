@@ -158,8 +158,8 @@ builds already holds.
 ### 4.3 Data and paths
 
 - **temper's tests read files by path from their package's directory,** which doesn't move:
-  `src/tests/golden/`, `src/tests/fixtures/overlays/`, the help reference under `temper/docs/help/`
-  and the reference settings under `temper/docs/examples/`. Each stays as it is.
+  `src/tests/golden/`, `src/tests/fixtures/overlays/`, and the help reference under
+  `temper/docs/help/` stay where they are. The reference settings come from `temper_docs::reference`.
 - **`.config/fixture-readers.toml`** keeps `temper-client-tools`' entry. jig's part has no
   `src/tests/fixtures/` directory, so no entry of its own.
 
@@ -176,7 +176,7 @@ One change of moves, with no preparation before it (`../../draft/archive/crate-g
   `tools/lints/lints.py --set`.
 - **The checks follow:** the size check's exception for `temper-client-tools` goes
   (`tools/crates/design.md`, 3.1), each piece under the bound; the `temper` binary's packages in
-  `tests/boundary/tests/binaries.rs` name jig's part beside `temper-client-tools`.
+  `tests/boundary/tests/repository/binaries.rs` name jig's part beside `temper-client-tools`.
 - **Citations of the moved files follow:** a comment naming a file under
   `temper-client-tools/src/jig/` names it under `temper-client-tools-jig/src/jig/`.
 - **Out of the way of plans in flight:** it lands between other landings in the crate, as

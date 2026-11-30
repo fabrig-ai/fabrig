@@ -205,12 +205,30 @@ impl World {
 
     /// Answer a numbered question as the authenticated person, on the task shown in their inbox.
     pub fn answer_inbox_question(&mut self, requester: u64, question: u64, words: &[u8]) {
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Ask {
+        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Message {
+                        task: requester,
+                        words: words.into(),
+                        kind: jig_domain_contract::ops::MessageKind::Answer { question },
+                    },
+                );
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(ANSWER),
+                        sign_in: self.party.sign_in.expect("signed in"),
+                        key: [45; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::default(),
-            reply_to: ReplyTo::new(ANSWER),
-            sign_in: self.party.sign_in.expect("signed in"),
-            key: [45; 16],
-            ask: people::Ask::AnswerQuestion { project: 1, task: requester, question, words: words.into() },
+            kinds: Box::new([]),
         }));
     }
 

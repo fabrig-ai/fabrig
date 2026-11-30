@@ -58,6 +58,7 @@ fn heard_once(driver: &Driver, task: u64, message: u64, from: u64, kind: &tasks:
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the whole story checks the durable read before the two-owner delegation")]
 fn an_answer_descends_two_owners_before_the_investigation_starts() {
     let (mut driver, director) = fixture(true);
     let [a, a1] = b::owners(&mut driver, &director);
@@ -81,7 +82,14 @@ fn an_answer_descends_two_owners_before_the_investigation_starts() {
     b::ask_person(
         &mut driver,
         32,
-        people::Ask::AnswerQuestion { project: 1, task: director.task, question: up, words: b::ANSWER.into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task: director.task,
+                words: b::ANSWER.into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question: up },
+            },
+        ),
     );
     assert_eq!(inbox(&mut driver), []);
     let a = b::latest(&driver, a.task);

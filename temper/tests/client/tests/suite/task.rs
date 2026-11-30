@@ -660,20 +660,29 @@ fn goal_route_steps(
 }
 
 fn report_chat(front: &mut Joint) -> temper_engine_domain::Assignment {
-    let jig_domain_people::Ask::Create { project, mut batch } =
-        front.engine.chat_ask(1, b"Start a local goal and write its report.")
+    let intent = front.engine.chat_ask(1, b"Start a local goal and write its report.");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
     else {
         panic!("chat creation");
     };
     // The chat reserves 100 for its run and can grant 100 to its goal.
     batch[0].budget = jig_domain_people::Budget::Named;
     batch[0].authority.spend = 300;
-    front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Ask {
+    front.engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act::one(
+            jig_domain_contract::ops::Actor::Party {
+                reply: skein_lib::ReplyTo::new(skein_lib::Token::new(901)),
+                sign_in: front.engine.session(),
+                key: [57; 16],
+            },
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        )),
+        carrying: None,
         models: Box::new([]),
-        reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(901)),
-        sign_in: front.engine.session(),
-        key: [57; 16],
-        ask: jig_domain_people::Ask::Create { project, batch },
+        kinds: Box::new([]),
     }));
     front.engine.settle();
     assert!(

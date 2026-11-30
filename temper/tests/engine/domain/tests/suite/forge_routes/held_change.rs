@@ -81,12 +81,26 @@ fn a_change_held_for_effects_before_its_producer_asks_its_producer_once_released
     assert!(change_row(&world, task).delegate.is_none());
     assert_eq!(delegate_count(&world, task), 0, "returning reads cannot make a producer while held");
     let revision = live_task(&world, task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task, revision, again: None },
+            );
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(94)),
+                    sign_in: world.signed_in.expect("owner signed in"),
+                    key: [94; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(94)),
-        sign_in: world.signed_in.expect("owner signed in"),
-        key: [94; 16],
-        ask: people::Ask::Release { project: 1, task, revision, again: None },
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -242,9 +256,22 @@ fn eight_changes_open_through_a_six_entry_outbox_without_a_persons_release() {
     world.fake_env.limits.latency_max = Duration::ZERO;
     world.adopt();
     world.send(protocol::hello_slots(CHANNEL, 8, Box::new([])));
-    let people::Ask::Create { project, mut batch } = adoption_chat(&world) else { panic!("chat") };
+    let intent = adoption_chat(&world);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("chat")
+    };
     batch[0].budget = people::Budget::AsAllowed { cap: Some(1000) };
-    let chat = assigned_chat(&mut world, 92, people::Ask::Create { project, batch });
+    let chat = assigned_chat(
+        &mut world,
+        92,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     let event = world.protocol.call(
         CHANNEL,
         chat.task,

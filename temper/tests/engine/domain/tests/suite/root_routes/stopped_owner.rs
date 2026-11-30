@@ -2,13 +2,24 @@
 //! (temper/docs/design/testing/scenarios.md, 1.2).
 use super::*;
 
-fn person(driver: &mut Driver, key: u8, ask: people::Ask) {
-    driver.send(engine::Event::Party(engine::PartyInput::Ask {
+fn person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
+    driver.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: driver.session(),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: driver.session(),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     driver.settle();
 }
@@ -53,7 +64,10 @@ fn an_unstopped_sibling_finishes_without_a_hold_or_decision() {
     person(
         &mut driver,
         81,
-        people::Ask::Stop { project: 1, task: children[1], reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: children[1], reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     report(&mut driver, &a, b"A remained free and finished.");
     let row = ended(&driver, a.task);
@@ -128,7 +142,10 @@ fn a_stopped_owner_hears_both_delegates_only_after_release() {
     person(
         &mut driver,
         81,
-        people::Ask::Stop { project: 1, task: owner.task, reason: Box::from(b"Parking the task".as_slice()) },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Stop { task: owner.task, reason: Box::from(b"Parking the task".as_slice()) },
+        ),
     );
     for run in std::iter::once(&owner).chain(runs.iter()) {
         driver.answer(Token::new(7), run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
@@ -138,7 +155,14 @@ fn a_stopped_owner_hears_both_delegates_only_after_release() {
         |row| matches!(&row.line, tasks::Line::Heard(word) if matches!(word.kind, tasks::MessageKind::Result(_)))
     ));
     let revision = live(&driver, owner.task).revisions.hold;
-    person(&mut driver, 82, people::Ask::Release { project: 1, task: owner.task, revision, again: None });
+    person(
+        &mut driver,
+        82,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Release { task: owner.task, revision, again: None },
+        ),
+    );
     for (child, result) in children.iter().zip([
         tasks::TaskResult::Report { words: b"finished after release".as_slice().into() },
         tasks::TaskResult::Change {

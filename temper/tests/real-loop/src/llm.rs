@@ -127,10 +127,14 @@ pub fn peer(recipe: Recipe) -> Result<Peer, skein_fake_peers::Error> {
 
 /// Bind and drain the peer alone under exact ownership checking.
 pub fn bound(recipe: impl FnOnce() -> Recipe) -> SocketAddr {
-    let mut world = skein_world::real::World::new_checked(Bound { seen: false, wake: None });
-    world.spawn(|| peer(recipe()).expect("configured independent peer"));
-    let outcome = world.run(&skein_shell::Clock::new(), crate::PATIENCE);
-    outcome.procs[0].address().expect("peer listened before shutdown")
+    use crate::world::teardown;
+    teardown::completed(teardown::isolated(|| {
+        let mut world = skein_world::real::World::new_checked(Bound { seen: false, wake: None });
+        world.require_hosted(|_, _| {});
+        world.spawn(|| peer(recipe()).expect("configured independent peer"));
+        let outcome = world.try_run(&skein_shell::Clock::new(), crate::PATIENCE)?;
+        Ok(outcome.procs[0].address().expect("peer listened before shutdown"))
+    }))
 }
 
 struct Bound {

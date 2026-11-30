@@ -53,7 +53,7 @@ fn removing_or_misshaping_limits_refuses_the_named_item() {
         let reply = change(&mut world, signed, key, 1, Box::new([template, item(edit)]));
         assert_eq!(
             reply,
-            people::Reply::Outcome(people::Outcome::Refused(people::Refusal::NotWellFormed {
+            people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
                 at: 1,
                 why: people::Malformed::Settings { setting: s::Setting::Limits, fault: s::Fault::Shape, detail: None }
             }))
@@ -117,13 +117,15 @@ fn a_runs_limits_proposal_keeps_its_head_and_applies_after_an_owners_decision() 
         &mut world,
         signed,
         2,
-        people::Ask::DecideProposal {
-            project: people::DEPLOYMENT,
-            proposer: people::Proposer::Task(task),
-            proposal,
-            decision: people::ProposalDecision::Accept,
-            running: Some(people::Running::Stays),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+            jig_domain_contract::ops::Op::DecideProposal {
+                proposer: people::Proposer::Task(task),
+                proposal,
+                decision: people::ProposalDecision::Accept,
+                running: Some(people::Running::Stays),
+            },
+        ),
     );
     assert!(matches!(reply, people::Reply::Outcome(people::Outcome::ProposalDecided { .. })), "{reply:?}");
     assert_eq!(world.domain.settings().value(s::Setting::Limits), Some(&value()));

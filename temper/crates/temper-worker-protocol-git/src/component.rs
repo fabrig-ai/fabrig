@@ -107,7 +107,7 @@ impl Component {
                 | crate::files::Phase::Make(_)
                 | crate::files::Phase::Look(_)
                 | crate::files::Phase::Store(_)
-                | crate::files::Phase::Alternates(_)
+                | crate::files::Phase::WriteFile(_)
                 | crate::files::Phase::View(_)
                 | crate::files::Phase::Scan(_)
                 | crate::files::Phase::Index(_)
@@ -279,11 +279,13 @@ impl Component {
         let needs_identity = match &op {
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
+            | git::Op::Contents { .. }
             | git::Op::Replay { .. }
             | git::Op::Merge { .. }
             | git::Op::Fetch { .. }
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
+            | git::Op::ProjectHead { .. }
             | git::Op::Commit { .. }
             | git::Op::Push { .. }
             | git::Op::PushLeased { .. } => true,
@@ -487,7 +489,8 @@ impl Component {
             | Next::View { .. }
             | Next::RemakeView { .. }
             | Next::Alternates { .. }
-            | Next::Scan { .. }) => other,
+            | Next::Scan { .. }
+            | Next::WriteMergeHead { .. }) => other,
         };
         match next {
             Next::Run(command) => {
@@ -604,6 +607,11 @@ impl Component {
                 self.file_start(id, Task::reds(directory, content, marker, rerun), out);
             }
             Next::Results { directory } => self.file_start(id, Task::results(directory), out),
+            Next::WriteMergeHead { merging, format, conflict } => {
+                let operation = self.slots.get(id).expect("live merge");
+                let at = sequence::view_place(operation.op.as_ref().expect("live operation")).expect("merge place");
+                self.file_start(id, Task::merge_head(at, merging, format, conflict), out);
+            }
             Next::Scan { files, cut } => {
                 let op = self.slots.get(id).expect("live index").op.as_ref().expect("Commit op");
                 let at = match op {
@@ -629,6 +637,8 @@ impl Component {
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
+                    | git::Op::ProjectHead { .. }
+                    | git::Op::Contents { .. }
                     | git::Op::Push { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };

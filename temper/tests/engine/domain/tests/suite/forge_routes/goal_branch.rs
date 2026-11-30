@@ -22,6 +22,9 @@ const GOAL_BUDGET: u64 = 300; // Leaves 200 of the owner's 500 units for an outs
 // The stock coordinator's 11K allowance at the fixture's Sol prices (K = 8,720).
 const STOCK_GOAL_BUDGET: u64 = 95_920;
 
+pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
+                                        delivered as design, left out of what lands and kept on the goal's record.";
+
 pub(super) fn stock_defaults() -> jig_domain_core::settings::Defaults {
     static DEFAULTS: std::sync::OnceLock<jig_domain_core::settings::Defaults> = std::sync::OnceLock::new();
     temper_engine_domain_world::oracle::config::copy_defaults(DEFAULTS.get_or_init(build_stock_defaults))
@@ -45,8 +48,14 @@ fn build_stock_defaults() -> jig_domain_core::settings::Defaults {
     )
 }
 
-pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"TEXT") else { panic!("goal batch") };
+pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(1, b"TEXT");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     let people::TemplateExecutor::Charter(charter) = template.executor else { panic!("coordinator charter") };
     let tasks::Contract::Report { words } = template.contract else { panic!("goal report") };
     assert_eq!(template.budget, people::TemplateBudget::Given);
@@ -74,10 +83,13 @@ pub(super) fn stock_request(world: &World, template: &jig_domain_core::Template)
         .iter()
         .map(|symbol| people::Symbol { connector: symbol.connector, symbol: symbol.symbol })
         .collect();
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
-fn stock_goal_world() -> (World, people::Ask) {
+fn stock_goal_world() -> (World, jig_domain_people::PartyIntent) {
     let defaults = stock_defaults();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.documents.lines = 8;
@@ -108,7 +120,12 @@ fn stock_goal_world() -> (World, people::Ask) {
 
 /// Start the stock draft-goal template with its held branch.
 pub(super) fn running_stock_goal() -> (World, engine::Assignment, Box<[u8]>) {
+    running_stock_goal_after(|_| {})
+}
+
+pub(super) fn running_stock_goal_after(before: fn(&mut World)) -> (World, engine::Assignment, Box<[u8]>) {
     let (mut world, request) = stock_goal_world();
+    before(&mut world);
     let outcome = ask(&mut world, GOAL_REQUEST, request);
     let people::Outcome::Created { first: goal, last, .. } = outcome else {
         panic!("stock goal must be admitted: {outcome:?}")
@@ -140,8 +157,12 @@ pub(super) fn adopted_world() -> World {
     world
 }
 
-pub(crate) fn goal_request(world: &World, tracked: bool) -> people::Ask {
-    let people::Ask::Create { project, mut batch } = world.chat(1, b"Make a small fix on my branch") else {
+pub(crate) fn goal_request(world: &World, tracked: bool) -> jig_domain_people::PartyIntent {
+    let intent = world.chat(1, b"Make a small fix on my branch");
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
         unreachable!("chat template creates a batch")
     };
     let member = &mut batch[0];
@@ -151,7 +172,10 @@ pub(crate) fn goal_request(world: &World, tracked: bool) -> people::Ask {
     member.contract = people::Contract::Report { words: 128 };
     member.budget = people::Budget::AsAllowed { cap: Some(GOAL_BUDGET) };
     member.symbols = Box::new([people::Symbol { connector: FORGE_CONNECTOR, symbol: OWN_GOAL_BRANCH }]);
-    people::Ask::Create { project, batch }
+    jig_domain_people::PartyIntent::one(
+        jig_domain_contract::requests::ApplicationScope::Project(project),
+        jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+    )
 }
 
 pub(super) fn running_goal() -> (World, engine::Assignment, Box<[u8]>) {
@@ -183,13 +207,24 @@ pub(crate) fn branch_tip(world: &mut World, branch: &[u8]) -> u64 {
     tip
 }
 
-fn ask(world: &mut World, key: u8, ask: people::Ask) -> people::Outcome {
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
+fn ask(world: &mut World, key: u8, ask: jig_domain_people::PartyIntent) -> people::Outcome {
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = ask;
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(u64::from(key))),
+                    sign_in: world.signed_in.expect("owner session"),
+                    key: [key; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
+            }
+        }),
+        carrying: None,
         models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(u64::from(key))),
-        sign_in: world.signed_in.expect("owner session"),
-        key: [key; 16],
-        ask,
+        kinds: Box::new([]),
     }));
     for _ in 0..STEPS {
         world.tick();
@@ -338,12 +373,33 @@ fn a_modifying_goals_first_run_waits_for_making_and_writes_design() {
     );
     let charter = temper_engine_smith::charter(&goal);
     assert!(charter.grants.deliver.is_some(), "the first run can deliver its first-wave design");
+    assert_design_home(&goal, GOAL_PLAN_LINE);
+    early_start::stop(&mut world, &goal);
+}
+
+pub(super) fn assert_design_home(goal: &engine::Assignment, plan: &str) {
+    const DELIVERY_LINE: &str = "deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.";
     let home = goal
         .sections
         .iter()
         .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Home))
-        .expect("design delivery line");
-    assert_eq!(home.body, engine::BriefBody::Text(b"deliver pushes the checkout's Markdown straight to the goal branch, merging its moved tip first; code goes through change.".as_slice().into()));
+        .expect("design Home section");
+    let expected = format!("{DELIVERY_LINE}\n{plan}").into_bytes().into_boxed_slice();
+    assert_eq!(home.body, engine::BriefBody::Text(expected));
+}
+
+#[test]
+fn a_design_brief_says_when_dot_goal_belongs_to_the_project() {
+    let (mut world, request) = stock_goal_world();
+    fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b".goal/project.md", b"Project content", 1)
+        .expect("main gains the project's .goal directory");
+    ask(&mut world, GOAL_REQUEST, request);
+    let goal = reviews::next_assignment(&mut world, FIRST_RUN);
+    assert_design_home(
+        &goal,
+        "This goal holds no plan of its own: its base held .goal/ \
+         as the goal began, so .goal/ is the project's, ordinary content.",
+    );
     early_start::stop(&mut world, &goal);
 }
 
@@ -388,7 +444,14 @@ fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
             branch_tip(&mut world, b"main")
         };
         let revision = live_task(&world, goal).revisions.hold;
-        ask(&mut world, CHAT_REQUEST, people::Ask::Release { project: 1, task: goal, revision, again: None });
+        ask(
+            &mut world,
+            CHAT_REQUEST,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Release { task: goal, revision, again: None },
+            ),
+        );
         world.until(Until::Ready);
         assert_eq!(branch_tip(&mut world, &branch), tip, "a present branch is never reset");
         assert!(!matches!(live_task(&world, goal).phase, tasks::Phase::Held { .. }));
@@ -400,9 +463,22 @@ fn releasing_a_goals_failed_making_reads_and_makes_its_branch_again() {
 #[test]
 fn a_goal_without_push_authority_inspects_g_without_a_delivery_or_writer() {
     let mut world = adopted_world();
-    let people::Ask::Create { project, mut batch } = goal_request(&world, true) else { panic!("goal batch") };
+    let intent = goal_request(&world, true);
+    let project = intent.project();
+    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
+        intent.ops.into_boxed().into_iter().next()
+    else {
+        panic!("goal batch")
+    };
     batch[0].authority.grants = batch[0].authority.grants.iter().filter(|grant| grant.kind != 2).cloned().collect();
-    let goal = assigned_chat(&mut world, GOAL_REQUEST, people::Ask::Create { project, batch });
+    let goal = assigned_chat(
+        &mut world,
+        GOAL_REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(project),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
+        ),
+    );
     world.until(Until::Ready);
     let branch = format!("temper/{}/g{}", goal.task, goal.task);
     let run_branch = format!("temper/{}/r{}", goal.task, goal.task);
@@ -432,7 +508,7 @@ fn an_untracked_task_naming_its_own_goal_branch_is_refused() {
     let request = goal_request(&world, false);
     assert_eq!(
         ask(&mut world, GOAL_REQUEST, request),
-        people::Outcome::Refused(people::Refusal::Limit { which: people::LimitKind::HoldKind })
+        people::Outcome::refused(people::Refusal::Limit { which: people::LimitKind::HoldKind })
     );
     world.until(Until::Ready);
     assert_eq!(world.external(1, raw::Op::Git(raw::Git::Clone)), before, "no branch is made");
@@ -824,21 +900,37 @@ fn settle_drift(world: &mut World, goal: &engine::Assignment, movement: BranchMo
     world.signed_in = None;
     world.sign_in();
     let revision = live_task(world, goal.task).revisions.hold;
-    world.send(engine::Event::Party(engine::PartyInput::Ask {
-        models: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(101)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [101; 16],
-        ask: if matches!(movement, BranchMove::Deleted) {
-            people::Ask::Cancel {
-                project: 1,
-                task: goal.task,
-                reason: b"Keep the deletion".as_slice().into(),
-                grace: None,
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new({
+            let intent = if matches!(movement, BranchMove::Deleted) {
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Cancel {
+                        task: goal.task,
+                        reason: b"Keep the deletion".as_slice().into(),
+                        grace: None,
+                    },
+                )
+            } else {
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(1),
+                    jig_domain_contract::ops::Op::Release { task: goal.task, revision, again: None },
+                )
+            };
+            jig_domain_contract::ops::Act {
+                by: jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(101)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [101; 16],
+                },
+                scope: intent.scope,
+                ops: intent.ops,
+                compound: intent.compound,
             }
-        } else {
-            people::Ask::Release { project: 1, task: goal.task, revision, again: None }
-        },
+        }),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
     }));
     world.until(Until::Ready);
     assert!(

@@ -406,15 +406,14 @@ fn an_application_wait_permits_idle_while_its_effect_is_unanswered() {
     let mut out = watch_outputs(
         &mut core,
         &limits,
-        Event::Application {
-            reply_to: ReplyTo::new(Token::new(91)),
-            sign_in,
-            key: [2; 16],
-            scope: people::ApplicationScope::Own,
-            connector: 1,
-            digest: [3; 32],
-            owner: Token::new(92),
-            carried: None,
+        Event::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Party { reply: ReplyTo::new(Token::new(91)), sign_in, key: [2; 16] },
+                people::ApplicationScope::Own,
+                ops::Op::Application { connector: 1, digest: [3; 32] },
+            )),
+            carrying: Some(Carrying::Application { owner: Token::new(92), carried: None }),
+            models: Box::new([]),
         },
     );
     let mut application = None;

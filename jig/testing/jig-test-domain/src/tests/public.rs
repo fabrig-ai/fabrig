@@ -123,8 +123,7 @@ fn a_public_read_at_the_public_watermark_is_busy_and_a_signed_in_read_is_admitte
         &mut domain,
         &env,
         Event::Core(core::Event::Read {
-            reply: reply(12),
-            sign_in: 1,
+            reader: core::reads::Reader::Party { reply: reply(12), sign_in: 1 },
             read: core::reads::Read::Project { project: 999 },
         }),
     )

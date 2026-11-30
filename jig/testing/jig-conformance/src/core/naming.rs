@@ -171,27 +171,26 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             | tasks::Stored::Pool(_) => {}
         },
         core::Record::People(record) => match record {
-            people::Stored::Answer { ask, outcome, .. } => {
-                name.project = ask_project(ask);
+            people::Stored::Answer { intent, outcome, .. } => {
+                name.project = intent.named_project();
                 if let (
-                    people::Ask::RemoveProject { project, .. },
+                    Some(jig_domain_contract::ops::Op::RemoveProject { .. }),
                     people::Outcome::ProjectRemoved { project: removed },
-                ) = (ask.as_ref(), outcome)
-                    && project == removed
+                ) = (intent.single(), outcome)
+                    && intent.named_project() == Some(*removed)
                 {
                     name.outlives = Some(r::Outlives::RemovalAnswer);
                 }
             }
-            people::Stored::Acted { act, .. } => match act {
-                people::Act::Close { project, task, .. } => {
-                    name.project = Some(*project);
+            people::Stored::Acted { act, .. } => {
+                use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+                if let ApplicationScope::Project(project) = act.scope {
+                    name.project = Some(project);
+                }
+                if let Op::Close { task, .. } = &act.op {
                     name.task = Some(*task);
                 }
-                people::Act::Adopt { project, .. } | people::Act::RemoveProject { project, .. } => {
-                    name.project = Some(*project);
-                }
-                people::Act::MakeProject { .. } | people::Act::AddKey { .. } | people::Act::RemoveAccount { .. } => {}
-            },
+            }
             people::Stored::Deleted { .. }
             | people::Stored::Deletion { .. }
             | people::Stored::Public { .. }
@@ -230,56 +229,5 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             | accounts::Stored::Source { .. }
             | accounts::Stored::Facts { .. } => {}
         },
-    }
-}
-
-fn ask_project(ask: &people::Ask) -> Option<u32> {
-    match ask {
-        people::Ask::Compound { project, .. }
-        | people::Ask::EditNote { project, .. }
-        | people::Ask::MakeService { project, .. }
-        | people::Ask::Adopt { project, .. }
-        | people::Ask::SetRoles { project, .. }
-        | people::Ask::RemoveProject { project, .. }
-        | people::Ask::SetVisibility { project, .. }
-        | people::Ask::Rename { project, .. }
-        | people::Ask::ChangePolicy { project, .. }
-        | people::Ask::SetPool { project, .. }
-        | people::Ask::DecideEscalation { project, .. }
-        | people::Ask::DecideProposal { project, .. }
-        | people::Ask::Talk { project, .. }
-        | people::Ask::Leave { project, .. }
-        | people::Ask::Say { project, .. }
-        | people::Ask::AnswerQuestion { project, .. }
-        | people::Ask::Amend { project, .. }
-        | people::Ask::Move { project, .. }
-        | people::Ask::TakePerson { project, .. }
-        | people::Ask::HandBackPerson { project, .. }
-        | people::Ask::AnswerPerson { project, .. }
-        | people::Ask::Stop { project, .. }
-        | people::Ask::Conclude { project, .. }
-        | people::Ask::Cancel { project, .. }
-        | people::Ask::Measure { project, .. }
-        | people::Ask::Release { project, .. }
-        | people::Ask::Create { project, .. }
-        | people::Ask::Delegate { project, .. }
-        | people::Ask::Propose { project, .. }
-        | people::Ask::Withdraw { project, .. } => Some(*project),
-        people::Ask::Restore { .. }
-        | people::Ask::MakeProject { .. }
-        | people::Ask::ReissueService { .. }
-        | people::Ask::ChangeSettings { .. }
-        | people::Ask::PauseWorker { .. }
-        | people::Ask::MoveToNewest { .. } => Some(0),
-        people::Ask::Application { scope, .. } => match scope {
-            people::ApplicationScope::Own => None,
-            people::ApplicationScope::Project(project) => Some(*project),
-            people::ApplicationScope::Deployment => Some(0),
-        },
-        people::Ask::Lift { .. }
-        | people::Ask::MarkSeen { .. }
-        | people::Ask::AccountSignIn { .. }
-        | people::Ask::AccountSignOut { .. }
-        | people::Ask::AccountChange { .. } => None,
     }
 }

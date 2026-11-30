@@ -141,7 +141,7 @@ whose flags hold `conversation`, a conversation ended by its result,
 runs `Finite` in conversation: its charter sets smith's `conversation`
 (smith's `protocol/charter.md`, 2), so that its text replies park it as
 an Open run's do while it keeps its Finite tools (temper's
-`temper/docs/design/draft/pair.md`, 3.2). Its result never ends it: a
+`temper/docs/design/draft/archive/pair.md`, 3.2). Its result never ends it: a
 run of it that finishes, with a result or a failure, parks the task
 instead, the run's last words reaching its requester as a reply does,
 and only its requester's cancel ends it (`../tasks/lifecycle.md`, 2;

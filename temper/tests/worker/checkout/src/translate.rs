@@ -7,7 +7,10 @@ use skein_lib::Token;
 use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault, Missing, Op, Place};
+use temper_worker_domain_checkout::{
+    git::{Commit, Done, Fault, Missing, Op, Place, Trees},
+    goal_plan::{Compare, Compared, Entry, Scan},
+};
 
 mod machine;
 pub use machine::{cut, perform_with_capacity, used, writes};
@@ -23,12 +26,15 @@ pub fn commit(fake: u64) -> Commit {
 /// The fake's name for the domain's `commit`.
 #[must_use]
 pub fn fake(commit: Commit) -> u64 {
+    fake_id(commit).expect("a commit the forge named")
+}
+
+fn fake_id(commit: Commit) -> Option<u64> {
     let raw = commit.raw();
     let mut count = [0; 8];
     count.copy_from_slice(&raw[8..16]);
     let count = u64::from_be_bytes(count);
-    assert_eq!(commit, self::commit(count), "a commit the forge named");
-    count
+    (commit == self::commit(count)).then_some(count)
 }
 
 /// Where io keeps the workspace `workspace`.
@@ -75,7 +81,9 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Message { at, .. }
         | Op::Brings { at, .. }
         | Op::IsAncestor { at, .. }
+        | Op::Contents { at, .. }
         | Op::Merge { at, .. }
+        | Op::ProjectHead { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. }
         | Op::PushLeased { at, .. } => Some(at.workspace),
@@ -88,11 +96,13 @@ pub fn identity(op: &Op) -> Option<u32> {
     match op {
         Op::Store { identity, .. }
         | Op::CheckOut { identity, .. }
+        | Op::Contents { identity, .. }
         | Op::Replay { identity, .. }
         | Op::Merge { identity, .. }
         | Op::Fetch { identity, .. }
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
+        | Op::ProjectHead { identity, .. }
         | Op::Commit { identity, .. }
         | Op::Push { identity, .. }
         | Op::PushLeased { identity, .. } => Some(*identity),
@@ -124,7 +134,8 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Push { remote, .. }
         | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
-        Op::Reds { .. }
+        Op::ProjectHead { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }
@@ -132,6 +143,7 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
+        | Op::Contents { .. }
         | Op::Replay { .. }
         | Op::Merge { .. }
         | Op::Look { .. }
@@ -337,20 +349,59 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
+        Op::ProjectHead { at, tip, source, base, title, .. } => {
+            let at = path(&at);
+            let (tip, source, base) = (fake(tip), fake(source), fake(base));
+            for commit in [tip, source, base] {
+                assert!(git::object_present(disk, &at, commit), "projection input was fetched");
+            }
+            let mut tree = forge.tree(source);
+            tree.retain(|path, _| !goal_path(path));
+            for (path, content) in forge.tree(base) {
+                if goal_path(&path) {
+                    tree.insert(path, content);
+                }
+            }
+            if tip != source && tree == forge.tree(tip) && contains(forge, source, tip) {
+                Done::Unchanged
+            } else {
+                let merging = (tip != source).then_some(source);
+                let made = forge.store(tip, merging, true, tree, &title).expect("projection commits its tree");
+                let object = [git::directory(disk, &at).as_slice(), format!("/objects/{made}").as_bytes()].concat();
+                disk.write(&object, b"");
+                Done::Committed { commit: commit(made) }
+            }
+        }
         Op::DiffPaths { at, before, after, markdown } => {
             assert_cloned(disk, &at);
-            let before = forge.tree(fake(before));
-            let after = forge.tree(fake(after));
-            let paths: std::collections::BTreeSet<_> = before.keys().chain(after.keys()).collect();
-            Done::Paths {
-                files: paths
-                    .into_iter()
-                    .filter(|path| before.get(*path) != after.get(*path))
-                    .filter(|path| markdown || !path.ends_with(b".md"))
-                    .take(1)
-                    .map(|path| path.clone().into_boxed_slice())
-                    .collect(),
+            let (before, after) = (fake(before), fake(after));
+            let old = forge.tree(before);
+            let new = forge.tree(after);
+            let directory = path(&at);
+            let old_links = temper_fake_git::tree::links(disk, &directory, before);
+            let new_links = temper_fake_git::tree::links(disk, &directory, after);
+            let mut compare = Compare::new(markdown);
+            for (change, path) in temper_fake_git::tree::changed(&old, &old_links, &new, &new_links) {
+                compare.path(path, change == temper_fake_git::tree::Change::Deleted);
             }
+            match compare.result() {
+                Compared::First { path } => return Done::paths(Box::new([path.clone()])),
+                Compared::Neither => return Done::paths(Box::new([])),
+                Compared::CheckPlan => {}
+            }
+            let mut plan = Scan::empty();
+            for (name, bytes) in new.range(b".goal/".to_vec()..) {
+                if !name.starts_with(b".goal/") {
+                    break;
+                }
+                let entry = if new_links.contains(name) {
+                    Entry::Link
+                } else {
+                    Entry::Regular { bytes: skein_lib::len_u64(bytes.len()) }
+                };
+                plan.entry(name, entry);
+            }
+            plan.done()
         }
         Op::Brings { at, head, base, upstream } => {
             assert_cloned(disk, &at);
@@ -371,9 +422,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             Done::IsAncestor { contains: contains(forge, fake(ancestor), fake(commit)) }
         }
 
-        Op::Merge { at, theirs, .. } => {
+        // The fake's commit objects come with their contents.
+        Op::Contents { at, .. } => {
             assert_cloned(disk, &at);
-            let merged = git::merge(forge, disk, &path(&at), fake(theirs)).expect("merge parent is locally fetched");
+            Done::Succeeded
+        }
+        Op::Merge { at, theirs, trees, .. } => {
+            assert_cloned(disk, &at);
+            let repository = path(&at);
+            let merged = if let Some(trees) = trees {
+                let Some(merged) = merge_supplied(forge, disk, &repository, fake(theirs), trees) else {
+                    return Done::Failed { fault: Fault::Broken };
+                };
+                merged
+            } else {
+                git::merge(forge, disk, &repository, fake(theirs)).expect("merge parent is locally fetched")
+            };
             machine::add_pack(disk, &[path(&at).as_slice(), b"/.git"].concat());
             if merged.conflicts.is_empty() {
                 Done::Merged
@@ -405,6 +469,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
     }
 }
 
+// Supplied ids in this model name fetched commits' trees. It has no
+// separately named tree objects or objects written by a hook's git.
+fn merge_supplied(
+    forge: &impl Remote,
+    disk: &mut Checkout,
+    at: &[u8],
+    theirs: u64,
+    trees: Trees,
+) -> Option<git::Merged> {
+    let (base, head, their_tree) = (fake_id(trees.base)?, fake_id(trees.head)?, fake_id(trees.theirs)?);
+    if [base, head, their_tree, theirs].iter().any(|id| !git::object_present(disk, at, *id)) {
+        return None;
+    }
+    Some(git::merge_trees(disk, at, theirs, &forge.tree(base), &forge.tree(head), &forge.tree(their_tree)))
+}
+
 /// `perform`, with the git layer's rules on the checkout's `conflicts`
 /// (temper/docs/design/protocol/git-operations.md, 1.6 and 1.7).
 pub fn perform_within(
@@ -433,6 +513,10 @@ pub fn perform_within_capacity(
         }
         done => done,
     }
+}
+
+fn goal_path(path: &[u8]) -> bool {
+    path == b".goal" || path.starts_with(b".goal/")
 }
 
 fn failed(fault: git::Fault) -> Done {

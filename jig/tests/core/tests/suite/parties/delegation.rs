@@ -2,6 +2,7 @@
 use super::*;
 use jig_core_world::stories::offers::world_with_policy;
 use jig_domain_authority as a;
+use jig_domain_contract::ops;
 use skein_lib::Wall;
 
 const G: u64 = FIRST;
@@ -20,7 +21,7 @@ fn with_initial(
     seed: u64,
     role: Option<people::Role>,
     holder: bool,
-    initial: Option<fn(people::Ask) -> people::Ask>,
+    initial: Option<fn(people::PartyIntent) -> people::PartyIntent>,
 ) -> World {
     jig_core_world::stories::offers::world_with_policy_and_initial(
         seed,
@@ -69,7 +70,15 @@ fn gathering() -> people::Member {
 }
 
 fn delegate(world: &mut World, key: u8, task: u64, batch: Box<[people::Member]>) {
-    ask_as(world, world.sign_in.expect("signed in"), key, people::Ask::Delegate { project: PROJECT, task, batch });
+    ask_as(
+        world,
+        world.sign_in.expect("signed in"),
+        key,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Delegate { task, batch },
+        ),
+    );
 }
 
 fn made(world: &World, first: u64, last: u64, given: Option<people::Given>) {
@@ -166,7 +175,15 @@ fn delegate_as_allowed_uses_the_tasks_remaining_after_named_amounts() {
     let owner = owner(&mut capped);
     let mut parent = gathering();
     parent.authority.spend = 200;
-    ask_as(&mut capped, owner, 114, people::Ask::Create { project: PROJECT, batch: Box::new([parent]) });
+    ask_as(
+        &mut capped,
+        owner,
+        114,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(Box::new([parent])) },
+        ),
+    );
     made(&capped, G, G, None);
     capped.sign_in = Some(maintainer);
     let mut member = people_member(b"role cap", 999);
@@ -240,7 +257,15 @@ fn a_party_fills_then_concludes_a_gathering_and_its_two_delegates_end_it() {
     delegate(&mut world, 96, G, Box::new([second]));
     made(&world, B, B, None);
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(&mut world, sign_in, 97, people::Ask::Conclude { project: PROJECT, task: G });
+    ask_as(
+        &mut world,
+        sign_in,
+        97,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Conclude { task: G },
+        ),
+    );
     let at = live_row(&world, G).concluded.expect("concluded").at;
     delegate(&mut world, 98, G, Box::new([people_member(b"too late", 1)]));
     refusal(&world, people::Refusal::Concluded { at });
@@ -280,15 +305,12 @@ fn gathering_question(world: &mut World) -> u64 {
     use skein_lib::{ReplyTo, Token};
     assert_eq!(world.assigned.as_ref().expect("delegate run").task, A);
     let attempt = world.assigned.as_ref().expect("delegate run").attempt;
-    world.send(jig_test_domain::Event::Core(core::Event::NamedAction {
-        to: ReplyTo::new(Token::new(40_001)),
-        key: core::CallKey { task: A, attempt, completion: 1, position: 0 },
-        action: core::NamedAction::Message {
-            target: G,
-            kind: tasks::MessageKind::Question,
-            words: b"proceed?".as_slice().into(),
-        },
-    }));
+    world.send(world.run_act(
+        core::CallKey { task: A, attempt, completion: 1, position: 0 },
+        ReplyTo::new(Token::new(40_001)),
+        ops::Op::Message { task: G, kind: tasks::MessageKind::Question, words: b"proceed?".as_slice().into() },
+        None,
+    ));
     let Some((_, _, core::CallPart::Sent { message })) = world.answers.last() else {
         panic!("question admitted: {:?}", world.answers.last())
     };
@@ -317,7 +339,14 @@ fn a_gatherings_delegate_asks_its_person_and_hears_the_answer_from_its_requester
         &mut world,
         sign_in,
         118,
-        people::Ask::AnswerQuestion { project: PROJECT, task: G, question, words: b"proceed".as_slice().into() },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Message {
+                task: G,
+                words: b"proceed".as_slice().into(),
+                kind: jig_domain_contract::ops::MessageKind::Answer { question },
+            },
+        ),
     );
     assert!(live_row(&world, A).questions.is_empty(), "answer: {:?}", world.people_answers.last());
     assert!(live_row(&world, A).inbox.iter().any(|word| word.from == tasks::Party::Task(G)
@@ -391,13 +420,21 @@ fn delegate_has_task_act_reach_and_refuses_ended_and_person_creators() {
     let mut world = world(381);
     create(&mut world, Box::new([gathering()]));
     let sign_in = world.sign_in.expect("signed in");
-    ask_as(&mut world, sign_in, 101, people::Ask::Conclude { project: PROJECT, task: G });
+    ask_as(
+        &mut world,
+        sign_in,
+        101,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::Conclude { task: G },
+        ),
+    );
     delegate(&mut world, 102, G, Box::new([people_member(b"ended", 10)]));
     assert!(matches!(
         world.people_answers.last(),
-        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
-            how: people::Ending::Done,
-            ..
+        Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+            at: None,
+            why: people::Why::Refusal(people::Refusal::Ended { how: people::Ending::Done, .. })
         })))
     ));
     let mut below = self::world(386);
@@ -408,14 +445,22 @@ fn delegate_has_task_act_reach_and_refuses_ended_and_person_creators() {
     for root_ended in [false, true] {
         if root_ended {
             let sign_in = below.sign_in.expect("signed in");
-            ask_as(&mut below, sign_in, 111, people::Ask::Conclude { project: PROJECT, task: G });
+            ask_as(
+                &mut below,
+                sign_in,
+                111,
+                jig_domain_people::PartyIntent::one(
+                    jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+                    jig_domain_contract::ops::Op::Conclude { task: G },
+                ),
+            );
         }
         delegate(&mut below, if root_ended { 113 } else { 112 }, A, Box::new([people_member(b"too late", 1)]));
         assert!(matches!(
             below.people_answers.last(),
-            Some(people::Reply::Outcome(people::Outcome::Refused(people::Refusal::Ended {
-                how: people::Ending::Done,
-                ..
+            Some(people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Ended { how: people::Ending::Done, .. })
             })))
         ));
     }
@@ -465,10 +510,12 @@ fn delegate_needs_no_escalation_holder_and_refuses_a_task_requested_conversation
         &mut world,
         sign_in,
         106,
-        people::Ask::SetRoles {
-            project: PROJECT,
-            holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
-        },
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+            jig_domain_contract::ops::Op::SetRoles {
+                holdings: Box::new([people::Holding { person: PARTY, role: people::Role::Member }]),
+            },
+        ),
     );
     delegate(&mut world, 107, G, Box::new([people_member(b"no holder needed", 10)]));
     made(&world, A, A, None);

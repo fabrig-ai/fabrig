@@ -106,12 +106,13 @@ about 43,000 are its `src/`, outside its generated families.
 ## 3. The checks
 
 Each check is in `tests/boundary/`, in the focused suite. It reads `cargo metadata` and the sources,
-builds nothing, and runs on every change (`.config/gate/always.txt`). It carries exceptions, each
+builds nothing, and runs on every change, in the repository step (`tools/repository-step/design.md`,
+5). It carries exceptions, each
 with what removes it. An exception that matches nothing fails its check, so the change that brings a
 crate into line removes its exception, as `skein/docs/foundation/cli.md`, 9 has it.
 
 The checks share one reader of the metadata and of module trees by section 2's rules:
-`fabrig-boundary`'s library, `tests/boundary/src/lib.rs`, which each check's test binary depends
+`fabrig-boundary`'s library, `tests/boundary/src/lib.rs`, which the repository step depends
 on. It holds no tests of its own (section 3.2); the reader's tests stay in `sizes.rs`.
 
 **One walk per binary.** A check reads each source it needs once in a run, and every rule and
@@ -122,20 +123,20 @@ shared within the test that reads the tree.
 - **Module trees:** a reader that keeps each file's scan for its run, so the trees of several test
   binaries that reach one file read and scan it once. A file's children depend on whether it is a
   target's root and on its package (section 2.1), so a file reached both as a root and as a module,
-  or from two packages, keeps a scan for each. `shared_test_code.rs` reads every target's tree
-  through one such reader, and its findings are those of section 3.2, unchanged. `module_tree`
-  stays the one-tree form, which `sizes.rs` reads, one tree per library.
-- **Tracked sources:** `skein_worlds.rs` lists the tracked Rust sources once, with `git ls-files`,
-  and reads each once; its seam, `#[path]` and ignored-exclusion-scenario rules take their text
-  from that read, and a source any rule parses is parsed once (`skein/docs/design/testing/layout.md`, 1;
-  `skein/docs/design/testing/sweeps.md`, 5).
+  or from two packages, keeps a scan for each. `tests/boundary/tests/repository/shared_test_code.rs`
+  reads every target's tree through one such reader, with the findings of section 3.2. `module_tree`
+  stays the one-tree form, which `tests/boundary/tests/repository/sizes.rs` uses, one tree per library.
+- **Tracked sources:** `tests/boundary/tests/repository/skein_worlds.rs` lists the tracked Rust
+  sources once, with `git ls-files`, and reads each once; its seam, `#[path]` and
+  ignored-exclusion-scenario rules take their text from that read, and a source any rule parses
+  is parsed once (`skein/docs/design/testing/layout.md`, 1; `skein/docs/design/testing/sweeps.md`, 5).
 - **Its count:** each walk counts what it read, and parsed where it parses, and the check's test
-  prints the count, as `cli_names.rs` prints the files it read: a fixture pins that a shared source
-  is read once.
+  prints the count, as `tests/boundary/tests/repository/cli_names.rs` prints the files it read.
+  A fixture in `tests/boundary/tests/skein_worlds.rs` pins that a shared source is read once.
 
 ### 3.1 Sizes
 
-`tests/boundary/tests/sizes.rs`. Its findings:
+`tests/boundary/tests/repository/sizes.rs`. Its findings:
 
 - **A library over 60,000 lines** (section 2.3). The finding names the package, its lines and the
   bound.
@@ -177,7 +178,7 @@ keeps the rule as written and excepts both wires.
 
 #### Shared test code
 
-`tests/boundary/tests/shared_test_code.rs`. A module that several test binaries of a package
+`tests/boundary/tests/repository/shared_test_code.rs`. A module that several test binaries of a package
 compile is compiled once per binary, and again with each change to it
 (`temper/docs/design/draft/archive/crate-graph.md`, 6.3). Its findings:
 
@@ -283,7 +284,7 @@ into its suite, or keeps one copy alone.
 
 #### Codec crates
 
-`tests/boundary/tests/codecs.rs`, from `temper/docs/design/draft/archive/crate-graph.md`, 7.2. A package that
+`tests/boundary/tests/repository/codecs.rs`, from `temper/docs/design/draft/archive/crate-graph.md`, 7.2. A package that
 holds generated record code (section 2.2) is a codec crate, and its generated code compiles beside the
 domains only when nothing but skein's lowest crates sits below it (skein's
 `data/codec/README.md`, section 2). Its findings:
@@ -344,7 +345,7 @@ what generated record code is.
 
 #### One version's code
 
-`tests/boundary/tests/codecs.rs`, beside the codec check, from
+`tests/boundary/tests/repository/codecs.rs`, beside the codec check, from
 `temper/docs/design/draft/archive/gate-compile.md`, 4.2 and 7 (milestone C2 of its execution file). A family
 a build stores, sends or embeds keeps only its current text and generated code.
 The check reads every workspace member of `cargo metadata`, in its
@@ -382,9 +383,9 @@ It has no exceptions: milestone C2 brings `temper-protocol-store-codec`, `temper
 
 ### 3.3 Features
 
-`tests/boundary/tests/features.rs`, from `temper/docs/design/draft/archive/crate-graph.md`, 3.5 and 7.1. It
+`tests/boundary/tests/repository/features.rs`, from `temper/docs/design/draft/archive/crate-graph.md`, 3.5 and 7.1. It
 holds the external crates' rule of `skein/docs/foundation/cli.md`, 3: one feature set for every
-build of a context. That document's check 3 (its section 9), in `tests/boundary/tests/cli.rs`, finds
+build of a context. That document's check 3 (its section 9), in `tests/boundary/tests/repository/cli.rs`, finds
 a member's dependency that neither names a path nor inherits; this check takes the rest. It has no
 exceptions: milestone G1 lands the rule whole.
 
@@ -456,7 +457,7 @@ can't call a build script's code.
 
 ### 3.4 Generated tests
 
-`tests/boundary/tests/generated_tests.rs`, from `temper/docs/design/draft/archive/gate-compile.md`, 3.2 and
+`tests/boundary/tests/repository/generated_tests.rs`, from `temper/docs/design/draft/archive/gate-compile.md`, 3.2 and
 7, milestone C1 of its execution file, and `temper/docs/design/draft/archive/codec-shape.md`, 5.3. Generated
 record code holds no tests, the generator writing none, and a codec crate's library builds no test
 target when it holds no other tests, so that a test build compiles its generated code once (skein's

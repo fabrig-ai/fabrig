@@ -74,7 +74,14 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
         Up::Projections(projections::Up::Settled { goal: GOAL }),
         Up::Settings(settings::Up::Judged { owner: OWNER, judged: Box::new([settings::Judged::Same]) }),
         Up::Requests(requests::Up::Decided { request: REQUEST, outcome: Err(ops::party::Again::Busy) }),
-        Up::Act { key: KEY, act: Box::new(ops::Act::RemoveProject { project: PROJECT, grace: None }), carried: None },
+        Up::Act {
+            act: Box::new(ops::Act::one(
+                ops::Actor::Deployment { connector: Connector(1), key: KEY, reply: None },
+                requests::ApplicationScope::Project(PROJECT),
+                ops::Op::RemoveProject { grace: None },
+            )),
+            carried: None,
+        },
     ];
     let released = [
         Released::Make { entry: ENTRY },

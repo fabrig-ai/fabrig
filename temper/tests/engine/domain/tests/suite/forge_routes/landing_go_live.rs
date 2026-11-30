@@ -28,7 +28,7 @@ fn project_policy(world: &World) -> &people::PolicyValue {
     value
 }
 
-fn landing(by: temper_landing_fixtures::Way) -> temper_landing_fixtures::ProjectLanding {
+pub(super) fn landing(by: temper_landing_fixtures::Way) -> temper_landing_fixtures::ProjectLanding {
     temper_landing_fixtures::ProjectLanding {
         by,
         batch: 1,
@@ -141,13 +141,8 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
     ));
     assert_eq!(world.root.landing_way(1), temper_engine_domain_forge_change::Way::Turn);
     assert_eq!(*project_policy(&world), policy_before, "restart keeps the project's own roles");
-    world.send(engine::Event::Party(engine::PartyInput::ChangeSettings {
-        kinds: Box::new([]),
-        reply_to: ReplyTo::new(Token::new(950)),
-        sign_in: world.signed_in.expect("owner"),
-        key: [95; 16],
-        digest: [95; 32],
-        change: Box::new(s::Change {
+    world.send(engine::Event::Party({
+        let change = Box::new(s::Change {
             against: prior + 1,
             running: s::Running::Stays,
             items: Box::new([
@@ -161,7 +156,25 @@ pub(crate) fn a_project_with_its_own_roles_goes_live_by_turn_with_running_stays(
                     edit: s::Edit::Set(s::Value::Policy(Box::new(own.clone()))),
                 },
             ]),
-        }),
+        });
+        engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: ReplyTo::new(Token::new(950)),
+                    sign_in: world.signed_in.expect("owner"),
+                    key: [95; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Deployment,
+                jig_domain_contract::ops::Op::ChangeSettings {
+                    against: change.against,
+                    digest: [95; 32],
+                    projects: jig_domain_core::settings::application::projects(&change.items),
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Settings(change)),
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }
     }));
     world.until(Until::Ready);
     assert_eq!(temper_engine_domain_world::kinds::revision(&world.store.rows), prior + 2, "{:?}", world.web_replies);

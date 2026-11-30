@@ -1976,7 +1976,7 @@ fn dependency_refusals_without_tasks_are_plain_lines() {
 #[test]
 fn change_decodes_words_and_an_optional_repository() {
     // Measured CPU: 0.006 s, including the reference input and the vocabulary overflow.
-    let room = crate::json::parse(include_bytes!("../../../docs/examples/reference/room.json")).unwrap();
+    let room = crate::json::parse(temper_docs::reference::ROOM.as_bytes()).unwrap();
     let payload = usize::try_from(
         room.required(b"agent").unwrap().required(b"tool_payload").unwrap().number(b"tool_payload").unwrap(),
     )

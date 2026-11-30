@@ -432,15 +432,22 @@ impl AskingChat {
     }
 
     fn account(&mut self) {
-        self.driver.send(engine::Event::Party(engine::PartyInput::Key {
-            reply_to: skein_lib::ReplyTo::new(Token::new(10)),
-            sign_in: self.driver.session(),
-            key: [10; 16],
-            ask: Box::new(people::Ask::AccountChange {
-                holder: people::AccountHolder::Deployment,
-                change: people::AccountChange::AddKey { provider: 1, join: None, digest: [10; 32] },
-            }),
-            carried: core::Carried { number: 1_u64 << 63, digest: [10; 32] },
+        self.driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(Token::new(10)),
+                    sign_in: self.driver.session(),
+                    key: [10; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Own,
+                jig_domain_contract::ops::Op::AccountChange {
+                    holder: people::AccountHolder::Deployment,
+                    change: people::AccountChange::AddKey { provider: 1, join: None, digest: [10; 32] },
+                },
+            )),
+            carrying: Some(jig_domain_core::Carrying::Key(core::Carried { number: 1_u64 << 63, digest: [10; 32] })),
+            models: Box::new([]),
+            kinds: Box::new([]),
         }));
         self.driver.settle();
         let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) =
@@ -459,13 +466,24 @@ impl AskingChat {
     }
 
     /// Submit a keyed owner's request and settle its durable deliveries.
-    pub(crate) fn ask(&mut self, key: u8, ask: people::Ask) {
-        self.driver.send(engine::Event::Party(engine::PartyInput::Ask {
+    pub(crate) fn ask(&mut self, key: u8, ask: jig_domain_people::PartyIntent) {
+        self.driver.send(engine::Event::Party(engine::PartyInput::Act {
+            act: Box::new({
+                let intent = ask;
+                jig_domain_contract::ops::Act {
+                    by: jig_domain_contract::ops::Actor::Party {
+                        reply: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
+                        sign_in: self.driver.session(),
+                        key: [key; 16],
+                    },
+                    scope: intent.scope,
+                    ops: intent.ops,
+                    compound: intent.compound,
+                }
+            }),
+            carrying: None,
             models: Box::new([]),
-            reply_to: skein_lib::ReplyTo::new(Token::new(u64::from(key))),
-            sign_in: self.driver.session(),
-            key: [key; 16],
-            ask,
+            kinds: Box::new([]),
         }));
         self.driver.settle();
     }
@@ -473,7 +491,11 @@ impl AskingChat {
     /// Create a standing Ask temper chat with stock authority.
     pub(crate) fn chat(&mut self, key: u8) -> engine::Assignment {
         let mut ask = self.driver.chat_ask(1, DESCRIPTION);
-        let people::Ask::Create { batch, .. } = &mut ask else { panic!("chat") };
+        let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
+            ask.ops.get_mut(0)
+        else {
+            panic!("chat")
+        };
         batch[0].executor = people::TaskExecutor::Agent { charter: 11 };
         batch[0].contract = people::Contract::Report { words: 32 };
         batch[0].budget = people::Budget::AsAllowed { cap: Some(128) };
@@ -516,13 +538,15 @@ impl AskingChat {
             .expect("scripted proposal retained");
         self.ask(
             21,
-            people::Ask::DecideProposal {
-                project: people::DEPLOYMENT,
-                proposer: people::Proposer::Task(run.task),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            },
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
+                jig_domain_contract::ops::Op::DecideProposal {
+                    proposer: people::Proposer::Task(run.task),
+                    proposal,
+                    decision: people::ProposalDecision::Accept,
+                    running: Some(people::Running::Stays),
+                },
+            ),
         );
     }
 
@@ -571,7 +595,17 @@ impl AskingChat {
         }
         self.driver.answer(CHANNEL, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
         self.driver.settle();
-        self.ask(22, people::Ask::Say { project: 1, task: run.task, words: DESCRIPTION.into() });
+        self.ask(
+            22,
+            jig_domain_people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Message {
+                    task: run.task,
+                    words: DESCRIPTION.into(),
+                    kind: jig_domain_contract::ops::MessageKind::Words,
+                },
+            ),
+        );
         self.driver.last_assignment()
     }
 

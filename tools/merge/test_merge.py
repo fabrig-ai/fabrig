@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = 'temper/scripts/old-forms.txt'
-RECORDING = 'temper/tests/playground/tests/fixtures/story-a.log'
+RECORDING = 'temper/crates/temper-playground/stories/a/story-a.log'
 GENERATOR = 'temper/tests/playground/tests/suite/walk.rs'
 WALK = 'walk::story_a_walks_from_the_welcome_to_the_csv_change_landed'
 CODEC = 'a/src/generated/note.rs'
@@ -339,7 +339,7 @@ class Merge(unittest.TestCase):
             '    "write": os.environ.get("SKEIN_CODEGEN_WRITE"),\n'
             '    "bundle": os.environ.get("TEMPER_INTERNAL_BUNDLE")}))\n'
             f'target = root / {RECORDING!r}\n'
-            'assert not target.exists(), "a fresh output is required"\n'
+            'assert target.read_bytes() == b"", "the build needs an empty recording input"\n'
             f'outcome = {outcome!r}\n'
             'if outcome == "write":\n'
             f'    target.write_text((root / {GENERATOR!r}).read_text() +\n'
@@ -364,7 +364,7 @@ class Merge(unittest.TestCase):
 
     def test_recording_is_generated_on_the_merged_tree_and_only_known_paths_are_staged(self):
         self.recording_generator()
-        unknown = ['temper/tests/playground/tests/fixtures/other.log',
+        unknown = ['temper/crates/temper-playground/stories/a/other.log',
                    'temper/tests/real-loop/tests/fixtures/b0/llm.json',
                    'temper/tests/real-loop/tests/fixtures/b1/llm.json']
         for path in unknown:
@@ -375,7 +375,7 @@ class Merge(unittest.TestCase):
                                   (GENERATOR, 'incoming generator\n')])
         previous = {path: ((self.repository / path).read_bytes(),
                           self.git('ls-files', '--stage', '--', path).stdout) for path in unknown}
-        self.run_merge([BASELINE, RECORDING], sorted(unknown))
+        self.run_merge(sorted([BASELINE, RECORDING]), sorted(unknown))
         expected = b'incoming generator\nhead input\nbase input\n'
         self.assertEqual((self.repository / RECORDING).read_bytes(), expected)
         self.assertEqual(self.git('show', f':0:{RECORDING}').stdout, expected)

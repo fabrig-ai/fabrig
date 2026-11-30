@@ -158,25 +158,26 @@ pub(crate) fn party(
     state: Option<&LimitSettings>,
     input: root::Event,
 ) -> Result<root::Event, Box<jig_protocol_engine_clients::Event>> {
-    let why = if let Some(state) = state {
-        if let root::Event::Party(root::PartyInput::ChangeSettings { change, kinds, .. }) = &input {
-            state.check(&change.items, kinds)
-        } else if let root::Event::Party(root::PartyInput::ProposeSettings { change, kinds, .. }) = &input {
-            state.check(&change.items, kinds)
-        } else {
-            None
-        }
-    } else {
-        None
+    let Some(state) = state else { return Ok(input) };
+    let root::Event::Party(root::PartyInput::Act { act, carrying, kinds, models }) = input else { return Ok(input) };
+    let why = match &carrying {
+        Some(jig_domain_core::Carrying::Settings(change)) => state.check(&change.items, &kinds),
+        Some(jig_domain_core::Carrying::Proposed(change)) => state.check(&change.items, &kinds),
+        Some(
+            jig_domain_core::Carrying::Key(_)
+            | jig_domain_core::Carrying::Application { .. }
+            | jig_domain_core::Carrying::Model(_),
+        )
+        | None => None,
     };
-    let Some(why) = why else { return Ok(input) };
-    let root::Event::Party(
-        root::PartyInput::ChangeSettings { reply_to, .. } | root::PartyInput::ProposeSettings { reply_to, .. },
-    ) = input
-    else {
-        unreachable!("only settings requests are checked")
-    };
-    Err(Box::new(jig_protocol_engine_clients::Event::Reply { to: reply_to, reply: people::Reply::Refused(why) }))
+    if let Some(why) = why {
+        let jig_domain_contract::ops::Actor::Party { reply, .. } = act.by else { unreachable!("client party act") };
+        return Err(Box::new(jig_protocol_engine_clients::Event::Reply {
+            to: reply,
+            reply: people::Reply::Refused(why),
+        }));
+    }
+    Ok(root::Event::Party(root::PartyInput::Act { act, carrying, models, kinds }))
 }
 
 fn proposal_refusal(state: Option<&LimitSettings>, tool: &root::Tool) -> Option<Box<[u8]>> {
