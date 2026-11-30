@@ -1,6 +1,11 @@
 # engine: status
 
-2026-11-20. Where the tree's code lags or departs from [engine.md](engine.md).
+2026-11-30. Where the tree's code lags or departs from [engine.md](engine.md).
+
+- **Not yet:** the routes, a person's link's return, `GET
+  /forges/N/link` [in flight: change 27104].
+- **Not yet:** the FORGE requests' `LinkClient` and `LinkAccount`: the
+  wire carries neither [in flight: change 27120].
 
 - **Not yet:** the FORGE requests' `SetDraft`: the engine neither routes
   nor answers it (`../domain/forge/drafts.md`) [in flight: change 663].

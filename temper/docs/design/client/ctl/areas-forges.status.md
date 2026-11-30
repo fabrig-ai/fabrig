@@ -1,6 +1,9 @@
 # areas-forges: status
 
-2026-11-24. Where the tree's code lags or departs from [areas-forges.md](areas-forges.md).
+2026-11-30. Where the tree's code lags or departs from [areas-forges.md](areas-forges.md).
+
+- **Not yet:** 1, `forge link-client` and `forge link`: no such tools
+  [in flight: change 27120].
 
 
 - **Departs:** the whole document: the `ctl-words` request asks that the owned forge's

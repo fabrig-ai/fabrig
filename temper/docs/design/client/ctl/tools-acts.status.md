@@ -1,6 +1,9 @@
 # tools-acts: status
 
-2026-11-29. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+2026-11-30. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+
+- **Not yet:** 1, `project role`: no tool sends `SetRoles` [in flight:
+  change 27123].
 
 
 

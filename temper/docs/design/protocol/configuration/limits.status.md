@@ -1,6 +1,10 @@
 # limits: status
 
-2026-11-26. Where the tree's code lags or departs from [limits.md](limits.md).
+2026-11-30. Where the tree's code lags or departs from [limits.md](limits.md).
+
+- **Not yet:** `setup.states` and `setup.state_life_ms` bound no
+  person's link's starts or codes, which don't exist yet [in flight:
+  change 27104].
 
 
 
