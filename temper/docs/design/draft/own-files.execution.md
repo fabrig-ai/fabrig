@@ -21,7 +21,7 @@ One goal per tree, each taking its tree's reads from the survey of 2026-11-29 an
 
 ### 1.3 Later: the box's dependency rule
 
-One goal, on the user's approval of 2026-11-30, for the first item of [own-files.md](own-files.md), section 9: temper-box-machine's rule that the box depends on no temper crate but the setup joins the repository step's `temper` family, over the dependency graph that `cargo metadata` gives, and the box's manifest scan goes (`tools/repository-step/design.md`, 3). It needs the first milestone. Done.
+One goal, on the user's approval of 2026-11-30, for what [own-files.md](own-files.md), section 9, held for later: temper-box-machine's rule that the box depends on no temper crate but the setup joins the repository step's `temper` family, over the dependency graph that `cargo metadata` gives, and the box's manifest scan goes (`tools/repository-step/design.md`, 3). It needs the first milestone. Done.
 
 ## 2. Order
 

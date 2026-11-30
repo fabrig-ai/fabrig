@@ -105,9 +105,8 @@ The survey corrected two lines: temper-client-world's `tests/suite/names.rs` sca
 
 ## 9. Later
 
-- temper-box-machine's rule that the box depends on no temper crate but the setup could join the repository step's dependency rules, beside jig-boundary's.
-- A read built at run time could be held by the kernel, a read-only limit around each test program (Landlock on Linux), once section 5's guard has run a while.
+- A read built at run time could be held by the kernel, a read-only limit around each test program (Landlock on Linux), once section 5's guard has run a while. The guard can't see such a read: the second milestone's goals took the survey's 140 run-time reads and 59 walks, but for those the status records, and until the kernel limit, review holds new ones.
 
 ## 10. Open questions
 
-- **Run-time reads the guard can't see:** 140 run-time reads and 59 walks, by the survey. Each goal of the second milestone takes its tree's from the survey, and the reviewer holds new ones until the kernel limit of section 9.
+None.
